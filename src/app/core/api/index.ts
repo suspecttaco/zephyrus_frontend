@@ -3,6 +3,17 @@ export { ApiClient, type ResponseBody } from "./api-client";
 export { ApiError, type ApiErrorCode, type ApiErrorDetail } from "./api-error";
 export { describeApiError, ERROR_MESSAGES } from "./error-messages";
 export { errorInterceptor, toApiError } from "./error.interceptor";
-export { fieldErrors } from "./field-errors";
+export { fieldErrors, groupFieldErrors } from "./field-errors";
+export { splitFieldPath } from "./field-path";
 export { GlobalErrorHandler } from "./global-error-handler";
 export type { components, paths } from "./generated/schema";
+export {
+    classifyValidationMessage,
+    GENERIC_VALIDATION_MESSAGES,
+    translateValidationMessage,
+    VALIDATION_FALLBACK,
+    type ClassifiedMessage,
+    type ValidationMessageSet,
+    type ValidationRule,
+    type ValidationText,
+} from "./validation-messages";
