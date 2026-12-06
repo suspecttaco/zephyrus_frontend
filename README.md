@@ -33,8 +33,9 @@ Se ejecutan desde `frontend/`.
 | `npm run e2e`                             | Pruebas end to end con Playwright contra el backend real                    |
 | `npm run api:generate`                    | Regenera los tipos de la API desde `/api/docs-json`                         |
 | `npm run api:check`                       | Falla si los tipos versionados no coinciden con el OpenAPI en ejecución     |
+| `npm run api:messages`                    | Falla si algún mensaje de validación del backend no tiene traducción        |
 
-`./init.sh` encadena `lint`, `format:check`, `build` y `test`. Con `RUN_E2E=1` añade `npm run e2e` y con `RUN_CONTRACT=1` añade `npm run api:check` (necesita el backend en marcha):
+`./init.sh` encadena `lint`, `format:check`, `build` y `test`. Con `RUN_E2E=1` añade `npm run e2e` y con `RUN_CONTRACT=1` añade `npm run api:check` (necesita el backend en marcha) y `npm run api:messages`:
 
 ```bash
 ./init.sh
