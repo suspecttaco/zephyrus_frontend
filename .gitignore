@@ -1,0 +1,16 @@
+/dist
+/tmp
+/out-tsc
+/node_modules
+npm-debug.log
+.env
+.angular/
+coverage/
+playwright-report/
+test-results/
+.vscode/
+.idea/
+.history/
+__screenshots__/
+.DS_Store
+Thumbs.db
