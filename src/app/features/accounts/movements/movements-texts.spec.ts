@@ -1,0 +1,65 @@
+import { translateValidationMessage, VALIDATION_FALLBACK } from "@app/core/api";
+import { expandBackendMessages } from "@app/core/api/validation-messages.fixture";
+import { MOVEMENT_MESSAGES, MOVEMENT_TEXTS } from "./movements-texts";
+
+const ENGLISH = /\b(Must|Required|Invalid|Unknown|Cannot|The|Each|from|characters|items|value)\b/;
+const FIELDS = ["amountInCents", "description", "category", "destinationAccountId", "date", "type"];
+
+describe("MOVEMENT_MESSAGES", () => {
+    it.each(FIELDS)("traduce todo mensaje del backend para %s sin inglés ni texto de reserva", (field) => {
+        for (const message of expandBackendMessages()) {
+            const text = translateValidationMessage(field, message, MOVEMENT_MESSAGES);
+            expect(text, `${field}: ${message}`).not.toBe(VALIDATION_FALLBACK);
+            expect(text, `${field}: ${message}`).not.toMatch(ENGLISH);
+        }
+    });
+
+    it.each([
+        ["amountInCents", "Must be at least 1 value.", "Escribe un monto mayor que cero, por ejemplo 1,250.50."],
+        ["amountInCents", "Invalid type.", "Escribe un monto mayor que cero, por ejemplo 1,250.50."],
+        ["amountInCents", "Must be at most 9007199254740991 value.", "El monto es demasiado grande."],
+        ["description", "Must be at most 1000 characters.", "La descripción admite hasta 1000 caracteres."],
+        ["category", "Invalid value.", "Elige una categoría de la lista."],
+        ["destinationAccountId", "Invalid format.", "Elige la cuenta de destino."],
+        ["date", "Invalid format.", "Escribe una fecha válida."],
+    ])("%s: %j -> %j", (field, message, expected) => {
+        expect(translateValidationMessage(field, message, MOVEMENT_MESSAGES)).toBe(expected);
+    });
+
+    it("«Must be earlier than to.» del rango tiene traducción genérica", () => {
+        expect(translateValidationMessage("from", "Must be earlier than to.", MOVEMENT_MESSAGES)).toBe(
+            "La fecha inicial debe ser anterior a la final.",
+        );
+    });
+});
+
+describe("MOVEMENT_TEXTS", () => {
+    it("los textos de saldo y de límite coinciden literalmente con el spec", () => {
+        expect(MOVEMENT_TEXTS.insufficientFunds("Nómina", "$1,500.00")).toBe(
+            "Saldo insuficiente en «Nómina». Disponible: $1,500.00.",
+        );
+        expect(MOVEMENT_TEXTS.insufficientFundsField).toBe("El monto es mayor que el saldo disponible.");
+        expect(MOVEMENT_TEXTS.creditExceeded("Oro", "$800.00")).toBe(
+            "Excede el límite de crédito de «Oro». Crédito disponible: $800.00.",
+        );
+        expect(MOVEMENT_TEXTS.creditExceededField).toBe("El monto es mayor que el crédito disponible.");
+    });
+
+    it("los textos de filtros, estados y formulario coinciden con el spec", () => {
+        expect(MOVEMENT_TEXTS.rangeInvalid).toBe("La fecha inicial no puede ser posterior a la final.");
+        expect(MOVEMENT_TEXTS.emptyTitle).toBe("Esta cuenta aún no tiene movimientos");
+        expect(MOVEMENT_TEXTS.noResultsTitle).toBe("Ningún movimiento coincide con los filtros");
+        expect(MOVEMENT_TEXTS.registered).toBe("Movimiento registrado.");
+        expect(MOVEMENT_TEXTS.transferNeedsTwo).toBe("Necesitas al menos dos cuentas para transferir.");
+        expect(MOVEMENT_TEXTS.accountGone).toBe("La cuenta ya no existe.");
+        expect(MOVEMENT_TEXTS.reviewData).toBe("Revisa los datos e inténtalo de nuevo.");
+        expect(MOVEMENT_TEXTS.routeTitles.create).toBe("Nuevo movimiento · Zephyrus");
+    });
+
+    it("los contadores distinguen singular y plural", () => {
+        expect(MOVEMENT_TEXTS.count(1)).toBe("1 movimiento");
+        expect(MOVEMENT_TEXTS.count(41)).toBe("41 movimientos");
+        expect(MOVEMENT_TEXTS.resultCount(1)).toBe("1 resultado");
+        expect(MOVEMENT_TEXTS.resultCount(3)).toBe("3 resultados");
+    });
+});

@@ -4,8 +4,13 @@ import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
+import type { Routes } from "@angular/router";
 import { routes } from "@app/app.routes";
 import { anonymousGuard, authGuard, AuthService, type AuthStatus, type GlobalRole } from "@app/core/auth";
+import { writeAccessGuard } from "@app/features/accounts/accounts.guards";
+import { MovementFormPageComponent } from "@app/features/accounts/movements/movement-form-page.component";
+import { unsavedMovementChangesGuard } from "@app/features/accounts/movements/movements.guards";
+import { NAV_ITEMS } from "@app/features/shell/nav-items";
 import { AccessPageComponent } from "@app/features/auth/access-page.component";
 import { ShellComponent } from "@app/features/shell/shell.component";
 
@@ -43,12 +48,12 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zephyrus");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
         const children = shell?.children ?? [];
-        expect(children.map((child) => child.path)).toEqual(["", "perfil", "cuentas", "**"]);
+        expect(children.map((child) => child.path)).toEqual(["", "perfil", "cuentas", "movimientos", "**"]);
         expect(children[0]?.title).toBe("Inicio · Zephyrus");
         expect(children[0]?.pathMatch).toBe("full");
         expect(children[1]?.title).toBe("Perfil · Zephyrus");
@@ -154,6 +159,54 @@ describe("app.routes", () => {
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/cuentas/nueva");
             expect(router.url).toBe("/acceso?retorno=%2Fcuentas%2Fnueva");
+        });
+    });
+
+    describe("movimientos", () => {
+        it("movimientos/nuevo existe antes de ** con título, writeAccessGuard y la guarda de salida", async () => {
+            const children = routes.find((route) => route.path === "")?.children ?? [];
+            const index = children.findIndex((route) => route.path === "movimientos");
+            expect(index).toBeGreaterThan(-1);
+            expect(index).toBeLessThan(children.findIndex((route) => route.path === "**"));
+            const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            const create = module.find((route) => route.path === "nuevo");
+            expect(create?.title).toBe("Nuevo movimiento · Zephyrus");
+            expect(create?.canActivate).toEqual([writeAccessGuard]);
+            expect(create?.canDeactivate).toEqual([unsavedMovementChangesGuard]);
+            expect(create?.component).toBe(MovementFormPageComponent);
+        });
+
+        it("con sesión /movimientos/nuevo carga el formulario dentro del shell con su título", async () => {
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/movimientos/nuevo?cuenta=zz&tipo=XX", ShellComponent);
+            expect(dom(harness).querySelector("zx-shell main#contenido zx-movement-form-page")).not.toBeNull();
+            expect(document.title).toBe("Nuevo movimiento · Zephyrus");
+        });
+
+        it("un lector que abre /movimientos/nuevo vuelve a /cuentas", async () => {
+            const router = setup("authenticated", "READER");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/movimientos/nuevo", ShellComponent);
+            expect(router.url).toBe("/cuentas");
+            expect(dom(harness).querySelector("zx-movement-form-page")).toBeNull();
+        });
+
+        it("el catálogo de navegación no gana ningún destino «Movimientos»", async () => {
+            expect(NAV_ITEMS.some((item) => item.path.startsWith("movimientos"))).toBe(false);
+            expect(NAV_ITEMS.some((item) => item.label === "Movimientos")).toBe(false);
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/movimientos/nuevo", ShellComponent);
+            expect(dom(harness).querySelector("zx-sidebar a[href='/movimientos/nuevo']")).toBeNull();
+            expect(dom(harness).querySelector("zx-sidebar a[href='/movimientos']")).toBeNull();
+        });
+
+        it("sin sesión, /movimientos/nuevo lleva a /acceso conservando el retorno", async () => {
+            const router = setup("anonymous");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/movimientos/nuevo?cuenta=abc");
+            expect(router.url).toBe("/acceso?retorno=%2Fmovimientos%2Fnuevo%3Fcuenta%3Dabc");
         });
     });
 });

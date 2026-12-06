@@ -2,31 +2,40 @@ import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
-import { ActivatedRoute, provideRouter, Router } from "@angular/router";
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole } from "@app/core/auth";
-import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { ConfirmDialogService, NOW, SeenValues, TIME_ZONE, ToastService } from "@app/shared";
+import { of } from "rxjs";
 import { query } from "@app/testing/dom";
 import { creditSummary, ID, summary } from "./account-fixtures";
 import type { AccountSummary } from "./account-model";
 import { AccountDetailPageComponent } from "./account-detail-page.component";
+import { movement, movementPage } from "./movements/movement-fixtures";
 
 const URL = `/api/v1/cuentas/${ID}/resumen`;
+const MOVEMENTS_URL = `/api/v1/accounts/${ID}/movements`;
 
-function setup(role: GlobalRole = "MEMBER", answer = true) {
+function setup(role: GlobalRole = "MEMBER", answer = true, seen: Record<string, unknown> = {}) {
     const confirm = vi.fn().mockResolvedValue(answer);
     TestBed.configureTestingModule({
         providers: [
             provideRouter([]),
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
-            { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map([["id", ID]]) } } },
+            {
+                provide: ActivatedRoute,
+                useValue: { snapshot: { paramMap: new Map([["id", ID]]) }, queryParamMap: of(convertToParamMap({})) },
+            },
             { provide: AuthService, useValue: { role: signal(role) } },
             { provide: ConfirmDialogService, useValue: { confirm } },
             { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
     });
+    for (const [key, value] of Object.entries(seen)) {
+        TestBed.inject(SeenValues).remember(key, value);
+    }
     const fixture = TestBed.createComponent(AccountDetailPageComponent);
     document.body.append(fixture.nativeElement as HTMLElement);
     fixture.detectChanges();
@@ -49,9 +58,16 @@ async function settle(fixture: ComponentFixture<unknown>) {
     }
 }
 
-async function open(data: AccountSummary, role: GlobalRole = "MEMBER", answer = true) {
-    const env = setup(role, answer);
+async function open(
+    data: AccountSummary,
+    role: GlobalRole = "MEMBER",
+    answer = true,
+    seen: Record<string, unknown> = {},
+) {
+    const env = setup(role, answer, seen);
     env.http.expectOne(URL).flush(data);
+    await settle(env.fixture);
+    env.http.expectOne((r) => r.url === MOVEMENTS_URL).flush(movementPage([movement({ description: "Súper" })]));
     await settle(env.fixture);
     return env;
 }
@@ -341,5 +357,70 @@ describe("AccountDetailPageComponent: acciones", () => {
         await settle(env.fixture);
         expect(env.toasts.toasts().map((t) => t.message)).toEqual(["La cuenta ya no existe."]);
         expect(navigate).toHaveBeenCalledWith(["/cuentas"], { replaceUrl: true });
+    });
+});
+
+describe("AccountDetailPageComponent: movimientos", () => {
+    it("muestra la sección «Movimientos de {nombre}» con las filas, debajo de lo que ya había", async () => {
+        const { el, text } = await open(summary({ name: "Nómina BBVA" }));
+        expect(query(el, "zx-movements-section h2").textContent.trim()).toBe("Movimientos de Nómina BBVA");
+        expect(text()).toContain("Súper");
+        const sections = [...el.querySelectorAll("section")];
+        expect(sections.at(-1)?.getAttribute("aria-labelledby")).toBe("movements-title");
+    });
+
+    it("«Registrar movimiento» aparece para quien puede escribir y no para un lector", async () => {
+        const writer = await open(summary());
+        expect(writer.text()).toContain("Registrar movimiento");
+        document.body.replaceChildren();
+        TestBed.resetTestingModule();
+        const reader = await open(summary(), "READER");
+        expect(reader.text()).not.toContain("Registrar movimiento");
+        expect(reader.text()).toContain("Súper");
+    });
+
+    it("si la lista falla, las métricas siguen visibles y la sección muestra su propio error", async () => {
+        const env = setup();
+        env.http.expectOne(URL).flush(summary({ balanceInCents: 1_845_000 }));
+        await settle(env.fixture);
+        env.http
+            .expectOne((r) => r.url === MOVEMENTS_URL)
+            .flush({ error: { code: "internal_server_error", message: "x" } }, { status: 500, statusText: "e" });
+        await settle(env.fixture);
+        expect(env.text()).toContain("$18,450.00");
+        expect(query(env.el, "zx-movements-section zx-error-state").textContent).toContain("Reintentar");
+        expect(env.el.querySelector("section[aria-labelledby='account-metrics']")).not.toBeNull();
+    });
+});
+
+describe("AccountDetailPageComponent: resalte de cifras", () => {
+    const balance = (el: HTMLElement) =>
+        [...el.querySelectorAll("section[aria-labelledby='account-metrics'] p")].at(0) as HTMLElement;
+
+    it("no resalta en la primera carga", async () => {
+        const { el } = await open(summary({ balanceInCents: 1_845_000 }));
+        expect(balance(el).classList.contains("zx-value-flash")).toBe(false);
+    });
+
+    it("al volver con otro saldo (movimiento registrado) resalta la cifra", async () => {
+        const { el } = await open(summary({ balanceInCents: 1_845_000 }), "MEMBER", true, {
+            [`${ID}:balance`]: 1_900_000,
+        });
+        expect(balance(el).classList.contains("zx-value-flash")).toBe(true);
+    });
+
+    it("al volver con el mismo saldo no resalta", async () => {
+        const { el } = await open(summary({ balanceInCents: 1_845_000 }), "MEMBER", true, {
+            [`${ID}:balance`]: 1_845_000,
+        });
+        expect(balance(el).classList.contains("zx-value-flash")).toBe(false);
+    });
+
+    it("en crédito resalta el crédito disponible cuando cambió", async () => {
+        const { el } = await open(creditSummary(), "MEMBER", true, { [`${ID}:available`]: 3_000_000 });
+        const available = [...el.querySelectorAll("section[aria-labelledby='account-metrics'] article")].find((a) =>
+            a.textContent.includes("Crédito disponible"),
+        );
+        expect(available?.querySelector("p")?.classList.contains("zx-value-flash")).toBe(true);
     });
 });

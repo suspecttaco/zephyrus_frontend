@@ -12,6 +12,7 @@ import {
     MoneyPipe,
     PageHeaderComponent,
     SkeletonComponent,
+    ValueFlashDirective,
     type BadgeTone,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
@@ -20,6 +21,7 @@ import { AccountRemoval } from "./account-removal.service";
 import { AccountsApi } from "./accounts-api.service";
 import { ACCOUNT_TEXTS } from "./accounts-texts";
 import { InstallmentsListComponent } from "./installments-list.component";
+import { MovementsSectionComponent } from "./movements/movements-section.component";
 
 const WARNING_DAYS = 3;
 const ICON_LINK =
@@ -37,9 +39,11 @@ const ICON_LINK =
         ErrorStateComponent,
         InstallmentsListComponent,
         MoneyPipe,
+        MovementsSectionComponent,
         PageHeaderComponent,
         RouterLink,
         SkeletonComponent,
+        ValueFlashDirective,
     ],
     host: { class: "flex flex-col gap-gutter-lg" },
     template: `
@@ -90,7 +94,11 @@ const ICON_LINK =
                 @if (credit()) {
                     <article zxCard class="flex h-full flex-col gap-gutter-sm">
                         <span class="font-label text-label-md text-on-surface-variant">{{ texts.chargedDebt }}</span>
-                        <p class="font-headline text-headline-md tabular-nums text-on-surface">
+                        <p
+                            class="w-fit rounded-sm font-headline text-headline-md tabular-nums text-on-surface"
+                            [zxValueFlash]="data.balanceInCents"
+                            [zxValueFlashKey]="data.accountId + ':balance'"
+                        >
                             {{ charged() | zxMoney }}
                         </p>
                     </article>
@@ -108,7 +116,11 @@ const ICON_LINK =
                         <span class="font-label text-label-md text-on-surface-variant">{{
                             texts.availableCredit
                         }}</span>
-                        <p class="font-headline text-headline-md tabular-nums text-success">
+                        <p
+                            class="w-fit rounded-sm font-headline text-headline-md tabular-nums text-success"
+                            [zxValueFlash]="data.availableCreditInCents"
+                            [zxValueFlashKey]="data.accountId + ':available'"
+                        >
                             {{ data.availableCreditInCents | zxMoney }}
                         </p>
                         <span class="text-body-md text-on-surface-variant">{{
@@ -117,7 +129,11 @@ const ICON_LINK =
                     </article>
                     <article zxCard class="flex h-full flex-col gap-gutter-sm">
                         <span class="font-label text-label-md text-on-surface-variant">{{ texts.totalDebt }}</span>
-                        <p class="font-headline text-headline-md tabular-nums text-on-surface">
+                        <p
+                            class="w-fit rounded-sm font-headline text-headline-md tabular-nums text-on-surface"
+                            [zxValueFlash]="data.totalDebtInCents"
+                            [zxValueFlashKey]="data.accountId + ':debt'"
+                        >
                             {{ data.totalDebtInCents | zxMoney }}
                         </p>
                         <span class="text-body-md text-on-surface-variant">{{
@@ -128,8 +144,10 @@ const ICON_LINK =
                     <article zxCard class="flex h-full flex-col gap-gutter-sm">
                         <span class="font-label text-label-md text-on-surface-variant">{{ texts.balance }}</span>
                         <p
-                            class="font-headline text-headline-md tabular-nums"
+                            class="w-fit rounded-sm font-headline text-headline-md tabular-nums"
                             [class]="data.balanceInCents < 0 ? 'text-error' : 'text-success'"
+                            [zxValueFlash]="data.balanceInCents"
+                            [zxValueFlashKey]="data.accountId + ':balance'"
                         >
                             {{ data.balanceInCents | zxMoney }}
                         </p>
@@ -182,6 +200,14 @@ const ICON_LINK =
                     />
                 </section>
             }
+
+            <zx-movements-section
+                style="--zx-index: 4"
+                class="zx-item-in"
+                [accountId]="data.accountId"
+                [accountName]="data.name"
+                [canWrite]="canWrite()"
+            />
         } @else {
             <zx-skeleton kind="card" [rows]="3" />
         }
