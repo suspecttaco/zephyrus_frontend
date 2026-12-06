@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("carga de /", () => {
-    test("muestra el título y la pantalla de bienvenida sin errores de consola", async ({ page }) => {
+test.describe("carga de /acceso", () => {
+    test("muestra el título y la pantalla de acceso sin errores de consola", async ({ page }) => {
         const errors: string[] = [];
         page.on("console", (message) => {
             if (message.type() === "error") {
@@ -9,10 +9,16 @@ test.describe("carga de /", () => {
             }
         });
         page.on("pageerror", (error) => errors.push(error.message));
-        await page.goto("/");
-        await expect(page).toHaveTitle("Zephyrus");
+        await page.goto("/acceso");
+        await expect(page).toHaveTitle("Acceso · Zephyrus");
         await expect(page.getByRole("heading", { name: "Zephyrus" })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.lang)).toBe("es-MX");
         expect(errors).toEqual([]);
+    });
+
+    test("sin sesión, / redirige a /acceso", async ({ page }) => {
+        await page.goto("/");
+        await expect(page).toHaveURL("/acceso");
+        await expect(page).toHaveTitle("Acceso · Zephyrus");
     });
 });

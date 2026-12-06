@@ -5,7 +5,7 @@ const ICON_FAMILY = "Material Symbols Outlined Variable";
 
 test.describe("fuentes e iconos alojados", () => {
     test("las cuatro familias se cargan desde el proyecto", async ({ page }) => {
-        await page.goto("/");
+        await page.goto("/acceso");
         const loaded = await page.evaluate(
             async ({ text, icon }) => {
                 await Promise.all([
@@ -36,14 +36,14 @@ test.describe("fuentes e iconos alojados", () => {
                 hosts.add(url.hostname);
             }
         });
-        await page.goto("/", { waitUntil: "networkidle" });
+        await page.goto("/acceso", { waitUntil: "networkidle" });
         await page.evaluate(() => document.fonts.ready);
         expect([...hosts]).toEqual(["localhost"]);
     });
 
     test("el icono se pinta con la fuente de iconos y no como texto en ligadura", async ({ page }) => {
-        await page.goto("/");
-        const icon = page.getByTestId("welcome-icon");
+        await page.goto("/acceso");
+        const icon = page.getByTestId("brand-icon");
         await expect(icon).toBeVisible();
         await page.evaluate(() =>
             document.fonts.load('16px "Material Symbols Outlined Variable"', "account_balance_wallet"),
