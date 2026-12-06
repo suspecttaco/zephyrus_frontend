@@ -153,4 +153,42 @@ describe("AccessPageComponent", () => {
         const { el } = await setup(`/acceso${query}`);
         expect(el.querySelector("zx-alert[role=status]")).toBeNull();
     });
+
+    it("el indicador desliza hacia la pestaña activa y no es accesible", async () => {
+        const { harness, el, tabs } = await setup("/acceso");
+        const indicator = query(el, '[data-testid="tab-indicator"]');
+        expect(indicator.getAttribute("aria-hidden")).toBe("true");
+        expect(indicator.classList.contains("transition-transform")).toBe(true);
+        expect(indicator.style.translate).toMatch(/^0px/);
+        tabs()[1]?.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(indicator.style.translate).toContain("calc(100% + 4px)");
+        expect(tabs()[1]?.classList.contains("text-primary")).toBe(true);
+    });
+
+    it("sin cambio previo el panel no anima; al ir a Crear cuenta entra hacia la derecha", async () => {
+        const { harness, el, tabs, panel } = await setup("/acceso");
+        expect(query(panel(), ".zx-pane").className).toBe("zx-pane");
+        tabs()[1]?.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(panel().querySelectorAll(".zx-pane").length).toBe(1);
+        expect(query(panel(), ".zx-pane").classList.contains("zx-pane-in-forward")).toBe(true);
+        tabs()[0]?.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(query(el, ".zx-pane").classList.contains("zx-pane-in-backward")).toBe(true);
+    });
+
+    it("tras el cambio solo queda un panel y un único campo de contraseña", async () => {
+        const { harness, el, tabs, panel } = await setup("/acceso");
+        tabs()[1]?.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(el.querySelectorAll('[role="tabpanel"]').length).toBe(1);
+        expect(panel().querySelector("zx-login-form")).toBeNull();
+        expect(el.querySelectorAll("zx-register-form").length).toBe(1);
+        expect(el.querySelectorAll("[inert]").length).toBe(0);
+    });
 });

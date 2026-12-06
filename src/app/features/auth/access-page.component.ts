@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, viewChildren, type ElementRef } from "@angular/core";
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+    linkedSignal,
+    viewChildren,
+    type AnimationCallbackEvent,
+    type ElementRef,
+} from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
 import { AlertComponent } from "@app/shared";
@@ -7,6 +16,7 @@ import { LoginFormComponent } from "./login-form.component";
 import { RegisterFormComponent } from "./register-form.component";
 
 type AccessMode = "login" | "register";
+type PaneDirection = "forward" | "backward";
 
 const MODES: readonly AccessMode[] = ["login", "register"];
 
@@ -39,20 +49,26 @@ const MODES: readonly AccessMode[] = ["login", "register"];
                     </header>
 
                     <div
-                        class="bg-surface-container-low p-gutter-xs grid grid-cols-2 gap-gutter-xs rounded"
+                        class="bg-surface-container-low p-gutter-xs relative grid grid-cols-2 gap-gutter-xs rounded"
                         role="tablist"
                         aria-label="Modo de acceso"
                     >
+                        <span
+                            class="bg-surface border-outline-variant pointer-events-none absolute inset-y-gutter-xs left-gutter-xs w-[calc((100%-12px)/2)] rounded border transition-transform duration-base ease-standard"
+                            data-testid="tab-indicator"
+                            aria-hidden="true"
+                            [style.translate]="mode() === 'register' ? 'calc(100% + 4px) 0' : '0 0'"
+                        ></span>
                         @for (tab of tabs; track tab.mode) {
                             <button
                                 #tabButton
                                 type="button"
                                 role="tab"
-                                class="font-label text-label-lg min-h-11 rounded border transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                class="font-label text-label-lg relative z-10 min-h-11 rounded border border-transparent transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                 [class]="
                                     mode() === tab.mode
-                                        ? 'bg-surface text-primary border-outline-variant'
-                                        : 'text-on-surface-variant hover:text-on-surface border-transparent'
+                                        ? 'text-primary'
+                                        : 'text-on-surface-variant hover:text-on-surface'
                                 "
                                 [id]="'tab-' + tab.mode"
                                 [attr.aria-selected]="mode() === tab.mode ? 'true' : 'false'"
@@ -70,11 +86,19 @@ const MODES: readonly AccessMode[] = ["login", "register"];
                         <zx-alert variant="warning">{{ texts.expired }}</zx-alert>
                     }
 
-                    <div id="access-panel" role="tabpanel" [attr.aria-labelledby]="'tab-' + mode()">
+                    <div id="access-panel" role="tabpanel" class="grid" [attr.aria-labelledby]="'tab-' + mode()">
                         @if (mode() === "login") {
-                            <zx-login-form [returnTo]="returnTo()" />
+                            <div [class]="paneClass()" (animate.leave)="leave($event)">
+                                <div class="min-h-0">
+                                    <zx-login-form [returnTo]="returnTo()" />
+                                </div>
+                            </div>
                         } @else {
-                            <zx-register-form [returnTo]="returnTo()" />
+                            <div [class]="paneClass()" (animate.leave)="leave($event)">
+                                <div class="min-h-0">
+                                    <zx-register-form [returnTo]="returnTo()" />
+                                </div>
+                            </div>
                         }
                     </div>
                 </div>
@@ -98,8 +122,24 @@ export class AccessPageComponent {
     protected readonly mode = computed<AccessMode>(() =>
         this.params().get("modo") === "registro" ? "register" : "login",
     );
+    protected readonly direction = linkedSignal<AccessMode, PaneDirection | null>({
+        source: this.mode,
+        computation: (mode, previous) => (previous ? (mode === "register" ? "forward" : "backward") : null),
+    });
+    protected readonly paneClass = computed(() => {
+        const direction = this.direction();
+        return direction ? `zx-pane zx-pane-in-${direction}` : "zx-pane";
+    });
     protected readonly expired = computed(() => this.params().get("motivo") === "expirada");
     protected readonly returnTo = computed(() => this.params().get("retorno"));
+
+    protected leave({ target, animationComplete }: AnimationCallbackEvent): void {
+        const pane = target as HTMLElement;
+        pane.inert = true;
+        pane.setAttribute("aria-hidden", "true");
+        pane.classList.add(`zx-pane-out-${this.direction() ?? "forward"}`);
+        pane.addEventListener("animationend", animationComplete, { once: true });
+    }
 
     protected select(mode: AccessMode): void {
         if (mode === this.mode()) {

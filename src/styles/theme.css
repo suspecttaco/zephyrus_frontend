@@ -38,6 +38,15 @@
     --zx-on-success: #ffffff;
     --zx-success-container: #ccfbf1;
     --zx-on-success-container: #134e4a;
+    --zx-duration-instant: 0ms;
+    --zx-duration-fast: 100ms;
+    --zx-duration-base: 180ms;
+    --zx-duration-slow: 280ms;
+    --zx-duration-pulse: 1400ms;
+    --zx-stagger-step: 30ms;
+    --zx-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --zx-ease-enter: cubic-bezier(0, 0, 0.2, 1);
+    --zx-ease-exit: cubic-bezier(0.4, 0, 1, 1);
     --zx-warning: #b45309;
     --zx-on-warning: #ffffff;
     --zx-warning-container: #fef3c7;
@@ -214,6 +223,27 @@
     --ease-state-change: ease-out;
     --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
     --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
+    --duration-fast: var(--zx-duration-fast);
+    --duration-base: var(--zx-duration-base);
+    --duration-slow: var(--zx-duration-slow);
+    --ease-standard: var(--zx-ease-standard);
+    --ease-enter: var(--zx-ease-enter);
+    --ease-exit: var(--zx-ease-exit);
+}
+
+@utility duration-fast {
+    --tw-duration: var(--duration-fast);
+    transition-duration: var(--duration-fast);
+}
+
+@utility duration-base {
+    --tw-duration: var(--duration-base);
+    transition-duration: var(--duration-base);
+}
+
+@utility duration-slow {
+    --tw-duration: var(--duration-slow);
+    transition-duration: var(--duration-slow);
 }
 
 @utility duration-state-change {
@@ -237,7 +267,111 @@
     }
 }
 
+.zx-pane {
+    display: grid;
+    grid-area: 1 / 1;
+    align-self: start;
+}
+
+.zx-pane-in-forward {
+    animation: zx-pane-grow var(--zx-duration-base) var(--zx-ease-standard);
+}
+
+.zx-pane-in-backward {
+    animation: zx-pane-in-left var(--zx-duration-base) var(--zx-ease-standard);
+}
+
+.zx-pane-out-forward {
+    pointer-events: none;
+    animation: zx-pane-out-left var(--zx-duration-base) var(--zx-ease-exit) forwards;
+}
+
+.zx-pane-out-backward {
+    pointer-events: none;
+    animation: zx-pane-shrink var(--zx-duration-base) var(--zx-ease-exit) forwards;
+}
+
+@keyframes zx-pane-grow {
+    from {
+        grid-template-rows: 0fr;
+        opacity: 0;
+        translate: 12px 0;
+        overflow: hidden;
+    }
+    to {
+        grid-template-rows: 1fr;
+        opacity: 1;
+        translate: 0 0;
+        overflow: hidden;
+    }
+}
+
+@keyframes zx-pane-in-left {
+    from {
+        opacity: 0;
+        translate: -12px 0;
+    }
+    to {
+        opacity: 1;
+        translate: 0 0;
+    }
+}
+
+@keyframes zx-pane-out-left {
+    to {
+        opacity: 0;
+        translate: -12px 0;
+    }
+}
+
+@keyframes zx-pane-shrink {
+    from {
+        grid-template-rows: 1fr;
+        overflow: hidden;
+    }
+    to {
+        grid-template-rows: 0fr;
+        opacity: 0;
+        translate: 12px 0;
+        overflow: hidden;
+    }
+}
+
+@keyframes zx-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes zx-fade-out {
+    to {
+        opacity: 0;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    :root {
+        --zx-duration-base: 100ms;
+        --zx-duration-slow: 100ms;
+    }
+
+    .zx-pane-in-forward,
+    .zx-pane-in-backward {
+        animation: zx-fade-in var(--zx-duration-fast) linear !important;
+    }
+
+    .zx-pane-out-forward,
+    .zx-pane-out-backward {
+        animation: zx-fade-out var(--zx-duration-fast) linear forwards !important;
+    }
+
+    [data-testid="tab-indicator"] {
+        transition-duration: 0ms !important;
+    }
+
     *,
     ::before,
     ::after {
