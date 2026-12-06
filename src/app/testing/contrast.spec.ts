@@ -1,0 +1,42 @@
+import { DARK_TOKENS, LIGHT_TOKENS } from "../../../e2e/tokens";
+
+function channel(value: number): number {
+    const s = value / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+}
+
+function luminance(hex: string): number {
+    const n = Number.parseInt(hex.slice(1), 16);
+    return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+}
+
+function ratio(foreground: string, background: string): number {
+    const lighter = Math.max(luminance(foreground), luminance(background));
+    const darker = Math.min(luminance(foreground), luminance(background));
+    return (lighter + 0.05) / (darker + 0.05);
+}
+
+const PAIRS: [string, string, string][] = [
+    ["texto activo de navegación", "--zx-primary", "--zx-surface-container-low"],
+    ["texto del cuerpo", "--zx-on-surface", "--zx-surface-container"],
+    ["texto secundario", "--zx-on-surface-variant", "--zx-surface-container-low"],
+    ["insignia de la campana", "--zx-on-error", "--zx-error"],
+    ["botón primario", "--zx-on-primary", "--zx-primary"],
+    ["píldora de éxito", "--zx-on-success-container", "--zx-success-container"],
+    ["píldora de aviso", "--zx-on-warning-container", "--zx-warning-container"],
+    ["píldora de error", "--zx-on-error-container", "--zx-error-container"],
+    ["píldora secundaria", "--zx-on-secondary-container", "--zx-secondary-container"],
+];
+
+describe.each([
+    ["claro", LIGHT_TOKENS],
+    ["oscuro", DARK_TOKENS],
+])("contraste AA en el tema %s", (_theme, tokens) => {
+    it.each(PAIRS)("%s ≥ 4.5:1", (_name, foreground, background) => {
+        const fg = tokens[foreground];
+        const bg = tokens[background];
+        expect(fg, foreground).toBeDefined();
+        expect(bg, background).toBeDefined();
+        expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+    });
+});

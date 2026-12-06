@@ -1,6 +1,6 @@
 import { Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { ButtonComponent, type ButtonVariant } from "./button.component";
+import { ButtonComponent, buttonClasses, type ButtonVariant } from "./button.component";
 import { queryButton } from "@app/testing/dom";
 
 @Component({
@@ -53,6 +53,34 @@ describe("ButtonComponent", () => {
         expect(button.classList.contains("bg-surface")).toBe(true);
         expect(button.classList.contains("border-outline-variant")).toBe(true);
         expect(button.classList.contains("bg-primary")).toBe(false);
+    });
+
+    it("destructivo: tokens de error y pulsación con escala anulada con movimiento reducido", () => {
+        const { fixture, host, button } = setup();
+        host.variant.set("destructive");
+        fixture.detectChanges();
+        expect(button.classList.contains("bg-error")).toBe(true);
+        expect(button.classList.contains("text-on-error")).toBe(true);
+        expect(button.classList.contains("bg-primary")).toBe(false);
+        expect(button.classList.contains("active:scale-[0.98]")).toBe(true);
+        expect(button.classList.contains("motion-reduce:active:scale-100")).toBe(true);
+    });
+
+    it("buttonClasses devuelve las mismas clases para un enlace con aspecto de botón", () => {
+        expect(buttonClasses("primary")).toContain("bg-primary");
+        expect(buttonClasses("primary")).toContain("min-h-11");
+        expect(buttonClasses("destructive")).toContain("bg-error");
+        expect(buttonClasses()).toBe(buttonClasses("primary"));
+    });
+
+    it("destructivo bloqueado conserva el clic bloqueado", () => {
+        const { fixture, host, button } = setup();
+        host.variant.set("destructive");
+        host.blocked.set(true);
+        fixture.detectChanges();
+        button.click();
+        expect(host.clicks()).toBe(0);
+        expect(button.classList.contains("bg-error")).toBe(false);
     });
 
     it("deshabilitado: atributo nativo, estilo apagado y sin clics", () => {

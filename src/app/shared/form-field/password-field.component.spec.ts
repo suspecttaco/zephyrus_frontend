@@ -120,4 +120,35 @@ describe("PasswordFieldComponent", () => {
         expect(list.textContent).toContain("Muy corta.");
         expect(input.getAttribute("aria-describedby")).toBe(`${hint.id} ${list.id}`);
     });
+
+    describe("aparición y vibración del error (R18)", () => {
+        it("al pasar a mostrar errores el input vibra, la lista tiene zx-error-msg y se limpia con animationend", () => {
+            const { fixture, host, el, input } = setup();
+            expect(input().classList.contains("zx-field-shake")).toBe(false);
+            host.invalid.set(true);
+            host.errors.set([{ kind: "server", message: "Muy corta." }]);
+            fixture.detectChanges();
+            expect(input().classList.contains("zx-field-shake")).toBe(true);
+            expect(el.querySelector("ul")?.classList.contains("zx-error-msg")).toBe(true);
+            input().dispatchEvent(new Event("animationend"));
+            fixture.detectChanges();
+            expect(input().classList.contains("zx-field-shake")).toBe(false);
+        });
+
+        it("mensajes iguales no repiten la vibración; mensajes distintos sí; aria intacto", () => {
+            const { fixture, host, el, input } = setup();
+            host.invalid.set(true);
+            host.errors.set([{ kind: "server", message: "Muy corta." }]);
+            fixture.detectChanges();
+            input().dispatchEvent(new Event("animationend"));
+            host.errors.set([{ kind: "server", message: "Muy corta." }]);
+            fixture.detectChanges();
+            expect(input().classList.contains("zx-field-shake")).toBe(false);
+            host.errors.set([{ kind: "server", message: "Falta un número." }]);
+            fixture.detectChanges();
+            expect(input().classList.contains("zx-field-shake")).toBe(true);
+            expect(input().getAttribute("aria-invalid")).toBe("true");
+            expect(input().getAttribute("aria-describedby")).toBe(el.querySelector("ul")?.id);
+        });
+    });
 });

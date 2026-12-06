@@ -161,4 +161,84 @@ describe("TextFieldComponent", () => {
         expect(el.querySelector("ul")?.textContent).toContain("Escribe tu correo electrónico.");
         expect(input.getAttribute("aria-invalid")).toBe("true");
     });
+
+    describe("aparición y vibración del error (R18)", () => {
+        function withErrors(messages: string[] = ["Mal."]) {
+            const ctx = plain();
+            ctx.host.invalid.set(true);
+            ctx.host.touched.set(true);
+            ctx.host.errors.set(messages.map((message) => ({ kind: "server", message })));
+            ctx.fixture.detectChanges();
+            return ctx;
+        }
+
+        it("sin errores el input no vibra y no hay lista", () => {
+            const { fixture, host, el, input } = plain();
+            host.invalid.set(true);
+            host.touched.set(true);
+            fixture.detectChanges();
+            expect(input().classList.contains("zx-field-shake")).toBe(false);
+            expect(el.querySelector("ul")).toBeNull();
+        });
+
+        it("al pasar a mostrar errores el input lleva zx-field-shake y la lista zx-error-msg", () => {
+            const { el, input } = withErrors();
+            expect(input().classList.contains("zx-field-shake")).toBe(true);
+            expect(el.querySelector("ul")?.classList.contains("zx-error-msg")).toBe(true);
+        });
+
+        it("tras animationend la clase de vibración se retira", () => {
+            const { fixture, input } = withErrors();
+            input().dispatchEvent(new Event("animationend"));
+            fixture.detectChanges();
+            expect(input().classList.contains("zx-field-shake")).toBe(false);
+        });
+
+        it("escribir sin cambiar el estado de error, o repetir los mismos mensajes, no vuelve a vibrar", () => {
+            const { fixture, host, input } = withErrors();
+            input().dispatchEvent(new Event("animationend"));
+            fixture.detectChanges();
+            host.value.set("a");
+            fixture.detectChanges();
+            host.errors.set([{ kind: "server", message: "Mal." }]);
+            fixture.detectChanges();
+            expect(input().classList.contains("zx-field-shake")).toBe(false);
+        });
+
+        it("cuando cambian los mensajes mientras se muestran, vibra de nuevo y la lista reaparece con fundido", () => {
+            const { fixture, host, el, input } = withErrors();
+            input().dispatchEvent(new Event("animationend"));
+            fixture.detectChanges();
+            const before = el.querySelector("ul");
+            host.errors.set([{ kind: "server", message: "Otro error." }]);
+            fixture.detectChanges();
+            expect(input().classList.contains("zx-field-shake")).toBe(true);
+            const after = el.querySelector("ul");
+            expect(after).not.toBe(before);
+            expect(after?.classList.contains("zx-error-msg")).toBe(true);
+            expect(after?.id).toBe(before?.id);
+        });
+
+        it("al corregir y volver a fallar vibra otra vez", () => {
+            const { fixture, host, input } = withErrors();
+            input().dispatchEvent(new Event("animationend"));
+            host.invalid.set(false);
+            fixture.detectChanges();
+            host.invalid.set(true);
+            fixture.detectChanges();
+            expect(input().classList.contains("zx-field-shake")).toBe(true);
+        });
+
+        it("no cambia aria-invalid, aria-describedby, id, etiqueta ni texto de los errores", () => {
+            const { el, input, label } = withErrors(["Primero.", "Segundo."]);
+            const list = el.querySelector("ul") as HTMLElement;
+            expect(input().getAttribute("aria-invalid")).toBe("true");
+            expect(input().getAttribute("aria-describedby")).toBe(list.id);
+            expect(label().htmlFor).toBe(input().id);
+            expect([...list.querySelectorAll("li")].map((li) => li.textContent.replace("error", "").trim())).toEqual([
+                "Primero.",
+                "Segundo.",
+            ]);
+        });
+    });
 });

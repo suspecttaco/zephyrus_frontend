@@ -1,5 +1,5 @@
 import type { ElementRef } from "@angular/core";
-import { Directive, computed, input, model, output, viewChild } from "@angular/core";
+import { Directive, computed, effect, input, model, output, signal, untracked, viewChild } from "@angular/core";
 import type { FormValueControl, ValidationError } from "@angular/forms/signals";
 import { nextFieldId } from "./field-ids";
 
@@ -30,7 +30,9 @@ export abstract class FieldBase implements FormValueControl<string> {
         const texts = this.errors().flatMap((error) => (error.message ? [error.message] : []));
         return [...new Set(texts)];
     });
+    protected readonly messageKey = computed(() => this.messages().join("\u0000"));
     protected readonly showErrors = computed(() => this.invalid() && this.touched() && this.messages().length > 0);
+    protected readonly shaking = signal(false);
     protected readonly describedBy = computed(() => {
         const ids = [this.hint() ? this.hintId : null, this.showErrors() ? this.errorsId : null].filter(
             (id) => id !== null,
@@ -40,6 +42,20 @@ export abstract class FieldBase implements FormValueControl<string> {
     protected readonly inputClasses = computed(
         () => `${INPUT_CLASSES} ${this.showErrors() ? "border-error" : "border-outline-variant"}`,
     );
+
+    private shownKey: string | null = null;
+
+    constructor() {
+        effect(() => {
+            const key = this.showErrors() ? this.messageKey() : null;
+            untracked(() => {
+                if (key !== null && key !== this.shownKey) {
+                    this.shaking.set(true);
+                }
+                this.shownKey = key;
+            });
+        });
+    }
 
     focus(options?: FocusOptions): void {
         this.control().nativeElement.focus(options);
