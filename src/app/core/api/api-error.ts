@@ -1,0 +1,43 @@
+import type { components } from "./generated/schema";
+
+export type BackendErrorCode = components["schemas"]["Error"]["error"]["code"];
+export type ApiErrorCode = BackendErrorCode | "network_error" | "unexpected_error";
+
+export interface ApiErrorDetail {
+    readonly field: string;
+    readonly message: string;
+}
+
+export const BACKEND_ERROR_CODES = {
+    invalid_request: true,
+    unauthorized: true,
+    forbidden: true,
+    not_found: true,
+    method_not_allowed: true,
+    conflict: true,
+    payload_too_large: true,
+    unsupported_media_type: true,
+    unprocessable_entity: true,
+    internal_server_error: true,
+    service_unavailable: true,
+    gateway_timeout: true,
+    too_many_requests: true,
+} as const satisfies Record<BackendErrorCode, true>;
+
+export function isBackendErrorCode(value: unknown): value is BackendErrorCode {
+    return typeof value === "string" && Object.hasOwn(BACKEND_ERROR_CODES, value);
+}
+
+export class ApiError extends Error {
+    constructor(
+        readonly status: number,
+        readonly code: ApiErrorCode,
+        message: string,
+        readonly details: readonly ApiErrorDetail[] = [],
+        readonly requestId: string | null = null,
+        readonly retryAfterSeconds: number | null = null,
+    ) {
+        super(message);
+        this.name = "ApiError";
+    }
+}

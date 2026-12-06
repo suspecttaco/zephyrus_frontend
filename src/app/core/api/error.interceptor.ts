@@ -1,0 +1,61 @@
+import { HttpErrorResponse, type HttpInterceptorFn } from "@angular/common/http";
+import { catchError, throwError } from "rxjs";
+import { ApiError, isBackendErrorCode, type ApiErrorDetail } from "./api-error";
+
+export function toApiError(error: unknown): ApiError {
+    if (error instanceof ApiError) {
+        return error;
+    }
+    if (!(error instanceof HttpErrorResponse)) {
+        return new ApiError(0, "unexpected_error", "Unexpected error");
+    }
+    const requestId = error.headers.get("X-Request-Id");
+    const retryAfterSeconds = parseRetryAfter(error.headers.get("Retry-After"));
+    if (error.status === 0) {
+        return new ApiError(0, "network_error", "Network error", [], requestId, retryAfterSeconds);
+    }
+    const body = parseBody(error.error);
+    if (body) {
+        return new ApiError(error.status, body.code, body.message, body.details, requestId, retryAfterSeconds);
+    }
+    return new ApiError(error.status, "unexpected_error", "Unexpected error", [], requestId, retryAfterSeconds);
+}
+
+export const errorInterceptor: HttpInterceptorFn = (req, next) =>
+    next(req).pipe(catchError((error: unknown) => throwError(() => toApiError(error))));
+
+function parseRetryAfter(value: string | null): number | null {
+    if (value === null || !/^\d+$/.test(value.trim())) {
+        return null;
+    }
+    const seconds = Number(value);
+    return seconds > 0 ? seconds : null;
+}
+
+function parseBody(body: unknown) {
+    if (typeof body !== "object" || body === null || !("error" in body)) {
+        return null;
+    }
+    const { error } = body;
+    if (typeof error !== "object" || error === null) {
+        return null;
+    }
+    const { code, message } = error as { code?: unknown; message?: unknown; details?: unknown };
+    if (!isBackendErrorCode(code) || typeof message !== "string") {
+        return null;
+    }
+    return { code, message, details: parseDetails((error as { details?: unknown }).details) };
+}
+
+function parseDetails(details: unknown): ApiErrorDetail[] {
+    if (!Array.isArray(details)) {
+        return [];
+    }
+    return details.flatMap((item: unknown) => {
+        if (typeof item !== "object" || item === null) {
+            return [];
+        }
+        const { field, message } = item as { field?: unknown; message?: unknown };
+        return typeof field === "string" && typeof message === "string" ? [{ field, message }] : [];
+    });
+}
