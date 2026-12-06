@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { FieldBase } from "./field-base";
 
 @Component({
@@ -15,7 +15,7 @@ import { FieldBase } from "./field-base";
             <input
                 #control
                 [id]="inputId"
-                [class]="inputClasses()"
+                [class]="moneyClasses()"
                 class="pl-8 tabular-nums"
                 type="text"
                 inputmode="decimal"
@@ -50,4 +50,10 @@ import { FieldBase } from "./field-base";
         }
     `,
 })
-export class MoneyFieldComponent extends FieldBase {}
+export class MoneyFieldComponent extends FieldBase {
+    readonly large = input(false);
+
+    protected readonly moneyClasses = computed(() =>
+        this.large() ? `${this.inputClasses()} text-title-lg! py-gutter-md!` : this.inputClasses(),
+    );
+}

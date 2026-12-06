@@ -1,0 +1,114 @@
+import { Component, signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { form, FormField } from "@angular/forms/signals";
+import { query } from "@app/testing/dom";
+import { SelectFieldComponent, type SelectOption } from "./select-field.component";
+
+const OPTIONS: SelectOption[] = [
+    { value: "", label: "Sin categoría" },
+    { value: "RENT", label: "Renta" },
+    { value: "OTHER", label: "Otro" },
+];
+
+@Component({
+    imports: [SelectFieldComponent],
+    template: `
+        <zx-select-field
+            label="Categoría"
+            [options]="options"
+            [hint]="hint()"
+            [touched]="touched()"
+            [invalid]="invalid()"
+            [disabled]="disabled()"
+            [errors]="errors()"
+            [(value)]="value"
+            (touch)="touches.set(touches() + 1)"
+        />
+    `,
+})
+class PlainHostComponent {
+    readonly options = OPTIONS;
+    readonly hint = signal<string | undefined>(undefined);
+    readonly value = signal("");
+    readonly touched = signal(false);
+    readonly invalid = signal(false);
+    readonly disabled = signal(false);
+    readonly errors = signal<{ kind: string; message?: string }[]>([]);
+    readonly touches = signal(0);
+}
+
+@Component({
+    imports: [SelectFieldComponent, FormField],
+    template: `<zx-select-field label="Categoría" [options]="options" [formField]="f.category" />`,
+})
+class FormHostComponent {
+    readonly options = OPTIONS;
+    readonly model = signal({ category: "RENT" });
+    readonly f = form(this.model);
+}
+
+function plain() {
+    const fixture = TestBed.createComponent(PlainHostComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return { fixture, host: fixture.componentInstance, el, select: () => query(el, "select") as HTMLSelectElement };
+}
+
+describe("SelectFieldComponent", () => {
+    it("enlaza la etiqueta con el select, mide 44 px y lista las opciones", () => {
+        const { el, select } = plain();
+        const label = query(el, "label") as HTMLLabelElement;
+        expect(label.htmlFor).toBe(select().id);
+        expect(label.textContent).toBe("Categoría");
+        expect(select().classList.contains("min-h-11")).toBe(true);
+        expect([...select().options].map((option) => option.textContent.trim())).toEqual([
+            "Sin categoría",
+            "Renta",
+            "Otro",
+        ]);
+    });
+
+    it("refleja el valor y lo escribe al elegir una opción", () => {
+        const { fixture, host, select } = plain();
+        host.value.set("OTHER");
+        fixture.detectChanges();
+        expect(select().value).toBe("OTHER");
+        select().value = "RENT";
+        select().dispatchEvent(new Event("change"));
+        fixture.detectChanges();
+        expect(host.value()).toBe("RENT");
+    });
+
+    it("con Signal Forms toma el valor inicial del modelo", () => {
+        const fixture = TestBed.createComponent(FormHostComponent);
+        fixture.detectChanges();
+        const select = query(fixture.nativeElement as HTMLElement, "select") as HTMLSelectElement;
+        expect(select.value).toBe("RENT");
+        select.value = "OTHER";
+        select.dispatchEvent(new Event("change"));
+        expect(fixture.componentInstance.model().category).toBe("OTHER");
+    });
+
+    it("muestra errores solo con touched e invalid, con aria-invalid y borde de error", () => {
+        const { fixture, host, el, select } = plain();
+        host.invalid.set(true);
+        host.errors.set([{ kind: "server", message: "Mal." }]);
+        fixture.detectChanges();
+        expect(el.querySelector("ul")).toBeNull();
+        host.touched.set(true);
+        fixture.detectChanges();
+        expect(el.querySelector("ul")?.textContent.replace("error", "").trim()).toBe("Mal.");
+        expect(select().getAttribute("aria-invalid")).toBe("true");
+        expect(select().getAttribute("aria-describedby")).toBe(el.querySelector("ul")?.id);
+        expect(select().classList.contains("border-error")).toBe(true);
+    });
+
+    it("emite touch al perder el foco y se deshabilita", () => {
+        const { fixture, host, select } = plain();
+        select().dispatchEvent(new Event("blur"));
+        expect(host.touches()).toBe(1);
+        host.disabled.set(true);
+        fixture.detectChanges();
+        expect(select().disabled).toBe(true);
+    });
+});

@@ -59,6 +59,10 @@
     animation: zx-bar-in var(--zx-duration-slow) var(--zx-ease-standard) backwards;
 }
 
+.zx-value-flash {
+    animation: zx-value-flash var(--zx-duration-slow) var(--zx-ease-standard);
+}
+
 .zx-skeleton-block {
     animation: zx-pulse var(--zx-duration-pulse) ease-in-out infinite;
 }
@@ -162,6 +166,15 @@
     }
 }
 
+@keyframes zx-value-flash {
+    from {
+        background-color: color-mix(in srgb, var(--zx-primary) 18%, transparent);
+    }
+    to {
+        background-color: transparent;
+    }
+}
+
 @keyframes zx-error-in {
     from {
         opacity: 0;
@@ -195,6 +208,10 @@
 
     .zx-item-in {
         animation-delay: 0ms !important;
+    }
+
+    .zx-value-flash {
+        animation-duration: var(--zx-duration-fast) !important;
     }
 
     .zx-skeleton-block,

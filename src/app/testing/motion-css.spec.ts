@@ -71,6 +71,15 @@ describe("motion.css", () => {
         expect(keyframes).toMatch(/transform|opacity/);
     });
 
+    it("zx-value-flash solo anima background-color con duración tokenizada y se acorta con movimiento reducido", () => {
+        expect(classes).toContain("zx-value-flash");
+        expect(rule(BASE, "zx-value-flash")).toContain("var(--zx-duration-slow) var(--zx-ease-standard)");
+        const flash = /@keyframes zx-value-flash \{([\s\S]*?)\n\}/.exec(BASE)?.[1] ?? "";
+        expect(flash).toContain("background-color");
+        expect(flash).not.toMatch(/transform|translate|scale|opacity|width|height/);
+        expect(rule(REDUCED, "zx-value-flash")).toContain("animation-duration: var(--zx-duration-fast)");
+    });
+
     it("ya no existe la variable de la barra inferior", () => {
         expect(CSS).not.toContain("bottom-nav");
     });

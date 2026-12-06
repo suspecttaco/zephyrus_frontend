@@ -4,4 +4,8 @@ export const SHARED_TEXTS = {
     retry: "Reintentar",
     cancel: "Cancelar",
     loading: "Cargando…",
+    pagination: "Paginación",
+    previousPage: "Anterior",
+    nextPage: "Siguiente",
+    pageOf: (page: number, total: number) => `Página ${String(page)} de ${String(total)}`,
 } as const;

@@ -25,6 +25,17 @@ function setup() {
 }
 
 describe("MoneyFieldComponent", () => {
+    it("por defecto es de tamaño normal y con `large` el monto se agranda", () => {
+        const { fixture, input } = setup();
+        expect(input().className).not.toContain("text-title-lg!");
+        const large = TestBed.createComponent(MoneyFieldComponent);
+        large.componentRef.setInput("label", "Monto");
+        large.componentRef.setInput("large", true);
+        large.detectChanges();
+        expect(queryInput(large.nativeElement as HTMLElement, "input").className).toContain("text-title-lg!");
+        expect(fixture).toBeTruthy();
+    });
+
     it("enlaza la etiqueta con el input y usa teclado decimal", () => {
         const { el, input } = setup();
         expect(queryLabel(el, "label").htmlFor).toBe(input().id);

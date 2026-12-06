@@ -6,17 +6,28 @@ export { IconButtonComponent } from "./button/icon-button.component";
 export { CardDirective } from "./card/card.directive";
 export { ConfirmDialogService } from "./dialog/confirm-dialog.service";
 export type { ConfirmDialogOptions } from "./dialog/confirm-dialog.component";
+export { ChipGroupComponent, type ChipOption } from "./chip/chip-group.component";
+export {
+    createUnsavedChangesGuard,
+    type HasUnsavedChanges,
+    type UnsavedChangesTexts,
+} from "./guards/unsaved-changes.guard";
 export { bindServerErrors, type BoundServerErrors } from "./form-field/server-errors";
 export { MoneyFieldComponent } from "./form-field/money-field.component";
+export { DateFieldComponent } from "./form-field/date-field.component";
+export { SelectFieldComponent, type SelectOption } from "./form-field/select-field.component";
 export { PasswordFieldComponent } from "./form-field/password-field.component";
 export { TextFieldComponent } from "./form-field/text-field.component";
+export { addCivilDays, civilNoonIso, civilStartIso, isCivilDate, todayCivil } from "./format/civil-date";
 export { NOW, TIME_ZONE } from "./format/clock";
 export { DatePipe } from "./format/date.pipe";
 export { formatDate, type DateStyle } from "./format/date";
 export { DEFAULT_CURRENCY, formatMoney, type MoneyOptions } from "./format/money";
 export { MoneyPipe } from "./format/money.pipe";
 export { centsToInput, parseMoney } from "./format/parse-money";
+export { SeenValues, ValueFlashDirective } from "./motion/value-flash.directive";
 export { leaveItem, leavePane, paneClass, type PaneDirection } from "./overlay/pane-animation";
+export { PaginationComponent } from "./pagination/pagination.component";
 export { PageHeaderComponent } from "./page-header/page-header.component";
 export { PopoverComponent } from "./popover/popover.component";
 export { DESKTOP_QUERY } from "./layout/desktop-query";
