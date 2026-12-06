@@ -10,9 +10,26 @@ export const routes: Routes = [
     },
     {
         path: "",
-        title: "Inicio · Zephyrus",
         canActivate: [authGuard],
-        loadChildren: () => import("@app/features/home/home.routes"),
+        loadComponent: () => import("@app/features/shell/shell.component").then((m) => m.ShellComponent),
+        children: [
+            {
+                path: "",
+                pathMatch: "full",
+                title: "Inicio · Zephyrus",
+                loadChildren: () => import("@app/features/home/home.routes"),
+            },
+            {
+                path: "perfil",
+                title: "Perfil · Zephyrus",
+                loadChildren: () => import("@app/features/profile/profile.routes"),
+            },
+            {
+                path: "**",
+                title: "No encontrada · Zephyrus",
+                loadComponent: () =>
+                    import("@app/features/shell/not-found-page.component").then((m) => m.NotFoundPageComponent),
+            },
+        ],
     },
-    { path: "**", redirectTo: "" },
 ];

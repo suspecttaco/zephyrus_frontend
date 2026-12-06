@@ -1,0 +1,39 @@
+export const SHELL_TEXTS = {
+    skipToContent: "Saltar al contenido",
+    brand: "Zephyrus",
+    openMenu: "Abrir menú de navegación",
+    menuDialog: "Menú de navegación",
+    closeMenu: "Cerrar menú",
+    mainNavigation: "Navegación principal",
+    notifications: "Notificaciones",
+    profile: "Perfil",
+    userMenu: "Menú de cuenta",
+    signOut: "Cerrar sesión",
+    signedOut: "Cerraste sesión.",
+    noUnread: "No tienes avisos sin leer.",
+    notFoundTitle: "No encontramos esta página",
+    notFoundMessage: "La dirección no existe o ya no está disponible.",
+    goHome: "Ir al inicio",
+} as const;
+
+export function bellLabel(count: number | null): string {
+    return count !== null && count > 0
+        ? `${SHELL_TEXTS.notifications}, ${String(count)} sin leer`
+        : SHELL_TEXTS.notifications;
+}
+
+export function unreadMessage(count: number): string {
+    return count === 0
+        ? SHELL_TEXTS.noUnread
+        : count === 1
+          ? "Tienes 1 aviso sin leer."
+          : `Tienes ${String(count)} avisos sin leer.`;
+}
+
+export function accountMenuLabel(name: string | undefined): string {
+    return `Menú de cuenta de ${name ?? ""}`.trim();
+}
+
+export function profileLinkLabel(name: string | undefined): string {
+    return `Perfil de ${name ?? ""}`.trim();
+}

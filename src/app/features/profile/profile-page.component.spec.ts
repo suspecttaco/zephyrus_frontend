@@ -1,0 +1,158 @@
+import { signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { provideHttpClient } from "@angular/common/http";
+import { provideHttpClientTesting } from "@angular/common/http/testing";
+import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
+import { THEME_STORAGE } from "@app/core/theme";
+import { NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { ProfilePageComponent } from "./profile-page.component";
+import { queryButton, queryInput } from "@app/testing/dom";
+
+const USER: SessionUser = {
+    id: "1",
+    email: "ana@example.com",
+    name: "Ana López",
+    role: "MEMBER",
+    createdAt: "2026-12-02T18:00:00.000Z",
+};
+
+class FakeStorage {
+    readonly data = new Map<string, string>();
+    getItem(key: string) {
+        return this.data.get(key) ?? null;
+    }
+    setItem(key: string, value: string) {
+        this.data.set(key, value);
+    }
+}
+
+function setup(user: SessionUser = USER, storage = new FakeStorage()) {
+    const auth = { user: signal<SessionUser | null>(user), role: signal<GlobalRole>(user.role), logout: vi.fn() };
+    TestBed.configureTestingModule({
+        providers: [
+            provideHttpClient(),
+            provideHttpClientTesting(),
+            { provide: AuthService, useValue: { ...auth, status: signal("authenticated") } },
+            { provide: THEME_STORAGE, useValue: storage },
+            { provide: NOW, useValue: () => new Date("2026-12-05T18:00:00Z") },
+            { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+        ],
+    });
+    const fixture = TestBed.createComponent(ProfilePageComponent);
+    fixture.detectChanges();
+    return {
+        fixture,
+        auth: TestBed.inject(AuthService) as unknown as typeof auth,
+        storage,
+        el: fixture.nativeElement as HTMLElement,
+    };
+}
+
+afterEach(() => {
+    document.documentElement.removeAttribute("data-theme");
+});
+
+describe("ProfilePageComponent", () => {
+    it("muestra el h1 «Perfil» y la tarjeta de identidad con avatar, nombre, correo y fecha de alta medium", () => {
+        const { el } = setup();
+        expect(el.querySelector("h1")?.textContent.trim()).toBe("Perfil");
+        expect(el.querySelector("zx-avatar")?.textContent.trim()).toBe("AL");
+        expect(el.querySelector("#profile-name")?.textContent.trim()).toBe("Ana López");
+        expect(el.textContent).toContain("ana@example.com");
+        expect(el.textContent).toContain("Cuenta creada el 2 dic 2026");
+    });
+
+    it.each([
+        ["HOUSEHOLD_ADMIN", "Administrador del hogar", ["bg-surface-container-low", "text-primary"]],
+        ["MEMBER", "Miembro", ["bg-surface-container", "text-on-surface"]],
+        ["READER", "Lector", ["bg-surface-container-low", "text-on-surface-variant"]],
+    ] as const)("rol %s: píldora «%s» redondeada con sus clases", (role, label, classes) => {
+        const { el } = setup({ ...USER, role });
+        const pill = [...el.querySelectorAll("span")].find((span) => span.textContent.trim() === label);
+        expect(pill).toBeDefined();
+        expect(pill?.classList.contains("rounded-full")).toBe(true);
+        for (const name of classes) {
+            expect(pill?.classList.contains(name)).toBe(true);
+        }
+    });
+
+    it("estructura por secciones: h2 de Datos personales, Preferencias y Sesión sobre tarjetas", () => {
+        const { el } = setup();
+        const sections = [...el.querySelectorAll("zx-profile-section section")];
+        expect(sections.map((s) => s.querySelector("h2")?.textContent.trim())).toEqual([
+            "Datos personales",
+            "Preferencias",
+            "Sesión",
+        ]);
+        for (const section of sections) {
+            expect(section.classList.contains("bg-surface")).toBe(true);
+            expect(section.getAttribute("aria-labelledby")).toBe(section.querySelector("h2")?.id);
+        }
+    });
+
+    it("Preferencias es una lista de filas con «Modo oscuro» y su ayuda", () => {
+        const { el } = setup();
+        const preferences = [...el.querySelectorAll("zx-profile-section")].find(
+            (s) => s.querySelector("h2")?.textContent.trim() === "Preferencias",
+        );
+        const list = preferences?.querySelector("ul");
+        expect(list?.classList.contains("divide-y")).toBe(true);
+        expect(list?.querySelectorAll(":scope > li")).toHaveLength(1);
+        expect(list?.textContent).toContain("Modo oscuro");
+        expect(list?.textContent).toContain("Se guarda solo en este dispositivo.");
+    });
+
+    it("el interruptor refleja el tema actual y lo cambia de inmediato", () => {
+        const { fixture, el, storage } = setup();
+        const toggle = queryButton(el, "button[role='switch']");
+        expect(toggle.getAttribute("aria-checked")).toBe("false");
+        toggle.click();
+        fixture.detectChanges();
+        expect(toggle.getAttribute("aria-checked")).toBe("true");
+        expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+        expect(storage.data.get("zx.theme")).toBe("dark");
+        toggle.click();
+        fixture.detectChanges();
+        expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+    });
+
+    it("con el tema oscuro guardado, al abrir el interruptor ya está activo", () => {
+        const storage = new FakeStorage();
+        storage.setItem("zx.theme", "dark");
+        const { el } = setup(USER, storage);
+        expect(el.querySelector("button[role='switch']")?.getAttribute("aria-checked")).toBe("true");
+    });
+
+    it("«Cerrar sesión» llama a logout y muestra el aviso", () => {
+        const { auth, el } = setup();
+        const button = [...el.querySelectorAll("button")].find((b) => b.textContent.includes("Cerrar sesión"));
+        button?.click();
+        expect(auth.logout).toHaveBeenCalledTimes(1);
+        expect(
+            TestBed.inject(ToastService)
+                .toasts()
+                .map((t) => t.message),
+        ).toEqual(["Cerraste sesión."]);
+    });
+
+    it("no muestra datos que /auth/me no entrega ni cambio de contraseña", () => {
+        const { el } = setup();
+        expect(el.textContent).not.toMatch(/contraseña|teléfono|dirección|moneda/i);
+        expect(el.querySelector("input[type='password']")).toBeNull();
+    });
+
+    it("limita el ancho a max-w-2xl", () => {
+        const { el } = setup();
+        expect(el.classList.contains("max-w-2xl")).toBe(true);
+    });
+
+    it("hasUnsavedChanges refleja el formulario", () => {
+        const { fixture, el } = setup();
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+        const input = queryInput(el, "input[autocomplete='name']");
+        input.value = "Otra";
+        input.dispatchEvent(new Event("input"));
+        fixture.detectChanges();
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+    });
+});

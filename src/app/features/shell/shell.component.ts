@@ -1,0 +1,132 @@
+import { Dialog } from "@angular/cdk/dialog";
+import type { ElementRef } from "@angular/core";
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DOCUMENT,
+    DestroyRef,
+    Injector,
+    computed,
+    inject,
+    signal,
+    viewChild,
+} from "@angular/core";
+import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from "@angular/router";
+import { filter } from "rxjs";
+import { AppHeaderComponent } from "./app-header.component";
+import { availableNavItems, listItems, NAV_ITEMS } from "./nav-items";
+import { openNavDrawer } from "./nav-drawer.component";
+import { SHELL_TEXTS } from "./shell-texts";
+import { SidebarComponent } from "./sidebar.component";
+import { UnreadCountService } from "./unread-count.service";
+
+const HIDDEN_BEFORE_REFRESH_MS = 60_000;
+
+function pathOf(url: string): string {
+    return url.split(/[?#]/)[0] ?? url;
+}
+
+@Component({
+    selector: "zx-shell",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [AppHeaderComponent, RouterOutlet, SidebarComponent],
+    providers: [UnreadCountService],
+    host: { class: "block min-h-dvh bg-background text-on-background" },
+    template: `
+        <a
+            href="#contenido"
+            class="sr-only focus:not-sr-only focus:fixed focus:left-gutter-md focus:top-gutter-md focus:z-[1200] focus:rounded focus:bg-primary focus:px-gutter-md focus:py-gutter-sm focus:font-label focus:text-label-lg focus:text-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            (click)="skip($event)"
+            >{{ texts.skipToContent }}</a
+        >
+        <div class="lg:flex">
+            <zx-sidebar [items]="sidebarItems()" />
+            <div class="flex min-h-dvh min-w-0 flex-1 flex-col">
+                <zx-app-header (menuRequested)="openMenu()" />
+                <main
+                    #main
+                    id="contenido"
+                    tabindex="-1"
+                    class="mx-auto w-full max-w-content flex-1 p-gutter-md pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] focus:outline-none lg:p-gutter-xl"
+                >
+                    <div #route [attr.data-route-key]="routeKey()">
+                        <router-outlet />
+                    </div>
+                </main>
+            </div>
+        </div>
+    `,
+})
+export class ShellComponent {
+    private readonly router = inject(Router);
+    private readonly document = inject(DOCUMENT);
+    private readonly dialog = inject(Dialog);
+    private readonly injector = inject(Injector);
+    private readonly unread = inject(UnreadCountService);
+    private readonly main = viewChild.required<ElementRef<HTMLElement>>("main");
+    private readonly route = viewChild.required<ElementRef<HTMLElement>>("route");
+
+    protected readonly texts = SHELL_TEXTS;
+    private readonly available = availableNavItems(
+        NAV_ITEMS,
+        inject(ActivatedRoute).routeConfig?.children?.map((child) => child.path) ?? [],
+    );
+    protected readonly sidebarItems = computed(() => listItems(this.available));
+    protected readonly routeKey = signal<string | null>(null);
+
+    constructor() {
+        const destroyed = inject(DestroyRef);
+        const navigation = this.router.events
+            .pipe(filter((event) => event instanceof NavigationEnd))
+            .subscribe((event) => {
+                this.onNavigated(pathOf(event.urlAfterRedirects));
+            });
+        destroyed.onDestroy(() => {
+            navigation.unsubscribe();
+        });
+
+        void this.unread.refresh();
+        let hiddenAt: number | null = null;
+        const onVisibility = () => {
+            if (this.document.visibilityState === "hidden") {
+                hiddenAt = Date.now();
+            } else if (hiddenAt !== null && Date.now() - hiddenAt >= HIDDEN_BEFORE_REFRESH_MS) {
+                hiddenAt = null;
+                void this.unread.refresh();
+            } else {
+                hiddenAt = null;
+            }
+        };
+        this.document.addEventListener("visibilitychange", onVisibility);
+        destroyed.onDestroy(() => {
+            this.document.removeEventListener("visibilitychange", onVisibility);
+        });
+    }
+
+    protected skip(event: Event): void {
+        event.preventDefault();
+        this.focusMain();
+    }
+
+    protected openMenu(): void {
+        openNavDrawer(this.dialog, this.injector, this.sidebarItems());
+    }
+
+    private onNavigated(path: string): void {
+        const previous = this.routeKey();
+        this.routeKey.set(path);
+        if (previous === null || previous === path) {
+            return;
+        }
+        // Se reinicia la animación sobre el mismo contenedor: recrearlo instanciaría dos veces la pantalla nueva.
+        const element = this.route().nativeElement;
+        element.classList.remove("zx-route-enter");
+        element.getBoundingClientRect();
+        element.classList.add("zx-route-enter");
+        this.focusMain();
+    }
+
+    private focusMain(): void {
+        this.main().nativeElement.focus({ preventScroll: true });
+    }
+}

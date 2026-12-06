@@ -1,0 +1,84 @@
+import { Component, signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+import { RouterTestingHarness } from "@angular/router/testing";
+import { NavListComponent } from "./nav-list.component";
+import { NAV_ITEMS, type NavItem } from "./nav-items";
+
+@Component({ template: "" })
+class BlankComponent {}
+
+@Component({
+    imports: [NavListComponent],
+    template: `<zx-nav-list [items]="items()" (activated)="activations.set(activations() + 1)" />`,
+})
+class HostComponent {
+    readonly items = signal<readonly NavItem[]>(
+        NAV_ITEMS.filter((item) => ["home", "accounts", "cards"].includes(item.id)),
+    );
+    readonly activations = signal(0);
+}
+
+async function setup(url = "/") {
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([
+                { path: "", pathMatch: "full", component: BlankComponent },
+                { path: "cuentas", component: BlankComponent },
+                { path: "cuentas/:id", component: BlankComponent },
+                { path: "tarjetas", component: BlankComponent },
+            ]),
+        ],
+    });
+    const harness = await RouterTestingHarness.create();
+    const fixture = TestBed.createComponent(HostComponent);
+    await harness.navigateByUrl(url);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return { fixture, harness, host: fixture.componentInstance, root: fixture.nativeElement as HTMLElement };
+}
+
+const links = (root: HTMLElement) => [...root.querySelectorAll("a")];
+
+describe("NavListComponent", () => {
+    it("pinta un enlace por ítem con icono aria-hidden, texto, 44 px y destino absoluto", async () => {
+        const { root } = await setup();
+        const anchors = links(root);
+        expect(anchors.map((a) => a.textContent.replace(/\s+/g, " ").trim())).toEqual([
+            "dashboardInicio",
+            "receipt_longCuentas",
+            "credit_cardTarjetas y plazos",
+        ]);
+        expect(anchors.map((a) => a.getAttribute("href"))).toEqual(["/", "/cuentas", "/tarjetas"]);
+        for (const a of anchors) {
+            expect(a.classList.contains("min-h-11")).toBe(true);
+            expect(a.querySelector(".material-symbols-outlined")?.getAttribute("aria-hidden")).toBe("true");
+        }
+    });
+
+    it("Inicio es activo solo con la ruta exacta", async () => {
+        const { root } = await setup("/");
+        expect(links(root).map((a) => a.getAttribute("aria-current"))).toEqual(["page", null, null]);
+        const active = links(root)[0];
+        expect(active.classList.contains("bg-surface-container-low")).toBe(true);
+        expect(active.classList.contains("text-primary")).toBe(true);
+    });
+
+    it("los demás ítems se activan por prefijo y Inicio deja de serlo", async () => {
+        const { root } = await setup("/cuentas/abc");
+        expect(links(root).map((a) => a.getAttribute("aria-current"))).toEqual([null, "page", null]);
+        expect(links(root)[0].classList.contains("text-primary")).toBe(false);
+        expect(links(root)[1].classList.contains("text-primary")).toBe(true);
+    });
+
+    it("cambia el color con la transición de estado de 100 ms y emite activated al pulsar", async () => {
+        const { fixture, host, root } = await setup();
+        const anchor = links(root)[2];
+        expect(anchor.classList.contains("transition-colors")).toBe(true);
+        expect(anchor.classList.contains("duration-state-change")).toBe(true);
+        anchor.click();
+        fixture.detectChanges();
+        expect(host.activations()).toBe(1);
+    });
+});

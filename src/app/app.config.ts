@@ -7,18 +7,22 @@ import {
     provideZonelessChangeDetection,
     type ApplicationConfig,
 } from "@angular/core";
-import { provideRouter } from "@angular/router";
+import { provideRouter, withInMemoryScrolling } from "@angular/router";
 import { routes } from "@app/app.routes";
 import { errorInterceptor, GlobalErrorHandler } from "@app/core/api";
 import { AuthService, authInterceptor } from "@app/core/auth";
+import { ThemeService } from "@app/core/theme";
 
 export const appConfig: ApplicationConfig = {
     providers: [
         provideBrowserGlobalErrorListeners(),
         provideZonelessChangeDetection(),
         { provide: ErrorHandler, useClass: GlobalErrorHandler },
-        provideRouter(routes),
+        provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: "enabled" })),
         provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
+        provideAppInitializer(() => {
+            inject(ThemeService);
+        }),
         provideAppInitializer(() => inject(AuthService).restore()),
     ],
 };
