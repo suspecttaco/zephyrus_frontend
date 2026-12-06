@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { fillLogin, openLogin, SESSION_KEY, signIn, storedSession } from "./support/access";
-import { requestThroughApp } from "./support/app";
+import { expect, test, type Page } from "@playwright/test";
+import { fillLogin, openBell, openLogin, SESSION_KEY, signIn, storedSession } from "./support/access";
 import { registerViaApi } from "./support/users";
 
 test.describe("guardas y URL de retorno", () => {
@@ -9,9 +8,23 @@ test.describe("guardas y URL de retorno", () => {
         await expect(page).toHaveURL("/acceso");
     });
 
-    test("una ruta desconocida sin sesión termina en /acceso con su query como retorno", async ({ page }) => {
+    test("una ruta desconocida sin sesión termina en /acceso con su URL como retorno", async ({ page }) => {
         await page.goto("/no-existe?x=1");
-        await expect(page).toHaveURL(/\/acceso\?retorno=%2F%3Fx%3D1$/);
+        await expect(page).toHaveURL(/\/acceso\?retorno=%2Fno-existe%3Fx%3D1$/);
+    });
+
+    test("tras iniciar sesión, el retorno a una ruta desconocida muestra la 404 dentro del shell", async ({
+        page,
+        request,
+    }) => {
+        const user = await registerViaApi(request);
+        await page.goto("/no-existe?x=1");
+        await fillLogin(page, user.email, user.password);
+        await page.getByRole("button", { name: "Entrar", exact: true }).click();
+        await expect(page).toHaveURL("/no-existe?x=1");
+        await expect(page.getByRole("heading", { name: "No encontramos esta página" })).toBeVisible();
+        await expect(page.getByRole("main")).toContainText("La dirección no existe o ya no está disponible.");
+        await expect(page).toHaveTitle("No encontrada · Zephyrus");
     });
 
     test("con un retorno interno vuelve a él tras iniciar sesión", async ({ page, request }) => {
@@ -43,6 +56,15 @@ test.describe("guardas y URL de retorno", () => {
     });
 });
 
+async function rejectUnreadCount(page: Page): Promise<void> {
+    await page.route("**/api/v1/notificaciones/unread-count", async (route) => {
+        await route.fulfill({
+            status: 401,
+            json: { error: { code: "unauthorized", message: "Unauthorized" } },
+        });
+    });
+}
+
 test.describe("expiración simulada", () => {
     test("(a) un 401 en una petición autenticada lleva a /acceso?motivo=expirada con aviso", async ({
         page,
@@ -50,13 +72,8 @@ test.describe("expiración simulada", () => {
     }) => {
         const user = await registerViaApi(request);
         await signIn(page, user);
-        await page.route("**/api/v1/auth/me", async (route) => {
-            await route.fulfill({
-                status: 401,
-                json: { error: { code: "unauthorized", message: "Unauthorized" } },
-            });
-        });
-        await requestThroughApp(page, "/auth/me");
+        await rejectUnreadCount(page);
+        await openBell(page);
         await expect(page).toHaveURL("/acceso?motivo=expirada");
         await expect(page.getByRole("status")).toContainText("Tu sesión expiró. Inicia sesión de nuevo.");
         expect(await storedSession(page)).toBeNull();
@@ -100,15 +117,10 @@ test.describe("expiración simulada", () => {
     }) => {
         const user = await registerViaApi(request);
         await signIn(page, user);
-        await page.route("**/api/v1/auth/me", async (route) => {
-            await route.fulfill({
-                status: 401,
-                json: { error: { code: "unauthorized", message: "Unauthorized" } },
-            });
-        });
-        await requestThroughApp(page, "/auth/me");
+        await rejectUnreadCount(page);
+        await openBell(page);
         await expect(page).toHaveURL("/acceso?motivo=expirada");
-        await page.unroute("**/api/v1/auth/me");
+        await page.unroute("**/api/v1/notificaciones/unread-count");
         await fillLogin(page, user.email, user.password);
         await page.getByRole("button", { name: "Entrar", exact: true }).click();
         await expect(page).toHaveURL("/");

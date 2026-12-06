@@ -6,6 +6,7 @@ import {
     openRegister,
     SESSION_KEY,
     signIn,
+    signOut,
     storedSession,
     trackConsole,
 } from "./support/access";
@@ -14,9 +15,7 @@ import { newUser, registerViaApi } from "./support/users";
 const ENGLISH = /\b(Must be|Required|Invalid|Unknown field|The value|at least|at most)\b/;
 
 test.describe("registro", () => {
-    test("crea la cuenta, entra al inicio con el nombre y el rol Miembro, y la recarga conserva la sesión", async ({
-        page,
-    }) => {
+    test("crea la cuenta, entra al inicio con el nombre y la recarga conserva la sesión", async ({ page }) => {
         const user = newUser();
         const messages = trackConsole(page);
         await openRegister(page);
@@ -25,8 +24,6 @@ test.describe("registro", () => {
         await expect(page).toHaveURL("/");
         await expect(page).toHaveTitle("Inicio · Zephyrus");
         await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
-        await expect(page.getByText(user.email)).toBeVisible();
-        await expect(page.getByText("Miembro", { exact: true })).toBeVisible();
         const session = await storedSession(page);
         expect(session?.accessToken.split(".")).toHaveLength(3);
         expect(session?.expiresAt).toBeGreaterThan(Date.now());
@@ -90,7 +87,7 @@ test.describe("inicio y cierre de sesión", () => {
         expect(session).not.toBeNull();
         const token = session?.accessToken ?? "";
         const logout = page.waitForResponse((response) => response.url().endsWith("/auth/logout"));
-        await page.getByRole("button", { name: "Cerrar sesión" }).click();
+        await signOut(page, user);
         await expect(page).toHaveURL("/acceso");
         expect(await storedSession(page)).toBeNull();
         expect((await logout).status()).toBe(204);
