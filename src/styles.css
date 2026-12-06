@@ -1,3 +1,12 @@
 @import "tailwindcss";
+@import "@angular/cdk/overlay-prebuilt.css";
 @import "./styles/fonts.css";
 @import "./styles/theme.css";
+@import "./styles/motion.css";
+
+/* Los botones flotantes del móvil ocupan la franja superior: el foco y los anclajes no deben quedar debajo. */
+@media (max-width: 1023.98px) {
+    html {
+        scroll-padding-top: calc(4.5rem + env(safe-area-inset-top));
+    }
+}

@@ -341,6 +341,36 @@ describe("AuthService", () => {
         });
     });
 
+    describe("updateUser", () => {
+        const UPDATED = { ...USER, name: "Ana María", email: "ana.maria@example.com" };
+
+        it("asigna el usuario autenticado sin pedir /auth/me ni tocar el token ni la expiración", async () => {
+            const { service, http } = setup();
+            const done = service.login({ email: "a@b.c", password: "x" });
+            http.expectOne("/api/v1/auth/login").flush(session());
+            await done;
+            const stored = sessionStorage.getItem(SESSION_STORAGE_KEY);
+            service.updateUser(UPDATED);
+            expect(service.user()).toEqual(UPDATED);
+            expect(service.accessToken()).toBe(TOKEN);
+            expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBe(stored);
+            expect(service.status()).toBe("authenticated");
+            http.expectNone(() => true);
+            vi.advanceTimersByTime(3_599_000);
+            expect(service.status()).toBe("authenticated");
+            vi.advanceTimersByTime(2000);
+            expect(service.status()).toBe("anonymous");
+        });
+
+        it("se ignora si la sesión no está autenticada", async () => {
+            const { service } = setup();
+            await service.restore();
+            service.updateUser(UPDATED);
+            expect(service.user()).toBeNull();
+            expect(service.status()).toBe("anonymous");
+        });
+    });
+
     it("el token no aparece en ningún console.*", async () => {
         const spies = (["log", "info", "warn", "error", "debug"] as const).map((method) =>
             vi.spyOn(console, method).mockImplementation(() => undefined),

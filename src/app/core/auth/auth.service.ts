@@ -101,6 +101,12 @@ export class AuthService {
         }
     }
 
+    updateUser(user: SessionUser): void {
+        if (this.statusState() === "authenticated") {
+            this.userState.set(user);
+        }
+    }
+
     hasRole(...roles: GlobalRole[]): boolean {
         const role = this.role();
         return role !== null && roles.includes(role);

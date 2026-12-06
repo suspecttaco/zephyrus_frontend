@@ -1,0 +1,172 @@
+.zx-route-enter {
+    animation: zx-route-in var(--zx-duration-base) var(--zx-ease-enter) backwards;
+}
+
+.zx-surface-in {
+    animation: zx-surface-in var(--duration-surface-enter) var(--ease-surface-enter) backwards;
+}
+
+.zx-surface-out {
+    animation: zx-surface-out var(--duration-surface-exit) var(--ease-surface-exit) forwards;
+}
+
+.zx-toast-in {
+    animation: zx-toast-in var(--duration-surface-enter) var(--ease-surface-enter) backwards;
+}
+
+.zx-toast-out {
+    animation: zx-toast-out var(--duration-surface-exit) var(--ease-surface-exit) forwards;
+}
+
+/* El sistema de diseño no define velo: --zx-inverse-surface es claro en el tema oscuro y aclararía la página. */
+:root {
+    --zx-scrim: rgb(10 11 16 / 0.5);
+}
+
+.zx-scrim {
+    background-color: var(--zx-scrim);
+    animation: zx-fade-in var(--duration-surface-enter) var(--ease-surface-enter) backwards;
+}
+
+.zx-scrim-out {
+    animation: zx-fade-out var(--duration-surface-exit) var(--ease-surface-exit) forwards;
+}
+
+.zx-drawer-panel {
+    animation: zx-drawer-in var(--duration-surface-enter) var(--ease-surface-enter) backwards;
+}
+
+.zx-drawer-out {
+    animation: zx-drawer-out var(--duration-surface-exit) var(--ease-surface-exit) forwards;
+}
+
+.zx-skeleton-block {
+    animation: zx-pulse var(--zx-duration-pulse) ease-in-out infinite;
+}
+
+.zx-field-shake {
+    animation: zx-shake var(--zx-duration-base) var(--zx-ease-standard);
+}
+
+.zx-error-msg {
+    animation: zx-error-in var(--zx-duration-base) var(--zx-ease-enter) both;
+}
+
+@keyframes zx-route-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes zx-surface-in {
+    from {
+        opacity: 0;
+        transform: scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes zx-surface-out {
+    to {
+        opacity: 0;
+        transform: scale(0.97);
+    }
+}
+
+@keyframes zx-toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes zx-toast-out {
+    to {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+}
+
+@keyframes zx-drawer-in {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: none;
+    }
+}
+
+@keyframes zx-drawer-out {
+    to {
+        transform: translateX(-100%);
+    }
+}
+
+@keyframes zx-pulse {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.55;
+    }
+}
+
+@keyframes zx-shake {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+    33% {
+        transform: translateX(-4px);
+    }
+    66% {
+        transform: translateX(4px);
+    }
+}
+
+@keyframes zx-error-in {
+    from {
+        opacity: 0;
+        transform: translateY(-2px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .zx-route-enter,
+    .zx-surface-in,
+    .zx-toast-in,
+    .zx-scrim,
+    .zx-drawer-panel,
+    .zx-error-msg {
+        animation: zx-fade-in var(--zx-duration-fast) linear backwards !important;
+    }
+
+    .zx-surface-out,
+    .zx-toast-out,
+    .zx-scrim-out,
+    .zx-drawer-out {
+        animation: zx-fade-out var(--zx-duration-fast) linear forwards !important;
+    }
+
+    .zx-skeleton-block,
+    .zx-field-shake {
+        animation: none !important;
+    }
+}

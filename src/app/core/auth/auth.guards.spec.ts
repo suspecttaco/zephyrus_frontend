@@ -58,7 +58,7 @@ describe("anonymousGuard", () => {
 });
 
 describe("rutas protegidas", () => {
-    it("una ruta desconocida llega a '' y, sin sesión, termina en /acceso", async () => {
+    it("sin sesión, una ruta desconocida termina en /acceso con retorno de la URL pedida", async () => {
         TestBed.configureTestingModule({
             providers: [
                 provideRouter(routes),
@@ -67,6 +67,6 @@ describe("rutas protegidas", () => {
         });
         const harness = await RouterTestingHarness.create();
         await harness.navigateByUrl("/no-existe");
-        expect(TestBed.inject(Router).url).toBe("/acceso");
+        expect(TestBed.inject(Router).url).toBe("/acceso?retorno=%2Fno-existe");
     });
 });
