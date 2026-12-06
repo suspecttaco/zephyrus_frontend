@@ -48,7 +48,7 @@ test.describe("estructura del shell", () => {
         }
     });
 
-    test("la lista contiene solo Inicio y no Perfil; en escritorio el bloque del pie abre el menú de cuenta", async ({
+    test("la lista contiene Inicio y Cuentas y no Perfil; en escritorio el bloque del pie abre el menú de cuenta", async ({
         page,
         request,
     }) => {
@@ -56,7 +56,7 @@ test.describe("estructura del shell", () => {
         const current = page.getByRole("navigation", { name: "Navegación principal" });
         if (isDesktop(page)) {
             await expect(current.getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
-            await expect(current.getByRole("link")).toHaveText([/Inicio$/]);
+            await expect(current.getByRole("link")).toHaveText([/Inicio$/, /Cuentas$/]);
             await expect(current.getByRole("link", { name: "Perfil" })).toHaveCount(0);
             const block = page.getByRole("button", { name: `Menú de cuenta de ${user.name}` });
             await expect(block).toHaveAttribute("aria-haspopup", "dialog");
@@ -96,7 +96,7 @@ test.describe("estructura del shell", () => {
             await expect(visibleProfileLinks).toHaveCount(1);
             await expect(drawer.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
             await expect(drawer.getByText("Zephyrus")).toBeVisible();
-            await expect(drawer.getByRole("navigation").getByRole("link")).toHaveText([/Inicio$/]);
+            await expect(drawer.getByRole("navigation").getByRole("link")).toHaveText([/Inicio$/, /Cuentas$/]);
         }
     });
 

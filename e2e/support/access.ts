@@ -102,3 +102,16 @@ export async function mockUnreadCount(page: Page, unreadCount: number): Promise<
         await route.fulfill({ json: { unreadCount } });
     });
 }
+
+export async function goToAccounts(page: Page): Promise<void> {
+    if (isDesktop(page)) {
+        await page
+            .getByRole("navigation", { name: "Navegación principal" })
+            .getByRole("link", { name: "Cuentas" })
+            .click();
+    } else {
+        await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
+        await page.getByRole("dialog", { name: "Menú de navegación" }).getByRole("link", { name: "Cuentas" }).click();
+    }
+    await expect(page).toHaveURL("/cuentas");
+}
