@@ -368,7 +368,8 @@
         animation: zx-fade-out var(--zx-duration-fast) linear forwards !important;
     }
 
-    [data-testid="tab-indicator"] {
+    [data-testid="tab-indicator"],
+    [data-testid="segment-indicator"] {
         transition-duration: 0ms !important;
     }
 

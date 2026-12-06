@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, input } from "@angular/core";
     selector: "zx-empty-state",
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
-        class: "mx-auto flex w-full max-w-sm flex-col items-center gap-gutter-md bg-surface border border-outline-variant rounded p-gutter-xl text-center",
+        class: "zx-content-in mx-auto flex w-full max-w-sm flex-col items-center gap-gutter-md bg-surface border border-outline-variant rounded p-gutter-xl text-center",
     },
     template: `
         <span

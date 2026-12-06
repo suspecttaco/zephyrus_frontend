@@ -48,6 +48,12 @@ class PlainHostComponent {
     readonly touches = signal(0);
 }
 
+@Component({
+    imports: [TextFieldComponent],
+    template: `<zx-text-field label="Día de corte" inputmode="numeric" />`,
+})
+class InputmodeHostComponent {}
+
 function plain() {
     const fixture = TestBed.createComponent(PlainHostComponent);
     fixture.detectChanges();
@@ -116,6 +122,14 @@ describe("TextFieldComponent", () => {
         host.hint.set(undefined);
         fixture.detectChanges();
         expect(input().getAttribute("aria-describedby")).toBe(list.id);
+    });
+
+    it("sin inputmode no lo declara y con inputmode lo aplica al input", () => {
+        const { input } = plain();
+        expect(input().hasAttribute("inputmode")).toBe(false);
+        const fixture = TestBed.createComponent(InputmodeHostComponent);
+        fixture.detectChanges();
+        expect(queryInput(fixture.nativeElement as HTMLElement, "input").getAttribute("inputmode")).toBe("numeric");
     });
 
     it("deshabilitado desactiva el input", () => {

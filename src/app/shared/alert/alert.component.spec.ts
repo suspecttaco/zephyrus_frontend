@@ -20,6 +20,10 @@ function setup() {
 }
 
 describe("AlertComponent", () => {
+    it("aparece con la entrada de mensajes (zx-error-msg)", () => {
+        expect(setup().alert.classList.contains("zx-error-msg")).toBe(true);
+    });
+
     it("error: role=alert, tokens de error, icono error y contenido proyectado", () => {
         const { alert } = setup();
         expect(alert.getAttribute("role")).toBe("alert");

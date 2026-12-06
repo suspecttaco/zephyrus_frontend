@@ -10,7 +10,7 @@ import {
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
-import { AlertComponent } from "@app/shared";
+import { AlertComponent, leavePane } from "@app/shared";
 import { AUTH_TEXTS } from "./auth-texts";
 import { LoginFormComponent } from "./login-form.component";
 import { RegisterFormComponent } from "./register-form.component";
@@ -133,12 +133,8 @@ export class AccessPageComponent {
     protected readonly expired = computed(() => this.params().get("motivo") === "expirada");
     protected readonly returnTo = computed(() => this.params().get("retorno"));
 
-    protected leave({ target, animationComplete }: AnimationCallbackEvent): void {
-        const pane = target as HTMLElement;
-        pane.inert = true;
-        pane.setAttribute("aria-hidden", "true");
-        pane.classList.add(`zx-pane-out-${this.direction() ?? "forward"}`);
-        pane.addEventListener("animationend", animationComplete, { once: true });
+    protected leave(event: AnimationCallbackEvent): void {
+        leavePane(event, this.direction() ?? "forward");
     }
 
     protected select(mode: AccessMode): void {

@@ -62,7 +62,7 @@ export class ErrorStateComponent {
 
     protected readonly classes = computed(
         () =>
-            "mx-auto flex w-full max-w-sm flex-col items-center gap-gutter-md text-center " +
+            "zx-content-in mx-auto flex w-full max-w-sm flex-col items-center gap-gutter-md text-center " +
             (this.compact() ? "p-gutter-md" : "bg-surface border border-outline-variant rounded p-gutter-xl"),
     );
     protected readonly iconName = computed(() => this.icon() ?? this.preset().icon);

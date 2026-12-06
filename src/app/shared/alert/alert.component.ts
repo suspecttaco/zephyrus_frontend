@@ -21,7 +21,7 @@ export class AlertComponent {
     protected readonly iconName = computed(() => this.icon() ?? this.variant());
     protected readonly classes = computed(() =>
         this.variant() === "error"
-            ? "p-gutter-sm rounded flex items-center gap-gutter-sm bg-error-container text-on-error-container"
-            : "p-gutter-sm rounded flex items-center gap-gutter-sm bg-warning-container text-on-warning-container border border-outline-variant",
+            ? "zx-error-msg p-gutter-sm rounded flex items-center gap-gutter-sm bg-error-container text-on-error-container"
+            : "zx-error-msg p-gutter-sm rounded flex items-center gap-gutter-sm bg-warning-container text-on-warning-container border border-outline-variant",
     );
 }

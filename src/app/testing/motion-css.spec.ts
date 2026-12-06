@@ -34,7 +34,17 @@ describe("motion.css", () => {
     });
 
     it("el pulso del esqueleto y la vibración quedan estáticos con movimiento reducido", () => {
-        expect(REDUCED).toMatch(/\.zx-skeleton-block,\s*\.zx-field-shake\s*\{\s*animation:\s*none/);
+        expect(REDUCED).toMatch(/\.zx-skeleton-block,\s*\.zx-bar-fill,\s*\.zx-field-shake\s*\{\s*animation:\s*none/);
+    });
+
+    it("las entradas escalonadas, la salida de elementos y el relleno de barra usan tokens y se reducen", () => {
+        expect(rule(BASE, "zx-item-in")).toContain("var(--zx-stagger-step)");
+        expect(rule(BASE, "zx-item-out")).toContain("var(--zx-ease-exit)");
+        expect(rule(BASE, "zx-bar-fill")).toContain("var(--zx-duration-slow)");
+        for (const name of ["zx-item-in", "zx-content-in", "zx-item-out"]) {
+            expect(REDUCED).toMatch(new RegExp(String.raw`\.${name}\b`));
+        }
+        expect(REDUCED).toMatch(/\.zx-item-in\s*\{\s*animation-delay:\s*0ms/);
     });
 
     it("las entradas se reducen a un fundido de 100 ms sin traslación ni escala", () => {

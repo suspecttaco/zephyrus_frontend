@@ -40,6 +40,25 @@
     animation: zx-drawer-out var(--duration-surface-exit) var(--ease-surface-exit) forwards;
 }
 
+.zx-item-in {
+    animation: zx-toast-in var(--zx-duration-base) var(--zx-ease-enter) backwards;
+    animation-delay: calc(var(--zx-index, 0) * var(--zx-stagger-step));
+}
+
+.zx-item-out {
+    pointer-events: none;
+    animation: zx-surface-out var(--zx-duration-base) var(--zx-ease-exit) forwards;
+}
+
+.zx-content-in {
+    animation: zx-fade-in var(--zx-duration-base) var(--zx-ease-enter) backwards;
+}
+
+.zx-bar-fill {
+    transform-origin: left center;
+    animation: zx-bar-in var(--zx-duration-slow) var(--zx-ease-standard) backwards;
+}
+
 .zx-skeleton-block {
     animation: zx-pulse var(--zx-duration-pulse) ease-in-out infinite;
 }
@@ -60,6 +79,12 @@
     to {
         opacity: 1;
         transform: none;
+    }
+}
+
+@keyframes zx-bar-in {
+    from {
+        transform: scaleX(0);
     }
 }
 
@@ -150,6 +175,8 @@
 
 @media (prefers-reduced-motion: reduce) {
     .zx-route-enter,
+    .zx-item-in,
+    .zx-content-in,
     .zx-surface-in,
     .zx-toast-in,
     .zx-scrim,
@@ -158,6 +185,7 @@
         animation: zx-fade-in var(--zx-duration-fast) linear backwards !important;
     }
 
+    .zx-item-out,
     .zx-surface-out,
     .zx-toast-out,
     .zx-scrim-out,
@@ -165,7 +193,12 @@
         animation: zx-fade-out var(--zx-duration-fast) linear forwards !important;
     }
 
+    .zx-item-in {
+        animation-delay: 0ms !important;
+    }
+
     .zx-skeleton-block,
+    .zx-bar-fill,
     .zx-field-shake {
         animation: none !important;
     }

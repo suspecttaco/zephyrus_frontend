@@ -14,6 +14,7 @@ import { FieldBase } from "./field-base";
             [value]="value()"
             [disabled]="disabled()"
             [attr.autocomplete]="autocomplete() ?? null"
+            [attr.inputmode]="inputmode() ?? null"
             [attr.placeholder]="placeholder() ?? null"
             [attr.aria-invalid]="showErrors() ? 'true' : null"
             [attr.aria-describedby]="describedBy()"
@@ -44,4 +45,5 @@ import { FieldBase } from "./field-base";
 export class TextFieldComponent extends FieldBase {
     readonly type = input<"text" | "email">("text");
     readonly autocomplete = input<string>();
+    readonly inputmode = input<"numeric" | "decimal">();
 }
