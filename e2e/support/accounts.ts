@@ -14,15 +14,31 @@ export interface SeededAccount {
     name: string;
 }
 
+export interface MovementSeed {
+    type: "INCOME" | "EXPENSE" | "TRANSFER";
+    amountInCents: number;
+    description?: string;
+    category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER";
+    destinationAccountId?: string;
+    date?: string;
+}
+
 export interface AccountsApiSession {
     token: string;
     create(seed: AccountSeed): Promise<SeededAccount>;
     move(accountId: string, type: "INCOME" | "EXPENSE", amountInCents: number): Promise<void>;
+    addMovement(accountId: string, seed: MovementSeed): Promise<void>;
 }
 
 export async function accountsApi(request: APIRequestContext, user: TestUser): Promise<AccountsApiSession> {
     const token = await loginViaApi(request, user);
     const headers = { Authorization: `Bearer ${token}` };
+    const postMovement = async (accountId: string, data: object) => {
+        const response = await request.post(`/api/v1/accounts/${accountId}/movements`, { headers, data });
+        if (response.status() !== 201) {
+            throw new Error(`No se pudo preparar el movimiento: HTTP ${String(response.status())}`);
+        }
+    };
     return {
         token,
         async create(seed) {
@@ -33,13 +49,10 @@ export async function accountsApi(request: APIRequestContext, user: TestUser): P
             return (await response.json()) as SeededAccount;
         },
         async move(accountId, type, amountInCents) {
-            const response = await request.post(`/api/v1/accounts/${accountId}/movements`, {
-                headers,
-                data: { type, amountInCents, description: "Movimiento de prueba" },
-            });
-            if (response.status() !== 201) {
-                throw new Error(`No se pudo preparar el movimiento: HTTP ${String(response.status())}`);
-            }
+            await postMovement(accountId, { type, amountInCents, description: "Movimiento de prueba" });
+        },
+        async addMovement(accountId, seed) {
+            await postMovement(accountId, { description: "", ...seed });
         },
     };
 }

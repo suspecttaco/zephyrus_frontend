@@ -1,0 +1,564 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mockUnreadCount, signIn } from "./support/access";
+import { accountsApi } from "./support/accounts";
+import { contrast } from "./support/contrast";
+import { newUser, registerViaApi } from "./support/users";
+
+type Request = Parameters<typeof registerViaApi>[0];
+
+async function start(page: Page, request: Request) {
+    const user = await registerViaApi(request, newUser());
+    const api = await accountsApi(request, user);
+    await mockUnreadCount(page, 0);
+    return { user, api };
+}
+
+async function open(page: Page, user: Awaited<ReturnType<typeof start>>["user"], url: string) {
+    await signIn(page, user);
+    await page.goto(url);
+}
+
+const overflow = (page: Page) =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+const toast = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
+const rows = (page: Page) => page.locator("zx-movement-row");
+const metrics = (page: Page) => page.locator("section[aria-labelledby='account-metrics']");
+const counter = (page: Page) => page.locator("zx-movements-section p[aria-live='polite']").first();
+const chip = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const moreFilters = (page: Page) => page.getByRole("button", { name: /^Más filtros/ });
+
+function recordAnimations(page: Page) {
+    return page.addInitScript(() => {
+        const names: string[] = [];
+        (window as unknown as { __anim: string[] }).__anim = names;
+        document.addEventListener("animationstart", (event) => {
+            names.push(event.animationName);
+        });
+    });
+}
+
+const animations = (page: Page) => page.evaluate(() => (window as unknown as { __anim: string[] }).__anim);
+
+test.describe("movimientos", () => {
+    test("el detalle sin movimientos muestra el vacío y «Registrar movimiento» abre el formulario con la cuenta elegida", async ({
+        page,
+        request,
+    }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await expect(page.getByRole("heading", { name: "Movimientos de Nómina", level: 2 })).toBeVisible();
+        await expect(page.getByText("Esta cuenta aún no tiene movimientos")).toBeVisible();
+        await page.locator("zx-empty-state").getByRole("link", { name: "Registrar movimiento" }).click();
+        await expect(page).toHaveURL(`/movimientos/nuevo?cuenta=${nomina.id}`);
+        await expect(page).toHaveTitle("Nuevo movimiento · Zephyrus");
+        await expect(page.getByRole("radio", { name: /Nómina/ })).toHaveAttribute("aria-checked", "true");
+        await expect(page.getByRole("radio", { name: "Egreso", exact: true })).toHaveAttribute("aria-checked", "true");
+        await expect(page.getByLabel("Fecha")).not.toHaveValue("");
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+
+    test("ingreso y egreso desde la interfaz actualizan el saldo y agregan su fila", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        await open(page, user, `/movimientos/nuevo?cuenta=${nomina.id}&tipo=INGRESO`);
+        const bodies: unknown[] = [];
+        page.on("request", (req) => {
+            if (req.method() === "POST" && req.url().endsWith(`/accounts/${nomina.id}/movements`)) {
+                bodies.push(req.postDataJSON());
+            }
+        });
+
+        await page.getByLabel("Monto").fill("1,000");
+        await page.getByLabel("Descripción").fill("Quincena");
+        await page.getByRole("button", { name: "Registrar ingreso" }).click();
+        await expect(toast(page, "Movimiento registrado.")).toBeVisible();
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
+        await expect(metrics(page)).toContainText("$1,000.00");
+        await expect(rows(page)).toHaveCount(1);
+        await expect(rows(page).first()).toContainText("Quincena");
+        await expect(rows(page).first()).toContainText("Ingreso de $1,000.00");
+        await expect(rows(page).first()).toContainText("Hoy");
+
+        await page.getByRole("link", { name: "Registrar movimiento" }).click();
+        await page.getByLabel("Monto").fill("250.50");
+        await page.getByLabel("Descripción").fill("Súper");
+        await page.getByLabel("Categoría").selectOption({ label: "Supermercado" });
+        await page.getByRole("button", { name: "Registrar egreso" }).click();
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
+        await expect(metrics(page)).toContainText("$749.50");
+        await expect(rows(page)).toHaveCount(2);
+        await expect(rows(page).first()).toContainText("Egreso de $250.50");
+        await expect(rows(page).first()).toContainText("Supermercado");
+        expect(bodies).toEqual([
+            { type: "INCOME", amountInCents: 100_000, description: "Quincena" },
+            { type: "EXPENSE", amountInCents: 25_050, description: "Súper", category: "GROCERIES" },
+        ]);
+    });
+
+    test("la transferencia aparece como enviada y como recibida y mueve ambos saldos", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        const ahorro = await api.create({ name: "Ahorro", type: "DEBIT" });
+        await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 500_000, description: "Fondeo" });
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await page.getByRole("link", { name: "Transferir" }).click();
+        await expect(page).toHaveURL(`/movimientos/nuevo?cuenta=${nomina.id}&tipo=TRANSFERENCIA`);
+        await expect(page.getByRole("radio", { name: "Transferencia", exact: true })).toHaveAttribute(
+            "aria-checked",
+            "true",
+        );
+        await expect(page.getByLabel("Categoría")).toHaveCount(0);
+        await page.getByLabel("Cuenta de destino").selectOption({ label: "Ahorro" });
+        await page.getByLabel("Monto").fill("1,200");
+        await page.getByRole("button", { name: "Registrar transferencia" }).click();
+        await expect(toast(page, "Movimiento registrado.")).toBeVisible();
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
+        await expect(metrics(page)).toContainText("$3,800.00");
+        await expect(rows(page).first()).toContainText("Transferencia a Ahorro");
+        await expect(rows(page).first()).toContainText("Transferencia enviada de $1,200.00");
+
+        await page.goto(`/cuentas/${ahorro.id}`);
+        await expect(metrics(page)).toContainText("$1,200.00");
+        await expect(rows(page)).toHaveCount(1);
+        await expect(rows(page).first()).toContainText("Transferencia de Nómina");
+        await expect(rows(page).first()).toContainText("Transferencia recibida de $1,200.00");
+    });
+
+    test("un egreso mayor que el saldo muestra el aviso, marca «Monto» y conserva lo escrito", async ({
+        page,
+        request,
+    }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 100_000, description: "Fondeo" });
+        await open(page, user, `/movimientos/nuevo?cuenta=${nomina.id}`);
+        await page.getByLabel("Monto").fill("5,000");
+        await page.getByLabel("Descripción").fill("Compra grande");
+        await page.getByRole("button", { name: "Registrar egreso" }).click();
+        await expect(page.getByRole("alert")).toHaveText(/Saldo insuficiente en «Nómina». Disponible: \$1,000.00./);
+        const amount = page.getByLabel("Monto");
+        await expect(amount).toHaveAttribute("aria-invalid", "true");
+        await expect(page.getByText("El monto es mayor que el saldo disponible.")).toBeVisible();
+        await expect(amount).toHaveValue("5,000");
+        await expect(page.getByLabel("Descripción")).toHaveValue("Compra grande");
+        await expect(page).toHaveURL(/\/movimientos\/nuevo/);
+        await amount.fill("500");
+        await page.getByRole("button", { name: "Registrar egreso" }).click();
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
+        await expect(metrics(page)).toContainText("$500.00");
+    });
+
+    test("un egreso que excede el límite de crédito muestra el aviso de límite", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        const oro = await api.create({ name: "Oro", type: "CREDIT", creditLimitInCents: 400_000, cutOffDay: 18 });
+        await open(page, user, `/movimientos/nuevo?cuenta=${oro.id}`);
+        await expect(page.getByRole("radio", { name: /Oro/ })).toContainText("$4,000.00");
+        await page.getByLabel("Monto").fill("5,000");
+        await page.getByRole("button", { name: "Registrar egreso" }).click();
+        await expect(page.getByRole("alert")).toHaveText(
+            /Excede el límite de crédito de «Oro». Crédito disponible: \$4,000.00./,
+        );
+        await expect(page.getByText("El monto es mayor que el crédito disponible.")).toBeVisible();
+        await expect(page.getByLabel("Monto")).toHaveAttribute("aria-invalid", "true");
+        await expect(page.getByLabel("Monto")).toHaveValue("5,000");
+    });
+
+    test("la validación del cliente no llama a la API y enfoca el primer campo inválido", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        await api.create({ name: "Nómina", type: "DEBIT" });
+        await api.create({ name: "Ahorro", type: "DEBIT" });
+        await open(page, user, "/movimientos/nuevo");
+        let posts = 0;
+        page.on("request", (req) => {
+            if (req.method() === "POST") {
+                posts += 1;
+            }
+        });
+        await page.getByRole("button", { name: "Registrar egreso" }).click();
+        await expect(page.getByText("Escribe un monto mayor que cero, por ejemplo 1,250.50.")).toBeVisible();
+        await expect(page.getByLabel("Monto")).toBeFocused();
+        await page.getByLabel("Monto").fill("10");
+        await page.getByRole("button", { name: "Registrar egreso" }).click();
+        await expect(page.getByText("Elige la cuenta de origen.")).toBeVisible();
+        await expect(page.getByRole("radio", { name: /Nómina/ })).toBeFocused();
+        expect(posts).toBe(0);
+    });
+
+    test("sin cuentas el formulario invita a crear una", async ({ page, request }) => {
+        const { user } = await start(page, request);
+        await open(page, user, "/movimientos/nuevo");
+        await expect(page.getByText("Primero crea una cuenta")).toBeVisible();
+        await page.getByRole("link", { name: "Crear cuenta" }).click();
+        await expect(page).toHaveURL("/cuentas/nueva");
+    });
+
+    test("con una sola cuenta «Transferencia» no está disponible", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        await api.create({ name: "Nómina", type: "DEBIT" });
+        await open(page, user, "/movimientos/nuevo");
+        await expect(page.getByRole("radio", { name: "Transferencia", exact: true })).toBeDisabled();
+        await expect(page.getByText("Necesitas al menos dos cuentas para transferir.")).toBeVisible();
+    });
+
+    test("salir del formulario con datos escritos pide confirmar y respeta la respuesta", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        await open(page, user, `/movimientos/nuevo?cuenta=${nomina.id}`);
+        await page.getByLabel("Monto").fill("10");
+        await page.getByRole("link", { name: "Cancelar" }).click();
+        const dialog = page.getByRole("alertdialog");
+        await expect(dialog).toContainText("¿Descartar el movimiento?");
+        await dialog.getByRole("button", { name: "Seguir editando" }).click();
+        await expect(page).toHaveURL(/\/movimientos\/nuevo/);
+        await page.getByRole("link", { name: "Cancelar" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Descartar" }).click();
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
+    });
+});
+
+test.describe("movimientos: filtros y paginación", () => {
+    async function seed(page: Page, request: Request) {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        const ahorro = await api.create({ name: "Ahorro", type: "DEBIT" });
+        const at = (day: string) => `${day}T12:00:00-06:00`;
+        await api.addMovement(nomina.id, {
+            type: "INCOME",
+            amountInCents: 100_000,
+            description: "Quincena",
+            date: at("2026-10-02"),
+        });
+        await api.addMovement(nomina.id, {
+            type: "EXPENSE",
+            amountInCents: 5000,
+            description: "Súper",
+            category: "GROCERIES",
+            date: at("2026-10-05"),
+        });
+        await api.addMovement(nomina.id, {
+            type: "EXPENSE",
+            amountInCents: 7000,
+            description: "Alquiler",
+            category: "RENT",
+            date: at("2026-10-20"),
+        });
+        await api.addMovement(nomina.id, {
+            type: "EXPENSE",
+            amountInCents: 1000,
+            description: "Café",
+            date: at("2026-11-15"),
+        });
+        await api.addMovement(nomina.id, {
+            type: "TRANSFER",
+            amountInCents: 10_000,
+            destinationAccountId: ahorro.id,
+            date: at("2026-10-10"),
+        });
+        return { user, nomina };
+    }
+
+    test("filtra por tipo, categoría y rango, y «Limpiar filtros» restablece", async ({ page, request }) => {
+        const { user, nomina } = await seed(page, request);
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await expect(rows(page)).toHaveCount(5);
+        await expect(counter(page)).toHaveText("5 movimientos");
+
+        await chip(page, "Ingresos").click();
+        await expect(rows(page)).toHaveCount(1);
+        await expect(counter(page)).toHaveText("1 resultado");
+        await expect(chip(page, "Ingresos")).toHaveAttribute("aria-pressed", "true");
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}?tipo=INGRESO`);
+
+        await chip(page, "Egresos").click();
+        await expect(rows(page)).toHaveCount(3);
+        await moreFilters(page).click();
+        await page.getByLabel("Categoría").selectOption({ label: "Renta" });
+        await expect(rows(page)).toHaveCount(1);
+        await expect(rows(page).first()).toContainText("Alquiler");
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}?tipo=EGRESO&categoria=RENT`);
+
+        await chip(page, "Transferencias").click();
+        await expect(page.getByLabel("Categoría")).toBeDisabled();
+        await expect(rows(page)).toHaveCount(1);
+        await expect(rows(page).first()).toContainText("Transferencia a Ahorro");
+
+        await page.getByRole("button", { name: "Limpiar filtros" }).click();
+        await expect(rows(page)).toHaveCount(5);
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
+
+        await page.getByLabel("Desde").fill("2026-10-01");
+        await page.getByLabel("Hasta").fill("2026-10-05");
+        await expect(rows(page)).toHaveCount(2);
+        await expect(rows(page).filter({ hasText: "Súper" })).toHaveCount(1);
+        await expect(rows(page).filter({ hasText: "Quincena" })).toHaveCount(1);
+    });
+
+    test("un rango invertido muestra el error y no pide la lista", async ({ page, request }) => {
+        const { user, nomina } = await seed(page, request);
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await expect(rows(page)).toHaveCount(5);
+        await moreFilters(page).click();
+        let lists = 0;
+        page.on("request", (req) => {
+            if (req.method() === "GET" && req.url().includes("/movements")) {
+                lists += 1;
+            }
+        });
+        await page.getByLabel("Desde").fill("2026-10-10");
+        await page.getByLabel("Hasta").fill("2026-10-01");
+        await expect(page.getByText("La fecha inicial no puede ser posterior a la final.")).toBeVisible();
+        await expect(page.getByLabel("Hasta")).toHaveAttribute("aria-invalid", "true");
+        expect(lists).toBe(1);
+    });
+
+    test("recargar la página conserva los filtros de la URL", async ({ page, request }) => {
+        const { user, nomina } = await seed(page, request);
+        await open(page, user, `/cuentas/${nomina.id}?tipo=EGRESO&categoria=RENT`);
+        await expect(rows(page)).toHaveCount(1);
+        await page.reload();
+        await expect(rows(page)).toHaveCount(1);
+        await expect(chip(page, "Egresos")).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByLabel("Categoría")).toHaveValue("RENT");
+        await expect(moreFilters(page)).toHaveAttribute("aria-expanded", "true");
+        await expect(moreFilters(page)).toContainText("(1)");
+    });
+
+    test("sin resultados con filtros ofrece «Limpiar filtros»", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 100, description: "Uno" });
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await chip(page, "Transferencias").click();
+        await expect(page.getByText("Ningún movimiento coincide con los filtros")).toBeVisible();
+        await page.locator("zx-empty-state").getByRole("button", { name: "Limpiar filtros" }).click();
+        await expect(rows(page)).toHaveCount(1);
+    });
+
+    test("más de 20 movimientos se paginan y la página vive en la URL", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        for (let index = 1; index <= 21; index++) {
+            await api.addMovement(nomina.id, {
+                type: "INCOME",
+                amountInCents: 100,
+                description: `Ingreso ${String(index)}`,
+            });
+        }
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await expect(rows(page)).toHaveCount(20);
+        await expect(counter(page)).toHaveText("21 movimientos");
+        await expect(page.getByText("Página 1 de 2")).toBeVisible();
+        await expect(page.getByRole("button", { name: /Anterior/ })).toHaveAttribute("aria-disabled", "true");
+
+        await page.getByRole("button", { name: /Siguiente/ }).click();
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}?pagina=2`);
+        await expect(page.getByText("Página 2 de 2")).toBeVisible();
+        await expect(rows(page)).toHaveCount(1);
+        await expect(page.getByRole("heading", { name: "Movimientos de Nómina", level: 2 })).toBeFocused();
+        await expect(page.getByRole("button", { name: /Siguiente/ })).toHaveAttribute("aria-disabled", "true");
+
+        await page.reload();
+        await expect(page.getByText("Página 2 de 2")).toBeVisible();
+        await expect(rows(page)).toHaveCount(1);
+
+        await page.goto(`/cuentas/${nomina.id}?pagina=99`);
+        await expect(page.getByText("Página 2 de 2")).toBeVisible();
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}?pagina=2`);
+    });
+
+    test("un error 500 de la lista no oculta las métricas y «Reintentar» recupera", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 100_000, description: "Uno" });
+        let failures = 1;
+        await page.route(`**/api/v1/accounts/${nomina.id}/movements*`, (route) => {
+            if (failures > 0) {
+                failures -= 1;
+                return route.fulfill({
+                    status: 500,
+                    contentType: "application/json",
+                    body: JSON.stringify({ error: { code: "internal_server_error", message: "x" } }),
+                });
+            }
+            return route.continue();
+        });
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await expect(page.locator("zx-movements-section").getByRole("button", { name: "Reintentar" })).toBeVisible();
+        await expect(metrics(page)).toContainText("$1,000.00");
+        await page.locator("zx-movements-section").getByRole("button", { name: "Reintentar" }).click();
+        await expect(rows(page)).toHaveCount(1);
+    });
+});
+
+test.describe("movimientos: movimiento y temas", () => {
+    test("al volver al detalle la cifra que cambió se resalta con zx-value-flash", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        await recordAnimations(page);
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await expect(metrics(page)).toContainText("$0.00");
+        await page.getByRole("link", { name: "Registrar movimiento" }).first().click();
+        await page.getByLabel("Monto").fill("100");
+        await page.getByRole("button", { name: "Registrar egreso" }).click();
+        await expect(page.getByRole("alert")).toBeVisible();
+        await page.getByRole("link", { name: "Cancelar" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Descartar" }).click();
+        await expect(metrics(page)).toContainText("$0.00");
+        expect(await animations(page)).not.toContain("zx-value-flash");
+
+        await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 50_000, description: "Fondeo" });
+        await page.goto(`/movimientos/nuevo?cuenta=${nomina.id}&tipo=INGRESO`);
+        await page.getByLabel("Monto").fill("100");
+        await page.getByRole("button", { name: "Registrar ingreso" }).click();
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
+        await expect(metrics(page)).toContainText("$600.00");
+        await expect.poll(() => animations(page)).toContain("zx-value-flash");
+    });
+
+    test("el bloque «Más filtros» entra y sale con el movimiento de paneles", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        await recordAnimations(page);
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await moreFilters(page).click();
+        await expect(page.getByLabel("Categoría")).toBeVisible();
+        await expect.poll(() => animations(page)).toContain("zx-pane-grow");
+        await moreFilters(page).click();
+        await expect.poll(() => animations(page)).toContain("zx-pane-shrink");
+        await expect(page.getByLabel("Categoría")).toHaveCount(0);
+    });
+
+    test("los campos exclusivos del formulario entran y salen al cambiar de tipo", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        await api.create({ name: "Ahorro", type: "DEBIT" });
+        await recordAnimations(page);
+        await open(page, user, `/movimientos/nuevo?cuenta=${nomina.id}`);
+        expect(await animations(page)).not.toContain("zx-pane-grow");
+        await page.getByRole("radio", { name: "Transferencia", exact: true }).click();
+        await expect(page.getByLabel("Cuenta de destino")).toBeVisible();
+        await expect.poll(() => animations(page)).toContain("zx-pane-grow");
+        await expect(page.getByLabel("Categoría")).toHaveCount(0);
+        await page.getByRole("radio", { name: "Ingreso", exact: true }).click();
+        await expect(page.getByLabel("Categoría")).toBeVisible();
+        await expect(page.getByLabel("Cuenta de destino")).toHaveCount(0);
+    });
+
+    test("con movimiento reducido la lista, los filtros, el formulario y las cifras siguen operables sin traslación", async ({
+        page,
+        request,
+    }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        await api.create({ name: "Ahorro", type: "DEBIT" });
+        await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 100_000, description: "Quincena" });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await recordAnimations(page);
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await expect(rows(page)).toHaveCount(1);
+        expect(
+            await rows(page)
+                .first()
+                .evaluate((el) => getComputedStyle(el).animationName),
+        ).toBe("zx-fade-in");
+        expect(
+            await rows(page)
+                .first()
+                .evaluate((el) => getComputedStyle(el).transform),
+        ).toBe("none");
+
+        await moreFilters(page).click();
+        await expect(page.getByLabel("Categoría")).toBeVisible();
+        const pane = page.locator("zx-movement-filters .zx-pane");
+        expect(await pane.evaluate((el) => getComputedStyle(el).animationName)).toBe("zx-fade-in");
+        await chip(page, "Egresos").click();
+        await expect(page.getByText("Ningún movimiento coincide con los filtros")).toBeVisible();
+        await page.locator("zx-empty-state").getByRole("button", { name: "Limpiar filtros" }).click();
+        await expect(rows(page)).toHaveCount(1);
+
+        await page.getByRole("link", { name: "Transferir" }).click();
+        await page.getByLabel("Cuenta de destino").selectOption({ label: "Ahorro" });
+        await page.getByLabel("Monto").fill("100");
+        await page.getByRole("button", { name: "Registrar transferencia" }).click();
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
+        await expect(metrics(page)).toContainText("$900.00");
+        await expect.poll(() => animations(page)).toContain("zx-value-flash");
+        const names = await animations(page);
+        expect(names.some((name) => /zx-pane-(grow|in-left)/.test(name))).toBe(false);
+    });
+
+    for (const dark of [false, true]) {
+        test(`la lista, los filtros y el formulario no desbordan y se leen en tema ${dark ? "oscuro" : "claro"}`, async ({
+            page,
+            request,
+        }) => {
+            const { user, api } = await start(page, request);
+            const nomina = await api.create({
+                name: "Nómina con un nombre bastante largo para probar el ajuste de la lista",
+                type: "DEBIT",
+            });
+            const oro = await api.create({
+                name: "Tarjeta Oro",
+                type: "CREDIT",
+                creditLimitInCents: 4_000_000,
+                cutOffDay: 18,
+            });
+            await api.addMovement(nomina.id, {
+                type: "INCOME",
+                amountInCents: 5_000_000,
+                description:
+                    "Una descripción muy larga que debería partirse en varias líneas sin desbordar la pantalla",
+                category: "OTHER",
+            });
+            await api.addMovement(nomina.id, { type: "EXPENSE", amountInCents: 125_000, description: "Súper" });
+            await api.addMovement(nomina.id, {
+                type: "TRANSFER",
+                amountInCents: 10_000,
+                destinationAccountId: oro.id,
+            });
+            await page.addInitScript(
+                (theme) => {
+                    localStorage.setItem("zx.theme", theme);
+                },
+                dark ? "dark" : "light",
+            );
+            await open(page, user, `/cuentas/${nomina.id}`);
+            await expect(rows(page)).toHaveCount(3);
+            await moreFilters(page).click();
+            await expect(page.getByLabel("Categoría")).toBeVisible();
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+            const income = rows(page).filter({ hasText: "Ingreso de" }).locator("span.font-mono");
+            const expense = rows(page).filter({ hasText: "Egreso de" }).locator("span.font-mono");
+            const surface = await page
+                .locator("zx-movements-section section")
+                .evaluate((el) => getComputedStyle(el).backgroundColor);
+            for (const amount of [income, expense]) {
+                const color = await amount.evaluate((el) => getComputedStyle(el).color);
+                expect(contrast(color, surface)).toBeGreaterThanOrEqual(4.5);
+            }
+            const active = chip(page, "Todos");
+            const pill = await active.evaluate((el) => ({
+                color: getComputedStyle(el).color,
+                background: getComputedStyle(el).backgroundColor,
+            }));
+            expect(contrast(pill.color, pill.background)).toBeGreaterThanOrEqual(4.5);
+            for (const control of [chip(page, "Egresos"), moreFilters(page)]) {
+                expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+            }
+
+            await page.goto(`/movimientos/nuevo?cuenta=${nomina.id}&tipo=TRANSFERENCIA`);
+            await expect(page.getByLabel("Cuenta de destino")).toBeVisible();
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+            const card = page.getByRole("radio", { name: /Tarjeta Oro/ });
+            const cardColors = await card.evaluate((el) => ({
+                color: getComputedStyle(el).color,
+                background: getComputedStyle(el).backgroundColor,
+            }));
+            expect(contrast(cardColors.color, cardColors.background)).toBeGreaterThanOrEqual(4.5);
+            expect((await card.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        });
+    }
+});
