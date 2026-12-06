@@ -1,0 +1,67 @@
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input } from "@angular/core";
+
+export type ButtonVariant = "primary" | "secondary";
+
+const BASE =
+    "min-h-11 inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded font-label text-label-lg " +
+    "transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
+    "focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed";
+
+const VARIANTS: Record<ButtonVariant, string> = {
+    primary:
+        "bg-primary text-on-primary hover:bg-primary-container disabled:bg-surface-container disabled:text-on-surface-variant",
+    secondary:
+        "bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low disabled:bg-surface-container disabled:text-on-surface-variant",
+};
+
+const INACTIVE = "bg-surface-container text-on-surface-variant cursor-not-allowed border border-outline-variant";
+
+@Component({
+    // El spec fija el selector de atributo button[zxButton] para conservar el elemento nativo.
+    // eslint-disable-next-line @angular-eslint/component-selector
+    selector: "button[zxButton]",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        "[class]": "classes()",
+        "[attr.aria-busy]": "loading() ? 'true' : null",
+        "[attr.aria-disabled]": "inert() ? 'true' : null",
+    },
+    template: `
+        @if (loading()) {
+            <span
+                class="material-symbols-outlined text-title-md animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+                >progress_activity</span
+            >
+            <span>{{ loadingLabel() }}</span>
+        } @else {
+            <ng-content />
+        }
+    `,
+})
+export class ButtonComponent {
+    readonly variant = input<ButtonVariant>("primary");
+    readonly loading = input(false);
+    readonly loadingLabel = input<string>();
+    readonly blocked = input(false);
+
+    protected readonly inert = computed(() => this.loading() || this.blocked());
+    protected readonly classes = computed(() =>
+        this.blocked() && !this.loading()
+            ? `${BASE} ${INACTIVE}`
+            : `${BASE} ${VARIANTS[this.variant()]}${this.loading() ? " pointer-events-none" : ""}`,
+    );
+
+    constructor() {
+        inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
+            "click",
+            (event) => {
+                if (this.inert()) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+            },
+            true,
+        );
+    }
+}

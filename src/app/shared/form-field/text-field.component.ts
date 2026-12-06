@@ -1,0 +1,41 @@
+import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { FieldBase } from "./field-base";
+
+@Component({
+    selector: "zx-text-field",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <label [for]="inputId" class="font-label text-label-lg text-on-surface">{{ label() }}</label>
+        <input
+            #control
+            [id]="inputId"
+            [class]="inputClasses()"
+            [type]="type()"
+            [value]="value()"
+            [disabled]="disabled()"
+            [attr.autocomplete]="autocomplete() ?? null"
+            [attr.placeholder]="placeholder() ?? null"
+            [attr.aria-invalid]="showErrors() ? 'true' : null"
+            [attr.aria-describedby]="describedBy()"
+            (input)="onInput($event)"
+            (blur)="touch.emit()"
+        />
+        @if (hint(); as text) {
+            <span [id]="hintId" class="font-label text-label-md text-on-surface-variant">{{ text }}</span>
+        }
+        @if (showErrors()) {
+            <ul [id]="errorsId" class="m-0 flex list-none flex-col gap-gutter-xs p-0">
+                @for (message of messages(); track message) {
+                    <li class="font-label text-label-md text-error flex items-start gap-gutter-xs">
+                        <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">error</span>
+                        <span>{{ message }}</span>
+                    </li>
+                }
+            </ul>
+        }
+    `,
+})
+export class TextFieldComponent extends FieldBase {
+    readonly type = input<"text" | "email">("text");
+    readonly autocomplete = input<string>();
+}
