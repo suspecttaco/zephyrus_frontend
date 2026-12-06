@@ -1,0 +1,62 @@
+import { translateValidationMessage, VALIDATION_FALLBACK } from "@app/core/api";
+import { expandBackendMessages } from "@app/core/api/validation-messages.fixture";
+import { ACCOUNT_MESSAGES, ACCOUNT_TEXTS } from "./accounts-texts";
+
+const ENGLISH = /\b(Must|Required|Invalid|Unknown|Cannot|The|Each|from|characters|items|value)\b/;
+const FIELDS = ["name", "creditLimitInCents", "cutOffDay", "paymentDueDays", "cutOffDayPurchaseCycle"];
+
+describe("ACCOUNT_MESSAGES", () => {
+    it.each(FIELDS)("traduce todo mensaje del backend para %s sin inglés ni texto de reserva", (field) => {
+        for (const message of expandBackendMessages()) {
+            const text = translateValidationMessage(field, message, ACCOUNT_MESSAGES);
+            expect(text, `${field}: ${message}`).not.toBe(VALIDATION_FALLBACK);
+            expect(text, `${field}: ${message}`).not.toMatch(ENGLISH);
+        }
+    });
+
+    it.each([
+        ["name", "Required.", "Escribe el nombre de la cuenta."],
+        ["name", "Must be at least 1 characters.", "Escribe el nombre de la cuenta."],
+        ["name", "Must be at most 200 characters.", "El nombre admite hasta 200 caracteres."],
+        ["creditLimitInCents", "Must be at least 1 value.", "Escribe un límite de crédito mayor que cero."],
+        ["creditLimitInCents", "Invalid type.", "Escribe un límite de crédito mayor que cero."],
+        ["cutOffDay", "Must be at most 31 value.", "El día de corte debe ser un número entero del 1 al 31."],
+        ["paymentDueDays", "Must be at most 28 value.", "Los días para pagar deben ser un número entero del 1 al 28."],
+        ["cutOffDayPurchaseCycle", "Invalid value.", "Elige una de las dos opciones."],
+    ])("%s: %j -> %j", (field, message, expected) => {
+        expect(translateValidationMessage(field, message, ACCOUNT_MESSAGES)).toBe(expected);
+    });
+
+    it("un campo sin reglas conocidas cae en la reserva del campo", () => {
+        expect(translateValidationMessage("cutOffDay", "The value is invalid.", ACCOUNT_MESSAGES)).toBe(
+            "El día de corte debe ser un número entero del 1 al 31.",
+        );
+    });
+});
+
+describe("ACCOUNT_TEXTS", () => {
+    it("los textos de edición y baja coinciden literalmente con el spec", () => {
+        expect(ACCOUNT_TEXTS.typeLocked).toBe("El tipo no se puede cambiar");
+        expect(ACCOUNT_TEXTS.updated).toBe("Cuenta actualizada.");
+        expect(ACCOUNT_TEXTS.limitBelowDebt).toBe(
+            "El límite no puede ser menor que la deuda usada más las compras a meses reservadas.",
+        );
+        expect(ACCOUNT_TEXTS.deleteTitle("Oro")).toBe('¿Eliminar "Oro"?');
+        expect(ACCOUNT_TEXTS.deleteMessage).toBe(
+            "Solo se pueden eliminar cuentas sin movimientos, sin compras a meses y con saldo en cero. Esta acción no se puede deshacer.",
+        );
+        expect(ACCOUNT_TEXTS.deleteConfirm).toBe("Eliminar cuenta");
+        expect(ACCOUNT_TEXTS.deleted).toBe("Cuenta eliminada.");
+        expect(ACCOUNT_TEXTS.deleteBlocked("Oro")).toBe(
+            "No se puede eliminar «Oro»: tiene movimientos, compras a meses o saldo distinto de cero.",
+        );
+        expect(ACCOUNT_TEXTS.deleteGone).toBe("La cuenta ya no existe.");
+    });
+
+    it("los avisos de corte distinguen singular, plural y hoy", () => {
+        expect(ACCOUNT_TEXTS.cutOffInDays(1)).toBe("En 1 día");
+        expect(ACCOUNT_TEXTS.cutOffInDays(5)).toBe("En 5 días");
+        expect(ACCOUNT_TEXTS.pendingPayment("1 ene", 0)).toBe("Pago pendiente de tu último corte: vence 1 ene (hoy)");
+        expect(ACCOUNT_TEXTS.pendingPayment("5 ene", 4)).toContain("(en 4 días)");
+    });
+});
