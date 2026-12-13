@@ -56,7 +56,7 @@ test.describe("estructura del shell", () => {
         const current = page.getByRole("navigation", { name: "Navegación principal" });
         if (isDesktop(page)) {
             await expect(current.getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
-            await expect(current.getByRole("link")).toHaveText([/Inicio$/, /Cuentas$/]);
+            await expect(current.getByRole("link")).toHaveText([/Inicio$/, /Cuentas$/, /Movimientos$/]);
             await expect(current.getByRole("link", { name: "Perfil" })).toHaveCount(0);
             const block = page.getByRole("button", { name: `Menú de cuenta de ${user.name}` });
             await expect(block).toHaveAttribute("aria-haspopup", "dialog");
@@ -96,7 +96,11 @@ test.describe("estructura del shell", () => {
             await expect(visibleProfileLinks).toHaveCount(1);
             await expect(drawer.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
             await expect(drawer.getByText("Zephyrus")).toBeVisible();
-            await expect(drawer.getByRole("navigation").getByRole("link")).toHaveText([/Inicio$/, /Cuentas$/]);
+            await expect(drawer.getByRole("navigation").getByRole("link")).toHaveText([
+                /Inicio$/,
+                /Cuentas$/,
+                /Movimientos$/,
+            ]);
         }
     });
 
@@ -164,11 +168,11 @@ test.describe("estructura del shell", () => {
         expect(Math.abs(left - right)).toBeLessThanOrEqual(2);
     });
 
-    test("el título cambia con la ruta y la portada no muestra cifras", async ({ page, request }) => {
+    test("el título cambia con la ruta y un usuario nuevo ve la bienvenida sin cifras", async ({ page, request }) => {
         const user = await loggedIn(page, request);
         await expect(page).toHaveTitle("Inicio · Zephyrus");
         await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
-        await expect(page.getByRole("heading", { name: "Todavía no hay nada que resumir" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Empieza creando una cuenta" })).toBeVisible();
         expect(await page.getByRole("main").innerText()).not.toMatch(/\$|\d{1,3}(,\d{3})+\.\d{2}/);
         await goToProfile(page);
         await expect(page).toHaveTitle("Perfil · Zephyrus");
