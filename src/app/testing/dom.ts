@@ -21,3 +21,26 @@ export function queryButton(root: ParentNode, selector: string): HTMLButtonEleme
 export function queryLabel(root: ParentNode, selector: string): HTMLLabelElement {
     return find(root, selector) as HTMLLabelElement;
 }
+
+// Une los textos visibles con un espacio (las plantillas no dejan espacios entre elementos) y omite iconos y avatares.
+export function spacedText(root: ParentNode): string {
+    const parts: string[] = [];
+    const walk = (node: Node): void => {
+        if (node.nodeType === Node.TEXT_NODE) {
+            const text = (node.textContent ?? "").trim();
+            if (text !== "") {
+                parts.push(text);
+            }
+            return;
+        }
+        if (
+            node instanceof Element &&
+            (node.classList.contains("material-symbols-outlined") || node.tagName === "ZX-AVATAR")
+        ) {
+            return;
+        }
+        node.childNodes.forEach(walk);
+    };
+    root.childNodes.forEach(walk);
+    return parts.join(" ").replace(/\s+/g, " ");
+}

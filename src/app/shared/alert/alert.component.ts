@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 
-export type AlertVariant = "error" | "warning";
+export type AlertVariant = "error" | "warning" | "info";
+
+const TONES: Record<AlertVariant, string> = {
+    error: "bg-error-container text-on-error-container",
+    warning: "bg-warning-container text-on-warning-container border border-outline-variant",
+    info: "bg-surface-container-low text-on-surface border border-outline-variant",
+};
 
 @Component({
     selector: "zx-alert",
@@ -19,9 +25,7 @@ export class AlertComponent {
     readonly icon = input<string>();
 
     protected readonly iconName = computed(() => this.icon() ?? this.variant());
-    protected readonly classes = computed(() =>
-        this.variant() === "error"
-            ? "zx-error-msg p-gutter-sm rounded flex items-center gap-gutter-sm bg-error-container text-on-error-container"
-            : "zx-error-msg p-gutter-sm rounded flex items-center gap-gutter-sm bg-warning-container text-on-warning-container border border-outline-variant",
+    protected readonly classes = computed(
+        () => `zx-error-msg p-gutter-sm rounded flex items-center gap-gutter-sm ${TONES[this.variant()]}`,
     );
 }

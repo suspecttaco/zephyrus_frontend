@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 
-export type BadgeTone = "neutral" | "info" | "warning" | "success";
+export type BadgeTone = "neutral" | "info" | "warning" | "success" | "error";
 
 const BASE =
     "zx-surface-in inline-flex w-fit items-center gap-gutter-xs rounded-full px-gutter-sm py-gutter-xs font-label text-label-md transition-colors duration-state-change";
@@ -10,6 +10,7 @@ const TONES: Record<BadgeTone, string> = {
     info: "bg-surface-container-low text-primary",
     warning: "bg-warning-container text-on-warning-container",
     success: "bg-success-container text-on-success-container",
+    error: "bg-error-container text-on-error-container",
 };
 
 @Component({

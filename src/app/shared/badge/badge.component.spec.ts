@@ -48,6 +48,7 @@ describe("BadgeComponent", () => {
         ["info", "bg-surface-container-low", "text-primary"],
         ["warning", "bg-warning-container", "text-on-warning-container"],
         ["success", "bg-success-container", "text-on-success-container"],
+        ["error", "bg-error-container", "text-on-error-container"],
     ] as const)("tono %s aplica %s y %s", (tone, background, color) => {
         const { fixture, host, badge } = setup();
         host.tone.set(tone);

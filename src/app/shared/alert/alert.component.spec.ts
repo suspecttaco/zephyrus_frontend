@@ -44,6 +44,16 @@ describe("AlertComponent", () => {
         expect(alert.querySelector(".material-symbols-outlined")?.textContent).toBe("warning");
     });
 
+    it("info: role=status, superficie neutra con borde y icono info", () => {
+        const { fixture, host, alert } = setup();
+        host.variant.set("info");
+        fixture.detectChanges();
+        expect(alert.getAttribute("role")).toBe("status");
+        expect(alert.classList.contains("bg-surface-container-low")).toBe(true);
+        expect(alert.classList.contains("border-outline-variant")).toBe(true);
+        expect(alert.querySelector(".material-symbols-outlined")?.textContent).toBe("info");
+    });
+
     it("permite cambiar el icono (lock_clock)", () => {
         const { fixture, host, alert } = setup();
         host.icon.set("lock_clock");
