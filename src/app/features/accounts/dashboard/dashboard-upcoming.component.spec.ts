@@ -1,0 +1,191 @@
+import { Component, signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { NOW, TIME_ZONE } from "@app/shared";
+import { query, spacedText } from "@app/testing/dom";
+import { emptySummary, upcoming } from "./dashboard-fixtures";
+import type { DashboardSummary, DashboardUpcomingItem, WindowDays } from "./dashboard-model";
+import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
+
+@Component({
+    imports: [DashboardUpcomingComponent],
+    template: `<zx-dashboard-upcoming [summary]="summary()" [days]="days()" (daysChanged)="changes.push($event)" />`,
+})
+class HostComponent {
+    readonly summary = signal<DashboardSummary>(emptySummary());
+    readonly days = signal<WindowDays>(30);
+    readonly changes: WindowDays[] = [];
+}
+
+function setup(items: DashboardUpcomingItem[], patch: { truncated?: boolean; days?: WindowDays } = {}) {
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: NOW, useValue: () => new Date("2026-12-12T18:00:00Z") },
+            { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+        ],
+    });
+    const fixture = TestBed.createComponent(HostComponent);
+    const host = fixture.componentInstance;
+    host.days.set(patch.days ?? 30);
+    host.summary.set(
+        emptySummary({ upcoming: { windowDays: patch.days ?? 30, items, truncated: patch.truncated ?? false } }),
+    );
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const rows = () => [...el.querySelectorAll<HTMLElement>("ul[role='list'] > li")];
+    return { fixture, host, el, rows, text: (index: number) => spacedText(rows()[index]) };
+}
+
+const debt = (sourceId: string, name: string, amount: number): DashboardUpcomingItem =>
+    upcoming({
+        kind: "DEBT",
+        sourceId,
+        accountId: null,
+        accountName: null,
+        description: name,
+        dueDate: null,
+        daysUntilDue: null,
+        amountInCents: amount,
+    });
+
+describe("DashboardUpcomingComponent", () => {
+    it("muestra una fila por clase con su icono, cuenta, importe, fecha e insignia", () => {
+        const v = setup([
+            upcoming({ daysUntilDue: 8 }),
+            upcoming({
+                kind: "INSTALLMENT",
+                description: "Televisión",
+                dueDate: "2026-12-15",
+                daysUntilDue: 3,
+                amountInCents: 10_000,
+                installmentNumber: 3,
+                totalInstallments: 12,
+            }),
+            upcoming({
+                kind: "RECURRING_PAYMENT",
+                description: "Internet",
+                accountName: "Nómina BBVA",
+                dueDate: "2026-12-20",
+                daysUntilDue: 8,
+                amountInCents: 59_900,
+            }),
+            debt("g1", "Casa Roma", 60_000),
+        ]);
+        expect(v.rows().map((row) => row.querySelector(".material-symbols-outlined")?.textContent)).toEqual([
+            "credit_card",
+            "event_repeat",
+            "autorenew",
+            "handshake",
+        ]);
+        expect(v.text(0)).toContain("Visa Clásica");
+        expect(v.text(0)).toContain("20 dic 2026");
+        expect(v.text(0)).toContain("En 8 días");
+        expect(v.text(0)).toContain("$2,500.00");
+        expect(v.text(2)).toContain("Internet");
+        expect(v.text(2)).toContain("Nómina BBVA");
+        expect(v.text(2)).toContain("$599.00");
+    });
+
+    it("la mensualidad dice «Mensualidad 3 de 12»", () => {
+        const v = setup([
+            upcoming({ kind: "INSTALLMENT", installmentNumber: 3, totalInstallments: 12, description: "Televisión" }),
+        ]);
+        expect(v.text(0)).toContain("Mensualidad 3 de 12");
+        expect(v.text(0)).toContain("Televisión");
+    });
+
+    it("un pago vencido lleva la insignia «Venció hace N días» de error", () => {
+        const v = setup([upcoming({ overdue: true, daysUntilDue: -4, dueDate: "2026-12-08" })]);
+        const badge = query(v.rows()[0], "zx-badge");
+        expect(badge.textContent.trim()).toBe("Venció hace 4 días");
+        expect(badge.classList.contains("bg-error-container")).toBe(true);
+    });
+
+    it("un pago de hoy y uno de mañana llevan «Hoy» y «Mañana»", () => {
+        const v = setup([
+            upcoming({ daysUntilDue: 0, dueDate: "2026-12-12" }),
+            upcoming({ daysUntilDue: 1, dueDate: "2026-12-13" }),
+        ]);
+        expect(query(v.rows()[0], "zx-badge").textContent.trim()).toBe("Hoy");
+        expect(query(v.rows()[1], "zx-badge").textContent.trim()).toBe("Mañana");
+    });
+
+    it("las deudas se agrupan por hogar al final con «Sin fecha límite» y el número de pagos", () => {
+        const v = setup([
+            debt("a", "Casa", 10_000),
+            debt("a", "Casa", 20_000),
+            debt("a", "Casa", 30_000),
+            upcoming({ description: "Visa" }),
+            debt("b", "Depa", 5_000),
+            debt("b", "Depa", 7_000),
+        ]);
+        expect(v.rows()).toHaveLength(3);
+        expect(v.text(0)).toContain("Visa");
+        expect(v.text(1)).toContain("Pagos pendientes en Casa");
+        expect(v.text(1)).toContain("3 pagos");
+        expect(v.text(1)).toContain("Sin fecha límite");
+        expect(v.text(1)).toContain("$600.00");
+        expect(v.text(2)).toContain("Pagos pendientes en Depa");
+        expect(v.text(2)).toContain("2 pagos");
+        expect(v.text(2)).toContain("$120.00");
+    });
+
+    it("una deuda sola dice «1 pago»", () => {
+        const v = setup([debt("a", "Casa", 60_000)]);
+        expect(v.text(0)).toContain("1 pago");
+        expect(v.text(0)).not.toContain("1 pagos");
+    });
+
+    it("truncado: avisa que se muestran los primeros 50", () => {
+        const v = setup([upcoming()], { truncated: true });
+        expect(v.el.textContent).toContain("Se muestran los primeros 50 pagos; acota la ventana.");
+        TestBed.resetTestingModule();
+        const normal = setup([upcoming()]);
+        expect(normal.el.textContent).not.toContain("Se muestran los primeros 50");
+    });
+
+    it("vacío: «Sin pagos en los próximos {n} días»", () => {
+        const v = setup([], { days: 7 });
+        expect(v.el.textContent).toContain("Sin pagos en los próximos 7 días");
+        expect(v.el.querySelector("ul")).toBeNull();
+    });
+
+    it("el control ofrece 7, 30 y 90 días con el activo marcado", () => {
+        const v = setup([]);
+        const chips = [...v.el.querySelectorAll<HTMLButtonElement>("zx-chip-group button")];
+        expect(chips.map((chip) => chip.textContent.trim())).toEqual(["7 días", "30 días", "90 días"]);
+        expect(chips.map((chip) => chip.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
+        expect(query(v.el, "zx-chip-group [role='group']").getAttribute("aria-label")).toBe(
+            "Ventana de próximos pagos",
+        );
+    });
+
+    it("pulsar 7 días emite daysChanged(7) y marca el chip activo", () => {
+        const v = setup([]);
+        const chips = [...v.el.querySelectorAll<HTMLButtonElement>("zx-chip-group button")];
+        chips[0].click();
+        v.fixture.detectChanges();
+        expect(v.host.changes).toEqual([7]);
+        expect(chips[0].getAttribute("aria-pressed")).toBe("true");
+    });
+
+    it("cambiar la ventana vuelve a animar el contenido con zx-content-in", () => {
+        const v = setup([upcoming()]);
+        const before = query(v.el, ".zx-content-in");
+        v.host.days.set(90);
+        v.fixture.detectChanges();
+        expect(query(v.el, ".zx-content-in")).not.toBe(before);
+    });
+
+    it("las filas entran escalonadas y no enlazan a otras pantallas", () => {
+        const v = setup([upcoming(), upcoming({ kind: "INSTALLMENT" })]);
+        expect(v.rows().map((row) => row.style.getPropertyValue("--zx-index"))).toEqual(["0", "1"]);
+        expect(v.rows().every((row) => row.classList.contains("zx-item-in"))).toBe(true);
+        expect(v.el.querySelector("ul a")).toBeNull();
+    });
+
+    it("el título de la clase queda como texto accesible", () => {
+        const v = setup([upcoming(), debt("a", "Casa", 1)]);
+        expect(v.rows()[0].querySelector(".sr-only")?.textContent.trim()).toBe("Pago de tarjeta:");
+        expect(v.rows()[1].querySelector(".sr-only")?.textContent.trim()).toBe("Deuda:");
+    });
+});

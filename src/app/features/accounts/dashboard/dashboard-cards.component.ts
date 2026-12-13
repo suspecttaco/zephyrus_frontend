@@ -1,0 +1,168 @@
+import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import {
+    BadgeComponent,
+    CardDirective,
+    DatePipe,
+    MoneyPipe,
+    ProgressBarComponent,
+    ValueFlashDirective,
+    type BadgeTone,
+} from "@app/shared";
+import { describeDue, usagePercentOf, type DashboardCard, type DueTone } from "./dashboard-model";
+import { DASHBOARD_TEXTS } from "./dashboard-texts";
+
+@Component({
+    selector: "zx-dashboard-cards",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [BadgeComponent, CardDirective, DatePipe, MoneyPipe, ProgressBarComponent, ValueFlashDirective],
+    host: { class: "block" },
+    template: `
+        <section class="flex flex-col gap-gutter-md" aria-labelledby="dash-cards-title">
+            <h2 id="dash-cards-title" class="font-title text-title-lg text-on-surface">{{ texts.cardsTitle }}</h2>
+            @if (cards().length === 0) {
+                <p
+                    class="zx-content-in rounded border border-outline-variant bg-surface p-gutter-lg text-body-md text-on-surface-variant"
+                >
+                    {{ texts.cardsEmpty }}
+                </p>
+            } @else {
+                <ul role="list" class="m-0 grid list-none grid-cols-1 gap-gutter-md p-0">
+                    @for (card of cards(); track card.accountId; let i = $index) {
+                        <li zxCard class="zx-item-in flex flex-col gap-gutter-md" [style.--zx-index]="stagger(i)">
+                            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                                <h3 class="font-title text-title-md text-on-surface break-words">{{ card.name }}</h3>
+                                <zx-badge [tone]="status(card).tone" [icon]="status(card).icon">{{
+                                    status(card).text
+                                }}</zx-badge>
+                            </div>
+                            <dl class="m-0 grid grid-cols-2 gap-gutter-md lg:grid-cols-3">
+                                <div class="flex min-w-0 flex-col gap-gutter-xs">
+                                    <dt class="font-label text-label-md text-on-surface-variant">
+                                        {{ texts.cardOwes }}
+                                    </dt>
+                                    <dd
+                                        class="m-0 w-fit rounded-sm font-mono text-mono-md tabular-nums"
+                                        [zxValueFlash]="card.usedCreditInCents"
+                                    >
+                                        {{ card.usedCreditInCents | zxMoney }}
+                                    </dd>
+                                </div>
+                                @if (card.cutOffDay === null) {
+                                    <div class="col-span-2 flex flex-col gap-gutter-xs lg:col-span-2">
+                                        <dt class="font-label text-label-md text-on-surface-variant">
+                                            {{ texts.cardCutOff }}
+                                        </dt>
+                                        <dd class="m-0 font-label text-label-lg text-on-surface-variant">
+                                            {{ texts.cardNoCutOff }}
+                                        </dd>
+                                    </div>
+                                } @else {
+                                    <div class="flex min-w-0 flex-col gap-gutter-xs">
+                                        <dt class="font-label text-label-md text-on-surface-variant">
+                                            {{ texts.cardPaymentLimit }}
+                                        </dt>
+                                        <dd class="m-0 flex flex-col font-label text-label-lg text-on-surface">
+                                            @if (paymentDate(card); as date) {
+                                                <span>{{ date | zxDate: "medium" }}</span>
+                                            } @else {
+                                                <span>—</span>
+                                            }
+                                            @if (due(card.daysUntilPaymentDue); as when) {
+                                                <span class="text-label-md" [class]="toneClass(when.tone)">{{
+                                                    when.text
+                                                }}</span>
+                                            }
+                                        </dd>
+                                    </div>
+                                    <div class="flex min-w-0 flex-col gap-gutter-xs">
+                                        <dt class="font-label text-label-md text-on-surface-variant">
+                                            {{ texts.cardCutOff }}
+                                        </dt>
+                                        <dd class="m-0 flex flex-col font-label text-label-lg text-on-surface">
+                                            @if (card.nextCutOffDate; as date) {
+                                                <span>{{ date | zxDate: "medium" }}</span>
+                                            }
+                                            @if (due(card.daysUntilCutOff); as when) {
+                                                <span class="text-label-md text-on-surface-variant">{{
+                                                    when.text
+                                                }}</span>
+                                            }
+                                        </dd>
+                                    </div>
+                                }
+                                <div class="flex min-w-0 flex-col gap-gutter-xs">
+                                    <dt class="font-label text-label-md text-on-surface-variant">
+                                        {{ texts.cardInstallments }}
+                                    </dt>
+                                    <dd class="m-0 font-mono text-mono-md tabular-nums">
+                                        {{ card.installmentDebtInCents | zxMoney }}
+                                    </dd>
+                                </div>
+                                <div class="flex min-w-0 flex-col gap-gutter-xs">
+                                    <dt class="font-label text-label-md text-on-surface-variant">
+                                        {{ texts.cardTotalDebt }}
+                                    </dt>
+                                    <dd class="m-0 font-mono text-mono-md tabular-nums">
+                                        {{ card.totalDebtInCents | zxMoney }}
+                                    </dd>
+                                </div>
+                                <div class="flex min-w-0 flex-col gap-gutter-xs">
+                                    <dt class="font-label text-label-md text-on-surface-variant">
+                                        {{ texts.cardAvailable }}
+                                    </dt>
+                                    <dd class="m-0 font-mono text-mono-md tabular-nums text-success">
+                                        {{ card.availableCreditInCents | zxMoney }}
+                                    </dd>
+                                </div>
+                            </dl>
+                            @if (percent(card) !== null) {
+                                <zx-progress-bar
+                                    [label]="texts.cardUsage(percent(card) ?? 0)"
+                                    [value]="percent(card) ?? 0"
+                                />
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    `,
+})
+export class DashboardCardsComponent {
+    readonly cards = input.required<readonly DashboardCard[]>();
+
+    protected readonly texts = DASHBOARD_TEXTS;
+
+    protected status(card: DashboardCard): { text: string; tone: BadgeTone; icon: string } {
+        if (card.dueThisMonthInCents > 0) {
+            return { text: DASHBOARD_TEXTS.cardDueThisMonth, tone: "warning", icon: "event_upcoming" };
+        }
+        return card.usedCreditInCents > 0
+            ? { text: DASHBOARD_TEXTS.cardOutsideMonth, tone: "neutral", icon: "event" }
+            : { text: DASHBOARD_TEXTS.cardNoBalance, tone: "success", icon: "check_circle" };
+    }
+
+    protected paymentDate(card: DashboardCard): string | null {
+        return card.currentPaymentDueDate ?? card.nextPaymentDueDate;
+    }
+
+    protected due(days: number | null) {
+        return describeDue(days);
+    }
+
+    protected toneClass(tone: DueTone): string {
+        return tone === "error"
+            ? "text-error"
+            : tone === "warning"
+              ? "text-on-warning-container"
+              : "text-on-surface-variant";
+    }
+
+    protected percent(card: DashboardCard): number | null {
+        return usagePercentOf(card.usedCreditInCents, card.creditLimitInCents);
+    }
+
+    protected stagger(index: number): number {
+        return Math.min(index, 6);
+    }
+}

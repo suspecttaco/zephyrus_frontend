@@ -17,7 +17,7 @@ export const routes: Routes = [
                 path: "",
                 pathMatch: "full",
                 title: "Inicio · Zephyrus",
-                loadChildren: () => import("@app/features/home/home.routes"),
+                loadChildren: () => import("@app/features/accounts/dashboard/dashboard.routes"),
             },
             {
                 path: "perfil",

@@ -1,0 +1,226 @@
+import type { components } from "@app/core/api";
+import { DASHBOARD_TEXTS } from "./dashboard-texts";
+
+export type DashboardSummary = components["schemas"]["DashboardSummary"];
+export type DashboardAccounts = components["schemas"]["DashboardAccounts"];
+export type DashboardCard = components["schemas"]["DashboardCard"];
+export type DashboardHousehold = components["schemas"]["DashboardHousehold"];
+export type DashboardPerson = components["schemas"]["DashboardPerson"];
+export type DashboardUpcomingItem = components["schemas"]["DashboardUpcomingItem"];
+export type DashboardConceptTotals = components["schemas"]["DashboardConceptTotals"];
+export type DashboardConcept = DashboardConceptTotals["concept"];
+export type UpcomingKind = DashboardUpcomingItem["kind"];
+export type Direction = "owes" | "owed";
+
+export const WINDOW_DAYS = [7, 30, 90] as const;
+export type WindowDays = (typeof WINDOW_DAYS)[number];
+export const DEFAULT_DAYS: WindowDays = 30;
+export const RECENT_LIMIT = 10;
+export const ALERT_DAYS = 3;
+export const MAX_ALERTS = 5;
+
+export function parseDays(value: string | null): WindowDays {
+    return WINDOW_DAYS.find((days) => String(days) === value) ?? DEFAULT_DAYS;
+}
+
+export const CONCEPT_LABELS: Record<DashboardConcept, string> = DASHBOARD_TEXTS.conceptLabels;
+
+export interface ConceptView {
+    concept: DashboardConcept;
+    label: string;
+    cents: number;
+    lineCount: number;
+}
+
+export function conceptsToShow(byConcept: readonly DashboardConceptTotals[], direction: Direction): ConceptView[] {
+    return byConcept
+        .map((item) => ({
+            concept: item.concept,
+            label: CONCEPT_LABELS[item.concept],
+            cents: direction === "owes" ? item.iOweInCents : item.owedToMeInCents,
+            lineCount: item.lineCount,
+        }))
+        .filter((item) => item.cents > 0)
+        .sort((a, b) => b.cents - a.cents);
+}
+
+export type DueTone = "neutral" | "warning" | "error";
+
+export interface DueView {
+    text: string;
+    tone: DueTone;
+}
+
+export function describeDue(days: number | null): DueView | null {
+    if (days === null) {
+        return null;
+    }
+    if (days < 0) {
+        return { text: DASHBOARD_TEXTS.dueAgo(-days), tone: "error" };
+    }
+    const tone: DueTone = days <= ALERT_DAYS ? "warning" : "neutral";
+    if (days === 0) {
+        return { text: DASHBOARD_TEXTS.dueToday, tone };
+    }
+    return { text: days === 1 ? DASHBOARD_TEXTS.dueTomorrow : DASHBOARD_TEXTS.dueIn(days), tone };
+}
+
+export function dueWhen(days: number): string {
+    if (days === 0) {
+        return DASHBOARD_TEXTS.whenToday;
+    }
+    return days === 1 ? DASHBOARD_TEXTS.whenTomorrow : DASHBOARD_TEXTS.whenIn(days);
+}
+
+export interface UpcomingRow {
+    key: string;
+    kind: UpcomingKind;
+    title: string;
+    accountName: string | null;
+    amountInCents: number;
+    dueDate: string | null;
+    daysUntilDue: number | null;
+    overdue: boolean;
+    installmentNumber: number | null;
+    totalInstallments: number | null;
+    payments: number | null;
+}
+
+// El backend entrega la deuda de hogar por pago, sin acreedor ni fecha; aquí se junta por hogar para no repetir filas idénticas.
+export function groupDebtItems(items: readonly DashboardUpcomingItem[]): UpcomingRow[] {
+    const rows: UpcomingRow[] = [];
+    const groups = new Map<string, UpcomingRow>();
+    for (const [index, item] of items.entries()) {
+        if (item.kind !== "DEBT") {
+            rows.push({
+                key: `${item.kind}:${item.sourceId}:${item.dueDate ?? ""}:${String(index)}`,
+                kind: item.kind,
+                title: item.description,
+                accountName: item.accountName,
+                amountInCents: item.amountInCents,
+                dueDate: item.dueDate,
+                daysUntilDue: item.daysUntilDue,
+                overdue: item.overdue,
+                installmentNumber: item.installmentNumber,
+                totalInstallments: item.totalInstallments,
+                payments: null,
+            });
+            continue;
+        }
+        const group = groups.get(item.sourceId);
+        if (group) {
+            group.amountInCents += item.amountInCents;
+            group.payments = (group.payments ?? 0) + 1;
+        } else {
+            groups.set(item.sourceId, {
+                key: `DEBT:${item.sourceId}`,
+                kind: "DEBT",
+                title: DASHBOARD_TEXTS.debtGroup(item.description),
+                accountName: null,
+                amountInCents: item.amountInCents,
+                dueDate: null,
+                daysUntilDue: null,
+                overdue: false,
+                installmentNumber: null,
+                totalInstallments: null,
+                payments: 1,
+            });
+        }
+    }
+    return [...rows, ...groups.values()];
+}
+
+export type AlertVariant = "error" | "warning" | "info";
+
+export interface DashboardAlert {
+    id: string;
+    variant: AlertVariant;
+    text: string;
+    days: number;
+}
+
+export interface AlertList {
+    shown: DashboardAlert[];
+    hidden: number;
+}
+
+const WITHOUT_DAYS = Number.MAX_SAFE_INTEGER;
+const PRIORITY: Record<AlertVariant, number> = { error: 0, warning: 1, info: 2 };
+
+export function buildAlerts(summary: DashboardSummary): AlertList {
+    const alerts: DashboardAlert[] = [];
+    const items = summary.upcoming.items;
+    const overdue = items.filter((item) => item.overdue).length;
+    if (overdue > 0) {
+        alerts.push({
+            id: "overdue",
+            variant: "error",
+            text: DASHBOARD_TEXTS.alertOverdue(overdue),
+            days: -WITHOUT_DAYS,
+        });
+    }
+    for (const [index, item] of items.entries()) {
+        const days = item.daysUntilDue;
+        if (!item.overdue && days !== null && days >= 0 && days <= ALERT_DAYS) {
+            alerts.push({
+                id: `due:${item.kind}:${item.sourceId}:${item.dueDate ?? ""}:${String(index)}`,
+                variant: "warning",
+                text: DASHBOARD_TEXTS.alertDue(item.description, dueWhen(days)),
+                days,
+            });
+        }
+    }
+    for (const card of summary.owes.cards) {
+        const days = card.daysUntilCutOff;
+        if (days !== null && days >= 0 && days <= ALERT_DAYS) {
+            alerts.push({
+                id: `cutoff:${card.accountId}`,
+                variant: "info",
+                text: DASHBOARD_TEXTS.alertCutOff(card.name, dueWhen(days)),
+                days,
+            });
+        }
+    }
+    if (!summary.reconciled) {
+        alerts.push({ id: "stale", variant: "warning", text: DASHBOARD_TEXTS.alertStale, days: WITHOUT_DAYS });
+    }
+    const ordered = alerts
+        .map((alert, index) => ({ alert, index }))
+        .sort(
+            (a, b) =>
+                a.alert.days - b.alert.days ||
+                PRIORITY[a.alert.variant] - PRIORITY[b.alert.variant] ||
+                a.index - b.index,
+        )
+        .map(({ alert }) => alert);
+    return { shown: ordered.slice(0, MAX_ALERTS), hidden: Math.max(0, ordered.length - MAX_ALERTS) };
+}
+
+export function monthLabel(month: string): string {
+    const [year, number] = month.split("-").map(Number);
+    return new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+        new Date(Date.UTC(year, number - 1, 1)),
+    );
+}
+
+export function formatClock(iso: string, timeZone: string | undefined): string {
+    return new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(
+        new Date(iso),
+    );
+}
+
+export function isEmptyBoard(summary: DashboardSummary): boolean {
+    return (
+        summary.accounts.items.length === 0 &&
+        summary.owes.households.length === 0 &&
+        summary.owes.persons.length === 0 &&
+        summary.owed.households.length === 0 &&
+        summary.owed.persons.length === 0 &&
+        summary.upcoming.items.length === 0 &&
+        summary.recentMovements.length === 0
+    );
+}
+
+export function usagePercentOf(usedInCents: number, limitInCents: number | null): number | null {
+    return limitInCents !== null && limitInCents > 0 ? Math.round((usedInCents * 100) / limitInCents) : null;
+}

@@ -27,6 +27,8 @@ async function setup(url = "/") {
                 { path: "cuentas", component: BlankComponent },
                 { path: "cuentas/:id", component: BlankComponent },
                 { path: "tarjetas", component: BlankComponent },
+                { path: "movimientos", component: BlankComponent },
+                { path: "movimientos/nuevo", component: BlankComponent },
             ]),
         ],
     });
@@ -80,5 +82,31 @@ describe("NavListComponent", () => {
         anchor.click();
         fixture.detectChanges();
         expect(host.activations()).toBe(1);
+    });
+
+    describe("destinos exactos", () => {
+        async function withMovements(url: string) {
+            const view = await setup(url);
+            view.host.items.set(NAV_ITEMS.filter((item) => ["home", "movements"].includes(item.id)));
+            view.fixture.detectChanges();
+            await view.fixture.whenStable();
+            view.fixture.detectChanges();
+            return view;
+        }
+
+        it("«Movimientos» se activa con sus filtros en la URL y no en /movimientos/nuevo", async () => {
+            const withFilters = await withMovements("/movimientos?tipo=EGRESO&pagina=2");
+            expect(links(withFilters.root).map((a) => a.getAttribute("aria-current"))).toEqual([null, "page"]);
+        });
+
+        it("/movimientos/nuevo no marca «Movimientos» ni «Inicio»", async () => {
+            const view = await withMovements("/movimientos/nuevo");
+            expect(links(view.root).map((a) => a.getAttribute("aria-current"))).toEqual([null, null]);
+        });
+
+        it("Inicio sigue activo con ?dias=7", async () => {
+            const view = await withMovements("/?dias=7");
+            expect(links(view.root).map((a) => a.getAttribute("aria-current"))).toEqual(["page", null]);
+        });
     });
 });

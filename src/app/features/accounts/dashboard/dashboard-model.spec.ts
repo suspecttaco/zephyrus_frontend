@@ -1,0 +1,297 @@
+import { card, concepts, emptySummary, fullSummary, upcoming, VISA } from "./dashboard-fixtures";
+import {
+    buildAlerts,
+    conceptsToShow,
+    describeDue,
+    formatClock,
+    groupDebtItems,
+    isEmptyBoard,
+    monthLabel,
+    parseDays,
+    usagePercentOf,
+} from "./dashboard-model";
+import { DASHBOARD_TEXTS } from "./dashboard-texts";
+
+describe("describeDue", () => {
+    it.each([
+        [0, "Hoy", "warning"],
+        [1, "Mañana", "warning"],
+        [3, "En 3 días", "warning"],
+        [4, "En 4 días", "neutral"],
+        [30, "En 30 días", "neutral"],
+        [-1, "Venció hace 1 día", "error"],
+        [-5, "Venció hace 5 días", "error"],
+    ])("%i días -> «%s» con tono %s", (days, text, tone) => {
+        expect(describeDue(days)).toEqual({ text, tone });
+    });
+
+    it("sin días devuelve null", () => {
+        expect(describeDue(null)).toBeNull();
+    });
+});
+
+describe("conceptsToShow", () => {
+    const byConcept = concepts({
+        LOAN: { iOweInCents: 10_000, owedToMeInCents: 0, lineCount: 1 },
+        HOUSEHOLD_EXPENSE: { iOweInCents: 60_000, owedToMeInCents: 5_000, lineCount: 3 },
+        PERSONAL_DEBT: { owedToMeInCents: 30_000, lineCount: 2 },
+    });
+
+    it("en «owes» omite importes 0 y ordena por importe descendente", () => {
+        expect(conceptsToShow(byConcept, "owes").map((item) => [item.label, item.cents, item.lineCount])).toEqual([
+            ["Gasto del hogar", 60_000, 3],
+            ["Préstamo", 10_000, 1],
+        ]);
+    });
+
+    it("en «owed» usa lo que te deben", () => {
+        expect(conceptsToShow(byConcept, "owed").map((item) => [item.concept, item.cents])).toEqual([
+            ["PERSONAL_DEBT", 30_000],
+            ["HOUSEHOLD_EXPENSE", 5_000],
+        ]);
+    });
+
+    it("sin importes devuelve una lista vacía", () => {
+        expect(conceptsToShow(concepts(), "owes")).toEqual([]);
+    });
+});
+
+describe("groupDebtItems", () => {
+    const debt = (sourceId: string, name: string, amount: number) =>
+        upcoming({
+            kind: "DEBT",
+            sourceId,
+            accountId: null,
+            accountName: null,
+            description: name,
+            dueDate: null,
+            daysUntilDue: null,
+            amountInCents: amount,
+        });
+
+    it("tres pagos del hogar A y dos del B dan dos filas con suma y conteo, al final y sin fecha", () => {
+        const rows = groupDebtItems([
+            debt("a", "Casa", 10_000),
+            upcoming({ description: "Visa" }),
+            debt("b", "Depa", 5_000),
+            debt("a", "Casa", 20_000),
+            debt("a", "Casa", 30_000),
+            debt("b", "Depa", 7_000),
+        ]);
+        expect(rows.map((row) => row.kind)).toEqual(["CARD_PAYMENT", "DEBT", "DEBT"]);
+        expect(rows.slice(1).map((row) => [row.title, row.amountInCents, row.payments, row.dueDate])).toEqual([
+            ["Pagos pendientes en Casa", 60_000, 3, null],
+            ["Pagos pendientes en Depa", 12_000, 2, null],
+        ]);
+    });
+
+    it("sin deudas devuelve las mismas filas en el mismo orden y sin conteo de pagos", () => {
+        const items = [upcoming({ description: "Uno" }), upcoming({ kind: "INSTALLMENT", description: "Dos" })];
+        const rows = groupDebtItems(items);
+        expect(rows.map((row) => row.title)).toEqual(["Uno", "Dos"]);
+        expect(rows.every((row) => row.payments === null)).toBe(true);
+    });
+
+    it("conserva la mensualidad y el estado de vencido de las filas con fecha", () => {
+        const [row] = groupDebtItems([
+            upcoming({
+                kind: "INSTALLMENT",
+                overdue: true,
+                daysUntilDue: -2,
+                installmentNumber: 3,
+                totalInstallments: 12,
+            }),
+        ]);
+        expect(row).toMatchObject({ overdue: true, daysUntilDue: -2, installmentNumber: 3, totalInstallments: 12 });
+    });
+
+    it("una sola fila de deuda por pago cuenta «1 pago»", () => {
+        const [row] = groupDebtItems([debt("a", "Casa", 60_000)]);
+        expect(row.payments).toBe(1);
+        expect(DASHBOARD_TEXTS.debtPayments(row.payments ?? 0)).toBe("1 pago");
+    });
+});
+
+describe("buildAlerts", () => {
+    const withUpcoming = (...items: ReturnType<typeof upcoming>[]) =>
+        emptySummary({ upcoming: { windowDays: 30, truncated: false, items } });
+
+    it("sin alertas la lista queda vacía", () => {
+        expect(buildAlerts(emptySummary())).toEqual({ shown: [], hidden: 0 });
+        expect(buildAlerts(withUpcoming(upcoming({ daysUntilDue: 4 }))).shown).toEqual([]);
+    });
+
+    it("un pago vencido dice «Tienes 1 pago vencido» con variante error", () => {
+        const { shown } = buildAlerts(withUpcoming(upcoming({ overdue: true, daysUntilDue: -2 })));
+        expect(shown.map((alert) => [alert.variant, alert.text])).toEqual([["error", "Tienes 1 pago vencido"]]);
+    });
+
+    it("dos vencidos se juntan en una alerta «2 pagos vencidos»", () => {
+        const { shown } = buildAlerts(
+            withUpcoming(
+                upcoming({ overdue: true, daysUntilDue: -2 }),
+                upcoming({ overdue: true, daysUntilDue: -9, description: "Otro" }),
+            ),
+        );
+        expect(shown).toHaveLength(1);
+        expect(shown[0].text).toBe("Tienes 2 pagos vencidos");
+    });
+
+    it.each([
+        [0, "Visa vence hoy"],
+        [1, "Visa vence mañana"],
+        [3, "Visa vence en 3 días"],
+    ])("un pago a %i días genera «%s»", (days, text) => {
+        const { shown } = buildAlerts(withUpcoming(upcoming({ description: "Visa", daysUntilDue: days })));
+        expect(shown.map((alert) => [alert.variant, alert.text])).toEqual([["warning", text]]);
+    });
+
+    it("un pago a 4 días no genera alerta", () => {
+        expect(buildAlerts(withUpcoming(upcoming({ daysUntilDue: 4 }))).shown).toEqual([]);
+    });
+
+    it("las deudas sin fecha no generan alerta de vencimiento", () => {
+        const debt = upcoming({ kind: "DEBT", dueDate: null, daysUntilDue: null, accountId: null, accountName: null });
+        expect(buildAlerts(withUpcoming(debt)).shown).toEqual([]);
+    });
+
+    it("un corte a 2 días genera «Corte de Visa en 2 días» con variante info", () => {
+        const summary = emptySummary({
+            owes: { ...emptySummary().owes, cards: [card({ name: "Visa", daysUntilCutOff: 2 })] },
+        });
+        expect(buildAlerts(summary).shown.map((alert) => [alert.variant, alert.text])).toEqual([
+            ["info", "Corte de Visa en 2 días"],
+        ]);
+    });
+
+    it("un corte a 5 días o sin corte no genera alerta", () => {
+        const summary = emptySummary({
+            owes: {
+                ...emptySummary().owes,
+                cards: [card({ daysUntilCutOff: 5 }), card({ accountId: "otra", daysUntilCutOff: null })],
+            },
+        });
+        expect(buildAlerts(summary).shown).toEqual([]);
+    });
+
+    it("`reconciled` falso agrega el aviso de saldos de hogares", () => {
+        const { shown } = buildAlerts(emptySummary({ reconciled: false }));
+        expect(shown.map((alert) => [alert.variant, alert.text])).toEqual([
+            ["warning", "Algunos saldos de hogares podrían no estar al día; actualiza."],
+        ]);
+    });
+
+    it("ordena vencidas primero, luego por días ascendentes y deja `reconciled` al final", () => {
+        const summary = emptySummary({
+            reconciled: false,
+            owes: { ...emptySummary().owes, cards: [card({ name: "Visa", daysUntilCutOff: 1 })] },
+            upcoming: {
+                windowDays: 30,
+                truncated: false,
+                items: [
+                    upcoming({ description: "Luz", daysUntilDue: 3 }),
+                    upcoming({ description: "Renta", daysUntilDue: 0 }),
+                    upcoming({ overdue: true, daysUntilDue: -1, description: "Agua" }),
+                ],
+            },
+        });
+        expect(buildAlerts(summary).shown.map((alert) => alert.text)).toEqual([
+            "Tienes 1 pago vencido",
+            "Renta vence hoy",
+            "Corte de Visa mañana",
+            "Luz vence en 3 días",
+            "Algunos saldos de hogares podrían no estar al día; actualiza.",
+        ]);
+    });
+
+    it("con más de 5 alertas muestra 5 y cuenta las demás", () => {
+        const items = Array.from({ length: 8 }, (_, index) =>
+            upcoming({ description: `Pago ${String(index)}`, sourceId: `s${String(index)}`, daysUntilDue: 1 }),
+        );
+        const { shown, hidden } = buildAlerts(withUpcoming(...items));
+        expect(shown).toHaveLength(5);
+        expect(hidden).toBe(3);
+        expect(DASHBOARD_TEXTS.alertsMore(hidden)).toBe("y 3 más");
+    });
+
+    it("cada alerta tiene un id distinto para animar su salida", () => {
+        const items = [upcoming({ daysUntilDue: 1 }), upcoming({ daysUntilDue: 1 })];
+        const { shown } = buildAlerts(withUpcoming(...items));
+        expect(new Set(shown.map((alert) => alert.id)).size).toBe(2);
+    });
+});
+
+describe("monthLabel, formatClock, parseDays, usagePercentOf, isEmptyBoard", () => {
+    it("el mes sale en texto largo", () => {
+        expect(monthLabel("2026-12")).toBe("diciembre de 2026");
+        expect(monthLabel("2027-01")).toBe("enero de 2027");
+    });
+
+    it("la hora de generación sale HH:mm en la zona de negocio", () => {
+        expect(formatClock("2026-12-12T18:05:00.000Z", "America/Mexico_City")).toBe("12:05");
+        expect(formatClock("2026-12-12T06:00:00.000Z", "America/Mexico_City")).toBe("00:00");
+    });
+
+    it.each([
+        ["7", 7],
+        ["30", 30],
+        ["90", 90],
+        ["45", 30],
+        ["abc", 30],
+        [null, 30],
+    ])("`dias=%s` se interpreta como %i", (value, expected) => {
+        expect(parseDays(value)).toBe(expected);
+    });
+
+    it("el uso del límite es un entero y nulo sin límite", () => {
+        expect(usagePercentOf(250_000, 1_000_000)).toBe(25);
+        expect(usagePercentOf(333_333, 1_000_000)).toBe(33);
+        expect(usagePercentOf(100, null)).toBeNull();
+        expect(usagePercentOf(100, 0)).toBeNull();
+    });
+
+    it("el tablero vacío solo lo es sin cuentas, deudas, pagos ni movimientos", () => {
+        expect(isEmptyBoard(emptySummary())).toBe(true);
+        expect(isEmptyBoard(fullSummary())).toBe(false);
+        expect(
+            isEmptyBoard(emptySummary({ upcoming: { windowDays: 30, truncated: false, items: [upcoming()] } })),
+        ).toBe(false);
+    });
+});
+
+describe("textos del tablero", () => {
+    it("coinciden con el spec", () => {
+        expect(DASHBOARD_TEXTS.greeting("Ana")).toBe("Hola, Ana");
+        expect(DASHBOARD_TEXTS.updatedAt("12:05")).toBe("Actualizado a las 12:05");
+        expect(DASHBOARD_TEXTS.owesMonthNote).toBe(
+            "Lo que vence este mes: tarjetas con fecha límite en el mes o sin fecha, y lo que debes en hogares.",
+        );
+        expect(DASHBOARD_TEXTS.owesNote).toBe(
+            "Este desglose reparte lo que debes en hogares por persona; no se suma otra vez.",
+        );
+        expect(DASHBOARD_TEXTS.balanceNote).toBe(
+            "Lo que te deben hoy menos lo que vence este mes; es una cifra orientativa.",
+        );
+        expect(DASHBOARD_TEXTS.upcomingTruncated).toBe("Se muestran los primeros 50 pagos; acota la ventana.");
+        expect(DASHBOARD_TEXTS.upcomingEmpty(7)).toBe("Sin pagos en los próximos 7 días");
+        expect(DASHBOARD_TEXTS.owesTruncated).toBe("Se muestran los 20 hogares más antiguos.");
+        expect(DASHBOARD_TEXTS.owesEmpty).toBe("No debes nada a otras personas");
+        expect(DASHBOARD_TEXTS.owedEmpty).toBe("Nadie te debe por ahora");
+        expect(DASHBOARD_TEXTS.nothingDueTitle).toBe("No tienes pagos pendientes este mes");
+        expect(DASHBOARD_TEXTS.welcomeTitle).toBe("Empieza creando una cuenta");
+        expect(DASHBOARD_TEXTS.exMember).toBe("Ex integrante del hogar");
+        expect(DASHBOARD_TEXTS.installmentNumber(3, 12)).toBe("Mensualidad 3 de 12");
+        expect(DASHBOARD_TEXTS.debtGroup("Casa Roma")).toBe("Pagos pendientes en Casa Roma");
+        expect(DASHBOARD_TEXTS.noDeadline).toBe("Sin fecha límite");
+        expect(DASHBOARD_TEXTS.conceptLabels).toEqual({
+            LOAN: "Préstamo",
+            HOUSEHOLD_EXPENSE: "Gasto del hogar",
+            SETTLEMENT: "Liquidación",
+            PERSONAL_DEBT: "Deuda personal",
+        });
+    });
+
+    it("la tarjeta de ejemplo usa el id esperado", () => {
+        expect(card().accountId).toBe(VISA);
+    });
+});

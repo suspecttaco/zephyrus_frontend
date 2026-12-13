@@ -4,6 +4,7 @@ export interface NavItem {
     label: string;
     icon: string;
     list?: boolean;
+    exact?: boolean;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -14,6 +15,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Cuentas",
         icon: "receipt_long",
     },
+    { id: "movements", path: "movimientos", label: "Movimientos", icon: "swap_vert", exact: true },
     { id: "cards", path: "tarjetas", label: "Tarjetas y plazos", icon: "credit_card" },
     { id: "cutoffs", path: "cortes", label: "Cortes y pagos", icon: "event_available" },
     {

@@ -8,6 +8,7 @@ import type { Routes } from "@angular/router";
 import { routes } from "@app/app.routes";
 import { anonymousGuard, authGuard, AuthService, type AuthStatus, type GlobalRole } from "@app/core/auth";
 import { writeAccessGuard } from "@app/features/accounts/accounts.guards";
+import { AllMovementsPageComponent } from "@app/features/accounts/movements/all-movements-page.component";
 import { MovementFormPageComponent } from "@app/features/accounts/movements/movement-form-page.component";
 import { unsavedMovementChangesGuard } from "@app/features/accounts/movements/movements.guards";
 import { NAV_ITEMS } from "@app/features/shell/nav-items";
@@ -84,7 +85,7 @@ describe("app.routes", () => {
         const harness = await RouterTestingHarness.create();
         const shell = await harness.navigateByUrl("/", ShellComponent);
         expect(shell).toBeInstanceOf(ShellComponent);
-        expect(dom(harness).querySelector("zx-shell main#contenido zx-home-page")).not.toBeNull();
+        expect(dom(harness).querySelector("zx-shell main#contenido zx-dashboard-page")).not.toBeNull();
         expect(document.title).toBe("Inicio · Zephyrus");
         await harness.navigateByUrl("/acceso");
         expect(router.url).toBe("/");
@@ -192,14 +193,47 @@ describe("app.routes", () => {
             expect(dom(harness).querySelector("zx-movement-form-page")).toBeNull();
         });
 
-        it("el catálogo de navegación no gana ningún destino «Movimientos»", async () => {
-            expect(NAV_ITEMS.some((item) => item.path.startsWith("movimientos"))).toBe(false);
-            expect(NAV_ITEMS.some((item) => item.label === "Movimientos")).toBe(false);
+        it("el catálogo de navegación incluye «Movimientos» y /movimientos/nuevo no lo marca activo", async () => {
+            const item = NAV_ITEMS.find((entry) => entry.path === "movimientos");
+            expect(item?.label).toBe("Movimientos");
+            expect(NAV_ITEMS.some((entry) => entry.path.startsWith("movimientos/"))).toBe(false);
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/movimientos/nuevo", ShellComponent);
             expect(dom(harness).querySelector("zx-sidebar a[href='/movimientos/nuevo']")).toBeNull();
-            expect(dom(harness).querySelector("zx-sidebar a[href='/movimientos']")).toBeNull();
+            const link = dom(harness).querySelector("zx-sidebar a[href='/movimientos']");
+            expect(link).not.toBeNull();
+            expect(link?.getAttribute("aria-current")).toBeNull();
+        });
+
+        it("/movimientos existe como hoja sin writeAccessGuard, con título y la página global", async () => {
+            const children = routes.find((route) => route.path === "")?.children ?? [];
+            const entry = children.find((route) => route.path === "movimientos");
+            const module = (await (entry?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            const list = module.find((route) => route.path === "");
+            expect(list?.title).toBe("Movimientos · Zephyrus");
+            expect(list?.canActivate).toBeUndefined();
+            expect(list?.component).toBe(AllMovementsPageComponent);
+        });
+
+        it.each<GlobalRole>(["MEMBER", "READER"])(
+            "con sesión (%s) /movimientos carga la página con su título y «Movimientos» activo",
+            async (role) => {
+                setup("authenticated", role);
+                const harness = await RouterTestingHarness.create();
+                await harness.navigateByUrl("/movimientos", ShellComponent);
+                expect(dom(harness).querySelector("zx-shell main#contenido zx-all-movements-page")).not.toBeNull();
+                expect(document.title).toBe("Movimientos · Zephyrus");
+                const link = dom(harness).querySelector("zx-sidebar a[href='/movimientos']");
+                expect(link?.getAttribute("aria-current")).toBe("page");
+            },
+        );
+
+        it("sin sesión, /movimientos lleva a /acceso conservando el retorno", async () => {
+            const router = setup("anonymous");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/movimientos?tipo=EGRESO");
+            expect(router.url).toBe("/acceso?retorno=%2Fmovimientos%3Ftipo%3DEGRESO");
         });
 
         it("sin sesión, /movimientos/nuevo lleva a /acceso conservando el retorno", async () => {
