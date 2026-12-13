@@ -41,6 +41,8 @@ async function open(url: string, accounts: Account[] | "pending" | "error" = [NO
                 },
                 { path: "cuentas/:id", children: [] },
                 { path: "cuentas", children: [] },
+                { path: "movimientos", children: [] },
+                { path: "", pathMatch: "full", children: [] },
             ]),
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
@@ -857,5 +859,79 @@ describe("MovementFormPageComponent: accesibilidad y diseño", () => {
     it("el monto tiene el tamaño grande", async () => {
         const v = await open("/movimientos/nuevo");
         expect(v.control("Monto").className).toContain("text-title-lg!");
+    });
+});
+
+describe("MovementFormPageComponent: origen del alta", () => {
+    const cancelHref = (v: Awaited<ReturnType<typeof open>>) =>
+        [...v.el.querySelectorAll("a")].find((a) => a.textContent.trim() === "Cancelar")?.getAttribute("href");
+
+    it("sin `origen` el comportamiento de F5 no cambia: cancelar y éxito vuelven a la cuenta", async () => {
+        const v = await open("/movimientos/nuevo?cuenta=a1");
+        expect(cancelHref(v)).toBe("/cuentas/a1");
+        v.type("Monto", "10");
+        await v.submit();
+        v.post().flush({ id: "m1" }, { status: 201, statusText: "Created" });
+        await settle(v.fixture);
+        await later();
+        expect(v.router.url).toBe("/cuentas/a1");
+    });
+
+    it("`origen=inicio`: «Cancelar» apunta a / y el éxito navega a / con replaceUrl", async () => {
+        const v = await open("/movimientos/nuevo?origen=inicio");
+        expect(cancelHref(v)).toBe("/");
+        v.type("Monto", "10");
+        v.pickOrigin("Nómina");
+        await v.submit();
+        v.post().flush({ id: "m1" }, { status: 201, statusText: "Created" });
+        await settle(v.fixture);
+        await later();
+        expect(v.router.url).toBe("/");
+        expect(v.toasts.toasts().map((toast) => toast.message)).toContain("Movimiento registrado.");
+        expect(v.confirm).not.toHaveBeenCalled();
+    });
+
+    it("`origen=movimientos` sin filtros vuelve a /movimientos", async () => {
+        const v = await open("/movimientos/nuevo?origen=movimientos&cuenta=a1");
+        expect(cancelHref(v)).toBe("/movimientos");
+        v.type("Monto", "10");
+        await v.submit();
+        v.post().flush({ id: "m1" }, { status: 201, statusText: "Created" });
+        await settle(v.fixture);
+        await later();
+        expect(v.router.url).toBe("/movimientos");
+    });
+
+    it("`origen=movimientos` con `volver` restaura los filtros al cancelar y al guardar", async () => {
+        const volver = encodeURIComponent("tipo=EGRESO&pagina=2&q=luz");
+        const v = await open(`/movimientos/nuevo?origen=movimientos&volver=${volver}&cuenta=a1`);
+        expect(cancelHref(v)).toBe("/movimientos?tipo=EGRESO&pagina=2&q=luz");
+        v.type("Monto", "10");
+        await v.submit();
+        v.post().flush({ id: "m1" }, { status: 201, statusText: "Created" });
+        await settle(v.fixture);
+        await later();
+        expect(v.router.url).toBe("/movimientos?tipo=EGRESO&pagina=2&q=luz");
+    });
+
+    it("un `origen` desconocido o externo se ignora y se usa el comportamiento de F5", async () => {
+        const v = await open("/movimientos/nuevo?origen=https://malo.example&cuenta=a1");
+        expect(cancelHref(v)).toBe("/cuentas/a1");
+    });
+
+    it("el `tipo` del formulario no choca con el `tipo` de los filtros anidados", async () => {
+        const volver = encodeURIComponent("tipo=EGRESO");
+        const v = await open(`/movimientos/nuevo?origen=movimientos&volver=${volver}&tipo=TRANSFERENCIA&cuenta=a1`);
+        expect(v.typeChecked()).toBe("Transferencia");
+        expect(cancelHref(v)).toBe("/movimientos?tipo=EGRESO");
+    });
+
+    it("con cambios sin guardar, salir con «Cancelar» sigue preguntando", async () => {
+        const v = await open("/movimientos/nuevo?origen=inicio&cuenta=a1");
+        v.type("Monto", "10");
+        v.confirm.mockResolvedValueOnce(false);
+        await v.harness.navigateByUrl("/");
+        expect(v.confirm).toHaveBeenCalledTimes(1);
+        expect(v.router.url).toContain("/movimientos/nuevo");
     });
 });

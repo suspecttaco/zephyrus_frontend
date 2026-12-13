@@ -2,12 +2,18 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
+    effect,
+    inject,
     input,
     output,
     type OnInit,
     signal,
+    untracked,
     type AnimationCallbackEvent,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { debounceTime, Subject, tap } from "rxjs";
 import {
     buttonClasses,
     ChipGroupComponent,
@@ -18,6 +24,8 @@ import {
     type ChipOption,
     type SelectOption,
 } from "@app/shared";
+import { AccountMultiFilterComponent, type AccountOption } from "./account-multi-filter.component";
+import { cleanSearch, SEARCH_MAX } from "./all-movements-filters";
 import { countHiddenFilters, hasActiveFilters, rangeError, type MovementFilters } from "./movement-filters";
 import { CATEGORY_LABELS, MOVEMENT_CATEGORIES } from "./movement-model";
 import { MOVEMENT_TEXTS } from "./movements-texts";
@@ -29,6 +37,8 @@ const TYPE_OPTIONS: ChipOption[] = [
     { value: "TRANSFER", label: MOVEMENT_TEXTS.filterTransfer },
 ];
 
+export const SEARCH_DELAY_MS = 300;
+
 const CATEGORY_OPTIONS: SelectOption[] = [
     { value: "", label: MOVEMENT_TEXTS.allCategories },
     ...MOVEMENT_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] })),
@@ -39,9 +49,35 @@ let nextPanelId = 0;
 @Component({
     selector: "zx-movement-filters",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ChipGroupComponent, DateFieldComponent, SelectFieldComponent],
+    imports: [AccountMultiFilterComponent, ChipGroupComponent, DateFieldComponent, SelectFieldComponent],
     host: { class: "flex flex-col gap-gutter-md" },
     template: `
+        @if (accounts() !== null) {
+            <div class="flex flex-col gap-gutter-xs">
+                <label [for]="searchId" class="font-label text-label-lg text-on-surface">{{ texts.searchLabel }}</label>
+                <div class="relative">
+                    <span
+                        class="material-symbols-outlined pointer-events-none absolute inset-y-0 left-gutter-md flex items-center text-title-md text-on-surface-variant"
+                        aria-hidden="true"
+                        >search</span
+                    >
+                    <input
+                        [id]="searchId"
+                        type="search"
+                        autocomplete="off"
+                        [class]="searchClasses"
+                        [attr.maxlength]="searchMax"
+                        [attr.placeholder]="texts.searchPlaceholder"
+                        [value]="searchText()"
+                        [attr.aria-invalid]="searchError() ? 'true' : null"
+                        (input)="onSearch($event)"
+                    />
+                </div>
+                @if (searchError(); as message) {
+                    <p class="zx-error-msg font-label text-label-md text-error">{{ message }}</p>
+                }
+            </div>
+        }
         <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
             <zx-chip-group
                 [label]="texts.filtersLabel"
@@ -93,6 +129,14 @@ let nextPanelId = 0;
                             [errors]="rangeErrors()"
                             (valueChange)="changed.emit({ to: $event })"
                         />
+                        @if (accounts(); as list) {
+                            <zx-account-multi-filter
+                                class="sm:col-span-3"
+                                [accounts]="list"
+                                [selected]="selectedIds()"
+                                (selectedChange)="accountsChanged.emit($event)"
+                            />
+                        }
                     </div>
                 </div>
             }
@@ -103,6 +147,12 @@ export class MovementFiltersComponent implements OnInit {
     readonly filters = input.required<MovementFilters>();
     readonly changed = output<Partial<MovementFilters>>();
     readonly cleared = output();
+    readonly accounts = input<readonly AccountOption[] | null>(null);
+    readonly selectedIds = input<readonly string[]>([]);
+    readonly query = input("");
+    readonly searchError = input<string | null>(null);
+    readonly accountsChanged = output<readonly string[]>();
+    readonly searchChanged = output<string>();
 
     protected readonly texts = MOVEMENT_TEXTS;
     protected readonly typeOptions = TYPE_OPTIONS;
@@ -114,11 +164,28 @@ export class MovementFiltersComponent implements OnInit {
         "hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
         "active:scale-[0.98] motion-reduce:active:scale-100";
 
-    protected readonly open = signal(false);
-    private readonly animate = signal(false);
+    protected readonly searchId = `movement-search-${String(nextPanelId++)}`;
+    protected readonly searchMax = SEARCH_MAX;
+    protected readonly searchClasses =
+        "w-full min-h-11 rounded border border-outline-variant bg-surface py-gutter-sm pl-10 pr-gutter-md font-body text-body-md " +
+        "text-on-surface hover:border-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary " +
+        "transition-colors duration-state-change";
 
-    protected readonly hiddenCount = computed(() => countHiddenFilters(this.filters()));
-    protected readonly active = computed(() => hasActiveFilters(this.filters()));
+    protected readonly open = signal(false);
+    protected readonly searchText = signal("");
+    private readonly animate = signal(false);
+    private readonly typed = new Subject<string>();
+    private pending = false;
+
+    private readonly withAccounts = computed(() => this.accounts() !== null);
+    protected readonly hiddenCount = computed(
+        () => countHiddenFilters(this.filters()) + (this.withAccounts() && this.selectedIds().length > 0 ? 1 : 0),
+    );
+    protected readonly active = computed(
+        () =>
+            hasActiveFilters(this.filters()) ||
+            (this.withAccounts() && (this.selectedIds().length > 0 || cleanSearch(this.query()) !== "")),
+    );
     protected readonly range = computed(() => rangeError(this.filters()));
     protected readonly rangeErrors = computed(() => {
         const message = this.range();
@@ -126,8 +193,40 @@ export class MovementFiltersComponent implements OnInit {
     });
     protected readonly panelClass = computed(() => paneClass(this.animate() ? "forward" : null));
 
+    constructor() {
+        this.typed
+            .pipe(
+                debounceTime(SEARCH_DELAY_MS),
+                tap(() => {
+                    this.pending = false;
+                }),
+                takeUntilDestroyed(inject(DestroyRef)),
+            )
+            .subscribe((text) => {
+                const value = cleanSearch(text);
+                if (value !== this.query()) {
+                    this.searchChanged.emit(value);
+                }
+            });
+        effect(() => {
+            const query = this.query();
+            untracked(() => {
+                if (!this.pending && cleanSearch(this.searchText()) !== query) {
+                    this.searchText.set(query);
+                }
+            });
+        });
+    }
+
     ngOnInit(): void {
         this.open.set(this.hiddenCount() > 0);
+    }
+
+    protected onSearch(event: Event): void {
+        const text = (event.target as HTMLInputElement).value;
+        this.searchText.set(text);
+        this.pending = true;
+        this.typed.next(text);
     }
 
     protected toggle(): void {

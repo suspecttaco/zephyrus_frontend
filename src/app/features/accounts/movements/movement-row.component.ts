@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, input } from "@angular/co
 import { BadgeComponent, DatePipe, formatMoney, MoneyPipe } from "@app/shared";
 import {
     CATEGORY_LABELS,
+    describeGlobalMovement,
     describeMovement,
+    type GlobalMovement,
     type Movement,
     type MovementKind,
     type MovementTone,
@@ -63,21 +65,32 @@ const ACCESSIBLE: Record<MovementKind, (amount: string) => string> = {
         </div>
         <span class="shrink-0 text-right font-mono text-mono-md tabular-nums" [class]="amountClasses()">
             <span class="sr-only">{{ accessibleAmount() }}</span>
-            <span aria-hidden="true">{{ view().sign }}{{ movement().amountInCents | zxMoney }}</span>
+            <span aria-hidden="true">{{ sign() }}{{ movement().amountInCents | zxMoney }}</span>
         </span>
     `,
 })
 export class MovementRowComponent {
-    readonly movement = input.required<Movement>();
-    readonly accountId = input.required<string>();
+    readonly movement = input.required<Movement | GlobalMovement>();
+    readonly accountId = input("");
+    readonly scope = input<"account" | "global">("account");
     readonly names = input<ReadonlyMap<string, string> | null>(null);
     readonly index = input(0);
 
-    protected readonly view = computed(() => describeMovement(this.movement(), this.accountId(), this.names()));
+    private readonly described = computed(() => {
+        const movement = this.movement();
+        if (this.scope() === "global" && "accountName" in movement) {
+            const view = describeGlobalMovement(movement);
+            return { view, accessible: view.accessible, signed: view.kind !== "transfer" };
+        }
+        const view = describeMovement(movement, this.accountId(), this.names());
+        return { view, accessible: ACCESSIBLE[view.kind], signed: true };
+    });
+    protected readonly view = computed(() => this.described().view);
     protected readonly iconClasses = computed(() => ICON_TONES[this.view().tone]);
     protected readonly amountClasses = computed(() => AMOUNT_TONES[this.view().tone]);
+    protected readonly sign = computed(() => (this.described().signed ? this.view().sign : ""));
     protected readonly accessibleAmount = computed(() =>
-        ACCESSIBLE[this.view().kind](formatMoney(this.movement().amountInCents)),
+        this.described().accessible(formatMoney(this.movement().amountInCents)),
     );
     protected readonly badges = computed(() => {
         const movement = this.movement();

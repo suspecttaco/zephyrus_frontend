@@ -1,0 +1,539 @@
+import { provideHttpClient, withInterceptors } from "@angular/common/http";
+import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
+import { signal } from "@angular/core";
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { provideRouter, Router } from "@angular/router";
+import { RouterTestingHarness } from "@angular/router/testing";
+import { errorInterceptor } from "@app/core/api";
+import { AuthService } from "@app/core/auth";
+import { NOW, TIME_ZONE } from "@app/shared";
+import { query, queryInput, spacedText } from "@app/testing/dom";
+import { account } from "../account-fixtures";
+import type { Account } from "../account-model";
+import { AllMovementsPageComponent } from "./all-movements-page.component";
+import { globalMovement, globalPage, totals } from "./movement-fixtures";
+import type { GlobalMovement } from "./movement-model";
+
+const A1 = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
+const A2 = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb";
+const FOREIGN = "ffffffff-3333-4333-8333-ffffffffffff";
+const ACCOUNTS = [account({ id: A1, name: "Nómina" }), account({ id: A2, name: "Ahorro" })];
+
+const ACCOUNTS_URL = "/api/v1/accounts";
+const LIST_URL = "/api/v1/movimientos";
+
+const role = signal<"MEMBER" | "READER">("MEMBER");
+
+async function settle(fixture: ComponentFixture<unknown>) {
+    for (let i = 0; i < 14; i++) {
+        await Promise.resolve();
+        fixture.detectChanges();
+    }
+}
+
+async function open(
+    url = "/movimientos",
+    options: { as?: "MEMBER" | "READER"; accounts?: Account[] | "pending" } = {},
+) {
+    role.set(options.as ?? "MEMBER");
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([{ path: "movimientos", component: AllMovementsPageComponent }]),
+            provideHttpClient(withInterceptors([errorInterceptor])),
+            provideHttpClientTesting(),
+            { provide: AuthService, useValue: { status: signal("authenticated"), role } },
+            { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
+            { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+        ],
+    });
+    const harness = await RouterTestingHarness.create();
+    const http = TestBed.inject(HttpTestingController);
+    document.body.append(harness.fixture.nativeElement as HTMLElement);
+    await harness.navigateByUrl(url);
+    await settle(harness.fixture);
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const router = TestBed.inject(Router);
+    const view = {
+        harness,
+        http,
+        el,
+        router,
+        fixture: harness.fixture,
+        accountRequests: () => http.match((r) => r.url === ACCOUNTS_URL),
+        lists: () => http.match((r) => r.url === LIST_URL),
+        list: (): TestRequest => http.expectOne((r) => r.url === LIST_URL),
+        async respond(request: TestRequest, body: unknown, status = 200, error?: object) {
+            if (status === 200) {
+                request.flush(body as object);
+            } else {
+                request.flush(error ?? { error: { code: "internal_server_error", message: "x" } }, {
+                    status,
+                    statusText: "err",
+                });
+            }
+            await settle(harness.fixture);
+        },
+        rows: () => [...el.querySelectorAll("zx-movement-row")],
+        text: () => spacedText(el),
+        query: () => router.parseUrl(router.url).queryParams,
+        button: (label: string) =>
+            [...el.querySelectorAll<HTMLElement>("button, a")].find((b) => spacedText(b).includes(label)),
+        async press(label: string) {
+            view.button(label)?.click();
+            await settle(harness.fixture);
+        },
+    };
+    if (options.accounts !== "pending") {
+        await view.respond(http.expectOne(ACCOUNTS_URL), options.accounts ?? ACCOUNTS);
+    }
+    return view;
+}
+
+type View = Awaited<ReturnType<typeof open>>;
+
+const three = (): GlobalMovement[] => [
+    globalMovement({ id: "m1", description: "Súper", accountName: "Nómina" }),
+    globalMovement({
+        id: "m2",
+        description: "Quincena",
+        type: "INCOME",
+        amountInCents: 5_000_000,
+        accountName: "Ahorro",
+    }),
+    globalMovement({
+        id: "m3",
+        type: "TRANSFER",
+        description: "",
+        accountName: "Nómina",
+        destinationAccountId: A2,
+        destinationAccountName: "Ahorro",
+    }),
+];
+
+const fillList = async (v: View, data: GlobalMovement[] = three(), patch = {}) =>
+    v.respond(v.list(), globalPage(data, patch));
+
+afterEach(() => {
+    document.body.replaceChildren();
+    vi.useRealTimers();
+});
+
+describe("AllMovementsPageComponent: carga", () => {
+    it("pide GET /accounts y luego GET /movimientos con page, limit=20 e includeTotals; nunca rutas por cuenta", async () => {
+        const v = await open();
+        const request = v.list();
+        expect(request.request.method).toBe("GET");
+        expect(request.request.params.get("page")).toBe("1");
+        expect(request.request.params.get("limit")).toBe("20");
+        expect(request.request.params.get("includeTotals")).toBe("true");
+        for (const key of ["type", "category", "from", "to", "accountIds", "q"]) {
+            expect(request.request.params.has(key)).toBe(false);
+        }
+        await v.respond(request, globalPage(three()));
+        v.http.expectNone((r) => r.url.includes("/accounts/"));
+        v.http.verify();
+    });
+
+    it("lleva los filtros de la URL a la consulta", async () => {
+        const v = await open(
+            `/movimientos?tipo=EGRESO&categoria=RENT&desde=2026-12-01&hasta=2026-12-31&cuentas=${A1}&q=renta&pagina=2`,
+        );
+        const params = v.list().request.params;
+        expect(params.get("type")).toBe("EXPENSE");
+        expect(params.get("category")).toBe("RENT");
+        expect(params.get("from")).toBe("2026-12-01T00:00:00-06:00");
+        expect(params.get("to")).toBe("2027-01-01T00:00:00-06:00");
+        expect(params.get("accountIds")).toBe(A1);
+        expect(params.get("q")).toBe("renta");
+        expect(params.get("page")).toBe("2");
+    });
+
+    it("muestra un esqueleto con aria-busy mientras llegan las cuentas y luego mientras llega la lista", async () => {
+        const v = await open("/movimientos", { accounts: "pending" });
+        expect(v.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(v.lists()).toHaveLength(0);
+        await v.respond(v.http.expectOne(ACCOUNTS_URL), ACCOUNTS);
+        expect(v.el.querySelector("[role='region'][aria-busy='true'] zx-skeleton")).not.toBeNull();
+        await v.respond(v.list(), globalPage(three()));
+        expect(v.el.querySelector("zx-skeleton")).toBeNull();
+        expect(v.el.querySelector("[role='region'][aria-busy='true']")).toBeNull();
+    });
+
+    it("tiene h1 «Movimientos», lista semántica y región con nombre", async () => {
+        const v = await open();
+        await fillList(v);
+        expect(query(v.el, "h1").textContent.trim()).toBe("Movimientos");
+        const list = query(v.el, "ul[role='list']");
+        expect(list.getAttribute("aria-label")).toBe("Lista de movimientos");
+        expect(list.classList.contains("zx-content-in")).toBe(true);
+        expect(query(v.el, "[role='region']").getAttribute("aria-labelledby")).toBe("all-movements-title");
+    });
+
+    it("el contador dice «N movimientos» sin filtros y «N resultados» con filtros", async () => {
+        const v = await open();
+        await fillList(v, three(), { total: 57 });
+        expect(query(v.el, "p[aria-live='polite']").textContent.trim()).toBe("57 movimientos");
+        TestBed.resetTestingModule();
+        document.body.replaceChildren();
+        const filtered = await open("/movimientos?tipo=EGRESO");
+        await fillList(filtered, three(), { total: 1 });
+        expect(query(filtered.el, "p[aria-live='polite']").textContent.trim()).toBe("1 resultado");
+    });
+
+    it("muestra los totales del filtro completo y no de la página", async () => {
+        const v = await open();
+        await fillList(v, three(), {
+            total: 100,
+            totalPages: 5,
+            totals: totals({ incomeInCents: 9_900_000, incomeCount: 40 }),
+        });
+        const section = query(v.el, "zx-movement-totals");
+        expect(spacedText(section)).toContain("Ingresos $99,000.00 40 movimientos");
+        expect(spacedText(section)).toContain("Transferencias $10.00 1 movimiento");
+    });
+
+    it("sin `totals` en la respuesta oculta el bloque sin error", async () => {
+        const v = await open();
+        await fillList(v, three(), { totals: undefined });
+        expect(v.el.querySelector("zx-movement-totals section")).toBeNull();
+        expect(v.rows()).toHaveLength(3);
+    });
+
+    it("las filas traen el nombre de la cuenta y la transferencia se ve una sola vez", async () => {
+        const v = await open();
+        await fillList(v);
+        expect(v.rows()).toHaveLength(3);
+        expect(spacedText(v.rows()[0])).toContain("Nómina · Hoy");
+        expect(spacedText(v.rows()[1])).toContain("Ahorro");
+        expect(spacedText(v.rows()[2])).toContain("Nómina → Ahorro");
+        expect(v.rows().filter((row) => spacedText(row).includes("Transferencia"))).toHaveLength(1);
+    });
+
+    it("las filas entran escalonadas con tope de 6", async () => {
+        const v = await open();
+        const many = Array.from({ length: 9 }, (_, i) => globalMovement({ id: `m${String(i)}` }));
+        await fillList(v, many, { total: 9 });
+        expect(v.rows().map((row) => (row as HTMLElement).style.getPropertyValue("--zx-index"))).toEqual([
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "6",
+            "6",
+        ]);
+    });
+});
+
+describe("AllMovementsPageComponent: paginación y ventana", () => {
+    it("pagina de 20 en 20: «Página 1 de 3», «Siguiente» pide page=2, atenúa y mantiene las filas hasta la respuesta", async () => {
+        const v = await open();
+        await fillList(v, three(), { total: 60, totalPages: 3 });
+        expect(query(v.el, "zx-pagination").textContent).toContain("Página 1 de 3");
+        await v.press("Siguiente");
+        const next = v.list();
+        expect(next.request.params.get("page")).toBe("2");
+        expect(v.query()["pagina"]).toBe("2");
+        expect(v.rows()).toHaveLength(3);
+        expect(query(v.el, "ul[role='list']").classList.contains("opacity-60")).toBe(true);
+        expect(query(v.el, "[role='region']").getAttribute("aria-busy")).toBe("true");
+        await v.respond(next, globalPage([globalMovement({ id: "n1" })], { page: 2, total: 60, totalPages: 3 }));
+        expect(v.rows()).toHaveLength(1);
+        expect(query(v.el, "zx-pagination").textContent).toContain("Página 2 de 3");
+        expect(document.activeElement?.id).toBe("all-movements-title");
+    });
+
+    it("con una sola página no hay paginación", async () => {
+        const v = await open();
+        await fillList(v);
+        expect(v.el.querySelector("zx-pagination")).toBeNull();
+    });
+
+    it("recargar con `pagina=2` pide la página 2", async () => {
+        const v = await open("/movimientos?pagina=2");
+        expect(v.list().request.params.get("page")).toBe("2");
+    });
+
+    it("`pagina=99` con 3 páginas se corrige a la última con replaceUrl y se vuelve a pedir", async () => {
+        const v = await open("/movimientos?pagina=99");
+        const first = v.list();
+        expect(first.request.params.get("page")).toBe("99");
+        await v.respond(first, globalPage([], { page: 99, total: 60, totalPages: 3 }));
+        expect(v.query()["pagina"]).toBe("3");
+        const retry = v.list();
+        expect(retry.request.params.get("page")).toBe("3");
+        await v.respond(retry, globalPage(three(), { page: 3, total: 60, totalPages: 3 }));
+        expect(query(v.el, "zx-pagination").textContent).toContain("Página 3 de 3");
+    });
+
+    it("con 1500 páginas limita la navegación a 1001 y avisa de la ventana", async () => {
+        const v = await open("/movimientos?pagina=1001");
+        await v.respond(v.list(), globalPage(three(), { page: 1001, total: 30_000, totalPages: 1500 }));
+        expect(query(v.el, "zx-pagination").textContent).toContain("Página 1001 de 1001");
+        expect(v.el.textContent).toContain(
+            "Solo se pueden recorrer los primeros 20 020 resultados; acota con fechas o filtros.",
+        );
+        const next = [...v.el.querySelectorAll("zx-pagination button")].find((b) =>
+            b.textContent.includes("Siguiente"),
+        );
+        expect(next?.getAttribute("aria-disabled")).toBe("true");
+    });
+
+    it("con 1500 páginas desde la página 1 avisa y deja «Siguiente» activo", async () => {
+        const v = await open();
+        await v.respond(v.list(), globalPage(three(), { total: 30_000, totalPages: 1500 }));
+        expect(query(v.el, "zx-pagination").textContent).toContain("Página 1 de 1001");
+        expect(v.el.textContent).toContain("Solo se pueden recorrer los primeros 20 020 resultados");
+    });
+
+    it("`pagina=2000` se acota a 1001 antes de pedir y la URL se corrige", async () => {
+        const v = await open("/movimientos?pagina=2000");
+        expect(v.list().request.params.get("page")).toBe("1001");
+        expect(v.query()["pagina"]).toBe("1001");
+        v.http.verify();
+    });
+
+    it("un 400 de `page` muestra el aviso y vuelve a la última página válida sin error genérico", async () => {
+        const v = await open("/movimientos?pagina=5");
+        await v.respond(v.list(), null, 400, {
+            error: {
+                code: "invalid_request",
+                message: "x",
+                details: [
+                    { field: "page", message: "The page window cannot exceed 20000 rows; narrow with from and to." },
+                ],
+            },
+        });
+        expect(v.query()["pagina"]).toBe("1001");
+        const retry = v.list();
+        expect(retry.request.params.get("page")).toBe("1001");
+        await v.respond(retry, globalPage(three(), { page: 1001, total: 30_000, totalPages: 1500 }));
+        expect(v.el.textContent).toContain("Solo se pueden recorrer los primeros 20 020 resultados");
+        expect(v.el.querySelector("zx-error-state")).toBeNull();
+    });
+});
+
+describe("AllMovementsPageComponent: filtros", () => {
+    it("cambiar el tipo vuelve a la página 1 y repite la consulta con el estado completo", async () => {
+        const v = await open("/movimientos?pagina=2&q=luz");
+        await v.respond(v.list(), globalPage(three(), { page: 2, total: 60, totalPages: 3 }));
+        await v.press("Egresos");
+        const request = v.list();
+        expect(request.request.params.get("type")).toBe("EXPENSE");
+        expect(request.request.params.get("page")).toBe("1");
+        expect(request.request.params.get("q")).toBe("luz");
+        expect(v.query()).toEqual({ q: "luz", tipo: "EGRESO" });
+    });
+
+    it("una consulta en vuelo se cancela y su respuesta tardía no se aplica", async () => {
+        const v = await open();
+        const first = v.list();
+        await v.press("Egresos");
+        expect(first.cancelled).toBe(true);
+        const second = v.list();
+        await v.respond(second, globalPage([globalMovement({ id: "nuevo", description: "Solo egresos" })]));
+        expect(v.rows()).toHaveLength(1);
+        expect(spacedText(v.rows()[0])).toContain("Solo egresos");
+    });
+
+    it("un rango inválido muestra el mensaje y no pide movimientos", async () => {
+        const v = await open("/movimientos?desde=2026-12-31&hasta=2026-12-01");
+        expect(v.lists()).toHaveLength(0);
+        expect(v.text()).toContain("La fecha inicial no puede ser posterior a la final.");
+    });
+
+    it("las cuentas ajenas de la URL se descartan y se limpian sin error", async () => {
+        const v = await open(`/movimientos?cuentas=${A1},${FOREIGN}`);
+        expect(v.query()["cuentas"]).toBe(A1);
+        const request = v.list();
+        expect(request.request.params.get("accountIds")).toBe(A1);
+        await v.respond(request, globalPage(three()));
+        expect(v.el.querySelector("zx-error-state")).toBeNull();
+    });
+
+    it("todas las cuentas en la URL equivalen a ninguna: se limpia y no manda `accountIds`", async () => {
+        const v = await open(`/movimientos?cuentas=${A1},${A2}`);
+        expect(v.query()["cuentas"]).toBeUndefined();
+        expect(v.list().request.params.has("accountIds")).toBe(false);
+    });
+
+    it("elegir una cuenta en «Más filtros» pide `accountIds` y vuelve a la página 1", async () => {
+        const v = await open("/movimientos?pagina=2");
+        await v.respond(v.list(), globalPage(three(), { page: 2, total: 60, totalPages: 3 }));
+        await v.press("Más filtros");
+        const boxes = [...v.el.querySelectorAll<HTMLInputElement>("zx-account-multi-filter input")];
+        boxes.find((box) => box.closest("label")?.textContent.includes("Ahorro"))?.click();
+        await settle(v.fixture);
+        const request = v.list();
+        expect(request.request.params.get("accountIds")).toBe(A1);
+        expect(request.request.params.get("page")).toBe("1");
+        expect(v.query()["cuentas"]).toBe(A1);
+    });
+
+    it("la búsqueda espera 300 ms, recorta y vuelve a la página 1", async () => {
+        const v = await open("/movimientos?pagina=2");
+        await v.respond(v.list(), globalPage(three(), { page: 2, total: 60, totalPages: 3 }));
+        vi.useFakeTimers();
+        const input = queryInput(v.el, "input[type='search']");
+        input.value = "  súper  ";
+        input.dispatchEvent(new Event("input"));
+        vi.advanceTimersByTime(299);
+        await settle(v.fixture);
+        expect(v.lists()).toHaveLength(0);
+        vi.advanceTimersByTime(1);
+        await settle(v.fixture);
+        vi.useRealTimers();
+        const request = v.list();
+        expect(request.request.params.get("q")).toBe("súper");
+        expect(request.request.params.get("page")).toBe("1");
+        expect(v.query()["q"]).toBe("súper");
+    });
+
+    it("un 404 de cuenta recarga las cuentas, limpia `cuentas` y repite una vez", async () => {
+        const v = await open(`/movimientos?cuentas=${A1}`);
+        await v.respond(v.list(), null, 404, { error: { code: "not_found", message: "x" } });
+        const accounts = v.http.expectOne(ACCOUNTS_URL);
+        await v.respond(accounts, [account({ id: A2, name: "Ahorro" })]);
+        expect(v.query()["cuentas"]).toBeUndefined();
+        const retry = v.list();
+        expect(retry.request.params.has("accountIds")).toBe(false);
+        await v.respond(retry, globalPage(three()));
+        expect(v.rows()).toHaveLength(3);
+    });
+
+    it("si el 404 persiste tras recargar las cuentas muestra el error en lugar de repetir sin fin", async () => {
+        const v = await open(`/movimientos?cuentas=${A1}`);
+        await v.respond(v.list(), null, 404, { error: { code: "not_found", message: "x" } });
+        await v.respond(v.http.expectOne(ACCOUNTS_URL), [...ACCOUNTS]);
+        await v.respond(v.list(), null, 404, { error: { code: "not_found", message: "x" } });
+        expect(v.el.querySelector("zx-error-state")).not.toBeNull();
+        v.http.expectNone(ACCOUNTS_URL);
+    });
+
+    it("un 400 de `q` se muestra en el campo de búsqueda", async () => {
+        const v = await open("/movimientos?q=luz");
+        await v.respond(v.list(), null, 400, {
+            error: {
+                code: "invalid_request",
+                message: "x",
+                details: [{ field: "q", message: "Must be at least 1 characters." }],
+            },
+        });
+        expect(v.el.querySelector("input[type='search']")?.getAttribute("aria-invalid")).toBe("true");
+        expect(v.el.querySelector(".zx-error-msg")?.textContent.trim().length).toBeGreaterThan(0);
+        expect(v.el.querySelector("zx-error-state")).toBeNull();
+    });
+
+    it("otro 400 se muestra como aviso en español", async () => {
+        const v = await open("/movimientos");
+        await v.respond(v.list(), null, 400, {
+            error: {
+                code: "invalid_request",
+                message: "x",
+                details: [{ field: "accountIds", message: "Must be at most 20 items." }],
+            },
+        });
+        const alert = query(v.el, "zx-alert");
+        expect(alert.getAttribute("role")).toBe("alert");
+        expect(alert.textContent).not.toMatch(/Must be/);
+    });
+});
+
+describe("AllMovementsPageComponent: estados", () => {
+    it("sin cuentas muestra «Primero crea una cuenta» con «Crear cuenta» y no pide movimientos", async () => {
+        const v = await open("/movimientos", { accounts: [] });
+        expect(v.lists()).toHaveLength(0);
+        expect(query(v.el, "zx-empty-state h2").textContent.trim()).toBe("Primero crea una cuenta");
+        expect(v.button("Crear cuenta")?.getAttribute("href")).toBe("/cuentas/nueva");
+        expect(v.button("Registrar movimiento")).toBeUndefined();
+    });
+
+    it("un lector sin cuentas no ve «Crear cuenta»", async () => {
+        const v = await open("/movimientos", { as: "READER", accounts: [] });
+        expect(v.button("Crear cuenta")).toBeUndefined();
+        expect(v.text()).toContain("Primero crea una cuenta");
+    });
+
+    it("sin movimientos y sin filtros: «Aún no tienes movimientos» con «Registrar movimiento»", async () => {
+        const v = await open();
+        await fillList(v, []);
+        expect(query(v.el, "zx-empty-state h2").textContent.trim()).toBe("Aún no tienes movimientos");
+        const action = query(v.el, "zx-empty-state a");
+        expect(action.textContent.trim()).toBe("Registrar movimiento");
+        expect(action.getAttribute("href")).toBe("/movimientos/nuevo?origen=movimientos");
+    });
+
+    it("un lector sin movimientos no ve la acción", async () => {
+        const v = await open("/movimientos", { as: "READER" });
+        await fillList(v, []);
+        expect(v.el.querySelector("zx-empty-state a")).toBeNull();
+        expect(v.text()).toContain("Cuando haya movimientos, aparecerán aquí.");
+    });
+
+    it("con filtros sin resultados: «Ningún movimiento coincide con los filtros» y «Limpiar filtros» los quita", async () => {
+        const v = await open("/movimientos?tipo=EGRESO&q=zzz");
+        await fillList(v, []);
+        expect(query(v.el, "zx-empty-state h2").textContent.trim()).toBe("Ningún movimiento coincide con los filtros");
+        await v.press("Limpiar filtros");
+        expect(v.query()).toEqual({});
+        const request = v.list();
+        expect(request.request.params.has("type")).toBe(false);
+        expect(request.request.params.has("q")).toBe(false);
+    });
+
+    it("un error de la lista muestra «Reintentar» y reintenta con la misma consulta", async () => {
+        const v = await open("/movimientos?tipo=INGRESO");
+        await v.respond(v.list(), null, 500);
+        expect(v.el.querySelector("zx-error-state")).not.toBeNull();
+        expect(v.text()).not.toMatch(/internal|error occurred/i);
+        await v.press("Reintentar");
+        const retry = v.list();
+        expect(retry.request.params.get("type")).toBe("INCOME");
+        await v.respond(retry, globalPage(three()));
+        expect(v.el.querySelector("zx-error-state")).toBeNull();
+        expect(v.rows()).toHaveLength(3);
+    });
+
+    it("un error de las cuentas muestra «Reintentar» y vuelve a pedirlas", async () => {
+        const v = await open("/movimientos", { accounts: "pending" });
+        await v.respond(v.http.expectOne(ACCOUNTS_URL), null, 500);
+        expect(v.el.querySelector("zx-error-state")).not.toBeNull();
+        expect(v.lists()).toHaveLength(0);
+        await v.press("Reintentar");
+        await v.respond(v.http.expectOne(ACCOUNTS_URL), ACCOUNTS);
+        await v.respond(v.list(), globalPage(three()));
+        expect(v.rows()).toHaveLength(3);
+    });
+});
+
+describe("AllMovementsPageComponent: acciones", () => {
+    it("«Registrar movimiento» y «Transferir» apuntan al formulario con origen=movimientos", async () => {
+        const v = await open();
+        await fillList(v);
+        expect(v.el.querySelector("[data-testid='register-movement']")?.getAttribute("href")).toBe(
+            "/movimientos/nuevo?origen=movimientos",
+        );
+        expect(v.el.querySelector("[data-testid='transfer-movement']")?.getAttribute("href")).toBe(
+            "/movimientos/nuevo?origen=movimientos&tipo=TRANSFERENCIA",
+        );
+        expect(v.button("Pagar tarjeta")).toBeUndefined();
+    });
+
+    it("con filtros activos los anidan en `volver` para regresar a la misma vista", async () => {
+        const v = await open("/movimientos?tipo=EGRESO&pagina=2");
+        await fillList(v, three(), { page: 2, total: 60, totalPages: 3 });
+        const href = v.el.querySelector("[data-testid='register-movement']")?.getAttribute("href") ?? "";
+        const url = new URL(href, "http://localhost");
+        expect(url.searchParams.get("origen")).toBe("movimientos");
+        expect(new URLSearchParams(url.searchParams.get("volver") ?? "").get("tipo")).toBe("EGRESO");
+    });
+
+    it("un lector no ve las acciones", async () => {
+        const v = await open("/movimientos", { as: "READER" });
+        await fillList(v);
+        expect(v.el.querySelector("[data-testid='register-movement']")).toBeNull();
+        expect(v.el.querySelector("[data-testid='transfer-movement']")).toBeNull();
+    });
+});

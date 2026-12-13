@@ -4,6 +4,9 @@ import { MOVEMENT_TEXTS } from "./movements-texts";
 
 export type Movement = components["schemas"]["Movement"];
 export type MovementPage = components["schemas"]["MovementPage"];
+export type GlobalMovement = components["schemas"]["GlobalMovement"];
+export type GlobalMovementPage = components["schemas"]["GlobalMovementPage"];
+export type MovementTotals = components["schemas"]["MovementTotals"];
 export type CreateMovementBody = components["schemas"]["CreateMovementRequest"];
 export type MovementType = Movement["type"];
 export type MovementCategory = NonNullable<Movement["category"]>;
@@ -92,6 +95,40 @@ export function describeMovement(
         icon: income ? "south_west" : "north_east",
         title: description === "" ? (categoryLabel ?? TYPE_LABELS[movement.type]) : description,
         subtitle: null,
+    };
+}
+
+export interface GlobalMovementView extends Omit<MovementView, "kind"> {
+    kind: "income" | "expense" | "transfer";
+    accessible: (amount: string) => string;
+}
+
+// En la lista global una transferencia es un solo registro: sin signo ni color de ingreso o egreso.
+export function describeGlobalMovement(movement: GlobalMovement): GlobalMovementView {
+    const description = movement.description.trim();
+    const categoryLabel = movement.category ? CATEGORY_LABELS[movement.category] : null;
+    if (movement.type === "TRANSFER") {
+        const from = movement.accountName;
+        const to = movement.destinationAccountName ?? MOVEMENT_TEXTS.otherAccount;
+        return {
+            kind: "transfer",
+            sign: "−",
+            tone: "neutral",
+            icon: "swap_horiz",
+            title: description === "" ? TYPE_LABELS.TRANSFER : description,
+            subtitle: MOVEMENT_TEXTS.transferBetween(from, to),
+            accessible: (amount) => MOVEMENT_TEXTS.transferGlobalOf(amount, from, to),
+        };
+    }
+    const income = movement.type === "INCOME";
+    return {
+        kind: income ? "income" : "expense",
+        sign: income ? "+" : "−",
+        tone: income ? "success" : "error",
+        icon: income ? "south_west" : "north_east",
+        title: description === "" ? (categoryLabel ?? TYPE_LABELS[movement.type]) : description,
+        subtitle: movement.accountName,
+        accessible: income ? MOVEMENT_TEXTS.incomeOf : MOVEMENT_TEXTS.expenseOf,
     };
 }
 

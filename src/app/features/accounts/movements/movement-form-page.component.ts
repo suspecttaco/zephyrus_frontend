@@ -54,6 +54,7 @@ import {
     type MovementFormValue,
 } from "./movement-model";
 import { MovementsApi } from "./movements-api.service";
+import { returnTarget } from "./return-target";
 import { MOVEMENT_MESSAGES, MOVEMENT_TEXTS } from "./movements-texts";
 
 const DESCRIPTION_MAX = 1000;
@@ -172,7 +173,9 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                 </div>
                 <zx-date-field [label]="texts.date" [formField]="movementForm.date" />
                 <div class="flex flex-col-reverse gap-gutter-sm sm:flex-row sm:justify-end">
-                    <a [class]="secondaryClasses" [routerLink]="cancelUrl()">{{ texts.cancel }}</a>
+                    <a [class]="secondaryClasses" [routerLink]="cancelUrl()" [queryParams]="origin?.queryParams">{{
+                        texts.cancel
+                    }}</a>
                     <button
                         zxButton
                         type="submit"
@@ -264,7 +267,11 @@ export class MovementFormPageComponent {
     ]);
     protected readonly submitLabel = computed(() => MOVEMENT_TEXTS.submit[this.type()]);
     protected readonly panelClass = computed(() => paneClass(this.animate() ? "forward" : null));
+    protected readonly origin = returnTarget(this.query);
     protected readonly cancelUrl = computed(() => {
+        if (this.origin !== null) {
+            return [...this.origin.path];
+        }
         const origin = this.query.get("cuenta");
         return origin !== null && this.accountList().some((account) => account.id === origin)
             ? ["/cuentas", origin]
@@ -365,7 +372,10 @@ export class MovementFormPageComponent {
         this.rememberFigures(value);
         this.toasts.show({ variant: "success", message: MOVEMENT_TEXTS.registered });
         this.leaving = true;
-        void this.router.navigate(["/cuentas", value.originId], { replaceUrl: true });
+        void this.router.navigate(this.origin ? [...this.origin.path] : ["/cuentas", value.originId], {
+            replaceUrl: true,
+            queryParams: this.origin?.queryParams,
+        });
         return undefined;
     }
 
