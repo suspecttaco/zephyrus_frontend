@@ -23,11 +23,23 @@ export interface MovementSeed {
     date?: string;
 }
 
+export interface RawResponse {
+    status: number;
+    body: {
+        error?: {
+            code: string;
+            message: string;
+            details?: { field: string; message: string; availableInCents?: number }[];
+        };
+    };
+}
+
 export interface AccountsApiSession {
     token: string;
     create(seed: AccountSeed): Promise<SeededAccount>;
     move(accountId: string, type: "INCOME" | "EXPENSE", amountInCents: number): Promise<void>;
     addMovement(accountId: string, seed: MovementSeed): Promise<void>;
+    tryMovement(accountId: string, data: object): Promise<RawResponse>;
 }
 
 export async function accountsApi(request: APIRequestContext, user: TestUser): Promise<AccountsApiSession> {
@@ -53,6 +65,10 @@ export async function accountsApi(request: APIRequestContext, user: TestUser): P
         },
         async addMovement(accountId, seed) {
             await postMovement(accountId, { description: "", ...seed });
+        },
+        async tryMovement(accountId, data) {
+            const response = await request.post(`/api/v1/accounts/${accountId}/movements`, { headers, data });
+            return { status: response.status(), body: (await response.json()) as RawResponse["body"] };
         },
     };
 }

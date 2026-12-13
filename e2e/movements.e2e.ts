@@ -165,6 +165,24 @@ test.describe("movimientos", () => {
         await expect(page.getByLabel("Monto")).toHaveValue("5,000");
     });
 
+    test("una transferencia saliente mayor que el saldo muestra el aviso de saldo con el importe de la respuesta", async ({
+        page,
+        request,
+    }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        await api.create({ name: "Ahorro", type: "DEBIT" });
+        await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 100_000, description: "Fondeo" });
+        await open(page, user, `/movimientos/nuevo?cuenta=${nomina.id}&tipo=TRANSFERENCIA`);
+        await page.getByLabel("Cuenta de destino").selectOption({ label: "Ahorro" });
+        await page.getByLabel("Monto").fill("5,000");
+        await page.getByRole("button", { name: "Registrar transferencia" }).click();
+        await expect(page.getByRole("alert")).toHaveText(/Saldo insuficiente en «Nómina». Disponible: \$1,000.00./);
+        await expect(page.getByLabel("Monto")).toHaveAttribute("aria-invalid", "true");
+        await expect(page.getByText("El monto es mayor que el saldo disponible.")).toBeVisible();
+        await expect(page.getByLabel("Monto")).toHaveValue("5,000");
+    });
+
     test("la validación del cliente no llama a la API y enfoca el primer campo inválido", async ({ page, request }) => {
         const { user, api } = await start(page, request);
         await api.create({ name: "Nómina", type: "DEBIT" });
@@ -559,6 +577,171 @@ test.describe("movimientos: movimiento y temas", () => {
             }));
             expect(contrast(cardColors.color, cardColors.background)).toBeGreaterThanOrEqual(4.5);
             expect((await card.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        });
+    }
+});
+
+test.describe("movimientos: contrato de errores", () => {
+    test("la API responde 409 con código e importe disponibles y 400 con el campo de la combinación inválida", async ({
+        page,
+        request,
+    }) => {
+        const { api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        const ahorro = await api.create({ name: "Ahorro", type: "DEBIT" });
+        const oro = await api.create({ name: "Oro", type: "CREDIT", creditLimitInCents: 400_000, cutOffDay: 18 });
+        await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 100_000, description: "Fondeo" });
+        const base = { description: "Prueba" };
+
+        const noBalance = await api.tryMovement(nomina.id, { ...base, type: "EXPENSE", amountInCents: 500_000 });
+        expect(noBalance.status).toBe(409);
+        expect(noBalance.body.error?.code).toBe("insufficient_funds");
+        expect(noBalance.body.error?.details?.[0]).toMatchObject({ field: "amountInCents", availableInCents: 100_000 });
+
+        const outgoing = await api.tryMovement(nomina.id, {
+            ...base,
+            type: "TRANSFER",
+            amountInCents: 500_000,
+            destinationAccountId: ahorro.id,
+        });
+        expect([outgoing.status, outgoing.body.error?.code]).toEqual([409, "insufficient_funds"]);
+        expect(outgoing.body.error?.details?.[0]?.availableInCents).toBe(100_000);
+
+        const noCredit = await api.tryMovement(oro.id, { ...base, type: "EXPENSE", amountInCents: 500_000 });
+        expect(noCredit.status).toBe(409);
+        expect(noCredit.body.error?.code).toBe("credit_limit_exceeded");
+        expect(noCredit.body.error?.details?.[0]).toMatchObject({ field: "amountInCents", availableInCents: 400_000 });
+
+        const invalid: [string, object, string][] = [
+            ["transferencia sin destino", { type: "TRANSFER", amountInCents: 100 }, "destinationAccountId"],
+            [
+                "transferencia a la misma cuenta",
+                { type: "TRANSFER", amountInCents: 100, destinationAccountId: nomina.id },
+                "destinationAccountId",
+            ],
+            [
+                "transferencia con categoría",
+                { type: "TRANSFER", amountInCents: 100, destinationAccountId: ahorro.id, category: "RENT" },
+                "category",
+            ],
+            [
+                "egreso con destino",
+                { type: "EXPENSE", amountInCents: 100, destinationAccountId: ahorro.id },
+                "destinationAccountId",
+            ],
+        ];
+        for (const [name, data, field] of invalid) {
+            const response = await api.tryMovement(nomina.id, { ...base, ...data });
+            expect([
+                name,
+                response.status,
+                response.body.error?.code,
+                response.body.error?.details?.[0]?.field,
+            ]).toEqual([name, 400, "invalid_request", field]);
+        }
+    });
+
+    test("un 400 simulado en un campo visible lo marca y en un campo oculto va al aviso", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        await api.create({ name: "Ahorro", type: "DEBIT" });
+        await api.create({ name: "Reserva", type: "DEBIT" });
+        const reply = (field: string, message: string) =>
+            page.route(`**/api/v1/accounts/${nomina.id}/movements`, (route) =>
+                route.request().method() === "POST"
+                    ? route.fulfill({
+                          status: 400,
+                          contentType: "application/json",
+                          body: JSON.stringify({
+                              error: { code: "invalid_request", message: "x", details: [{ field, message }] },
+                          }),
+                      })
+                    : route.fallback(),
+            );
+        await reply("destinationAccountId", "The destination account is not valid for this movement.");
+        await open(page, user, `/movimientos/nuevo?cuenta=${nomina.id}&tipo=TRANSFERENCIA`);
+        await page.getByLabel("Cuenta de destino").selectOption({ label: "Ahorro" });
+        await page.getByLabel("Monto").fill("10");
+        await page.getByRole("button", { name: "Registrar transferencia" }).click();
+        await expect(page.getByText("Elige una cuenta de destino distinta de la de origen.")).toBeVisible();
+        await expect(page.getByLabel("Cuenta de destino")).toHaveAttribute("aria-invalid", "true");
+        await expect(page.getByLabel("Cuenta de destino")).toBeFocused();
+
+        await page.unroute(`**/api/v1/accounts/${nomina.id}/movements`);
+        await reply("category", "A transfer cannot have a category.");
+        await page.getByLabel("Cuenta de destino").selectOption({ label: "Reserva" });
+        await page.getByRole("button", { name: "Registrar transferencia" }).click();
+        await expect(page.getByRole("alert")).toHaveText(/Una transferencia no puede llevar categoría\./);
+        await expect(page.locator("[aria-invalid='true']")).toHaveCount(0);
+        await expect(page.getByLabel("Monto")).toHaveValue("10");
+    });
+
+    test("un 409 simulado sin details muestra el aviso sin importe y un conflict el aviso genérico", async ({
+        page,
+        request,
+    }) => {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        const reply = (code: string) =>
+            page.route(`**/api/v1/accounts/${nomina.id}/movements`, (route) =>
+                route.request().method() === "POST"
+                    ? route.fulfill({
+                          status: 409,
+                          contentType: "application/json",
+                          body: JSON.stringify({ error: { code, message: "x" } }),
+                      })
+                    : route.fallback(),
+            );
+        await reply("insufficient_funds");
+        await open(page, user, `/movimientos/nuevo?cuenta=${nomina.id}`);
+        await page.getByLabel("Monto").fill("10");
+        await page.getByRole("button", { name: "Registrar egreso" }).click();
+        await expect(page.getByRole("alert")).toHaveText(/Saldo insuficiente en «Nómina»\.$/);
+        await expect(page.getByLabel("Monto")).toHaveAttribute("aria-invalid", "true");
+
+        await page.unroute(`**/api/v1/accounts/${nomina.id}/movements`);
+        await reply("conflict");
+        await page.getByLabel("Monto").fill("11");
+        await page.getByRole("button", { name: "Registrar egreso" }).click();
+        await expect(page.getByRole("alert")).toHaveText(
+            /La acción choca con el estado actual\. Actualiza e inténtalo de nuevo\./,
+        );
+        await expect(page.getByLabel("Monto")).not.toHaveAttribute("aria-invalid", "true");
+    });
+
+    for (const dark of [false, true]) {
+        test(`el aviso de saldo insuficiente no desborda, se lee en tema ${dark ? "oscuro" : "claro"} y sigue operable con movimiento reducido`, async ({
+            page,
+            request,
+        }) => {
+            const { user, api } = await start(page, request);
+            const nomina = await api.create({
+                name: "Nómina con un nombre bastante largo para el aviso",
+                type: "DEBIT",
+            });
+            await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 100_000, description: "Fondeo" });
+            await page.emulateMedia({ reducedMotion: "reduce" });
+            await page.addInitScript(
+                (theme) => {
+                    localStorage.setItem("zx.theme", theme);
+                },
+                dark ? "dark" : "light",
+            );
+            await open(page, user, `/movimientos/nuevo?cuenta=${nomina.id}`);
+            await page.getByLabel("Monto").fill("5,000");
+            await page.getByRole("button", { name: "Registrar egreso" }).click();
+            const notice = page.getByRole("alert");
+            await expect(notice).toContainText("Saldo insuficiente en «Nómina con un nombre");
+            await expect(notice).toContainText("Disponible: $1,000.00.");
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+            const colors = await notice.evaluate((el) => {
+                const text = el.querySelector(".font-label") ?? el;
+                return { color: getComputedStyle(text).color, background: getComputedStyle(el).backgroundColor };
+            });
+            expect(contrast(colors.color, colors.background)).toBeGreaterThanOrEqual(4.5);
+            await page.getByLabel("Monto").fill("500");
+            await page.getByRole("button", { name: "Registrar egreso" }).click();
+            await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
         });
     }
 });
