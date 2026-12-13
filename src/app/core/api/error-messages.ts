@@ -14,6 +14,8 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
     service_unavailable: "El servicio no está disponible por ahora. Inténtalo en un momento.",
     gateway_timeout: "La operación tardó demasiado. Inténtalo de nuevo.",
     too_many_requests: "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
+    insufficient_funds: "El saldo de la cuenta no alcanza para esta operación.",
+    credit_limit_exceeded: "La operación supera el crédito disponible de la tarjeta.",
     network_error: "No hay conexión con el servidor. Revisa tu red.",
     unexpected_error: "Ocurrió un error inesperado.",
 };

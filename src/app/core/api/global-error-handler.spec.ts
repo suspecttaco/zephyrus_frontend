@@ -17,6 +17,20 @@ describe("GlobalErrorHandler", () => {
         expect(line).not.toContain("leak");
     });
 
+    it("no imprime availableInCents de un detalle", () => {
+        const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const error = new ApiError(
+            409,
+            "insufficient_funds",
+            "x",
+            [{ field: "amountInCents", message: "m", availableInCents: 150000 }],
+            "r-1",
+        );
+        new GlobalErrorHandler().handleError(error);
+        expect(spy.mock.calls[0]).toEqual(["ApiError: code=insufficient_funds status=409 requestId=r-1"]);
+        expect(String(spy.mock.calls[0])).not.toContain("150000");
+    });
+
     it("registra el error completo si no es ApiError", () => {
         const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
         const error = new TypeError("boom");

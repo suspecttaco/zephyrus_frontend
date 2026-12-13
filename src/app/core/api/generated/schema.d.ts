@@ -120,9 +120,49 @@ export interface paths {
         put?: never;
         /**
          * Cerrar la sesión: revoca el token presentado (idempotente)
-         * @description Revoca solo el token con el que se llama (nunca otras sesiones del usuario). Repetir la llamada con un token ya revocado también responde 204. El cuerpo, si se envía, debe ser {}.
+         * @description Revoca el access token con el que se llama y, si se presenta el refresh token (cuerpo o cookie zx_refresh), toda su familia de renovaciones; nunca otras sesiones del usuario. Repetir la llamada con un token ya revocado también responde 204. Un refresh token de otro usuario se ignora. El cuerpo es opcional: {} o { refreshToken }; con la cookie zx_refresh el Content-Type debe ser application/json (415 si no) y si llegan cookie y cuerpo con token a la vez responde 400.
          */
         post: operations["logoutUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/refresh-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Renovar la sesión: canjea el refresh token por un access token y un refresh token nuevos
+         * @description Cada refresh token sirve una sola vez: se rota en cada uso y el anterior queda consumido. Presentar uno ya consumido tras la ventana de gracia (REFRESH_REUSE_GRACE_SECONDS, 10 s) se trata como robo: se revoca toda la familia y su último access token y responde 401. Dentro de la ventana responde 409 (carrera legítima, sin revocar; el cliente debe usar el token que ganó). La inactividad máxima es de 7 días (deslizante) y la vida absoluta de 30 días desde el inicio de la familia. El token viaja en el cuerpo o en la cookie zx_refresh (si llegan ambos responde 400). Con la cookie el Content-Type debe ser application/json (aunque el cuerpo sea {}): un tipo distinto, o la cookie sin Content-Type, responde 415 sin rotar nada (defensa CSRF junto con SameSite=Strict). Orden de respuestas: 415 por tipo de contenido, 400 por forma, 429 por límite por IP (REFRESH_RATE_LIMIT_MAX en REFRESH_RATE_LIMIT_WINDOW_SECONDS, solo cuentan los 401), luego 401 o 409. El 401 no distingue desconocido, vencido, revocado ni reutilizado.
+         */
+        post: operations["refreshSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/refresh-token/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revocar la familia de un refresh token sin presentar access token (idempotente)
+         * @description Responde siempre 204 si el token tiene forma válida, exista o no, para no revelar su estado; sin token (ni cuerpo ni cookie) también 204. Un 400 solo indica forma inválida; con la cookie o con un Content-Type que no sea application/json responde 415 sin revocar nada.
+         */
+        post: operations["revokeRefreshSession"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1055,7 +1095,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar un aporte propio a una inversión, descontado de una cuenta personal
-         * @description El aportante es siempre el usuario autenticado y debe ser miembro del hogar con permiso de escritura. El monto se descuenta de `accountId`, que debe ser una cuenta propia (cuenta ajena e inexistente dan el mismo 422). Saldo insuficiente, límite de crédito excedido o inversión no activa responden 409. La respuesta nunca incluye la cuenta ni el movimiento.
+         * @description El aportante es siempre el usuario autenticado y debe ser miembro del hogar con permiso de escritura. El monto se descuenta de `accountId`, que debe ser una cuenta propia (cuenta ajena e inexistente dan el mismo 422). Saldo insuficiente responde 409 `insufficient_funds` y límite de crédito excedido 409 `credit_limit_exceeded` (ambos con `details[0].availableInCents` de la cuenta propia); una inversión no activa responde 409 `conflict`. La respuesta nunca incluye la cuenta ni el movimiento.
          */
         post: operations["registerInvestmentContribution"];
         delete?: never;
@@ -1256,6 +1296,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pagos-recurrentes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los pagos recurrentes del usuario autenticado
+         * @description El pago recurrente es un recordatorio: no cobra solo ni avisa. El calendario se calcula y solo la confirmación crea un movimiento. Solo los propios. Filtros: `accountId`, `frequency` y `category`; `sortBy` admite name (por omisión), amountInCents, createdAt e id, con desempate por id. `nextDueDate` es la primera ocurrencia sin confirmar desde hoy.
+         */
+        get: operations["listRecurringPayments"];
+        put?: never;
+        /**
+         * Dar de alta un pago recurrente
+         * @description El pago recurrente es un recordatorio: no cobra solo ni avisa. El calendario se calcula y solo la confirmación crea un movimiento. `WEEKLY` usa `payDay` 1 (lunes) a 7 (domingo); `MONTHLY` el día 1 a 31 de cada mes, ajustado al último día en meses cortos; `YEARLY` exige `payMonth` y un día válido para ese mes (29 de febrero cae el 28 en años no bisiestos). `startDate` es hoy por omisión. `processingDays` (0 a 10) es la demora entre el pago y el asiento en el banco. Superar 100 pagos por usuario responde 409. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador global.
+         */
+        post: operations["createRecurringPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pagos-recurrentes/ocurrencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Calendario de ocurrencias de un rango
+         * @description Rango `[from, to)` con `from < to` y a lo sumo 366 días; filtros `accountId` y `paymentId`. Ordena por fecha, con el pago como desempate. `status` es CONFIRMED (con `movementId`, el monto real del movimiento y `posting`), OVERDUE (anterior a hoy, sin confirmar) o UPCOMING; las dos últimas llevan `movementId` y `posting` nulos y el monto del pago. Solo lectura. Contrato para el resumen de próximos pagos y la vista por ciclo: los próximos pagos salen de este listado (UPCOMING y OVERDUE; `date` es la fecha límite funcional); la vista por ciclo asigna una ocurrencia proyectada (sin confirmar) al corte que da `statementCutOffFor(cuenta, date + processingDays)` y un movimiento real al corte de `postedDate` (o de la fecha de pago si no hay), marcando `shiftedToNextCycle` cuando difieren. El pago recurrente es un recordatorio: no cobra solo ni avisa. El calendario se calcula y solo la confirmación crea un movimiento.
+         */
+        get: operations["listRecurringPaymentOccurrences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pagos-recurrentes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar un pago recurrente propio
+         * @description Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador global.
+         */
+        get: operations["getRecurringPayment"];
+        /**
+         * Reemplazar un pago recurrente propio
+         * @description Reemplazo completo: `category` y `processingDays` omitidos quedan en null y 0; `startDate` omitida conserva la actual. Los movimientos ya confirmados no cambian. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador global.
+         */
+        put: operations["updateRecurringPayment"];
+        post?: never;
+        /**
+         * Dar de baja un pago recurrente propio
+         * @description Los movimientos ya confirmados se conservan y quedan desvinculados. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador global.
+         */
+        delete: operations["deleteRecurringPayment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pagos-recurrentes/{id}/confirmaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmar una ocurrencia: crea el egreso y aplica el saldo
+         * @description Crea en una transacción un EXPENSE en la cuenta de cargo, vinculado a la ocurrencia, y responde el movimiento, su `posting` y el saldo de la cuenta. La ocurrencia debe estar en el calendario y no pasar de la primera `>= hoy`; si no, 409. Confirmar dos veces la misma ocurrencia, o sin saldo o crédito suficiente, responde 409 sin cambios. `paidAt` es la fecha de pago (ahora por omisión); `postedDate` es la fecha de asiento (por omisión, el pago más `processingDays`) y debe estar entre el día del pago y 30 días después. En una tarjeta con corte, `posting.statement` indica el corte al que cuenta el cargo y si `shiftedToNextCycle` lo pasó al ciclo siguiente. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador global. El saldo insuficiente responde 409 `insufficient_funds` y el límite de la tarjeta excedido 409 `credit_limit_exceeded`, ambos con `details[0].availableInCents`.
+         */
+        post: operations["confirmRecurringPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/usuarios/{id}/preferencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leer las preferencias del usuario autenticado
+         * @description Las preferencias son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. Devuelve las preferencias efectivas (las guardadas sobre los valores por defecto `MXN`, `LIGHT`, `es-MX`); `updatedAt` es `null` si nunca se modificaron. Cualquier rol lee las propias. Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador global.
+         */
+        get: operations["getUserPreferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Actualizar parcialmente las preferencias del usuario autenticado
+         * @description Las preferencias son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. Fusiona solo las claves enviadas; `null` reinicia esa preferencia a su valor por defecto y una clave ausente no se toca. Se exige al menos una clave; las desconocidas y los valores fuera del catálogo responden 400. Un cambio sin efecto responde 200 sin modificar `updatedAt`. `currency`: Solo de presentación: no convierte montos ni cambia la contabilidad; el cliente usa el código para formatear los mismos centavos (`amountInCents / 100`). `locale`: Solo de presentación: etiqueta BCP 47 para formatear fechas, números e importes con `Intl`. No traduce contenido ni errores del servidor. Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador global.
+         */
+        patch: operations["updateUserPreferences"];
+        trace?: never;
+    };
+    "/monedas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catálogo de monedas admitidas como preferencia
+         * @description Lista cerrada, ordenada por código, de monedas ISO 4217 con exactamente 2 decimales (`minorUnits`). Solo de presentación: no convierte montos ni cambia la contabilidad; el cliente usa el código para formatear los mismos centavos (`amountInCents / 100`).
+         */
+        get: operations["listCurrencies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/locales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catálogo de locales admitidos como preferencia
+         * @description Lista cerrada, ordenada por código, de etiquetas `idioma-REGIÓN` listas para `Intl`. Solo de presentación: etiqueta BCP 47 para formatear fechas, números e importes con `Intl`. No traduce contenido ni errores del servidor.
+         */
+        get: operations["listLocales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/deudas-personales": {
         parameters: {
             query?: never;
@@ -1271,7 +1467,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar una deuda de un contacto: desde un gasto, una compra a plazos o un préstamo de efectivo
-         * @description `source.type`: MOVEMENT (gasto propio existente; varias deudas por movimiento, una por contacto, hasta el monto del gasto), NEW_EXPENSE (crea el gasto y la deuda en una sola transacción; el monto de la deuda no supera `spentInCents`), INSTALLMENT_PURCHASE (parte del contacto de una compra a plazos activa, repartida en cuotas) y CASH_LOAN (préstamo de efectivo: sale de una cuenta DEBIT o CASH propia como movimiento sin categoría que no cuenta como gasto). El acreedor necesita al menos una cuenta DEBIT o CASH (422 si no; un préstamo desde una tarjeta CREDIT también responde 422). Saldo insuficiente, contacto archivado, exceso sobre el movimiento o la compra, y superar 500 deudas abiertas responden 409. La repetición idempotente responde 200. Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador global.
+         * @description `source.type`: MOVEMENT (gasto propio existente; varias deudas por movimiento, una por contacto, hasta el monto del gasto), NEW_EXPENSE (crea el gasto y la deuda en una sola transacción; el monto de la deuda no supera `spentInCents`), INSTALLMENT_PURCHASE (parte del contacto de una compra a plazos activa, repartida en cuotas) y CASH_LOAN (préstamo de efectivo: sale de una cuenta DEBIT o CASH propia como movimiento sin categoría que no cuenta como gasto). El acreedor necesita al menos una cuenta DEBIT o CASH (422 si no; un préstamo desde una tarjeta CREDIT también responde 422). El saldo insuficiente responde 409 `insufficient_funds` (con `details[0].availableInCents`); contacto archivado, exceso sobre el movimiento o la compra, y superar 500 deudas abiertas responden 409. La repetición idempotente responde 200. Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador global.
          */
         post: operations["createPersonalDebt"];
         delete?: never;
@@ -1679,7 +1875,7 @@ export interface paths {
         put?: never;
         /**
          * Abonar parcial o totalmente a una tarjeta de crédito propia desde una cuenta de débito o efectivo
-         * @description Crea en una sola transacción un movimiento TRANSFER (sin categoría) de la cuenta de origen sourceAccountId a la tarjeta {id}, resta amountInCents del origen y de la deuda cargada de la tarjeta y emite movement.created. El origen debe ser una cuenta propia DEBIT o CASH. El pago nunca es ingreso ni gasto: GET /reportes/mensual lo suma solo en cardPayments. Es de monto libre y se aplica al saldo de la tarjeta, no a compras individuales ni a la mensualidad de una compra a meses: la reserva de compras a meses no es deuda pagable y su mensualidad se sigue cobrando completa en su ciclo. Tope: amountInCents no puede superar la deuda cargada max(balanceInCents, 0) de la tarjeta; el máximo pagable es esa deuda (consúltala en GET /accounts/{id} o /cuentas/{id}/resumen) y un pago exacto deja el saldo en 0. Responde 409 sin cambios en cada rechazo: tarjeta que no es CREDIT, origen CREDIT o igual a la tarjeta, saldo del origen insuficiente, tarjeta sin deuda, o monto mayor que la deuda; el mensaje del 409 es fijo y no incluye el máximo. Sin Idempotency-Key: dos envíos iguales son dos pagos mientras quepan en la deuda, y repetir un pago total responde 409. Un aviso de corte ya emitido no se retira. La transferencia ordinaria por POST /accounts/{accountId}/movements sigue existiendo sin tope. Orden de validación: 400 (cuerpo o id) antes que 404 (tarjeta u origen que no son propios, también al administrador global) y 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
+         * @description Crea en una sola transacción un movimiento TRANSFER (sin categoría) de la cuenta de origen sourceAccountId a la tarjeta {id}, resta amountInCents del origen y de la deuda cargada de la tarjeta y emite movement.created. El origen debe ser una cuenta propia DEBIT o CASH. El pago nunca es ingreso ni gasto: GET /reportes/mensual lo suma solo en cardPayments. Es de monto libre y se aplica al saldo de la tarjeta, no a compras individuales ni a la mensualidad de una compra a meses: la reserva de compras a meses no es deuda pagable y su mensualidad se sigue cobrando completa en su ciclo. Tope: amountInCents no puede superar la deuda cargada max(balanceInCents, 0) de la tarjeta; el máximo pagable es esa deuda (consúltala en GET /accounts/{id} o /cuentas/{id}/resumen) y un pago exacto deja el saldo en 0. Responde 409 sin cambios en cada rechazo: tarjeta que no es CREDIT, origen CREDIT o igual a la tarjeta, tarjeta sin deuda, o monto mayor que la deuda (409 `conflict` de mensaje fijo, sin el máximo), y saldo del origen insuficiente (409 `insufficient_funds` con `details[0].availableInCents` del origen). Sin Idempotency-Key: dos envíos iguales son dos pagos mientras quepan en la deuda, y repetir un pago total responde 409. Un aviso de corte ya emitido no se retira. La transferencia ordinaria por POST /accounts/{accountId}/movements sigue existiendo sin tope. Orden de validación: 400 (cuerpo o id) antes que 404 (tarjeta u origen que no son propios, también al administrador global) y 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
          */
         post: operations["registerCardPayment"];
         delete?: never;
@@ -1697,13 +1893,13 @@ export interface paths {
         };
         /**
          * Listar los movimientos de una cuenta propia
-         * @description Página de movimientos de la cuenta con la forma { data, page, limit, total, totalPages }. Orden por defecto: date descendente, con desempate por orden de inserción; sortBy admite id, date, amountInCents y createdAt. Los filtros type, category, from y to se combinan con AND; from se incluye y to se excluye. Las transferencias recibidas aparecen también en la cuenta de destino. Una página mayor que totalPages responde 200 con data vacío. Una consulta inválida responde 400 antes de comprobar la propiedad de la cuenta. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
+         * @description Página de movimientos de la cuenta con la forma { data, page, limit, total, totalPages }. Orden por defecto: date descendente, con desempate por orden de inserción; sortBy admite id, date, amountInCents y createdAt. Los filtros type, category, from y to se combinan con AND; from se incluye y to se excluye. `q` (1 a 100 caracteres tras recortar, sin caracteres de control, una sola vez) busca esa subcadena de forma literal en `description`: no distingue mayúsculas pero sí acentos, y `%`, `_` y `\` valen como texto; se combina con AND con los demás filtros. Con `includeTotals=true` (por omisión `false`; otro valor responde 400) la respuesta agrega `totals` con las sumas en centavos y los conteos de INCOME, EXPENSE y TRANSFER de todos los movimientos que cumplen el filtro completo (type, category, from, to, q y las cuentas), sin importar `page`, `limit`, `sortBy` ni `order`; `netInCents` = ingresos - egresos; una transferencia cuenta una vez y sin dirección; `total` pasa a ser la suma de los tres conteos. La página y `totals` son dos lecturas sin transacción común: una escritura concurrente puede hacerlos diferir por un movimiento, igual que `data` y `total`. Sin `includeTotals` el cuerpo no cambia. Una transferencia aparece en la lista de ambas cuentas (origen y destino); `GET /movimientos` la devuelve una sola vez con los nombres de las dos cuentas. Una página mayor que totalPages responde 200 con data vacío. Una consulta inválida responde 400 antes de comprobar la propiedad de la cuenta. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
          */
         get: operations["listAccountMovements"];
         put?: never;
         /**
          * Registrar un ingreso, gasto o transferencia en una cuenta propia
-         * @description La cuenta destino de una transferencia también debe ser propia; una ajena responde 404. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
+         * @description La cuenta destino de una transferencia también debe ser propia; una ajena responde 404. Saldo insuficiente en una cuenta que no es de crédito: 409 `insufficient_funds`; cargo que supera el límite de una tarjeta: 409 `credit_limit_exceeded`; ambos con `details[0] = { field: "amountInCents", message, availableInCents }` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 `invalid_request` con `details` de un campo (`destinationAccountId` o `category`), antes del 404 y de todo 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
          */
         post: operations["createMovement"];
         delete?: never;
@@ -1726,13 +1922,13 @@ export interface paths {
         get: operations["getMovement"];
         /**
          * Reemplazar un movimiento de una cuenta propia
-         * @description Reaplica los saldos de las cuentas afectadas. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
+         * @description Reaplica los saldos de las cuentas afectadas (los abonos antes que los cargos; el disponible reportado es el del paso que falla). Saldo insuficiente en una cuenta que no es de crédito: 409 `insufficient_funds`; cargo que supera el límite de una tarjeta: 409 `credit_limit_exceeded`; ambos con `details[0] = { field: "amountInCents", message, availableInCents }` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 `invalid_request` con `details` de un campo (`destinationAccountId` o `category`), antes del 404 y de todo 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
          */
         put: operations["updateMovement"];
         post?: never;
         /**
          * Eliminar un movimiento de una cuenta propia y revertir su efecto en el saldo
-         * @description Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
+         * @description Si revertir un ingreso deja la cuenta sin saldo responde 409 `insufficient_funds` con `details[0].availableInCents` y no cambia nada. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
          */
         delete: operations["deleteMovement"];
         options?: never;
@@ -1760,6 +1956,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/movimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los movimientos de todas las cuentas propias (o de las indicadas)
+         * @description Página { data, page, limit, total, totalPages } con los movimientos cuyo origen o destino está en las cuentas del usuario; `accountIds` (1 a 20 ids distintos separados por comas, sin distinguir mayúsculas) acota el alcance. Una transferencia aparece en la lista de ambas cuentas (origen y destino) de `GET /accounts/{accountId}/movements` y una sola vez en este listado global. Cada item trae todos los campos de Movement más `accountName` y `destinationAccountName` (null si no es transferencia) con el nombre vigente. Orden por omisión: `date` descendente; `sortBy` admite id, date, amountInCents y createdAt, y el empate se resuelve siempre por orden de inserción en la misma dirección, de modo que dos páginas consecutivas no repiten ni omiten movimientos si no hay escrituras entre medias. `limit` por omisión 50 y máximo 200 (el listado por cuenta conserva 20 y 100); `page` hasta 10000, pero la ventana de offset está acotada: si `(page - 1) * limit` supera 20000 responde 400 con `details[0].field = "page"` y se recorre más historia acotando con `from` y `to`. No hay cursor: la paginación es por offset con total. Los filtros type, category, from (incluido) y to (excluido) se combinan con AND. `q` (1 a 100 caracteres tras recortar, sin caracteres de control, una sola vez) busca esa subcadena de forma literal en `description`: no distingue mayúsculas pero sí acentos, y `%`, `_` y `\` valen como texto; se combina con AND con los demás filtros. Con `includeTotals=true` (por omisión `false`; otro valor responde 400) la respuesta agrega `totals` con las sumas en centavos y los conteos de INCOME, EXPENSE y TRANSFER de todos los movimientos que cumplen el filtro completo (type, category, from, to, q y las cuentas), sin importar `page`, `limit`, `sortBy` ni `order`; `netInCents` = ingresos - egresos; una transferencia cuenta una vez y sin dirección; `total` pasa a ser la suma de los tres conteos. La página y `totals` son dos lecturas sin transacción común: una escritura concurrente puede hacerlos diferir por un movimiento, igual que `data` y `total`. Sin `includeTotals` el cuerpo no cambia. Orden de comprobación: 400 de consulta antes que 404 de propiedad. Una cuenta de otro usuario, inexistente o con id mal formado responde igual (404 `account not found`), también al administrador global y aunque el resto de los ids sean propios. Solo lectura: no escribe, no emite eventos ni auditoría.
+         */
+        get: operations["listAllMovements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cuentas/{id}/ciclos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vista de un ciclo de corte de una tarjeta propia, con proyecciones y total
+         * @description Solo tarjetas CREDIT con `cutOffDay`; otra cuenta propia responde 409 `conflict`. Sin `cutOffDate` devuelve el ciclo actual (el que contiene hoy). Un ciclo se identifica por su fecha de corte: con NEXT cubre [corte anterior, corte) y con CLOSING (corte anterior, corte]; `startDate` y `endDate` son el primer y el último día civil de fechas efectivas (inclusivos). Un movimiento real cuenta al ciclo de `statementCutOffFor` sobre su fecha efectiva (`postedDate` o, si no hay, el día civil de `date`); una mensualidad cuenta al ciclo que cierra en su fecha de cargo. `data` son los movimientos reales del ciclo (como en GET /movimientos, más `posting`), paginados; `projected` lista sin paginar las mensualidades futuras de compras a plazos activas y las ocurrencias sin confirmar de pagos recurrentes con cargo a la tarjeta (cuyo corte sale de la fecha de la ocurrencia más `processingDays`); una mensualidad ya cargada y una ocurrencia ya confirmada son movimientos reales y no se proyectan. `totals` cubre todo el ciclo, no solo la página: cargos (EXPENSE y transferencias salientes), créditos (INCOME y transferencias entrantes, que no se restan), proyectados y `cycleTotalInCents` = cargos + proyectados. `previous` y `next` son las fechas de corte vecinas o null fuera de la ventana de navegación: 24 ciclos hacia atrás y 12 hacia adelante desde el ciclo actual. Un `cutOffDate` que no sea día de corte de la tarjeta o salga de la ventana responde 400 con `details[0].field = "cutOffDate"`; un ciclo con más de 5000 movimientos responde 409. Orden: 400 de consulta, 404, 409 y 400 del ciclo. Una cuenta de otro usuario, inexistente o con id mal formado responde igual (404 `account not found`), también al administrador global y aunque el resto de los ids sean propios. Solo lectura.
+         */
+        get: operations["getStatementCycleView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tablero": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tablero de resumen del usuario: cuentas, lo que debe, lo que le deben, movimientos y próximos pagos
+         * @description Resumen del solicitante en una sola llamada y en centavos enteros (objeto simple, sin `{ data }`). Solo lo suyo: cuentas, hogares de los que es miembro y contactos propios; ni el administrador global ve datos ajenos y no se acepta ningún id. `accounts` usa la misma fórmula que el bloque `personal` de GET /reportes/balance. `owes.month.totalInCents` es lo que vence en el mes civil actual: cada tarjeta aporta su saldo por pagar (`max(saldo, 0)`) si su fecha límite de pago (la ventana abierta o, si ya cerró, la siguiente) cae en el mes o si no tiene fecha límite, más `iOweInCents` de los hogares (sin fecha límite, exigible ya). `owes.persons` y `owed.persons` son otro corte de los mismos importes por contraparte, no se suman al total del mes; el neto de una persona no compensa entre hogares, así que cada cifra coincide con GET /grupos/{id}/mi-parte de su hogar. `kind` USER es un co-miembro (`id` = userId) y CONTACT un contacto propio (`id` = contactId); no se fusionan. Privacidad: `name` de un USER es solo `User.name` y solo si sigue siendo miembro de un hogar donde hay saldo con esa persona; si no, null. Nunca se devuelven correos ni roles. `owed.personalDebtsInCents` es lo que resta de las deudas personales activas (GET /deudas-personales/resumen). `netInCents` = `owed.totalInCents` - `owes.month.totalInCents`: cifra orientativa (lo que le deben hoy contra lo que vence este mes). `upcoming.items` ordena por fecha límite (CARD_PAYMENT, INSTALLMENT, RECURRING_PAYMENT y, al final y sin fecha, DEBT: las deudas de hogar y préstamos no tienen fecha límite en el modelo); vencidos hasta 30 días atrás siempre entran, máximo 50 y `truncated` lo avisa. `owes.households` y `owed.households` incluyen a lo sumo los 20 hogares más antiguos del usuario (`householdsTruncated`). `recentMovements` son los movimientos más recientes de todas sus cuentas (como GET /movimientos) y `monthMovements` los totales del mes civil actual. No es una instantánea: los bloques son lecturas sin transacción común y `reconciled` es false si algún hogar no cuadró tras los reintentos. Solo lectura: no escribe, no emite eventos ni auditoría y no usa caché.
+         */
+        get: operations["getDashboardSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/compras-plazos": {
         parameters: {
             query?: never;
@@ -1775,7 +2031,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar una compra a plazos sobre una tarjeta de crédito propia
-         * @description `monthlyPaymentInCents` debe ser igual a `ceil(totalAmountInCents / totalInstallments)` y `totalInstallments` va de 1 a 120. Registrar la compra no mueve el saldo ni crea movimientos: reserva el crédito por la deuda total (`installmentReservedInCents` de la tarjeta; si no cabe en el crédito disponible responde 409 sin escribir nada) y agenda el primer cargo automático en `nextChargeDate` según `cutOffDay` y `cutOffDayPurchaseCycle` de la tarjeta (sin `cutOffDay`, el día de la compra). Cada mensualidad se carga sola en su corte como un movimiento EXPENSE con la fecha del corte (sin tocar el crédito disponible, que ya la reservaba); `pagar` y `adelantar` son adelantos manuales. Una cuenta ajena, inexistente o que no es de crédito responde 422.
+         * @description `monthlyPaymentInCents` debe ser igual a `ceil(totalAmountInCents / totalInstallments)` y `totalInstallments` va de 1 a 120. Registrar la compra no mueve el saldo ni crea movimientos: reserva el crédito por la deuda total (`installmentReservedInCents` de la tarjeta; si no cabe en el crédito disponible responde 409 `credit_limit_exceeded` con `details[0].availableInCents` y sin escribir nada) y agenda el primer cargo automático en `nextChargeDate` según `cutOffDay` y `cutOffDayPurchaseCycle` de la tarjeta (sin `cutOffDay`, el día de la compra). Cada mensualidad se carga sola en su corte como un movimiento EXPENSE con la fecha del corte (sin tocar el crédito disponible, que ya la reservaba); `pagar` y `adelantar` son adelantos manuales. Una cuenta ajena, inexistente o que no es de crédito responde 422.
          */
         post: operations["createInstallmentPurchase"];
         delete?: never;
@@ -2879,6 +3135,264 @@ export interface components {
             name?: string;
             email?: string | null;
         };
+        RecurringPayment: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            amountInCents: number;
+            /** @enum {string} */
+            frequency: "WEEKLY" | "MONTHLY" | "YEARLY";
+            payDay: number;
+            payMonth: number | null;
+            /**
+             * Format: date
+             * @description Fecha civil YYYY-MM-DD.
+             */
+            startDate: string;
+            /** Format: uuid */
+            accountId: string;
+            /** @enum {string|null} */
+            category: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER" | null;
+            processingDays: number;
+            /**
+             * Format: date
+             * @description Primera ocurrencia sin confirmar desde hoy.
+             */
+            nextDueDate: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        RecurringPaymentPage: {
+            data: components["schemas"]["RecurringPayment"][];
+            page: number;
+            limit: number;
+            total: number;
+            totalPages: number;
+        };
+        /**
+         * @example {
+         *       "name": "Internet",
+         *       "amountInCents": 59900,
+         *       "frequency": "MONTHLY",
+         *       "payDay": 12,
+         *       "startDate": "2026-12-01",
+         *       "accountId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+         *       "category": "UTILITIES",
+         *       "processingDays": 4
+         *     }
+         */
+        RecurringPaymentRequest: {
+            name: string;
+            amountInCents: number;
+            /** @enum {string} */
+            frequency: "WEEKLY" | "MONTHLY" | "YEARLY";
+            payDay: number;
+            payMonth?: number | null;
+            /** Format: date */
+            startDate?: string;
+            accountId: string;
+            /** @enum {string|null} */
+            category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER" | null;
+            processingDays?: number;
+        };
+        RecurringPaymentOccurrence: {
+            /** Format: uuid */
+            paymentId: string;
+            name: string;
+            /**
+             * Format: date
+             * @description Fecha civil YYYY-MM-DD.
+             */
+            date: string;
+            amountInCents: number;
+            /** Format: uuid */
+            accountId: string;
+            /** @enum {string|null} */
+            category: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER" | null;
+            /** @enum {string} */
+            status: "CONFIRMED" | "OVERDUE" | "UPCOMING";
+            /** Format: uuid */
+            movementId: string | null;
+            posting: {
+                /**
+                 * @description IN_PROCESS si postedDate > hoy.
+                 * @enum {string}
+                 */
+                status: "IN_PROCESS" | "POSTED";
+                /**
+                 * Format: date
+                 * @description Fecha civil YYYY-MM-DD.
+                 */
+                paidDate: string;
+                /**
+                 * Format: date
+                 * @description Fecha de asiento efectiva; la de pago si no hay demora.
+                 */
+                postedDate: string;
+                /** @description Solo en tarjetas CREDIT con cutOffDay; null en el resto. */
+                statement: {
+                    /**
+                     * Format: date
+                     * @description Corte al que cuenta el cargo según la fecha de asiento.
+                     */
+                    cutOffDate: string;
+                    /**
+                     * Format: date
+                     * @description Corte más paymentDueDays; null sin ese dato.
+                     */
+                    paymentDueDate: string | null;
+                    /**
+                     * Format: date
+                     * @description Corte que habría contado con la fecha de pago.
+                     */
+                    paidDateCutOffDate: string;
+                    /** @description true si el asiento pasó el cargo a un ciclo posterior. */
+                    shiftedToNextCycle: boolean;
+                } | null;
+            } | null;
+        };
+        RecurringPaymentOccurrencePage: {
+            data: components["schemas"]["RecurringPaymentOccurrence"][];
+            page: number;
+            limit: number;
+            total: number;
+            totalPages: number;
+        };
+        /**
+         * @example {
+         *       "occurrenceDate": "2026-12-12",
+         *       "postedDate": "2026-12-16"
+         *     }
+         */
+        RecurringPaymentConfirmationRequest: {
+            /** Format: date */
+            occurrenceDate: string;
+            /** Format: date-time */
+            paidAt?: string;
+            /** Format: date */
+            postedDate?: string | null;
+            amountInCents?: number;
+            description?: string;
+        };
+        RecurringPaymentConfirmation: {
+            movement: components["schemas"]["Movement"];
+            posting: components["schemas"]["Posting"];
+            account: {
+                /** Format: uuid */
+                accountId: string;
+                balanceInCents: number;
+                availableCreditInCents: number | null;
+            };
+        };
+        Posting: {
+            /**
+             * @description IN_PROCESS si postedDate > hoy.
+             * @enum {string}
+             */
+            status: "IN_PROCESS" | "POSTED";
+            /**
+             * Format: date
+             * @description Fecha civil YYYY-MM-DD.
+             */
+            paidDate: string;
+            /**
+             * Format: date
+             * @description Fecha de asiento efectiva; la de pago si no hay demora.
+             */
+            postedDate: string;
+            /** @description Solo en tarjetas CREDIT con cutOffDay; null en el resto. */
+            statement: {
+                /**
+                 * Format: date
+                 * @description Corte al que cuenta el cargo según la fecha de asiento.
+                 */
+                cutOffDate: string;
+                /**
+                 * Format: date
+                 * @description Corte más paymentDueDays; null sin ese dato.
+                 */
+                paymentDueDate: string | null;
+                /**
+                 * Format: date
+                 * @description Corte que habría contado con la fecha de pago.
+                 */
+                paidDateCutOffDate: string;
+                /** @description true si el asiento pasó el cargo a un ciclo posterior. */
+                shiftedToNextCycle: boolean;
+            } | null;
+        };
+        StatementCycle: {
+            /**
+             * Format: date
+             * @description Corte al que cuenta el cargo según la fecha de asiento.
+             */
+            cutOffDate: string;
+            /**
+             * Format: date
+             * @description Corte más paymentDueDays; null sin ese dato.
+             */
+            paymentDueDate: string | null;
+            /**
+             * Format: date
+             * @description Corte que habría contado con la fecha de pago.
+             */
+            paidDateCutOffDate: string;
+            /** @description true si el asiento pasó el cargo a un ciclo posterior. */
+            shiftedToNextCycle: boolean;
+        };
+        UserPreferences: {
+            /** Format: uuid */
+            userId: string;
+            /**
+             * @description Solo de presentación: no convierte montos ni cambia la contabilidad; el cliente usa el código para formatear los mismos centavos (`amountInCents / 100`).
+             * @enum {string}
+             */
+            currency: "ARS" | "AUD" | "BRL" | "CAD" | "CHF" | "COP" | "CRC" | "DOP" | "EUR" | "GBP" | "GTQ" | "MXN" | "PEN" | "USD" | "UYU";
+            /** @enum {string} */
+            theme: "LIGHT" | "DARK" | "SYSTEM";
+            /**
+             * @description Solo de presentación: etiqueta BCP 47 para formatear fechas, números e importes con `Intl`. No traduce contenido ni errores del servidor.
+             * @enum {string}
+             */
+            locale: "en-GB" | "en-US" | "es-AR" | "es-CO" | "es-ES" | "es-MX" | "pt-BR";
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        /**
+         * @example {
+         *       "currency": "USD",
+         *       "theme": "DARK",
+         *       "locale": "en-US"
+         *     }
+         */
+        UpdateUserPreferences: {
+            /** @enum {string|null} */
+            currency?: "ARS" | "AUD" | "BRL" | "CAD" | "CHF" | "COP" | "CRC" | "DOP" | "EUR" | "GBP" | "GTQ" | "MXN" | "PEN" | "USD" | "UYU" | null;
+            /** @enum {string|null} */
+            theme?: "LIGHT" | "DARK" | "SYSTEM" | null;
+            /** @enum {string|null} */
+            locale?: "en-GB" | "en-US" | "es-AR" | "es-CO" | "es-ES" | "es-MX" | "pt-BR" | null;
+        };
+        Currency: {
+            /** @enum {string} */
+            code: "ARS" | "AUD" | "BRL" | "CAD" | "CHF" | "COP" | "CRC" | "DOP" | "EUR" | "GBP" | "GTQ" | "MXN" | "PEN" | "USD" | "UYU";
+            name: string;
+            /** @enum {integer} */
+            minorUnits: 2;
+        };
+        CurrencyList: {
+            data: components["schemas"]["Currency"][];
+        };
+        Locale: {
+            /** @enum {string} */
+            code: "en-GB" | "en-US" | "es-AR" | "es-CO" | "es-ES" | "es-MX" | "pt-BR";
+            name: string;
+        };
+        LocaleList: {
+            data: components["schemas"]["Locale"][];
+        };
         PersonalDebt: {
             /** Format: uuid */
             id: string;
@@ -3557,6 +4071,21 @@ export interface components {
             date: string;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date
+             * @description Fecha civil en que el banco asienta el movimiento; null si es la misma del pago. No aplica a TRANSFER. En una tarjeta con corte, el ciclo al que cuenta se deriva de esta fecha.
+             */
+            postedDate: string | null;
+            /**
+             * Format: uuid
+             * @description Pago recurrente cuya ocurrencia confirmó este egreso; null en cualquier otro.
+             */
+            recurringPaymentId: string | null;
+            /**
+             * Format: date
+             * @description Fecha civil de la ocurrencia confirmada; null sin vínculo.
+             */
+            occurrenceDate: string | null;
             /** @description Deudas personales no anuladas cuyo origen es este movimiento (gasto o salida de préstamo). */
             receivable: {
                 /** Format: uuid */
@@ -3588,6 +4117,20 @@ export interface components {
             limit: number;
             total: number;
             totalPages: number;
+            totals?: components["schemas"]["MovementTotals"];
+        };
+        MovementTotals: {
+            /** @description Suma en centavos de los INCOME que cumplen el filtro. */
+            incomeInCents: number;
+            /** @description Suma en centavos de los EXPENSE que cumplen el filtro. */
+            expenseInCents: number;
+            /** @description Suma en centavos de las TRANSFER que cumplen el filtro; no es direccional. */
+            transferInCents: number;
+            /** @description incomeInCents - expenseInCents; las transferencias no entran. */
+            netInCents: number;
+            incomeCount: number;
+            expenseCount: number;
+            transferCount: number;
         };
         InstallmentPurchase: {
             /** Format: uuid */
@@ -3651,6 +4194,8 @@ export interface components {
             destinationAccountId?: string | null;
             /** Format: date-time */
             date?: string | null;
+            /** Format: date */
+            postedDate?: string | null;
         };
         UpdateMovementRequest: {
             /** @enum {string} */
@@ -3665,6 +4210,304 @@ export interface components {
             category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER" | null;
             /** Format: uuid */
             destinationAccountId?: string | null;
+            /** Format: date */
+            postedDate?: string | null;
+        };
+        GlobalMovement: components["schemas"]["Movement"] & {
+            accountName: string;
+            destinationAccountName: string | null;
+        };
+        GlobalMovementPage: {
+            data: components["schemas"]["GlobalMovement"][];
+            page: number;
+            limit: number;
+            total: number;
+            totalPages: number;
+            totals?: components["schemas"]["MovementTotals"];
+        };
+        CycleMovement: components["schemas"]["GlobalMovement"] & {
+            posting: components["schemas"]["Posting"];
+        };
+        ProjectedItem: {
+            /** @enum {string} */
+            kind: "INSTALLMENT" | "RECURRING_PAYMENT";
+            /**
+             * Format: uuid
+             * @description La compra a plazos o el pago recurrente.
+             */
+            sourceId: string;
+            description: string;
+            /**
+             * Format: date
+             * @description Fecha de cargo de la mensualidad o de la ocurrencia.
+             */
+            date: string;
+            /** @description Mensualidad (la última descuenta el abono parcial) o monto del pago. */
+            amountInCents: number;
+            installmentNumber: number | null;
+            totalInstallments: number | null;
+            /** @enum {string|null} */
+            occurrenceStatus: "OVERDUE" | "UPCOMING" | null;
+            /** @enum {boolean} */
+            projected: true;
+        };
+        CycleTotals: {
+            /** @description Monto en centavos. */
+            chargesInCents: number;
+            chargesCount: number;
+            /** @description Monto en centavos. */
+            creditsInCents: number;
+            creditsCount: number;
+            /** @description Monto en centavos. */
+            projectedInCents: number;
+            projectedCount: number;
+            /** @description chargesInCents + projectedInCents. */
+            cycleTotalInCents: number;
+        };
+        StatementCycleView: {
+            /** Format: uuid */
+            accountId: string;
+            accountName: string;
+            cycle: {
+                /**
+                 * Format: date
+                 * @description Fecha civil YYYY-MM-DD.
+                 */
+                cutOffDate: string;
+                /**
+                 * Format: date
+                 * @description Fecha civil YYYY-MM-DD.
+                 */
+                startDate: string;
+                /**
+                 * Format: date
+                 * @description Fecha civil YYYY-MM-DD.
+                 */
+                endDate: string;
+                /**
+                 * Format: date
+                 * @description Fecha civil YYYY-MM-DD.
+                 */
+                paymentDueDate: string | null;
+                /** @enum {string} */
+                status: "CLOSED" | "CURRENT" | "FUTURE";
+            };
+            previous: {
+                /**
+                 * Format: date
+                 * @description Fecha civil YYYY-MM-DD.
+                 */
+                cutOffDate: string;
+            } | null;
+            next: {
+                /**
+                 * Format: date
+                 * @description Fecha civil YYYY-MM-DD.
+                 */
+                cutOffDate: string;
+            } | null;
+            totals: components["schemas"]["CycleTotals"];
+            projected: components["schemas"]["ProjectedItem"][];
+            data: components["schemas"]["CycleMovement"][];
+            page: number;
+            limit: number;
+            total: number;
+            totalPages: number;
+        };
+        DashboardConceptTotals: {
+            /** @enum {string} */
+            concept: "LOAN" | "HOUSEHOLD_EXPENSE" | "SETTLEMENT" | "PERSONAL_DEBT";
+            /** @description Monto en centavos. */
+            owedToMeInCents: number;
+            /** @description Monto en centavos. */
+            iOweInCents: number;
+            /** @description Monto en centavos. */
+            netInCents: number;
+            lineCount: number;
+        };
+        DashboardHousehold: {
+            /** Format: uuid */
+            groupId: string;
+            name: string;
+            /** @description Monto en centavos. */
+            owedToMeInCents: number;
+            /** @description Monto en centavos. */
+            iOweInCents: number;
+            /** @description Monto en centavos. */
+            netInCents: number;
+            members: {
+                /** Format: uuid */
+                userId: string;
+                name: string | null;
+                /** @description Monto en centavos. */
+                netInCents: number;
+            }[];
+            byConcept: components["schemas"]["DashboardConceptTotals"][];
+        };
+        DashboardPerson: {
+            /** @enum {string} */
+            kind: "USER" | "CONTACT";
+            /**
+             * Format: uuid
+             * @description userId de un co-miembro o contactId de un contacto propio.
+             */
+            id: string;
+            name: string | null;
+            /** @description Monto en centavos. */
+            owedToMeInCents: number;
+            /** @description Monto en centavos. */
+            iOweInCents: number;
+            /** @description Monto en centavos. */
+            netInCents: number;
+            /** @description Solo CONTACT: lo exigible ya. */
+            dueNowInCents: number | null;
+            byConcept: components["schemas"]["DashboardConceptTotals"][];
+        };
+        DashboardCard: {
+            /** Format: uuid */
+            accountId: string;
+            name: string;
+            cutOffDay: number | null;
+            /**
+             * Format: date
+             * @description Fecha civil YYYY-MM-DD en America/Mexico_City.
+             */
+            nextCutOffDate: string | null;
+            daysUntilCutOff: number | null;
+            paymentDueDays: number | null;
+            /**
+             * Format: date
+             * @description Fecha civil YYYY-MM-DD en America/Mexico_City.
+             */
+            currentPaymentDueDate: string | null;
+            /**
+             * Format: date
+             * @description Fecha civil YYYY-MM-DD en America/Mexico_City.
+             */
+            nextPaymentDueDate: string | null;
+            daysUntilPaymentDue: number | null;
+            creditLimitInCents: number | null;
+            /** @description Monto en centavos. */
+            usedCreditInCents: number;
+            /** @description Monto en centavos. */
+            availableCreditInCents: number | null;
+            /** @description Monto en centavos. */
+            installmentDebtInCents: number;
+            /** @description Monto en centavos. */
+            totalDebtInCents: number;
+            /** @description Monto en centavos. */
+            installmentsDueAtCutOffInCents: number;
+            /** @description Monto en centavos. */
+            dueThisMonthInCents: number;
+        };
+        DashboardUpcomingItem: {
+            /** @enum {string} */
+            kind: "CARD_PAYMENT" | "INSTALLMENT" | "RECURRING_PAYMENT" | "DEBT";
+            /**
+             * Format: uuid
+             * @description Tarjeta, compra a plazos, pago recurrente u hogar según la clase.
+             */
+            sourceId: string;
+            /** Format: uuid */
+            accountId: string | null;
+            accountName: string | null;
+            description: string;
+            /**
+             * Format: date
+             * @description Fecha civil YYYY-MM-DD en America/Mexico_City.
+             */
+            dueDate: string | null;
+            /** @description Negativo si está vencido; null sin fecha. */
+            daysUntilDue: number | null;
+            overdue: boolean;
+            /** @description Monto en centavos. */
+            amountInCents: number;
+            installmentNumber: number | null;
+            totalInstallments: number | null;
+        };
+        DashboardAccounts: {
+            /** @description Monto en centavos. */
+            assetsInCents: number;
+            /** @description Monto en centavos. */
+            creditUsedInCents: number;
+            /** @description Monto en centavos. */
+            creditBalanceInFavorInCents: number;
+            /** @description Monto en centavos. */
+            creditLimitInCents: number;
+            /** @description Monto en centavos. */
+            availableCreditInCents: number;
+            creditUtilizationPercent: number | null;
+            /** @description Monto en centavos. */
+            installmentDebtInCents: number;
+            /** @description Monto en centavos. */
+            netWorthInCents: number;
+            byType: {
+                /** @enum {string} */
+                type: "DEBIT" | "CASH" | "CREDIT";
+                count: number;
+                /** @description Para CREDIT es el crédito usado. */
+                balanceInCents: number;
+            }[];
+            items: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @enum {string} */
+                type: "DEBIT" | "CASH" | "CREDIT";
+                /** @description Monto en centavos. */
+                balanceInCents: number;
+                creditLimitInCents: number | null;
+                usedCreditInCents: number | null;
+                /** @description Monto en centavos. */
+                availableCreditInCents: number | null;
+            }[];
+        };
+        DashboardSummary: {
+            /** Format: date-time */
+            generatedAt: string;
+            /**
+             * Format: date
+             * @description Fecha civil YYYY-MM-DD en America/Mexico_City.
+             */
+            today: string;
+            month: string;
+            accounts: components["schemas"]["DashboardAccounts"];
+            owes: {
+                month: {
+                    month: string;
+                    /** @description Monto en centavos. */
+                    cardsInCents: number;
+                    /** @description Monto en centavos. */
+                    householdsInCents: number;
+                    /** @description Monto en centavos. */
+                    totalInCents: number;
+                };
+                cards: components["schemas"]["DashboardCard"][];
+                households: components["schemas"]["DashboardHousehold"][];
+                householdsTruncated: boolean;
+                persons: components["schemas"]["DashboardPerson"][];
+            };
+            owed: {
+                /** @description Monto en centavos. */
+                totalInCents: number;
+                /** @description Monto en centavos. */
+                householdsInCents: number;
+                /** @description Monto en centavos. */
+                personalDebtsInCents: number;
+                households: components["schemas"]["DashboardHousehold"][];
+                householdsTruncated: boolean;
+                persons: components["schemas"]["DashboardPerson"][];
+            };
+            /** @description owed.totalInCents - owes.month.totalInCents; cifra orientativa. */
+            netInCents: number;
+            upcoming: {
+                windowDays: number;
+                items: components["schemas"]["DashboardUpcomingItem"][];
+                truncated: boolean;
+            };
+            recentMovements: components["schemas"]["GlobalMovement"][];
+            monthMovements: components["schemas"]["MovementTotals"];
+            reconciled: boolean;
         };
         InstallmentPurchasePage: {
             data: components["schemas"]["InstallmentPurchase"][];
@@ -3704,9 +4547,9 @@ export interface components {
             movement: components["schemas"]["Movement"];
         };
         /** @enum {string} */
-        DomainEventType: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved";
+        DomainEventType: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated";
         /** @enum {string} */
-        DomainAggregate: "expense" | "participation" | "settlement" | "account" | "movement" | "installment_purchase" | "user" | "loan" | "investment" | "shopping_list" | "contact" | "personal_debt" | "household_debt";
+        DomainAggregate: "expense" | "participation" | "settlement" | "account" | "movement" | "installment_purchase" | "user" | "loan" | "investment" | "shopping_list" | "contact" | "personal_debt" | "household_debt" | "recurring_payment" | "user_preferences";
         DomainEvent: {
             /** Format: uuid */
             id: string;
@@ -3738,7 +4581,7 @@ export interface components {
             totalPages: number;
         };
         /** @enum {string} */
-        SecurityAuditAction: "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed";
+        SecurityAuditAction: "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed" | "auth.refresh_reuse_detected" | "auth.refresh_throttled";
         /** @enum {string} */
         SecurityAuditEntity: "auth" | "access" | "security";
         /** @enum {string} */
@@ -4236,6 +5079,10 @@ export interface components {
             tokenType: "Bearer";
             /** @description Vigencia del token en segundos. */
             expiresIn: number;
+            /** @description Refresh token opaco de un solo uso; ausente con refreshTransport=cookie (viaja en Set-Cookie). */
+            refreshToken?: string;
+            /** @description Segundos hasta que el refresh token vence (mínimo entre inactividad y vida absoluta). */
+            refreshExpiresIn?: number;
         };
         CacheOriginStats: {
             hits: number;
@@ -4325,11 +5172,12 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "unprocessable_entity" | "internal_server_error" | "service_unavailable" | "gateway_timeout" | "too_many_requests";
+                code: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "unprocessable_entity" | "internal_server_error" | "service_unavailable" | "gateway_timeout" | "too_many_requests" | "insufficient_funds" | "credit_limit_exceeded";
                 message: string;
                 details?: {
                     field: string;
                     message: string;
+                    availableInCents?: number;
                 }[];
             };
         };
@@ -4387,7 +5235,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Conflicto con el estado actual: estado ya cambiado, duplicado o petición concurrente que perdió; vuelve a leer el recurso y reintenta si procede */
+        /** @description Conflicto con el estado actual: estado ya cambiado, duplicado o petición concurrente que perdió; vuelve a leer el recurso y reintenta si procede. El saldo insuficiente y el límite de crédito excedido tienen códigos propios (insufficient_funds, credit_limit_exceeded) */
         Conflict: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -4428,7 +5276,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Demasiados intentos fallidos de inicio de sesión */
+        /** @description Demasiados intentos fallidos de inicio de sesión o de renovación de sesión */
         TooManyRequests: {
             headers: {
                 /** @description Segundos hasta poder reintentar */
@@ -4596,6 +5444,8 @@ export interface operations {
                      */
                     password: string;
                     name: string;
+                    /** @enum {string} */
+                    refreshTransport?: "body" | "cookie";
                 };
             };
         };
@@ -4603,6 +5453,10 @@ export interface operations {
             /** @description Usuario creado */
             201: {
                 headers: {
+                    /** @description Solo con refreshTransport=cookie: zx_refresh=<token>; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Max-Age=<segundos> (más Secure con REFRESH_COOKIE_SECURE). El token no viaja entonces en el cuerpo. */
+                    "Set-Cookie"?: string;
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;
                 };
@@ -4638,6 +5492,8 @@ export interface operations {
                      * @example ejemplo-1234
                      */
                     password: string;
+                    /** @enum {string} */
+                    refreshTransport?: "body" | "cookie";
                 };
             };
         };
@@ -4645,6 +5501,10 @@ export interface operations {
             /** @description Sesión iniciada */
             200: {
                 headers: {
+                    /** @description Solo con refreshTransport=cookie: zx_refresh=<token>; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Max-Age=<segundos> (más Secure con REFRESH_COOKIE_SECURE). El token no viaja entonces en el cuerpo. */
+                    "Set-Cookie"?: string;
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;
                 };
@@ -4696,13 +5556,18 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EmptyObject"];
+                "application/json": {
+                    /** @description Refresh token opaco de 43 caracteres. Opcional si la sesión viaja en la cookie zx_refresh; si llegan ambos responde 400, y una cookie con forma inválida también. */
+                    refreshToken?: string;
+                };
             };
         };
         responses: {
             /** @description Sesión cerrada; el token deja de valer en toda ruta protegida */
             204: {
                 headers: {
+                    /** @description Solo si la petición traía un refresh token o la cookie zx_refresh: la expira con Max-Age=0. */
+                    "Set-Cookie"?: string;
                     /** @description Siempre no-store. */
                     "Cache-Control"?: "no-store";
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -4712,6 +5577,81 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    refreshSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Refresh token opaco de 43 caracteres. Opcional si la sesión viaja en la cookie zx_refresh; si llegan ambos responde 400, y una cookie con forma inválida también. */
+                    refreshToken?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Sesión renovada con un refresh token nuevo */
+            200: {
+                headers: {
+                    /** @description Solo con refreshTransport=cookie: zx_refresh=<token>; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Max-Age=<segundos> (más Secure con REFRESH_COOKIE_SECURE). El token no viaja entonces en el cuerpo. */
+                    "Set-Cookie"?: string;
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    revokeRefreshSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Refresh token opaco de 43 caracteres. Opcional si la sesión viaja en la cookie zx_refresh; si llegan ambos responde 400, y una cookie con forma inválida también. */
+                    refreshToken?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Familia revocada (o token desconocido: indistinguible) */
+            204: {
+                headers: {
+                    /** @description Solo si la petición traía un refresh token o la cookie zx_refresh: la expira con Max-Age=0. */
+                    "Set-Cookie"?: string;
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
             405: components["responses"]["MethodNotAllowed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
@@ -8324,6 +9264,372 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    listRecurringPayments: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                accountId?: string;
+                frequency?: "WEEKLY" | "MONTHLY" | "YEARLY";
+                /** @description Categoría del movimiento. */
+                category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER";
+                /** @description Campo de ordenamiento. */
+                sortBy?: "name" | "amountInCents" | "createdAt" | "id";
+                /** @description Dirección del ordenamiento: ASC o DESC. */
+                order?: "ASC" | "DESC" | "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de pagos recurrentes */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: los pagos recurrentes son personales y cambian con cada operación. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringPaymentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createRecurringPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Pago creado */
+            201: {
+                headers: {
+                    /** @description Siempre no-store: los pagos recurrentes son personales y cambian con cada operación. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringPayment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listRecurringPaymentOccurrences: {
+        parameters: {
+            query: {
+                page?: number;
+                limit?: number;
+                /** @description Inicio del rango de fechas (incluido), ISO 8601 con zona. */
+                from: string;
+                /** @description Fin del rango de fechas (excluido), ISO 8601 con zona. */
+                to: string;
+                accountId?: string;
+                paymentId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de ocurrencias */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: los pagos recurrentes son personales y cambian con cada operación. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringPaymentOccurrencePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getRecurringPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pago */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: los pagos recurrentes son personales y cambian con cada operación. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringPayment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateRecurringPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Pago actualizado */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: los pagos recurrentes son personales y cambian con cada operación. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringPayment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteRecurringPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pago eliminado */
+            204: {
+                headers: {
+                    /** @description Siempre no-store: los pagos recurrentes son personales y cambian con cada operación. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    confirmRecurringPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringPaymentConfirmationRequest"];
+            };
+        };
+        responses: {
+            /** @description Ocurrencia confirmada */
+            201: {
+                headers: {
+                    /** @description Siempre no-store: los pagos recurrentes son personales y cambian con cada operación. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringPaymentConfirmation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getUserPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preferencias efectivas */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: las preferencias son personales y cambian con cada PATCH. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPreferences"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateUserPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserPreferences"];
+            };
+        };
+        responses: {
+            /** @description Preferencias efectivas tras el cambio */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: las preferencias son personales y cambian con cada PATCH. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPreferences"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCurrencies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catálogo completo */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: las preferencias son personales y cambian con cada PATCH. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrencyList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listLocales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catálogo completo */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: las preferencias son personales y cambian con cada PATCH. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocaleList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     listPersonalDebts: {
         parameters: {
             query?: {
@@ -9372,6 +10678,8 @@ export interface operations {
                 from?: string;
                 /** @description Fin del rango de fechas (excluido), ISO 8601 con zona. */
                 to?: string;
+                q?: string;
+                includeTotals?: "true" | "false";
                 /** @description Campo de ordenamiento. */
                 sortBy?: "id" | "date" | "amountInCents" | "createdAt";
                 /** @description Dirección del ordenamiento: ASC o DESC. */
@@ -9566,6 +10874,117 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listAllMovements: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Tipo de movimiento: INCOME, EXPENSE o TRANSFER. */
+                type?: "INCOME" | "EXPENSE" | "TRANSFER";
+                /** @description Categoría del movimiento. */
+                category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER";
+                /** @description Inicio del rango de fechas (incluido), ISO 8601 con zona. */
+                from?: string;
+                /** @description Fin del rango de fechas (excluido), ISO 8601 con zona. */
+                to?: string;
+                accountIds?: string;
+                q?: string;
+                includeTotals?: "true" | "false";
+                /** @description Campo de ordenamiento. */
+                sortBy?: "id" | "date" | "amountInCents" | "createdAt";
+                /** @description Dirección del ordenamiento: ASC o DESC. */
+                order?: "ASC" | "DESC" | "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de movimientos de las cuentas propias */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: son lecturas personales que cambian con cada movimiento. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlobalMovementPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getStatementCycleView: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                cutOffDate?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ciclo de corte de la tarjeta */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: son lecturas personales que cambian con cada movimiento. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementCycleView"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getDashboardSummary: {
+        parameters: {
+            query?: {
+                recentLimit?: number;
+                upcomingDays?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tablero del usuario */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: el tablero cambia con cada movimiento. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -9954,9 +11373,9 @@ export interface operations {
                 page?: number;
                 limit?: number;
                 /** @description Tipo (del catálogo del recurso). */
-                tipo?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved";
+                tipo?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated";
                 /** @description Agregado al que pertenece el evento. */
-                agregado?: "expense" | "participation" | "settlement" | "account" | "movement" | "installment_purchase" | "user" | "loan" | "investment" | "shopping_list" | "contact" | "personal_debt" | "household_debt";
+                agregado?: "expense" | "participation" | "settlement" | "account" | "movement" | "installment_purchase" | "user" | "loan" | "investment" | "shopping_list" | "contact" | "personal_debt" | "household_debt" | "recurring_payment" | "user_preferences";
                 /** @description Identificador (UUID) del agregado del evento. */
                 agregadoId?: string;
                 /** @description Identificador (UUID) del hogar. */
@@ -10004,11 +11423,11 @@ export interface operations {
                 /** @description Identificador (UUID) del usuario responsable. */
                 actor?: string;
                 /** @description Entidad afectada (uno de los diez agregados o auth, access y security). */
-                entidad?: "expense" | "participation" | "settlement" | "account" | "movement" | "installment_purchase" | "user" | "loan" | "investment" | "shopping_list" | "contact" | "personal_debt" | "household_debt" | "auth" | "access" | "security";
+                entidad?: "expense" | "participation" | "settlement" | "account" | "movement" | "installment_purchase" | "user" | "loan" | "investment" | "shopping_list" | "contact" | "personal_debt" | "household_debt" | "recurring_payment" | "user_preferences" | "auth" | "access" | "security";
                 /** @description Identificador (UUID) de la entidad afectada. */
                 entidadId?: string;
-                /** @description Acción auditada (uno de los 31 tipos de dominio o de las 7 acciones de seguridad). */
-                accion?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed";
+                /** @description Acción auditada (uno de los 31 tipos de dominio o de las 9 acciones de seguridad). */
+                accion?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed" | "auth.refresh_reuse_detected" | "auth.refresh_throttled";
                 /** @description Resultado del asiento: success, failure, denied, throttled o suppressed (success en los de dominio). */
                 resultado?: "success" | "failure" | "denied" | "throttled" | "suppressed";
                 /** @description Inicio del rango de fechas (incluido), ISO 8601 con zona. */

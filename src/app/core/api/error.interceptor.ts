@@ -55,7 +55,18 @@ function parseDetails(details: unknown): ApiErrorDetail[] {
         if (typeof item !== "object" || item === null) {
             return [];
         }
-        const { field, message } = item as { field?: unknown; message?: unknown };
-        return typeof field === "string" && typeof message === "string" ? [{ field, message }] : [];
+        const { field, message, availableInCents } = item as {
+            field?: unknown;
+            message?: unknown;
+            availableInCents?: unknown;
+        };
+        if (typeof field !== "string" || typeof message !== "string") {
+            return [];
+        }
+        return [isAmountInCents(availableInCents) ? { field, message, availableInCents } : { field, message }];
     });
+}
+
+function isAmountInCents(value: unknown): value is number {
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }

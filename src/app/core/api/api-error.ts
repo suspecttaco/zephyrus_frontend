@@ -6,6 +6,7 @@ export type ApiErrorCode = BackendErrorCode | "network_error" | "unexpected_erro
 export interface ApiErrorDetail {
     readonly field: string;
     readonly message: string;
+    readonly availableInCents?: number;
 }
 
 export const BACKEND_ERROR_CODES = {
@@ -22,6 +23,8 @@ export const BACKEND_ERROR_CODES = {
     service_unavailable: true,
     gateway_timeout: true,
     too_many_requests: true,
+    insufficient_funds: true,
+    credit_limit_exceeded: true,
 } as const satisfies Record<BackendErrorCode, true>;
 
 export function isBackendErrorCode(value: unknown): value is BackendErrorCode {

@@ -18,6 +18,15 @@ export const BACKEND_FIXED_MESSAGES: readonly string[] = [
     "The range cannot exceed 366 days.",
     "Cannot be combined with status.",
     "Must equal the total amount divided by the installments, rounded up.",
+    "The destination account is not valid for this movement.",
+    "A transfer cannot have a category.",
+    "Each account may appear only once.",
+    "Must not contain control characters.",
+    "Only yearly payments take a month.",
+    "Required for yearly payments.",
+    "The day does not exist in that month.",
+    "The page window cannot exceed 20000 rows; narrow with from and to.",
+    "Weekly payments use 1 (Monday) to 7 (Sunday).",
 ];
 
 export const BACKEND_BOUND_TEMPLATES: readonly string[] = [

@@ -15,6 +15,8 @@ const EXPECTED: Record<ApiErrorCode, string> = {
     service_unavailable: "El servicio no está disponible por ahora. Inténtalo en un momento.",
     gateway_timeout: "La operación tardó demasiado. Inténtalo de nuevo.",
     too_many_requests: "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
+    insufficient_funds: "El saldo de la cuenta no alcanza para esta operación.",
+    credit_limit_exceeded: "La operación supera el crédito disponible de la tarjeta.",
     network_error: "No hay conexión con el servidor. Revisa tu red.",
     unexpected_error: "Ocurrió un error inesperado.",
 };
@@ -30,6 +32,23 @@ describe("describeApiError", () => {
             expect(EXPECTED).toHaveProperty(code);
         }
     });
+
+    it("tiene exactamente 17 claves", () => {
+        expect(Object.keys(ERROR_MESSAGES)).toHaveLength(17);
+    });
+
+    it.each(["insufficient_funds", "credit_limit_exceeded"] as const)(
+        "%s se describe igual con y sin details y sin importe ni inglés",
+        (code) => {
+            const withDetails = new ApiError(409, code, "The amount exceeds the available balance.", [
+                { field: "amountInCents", message: "The amount exceeds.", availableInCents: 150000 },
+            ]);
+            const text = describeApiError(withDetails);
+            expect(text).toBe(EXPECTED[code]);
+            expect(describeApiError(new ApiError(409, code, "x"))).toBe(text);
+            expect(text).not.toMatch(/\d|\bThe\b|exceeds|balance/);
+        },
+    );
 
     it("nunca devuelve el message del backend", () => {
         const text = describeApiError(new ApiError(404, "not_found", "Resource not found"));

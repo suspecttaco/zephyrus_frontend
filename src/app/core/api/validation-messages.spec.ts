@@ -29,6 +29,13 @@ describe("classifyValidationMessage", () => {
         });
     });
 
+    it("clasifica las dos frases de la transferencia", () => {
+        expect(classifyValidationMessage("The destination account is not valid for this movement.")).toEqual({
+            rule: "transfer_destination_invalid",
+        });
+        expect(classifyValidationMessage("A transfer cannot have a category.")).toEqual({ rule: "transfer_category" });
+    });
+
     it("los mensajes de bytes no se confunden con los de caracteres", () => {
         expect(classifyValidationMessage("Must be at least 8 bytes long.")).toEqual({ rule: "password_min_bytes" });
     });
@@ -47,6 +54,23 @@ describe("translateValidationMessage", () => {
             expect(text, message).not.toBe(VALIDATION_FALLBACK);
             expect(text, message).not.toMatch(ENGLISH);
         }
+    });
+
+    it("traduce las frases de la transferencia con el texto literal", () => {
+        expect(
+            translateValidationMessage(
+                "destinationAccountId",
+                "The destination account is not valid for this movement.",
+            ),
+        ).toBe("La cuenta de destino no es válida para este movimiento.");
+        expect(translateValidationMessage("category", "A transfer cannot have a category.")).toBe(
+            "Una transferencia no puede llevar categoría.",
+        );
+    });
+
+    it("no agrega al catálogo los textos de los 409 de fondos", () => {
+        expect(classifyValidationMessage("The amount exceeds the available balance.")).toBeNull();
+        expect(classifyValidationMessage("The amount exceeds the available credit.")).toBeNull();
     });
 
     it("interpola N de la respuesta con singular y plural", () => {
@@ -68,7 +92,7 @@ describe("translateValidationMessage", () => {
 
     it("cada regla tiene texto genérico", () => {
         const rules = Object.keys(GENERIC_VALIDATION_MESSAGES) as ValidationRule[];
-        expect(rules).toHaveLength(25);
+        expect(rules).toHaveLength(34);
         for (const rule of rules) {
             const text = GENERIC_VALIDATION_MESSAGES[rule];
             expect(typeof text === "function" ? text("3") : text, rule).not.toBe("");
@@ -110,7 +134,7 @@ describe("translateValidationMessage", () => {
         expect(translateValidationMessage("constructor", "Boom", set)).toBe(VALIDATION_FALLBACK);
     });
 
-    it("el fixture cubre los 19 mensajes fijos", () => {
-        expect(BACKEND_FIXED_MESSAGES).toHaveLength(19);
+    it("el fixture cubre los 28 mensajes fijos", () => {
+        expect(BACKEND_FIXED_MESSAGES).toHaveLength(28);
     });
 });

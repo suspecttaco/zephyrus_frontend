@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const BACKEND_FILE = resolve(import.meta.dirname, "../../backend/src/presentation/request-validation.ts");
+const HTTP_FILE = resolve(import.meta.dirname, "../../backend/src/presentation/http.ts");
 const FIXTURE_FILE = resolve(import.meta.dirname, "../src/app/core/api/validation-messages.fixture.ts");
 
 function functionBody(source, name) {
@@ -55,9 +56,17 @@ try {
     if (!fallback) {
         throw new Error("No se encontró FALLBACK_MESSAGE en request-validation.ts");
     }
+    const httpSource = await readFile(HTTP_FILE, "utf8");
+    const transferBlock = /const TRANSFER_FIELD_MESSAGES[^{]*\{([\s\S]*?)\n\};/.exec(httpSource);
+    if (!transferBlock) {
+        throw new Error("No se encontró TRANSFER_FIELD_MESSAGES en http.ts");
+    }
     const bounds = new Set();
     const fixed = new Set([fallback[1]]);
     for (const match of customBlock[1].matchAll(/:\s*"([^"]*)"/g)) {
+        fixed.add(match[1]);
+    }
+    for (const match of transferBlock[1].matchAll(/:\s*"([^"]*)"/g)) {
         fixed.add(match[1]);
     }
     for (const text of [

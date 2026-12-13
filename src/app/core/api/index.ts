@@ -2,6 +2,7 @@ export { API_BASE_URL } from "./api-config";
 export { ApiClient, type ResponseBody } from "./api-client";
 export { ApiError, type ApiErrorCode, type ApiErrorDetail } from "./api-error";
 export { describeApiError, ERROR_MESSAGES } from "./error-messages";
+export { availableInCentsOf, FUNDS_ERROR_CODES, isFundsErrorCode, type FundsErrorCode } from "./funds-error";
 export { errorInterceptor, toApiError } from "./error.interceptor";
 export { fieldErrors, groupFieldErrors } from "./field-errors";
 export { splitFieldPath } from "./field-path";

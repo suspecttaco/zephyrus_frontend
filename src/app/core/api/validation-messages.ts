@@ -23,6 +23,15 @@ export type ValidationRule =
     | "range_too_long"
     | "pending_excludes_status"
     | "monthly_payment_mismatch"
+    | "transfer_destination_invalid"
+    | "transfer_category"
+    | "duplicate_account"
+    | "control_characters"
+    | "pay_month_forbidden"
+    | "pay_month_required"
+    | "pay_day_invalid_for_month"
+    | "offset_window"
+    | "weekly_pay_day"
     | "invalid";
 
 export interface ClassifiedMessage {
@@ -64,6 +73,15 @@ export const GENERIC_VALIDATION_MESSAGES: Record<ValidationRule, ValidationText>
     range_too_long: "El rango no puede superar 366 días.",
     pending_excludes_status: "No combines «pendientes» con un estado.",
     monthly_payment_mismatch: "La mensualidad debe ser el total entre los meses, redondeado hacia arriba.",
+    transfer_destination_invalid: "La cuenta de destino no es válida para este movimiento.",
+    transfer_category: "Una transferencia no puede llevar categoría.",
+    duplicate_account: "Cada cuenta puede aparecer una sola vez.",
+    control_characters: "No uses caracteres de control.",
+    pay_month_forbidden: "Solo los pagos anuales llevan mes.",
+    pay_month_required: "Indica el mes de un pago anual.",
+    pay_day_invalid_for_month: "Ese día no existe en el mes elegido.",
+    offset_window: "La ventana de resultados no puede superar 20000 filas; acota el rango de fechas.",
+    weekly_pay_day: "Los pagos semanales usan del 1 (lunes) al 7 (domingo).",
     invalid: "Este dato no es válido.",
 };
 
@@ -87,6 +105,15 @@ const FIXED_RULES = new Map<string, ValidationRule>([
     ["The range cannot exceed 366 days.", "range_too_long"],
     ["Cannot be combined with status.", "pending_excludes_status"],
     ["Must equal the total amount divided by the installments, rounded up.", "monthly_payment_mismatch"],
+    ["The destination account is not valid for this movement.", "transfer_destination_invalid"],
+    ["A transfer cannot have a category.", "transfer_category"],
+    ["Each account may appear only once.", "duplicate_account"],
+    ["Must not contain control characters.", "control_characters"],
+    ["Only yearly payments take a month.", "pay_month_forbidden"],
+    ["Required for yearly payments.", "pay_month_required"],
+    ["The day does not exist in that month.", "pay_day_invalid_for_month"],
+    ["The page window cannot exceed 20000 rows; narrow with from and to.", "offset_window"],
+    ["Weekly payments use 1 (Monday) to 7 (Sunday).", "weekly_pay_day"],
 ]);
 
 const BOUND_RULES = {

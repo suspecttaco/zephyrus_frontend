@@ -72,6 +72,36 @@ describe("toApiError", () => {
         expect(error.details).toEqual([{ field: "b", message: "m" }]);
     });
 
+    it.each([
+        [0, true],
+        [150000, true],
+        [-1, false],
+        [1.5, false],
+        ["10", false],
+        [null, false],
+        [9007199254740992, false],
+        [Number.NaN, false],
+    ])("availableInCents %j (conservado: %s) sin perder field ni message", (value, kept) => {
+        const error = toApiError(
+            httpError(
+                409,
+                backendBody("insufficient_funds", [{ field: "amountInCents", message: "m", availableInCents: value }]),
+            ),
+        );
+        expect(error.code).toBe("insufficient_funds");
+        expect(error.details).toEqual([
+            kept
+                ? { field: "amountInCents", message: "m", availableInCents: value }
+                : { field: "amountInCents", message: "m" },
+        ]);
+        expect(Object.hasOwn(error.details[0], "availableInCents")).toBe(kept);
+    });
+
+    it("un 409 de fondos sin details o con details que no es lista no inventa el importe", () => {
+        expect(toApiError(httpError(409, backendBody("credit_limit_exceeded"))).details).toEqual([]);
+        expect(toApiError(httpError(409, backendBody("credit_limit_exceeded", { field: "a" }))).details).toEqual([]);
+    });
+
     it("no envuelve un ApiError ya construido", () => {
         const original = new ApiError(401, "unauthorized", "x");
         expect(toApiError(original)).toBe(original);

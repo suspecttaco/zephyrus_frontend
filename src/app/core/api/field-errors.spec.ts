@@ -57,3 +57,15 @@ describe("groupFieldErrors", () => {
         expect(fieldErrors(error)).toEqual({ a: "1" });
     });
 });
+
+describe("importe en los detalles", () => {
+    const withAmount = new ApiError(409, "insufficient_funds", "x", [
+        { field: "amountInCents", message: "m", availableInCents: 150000 },
+    ]);
+    const without = new ApiError(409, "insufficient_funds", "x", [{ field: "amountInCents", message: "m" }]);
+
+    it("availableInCents no altera fieldErrors ni groupFieldErrors", () => {
+        expect(fieldErrors(withAmount)).toEqual(fieldErrors(without));
+        expect(groupFieldErrors(withAmount)).toEqual(groupFieldErrors(without));
+    });
+});
