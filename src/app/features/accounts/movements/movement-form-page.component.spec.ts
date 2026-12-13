@@ -157,7 +157,7 @@ function view(harness: RouterTestingHarness, http: HttpTestingController, confir
             request: TestRequest,
             status: number,
             code: string,
-            details: { field: string; message: string }[] = [],
+            details: { field: string; message: string; availableInCents?: number }[] = [],
         ) {
             request.flush({ error: { code, message: "x", details } }, { status, statusText: "err" });
             await settle(fixture);
@@ -438,18 +438,27 @@ describe("MovementFormPageComponent: errores de la API", () => {
         return v.post();
     }
 
+    const funds = (available?: number) => [
+        {
+            field: "amountInCents",
+            message: "The amount exceeds the available balance.",
+            ...(available === undefined ? {} : { availableInCents: available }),
+        },
+    ];
+
     it.each([
-        ["débito", "Nómina", "Saldo insuficiente en «Nómina». Disponible: $1,500.00."],
-        ["efectivo", "Cartera", "Saldo insuficiente en «Cartera». Disponible: $200.00."],
+        ["débito", "Nómina", 150_000, "Saldo insuficiente en «Nómina». Disponible: $1,500.00."],
+        ["efectivo", "Cartera", 20_000, "Saldo insuficiente en «Cartera». Disponible: $200.00."],
     ])(
-        "409 de egreso en %s: aviso de saldo, campo «Monto» marcado y valores conservados",
-        async (_name, origin, notice) => {
+        "409 insufficient_funds de egreso en %s: importe de la respuesta, campo «Monto» marcado y valores conservados",
+        async (_name, origin, available, notice) => {
             const v = await open("/movimientos/nuevo");
             const request = await submitExpense(v, origin);
-            await v.fail(request, 409, "conflict");
+            await v.fail(request, 409, "insufficient_funds", funds(available));
             expect(v.alert()).toBe(notice);
             expect(v.errors("Monto")).toEqual(["El monto es mayor que el saldo disponible."]);
             expect(v.control("Monto").getAttribute("aria-invalid")).toBe("true");
+            expect(document.activeElement).toBe(v.control("Monto"));
             expect((v.control("Monto") as HTMLInputElement).value).toBe("5,000");
             expect((v.control("Descripción") as HTMLInputElement).value).toBe("Compra");
             expect(v.checkedOrigin()).toContain(origin);
@@ -458,36 +467,101 @@ describe("MovementFormPageComponent: errores de la API", () => {
         },
     );
 
-    it("409 de egreso en crédito: aviso de límite con el crédito disponible", async () => {
+    it("el importe del aviso es el de la respuesta, no el de la lista cargada", async () => {
+        const v = await open("/movimientos/nuevo");
+        const request = await submitExpense(v, "Nómina");
+        await v.fail(request, 409, "insufficient_funds", funds(20_000));
+        expect(v.alert()).toBe("Saldo insuficiente en «Nómina». Disponible: $200.00.");
+        expect(v.alert()).not.toContain("$1,500.00");
+    });
+
+    it("409 credit_limit_exceeded de egreso en crédito: aviso de límite con el crédito de la respuesta", async () => {
         const v = await open("/movimientos/nuevo");
         const request = await submitExpense(v, "Oro");
-        await v.fail(request, 409, "conflict");
-        expect(v.alert()).toBe("Excede el límite de crédito de «Oro». Crédito disponible: $800.00.");
+        await v.fail(request, 409, "credit_limit_exceeded", funds(60_000));
+        expect(v.alert()).toBe("Excede el límite de crédito de «Oro». Crédito disponible: $600.00.");
         expect(v.errors("Monto")).toEqual(["El monto es mayor que el crédito disponible."]);
     });
 
-    it("409 de transferencia saliente de crédito: también el aviso de límite", async () => {
+    it("409 credit_limit_exceeded de transferencia saliente de crédito: aviso de límite", async () => {
         const v = await open("/movimientos/nuevo?tipo=TRANSFERENCIA");
         v.pickOrigin("Oro");
         v.choose("Cuenta de destino", "a1");
         v.type("Monto", "5000");
         await v.submit();
-        await v.fail(v.post(), 409, "conflict");
+        await v.fail(v.post(), 409, "credit_limit_exceeded", funds(80_000));
         expect(v.alert()).toBe("Excede el límite de crédito de «Oro». Crédito disponible: $800.00.");
         expect(v.errors("Monto")).toEqual(["El monto es mayor que el crédito disponible."]);
     });
 
-    it("409 de transferencia saliente de débito: aviso de saldo", async () => {
+    it("409 insufficient_funds de transferencia saliente de débito: aviso de saldo con el importe de la respuesta", async () => {
         const v = await open("/movimientos/nuevo?tipo=TRANSFERENCIA");
         v.pickOrigin("Nómina");
         v.choose("Cuenta de destino", "a2");
         v.type("Monto", "5000");
         await v.submit();
-        await v.fail(v.post(), 409, "conflict");
-        expect(v.alert()).toBe("Saldo insuficiente en «Nómina». Disponible: $1,500.00.");
+        await v.fail(v.post(), 409, "insufficient_funds", funds(20_000));
+        expect(v.alert()).toBe("Saldo insuficiente en «Nómina». Disponible: $200.00.");
     });
 
-    it("409 de ingreso: texto genérico de conflicto y el campo «Monto» sin error", async () => {
+    it("el código manda sobre el tipo de cuenta: límite con origen de débito y saldo con origen de crédito", async () => {
+        const v = await open("/movimientos/nuevo");
+        const first = await submitExpense(v, "Nómina");
+        await v.fail(first, 409, "credit_limit_exceeded", funds(10_000));
+        expect(v.alert()).toBe("Excede el límite de crédito de «Nómina». Crédito disponible: $100.00.");
+        expect(v.errors("Monto")).toEqual(["El monto es mayor que el crédito disponible."]);
+        v.http.expectOne(ACCOUNTS_URL).flush([NOMINA, AHORRO, ORO, CARTERA]);
+        await settle(v.fixture);
+        v.pickOrigin("Oro");
+        v.type("Monto", "6,000");
+        await v.submit();
+        await v.fail(v.post(), 409, "insufficient_funds", funds(30_000));
+        expect(v.alert()).toBe("Saldo insuficiente en «Oro». Disponible: $300.00.");
+        expect(v.errors("Monto")).toEqual(["El monto es mayor que el saldo disponible."]);
+    });
+
+    it("availableInCents 0 se muestra como «$0.00»", async () => {
+        const v = await open("/movimientos/nuevo");
+        const request = await submitExpense(v, "Nómina");
+        await v.fail(request, 409, "insufficient_funds", funds(0));
+        expect(v.alert()).toBe("Saldo insuficiente en «Nómina». Disponible: $0.00.");
+    });
+
+    it.each([
+        ["insufficient_funds", "Nómina", "Saldo insuficiente en «Nómina»."],
+        ["credit_limit_exceeded", "Oro", "Excede el límite de crédito de «Oro»."],
+    ])("409 %s sin details: aviso sin importe y «Monto» con su texto", async (code, origin, notice) => {
+        const v = await open("/movimientos/nuevo");
+        const request = await submitExpense(v, origin);
+        await v.fail(request, 409, code);
+        expect(v.alert()).toBe(notice);
+        expect(v.errors("Monto")).toHaveLength(1);
+    });
+
+    it("409 de fondos con el origen ya ausente de la lista: aviso genérico del código y «Monto» con su texto", async () => {
+        const v = await open("/movimientos/nuevo?cuenta=a1");
+        v.type("Monto", "10");
+        await v.submit();
+        await v.fail(v.post(), 404, "not_found");
+        v.http.expectOne(ACCOUNTS_URL).flush([AHORRO]);
+        await settle(v.fixture);
+        await v.submit();
+        await v.fail(v.post(), 409, "insufficient_funds", funds(500));
+        expect(v.alert()).toBe("El saldo de la cuenta no alcanza para esta operación.");
+        expect(v.errors("Monto")).toEqual(["El monto es mayor que el saldo disponible."]);
+    });
+
+    it("409 conflict de egreso en débito: aviso genérico y «Monto» sin error (ya no es saldo)", async () => {
+        const v = await open("/movimientos/nuevo");
+        const request = await submitExpense(v, "Nómina");
+        await v.fail(request, 409, "conflict");
+        expect(v.alert()).toBe("La acción choca con el estado actual. Actualiza e inténtalo de nuevo.");
+        expect(v.errors("Monto")).toEqual([]);
+        expect(v.control("Monto").getAttribute("aria-invalid")).not.toBe("true");
+        expect((v.control("Monto") as HTMLInputElement).value).toBe("5,000");
+    });
+
+    it("409 conflict de ingreso: texto genérico de conflicto y el campo «Monto» sin error", async () => {
         const v = await open("/movimientos/nuevo?cuenta=a1&tipo=INGRESO");
         v.type("Monto", "10");
         await v.submit();
@@ -496,18 +570,25 @@ describe("MovementFormPageComponent: errores de la API", () => {
         expect(v.errors("Monto")).toEqual([]);
     });
 
-    it("tras un 409 vuelve a pedir GET /accounts y las tarjetas muestran el importe vigente con resalte", async () => {
-        const v = await open("/movimientos/nuevo");
-        const request = await submitExpense(v, "Nómina");
-        await v.fail(request, 409, "conflict");
-        v.http
-            .expectOne(ACCOUNTS_URL)
-            .flush([account({ id: "a1", name: "Nómina", balanceInCents: 90_000 }), AHORRO, ORO, CARTERA]);
-        await settle(v.fixture);
-        const card = v.origin("Nómina");
-        expect(card.textContent).toContain("$900.00");
-        expect(card.querySelector("span.font-mono")?.classList.contains("zx-value-flash")).toBe(true);
-    });
+    it.each([
+        ["insufficient_funds", funds(1_000)],
+        ["credit_limit_exceeded", funds(1_000)],
+        ["conflict", []],
+    ])(
+        "tras un 409 %s vuelve a pedir GET /accounts y las tarjetas muestran el importe vigente con resalte",
+        async (code, details) => {
+            const v = await open("/movimientos/nuevo");
+            const request = await submitExpense(v, "Nómina");
+            await v.fail(request, 409, code, details);
+            v.http
+                .expectOne(ACCOUNTS_URL)
+                .flush([account({ id: "a1", name: "Nómina", balanceInCents: 90_000 }), AHORRO, ORO, CARTERA]);
+            await settle(v.fixture);
+            const card = v.origin("Nómina");
+            expect(card.textContent).toContain("$900.00");
+            expect(card.querySelector("span.font-mono")?.classList.contains("zx-value-flash")).toBe(true);
+        },
+    );
 
     it("400 con details en amountInCents: el mensaje queda en «Monto» con foco", async () => {
         const v = await open("/movimientos/nuevo?cuenta=a1");
@@ -543,6 +624,71 @@ describe("MovementFormPageComponent: errores de la API", () => {
         await v.submit();
         await v.fail(v.post(), 400, "invalid_request", [{ field: "destinationAccountId", message: "Invalid format." }]);
         expect(v.errors("Cuenta de destino")).toEqual(["Elige la cuenta de destino."]);
+    });
+
+    const DESTINATION_PHRASE = "The destination account is not valid for this movement.";
+    const CATEGORY_PHRASE = "A transfer cannot have a category.";
+
+    async function transferWith400(details: { field: string; message: string }[]) {
+        const v = await open("/movimientos/nuevo?cuenta=a1&tipo=TRANSFERENCIA");
+        v.choose("Cuenta de destino", "a2");
+        v.type("Monto", "10");
+        await v.submit();
+        await v.fail(v.post(), 400, "invalid_request", details);
+        return v;
+    }
+
+    it("400 destinationAccountId en una transferencia: error bajo «Cuenta de destino», aria-invalid y foco", async () => {
+        const v = await transferWith400([{ field: "destinationAccountId", message: DESTINATION_PHRASE }]);
+        expect(v.errors("Cuenta de destino")).toEqual(["Elige una cuenta de destino distinta de la de origen."]);
+        expect(v.control("Cuenta de destino").getAttribute("aria-invalid")).toBe("true");
+        expect(document.activeElement).toBe(v.control("Cuenta de destino"));
+        expect(v.alert()).toBeNull();
+        expect(v.submitButton().hasAttribute("aria-busy")).toBe(false);
+        v.http.expectNone(ACCOUNTS_URL);
+    });
+
+    it("400 category en una transferencia (campo oculto): el texto traducido va al aviso sin error enlazado", async () => {
+        const v = await transferWith400([{ field: "category", message: CATEGORY_PHRASE }]);
+        expect(v.alert()).toBe("Una transferencia no puede llevar categoría.");
+        expect(v.has("Categoría")).toBe(false);
+        expect(v.el.querySelectorAll("[aria-invalid='true']")).toHaveLength(0);
+        expect((v.control("Monto") as HTMLInputElement).value).toBe("10");
+        expect((v.control("Cuenta de destino") as HTMLSelectElement).value).toBe("a2");
+        expect(v.submitButton().hasAttribute("aria-busy")).toBe(false);
+        v.http.expectNone(ACCOUNTS_URL);
+    });
+
+    it.each([["EGRESO"], ["INGRESO"]])(
+        "400 destinationAccountId en %s (campo oculto): aviso con el texto traducido",
+        async (type) => {
+            const v = await open(`/movimientos/nuevo?cuenta=a1&tipo=${type}`);
+            v.type("Monto", "10");
+            await v.submit();
+            await v.fail(v.post(), 400, "invalid_request", [
+                { field: "destinationAccountId", message: DESTINATION_PHRASE },
+            ]);
+            expect(v.alert()).toBe("La cuenta de destino no es válida para este movimiento.");
+            expect(v.has("Cuenta de destino")).toBe(false);
+            expect(v.el.querySelectorAll("[aria-invalid='true']")).toHaveLength(0);
+            expect((v.control("Monto") as HTMLInputElement).value).toBe("10");
+            v.http.expectNone(ACCOUNTS_URL);
+        },
+    );
+
+    it("400 con ambos campos a la vez en una transferencia: el destino visible va a su campo y la categoría al aviso", async () => {
+        const v = await transferWith400([
+            { field: "destinationAccountId", message: DESTINATION_PHRASE },
+            { field: "category", message: CATEGORY_PHRASE },
+        ]);
+        expect(v.errors("Cuenta de destino")).toEqual(["Elige una cuenta de destino distinta de la de origen."]);
+        expect(v.alert()).toBe("Una transferencia no puede llevar categoría.");
+    });
+
+    it("400 con un campo desconocido: aviso general y ningún error enlazado", async () => {
+        const v = await transferWith400([{ field: "otroCampo", message: "Invalid value." }]);
+        expect(v.alert()).toBe("Revisa los datos e inténtalo de nuevo.");
+        expect(v.el.querySelectorAll("[aria-invalid='true']")).toHaveLength(0);
     });
 
     it("400 sin campo conocido: aviso «Revisa los datos e inténtalo de nuevo.» y valores conservados", async () => {

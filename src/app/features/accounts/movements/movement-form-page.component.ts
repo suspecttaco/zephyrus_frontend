@@ -10,7 +10,7 @@ import {
 } from "@angular/core";
 import { form, FormField, submit, validate, type FieldTree } from "@angular/forms/signals";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
-import { ApiError, describeApiError } from "@app/core/api";
+import { ApiError, describeApiError, translateValidationMessage } from "@app/core/api";
 import {
     AlertComponent,
     bindServerErrors,
@@ -45,7 +45,8 @@ import { AccountPickerComponent } from "./account-picker.component";
 import {
     buildCreateBody,
     CATEGORY_LABELS,
-    conflictMessage,
+    fundsMessage,
+    hiddenFields,
     MOVEMENT_CATEGORIES,
     MOVEMENT_TYPES,
     typeFromUrl,
@@ -391,14 +392,16 @@ export class MovementFormPageComponent {
             this.formError.set(describeApiError(error));
             return undefined;
         }
-        if (error.status === 409 && value.type !== "INCOME") {
-            const origin = this.accountList().find((account) => account.id === value.originId);
+        if (error.status === 409) {
             void this.refreshAccounts();
-            if (origin) {
-                const { notice, field } = conflictMessage(origin);
-                this.formError.set(notice);
-                return [{ kind: "server", fieldTree: this.movementForm.amount, message: field }];
+            const origin = this.accountList().find((account) => account.id === value.originId);
+            const funds = fundsMessage(error, origin?.name ?? null);
+            if (funds) {
+                this.formError.set(funds.notice);
+                return [{ kind: "server", fieldTree: this.movementForm.amount, message: funds.field }];
             }
+            this.formError.set(describeApiError(error));
+            return undefined;
         }
         if (error.status === 404) {
             this.formError.set(MOVEMENT_TEXTS.accountGone);
@@ -407,16 +410,29 @@ export class MovementFormPageComponent {
         }
         if (error.status === 400 && error.details.length > 0) {
             const fields = this.movementForm;
-            // La API nombra el monto y el destino distinto al formulario (centavos y `destinationAccountId`).
-            const byApiName = {
-                amountInCents: fields.amount,
-                description: fields.description,
-                category: fields.category,
-                destinationAccountId: fields.destinationId,
-                date: fields.date,
-            } as unknown as FieldTree<unknown>;
+            const hidden = hiddenFields(value.type);
+            // La API nombra el monto y el destino distinto al formulario (centavos y `destinationAccountId`);
+            // los campos que el tipo no pinta quedan fuera para no enlazar un error a un control ausente.
+            const byApiName = Object.fromEntries(
+                Object.entries({
+                    amountInCents: fields.amount,
+                    description: fields.description,
+                    category: fields.category,
+                    destinationAccountId: fields.destinationId,
+                    date: fields.date,
+                }).filter(([name]) => !hidden.includes(name)),
+            ) as unknown as FieldTree<unknown>;
             const bound = bindServerErrors(error, byApiName, MOVEMENT_MESSAGES);
-            if (bound.unbound.length > 0) {
+            const hiddenTexts = [
+                ...new Set(
+                    error.details
+                        .filter((detail) => hidden.includes(detail.field))
+                        .map((detail) => translateValidationMessage(detail.field, detail.message)),
+                ),
+            ];
+            if (hiddenTexts.length > 0) {
+                this.formError.set(hiddenTexts.join(" "));
+            } else if (bound.unbound.length > 0) {
                 this.formError.set(MOVEMENT_TEXTS.reviewData);
             }
             return bound.errors;

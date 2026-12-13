@@ -45,6 +45,21 @@ describe("MOVEMENT_TEXTS", () => {
         expect(MOVEMENT_TEXTS.creditExceededField).toBe("El monto es mayor que el crédito disponible.");
     });
 
+    it("los avisos de saldo y de límite sin importe omiten «Disponible»", () => {
+        expect(MOVEMENT_TEXTS.insufficientFunds("Nómina", null)).toBe("Saldo insuficiente en «Nómina».");
+        expect(MOVEMENT_TEXTS.creditExceeded("Oro", null)).toBe("Excede el límite de crédito de «Oro».");
+    });
+
+    it("el destino de una transferencia inválida tiene su texto y la categoría el genérico", () => {
+        const destination = "The destination account is not valid for this movement.";
+        expect(translateValidationMessage("destinationAccountId", destination, MOVEMENT_MESSAGES)).toBe(
+            "Elige una cuenta de destino distinta de la de origen.",
+        );
+        expect(translateValidationMessage("category", "A transfer cannot have a category.", MOVEMENT_MESSAGES)).toBe(
+            "Una transferencia no puede llevar categoría.",
+        );
+    });
+
     it("los textos de filtros, estados y formulario coinciden con el spec", () => {
         expect(MOVEMENT_TEXTS.rangeInvalid).toBe("La fecha inicial no puede ser posterior a la final.");
         expect(MOVEMENT_TEXTS.emptyTitle).toBe("Esta cuenta aún no tiene movimientos");

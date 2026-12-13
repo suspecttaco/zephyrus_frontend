@@ -1,10 +1,12 @@
-import { account, creditAccount, ID } from "../account-fixtures";
+import { ApiError } from "@app/core/api";
+import { ID } from "../account-fixtures";
 import { movement, OTHER_ID } from "./movement-fixtures";
 import {
     buildCreateBody,
     categoryFromValue,
-    conflictMessage,
     describeMovement,
+    fundsMessage,
+    hiddenFields,
     typeFromUrl,
     typeToUrl,
     type MovementFormValue,
@@ -141,22 +143,91 @@ describe("buildCreateBody", () => {
     });
 });
 
-describe("conflictMessage", () => {
+describe("fundsMessage", () => {
+    const failure = (code: ConstructorParameters<typeof ApiError>[1], available?: number) =>
+        new ApiError(
+            409,
+            code,
+            "English",
+            available === undefined ? [] : [{ field: "amountInCents", message: "m", availableInCents: available }],
+        );
+
     it.each([
-        ["débito", account({ name: "Nómina", balanceInCents: 150_000 })],
-        ["efectivo", account({ name: "Cartera", type: "CASH", balanceInCents: 150_000 })],
-    ])("cuenta de %s: texto de saldo con el importe formateado", (_name, data) => {
-        expect(conflictMessage(data)).toEqual({
-            notice: `Saldo insuficiente en «${data.name}». Disponible: $1,500.00.`,
+        [
+            "insufficient_funds",
+            150_000,
+            "Nómina",
+            "Saldo insuficiente en «Nómina». Disponible: $1,500.00.",
+            "El monto es mayor que el saldo disponible.",
+        ],
+        [
+            "credit_limit_exceeded",
+            80_000,
+            "Oro",
+            "Excede el límite de crédito de «Oro». Crédito disponible: $800.00.",
+            "El monto es mayor que el crédito disponible.",
+        ],
+        [
+            "insufficient_funds",
+            0,
+            "Cartera",
+            "Saldo insuficiente en «Cartera». Disponible: $0.00.",
+            "El monto es mayor que el saldo disponible.",
+        ],
+        [
+            "credit_limit_exceeded",
+            0,
+            "Oro",
+            "Excede el límite de crédito de «Oro». Crédito disponible: $0.00.",
+            "El monto es mayor que el crédito disponible.",
+        ],
+    ] as const)("%s con %i -> aviso con el importe de la respuesta", (code, available, name, notice, field) => {
+        expect(fundsMessage(failure(code, available), name)).toEqual({ notice, field });
+    });
+
+    it("sin details el aviso no lleva importe y el campo conserva su texto", () => {
+        expect(fundsMessage(failure("insufficient_funds"), "Nómina")).toEqual({
+            notice: "Saldo insuficiente en «Nómina».",
             field: "El monto es mayor que el saldo disponible.",
+        });
+        expect(fundsMessage(failure("credit_limit_exceeded"), "Oro")).toEqual({
+            notice: "Excede el límite de crédito de «Oro».",
+            field: "El monto es mayor que el crédito disponible.",
         });
     });
 
-    it("cuenta de crédito: texto de límite con el crédito disponible", () => {
-        expect(conflictMessage(creditAccount({ name: "Oro", availableCreditInCents: 80_000 }))).toEqual({
-            notice: "Excede el límite de crédito de «Oro». Crédito disponible: $800.00.",
+    it("sin nombre de cuenta usa el texto genérico del código y conserva el campo", () => {
+        expect(fundsMessage(failure("insufficient_funds", 500), null)).toEqual({
+            notice: "El saldo de la cuenta no alcanza para esta operación.",
+            field: "El monto es mayor que el saldo disponible.",
+        });
+        expect(fundsMessage(failure("credit_limit_exceeded", 500), null)).toEqual({
+            notice: "La operación supera el crédito disponible de la tarjeta.",
             field: "El monto es mayor que el crédito disponible.",
         });
+    });
+
+    it("el código manda: el nombre de una tarjeta con insufficient_funds da el texto de saldo", () => {
+        expect(fundsMessage(failure("insufficient_funds", 100), "Oro")?.notice).toBe(
+            "Saldo insuficiente en «Oro». Disponible: $1.00.",
+        );
+    });
+
+    it.each(["conflict", "invalid_request", "not_found", "network_error"] as const)(
+        "%s no es un error de fondos",
+        (code) => {
+            expect(fundsMessage(failure(code, 100), "Nómina")).toBeNull();
+        },
+    );
+});
+
+describe("hiddenFields", () => {
+    it.each([
+        ["TRANSFER", ["category"]],
+        ["EXPENSE", ["destinationAccountId"]],
+        ["INCOME", ["destinationAccountId"]],
+    ] as const)("%s oculta %j", (type, hidden) => {
+        expect(hiddenFields(type)).toEqual(hidden);
     });
 });
 

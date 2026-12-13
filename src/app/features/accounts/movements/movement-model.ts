@@ -1,6 +1,5 @@
-import type { components } from "@app/core/api";
+import { availableInCentsOf, describeApiError, isFundsErrorCode, type ApiError, type components } from "@app/core/api";
 import { civilNoonIso, formatMoney, parseMoney, todayCivil } from "@app/shared";
-import { isCredit, type Account } from "../account-model";
 import { MOVEMENT_TEXTS } from "./movements-texts";
 
 export type Movement = components["schemas"]["Movement"];
@@ -131,16 +130,25 @@ export interface ConflictMessage {
     field: string;
 }
 
-export function conflictMessage(account: Account): ConflictMessage {
-    if (isCredit(account.type)) {
-        const available = formatMoney(account.availableCreditInCents ?? 0);
-        return {
-            notice: MOVEMENT_TEXTS.creditExceeded(account.name, available),
-            field: MOVEMENT_TEXTS.creditExceededField,
-        };
+export function fundsMessage(error: ApiError, accountName: string | null): ConflictMessage | null {
+    if (!isFundsErrorCode(error.code)) {
+        return null;
     }
+    const credit = error.code === "credit_limit_exceeded";
+    const field = credit ? MOVEMENT_TEXTS.creditExceededField : MOVEMENT_TEXTS.insufficientFundsField;
+    if (accountName === null) {
+        return { notice: describeApiError(error), field };
+    }
+    const available = availableInCentsOf(error);
+    const amount = available === null ? null : formatMoney(available);
     return {
-        notice: MOVEMENT_TEXTS.insufficientFunds(account.name, formatMoney(account.balanceInCents)),
-        field: MOVEMENT_TEXTS.insufficientFundsField,
+        notice: credit
+            ? MOVEMENT_TEXTS.creditExceeded(accountName, amount)
+            : MOVEMENT_TEXTS.insufficientFunds(accountName, amount),
+        field,
     };
+}
+
+export function hiddenFields(type: MovementType): readonly string[] {
+    return type === "TRANSFER" ? ["category"] : ["destinationAccountId"];
 }

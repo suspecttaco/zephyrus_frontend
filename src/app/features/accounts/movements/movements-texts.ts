@@ -91,11 +91,15 @@ export const MOVEMENT_TEXTS = {
     dateInvalid: DATE_INVALID,
     reviewData: "Revisa los datos e inténtalo de nuevo.",
     accountGone: "La cuenta ya no existe.",
-    insufficientFunds: (account: string, available: string) =>
-        `Saldo insuficiente en «${account}». Disponible: ${available}.`,
+    insufficientFunds: (account: string, available: string | null) =>
+        available === null
+            ? `Saldo insuficiente en «${account}».`
+            : `Saldo insuficiente en «${account}». Disponible: ${available}.`,
     insufficientFundsField: "El monto es mayor que el saldo disponible.",
-    creditExceeded: (account: string, available: string) =>
-        `Excede el límite de crédito de «${account}». Crédito disponible: ${available}.`,
+    creditExceeded: (account: string, available: string | null) =>
+        available === null
+            ? `Excede el límite de crédito de «${account}».`
+            : `Excede el límite de crédito de «${account}». Crédito disponible: ${available}.`,
     creditExceededField: "El monto es mayor que el crédito disponible.",
 } as const;
 
@@ -120,6 +124,7 @@ export const MOVEMENT_MESSAGES: ValidationMessageSet = {
             required: DESTINATION_INVALID,
             invalid_type: DESTINATION_INVALID,
             invalid_format: DESTINATION_INVALID,
+            transfer_destination_invalid: "Elige una cuenta de destino distinta de la de origen.",
         },
         date: {
             invalid_type: DATE_INVALID,

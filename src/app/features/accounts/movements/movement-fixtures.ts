@@ -17,6 +17,9 @@ export function movement(patch: Partial<Movement> = {}): Movement {
         receivable: [],
         reimbursement: null,
         cashLoan: null,
+        postedDate: null,
+        recurringPaymentId: null,
+        occurrenceDate: null,
         ...patch,
     };
 }
