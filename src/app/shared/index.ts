@@ -27,6 +27,7 @@ export { MoneyPipe } from "./format/money.pipe";
 export { centsToInput, parseMoney } from "./format/parse-money";
 export { SeenValues, ValueFlashDirective } from "./motion/value-flash.directive";
 export { leaveItem, leavePane, paneClass, type PaneDirection } from "./overlay/pane-animation";
+export { NumericStepperComponent } from "./numeric-stepper/numeric-stepper.component";
 export { PaginationComponent } from "./pagination/pagination.component";
 export { PageHeaderComponent } from "./page-header/page-header.component";
 export { PopoverComponent } from "./popover/popover.component";
