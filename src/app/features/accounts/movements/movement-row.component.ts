@@ -11,6 +11,12 @@ import {
 } from "./movement-model";
 import { MOVEMENT_TEXTS } from "./movements-texts";
 
+export interface RowBadge {
+    text: string;
+    tone: "neutral" | "info" | "warning" | "success";
+    icon?: string;
+}
+
 const ICON_TONES: Record<MovementTone, string> = {
     success: "bg-success-container text-on-success-container",
     error: "bg-error-container text-on-error-container",
@@ -75,6 +81,7 @@ export class MovementRowComponent {
     readonly scope = input<"account" | "global">("account");
     readonly names = input<ReadonlyMap<string, string> | null>(null);
     readonly index = input(0);
+    readonly extraBadges = input<readonly RowBadge[]>([]);
 
     private readonly described = computed(() => {
         const movement = this.movement();
@@ -94,7 +101,7 @@ export class MovementRowComponent {
     );
     protected readonly badges = computed(() => {
         const movement = this.movement();
-        const badges: { text: string; tone: "neutral" | "info" | "warning" | "success"; icon?: string }[] = [];
+        const badges: RowBadge[] = [];
         if (movement.category) {
             badges.push({ text: CATEGORY_LABELS[movement.category], tone: "neutral" });
         }
@@ -117,6 +124,6 @@ export class MovementRowComponent {
         if (movement.cashLoan) {
             badges.push({ text: MOVEMENT_TEXTS.cashLoan, tone: "warning", icon: "request_quote" });
         }
-        return badges;
+        return [...badges, ...this.extraBadges()];
     });
 }

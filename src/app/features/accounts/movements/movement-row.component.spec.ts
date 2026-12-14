@@ -1,5 +1,6 @@
 import { Component, input } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query } from "@app/testing/dom";
 import { ID } from "../account-fixtures";
@@ -21,6 +22,7 @@ class HostComponent {
 function render(data: Movement, index = 0) {
     TestBed.configureTestingModule({
         providers: [
+            provideRouter([]),
             { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
@@ -126,5 +128,35 @@ describe("MovementRowComponent", () => {
         expect(view.row.classList.contains("zx-item-in")).toBe(true);
         expect(view.row.style.getPropertyValue("--zx-index")).toBe("4");
         expect(view.row.getAttribute("role")).toBe("listitem");
+    });
+});
+
+describe("MovementRowComponent: extraBadges", () => {
+    function renderWith(extra: { text: string; tone: "info" | "warning"; icon?: string }[] | undefined) {
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([]),
+                { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
+                { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+            ],
+        });
+        const fixture = TestBed.createComponent(MovementRowComponent);
+        fixture.componentRef.setInput("movement", movement({ category: "GROCERIES" }));
+        if (extra !== undefined) {
+            fixture.componentRef.setInput("extraBadges", extra);
+        }
+        fixture.detectChanges();
+        return [...(fixture.nativeElement as HTMLElement).querySelectorAll("zx-badge")].map((badge) =>
+            badge.textContent.replace(/\s+/g, " ").trim(),
+        );
+    }
+
+    it("por defecto no añade insignias y la fila de F5 queda igual", () => {
+        expect(renderWith(undefined)).toEqual(["Supermercado"]);
+    });
+
+    it("concatena las insignias adicionales al final, con su icono", () => {
+        const badges = renderWith([{ text: "En proceso", tone: "warning", icon: "schedule" }]);
+        expect(badges).toEqual(["Supermercado", "scheduleEn proceso"]);
     });
 });
