@@ -50,6 +50,45 @@ export interface SeededInstallment {
     status: "ACTIVE" | "SETTLED" | "CANCELLED";
 }
 
+export interface CardPaymentSeed {
+    sourceAccountId: string;
+    amountInCents: number;
+    description?: string;
+    date?: string;
+}
+
+export interface RecurringSeed {
+    name: string;
+    amountInCents: number;
+    accountId: string;
+    payDay: number;
+    processingDays?: number;
+}
+
+export interface CycleStep {
+    cutOffDate: string;
+    previous: string | null;
+    next: string | null;
+}
+
+const MEXICO = "America/Mexico_City";
+
+export function civilToday(offsetDays = 0): string {
+    const base = new Date(Date.now() + offsetDays * 86_400_000);
+    return new Intl.DateTimeFormat("en-CA", {
+        timeZone: MEXICO,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).format(base);
+}
+
+export const dayOfMonth = (civil: string): number => Number(civil.slice(8, 10));
+
+export function civilNoon(offsetDays: number): string {
+    return `${civilToday(offsetDays)}T12:00:00-06:00`;
+}
+
 export interface AccountsApiSession {
     token: string;
     create(seed: AccountSeed): Promise<SeededAccount>;
@@ -61,6 +100,10 @@ export interface AccountsApiSession {
     advanceInstallments(id: string, body: { count: number } | { amountInCents: number }): Promise<SeededInstallment>;
     cancelInstallment(id: string): Promise<SeededInstallment>;
     tryInstallment(data: object): Promise<RawResponse>;
+    payCard(cardId: string, seed: CardPaymentSeed): Promise<void>;
+    tryPayCard(cardId: string, data: object): Promise<RawResponse>;
+    createRecurring(seed: RecurringSeed): Promise<void>;
+    cycle(cardId: string, cutOffDate?: string): Promise<CycleStep>;
 }
 
 export async function accountsApi(request: APIRequestContext, user: TestUser): Promise<AccountsApiSession> {
@@ -121,6 +164,45 @@ export async function accountsApi(request: APIRequestContext, user: TestUser): P
         async tryInstallment(data) {
             const response = await request.post("/api/v1/compras-plazos", { headers, data });
             return { status: response.status(), body: (await response.json()) as RawResponse["body"] };
+        },
+        async payCard(cardId, seed) {
+            const response = await request.post(`/api/v1/cuentas/${cardId}/pagos`, { headers, data: seed });
+            if (response.status() !== 201) {
+                throw new Error(`No se pudo preparar el pago de tarjeta: HTTP ${String(response.status())}`);
+            }
+        },
+        async tryPayCard(cardId, data) {
+            const response = await request.post(`/api/v1/cuentas/${cardId}/pagos`, { headers, data });
+            return { status: response.status(), body: (await response.json()) as RawResponse["body"] };
+        },
+        async createRecurring(seed) {
+            const response = await request.post("/api/v1/pagos-recurrentes", {
+                headers,
+                data: { frequency: "MONTHLY", processingDays: 0, ...seed },
+            });
+            if (response.status() !== 201) {
+                throw new Error(`No se pudo preparar el pago recurrente: HTTP ${String(response.status())}`);
+            }
+        },
+        async cycle(cardId, cutOffDate) {
+            const query = new URLSearchParams({ limit: "1" });
+            if (cutOffDate !== undefined) {
+                query.set("cutOffDate", cutOffDate);
+            }
+            const response = await request.get(`/api/v1/cuentas/${cardId}/ciclos?${query.toString()}`, { headers });
+            if (response.status() !== 200) {
+                throw new Error(`No se pudo leer el ciclo: HTTP ${String(response.status())}`);
+            }
+            const body = (await response.json()) as {
+                cycle: { cutOffDate: string };
+                previous: { cutOffDate: string } | null;
+                next: { cutOffDate: string } | null;
+            };
+            return {
+                cutOffDate: body.cycle.cutOffDate,
+                previous: body.previous?.cutOffDate ?? null,
+                next: body.next?.cutOffDate ?? null,
+            };
         },
         async tryMovement(accountId, data) {
             const response = await request.post(`/api/v1/accounts/${accountId}/movements`, { headers, data });
