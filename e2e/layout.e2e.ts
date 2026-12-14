@@ -56,7 +56,12 @@ test.describe("estructura del shell", () => {
         const current = page.getByRole("navigation", { name: "Navegación principal" });
         if (isDesktop(page)) {
             await expect(current.getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
-            await expect(current.getByRole("link")).toHaveText([/Inicio$/, /Cuentas$/, /Movimientos$/]);
+            await expect(current.getByRole("link")).toHaveText([
+                /Inicio$/,
+                /Cuentas$/,
+                /Movimientos$/,
+                /Tarjetas y plazos$/,
+            ]);
             await expect(current.getByRole("link", { name: "Perfil" })).toHaveCount(0);
             const block = page.getByRole("button", { name: `Menú de cuenta de ${user.name}` });
             await expect(block).toHaveAttribute("aria-haspopup", "dialog");
@@ -100,6 +105,7 @@ test.describe("estructura del shell", () => {
                 /Inicio$/,
                 /Cuentas$/,
                 /Movimientos$/,
+                /Tarjetas y plazos$/,
             ]);
         }
     });
