@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import {
     BadgeComponent,
     CardDirective,
@@ -14,7 +15,15 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
 @Component({
     selector: "zx-dashboard-cards",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [BadgeComponent, CardDirective, DatePipe, MoneyPipe, ProgressBarComponent, ValueFlashDirective],
+    imports: [
+        BadgeComponent,
+        CardDirective,
+        DatePipe,
+        MoneyPipe,
+        ProgressBarComponent,
+        RouterLink,
+        ValueFlashDirective,
+    ],
     host: { class: "block" },
     template: `
         <section class="flex flex-col gap-gutter-md" aria-labelledby="dash-cards-title">
@@ -121,6 +130,25 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                                     [value]="percent(card) ?? 0"
                                 />
                             }
+                            <div
+                                class="flex flex-wrap items-center gap-gutter-md border-t border-outline-variant pt-gutter-sm"
+                            >
+                                <a
+                                    [class]="linkClasses"
+                                    [routerLink]="cutoffsLink(card)"
+                                    data-testid="card-cutoffs-link"
+                                    >{{ texts.cardCutoffsLink }}<span class="sr-only"> de {{ card.name }}</span></a
+                                >
+                                @if (canWrite() && card.usedCreditInCents > 0) {
+                                    <a
+                                        [class]="linkClasses"
+                                        [routerLink]="['/cortes', card.accountId, 'pagar']"
+                                        [queryParams]="{ origen: 'inicio' }"
+                                        data-testid="card-pay-link"
+                                        >{{ texts.cardPayLink }}<span class="sr-only"> {{ card.name }}</span></a
+                                    >
+                                }
+                            </div>
                         </li>
                     }
                 </ul>
@@ -130,8 +158,16 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
 })
 export class DashboardCardsComponent {
     readonly cards = input.required<readonly DashboardCard[]>();
+    readonly canWrite = input(false);
 
     protected readonly texts = DASHBOARD_TEXTS;
+    protected readonly linkClasses =
+        "inline-flex min-h-11 items-center rounded font-label text-label-md text-primary hover:underline " +
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+
+    protected cutoffsLink(card: DashboardCard): readonly string[] {
+        return card.cutOffDay === null ? ["/cortes"] : ["/cortes", card.accountId];
+    }
 
     protected status(card: DashboardCard): { text: string; tone: BadgeTone; icon: string } {
         if (card.dueThisMonthInCents > 0) {

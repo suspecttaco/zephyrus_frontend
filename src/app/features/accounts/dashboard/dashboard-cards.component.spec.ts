@@ -1,19 +1,22 @@
 import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { DashboardCardsComponent } from "./dashboard-cards.component";
 import { card } from "./dashboard-fixtures";
 import type { DashboardCard } from "./dashboard-model";
 
-function setup(cards: DashboardCard[]) {
+function setup(cards: DashboardCard[], canWrite = false) {
     TestBed.configureTestingModule({
         providers: [
+            provideRouter([]),
             { provide: NOW, useValue: () => new Date("2026-12-12T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
     });
     const fixture = TestBed.createComponent(DashboardCardsComponent);
     fixture.componentRef.setInput("cards", cards);
+    fixture.componentRef.setInput("canWrite", canWrite);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const items = () => [...el.querySelectorAll<HTMLElement>("ul[role='list'] > li")];
@@ -114,11 +117,31 @@ describe("DashboardCardsComponent", () => {
         expect(v.text()).toContain("A plazos $4,800.00");
     });
 
-    it("no ofrece «Cortes y pagos» ni «Pagar tarjeta» ni enlaces a otras pantallas", () => {
-        const v = setup([card()]);
-        expect(v.el.textContent).not.toContain("Cortes y pagos");
+    it("el pie enlaza «Cortes y pagos» con nombre accesible y no ofrece «Pagar tarjeta» ni botones", () => {
+        const v = setup([card({ accountId: "c1", name: "Visa" })]);
+        const link = query(v.el, "[data-testid='card-cutoffs-link']");
+        expect(link.getAttribute("href")).toBe("/cortes/c1");
+        expect(link.textContent.replace(/\s+/g, " ").trim()).toBe("Cortes y pagos de Visa");
         expect(v.el.textContent).not.toContain("Pagar tarjeta");
-        expect(v.el.querySelector("a, button")).toBeNull();
+        expect(v.el.querySelector("button")).toBeNull();
+    });
+
+    it("sin día de corte el enlace va a la lista /cortes", () => {
+        const v = setup([card({ cutOffDay: null, nextCutOffDate: null, daysUntilCutOff: null })]);
+        expect(query(v.el, "[data-testid='card-cutoffs-link']").getAttribute("href")).toBe("/cortes");
+    });
+
+    it("«Pagar» aparece solo si puede escribir y la tarjeta tiene deuda, con origen=inicio", () => {
+        const writable = setup([card({ accountId: "c1", name: "Visa" })], true);
+        expect(query(writable.el, "[data-testid='card-pay-link']").getAttribute("href")).toBe(
+            "/cortes/c1/pagar?origen=inicio",
+        );
+        TestBed.resetTestingModule();
+        const reader = setup([card()], false);
+        expect(reader.el.querySelector("[data-testid='card-pay-link']")).toBeNull();
+        TestBed.resetTestingModule();
+        const noDebt = setup([card({ usedCreditInCents: 0 })], true);
+        expect(noDebt.el.querySelector("[data-testid='card-pay-link']")).toBeNull();
     });
 
     it("lista las tarjetas en el orden recibido con entrada escalonada", () => {

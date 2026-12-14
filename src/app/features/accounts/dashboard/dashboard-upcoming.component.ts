@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import {
     BadgeComponent,
     CardDirective,
@@ -34,7 +35,7 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
 @Component({
     selector: "zx-dashboard-upcoming",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [BadgeComponent, CardDirective, ChipGroupComponent, DatePipe, MoneyPipe],
+    imports: [BadgeComponent, CardDirective, ChipGroupComponent, DatePipe, MoneyPipe, RouterLink],
     host: { class: "block" },
     template: `
         <section zxCard class="flex h-full flex-col gap-gutter-md" aria-labelledby="dash-upcoming-title">
@@ -72,7 +73,16 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
                                     </span>
                                     <div class="flex min-w-0 flex-1 flex-col gap-gutter-xs">
                                         <span class="font-title text-title-md text-on-surface break-words">
-                                            <span class="sr-only">{{ texts.kinds[row.kind] }}: </span>{{ row.title }}
+                                            <span class="sr-only">{{ texts.kinds[row.kind] }}: </span>
+                                            @if (row.sourceId; as card) {
+                                                <a
+                                                    class="inline-flex min-h-11 items-center rounded text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                                    [routerLink]="['/cortes', card]"
+                                                    >{{ row.title }}</a
+                                                >
+                                            } @else {
+                                                {{ row.title }}
+                                            }
                                         </span>
                                         <span class="font-label text-label-md text-on-surface-variant">
                                             @if (row.accountName) {

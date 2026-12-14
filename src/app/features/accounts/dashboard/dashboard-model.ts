@@ -74,6 +74,7 @@ export function dueWhen(days: number): string {
 
 export interface UpcomingRow {
     key: string;
+    sourceId: string | null;
     kind: UpcomingKind;
     title: string;
     accountName: string | null;
@@ -94,6 +95,7 @@ export function groupDebtItems(items: readonly DashboardUpcomingItem[]): Upcomin
         if (item.kind !== "DEBT") {
             rows.push({
                 key: `${item.kind}:${item.sourceId}:${item.dueDate ?? ""}:${String(index)}`,
+                sourceId: item.kind === "CARD_PAYMENT" ? item.sourceId : null,
                 kind: item.kind,
                 title: item.description,
                 accountName: item.accountName,
@@ -114,6 +116,7 @@ export function groupDebtItems(items: readonly DashboardUpcomingItem[]): Upcomin
         } else {
             groups.set(item.sourceId, {
                 key: `DEBT:${item.sourceId}`,
+                sourceId: null,
                 kind: "DEBT",
                 title: DASHBOARD_TEXTS.debtGroup(item.description),
                 accountName: null,
@@ -132,11 +135,19 @@ export function groupDebtItems(items: readonly DashboardUpcomingItem[]): Upcomin
 
 export type AlertVariant = "error" | "warning" | "info";
 
+export interface AlertLink {
+    commands: readonly string[];
+    label: string;
+    context: string;
+    queryParams?: Readonly<Record<string, string>>;
+}
+
 export interface DashboardAlert {
     id: string;
     variant: AlertVariant;
     text: string;
     days: number;
+    link?: AlertLink;
 }
 
 export interface AlertList {
@@ -147,7 +158,22 @@ export interface AlertList {
 const WITHOUT_DAYS = Number.MAX_SAFE_INTEGER;
 const PRIORITY: Record<AlertVariant, number> = { error: 0, warning: 1, info: 2 };
 
-export function buildAlerts(summary: DashboardSummary): AlertList {
+function paymentLink(item: DashboardUpcomingItem, canWrite: boolean): AlertLink | undefined {
+    if (item.kind !== "CARD_PAYMENT") {
+        return undefined;
+    }
+    const context = item.accountName ?? item.description;
+    return canWrite
+        ? {
+              commands: ["/cortes", item.sourceId, "pagar"],
+              label: DASHBOARD_TEXTS.alertPay,
+              context,
+              queryParams: { origen: "inicio" },
+          }
+        : { commands: ["/cortes", item.sourceId], label: DASHBOARD_TEXTS.alertViewCutoffs, context };
+}
+
+export function buildAlerts(summary: DashboardSummary, canWrite = false): AlertList {
     const alerts: DashboardAlert[] = [];
     const items = summary.upcoming.items;
     const overdue = items.filter((item) => item.overdue).length;
@@ -167,6 +193,7 @@ export function buildAlerts(summary: DashboardSummary): AlertList {
                 variant: "warning",
                 text: DASHBOARD_TEXTS.alertDue(item.description, dueWhen(days)),
                 days,
+                link: paymentLink(item, canWrite),
             });
         }
     }
@@ -178,6 +205,11 @@ export function buildAlerts(summary: DashboardSummary): AlertList {
                 variant: "info",
                 text: DASHBOARD_TEXTS.alertCutOff(card.name, dueWhen(days)),
                 days,
+                link: {
+                    commands: ["/cortes", card.accountId],
+                    label: DASHBOARD_TEXTS.alertViewCycle,
+                    context: card.name,
+                },
             });
         }
     }

@@ -104,4 +104,29 @@ describe("AccountCardComponent", () => {
         expect(button.classList.contains("h-11")).toBe(true);
         expect(button.classList.contains("w-11")).toBe(true);
     });
+
+    describe("enlace a cortes y pagos", () => {
+        const link = (el: HTMLElement) => el.querySelector<HTMLAnchorElement>("[data-testid='account-cutoffs-link']");
+
+        it("una tarjeta con día de corte enlaza «Cortes y pagos» al ciclo con nombre accesible", () => {
+            const { el } = setup(creditAccount({ id: ID }));
+            expect(link(el)?.getAttribute("href")).toBe(`/cortes/${ID}`);
+            expect(link(el)?.textContent.replace(/\s+/g, " ").trim()).toBe("Cortes y pagos de Tarjeta Oro");
+        });
+
+        it("una tarjeta sin día de corte enlaza a la lista /cortes", () => {
+            const { el } = setup(creditAccount({ cutOffDay: null }));
+            expect(link(el)?.getAttribute("href")).toBe("/cortes");
+        });
+
+        it("débito y efectivo no ofrecen el enlace", () => {
+            expect(link(setup(account()).el)).toBeNull();
+            TestBed.resetTestingModule();
+            expect(link(setup(account({ type: "CASH" })).el)).toBeNull();
+        });
+
+        it("un lector también ve el enlace", () => {
+            expect(link(setup(creditAccount(), false).el)).not.toBeNull();
+        });
+    });
 });

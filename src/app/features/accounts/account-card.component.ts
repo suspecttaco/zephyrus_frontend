@@ -73,7 +73,18 @@ const ICON_ACTION =
                     </div>
                 }
             </div>
-            <footer class="flex items-center justify-end border-t border-outline-variant pt-gutter-sm">
+            <footer
+                class="flex flex-wrap items-center gap-x-gutter-md border-t border-outline-variant pt-gutter-sm"
+                [class]="credit() ? 'justify-between' : 'justify-end'"
+            >
+                @if (credit()) {
+                    <a
+                        class="inline-flex min-h-11 items-center rounded font-label text-label-md text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        [routerLink]="cutoffsLink()"
+                        data-testid="account-cutoffs-link"
+                        >{{ texts.cutoffsLink }}<span class="sr-only"> de {{ account().name }}</span></a
+                    >
+                }
                 <a
                     class="inline-flex min-h-11 items-center rounded font-label text-label-md text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     [routerLink]="['/cuentas', account().id]"
@@ -94,6 +105,9 @@ export class AccountCardComponent {
 
     protected readonly titleId = computed(() => `zx-account-${this.account().id}`);
     protected readonly credit = computed(() => isCredit(this.account().type));
+    protected readonly cutoffsLink = computed(() =>
+        this.account().cutOffDay === null ? ["/cortes"] : ["/cortes", this.account().id],
+    );
     protected readonly typeLabel = computed(() => TYPE_LABELS[this.account().type]);
     protected readonly icon = computed(() => TYPE_ICONS[this.account().type]);
     protected readonly tone = computed(() => TYPE_TONES[this.account().type]);

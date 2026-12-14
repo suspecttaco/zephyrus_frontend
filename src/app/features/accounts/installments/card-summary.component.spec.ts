@@ -1,4 +1,5 @@
 import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, queryButton } from "@app/testing/dom";
 import { creditSummary } from "../account-fixtures";
@@ -24,6 +25,7 @@ const SUMMARY = creditSummary({
 function setup(summary: AccountSummary | null, error = false) {
     TestBed.configureTestingModule({
         providers: [
+            provideRouter([]),
             { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
@@ -96,5 +98,20 @@ describe("CardSummaryComponent", () => {
         const { el } = setup(null);
         expect(el.querySelectorAll(".zx-skeleton-block")).toHaveLength(4);
         expect(el.querySelectorAll("article")).toHaveLength(0);
+    });
+
+    describe("enlace a cortes y pagos", () => {
+        it("con día de corte enlaza «Cortes y pagos» a /cortes/{tarjeta} junto a «Próximo corte»", () => {
+            const { el } = setup(SUMMARY);
+            const link = query(el, "[data-testid='summary-cutoffs-link']");
+            expect(link.getAttribute("href")).toBe("/cortes/c1");
+            expect(link.textContent.replace(/\s+/g, " ").trim()).toBe("Cortes y pagos de Tarjeta Oro");
+            expect(link.closest("article")?.textContent).toContain("Próximo corte");
+        });
+
+        it("sin día de corte no hay enlace", () => {
+            const { el } = setup({ ...SUMMARY, cutOffDay: null, nextCutOffDate: null, daysUntilCutOff: null });
+            expect(el.querySelector("[data-testid='summary-cutoffs-link']")).toBeNull();
+        });
     });
 });

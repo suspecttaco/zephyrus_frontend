@@ -38,6 +38,10 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/accounts/installments/installments.routes"),
             },
             {
+                path: "cortes",
+                loadChildren: () => import("@app/features/accounts/cutoffs/cutoffs.routes"),
+            },
+            {
                 path: "**",
                 title: "No encontrada · Zephyrus",
                 loadComponent: () =>

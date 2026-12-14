@@ -1,0 +1,222 @@
+import { account, creditAccount } from "../account-fixtures";
+import {
+    buildCutoffRows,
+    buildPaymentBody,
+    canPayRow,
+    cutOffBadge,
+    cycleNav,
+    cycleStatusMeta,
+    deadlineView,
+    isUnknownResult,
+    maxPayable,
+    movementNames,
+    paymentPreview,
+    postingBadges,
+    projectedMeta,
+} from "./cutoff-model";
+import {
+    cardPaymentMovement,
+    cutoff,
+    cycleView,
+    installmentItem,
+    movement,
+    NOMINA_ID,
+    PURCHASE_ID,
+    recurringItem,
+    VISA_ID,
+} from "./cutoff-fixtures";
+import { ApiError } from "@app/core/api";
+
+const CTX = { now: new Date("2026-12-14T18:00:00Z"), timeZone: "America/Mexico_City" };
+
+describe("buildCutoffRows", () => {
+    it("con el sondeo arma la fila de la Visa con deuda, mensualidades, uso y fecha límite", () => {
+        const { timeline, noCut } = buildCutoffRows([cutoff()], [creditAccount({ id: VISA_ID })]);
+        expect(noCut).toEqual([]);
+        expect(timeline).toHaveLength(1);
+        expect(timeline[0]).toMatchObject({
+            id: VISA_ID,
+            name: "Visa",
+            chargedInCents: 88_000,
+            favorInCents: 0,
+            installmentsDueInCents: 50_000,
+            usage: 22,
+            deadline: { date: "2027-01-04", days: null },
+        });
+    });
+
+    it("descarta las filas de débito con corte que devuelve la API", () => {
+        const debit = cutoff({ accountId: NOMINA_ID, name: "Nomina", type: "DEBIT" });
+        expect(buildCutoffRows([debit, cutoff()], []).timeline.map((row) => row.name)).toEqual(["Visa"]);
+    });
+
+    it("manda la tarjeta sin corte a noCut con su deuda cargada y conserva el orden de la API", () => {
+        const a = cutoff({ accountId: "a", name: "Zeta" });
+        const b = cutoff({ accountId: "b", name: "Alfa" });
+        const sinCorte = creditAccount({ id: "c", name: "Oro", cutOffDay: null, balanceInCents: 31_000 });
+        const { timeline, noCut } = buildCutoffRows([a, b], [sinCorte, account({ id: "d" })]);
+        expect(timeline.map((row) => row.name)).toEqual(["Zeta", "Alfa"]);
+        expect(noCut).toEqual([{ id: "c", name: "Oro", chargedInCents: 31_000 }]);
+    });
+
+    it("sin lista de cuentas no hay sección sin corte", () => {
+        expect(buildCutoffRows([cutoff()], null).noCut).toEqual([]);
+    });
+
+    it("el saldo a favor se separa de la deuda", () => {
+        const [row] = buildCutoffRows([cutoff({ balanceInCents: -12_000 })], []).timeline;
+        expect(row).toMatchObject({ chargedInCents: 0, favorInCents: 12_000 });
+        expect(canPayRow(row)).toBe(false);
+    });
+
+    it("la fecha límite sale de currentPaymentDueDate y, si es nula, de nextPaymentDueDate", () => {
+        const current = cutoff({
+            currentPaymentDueDate: "2026-12-30",
+            daysUntilPaymentDue: 16,
+            nextPaymentDueDate: "2027-01-04",
+        });
+        expect(buildCutoffRows([current], []).timeline[0]?.deadline).toEqual({ date: "2026-12-30", days: 16 });
+        const onlyNext = cutoff({ currentPaymentDueDate: null, nextPaymentDueDate: "2027-01-04" });
+        expect(buildCutoffRows([onlyNext], []).timeline[0]?.deadline).toEqual({ date: "2027-01-04", days: null });
+    });
+
+    it("sin paymentDueDays no hay fecha límite", () => {
+        const row = buildCutoffRows(
+            [cutoff({ paymentDueDays: null, nextPaymentDueDate: null, currentPaymentDueDate: null })],
+            [],
+        ).timeline[0];
+        expect(row.deadline).toBeNull();
+        expect(row.paymentDueDays).toBeNull();
+    });
+});
+
+describe("cutOffBadge y deadlineView", () => {
+    it.each([
+        [0, "Hoy", "warning", "notifications_active"],
+        [1, "Mañana", "warning", "notifications_active"],
+        [3, "Faltan 3 días", "warning", "notifications_active"],
+        [4, "Faltan 4 días", "neutral", "event"],
+    ])("a %i días: %s con tono %s", (days, text, tone, icon) => {
+        expect(cutOffBadge(days)).toEqual({ text, tone, icon });
+    });
+
+    it("deadlineView reutiliza describeDue y sin días solo trae la fecha", () => {
+        expect(deadlineView(null)).toBeNull();
+        expect(deadlineView({ date: "2027-01-04", days: null })).toEqual({ date: "2027-01-04", due: null });
+        expect(deadlineView({ date: "2027-01-04", days: 2 })?.due).toMatchObject({ tone: "warning" });
+    });
+});
+
+describe("ciclo", () => {
+    it("cycleStatusMeta mapea cada estado a texto, tono e icono", () => {
+        expect(cycleStatusMeta("CLOSED")).toEqual({ label: "Cerrado", tone: "neutral", icon: "lock" });
+        expect(cycleStatusMeta("CURRENT")).toEqual({ label: "En curso", tone: "info", icon: "schedule" });
+        expect(cycleStatusMeta("FUTURE")).toEqual({ label: "Proyectado", tone: "warning", icon: "upcoming" });
+    });
+
+    it("cycleNav copia previous y next y deja null en los extremos", () => {
+        expect(cycleNav(cycleView())).toEqual({ previous: "2026-11-15", next: "2027-01-15" });
+        expect(cycleNav(cycleView({ previous: null, next: null }))).toEqual({ previous: null, next: null });
+    });
+
+    it("movementNames junta origen y destino de cada movimiento", () => {
+        const names = movementNames([movement(), cardPaymentMovement()]);
+        expect(names.get(VISA_ID)).toBe("Visa");
+        expect(names.get(NOMINA_ID)).toBe("Nomina");
+        expect(names.size).toBe(2);
+    });
+
+    it("postingBadges cubre las cuatro combinaciones", () => {
+        const base = movement().posting;
+        expect(postingBadges(base, CTX)).toEqual([]);
+        expect(postingBadges({ ...base, status: "IN_PROCESS", postedDate: "2026-12-16" }, CTX)).toEqual([
+            { text: "En proceso", tone: "warning", icon: "schedule" },
+        ]);
+        expect(postingBadges({ ...base, postedDate: "2026-12-12" }, CTX)).toEqual([
+            { text: "Asentado el 12 dic", tone: "info" },
+        ]);
+        const shifted = {
+            ...base,
+            postedDate: "2026-12-16",
+            statement: {
+                paymentDueDate: null,
+                paidDateCutOffDate: "2026-12-15",
+                cutOffDate: "2027-01-15",
+                shiftedToNextCycle: true,
+            },
+        };
+        expect(postingBadges(shifted, CTX).map((badge) => badge.text)).toEqual([
+            "Asentado el 16 dic",
+            "Cuenta al ciclo del 15 ene 2027",
+        ]);
+    });
+
+    it("projectedMeta: mensualidad con enlace, recurrente sin enlace y su estado", () => {
+        expect(projectedMeta(installmentItem())).toEqual({
+            icon: "event_repeat",
+            label: "Mensualidad 1 de 6",
+            badge: null,
+            link: ["/tarjetas", PURCHASE_ID],
+        });
+        expect(projectedMeta(recurringItem())).toMatchObject({
+            icon: "autorenew",
+            label: "Pago recurrente",
+            link: null,
+            badge: { text: "Por confirmar", tone: "neutral" },
+        });
+        expect(projectedMeta(recurringItem({ occurrenceStatus: "OVERDUE" })).badge).toEqual({
+            text: "Vencido",
+            tone: "error",
+        });
+    });
+});
+
+describe("pago", () => {
+    it("maxPayable es la deuda cargada y nunca negativa", () => {
+        expect(maxPayable({ balanceInCents: 88_000 })).toBe(88_000);
+        expect(maxPayable({ balanceInCents: -500 })).toBe(0);
+    });
+
+    it("paymentPreview calcula deuda y saldo del origen, y es null con montos no válidos", () => {
+        expect(paymentPreview(88_000, 450_000, 50_000)).toEqual({ debtAfter: 38_000, originAfter: 400_000 });
+        expect(paymentPreview(88_000, 450_000, 88_000)).toEqual({ debtAfter: 0, originAfter: 362_000 });
+        expect(paymentPreview(88_000, 450_000, 0)).toBeNull();
+        expect(paymentPreview(88_000, 450_000, 88_001)).toBeNull();
+        expect(paymentPreview(88_000, 450_000, null)).toBeNull();
+        expect(paymentPreview(88_000, 450_000, 1.5)).toBeNull();
+    });
+
+    it("buildPaymentBody convierte a centavos y omite descripción y fecha por defecto", () => {
+        const now = new Date("2026-12-14T18:00:00Z");
+        const zone = "America/Mexico_City";
+        const value = { originId: NOMINA_ID, amount: "1,250.50", date: "2026-12-14", description: "  " };
+        expect(buildPaymentBody(value, now, zone)).toEqual({ sourceAccountId: NOMINA_ID, amountInCents: 125_050 });
+    });
+
+    it("buildPaymentBody lleva la descripción recortada y la fecha con mediodía civil si no es hoy", () => {
+        const now = new Date("2026-12-14T18:00:00Z");
+        const body = buildPaymentBody(
+            { originId: NOMINA_ID, amount: "10", date: "2026-12-20", description: " Parcial " },
+            now,
+            "America/Mexico_City",
+        );
+        expect(body).toMatchObject({ sourceAccountId: NOMINA_ID, amountInCents: 1000, description: "Parcial" });
+        expect(body.date).toBe("2026-12-20T12:00:00-06:00");
+    });
+
+    it("buildPaymentBody rechaza un monto no válido", () => {
+        expect(() =>
+            buildPaymentBody({ originId: "x", amount: "abc", date: "2026-12-14", description: "" }, new Date(), "UTC"),
+        ).toThrow(RangeError);
+    });
+
+    it("isUnknownResult es verdadero con red, error inesperado y 5xx, y falso con 429 y 4xx", () => {
+        const make = (status: number, code: ConstructorParameters<typeof ApiError>[1]) =>
+            new ApiError(status, code, "x");
+        expect(isUnknownResult(make(0, "network_error"))).toBe(true);
+        expect(isUnknownResult(make(0, "unexpected_error"))).toBe(true);
+        expect(isUnknownResult(make(500, "internal_server_error"))).toBe(true);
+        expect(isUnknownResult(make(429, "too_many_requests"))).toBe(false);
+        expect(isUnknownResult(make(409, "conflict"))).toBe(false);
+    });
+});

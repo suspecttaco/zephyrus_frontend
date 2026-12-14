@@ -113,7 +113,12 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
                     [attr.aria-label]="texts.boardRegion"
                 >
                     @if (hasAlerts()) {
-                        <zx-dashboard-alerts class="zx-item-in lg:col-span-12" style="--zx-index: 0" [summary]="data" />
+                        <zx-dashboard-alerts
+                            class="zx-item-in lg:col-span-12"
+                            style="--zx-index: 0"
+                            [summary]="data"
+                            [canWrite]="canWrite()"
+                        />
                     }
                     <zx-dashboard-accounts
                         class="zx-item-in lg:col-span-12"
@@ -126,6 +131,7 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
                         class="zx-item-in lg:col-span-7"
                         style="--zx-index: 3"
                         [cards]="data.owes.cards"
+                        [canWrite]="canWrite()"
                     />
                     <zx-dashboard-people
                         class="zx-item-in lg:col-span-6"
@@ -192,7 +198,7 @@ export class DashboardPageComponent {
     });
     protected readonly hasAlerts = computed(() => {
         const summary = this.store.summary();
-        return summary !== null && buildAlerts(summary).shown.length > 0;
+        return summary !== null && buildAlerts(summary, this.canWrite()).shown.length > 0;
     });
 
     constructor() {

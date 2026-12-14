@@ -20,6 +20,9 @@ export const DASHBOARD_TEXTS = {
     alertDue: (description: string, when: string) => `${description} vence ${when}`,
     alertCutOff: (name: string, when: string) => `Corte de ${name} ${when}`,
     alertStale: "Algunos saldos de hogares podrían no estar al día; actualiza.",
+    alertViewCycle: "Ver ciclo",
+    alertPay: "Pagar",
+    alertViewCutoffs: "Ver cortes",
     alertsMore: (count: number) => `y ${String(count)} más`,
 
     totalAvailable: "Saldo total disponible",
@@ -56,6 +59,8 @@ export const DASHBOARD_TEXTS = {
     cardInstallments: "A plazos",
     cardTotalDebt: "Deuda total",
     cardAvailable: "Disponible",
+    cardCutoffsLink: "Cortes y pagos",
+    cardPayLink: "Pagar",
     cardUsage: (percent: number) => `Uso del límite (${String(percent)} %)`,
 
     owesTitle: "Lo que debes",

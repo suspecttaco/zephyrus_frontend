@@ -11,6 +11,8 @@ import { writeAccessGuard } from "@app/features/accounts/accounts.guards";
 import { AllMovementsPageComponent } from "@app/features/accounts/movements/all-movements-page.component";
 import { InstallmentFormPageComponent } from "@app/features/accounts/installments/installment-form-page.component";
 import { unsavedInstallmentChangesGuard } from "@app/features/accounts/installments/installments.guards";
+import { unsavedPaymentChangesGuard } from "@app/features/accounts/cutoffs/cutoffs.guards";
+import { PaymentFormPageComponent } from "@app/features/accounts/cutoffs/payment-form-page.component";
 import { MovementFormPageComponent } from "@app/features/accounts/movements/movement-form-page.component";
 import { unsavedMovementChangesGuard } from "@app/features/accounts/movements/movements.guards";
 import { NAV_ITEMS } from "@app/features/shell/nav-items";
@@ -51,12 +53,20 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zephyrus");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
         const children = shell?.children ?? [];
-        expect(children.map((child) => child.path)).toEqual(["", "perfil", "cuentas", "movimientos", "tarjetas", "**"]);
+        expect(children.map((child) => child.path)).toEqual([
+            "",
+            "perfil",
+            "cuentas",
+            "movimientos",
+            "tarjetas",
+            "cortes",
+            "**",
+        ]);
         expect(children[0]?.title).toBe("Inicio · Zephyrus");
         expect(children[0]?.pathMatch).toBe("full");
         expect(children[1]?.title).toBe("Perfil · Zephyrus");
@@ -308,6 +318,72 @@ describe("app.routes", () => {
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/tarjetas?estado=todas");
             expect(router.url).toBe("/acceso?retorno=%2Ftarjetas%3Festado%3Dtodas");
+        });
+    });
+
+    describe("cortes", () => {
+        it("cortes existe antes de ** con carga diferida y trae las tres rutas en orden, con títulos y guardas", async () => {
+            const children = routes.find((route) => route.path === "")?.children ?? [];
+            const index = children.findIndex((route) => route.path === "cortes");
+            expect(index).toBeGreaterThan(-1);
+            expect(index).toBeLessThan(children.findIndex((route) => route.path === "**"));
+            expect(children[index]?.loadChildren).toBeTypeOf("function");
+            const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            expect(module.map((route) => route.path)).toEqual(["", ":id", ":id/pagar"]);
+            expect(module.map((route) => route.title)).toEqual([
+                "Cortes y pagos de tarjeta · Zephyrus",
+                "Ciclo de la tarjeta · Zephyrus",
+                "Pagar tarjeta · Zephyrus",
+            ]);
+            expect(module[2]?.component).toBe(PaymentFormPageComponent);
+            expect(module[2]?.canActivate).toEqual([writeAccessGuard]);
+            expect(module[2]?.canDeactivate).toEqual([unsavedPaymentChangesGuard]);
+            expect(module[0]?.canActivate).toBeUndefined();
+            expect(module[1]?.canActivate).toBeUndefined();
+        });
+
+        it("el catálogo sigue en 17 y «Cortes y pagos» aparece con la ruta y activo en /cortes/abc/pagar", async () => {
+            expect(NAV_ITEMS.filter((item) => item.path === "cortes")).toHaveLength(1);
+            expect(NAV_ITEMS).toHaveLength(17);
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/perfil", ShellComponent);
+            expect(dom(harness).querySelector("zx-sidebar a[href='/cortes']")?.textContent).toContain("Cortes y pagos");
+            await harness.navigateByUrl("/cortes/abc/pagar", ShellComponent);
+            expect(dom(harness).querySelector("zx-shell main#contenido zx-payment-form-page")).not.toBeNull();
+            expect(document.title).toBe("Pagar tarjeta · Zephyrus");
+            expect(dom(harness).querySelector("zx-sidebar a[href='/cortes']")?.getAttribute("aria-current")).toBe(
+                "page",
+            );
+        });
+
+        it.each([
+            ["/cortes", "zx-cutoffs-page", "Cortes y pagos de tarjeta · Zephyrus"],
+            ["/cortes/abc", "zx-cycle-page", "Ciclo de la tarjeta · Zephyrus"],
+        ])("con sesión %s carga su pantalla dentro del shell con su título", async (url, selector, title) => {
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl(url, ShellComponent);
+            expect(dom(harness).querySelector(`zx-shell main#contenido ${selector}`)).not.toBeNull();
+            expect(document.title).toBe(title);
+            expect(dom(harness).querySelector("zx-sidebar a[href='/cortes']")?.getAttribute("aria-current")).toBe(
+                "page",
+            );
+        });
+
+        it("un lector que abre /cortes/abc/pagar vuelve a /cuentas", async () => {
+            const router = setup("authenticated", "READER");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/cortes/abc/pagar", ShellComponent);
+            expect(router.url).toBe("/cuentas");
+            expect(dom(harness).querySelector("zx-payment-form-page")).toBeNull();
+        });
+
+        it("sin sesión, /cortes lleva a /acceso conservando el retorno", async () => {
+            const router = setup("anonymous");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/cortes/abc?vista=pagos");
+            expect(router.url).toBe("/acceso?retorno=%2Fcortes%2Fabc%3Fvista%3Dpagos");
         });
     });
 });

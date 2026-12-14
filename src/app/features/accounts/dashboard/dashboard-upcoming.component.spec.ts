@@ -1,5 +1,6 @@
 import { Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { emptySummary, upcoming } from "./dashboard-fixtures";
@@ -19,6 +20,7 @@ class HostComponent {
 function setup(items: DashboardUpcomingItem[], patch: { truncated?: boolean; days?: WindowDays } = {}) {
     TestBed.configureTestingModule({
         providers: [
+            provideRouter([]),
             { provide: NOW, useValue: () => new Date("2026-12-12T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
@@ -176,11 +178,14 @@ describe("DashboardUpcomingComponent", () => {
         expect(query(v.el, ".zx-content-in")).not.toBe(before);
     });
 
-    it("las filas entran escalonadas y no enlazan a otras pantallas", () => {
-        const v = setup([upcoming(), upcoming({ kind: "INSTALLMENT" })]);
+    it("las filas entran escalonadas y solo los pagos de tarjeta enlazan a su corte", () => {
+        const v = setup([upcoming({ sourceId: "c1", description: "Visa" }), upcoming({ kind: "INSTALLMENT" })]);
         expect(v.rows().map((row) => row.style.getPropertyValue("--zx-index"))).toEqual(["0", "1"]);
         expect(v.rows().every((row) => row.classList.contains("zx-item-in"))).toBe(true);
-        expect(v.el.querySelector("ul a")).toBeNull();
+        const link = v.rows()[0].querySelector("a");
+        expect(link?.getAttribute("href")).toBe("/cortes/c1");
+        expect(link?.textContent.trim()).toBe("Visa");
+        expect(v.rows()[1].querySelector("a")).toBeNull();
     });
 
     it("el título de la clase queda como texto accesible", () => {

@@ -1,12 +1,15 @@
 import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
 import { query, spacedText } from "@app/testing/dom";
 import { DashboardAlertsComponent } from "./dashboard-alerts.component";
 import { card, emptySummary, upcoming } from "./dashboard-fixtures";
 import type { DashboardSummary } from "./dashboard-model";
 
-function setup(summary: DashboardSummary) {
+function setup(summary: DashboardSummary, canWrite = false) {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(DashboardAlertsComponent);
     fixture.componentRef.setInput("summary", summary);
+    fixture.componentRef.setInput("canWrite", canWrite);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     return {
@@ -47,8 +50,8 @@ describe("DashboardAlertsComponent", () => {
         const alerts = v.alerts();
         expect(alerts.map((alert) => spacedText(alert))).toEqual([
             "Tienes 1 pago vencido",
-            "Luz vence mañana",
-            "Corte de Visa en 2 días",
+            "Luz vence mañana Ver cortes Visa Clásica",
+            "Corte de Visa en 2 días Ver ciclo Visa",
             "Algunos saldos de hogares podrían no estar al día; actualiza.",
         ]);
         expect(alerts.map((alert) => alert.querySelector(".material-symbols-outlined")?.textContent)).toEqual([
@@ -85,5 +88,76 @@ describe("DashboardAlertsComponent", () => {
         expect(v.alerts()).toHaveLength(1);
         v.update(board({ reconciled: true }));
         expect(v.alerts().every((alert) => (alert as HTMLElement).inert || !alert.isConnected)).toBe(true);
+    });
+
+    describe("enlaces a cortes y pagos", () => {
+        const links = (el: HTMLElement) => [...el.querySelectorAll<HTMLAnchorElement>("zx-alert a")];
+
+        it("la alerta de corte enlaza «Ver ciclo» a /cortes/{tarjeta} con nombre accesible de la tarjeta", () => {
+            const v = setup(
+                board({
+                    owes: {
+                        ...emptySummary().owes,
+                        cards: [card({ accountId: "c1", name: "Visa", daysUntilCutOff: 2 })],
+                    },
+                }),
+            );
+            const [link] = links(v.el);
+            expect(link.getAttribute("href")).toBe("/cortes/c1");
+            expect(link.textContent.replace(/\s+/g, " ").trim()).toBe("Ver ciclo Visa");
+        });
+
+        it("la alerta de un pago CARD_PAYMENT enlaza «Pagar» con origen=inicio si puede escribir", () => {
+            const v = setup(
+                board({
+                    upcoming: {
+                        windowDays: 30,
+                        truncated: false,
+                        items: [upcoming({ sourceId: "c1", description: "Visa", daysUntilDue: 1 })],
+                    },
+                }),
+                true,
+            );
+            const [link] = links(v.el);
+            expect(link.getAttribute("href")).toBe("/cortes/c1/pagar?origen=inicio");
+            expect(link.textContent).toContain("Pagar");
+            expect(link.getAttribute("class")).toContain("min-h-11");
+        });
+
+        it("para un lector la alerta de pago ofrece «Ver cortes» sin pagar", () => {
+            const v = setup(
+                board({
+                    upcoming: {
+                        windowDays: 30,
+                        truncated: false,
+                        items: [upcoming({ sourceId: "c1", description: "Visa", daysUntilDue: 1 })],
+                    },
+                }),
+                false,
+            );
+            const [link] = links(v.el);
+            expect(link.getAttribute("href")).toBe("/cortes/c1");
+            expect(link.textContent).toContain("Ver cortes");
+            expect(links(v.el)).toHaveLength(1);
+        });
+
+        it("las alertas de mensualidad, recurrente, vencidos y conciliación no llevan enlace", () => {
+            const v = setup(
+                board({
+                    reconciled: false,
+                    upcoming: {
+                        windowDays: 30,
+                        truncated: false,
+                        items: [
+                            upcoming({ kind: "INSTALLMENT", description: "TV", daysUntilDue: 1 }),
+                            upcoming({ kind: "RECURRING_PAYMENT", description: "Netflix", daysUntilDue: 2 }),
+                            upcoming({ overdue: true, daysUntilDue: -1 }),
+                        ],
+                    },
+                }),
+                true,
+            );
+            expect(links(v.el)).toHaveLength(0);
+        });
     });
 });

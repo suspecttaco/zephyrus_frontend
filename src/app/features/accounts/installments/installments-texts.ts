@@ -41,6 +41,7 @@ export const INSTALLMENT_TEXTS = {
     availableTitle: "Crédito disponible",
     limitNote: (limit: string) => `Límite de ${limit}`,
     cutOffTitle: "Próximo corte",
+    cutoffsLink: "Cortes y pagos",
     noCutOff: "Sin día de corte",
     cutOffToday: "Hoy",
     cutOffInDays: (days: number) => (days === 1 ? "Falta 1 día" : `Faltan ${String(days)} días`),

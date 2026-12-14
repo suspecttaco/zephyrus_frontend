@@ -7,7 +7,7 @@ import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole } from "@app/core/auth";
 import { ConfirmDialogService, NOW, SeenValues, TIME_ZONE, ToastService } from "@app/shared";
 import { of } from "rxjs";
-import { query } from "@app/testing/dom";
+import { query, spacedText } from "@app/testing/dom";
 import { creditSummary, ID, summary } from "./account-fixtures";
 import type { AccountSummary } from "./account-model";
 import { AccountDetailPageComponent } from "./account-detail-page.component";
@@ -436,5 +436,45 @@ describe("AccountDetailPageComponent: resalte de cifras", () => {
             a.textContent.includes("Crédito disponible"),
         );
         expect(available?.querySelector("p")?.classList.contains("zx-value-flash")).toBe(true);
+    });
+});
+
+describe("AccountDetailPageComponent: enlaces a cortes y pagos", () => {
+    const CARD = creditSummary({
+        accountId: ID,
+        balanceInCents: 88_000,
+        nextCutOffDate: "2026-12-15",
+        daysUntilCutOff: 9,
+    });
+
+    it("una tarjeta con corte ofrece «Ver ciclo» y «Pagar tarjeta» con origen=cuenta", async () => {
+        const { el } = await open(CARD);
+        expect(query(el, "[data-testid='view-cycle']").getAttribute("href")).toBe(`/cortes/${ID}`);
+        const pay = query(el, "[data-testid='pay-card']");
+        expect(pay.getAttribute("href")).toBe(`/cortes/${ID}/pagar?origen=cuenta`);
+        expect(spacedText(pay)).toBe("Pagar tarjeta");
+    });
+
+    it("sin deuda cargada no ofrece «Pagar tarjeta» pero sí «Ver ciclo»", async () => {
+        const { el } = await open({ ...CARD, balanceInCents: 0 });
+        expect(el.querySelector("[data-testid='pay-card']")).toBeNull();
+        expect(el.querySelector("[data-testid='view-cycle']")).not.toBeNull();
+    });
+
+    it("sin día de corte no hay «Ver ciclo»", async () => {
+        const { el } = await open({ ...CARD, cutOffDay: null, nextCutOffDate: null, daysUntilCutOff: null });
+        expect(el.querySelector("[data-testid='view-cycle']")).toBeNull();
+    });
+
+    it("un lector ve «Ver ciclo» pero no «Pagar tarjeta»", async () => {
+        const { el } = await open(CARD, "READER");
+        expect(el.querySelector("[data-testid='pay-card']")).toBeNull();
+        expect(el.querySelector("[data-testid='view-cycle']")).not.toBeNull();
+    });
+
+    it("una cuenta de débito no ofrece ninguno de los dos", async () => {
+        const { el } = await open(summary());
+        expect(el.querySelector("[data-testid='pay-card']")).toBeNull();
+        expect(el.querySelector("[data-testid='view-cycle']")).toBeNull();
     });
 });

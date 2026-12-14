@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import {
     BadgeComponent,
     ButtonComponent,
@@ -18,7 +19,7 @@ const WARNING_DAYS = 3;
 @Component({
     selector: "zx-card-summary",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [BadgeComponent, ButtonComponent, CardDirective, DatePipe, MoneyPipe, ValueFlashDirective],
+    imports: [BadgeComponent, ButtonComponent, CardDirective, DatePipe, MoneyPipe, RouterLink, ValueFlashDirective],
     host: { class: "block" },
     template: `
         @if (error()) {
@@ -68,6 +69,14 @@ const WARNING_DAYS = 3;
                         </p>
                         @if (cutOffBadge(); as badge) {
                             <zx-badge [tone]="badge.tone" [icon]="badge.icon">{{ badge.text }}</zx-badge>
+                        }
+                        @if (data.cutOffDay !== null) {
+                            <a
+                                class="inline-flex min-h-11 w-fit items-center rounded font-label text-label-md text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                [routerLink]="['/cortes', data.accountId]"
+                                data-testid="summary-cutoffs-link"
+                                >{{ texts.cutoffsLink }}<span class="sr-only"> de {{ data.name }}</span></a
+                            >
                         }
                     } @else {
                         <p class="font-headline text-headline-md text-on-surface-variant">{{ texts.noCutOff }}</p>

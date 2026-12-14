@@ -28,6 +28,9 @@ export const ACCOUNT_TEXTS = {
     cutOffAndAvailable: (cutOffDay: number | null, available: string) =>
         cutOffDay === null ? `Disponible ${available}` : `Corte día ${String(cutOffDay)} · Disponible ${available}`,
     viewDetail: "Ver detalle",
+    cutoffsLink: "Cortes y pagos",
+    viewCycle: "Ver ciclo",
+    payCard: "Pagar tarjeta",
     editAccount: (name: string) => `Editar ${name}`,
     deleteAccount: (name: string) => `Eliminar ${name}`,
     edit: "Editar",

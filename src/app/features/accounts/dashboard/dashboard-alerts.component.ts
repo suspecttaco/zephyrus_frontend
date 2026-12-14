@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, type AnimationCallbackEvent } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { AlertComponent, leaveItem } from "@app/shared";
 import { buildAlerts, type DashboardSummary } from "./dashboard-model";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
@@ -6,7 +7,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
 @Component({
     selector: "zx-dashboard-alerts",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AlertComponent],
+    imports: [AlertComponent, RouterLink],
     host: { class: "block" },
     template: `
         @if (list().shown.length > 0) {
@@ -22,6 +23,14 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                             (animate.leave)="leave($event)"
                         >
                             {{ alert.text }}
+                            @if (alert.link; as link) {
+                                <a
+                                    class="ml-gutter-sm inline-flex min-h-11 items-center rounded font-label text-label-md underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    [routerLink]="link.commands"
+                                    [queryParams]="link.queryParams"
+                                    >{{ link.label }}<span class="sr-only"> {{ link.context }}</span></a
+                                >
+                            }
                         </zx-alert>
                     }
                 </div>
@@ -36,9 +45,10 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
 })
 export class DashboardAlertsComponent {
     readonly summary = input.required<DashboardSummary>();
+    readonly canWrite = input(false);
 
     protected readonly texts = DASHBOARD_TEXTS;
-    protected readonly list = computed(() => buildAlerts(this.summary()));
+    protected readonly list = computed(() => buildAlerts(this.summary(), this.canWrite()));
 
     protected leave(event: AnimationCallbackEvent): void {
         leaveItem(event);

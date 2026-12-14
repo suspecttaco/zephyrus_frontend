@@ -56,6 +56,17 @@ describe("conceptsToShow", () => {
     });
 });
 
+describe("groupDebtItems: sourceId para enlazar", () => {
+    it("solo las filas CARD_PAYMENT exponen su sourceId", () => {
+        const rows = groupDebtItems([
+            upcoming({ sourceId: "c1" }),
+            upcoming({ kind: "INSTALLMENT", sourceId: "i1" }),
+            upcoming({ kind: "DEBT", sourceId: "d1", dueDate: null, daysUntilDue: null }),
+        ]);
+        expect(rows.map((row) => row.sourceId)).toEqual(["c1", null, null]);
+    });
+});
+
 describe("groupDebtItems", () => {
     const debt = (sourceId: string, name: string, amount: number) =>
         upcoming({
@@ -202,6 +213,52 @@ describe("buildAlerts", () => {
             "Luz vence en 3 días",
             "Algunos saldos de hogares podrían no estar al día; actualiza.",
         ]);
+    });
+
+    describe("enlaces", () => {
+        const cutoffSummary = emptySummary({
+            owes: { ...emptySummary().owes, cards: [card({ accountId: "c1", name: "Visa", daysUntilCutOff: 2 })] },
+        });
+
+        it("la alerta de corte lleva «Ver ciclo» a la tarjeta, con o sin permiso de escritura", () => {
+            for (const canWrite of [true, false]) {
+                expect(buildAlerts(cutoffSummary, canWrite).shown[0].link).toEqual({
+                    commands: ["/cortes", "c1"],
+                    label: "Ver ciclo",
+                    context: "Visa",
+                });
+            }
+        });
+
+        it("la alerta CARD_PAYMENT lleva «Pagar» con origen=inicio y, para un lector, «Ver cortes»", () => {
+            const summary = withUpcoming(upcoming({ sourceId: "c1", accountName: "Visa", daysUntilDue: 1 }));
+            expect(buildAlerts(summary, true).shown[0].link).toEqual({
+                commands: ["/cortes", "c1", "pagar"],
+                label: "Pagar",
+                context: "Visa",
+                queryParams: { origen: "inicio" },
+            });
+            expect(buildAlerts(summary, false).shown[0].link).toEqual({
+                commands: ["/cortes", "c1"],
+                label: "Ver cortes",
+                context: "Visa",
+            });
+        });
+
+        it("las demás alertas no llevan enlace y el orden y el tope de 5 se conservan", () => {
+            const items = [
+                upcoming({ kind: "INSTALLMENT", daysUntilDue: 1, sourceId: "i" }),
+                upcoming({ kind: "RECURRING_PAYMENT", daysUntilDue: 1, sourceId: "r" }),
+                ...Array.from({ length: 6 }, (_, index) =>
+                    upcoming({ sourceId: `p${String(index)}`, daysUntilDue: 2 }),
+                ),
+            ];
+            const { shown, hidden } = buildAlerts(withUpcoming(...items), true);
+            expect(shown).toHaveLength(5);
+            expect(hidden).toBe(3);
+            expect(shown.slice(0, 2).map((alert) => alert.link)).toEqual([undefined, undefined]);
+            expect(shown.slice(2).every((alert) => alert.link?.label === "Pagar")).toBe(true);
+        });
     });
 
     it("con más de 5 alertas muestra 5 y cuenta las demás", () => {

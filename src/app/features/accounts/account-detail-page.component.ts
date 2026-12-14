@@ -66,6 +66,19 @@ const ICON_LINK =
                 <zx-page-header [title]="data.name">
                     @if (canWrite()) {
                         <ng-container ngProjectAs="[zxPageActions]">
+                            @if (credit() && charged() > 0) {
+                                <a
+                                    [class]="primaryClasses"
+                                    [routerLink]="['/cortes', data.accountId, 'pagar']"
+                                    [queryParams]="{ origen: 'cuenta' }"
+                                    data-testid="pay-card"
+                                >
+                                    <span class="material-symbols-outlined text-title-md" aria-hidden="true"
+                                        >payments</span
+                                    >
+                                    {{ texts.payCard }}
+                                </a>
+                            }
                             <a
                                 [class]="secondaryClasses"
                                 [routerLink]="['/cuentas', data.accountId, 'editar']"
@@ -181,6 +194,12 @@ const ICON_LINK =
                             </p>
                         }
                     }
+                    <a
+                        class="inline-flex min-h-11 w-fit items-center rounded font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        [routerLink]="['/cortes', data.accountId]"
+                        data-testid="view-cycle"
+                        >{{ texts.viewCycle }}</a
+                    >
                 </section>
             }
 
@@ -225,6 +244,7 @@ export class AccountDetailPageComponent {
 
     protected readonly texts = ACCOUNT_TEXTS;
     protected readonly backClasses = ICON_LINK;
+    protected readonly primaryClasses = buttonClasses("primary");
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly summary = signal<AccountSummary | null>(null);
     protected readonly error = signal<unknown>(null);
