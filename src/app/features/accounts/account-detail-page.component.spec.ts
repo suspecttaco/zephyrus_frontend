@@ -230,6 +230,20 @@ describe("AccountDetailPageComponent: parcialidades", () => {
         const { text } = await open(creditSummary());
         expect(text()).toContain("No tienes compras a meses pendientes en esta tarjeta.");
     });
+
+    it("enlaza a las compras a plazos de la tarjeta y ofrece el alta solo a quien puede escribir", async () => {
+        const writer = await open(creditSummary({ accountId: ID }));
+        expect(query(writer.el, "[data-testid='view-installments']").getAttribute("href")).toBe(
+            `/tarjetas?cuenta=${ID}`,
+        );
+        expect(query(writer.el, "[data-testid='new-installment']").getAttribute("href")).toBe(
+            `/tarjetas/nueva?cuenta=${ID}`,
+        );
+        TestBed.resetTestingModule();
+        const reader = await open(creditSummary({ accountId: ID }), "READER");
+        expect(reader.el.querySelector("[data-testid='view-installments']")).not.toBeNull();
+        expect(reader.el.querySelector("[data-testid='new-installment']")).toBeNull();
+    });
 });
 
 describe("AccountDetailPageComponent: estados", () => {

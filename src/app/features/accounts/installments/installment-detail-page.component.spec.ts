@@ -1,0 +1,230 @@
+import { provideHttpClient, withInterceptors } from "@angular/common/http";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { signal } from "@angular/core";
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { provideRouter, Router } from "@angular/router";
+import { RouterTestingHarness } from "@angular/router/testing";
+import { errorInterceptor } from "@app/core/api";
+import { AuthService, type GlobalRole } from "@app/core/auth";
+import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { query, queryButton } from "@app/testing/dom";
+import { creditSummary } from "../account-fixtures";
+import { InstallmentDetailPageComponent } from "./installment-detail-page.component";
+import {
+    advancedPurchase,
+    cancelledPurchase,
+    CARD_ID,
+    paymentResult,
+    purchase,
+    PURCHASE_ID,
+    settledPurchase,
+} from "./installment-fixtures";
+import type { InstallmentPurchase } from "./installment-model";
+
+const API = "/api/v1";
+const SUMMARY = creditSummary({
+    accountId: CARD_ID,
+    name: "Oro",
+    cutOffDay: 15,
+    nextCutOffDate: "2026-12-15",
+    daysUntilCutOff: 9,
+});
+
+async function settle(fixture: ComponentFixture<unknown>) {
+    for (let i = 0; i < 12; i++) {
+        await Promise.resolve();
+        fixture.detectChanges();
+    }
+}
+
+async function open(role: GlobalRole = "MEMBER") {
+    const confirm = vi.fn().mockResolvedValue(true);
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([
+                { path: "tarjetas/:id", component: InstallmentDetailPageComponent },
+                { path: "tarjetas", children: [] },
+                { path: "cuentas/:id", children: [] },
+            ]),
+            provideHttpClient(withInterceptors([errorInterceptor])),
+            provideHttpClientTesting(),
+            { provide: AuthService, useValue: { status: signal("authenticated"), role: signal(role) } },
+            { provide: ConfirmDialogService, useValue: { confirm } },
+            { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
+            { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+        ],
+    });
+    const harness = await RouterTestingHarness.create();
+    const http = TestBed.inject(HttpTestingController);
+    document.body.append(harness.fixture.nativeElement as HTMLElement);
+    await harness.navigateByUrl(`/tarjetas/${PURCHASE_ID}`);
+    await settle(harness.fixture);
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const view = {
+        harness,
+        fixture: harness.fixture,
+        http,
+        el,
+        router: TestBed.inject(Router),
+        text: () => el.textContent.replace(/\s+/g, " "),
+        toasts: () =>
+            TestBed.inject(ToastService)
+                .toasts()
+                .map((toast) => toast.message),
+        async load(current: InstallmentPurchase, summary: object = SUMMARY) {
+            http.expectOne({ method: "GET", url: `${API}/compras-plazos/${PURCHASE_ID}` }).flush(current);
+            await settle(harness.fixture);
+            http.expectOne({ method: "GET", url: `${API}/cuentas/${current.accountId}/resumen` }).flush(summary);
+            await settle(harness.fixture);
+        },
+        rows: () => [...el.querySelectorAll("zx-installment-calendar ol > li")],
+    };
+    return view;
+}
+
+describe("InstallmentDetailPageComponent", () => {
+    it("carga en cascada la compra y el resumen de su tarjeta y muestra las métricas", async () => {
+        const view = await open();
+        expect(view.el.querySelector("zx-skeleton")).not.toBeNull();
+        await view.load(advancedPurchase());
+        expect(query(view.el, "h1").textContent.trim()).toBe("Refrigerador");
+        expect(view.text()).toContain("Activa");
+        expect(view.text()).toContain("Mensualidad $500.00");
+        expect(view.text()).toContain("Deuda restante $900.00");
+        expect(view.text()).toContain("Total de la compra $3,000.00");
+        expect(view.text()).toContain("Cubiertas 4 de 6");
+        expect(view.text()).toContain("Cargadas 1 · Adelantadas 3");
+        expect(view.text()).toContain("Abono de $100.00 en la última mensualidad");
+        expect(view.text()).toContain("Próximo cargo: 15 ene 2027 · $500.00");
+        expect(query(view.el, "[role='progressbar']").getAttribute("aria-valuenow")).toBe("70");
+    });
+
+    it("el enlace de regreso conserva la tarjeta y el nombre de la tarjeta enlaza a su cuenta", async () => {
+        const view = await open();
+        await view.load(purchase());
+        const back = query(view.el, "a[href^='/tarjetas']");
+        expect(back.textContent).toContain("Volver a tarjetas y plazos");
+        expect(back.getAttribute("href")).toBe(`/tarjetas?cuenta=${CARD_ID}`);
+        const links = [...view.el.querySelectorAll("a")].filter(
+            (a) => a.getAttribute("href") === `/cuentas/${CARD_ID}`,
+        );
+        expect(links.map((a) => a.textContent.replace(/\s+/g, " ").trim())).toEqual([
+            "credit_card Oro",
+            "receipt_long Ver movimientos de la tarjeta",
+        ]);
+    });
+
+    it("muestra el calendario con la próxima fecha y las acciones", async () => {
+        const view = await open();
+        await view.load(advancedPurchase());
+        expect(view.rows()).toHaveLength(6);
+        expect(view.rows()[1]?.textContent).toContain("15 ene 2027");
+        expect(view.el.querySelector("[data-testid='pay']")).not.toBeNull();
+        expect(query(view.el, "[data-testid='pay']").getAttribute("aria-disabled")).toBe("true");
+    });
+
+    it("una compra liquidada o cancelada muestra su leyenda y no tiene acciones", async () => {
+        const settled = await open();
+        await settled.load(settledPurchase());
+        expect(settled.text()).toContain("Liquidada: no quedan mensualidades por cargar");
+        expect(settled.el.querySelector("zx-installment-actions button")).toBeNull();
+        TestBed.resetTestingModule();
+        const cancelled = await open();
+        await cancelled.load(cancelledPurchase());
+        expect(cancelled.text()).toContain("Cancelada: se liberó el crédito reservado y se abonó lo ya cargado");
+        expect(cancelled.el.querySelector("zx-installment-actions button")).toBeNull();
+    });
+
+    it("un 404 muestra el aviso sin reintento y con enlace a /tarjetas", async () => {
+        const view = await open();
+        view.http
+            .expectOne(`${API}/compras-plazos/${PURCHASE_ID}`)
+            .flush({ error: { code: "not_found", message: "x" } }, { status: 404, statusText: "e" });
+        await settle(view.fixture);
+        const state = query(view.el, "zx-error-state");
+        expect(state.textContent).toContain("No encontramos lo que buscas.");
+        expect(state.querySelector("button")).toBeNull();
+        expect(state.querySelector("a")?.getAttribute("href")).toBe("/tarjetas");
+    });
+
+    it("otro error ofrece «Reintentar», que vuelve a pedir la compra", async () => {
+        const view = await open();
+        view.http
+            .expectOne(`${API}/compras-plazos/${PURCHASE_ID}`)
+            .flush({ error: { code: "internal_server_error", message: "x" } }, { status: 500, statusText: "e" });
+        await settle(view.fixture);
+        queryButton(view.el, "zx-error-state button").click();
+        await settle(view.fixture);
+        await view.load(purchase());
+        expect(query(view.el, "h1").textContent.trim()).toBe("Refrigerador");
+    });
+
+    it("si falla el resumen se muestra la compra, el calendario con la próxima fecha y un aviso", async () => {
+        const view = await open();
+        view.http.expectOne(`${API}/compras-plazos/${PURCHASE_ID}`).flush(purchase({ nextChargeDate: "2027-01-06" }));
+        await settle(view.fixture);
+        view.http
+            .expectOne(`${API}/cuentas/${CARD_ID}/resumen`)
+            .flush({ error: { code: "internal_server_error", message: "x" } }, { status: 500, statusText: "e" });
+        await settle(view.fixture);
+        expect(query(view.el, "h1").textContent.trim()).toBe("Refrigerador");
+        expect(view.rows()).toHaveLength(6);
+        expect(view.text()).toContain("No pudimos cargar el corte de la tarjeta");
+        expect(view.text()).toContain("Fechas previstas según el día de la compra");
+    });
+
+    it("tras pagar se actualizan la compra y el resumen y la cifra resalta", async () => {
+        const view = await open();
+        await view.load(purchase());
+        const remaining = () =>
+            view.el.querySelectorAll<HTMLElement>("section[aria-labelledby='purchase-metrics'] article p")[1];
+        expect(remaining().classList.contains("zx-value-flash")).toBe(false);
+        query(view.el, "[data-testid='pay']").click();
+        await settle(view.fixture);
+        const updated = purchase({
+            paidInstallments: 1,
+            remainingInstallments: 5,
+            remainingDebtInCents: 250_000,
+            nextChargeDate: "2027-01-15",
+        });
+        view.http.expectOne(`${API}/compras-plazos/${PURCHASE_ID}/pagar`).flush(paymentResult(updated));
+        await settle(view.fixture);
+        view.http.expectOne({ method: "GET", url: `${API}/cuentas/${CARD_ID}/resumen` }).flush(SUMMARY);
+        await settle(view.fixture);
+        expect(view.text()).toContain("Deuda restante $2,500.00");
+        expect(view.text()).toContain("Cubiertas 1 de 6");
+        expect(view.rows()[0]?.textContent).toContain("Cargada");
+        expect(view.toasts()).toContain("Mensualidad 1 de 6 pagada: $500.00.");
+        expect(remaining().classList.contains("zx-value-flash")).toBe(true);
+    });
+
+    it("al desaparecer la compra (404 al actuar) vuelve a /tarjetas", async () => {
+        const view = await open();
+        await view.load(purchase());
+        query(view.el, "[data-testid='cancel-plan']").click();
+        await settle(view.fixture);
+        view.http
+            .expectOne(`${API}/compras-plazos/${PURCHASE_ID}/cancelar`)
+            .flush({ error: { code: "not_found", message: "x" } }, { status: 404, statusText: "e" });
+        await settle(view.fixture);
+        await view.fixture.whenStable();
+        expect(view.router.url).toBe("/tarjetas");
+    });
+
+    it("un lector ve el detalle y el calendario sin acciones", async () => {
+        const view = await open("READER");
+        await view.load(purchase());
+        expect(view.rows()).toHaveLength(6);
+        expect(view.el.querySelectorAll("zx-installment-actions button")).toHaveLength(0);
+    });
+
+    it("las secciones entran escalonadas como el detalle de cuenta", async () => {
+        const view = await open();
+        await view.load(purchase());
+        const metrics = query(view.el, "section[aria-labelledby='purchase-metrics']");
+        expect(metrics.classList.contains("zx-item-in")).toBe(true);
+        expect(metrics.getAttribute("style")).toBe("--zx-index: 1;");
+        expect(query(view.el, "zx-installment-calendar").getAttribute("style")).toBe("--zx-index: 3;");
+        expect(query(view.el, "zx-installment-calendar").classList.contains("zx-item-in")).toBe(true);
+    });
+});

@@ -1,0 +1,168 @@
+import type { AnimationCallbackEvent } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from "@angular/core";
+import { ButtonComponent, DatePipe, leavePane, paneClass } from "@app/shared";
+import { AdvancePanelComponent } from "./advance-panel.component";
+import { InstallmentActions } from "./installment-actions.service";
+import type { InstallmentPurchase } from "./installment-model";
+import { INSTALLMENT_TEXTS } from "./installments-texts";
+
+type Pending = "pay" | "cancel";
+
+@Component({
+    selector: "zx-installment-actions",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [AdvancePanelComponent, ButtonComponent, DatePipe],
+    host: { class: "block" },
+    template: `
+        @if (visible()) {
+            <div class="flex flex-col gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-sm sm:flex-row sm:flex-wrap sm:justify-end">
+                    <button
+                        zxButton
+                        type="button"
+                        class="w-full sm:w-auto"
+                        data-testid="pay"
+                        [blocked]="cycleCharged() || busy()"
+                        [loading]="pending() === 'pay'"
+                        [loadingLabel]="texts.pay"
+                        [attr.aria-describedby]="cycleCharged() ? legendId() : null"
+                        (click)="pay()"
+                    >
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">payments</span>
+                        {{ texts.pay }}<span class="sr-only"> de {{ purchase().description }}</span>
+                    </button>
+                    <button
+                        zxButton
+                        type="button"
+                        variant="secondary"
+                        class="w-full sm:w-auto"
+                        data-testid="advance"
+                        [blocked]="busy()"
+                        [attr.aria-expanded]="panelOpen() ? 'true' : 'false'"
+                        [attr.aria-controls]="panelId()"
+                        (click)="togglePanel()"
+                    >
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">fast_forward</span>
+                        {{ texts.advance }}<span class="sr-only"> de {{ purchase().description }}</span>
+                    </button>
+                    <button
+                        zxButton
+                        type="button"
+                        variant="secondary"
+                        class="w-full sm:w-auto"
+                        data-testid="cancel-plan"
+                        [blocked]="busy()"
+                        [loading]="pending() === 'cancel'"
+                        [loadingLabel]="texts.cancelPlan"
+                        (click)="cancel()"
+                    >
+                        <span class="material-symbols-outlined text-title-md text-error" aria-hidden="true"
+                            >cancel</span
+                        >
+                        <span class="text-error">{{ texts.cancelPlan }}</span><span class="sr-only">
+                            de {{ purchase().description }}</span
+                        >
+                    </button>
+                </div>
+                @if (cycleCharged() && purchase().nextChargeDate; as date) {
+                    <p
+                        class="zx-content-in text-body-md text-on-surface-variant sm:text-right"
+                        [id]="legendId()"
+                        data-testid="cycle-legend"
+                    >
+                        {{ texts.cycleCharged(date | zxDate: "short") }}
+                    </p>
+                }
+                <div class="grid empty:hidden">
+                    @if (panelOpen()) {
+                        <div [class]="panelClass" [id]="panelId()" (animate.leave)="leaveBackward($event)">
+                            <div class="min-h-0">
+                                <zx-advance-panel
+                                    [purchase]="purchase()"
+                                    [cardName]="cardName()"
+                                    (done)="onDone($event)"
+                                    (refreshed)="onRefreshed($event)"
+                                    (gone)="gone.emit()"
+                                    (closed)="panelOpen.set(false)"
+                                />
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    `,
+})
+export class InstallmentActionsComponent {
+    private readonly actions = inject(InstallmentActions);
+
+    readonly purchase = input.required<InstallmentPurchase>();
+    readonly cardName = input.required<string>();
+    readonly cycleCharged = input(false);
+    readonly canWrite = input(false);
+    readonly changed = output<InstallmentPurchase>();
+    readonly gone = output();
+
+    protected readonly texts = INSTALLMENT_TEXTS;
+    protected readonly panelClass = paneClass("forward");
+    protected readonly panelOpen = signal(false);
+    protected readonly pending = signal<Pending | null>(null);
+    protected readonly visible = computed(() => this.canWrite() && this.purchase().active);
+    protected readonly busy = computed(() => this.actions.isBusy(this.purchase().id));
+    protected readonly legendId = computed(() => `cycle-${this.purchase().id}`);
+    protected readonly panelId = computed(() => `advance-${this.purchase().id}`);
+
+    protected leaveBackward(event: AnimationCallbackEvent): void {
+        leavePane(event, "backward");
+    }
+
+    protected togglePanel(): void {
+        if (!this.busy()) {
+            this.panelOpen.update((open) => !open);
+        }
+    }
+
+    protected async pay(): Promise<void> {
+        if (this.cycleCharged() || this.busy()) {
+            return;
+        }
+        this.pending.set("pay");
+        try {
+            this.apply(await this.actions.pay(this.purchase(), this.cardName()));
+        } finally {
+            this.pending.set(null);
+        }
+    }
+
+    protected async cancel(): Promise<void> {
+        if (this.busy()) {
+            return;
+        }
+        this.pending.set("cancel");
+        try {
+            this.apply(await this.actions.cancel(this.purchase(), this.cardName()));
+        } finally {
+            this.pending.set(null);
+        }
+    }
+
+    protected onDone(purchase: InstallmentPurchase): void {
+        this.panelOpen.set(false);
+        this.changed.emit(purchase);
+    }
+
+    protected onRefreshed(purchase: InstallmentPurchase): void {
+        if (!purchase.active) {
+            this.panelOpen.set(false);
+        }
+        this.changed.emit(purchase);
+    }
+
+    private apply(outcome: Awaited<ReturnType<InstallmentActions["pay"]>>): void {
+        if (outcome.kind === "updated" || outcome.kind === "refreshed") {
+            this.changed.emit(outcome.purchase);
+        } else if (outcome.kind === "gone") {
+            this.gone.emit();
+        }
+    }
+}

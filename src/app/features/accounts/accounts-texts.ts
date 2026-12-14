@@ -92,6 +92,8 @@ export const ACCOUNT_TEXTS = {
 
     installmentsTitle: "Próximas parcialidades",
     installmentsEmpty: "No tienes compras a meses pendientes en esta tarjeta.",
+    newInstallment: "Nueva compra a plazos",
+    viewInstallments: "Ver compras a plazos",
     installmentProgress: (paid: number, total: number) => `${String(paid)} de ${String(total)} mensualidades`,
     installmentRemaining: (remaining: string, monthly: string) => `Restan ${remaining} · ${monthly} por mes`,
     installmentNext: (date: string, amount: string) => `Próximo cargo ${date} · ${amount}`,

@@ -34,6 +34,10 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/accounts/movements/movements.routes"),
             },
             {
+                path: "tarjetas",
+                loadChildren: () => import("@app/features/accounts/installments/installments.routes"),
+            },
+            {
                 path: "**",
                 title: "No encontrada · Zephyrus",
                 loadComponent: () =>

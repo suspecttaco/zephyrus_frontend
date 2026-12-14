@@ -197,6 +197,8 @@ const ICON_LINK =
                     <zx-installments-list
                         [items]="data.pendingInstallments"
                         [total]="data.nextInstallmentsTotalInCents"
+                        [accountId]="data.accountId"
+                        [canWrite]="canWrite()"
                     />
                 </section>
             }

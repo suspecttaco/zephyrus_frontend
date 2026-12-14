@@ -9,6 +9,8 @@ import { routes } from "@app/app.routes";
 import { anonymousGuard, authGuard, AuthService, type AuthStatus, type GlobalRole } from "@app/core/auth";
 import { writeAccessGuard } from "@app/features/accounts/accounts.guards";
 import { AllMovementsPageComponent } from "@app/features/accounts/movements/all-movements-page.component";
+import { InstallmentFormPageComponent } from "@app/features/accounts/installments/installment-form-page.component";
+import { unsavedInstallmentChangesGuard } from "@app/features/accounts/installments/installments.guards";
 import { MovementFormPageComponent } from "@app/features/accounts/movements/movement-form-page.component";
 import { unsavedMovementChangesGuard } from "@app/features/accounts/movements/movements.guards";
 import { NAV_ITEMS } from "@app/features/shell/nav-items";
@@ -49,12 +51,12 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zephyrus");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
         const children = shell?.children ?? [];
-        expect(children.map((child) => child.path)).toEqual(["", "perfil", "cuentas", "movimientos", "**"]);
+        expect(children.map((child) => child.path)).toEqual(["", "perfil", "cuentas", "movimientos", "tarjetas", "**"]);
         expect(children[0]?.title).toBe("Inicio · Zephyrus");
         expect(children[0]?.pathMatch).toBe("full");
         expect(children[1]?.title).toBe("Perfil · Zephyrus");
@@ -241,6 +243,71 @@ describe("app.routes", () => {
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/movimientos/nuevo?cuenta=abc");
             expect(router.url).toBe("/acceso?retorno=%2Fmovimientos%2Fnuevo%3Fcuenta%3Dabc");
+        });
+    });
+
+    describe("tarjetas", () => {
+        it("tarjetas existe antes de ** con carga diferida", () => {
+            const children = routes.find((route) => route.path === "")?.children ?? [];
+            const index = children.findIndex((route) => route.path === "tarjetas");
+            expect(index).toBeGreaterThan(-1);
+            expect(index).toBeLessThan(children.findIndex((route) => route.path === "**"));
+            expect(children[index]?.loadChildren).toBeTypeOf("function");
+        });
+
+        it("el alta lleva writeAccessGuard y la guarda de salida", async () => {
+            const children = routes.find((route) => route.path === "")?.children ?? [];
+            const entry = children.find((route) => route.path === "tarjetas");
+            const module = (await (entry?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            const create = module.find((route) => route.path === "nueva");
+            expect(create?.canActivate).toEqual([writeAccessGuard]);
+            expect(create?.canDeactivate).toEqual([unsavedInstallmentChangesGuard]);
+            expect(create?.component).toBe(InstallmentFormPageComponent);
+        });
+
+        it("el catálogo no cambia y «Tarjetas y plazos» aparece con la ruta, activo también en /tarjetas/abc", async () => {
+            expect(NAV_ITEMS.filter((item) => item.path === "tarjetas")).toHaveLength(1);
+            expect(NAV_ITEMS).toHaveLength(17);
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/perfil", ShellComponent);
+            const link = dom(harness).querySelector("zx-sidebar a[href='/tarjetas']");
+            expect(link?.textContent).toContain("Tarjetas y plazos");
+            await harness.navigateByUrl("/tarjetas/abc", ShellComponent);
+            expect(dom(harness).querySelector("zx-shell main#contenido zx-installment-detail-page")).not.toBeNull();
+            expect(document.title).toBe("Compra a plazos · Zephyrus");
+            expect(dom(harness).querySelector("zx-sidebar a[href='/tarjetas']")?.getAttribute("aria-current")).toBe(
+                "page",
+            );
+        });
+
+        it.each([
+            ["/tarjetas", "zx-installments-page", "Tarjetas y compras a plazos · Zephyrus"],
+            ["/tarjetas/nueva", "zx-installment-form-page", "Nueva compra a plazos · Zephyrus"],
+        ])("con sesión %s carga su pantalla dentro del shell con su título", async (url, selector, title) => {
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl(url, ShellComponent);
+            expect(dom(harness).querySelector(`zx-shell main#contenido ${selector}`)).not.toBeNull();
+            expect(document.title).toBe(title);
+            expect(dom(harness).querySelector("zx-sidebar a[href='/tarjetas']")?.getAttribute("aria-current")).toBe(
+                "page",
+            );
+        });
+
+        it("un lector que abre /tarjetas/nueva vuelve a /cuentas", async () => {
+            const router = setup("authenticated", "READER");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/tarjetas/nueva", ShellComponent);
+            expect(router.url).toBe("/cuentas");
+            expect(dom(harness).querySelector("zx-installment-form-page")).toBeNull();
+        });
+
+        it("sin sesión, /tarjetas lleva a /acceso conservando el retorno", async () => {
+            const router = setup("anonymous");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/tarjetas?estado=todas");
+            expect(router.url).toBe("/acceso?retorno=%2Ftarjetas%3Festado%3Dtodas");
         });
     });
 });

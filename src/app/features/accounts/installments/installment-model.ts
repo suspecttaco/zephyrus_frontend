@@ -1,0 +1,124 @@
+import type { components } from "@app/core/api";
+import { parseMoney, type BadgeTone } from "@app/shared";
+
+export type InstallmentPurchase = components["schemas"]["InstallmentPurchase"];
+export type InstallmentPurchasePage = components["schemas"]["InstallmentPurchasePage"];
+export type InstallmentPaymentResult = components["schemas"]["InstallmentPaymentResult"];
+export type CreateInstallmentBody = components["schemas"]["CreateInstallmentPurchaseRequest"];
+export type AdvanceInstallmentsBody = components["schemas"]["AdvanceInstallmentsRequest"];
+export type PurchaseStatus = InstallmentPurchase["status"];
+
+export const MAX_INSTALLMENTS = 120;
+export const DEFAULT_INSTALLMENTS = 6;
+export const INSTALLMENT_SHORTCUTS = [3, 6, 12, 18, 24] as const;
+
+export type Progress = Pick<
+    InstallmentPurchase,
+    "monthlyPaymentInCents" | "totalInstallments" | "remainingDebtInCents"
+>;
+export type Counters = Pick<InstallmentPurchase, "paidInstallments" | "advancedInstallments">;
+export type Prepayable = Pick<
+    InstallmentPurchase,
+    "monthlyPaymentInCents" | "remainingInstallments" | "partialPaidInCents"
+> &
+    Partial<Pick<InstallmentPurchase, "active">>;
+
+export interface InstallmentFormValue {
+    accountId: string;
+    description: string;
+    total: string;
+    installments: number;
+}
+
+export function monthlyFor(totalInCents: number, installments: number): number | null {
+    if (
+        !Number.isInteger(totalInCents) ||
+        !Number.isInteger(installments) ||
+        totalInCents < 1 ||
+        installments < 1 ||
+        installments > MAX_INSTALLMENTS
+    ) {
+        return null;
+    }
+    const monthly = Math.floor(totalInCents / installments) + (totalInCents % installments === 0 ? 0 : 1);
+    return Number.isSafeInteger(monthly * installments) ? monthly : null;
+}
+
+export function reservedDebt(monthlyInCents: number, installments: number): number {
+    return monthlyInCents * installments;
+}
+
+export function coveredCount(purchase: Counters): number {
+    return purchase.paidInstallments + purchase.advancedInstallments;
+}
+
+export function coveredPercent(purchase: Progress & Partial<Pick<InstallmentPurchase, "status">>): number {
+    if (purchase.status === "SETTLED") {
+        return 100;
+    }
+    const planned = purchase.monthlyPaymentInCents * purchase.totalInstallments;
+    if (planned <= 0) {
+        return 0;
+    }
+    const percent = Math.round((100 * (planned - purchase.remainingDebtInCents)) / planned);
+    return Math.min(100, Math.max(0, percent));
+}
+
+export function maxPrepayable(purchase: Prepayable): number {
+    if (purchase.active === false) {
+        return 0;
+    }
+    return Math.max(
+        0,
+        purchase.monthlyPaymentInCents * (purchase.remainingInstallments - 1) - purchase.partialPaidInCents,
+    );
+}
+
+export function advanceCost(purchase: Pick<Prepayable, "monthlyPaymentInCents" | "partialPaidInCents">, count: number) {
+    return purchase.monthlyPaymentInCents * count - purchase.partialPaidInCents;
+}
+
+export function previewPrepay(
+    purchase: Pick<Prepayable, "monthlyPaymentInCents" | "partialPaidInCents">,
+    amountInCents: number,
+): { installments: number; partialInCents: number } {
+    const total = amountInCents + purchase.partialPaidInCents;
+    return {
+        installments: Math.floor(total / purchase.monthlyPaymentInCents),
+        partialInCents: total % purchase.monthlyPaymentInCents,
+    };
+}
+
+export function isCycleCharged(
+    purchase: Pick<InstallmentPurchase, "nextChargeDate">,
+    nextCutOffDate: string | null | undefined,
+): boolean {
+    return purchase.nextChargeDate !== null && !!nextCutOffDate && purchase.nextChargeDate > nextCutOffDate;
+}
+
+export interface StatusMeta {
+    label: string;
+    tone: BadgeTone;
+    icon: string;
+}
+
+const STATUS_META: Record<PurchaseStatus, StatusMeta> = {
+    ACTIVE: { label: "Activa", tone: "info", icon: "autorenew" },
+    SETTLED: { label: "Liquidada", tone: "success", icon: "check_circle" },
+    CANCELLED: { label: "Cancelada", tone: "neutral", icon: "cancel" },
+};
+
+export function statusMeta(status: PurchaseStatus): StatusMeta {
+    return STATUS_META[status];
+}
+
+export function buildCreateBody(value: InstallmentFormValue): CreateInstallmentBody {
+    const total = parseMoney(value.total) ?? 0;
+    return {
+        accountId: value.accountId,
+        description: value.description.trim(),
+        totalAmountInCents: total,
+        totalInstallments: value.installments,
+        monthlyPaymentInCents: monthlyFor(total, value.installments) ?? 0,
+    };
+}
