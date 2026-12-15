@@ -353,7 +353,7 @@ describe("AccountDetailPageComponent: acciones", () => {
         expect(env.toasts.toasts().map((t) => [t.variant, t.message])).toEqual([
             [
                 "error",
-                "No se puede eliminar «Nómina BBVA»: tiene movimientos, compras a meses o saldo distinto de cero.",
+                "No se puede eliminar «Nómina BBVA»: tiene movimientos, compras a meses, pagos recurrentes o saldo distinto de cero.",
             ],
         ]);
         expect(navigate).not.toHaveBeenCalled();

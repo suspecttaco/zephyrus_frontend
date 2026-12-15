@@ -18,6 +18,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     { id: "movements", path: "movimientos", label: "Movimientos", icon: "swap_vert", exact: true },
     { id: "cards", path: "tarjetas", label: "Tarjetas y plazos", icon: "credit_card" },
     { id: "cutoffs", path: "cortes", label: "Cortes y pagos", icon: "event_available" },
+    { id: "recurring", path: "pagos-recurrentes", label: "Pagos recurrentes", icon: "autorenew" },
     {
         id: "household",
         path: "grupo",

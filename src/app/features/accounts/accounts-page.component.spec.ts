@@ -163,7 +163,7 @@ describe("AccountsPageComponent", () => {
             expect(env.confirm).toHaveBeenCalledExactlyOnceWith({
                 title: '¿Eliminar "Nómina BBVA"?',
                 message:
-                    "Solo se pueden eliminar cuentas sin movimientos, sin compras a meses y con saldo en cero. Esta acción no se puede deshacer.",
+                    "Solo se pueden eliminar cuentas sin movimientos, sin compras a meses ni pagos recurrentes y con saldo en cero. Esta acción no se puede deshacer.",
                 confirmLabel: "Eliminar cuenta",
                 destructive: true,
                 icon: "delete",
@@ -208,7 +208,7 @@ describe("AccountsPageComponent", () => {
             expect(env.toasts.toasts().map((t) => [t.variant, t.message])).toEqual([
                 [
                     "error",
-                    "No se puede eliminar «Tarjeta Oro»: tiene movimientos, compras a meses o saldo distinto de cero.",
+                    "No se puede eliminar «Tarjeta Oro»: tiene movimientos, compras a meses, pagos recurrentes o saldo distinto de cero.",
                 ],
             ]);
             expect(env.names()).toHaveLength(2);

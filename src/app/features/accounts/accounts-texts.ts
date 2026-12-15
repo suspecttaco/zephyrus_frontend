@@ -70,11 +70,11 @@ export const ACCOUNT_TEXTS = {
 
     deleteTitle: (name: string) => `¿Eliminar "${name}"?`,
     deleteMessage:
-        "Solo se pueden eliminar cuentas sin movimientos, sin compras a meses y con saldo en cero. Esta acción no se puede deshacer.",
+        "Solo se pueden eliminar cuentas sin movimientos, sin compras a meses ni pagos recurrentes y con saldo en cero. Esta acción no se puede deshacer.",
     deleteConfirm: "Eliminar cuenta",
     deleted: "Cuenta eliminada.",
     deleteBlocked: (name: string) =>
-        `No se puede eliminar «${name}»: tiene movimientos, compras a meses o saldo distinto de cero.`,
+        `No se puede eliminar «${name}»: tiene movimientos, compras a meses, pagos recurrentes o saldo distinto de cero.`,
     deleteGone: "La cuenta ya no existe.",
 
     backToList: "Volver a cuentas",

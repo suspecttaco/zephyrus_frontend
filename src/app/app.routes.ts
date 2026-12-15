@@ -42,6 +42,10 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/accounts/cutoffs/cutoffs.routes"),
             },
             {
+                path: "pagos-recurrentes",
+                loadChildren: () => import("@app/features/accounts/recurring/recurring.routes"),
+            },
+            {
                 path: "**",
                 title: "No encontrada · Zephyrus",
                 loadComponent: () =>

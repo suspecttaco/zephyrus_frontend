@@ -43,12 +43,12 @@ describe("ACCOUNT_TEXTS", () => {
         );
         expect(ACCOUNT_TEXTS.deleteTitle("Oro")).toBe('¿Eliminar "Oro"?');
         expect(ACCOUNT_TEXTS.deleteMessage).toBe(
-            "Solo se pueden eliminar cuentas sin movimientos, sin compras a meses y con saldo en cero. Esta acción no se puede deshacer.",
+            "Solo se pueden eliminar cuentas sin movimientos, sin compras a meses ni pagos recurrentes y con saldo en cero. Esta acción no se puede deshacer.",
         );
         expect(ACCOUNT_TEXTS.deleteConfirm).toBe("Eliminar cuenta");
         expect(ACCOUNT_TEXTS.deleted).toBe("Cuenta eliminada.");
         expect(ACCOUNT_TEXTS.deleteBlocked("Oro")).toBe(
-            "No se puede eliminar «Oro»: tiene movimientos, compras a meses o saldo distinto de cero.",
+            "No se puede eliminar «Oro»: tiene movimientos, compras a meses, pagos recurrentes o saldo distinto de cero.",
         );
         expect(ACCOUNT_TEXTS.deleteGone).toBe("La cuenta ya no existe.");
     });

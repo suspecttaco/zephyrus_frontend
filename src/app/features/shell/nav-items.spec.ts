@@ -1,13 +1,14 @@
 import { availableNavItems, listItems, NAV_ITEMS } from "./nav-items";
 
 describe("catálogo de navegación", () => {
-    it("tiene 17 destinos con el orden y las etiquetas de la maqueta", () => {
+    it("tiene 18 destinos con el orden y las etiquetas de la maqueta", () => {
         expect(NAV_ITEMS.map((item) => item.label)).toEqual([
             "Inicio",
             "Cuentas",
             "Movimientos",
             "Tarjetas y plazos",
             "Cortes y pagos",
+            "Pagos recurrentes",
             "Grupo familiar",
             "Gastos del grupo",
             "Balances",
@@ -27,6 +28,7 @@ describe("catálogo de navegación", () => {
             "swap_vert",
             "credit_card",
             "event_available",
+            "autorenew",
             "family_restroom",
             "payments",
             "balance",
@@ -40,13 +42,23 @@ describe("catálogo de navegación", () => {
             "notifications",
             "person",
         ]);
-        expect(new Set(NAV_ITEMS.map((item) => item.path)).size).toBe(17);
+        expect(new Set(NAV_ITEMS.map((item) => item.path)).size).toBe(18);
+    });
+
+    it("«Pagos recurrentes» va justo después de «Cortes y pagos» con su ruta e icono", () => {
+        const index = NAV_ITEMS.findIndex((item) => item.id === "cutoffs");
+        expect(NAV_ITEMS[index + 1]).toEqual({
+            id: "recurring",
+            path: "pagos-recurrentes",
+            label: "Pagos recurrentes",
+            icon: "autorenew",
+        });
     });
 
     it("Perfil no va en la lista y sí es destino de la barra inferior", () => {
         const profile = NAV_ITEMS.find((item) => item.id === "profile");
         expect(profile?.list).toBe(false);
-        expect(listItems(NAV_ITEMS)).toHaveLength(16);
+        expect(listItems(NAV_ITEMS)).toHaveLength(17);
         expect(listItems(NAV_ITEMS).some((item) => item.label === "Perfil")).toBe(false);
     });
 
@@ -64,6 +76,11 @@ describe("catálogo de navegación", () => {
         const available = availableNavItems(NAV_ITEMS, ["", "cuentas", "movimientos", "perfil", "**"]);
         expect(listItems(available).map((item) => item.label)).toEqual(["Inicio", "Cuentas", "Movimientos"]);
         expect(NAV_ITEMS.find((item) => item.path === "movimientos")?.exact).toBe(true);
+    });
+
+    it("al añadir la ruta pagos-recurrentes su ítem aparece en la lista", () => {
+        const available = availableNavItems(NAV_ITEMS, ["", "pagos-recurrentes", "perfil", "**"]);
+        expect(listItems(available).map((item) => item.label)).toEqual(["Inicio", "Pagos recurrentes"]);
     });
 
     it("la ruta ** y las rutas sin path se ignoran", () => {

@@ -53,7 +53,7 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zephyrus");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
@@ -65,6 +65,7 @@ describe("app.routes", () => {
             "movimientos",
             "tarjetas",
             "cortes",
+            "pagos-recurrentes",
             "**",
         ]);
         expect(children[0]?.title).toBe("Inicio · Zephyrus");
@@ -277,7 +278,7 @@ describe("app.routes", () => {
 
         it("el catálogo no cambia y «Tarjetas y plazos» aparece con la ruta, activo también en /tarjetas/abc", async () => {
             expect(NAV_ITEMS.filter((item) => item.path === "tarjetas")).toHaveLength(1);
-            expect(NAV_ITEMS).toHaveLength(17);
+            expect(NAV_ITEMS).toHaveLength(18);
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
@@ -342,9 +343,9 @@ describe("app.routes", () => {
             expect(module[1]?.canActivate).toBeUndefined();
         });
 
-        it("el catálogo sigue en 17 y «Cortes y pagos» aparece con la ruta y activo en /cortes/abc/pagar", async () => {
+        it("el catálogo tiene 18 y «Cortes y pagos» aparece con la ruta y activo en /cortes/abc/pagar", async () => {
             expect(NAV_ITEMS.filter((item) => item.path === "cortes")).toHaveLength(1);
-            expect(NAV_ITEMS).toHaveLength(17);
+            expect(NAV_ITEMS).toHaveLength(18);
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
@@ -384,6 +385,60 @@ describe("app.routes", () => {
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/cortes/abc?vista=pagos");
             expect(router.url).toBe("/acceso?retorno=%2Fcortes%2Fabc%3Fvista%3Dpagos");
+        });
+    });
+
+    describe("pagos-recurrentes", () => {
+        it("existe antes de ** con carga diferida y trae las cinco rutas en orden, con títulos y guardas", async () => {
+            const children = routes.find((route) => route.path === "")?.children ?? [];
+            const index = children.findIndex((route) => route.path === "pagos-recurrentes");
+            expect(index).toBeGreaterThan(-1);
+            expect(index).toBeLessThan(children.findIndex((route) => route.path === "**"));
+            expect(children[index]?.loadChildren).toBeTypeOf("function");
+            const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":id", ":id/editar", ":id/confirmar"]);
+            expect(module.map((route) => route.title)).toEqual([
+                "Pagos recurrentes · Zephyrus",
+                "Nuevo pago recurrente · Zephyrus",
+                "Pago recurrente · Zephyrus",
+                "Editar pago recurrente · Zephyrus",
+                "Confirmar pago · Zephyrus",
+            ]);
+            expect(module.filter((route) => route.canActivate !== undefined).map((route) => route.path)).toEqual([
+                "nuevo",
+                ":id/editar",
+                ":id/confirmar",
+            ]);
+        });
+
+        it("«Pagos recurrentes» aparece con la ruta y activo en /pagos-recurrentes/abc/confirmar", async () => {
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/perfil", ShellComponent);
+            expect(dom(harness).querySelector("zx-sidebar a[href='/pagos-recurrentes']")?.textContent).toContain(
+                "Pagos recurrentes",
+            );
+            await harness.navigateByUrl("/pagos-recurrentes/abc/confirmar", ShellComponent);
+            expect(dom(harness).querySelector("zx-shell main#contenido zx-confirm-form-page")).not.toBeNull();
+            expect(document.title).toBe("Confirmar pago · Zephyrus");
+            expect(
+                dom(harness).querySelector("zx-sidebar a[href='/pagos-recurrentes']")?.getAttribute("aria-current"),
+            ).toBe("page");
+        });
+
+        it("un lector que abre /pagos-recurrentes/nuevo vuelve a /pagos-recurrentes", async () => {
+            const router = setup("authenticated", "READER");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/pagos-recurrentes/nuevo", ShellComponent);
+            expect(router.url).toBe("/pagos-recurrentes");
+            expect(dom(harness).querySelector("zx-recurring-form-page")).toBeNull();
+        });
+
+        it("sin sesión, /pagos-recurrentes lleva a /acceso conservando el retorno", async () => {
+            const router = setup("anonymous");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/pagos-recurrentes?vista=calendario");
+            expect(router.url).toBe("/acceso?retorno=%2Fpagos-recurrentes%3Fvista%3Dcalendario");
         });
     });
 });
