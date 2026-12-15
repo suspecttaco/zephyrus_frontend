@@ -9,15 +9,24 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
 
 @Component({
     imports: [DashboardUpcomingComponent],
-    template: `<zx-dashboard-upcoming [summary]="summary()" [days]="days()" (daysChanged)="changes.push($event)" />`,
+    template: `<zx-dashboard-upcoming
+        [summary]="summary()"
+        [days]="days()"
+        [canWrite]="canWrite()"
+        (daysChanged)="changes.push($event)"
+    />`,
 })
 class HostComponent {
     readonly summary = signal<DashboardSummary>(emptySummary());
     readonly days = signal<WindowDays>(30);
+    readonly canWrite = signal(true);
     readonly changes: WindowDays[] = [];
 }
 
-function setup(items: DashboardUpcomingItem[], patch: { truncated?: boolean; days?: WindowDays } = {}) {
+function setup(
+    items: DashboardUpcomingItem[],
+    patch: { truncated?: boolean; days?: WindowDays; canWrite?: boolean } = {},
+) {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([]),
@@ -28,6 +37,7 @@ function setup(items: DashboardUpcomingItem[], patch: { truncated?: boolean; day
     const fixture = TestBed.createComponent(HostComponent);
     const host = fixture.componentInstance;
     host.days.set(patch.days ?? 30);
+    host.canWrite.set(patch.canWrite ?? true);
     host.summary.set(
         emptySummary({ upcoming: { windowDays: patch.days ?? 30, items, truncated: patch.truncated ?? false } }),
     );
@@ -192,5 +202,57 @@ describe("DashboardUpcomingComponent", () => {
         const v = setup([upcoming(), debt("a", "Casa", 1)]);
         expect(v.rows()[0].querySelector(".sr-only")?.textContent.trim()).toBe("Pago de tarjeta:");
         expect(v.rows()[1].querySelector(".sr-only")?.textContent.trim()).toBe("Deuda:");
+    });
+
+    describe("pagos recurrentes", () => {
+        const RID = "7b0f6d52-7d9c-4a45-8b7b-2d1d5b3e8c01";
+        const items = [
+            upcoming({
+                kind: "RECURRING_PAYMENT",
+                sourceId: RID,
+                description: "Luz",
+                dueDate: "2026-12-20",
+                daysUntilDue: 8,
+            }),
+            upcoming({
+                kind: "RECURRING_PAYMENT",
+                sourceId: RID,
+                description: "Luz",
+                dueDate: "2027-01-20",
+                daysUntilDue: 39,
+            }),
+            upcoming({
+                kind: "RECURRING_PAYMENT",
+                sourceId: "7b0f6d52-7d9c-4a45-8b7b-2d1d5b3e8c02",
+                description: "Renta",
+                dueDate: "2026-12-25",
+                daysUntilDue: 13,
+            }),
+        ];
+
+        it("el nombre enlaza al detalle del pago", () => {
+            const v = setup(items);
+            const link = [...v.rows()[0].querySelectorAll("a")].find(
+                (a) => a.getAttribute("href") === `/pagos-recurrentes/${RID}`,
+            );
+            expect(link?.textContent).toContain("Luz");
+        });
+
+        it("solo la ocurrencia más antigua de cada pago lleva «Confirmar», con su fecha y origen=inicio", () => {
+            const v = setup(items);
+            const confirms = v
+                .rows()
+                .map((row) => [...row.querySelectorAll("a")].find((a) => a.textContent.includes("Confirmar")));
+            expect(confirms[0]?.getAttribute("href")).toBe(
+                `/pagos-recurrentes/${RID}/confirmar?ocurrencia=2026-12-20&origen=inicio`,
+            );
+            expect(confirms[1]).toBeUndefined();
+            expect(confirms[2]?.getAttribute("href")).toContain("ocurrencia=2026-12-25");
+        });
+
+        it("un lector no ve «Confirmar»", () => {
+            const v = setup(items, { canWrite: false });
+            expect(v.el.textContent).not.toContain("Confirmar");
+        });
     });
 });

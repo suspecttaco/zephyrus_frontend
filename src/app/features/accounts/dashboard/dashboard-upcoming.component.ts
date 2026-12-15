@@ -80,6 +80,12 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
                                                     [routerLink]="['/cortes', card]"
                                                     >{{ row.title }}</a
                                                 >
+                                            } @else if (row.recurringId; as payment) {
+                                                <a
+                                                    class="inline-flex min-h-11 items-center rounded text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                                    [routerLink]="['/pagos-recurrentes', payment]"
+                                                    >{{ row.title }}</a
+                                                >
                                             } @else {
                                                 {{ row.title }}
                                             }
@@ -115,6 +121,15 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
                                                 <zx-badge icon="all_inclusive">{{ texts.noDeadline }}</zx-badge>
                                             }
                                         </span>
+                                        @if (canWrite() && row.recurringId && row.firstOfPayment) {
+                                            <a
+                                                class="inline-flex min-h-11 w-fit items-center rounded font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                                [routerLink]="['/pagos-recurrentes', row.recurringId, 'confirmar']"
+                                                [queryParams]="confirmQuery(row)"
+                                                >{{ texts.confirmPayment
+                                                }}<span class="sr-only"> {{ row.title }}</span></a
+                                            >
+                                        }
                                     </div>
                                     <span class="shrink-0 text-right font-mono text-mono-md tabular-nums">{{
                                         row.amountInCents | zxMoney
@@ -134,6 +149,7 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
 export class DashboardUpcomingComponent {
     readonly summary = input.required<DashboardSummary>();
     readonly days = input.required<WindowDays>();
+    readonly canWrite = input(false);
     readonly daysChanged = output<WindowDays>();
 
     protected readonly texts = DASHBOARD_TEXTS;
@@ -150,6 +166,10 @@ export class DashboardUpcomingComponent {
 
     protected due(row: UpcomingRow) {
         return describeDue(row.daysUntilDue);
+    }
+
+    protected confirmQuery(row: UpcomingRow): Record<string, string> {
+        return row.dueDate === null ? { origen: "inicio" } : { ocurrencia: row.dueDate, origen: "inicio" };
     }
 
     protected toDays(value: string): WindowDays {

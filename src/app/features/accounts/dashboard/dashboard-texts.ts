@@ -23,6 +23,9 @@ export const DASHBOARD_TEXTS = {
     alertViewCycle: "Ver ciclo",
     alertPay: "Pagar",
     alertViewCutoffs: "Ver cortes",
+    alertConfirm: "Confirmar",
+    alertViewPayment: "Ver pago",
+    confirmPayment: "Confirmar",
     alertsMore: (count: number) => `y ${String(count)} más`,
 
     totalAvailable: "Saldo total disponible",

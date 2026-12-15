@@ -245,7 +245,30 @@ describe("buildAlerts", () => {
             });
         });
 
-        it("las demás alertas no llevan enlace y el orden y el tope de 5 se conservan", () => {
+        it("la alerta de un pago recurrente lleva «Confirmar» con la ocurrencia y origen=inicio, y «Ver pago» para un lector", () => {
+            const summary = withUpcoming(
+                upcoming({
+                    kind: "RECURRING_PAYMENT",
+                    sourceId: "r1",
+                    description: "Luz",
+                    dueDate: "2026-12-14",
+                    daysUntilDue: 2,
+                }),
+            );
+            expect(buildAlerts(summary, true).shown[0].link).toEqual({
+                commands: ["/pagos-recurrentes", "r1", "confirmar"],
+                label: "Confirmar",
+                context: "Luz",
+                queryParams: { ocurrencia: "2026-12-14", origen: "inicio" },
+            });
+            expect(buildAlerts(summary, false).shown[0].link).toEqual({
+                commands: ["/pagos-recurrentes", "r1"],
+                label: "Ver pago",
+                context: "Luz",
+            });
+        });
+
+        it("la mensualidad no lleva enlace y el orden y el tope de 5 se conservan", () => {
             const items = [
                 upcoming({ kind: "INSTALLMENT", daysUntilDue: 1, sourceId: "i" }),
                 upcoming({ kind: "RECURRING_PAYMENT", daysUntilDue: 1, sourceId: "r" }),
@@ -256,7 +279,8 @@ describe("buildAlerts", () => {
             const { shown, hidden } = buildAlerts(withUpcoming(...items), true);
             expect(shown).toHaveLength(5);
             expect(hidden).toBe(3);
-            expect(shown.slice(0, 2).map((alert) => alert.link)).toEqual([undefined, undefined]);
+            expect(shown[0].link).toBeUndefined();
+            expect(shown[1].link?.label).toBe("Confirmar");
             expect(shown.slice(2).every((alert) => alert.link?.label === "Pagar")).toBe(true);
         });
     });

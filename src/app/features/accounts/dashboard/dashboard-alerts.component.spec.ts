@@ -141,7 +141,7 @@ describe("DashboardAlertsComponent", () => {
             expect(links(v.el)).toHaveLength(1);
         });
 
-        it("las alertas de mensualidad, recurrente, vencidos y conciliación no llevan enlace", () => {
+        it("las alertas de mensualidad, vencidos y conciliación no llevan enlace, y la recurrente lleva «Confirmar»", () => {
             const v = setup(
                 board({
                     reconciled: false,
@@ -150,7 +150,6 @@ describe("DashboardAlertsComponent", () => {
                         truncated: false,
                         items: [
                             upcoming({ kind: "INSTALLMENT", description: "TV", daysUntilDue: 1 }),
-                            upcoming({ kind: "RECURRING_PAYMENT", description: "Netflix", daysUntilDue: 2 }),
                             upcoming({ overdue: true, daysUntilDue: -1 }),
                         ],
                     },
@@ -158,6 +157,32 @@ describe("DashboardAlertsComponent", () => {
                 true,
             );
             expect(links(v.el)).toHaveLength(0);
+        });
+
+        it("la alerta de un pago recurrente enlaza a su confirmación con la ocurrencia", () => {
+            const v = setup(
+                board({
+                    upcoming: {
+                        windowDays: 30,
+                        truncated: false,
+                        items: [
+                            upcoming({
+                                kind: "RECURRING_PAYMENT",
+                                sourceId: "7b0f6d52-7d9c-4a45-8b7b-2d1d5b3e8c01",
+                                description: "Netflix",
+                                dueDate: "2026-12-14",
+                                daysUntilDue: 2,
+                            }),
+                        ],
+                    },
+                }),
+                true,
+            );
+            const [link] = links(v.el);
+            expect(spacedText(link)).toContain("Confirmar");
+            expect(link.getAttribute("href")).toBe(
+                "/pagos-recurrentes/7b0f6d52-7d9c-4a45-8b7b-2d1d5b3e8c01/confirmar?ocurrencia=2026-12-14&origen=inicio",
+            );
         });
     });
 });

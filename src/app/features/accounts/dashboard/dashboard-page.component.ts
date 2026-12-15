@@ -150,6 +150,7 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
                         style="--zx-index: 6"
                         [summary]="data"
                         [days]="days()"
+                        [canWrite]="canWrite()"
                         (daysChanged)="changeDays($event)"
                     />
                     <zx-dashboard-recent

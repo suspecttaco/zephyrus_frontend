@@ -75,6 +75,8 @@ export function dueWhen(days: number): string {
 export interface UpcomingRow {
     key: string;
     sourceId: string | null;
+    recurringId: string | null;
+    firstOfPayment: boolean;
     kind: UpcomingKind;
     title: string;
     accountName: string | null;
@@ -96,6 +98,8 @@ export function groupDebtItems(items: readonly DashboardUpcomingItem[]): Upcomin
             rows.push({
                 key: `${item.kind}:${item.sourceId}:${item.dueDate ?? ""}:${String(index)}`,
                 sourceId: item.kind === "CARD_PAYMENT" ? item.sourceId : null,
+                recurringId: item.kind === "RECURRING_PAYMENT" ? item.sourceId : null,
+                firstOfPayment: false,
                 kind: item.kind,
                 title: item.description,
                 accountName: item.accountName,
@@ -117,6 +121,8 @@ export function groupDebtItems(items: readonly DashboardUpcomingItem[]): Upcomin
             groups.set(item.sourceId, {
                 key: `DEBT:${item.sourceId}`,
                 sourceId: null,
+                recurringId: null,
+                firstOfPayment: false,
                 kind: "DEBT",
                 title: DASHBOARD_TEXTS.debtGroup(item.description),
                 accountName: null,
@@ -130,7 +136,25 @@ export function groupDebtItems(items: readonly DashboardUpcomingItem[]): Upcomin
             });
         }
     }
+    markFirstOccurrences(rows);
     return [...rows, ...groups.values()];
+}
+
+// El backend entrega una fila por ocurrencia; solo la más antigua de cada pago recurrente es confirmable desde el tablero.
+function markFirstOccurrences(rows: readonly UpcomingRow[]): void {
+    const oldest = new Map<string, UpcomingRow>();
+    for (const row of rows) {
+        if (row.recurringId === null) {
+            continue;
+        }
+        const current = oldest.get(row.recurringId);
+        if (current === undefined || (row.dueDate ?? "") < (current.dueDate ?? "")) {
+            oldest.set(row.recurringId, row);
+        }
+    }
+    for (const row of oldest.values()) {
+        row.firstOfPayment = true;
+    }
 }
 
 export type AlertVariant = "error" | "warning" | "info";
@@ -158,7 +182,23 @@ export interface AlertList {
 const WITHOUT_DAYS = Number.MAX_SAFE_INTEGER;
 const PRIORITY: Record<AlertVariant, number> = { error: 0, warning: 1, info: 2 };
 
+function recurringLink(item: DashboardUpcomingItem, canWrite: boolean): AlertLink {
+    const context = item.description;
+    return canWrite
+        ? {
+              commands: ["/pagos-recurrentes", item.sourceId, "confirmar"],
+              label: DASHBOARD_TEXTS.alertConfirm,
+              context,
+              queryParams:
+                  item.dueDate === null ? { origen: "inicio" } : { ocurrencia: item.dueDate, origen: "inicio" },
+          }
+        : { commands: ["/pagos-recurrentes", item.sourceId], label: DASHBOARD_TEXTS.alertViewPayment, context };
+}
+
 function paymentLink(item: DashboardUpcomingItem, canWrite: boolean): AlertLink | undefined {
+    if (item.kind === "RECURRING_PAYMENT") {
+        return recurringLink(item, canWrite);
+    }
     if (item.kind !== "CARD_PAYMENT") {
         return undefined;
     }
