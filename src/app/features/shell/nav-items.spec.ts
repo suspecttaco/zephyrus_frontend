@@ -94,6 +94,17 @@ describe("catálogo de navegación", () => {
         });
     });
 
+    it("al añadir la ruta gastos-grupo su ítem aparece en la lista sin tocar el catálogo", () => {
+        const available = availableNavItems(NAV_ITEMS, ["", "gastos-grupo", "perfil", "**"]);
+        expect(listItems(available).map((item) => item.label)).toEqual(["Inicio", "Gastos del grupo"]);
+        expect(NAV_ITEMS.find((item) => item.path === "gastos-grupo")).toEqual({
+            id: "group-expenses",
+            path: "gastos-grupo",
+            label: "Gastos del grupo",
+            icon: "payments",
+        });
+    });
+
     it("la ruta ** y las rutas sin path se ignoran", () => {
         expect(availableNavItems(NAV_ITEMS, ["**", undefined])).toEqual([]);
     });

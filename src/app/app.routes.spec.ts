@@ -53,7 +53,7 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zephyrus");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
@@ -67,6 +67,7 @@ describe("app.routes", () => {
             "cortes",
             "pagos-recurrentes",
             "grupo",
+            "gastos-grupo",
             "**",
         ]);
         expect(children[0]?.title).toBe("Inicio · Zephyrus");
@@ -436,6 +437,56 @@ describe("app.routes", () => {
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/grupo?pagina=2");
             expect(router.url).toBe("/acceso?retorno=%2Fgrupo%3Fpagina%3D2");
+        });
+    });
+
+    describe("gastos-grupo", () => {
+        it("existe antes de ** con carga diferida y trae las tres rutas en orden con sus títulos y guardas", async () => {
+            const children = routes.find((route) => route.path === "")?.children ?? [];
+            const index = children.findIndex((route) => route.path === "gastos-grupo");
+            expect(index).toBeGreaterThan(-1);
+            expect(index).toBeLessThan(children.findIndex((route) => route.path === "**"));
+            expect(children[index]?.loadChildren).toBeTypeOf("function");
+            const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":id"]);
+            expect(module.map((route) => route.title)).toEqual([
+                "Gastos del grupo · Zephyrus",
+                "Registrar gasto del grupo · Zephyrus",
+                "Detalle del gasto · Zephyrus",
+            ]);
+            expect(module.filter((route) => route.canActivate !== undefined).map((route) => route.path)).toEqual([
+                "nuevo",
+            ]);
+        });
+
+        it("«Gastos del grupo» aparece en el menú y queda activo en /gastos-grupo/abc", async () => {
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/perfil", ShellComponent);
+            expect(dom(harness).querySelector("zx-sidebar a[href='/gastos-grupo']")?.textContent).toContain(
+                "Gastos del grupo",
+            );
+            await harness.navigateByUrl("/gastos-grupo/abc", ShellComponent);
+            expect(dom(harness).querySelector("zx-shell main#contenido zx-expense-detail-page")).not.toBeNull();
+            expect(document.title).toBe("Detalle del gasto · Zephyrus");
+            expect(dom(harness).querySelector("zx-sidebar a[href='/gastos-grupo']")?.getAttribute("aria-current")).toBe(
+                "page",
+            );
+        });
+
+        it("un lector global que abre /gastos-grupo/nuevo vuelve a /gastos-grupo", async () => {
+            const router = setup("authenticated", "READER");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/gastos-grupo/nuevo", ShellComponent);
+            expect(router.url).toBe("/gastos-grupo");
+            expect(dom(harness).querySelector("zx-expense-form-page")).toBeNull();
+        });
+
+        it("sin sesión, /gastos-grupo lleva a /acceso conservando el retorno", async () => {
+            const router = setup("anonymous");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/gastos-grupo?mes=2026-11");
+            expect(router.url).toBe("/acceso?retorno=%2Fgastos-grupo%3Fmes%3D2026-11");
         });
     });
 

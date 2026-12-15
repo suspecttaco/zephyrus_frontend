@@ -1,0 +1,449 @@
+import { HttpTestingController } from "@angular/common/http/testing";
+import { TestBed } from "@angular/core/testing";
+import { provideRouter, Router } from "@angular/router";
+import { RouterTestingHarness } from "@angular/router/testing";
+import type { GlobalRole } from "@app/core/auth";
+import { ActiveGroup } from "@app/core/groups";
+import {
+    ANA_ID,
+    group,
+    GROUP_ID,
+    groupPage,
+    LUIS_ID,
+    member,
+    OTHER_GROUP_ID,
+    REA_ID,
+    trio,
+} from "@app/core/groups/group-fixtures";
+import { ToastService } from "@app/shared";
+import { query } from "@app/testing/dom";
+import {
+    categoryId,
+    CENT_ID,
+    distributionReport,
+    expense,
+    expensePage,
+    probeExpenses,
+    RENT_ID,
+    RENTA_ID,
+} from "./expense-fixtures";
+import { ExpensesListPageComponent } from "./expenses-list-page.component";
+import {
+    baseProviders,
+    CATEGORIES_URL,
+    EXPENSES_URL,
+    failure,
+    flushActive,
+    flushCategories,
+    GROUPS_URL,
+    REPORT_URL,
+    resetBody,
+    settle,
+    testAuth,
+} from "./expenses-testing";
+
+const FAMILIA = group({ name: "Familia Gómez" });
+const CASA = group({ id: OTHER_GROUP_ID, name: "Casa de playa" });
+
+async function setup(role: GlobalRole = "MEMBER", url = "/gastos-grupo", groups = [FAMILIA], me = ANA_ID) {
+    const auth = testAuth(role, me);
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([
+                { path: "gastos-grupo", component: ExpensesListPageComponent },
+                { path: "gastos-grupo/nuevo", children: [] },
+                { path: "gastos-grupo/:id", children: [] },
+                { path: "grupo", children: [] },
+            ]),
+            ...baseProviders(auth, vi.fn()),
+        ],
+    });
+    const harness = await RouterTestingHarness.create();
+    document.body.append(harness.fixture.nativeElement as HTMLElement);
+    const http = TestBed.inject(HttpTestingController);
+    await harness.navigateByUrl(url);
+    const el = harness.fixture.nativeElement as HTMLElement;
+    await flushActive(http, groups);
+    await flushCategories(http);
+    await settle(harness.fixture);
+    return { harness, http, el, fixture: harness.fixture, router: TestBed.inject(Router) };
+}
+
+type Env = Awaited<ReturnType<typeof setup>>;
+
+const listRequests = (http: HttpTestingController) => http.match((r) => r.url === EXPENSES_URL);
+const reportRequests = (http: HttpTestingController) => http.match((r) => r.url === REPORT_URL);
+const params = (request: { request: { params: { keys(): string[]; get(k: string): string | null } } }) =>
+    Object.fromEntries(request.request.params.keys().map((key) => [key, request.request.params.get(key)]));
+
+async function load(
+    env: Env,
+    options: {
+        expenses?: ReturnType<typeof probeExpenses>;
+        page?: Partial<{ page: number; total: number; totalPages: number }>;
+        report?: ReturnType<typeof distributionReport> | "fail";
+        members?: ReturnType<typeof trio>;
+        group?: string;
+    } = {},
+) {
+    const [list] = listRequests(env.http);
+    list.flush(expensePage(options.expenses ?? probeExpenses(), options.page));
+    for (const report of reportRequests(env.http)) {
+        if (options.report === "fail") {
+            const { body, init } = failure(503, "service_unavailable");
+            report.flush(body, init);
+        } else {
+            report.flush(options.report ?? distributionReport(1_250_000));
+        }
+    }
+    for (const roster of env.http.match(`${GROUPS_URL}/${options.group ?? GROUP_ID}/miembros`)) {
+        roster.flush({ data: options.members ?? trio() });
+    }
+    await settle(env.fixture);
+}
+
+const rows = (env: Env) => [...env.el.querySelectorAll("zx-expense-row")];
+const text = (element: Element | null | undefined) => (element?.textContent ?? "").replace(/\s+/g, " ").trim();
+const button = (env: Env, label: string) =>
+    [...env.el.querySelectorAll("button")].find(
+        (b) => b.textContent.trim() === label || b.getAttribute("aria-label") === label,
+    );
+
+afterEach(() => {
+    TestBed.inject(ToastService).clear();
+    resetBody();
+});
+
+describe("ExpensesListPageComponent", () => {
+    it("pide los gastos del hogar activo con 20 por página, fecha descendente y el mes en curso", async () => {
+        const env = await setup();
+        const [list] = listRequests(env.http);
+        expect(params(list)).toEqual({
+            grupo: GROUP_ID,
+            page: "1",
+            limit: "20",
+            sortBy: "date",
+            order: "desc",
+            mes: "2026-12",
+        });
+        list.flush(expensePage([]));
+        await settle(env.fixture);
+        expect(text(query(env.el, "h1"))).toBe("Gastos del grupo · Familia Gómez");
+        expect(env.el.textContent).toContain("Sin cuentas privadas visibles.");
+    });
+
+    it("mientras llega la página muestra el esqueleto con aria-busy", async () => {
+        const env = await setup();
+        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(query(env.el, "section").getAttribute("aria-busy")).toBe("true");
+        await load(env);
+        expect(env.el.querySelector("zx-skeleton")).toBeNull();
+        expect(query(env.el, "section").getAttribute("aria-busy")).toBe("false");
+    });
+
+    it("cada fila muestra icono, descripción, fecha, quién pagó, categoría, monto y «Tu parte»", async () => {
+        const env = await setup();
+        await load(env);
+        expect(rows(env)).toHaveLength(3);
+        const [rent, groceries, gift] = rows(env);
+        expect(text(rent)).toContain("Renta de diciembre");
+        expect(text(rent)).toContain("Pagaste tú");
+        expect(text(rent)).toContain("Renta");
+        expect(text(rent)).toContain("$12,000.00");
+        expect(text(rent)).toContain("Tu parte: $4,000.00");
+        expect(rent.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("home");
+        expect(text(groceries)).toContain("Pagó Miembro ·c3d4");
+        expect(text(groceries)).toContain("Alimentos");
+        expect(text(groceries)).toContain("$1,860.00");
+        expect(text(groceries)).toContain("Tu parte: $465.00");
+        expect(groceries.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("shopping_bag");
+        expect(text(gift)).toContain("No participas");
+        expect(text(gift)).toContain("$500.00");
+    });
+
+    it("cada fila enlaza al detalle del gasto", async () => {
+        const env = await setup();
+        await load(env);
+        expect(rows(env)[0]?.querySelector("a")?.getAttribute("href")).toBe(`/gastos-grupo/${RENT_ID}`);
+    });
+
+    it("un centavo entre dos se muestra sin dividir en el cliente", async () => {
+        const env = await setup();
+        await load(env, {
+            expenses: [
+                expense({
+                    id: CENT_ID,
+                    amountInCents: 1,
+                    shares: [
+                        [ANA_ID, 1],
+                        [LUIS_ID, 0],
+                    ],
+                }),
+                expense({
+                    amountInCents: 1,
+                    shares: [
+                        [LUIS_ID, 1],
+                        [ANA_ID, 0],
+                    ],
+                }),
+            ],
+        });
+        expect(text(rows(env)[0])).toContain("Tu parte: $0.01");
+        expect(text(rows(env)[1])).toContain("Tu parte: $0.00");
+    });
+
+    it("un administrador global que no es miembro no ve línea de parte", async () => {
+        const env = await setup("HOUSEHOLD_ADMIN");
+        await load(env, {
+            expenses: [probeExpenses()[2]],
+            members: [member(LUIS_ID, "GROUP_ADMIN"), member(REA_ID, "MEMBER")],
+        });
+        expect(env.el.querySelectorAll("[data-testid='share']")).toHaveLength(0);
+        expect(text(rows(env)[0])).not.toContain("No participas");
+        expect(query(env.el, "a[href='/gastos-grupo/nuevo']")).not.toBeNull();
+    });
+
+    it("el total del mes es el del reporte aunque la página traiga 20 de 45 gastos", async () => {
+        const env = await setup();
+        await load(env, {
+            expenses: Array.from({ length: 20 }, (_, i) =>
+                expense({ id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(i).padStart(12, "0")}` }),
+            ),
+            page: { total: 45, totalPages: 3 },
+            report: distributionReport(1_445_900),
+        });
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("Total del mes: $14,459.00");
+        expect(env.el.querySelector("zx-pagination")).not.toBeNull();
+        expect(query(env.el, "zx-pagination").textContent).toContain("Página 1 de 3");
+    });
+
+    it("«Mes anterior» cambia la URL y repite la lista y el reporte con mes=2026-11", async () => {
+        const env = await setup();
+        await load(env);
+        button(env, "Mes anterior")?.click();
+        await settle(env.fixture);
+        expect(env.router.url).toBe("/gastos-grupo?mes=2026-11");
+        const [list] = listRequests(env.http);
+        const [report] = reportRequests(env.http);
+        expect(list.request.params.get("mes")).toBe("2026-11");
+        expect(report.request.params.get("mes")).toBe("2026-11");
+        expect(text(query(env.el, "[data-testid='period-label']"))).toBe("noviembre de 2026");
+    });
+
+    it("«Todos» quita el mes, no pide el reporte y muestra solo el número de gastos", async () => {
+        const env = await setup();
+        await load(env);
+        button(env, "Todos")?.click();
+        await settle(env.fixture);
+        expect(env.router.url).toBe("/gastos-grupo?mes=todos");
+        expect(reportRequests(env.http)).toHaveLength(0);
+        const [list] = listRequests(env.http);
+        expect(list.request.params.has("mes")).toBe(false);
+        expect(list.request.params.has("from")).toBe(false);
+        list.flush(expensePage(probeExpenses(), { total: 45, totalPages: 3 }));
+        await settle(env.fixture);
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("45 gastos");
+        expect(button(env, "Mes en curso")).toBeDefined();
+    });
+
+    it("la categoría añade categoria a la consulta y el total sale de byCategory", async () => {
+        const env = await setup();
+        await load(env, { report: distributionReport(1_250_000, [{ id: RENTA_ID, name: "Renta", total: 1_200_000 }]) });
+        const select = query(env.el, "zx-select-field select") as HTMLSelectElement;
+        select.value = RENTA_ID;
+        select.dispatchEvent(new Event("change"));
+        await settle(env.fixture);
+        expect(env.router.url).toBe(`/gastos-grupo?categoria=${RENTA_ID}`);
+        const [list] = listRequests(env.http);
+        expect(list.request.params.get("categoria")).toBe(RENTA_ID);
+        expect(reportRequests(env.http)).toHaveLength(0);
+        list.flush(expensePage([probeExpenses()[0]]));
+        await settle(env.fixture);
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("Total de Renta: $12,000.00");
+    });
+
+    it("una categoría que no está en el catálogo se descarta", async () => {
+        const env = await setup("MEMBER", `/gastos-grupo?categoria=${categoryId(9)}`);
+        const [list] = listRequests(env.http);
+        expect(list.request.params.has("categoria")).toBe(false);
+    });
+
+    it("si el reporte falla muestra «—» y el aviso, y la lista sigue intacta", async () => {
+        const env = await setup();
+        await load(env, { report: "fail" });
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("—");
+        expect(env.el.textContent).toContain("No se pudo calcular el total.");
+        expect(rows(env)).toHaveLength(3);
+    });
+
+    it("un solo reporte por mes: cambiar de página no lo repite", async () => {
+        const env = await setup();
+        await load(env, { page: { total: 45, totalPages: 3 } });
+        query(env.el, "zx-pagination button:last-of-type").click();
+        await settle(env.fixture);
+        expect(env.router.url).toBe("/gastos-grupo?pagina=2");
+        expect(reportRequests(env.http)).toHaveLength(0);
+        const [list] = listRequests(env.http);
+        expect(list.request.params.get("page")).toBe("2");
+        list.flush(expensePage(probeExpenses(), { page: 2, total: 45, totalPages: 3 }));
+        await settle(env.fixture);
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("Total del mes: $12,500.00");
+    });
+
+    it("una página mayor que la última redirige a la última", async () => {
+        const env = await setup("MEMBER", "/gastos-grupo?pagina=9");
+        const [list] = listRequests(env.http);
+        list.flush(expensePage([], { page: 9, total: 45, totalPages: 3 }));
+        await settle(env.fixture);
+        expect(env.router.url).toBe("/gastos-grupo?pagina=3");
+    });
+
+    it("sin hogar activo muestra «Todavía no tienes un hogar» con el enlace a /grupo", async () => {
+        const env = await setup("MEMBER", "/gastos-grupo", []);
+        expect(env.el.textContent).toContain("Todavía no tienes un hogar");
+        expect(query(env.el, "a[href='/grupo']").textContent.trim()).toBe("Ir a Grupo familiar");
+        env.http.expectNone((r) => r.url === EXPENSES_URL);
+    });
+
+    it("con ActiveGroup cargando muestra el esqueleto y con error su reintento llama a refresh", async () => {
+        const auth = testAuth();
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([{ path: "gastos-grupo", component: ExpensesListPageComponent }]),
+                ...baseProviders(auth, vi.fn()),
+            ],
+        });
+        const harness = await RouterTestingHarness.create();
+        document.body.append(harness.fixture.nativeElement as HTMLElement);
+        const http = TestBed.inject(HttpTestingController);
+        await harness.navigateByUrl("/gastos-grupo");
+        const el = harness.fixture.nativeElement as HTMLElement;
+        TestBed.tick();
+        await settle(harness.fixture);
+        expect(el.querySelector("zx-skeleton")).not.toBeNull();
+        const { body, init } = failure(500, "internal_server_error");
+        http.match((r) => r.url === GROUPS_URL)[0]?.flush(body, init);
+        await settle(harness.fixture);
+        expect(el.querySelector("zx-error-state")).not.toBeNull();
+        const refresh = vi.spyOn(TestBed.inject(ActiveGroup), "refresh");
+        query(el, "zx-error-state button").click();
+        expect(refresh).toHaveBeenCalledTimes(1);
+        http.match((r) => r.url === GROUPS_URL).forEach((r) => {
+            r.flush(groupPage([]));
+        });
+    });
+
+    it("vacío del periodo con escritura ofrece «Agregar gasto»; para un lector solo el texto", async () => {
+        const writer = await setup();
+        await load(writer, { expenses: [] });
+        expect(writer.el.textContent).toContain("No hay gastos en diciembre de 2026");
+        expect(writer.el.querySelectorAll("a[href='/gastos-grupo/nuevo']")).toHaveLength(2);
+        resetBody();
+        const reader = await setup("MEMBER", "/gastos-grupo", [FAMILIA], REA_ID);
+        await load(reader, { expenses: [] });
+        expect(reader.el.textContent).toContain("Cuando alguien registre un gasto, aparecerá aquí");
+        expect(reader.el.querySelector("a[href='/gastos-grupo/nuevo']")).toBeNull();
+    });
+
+    it("vacío con filtros ofrece «Limpiar filtros», que vuelve al mes en curso sin categoría", async () => {
+        const env = await setup("MEMBER", `/gastos-grupo?mes=2026-11&categoria=${RENTA_ID}`);
+        const [list] = listRequests(env.http);
+        list.flush(expensePage([]));
+        for (const report of reportRequests(env.http)) {
+            report.flush(distributionReport(0));
+        }
+        await settle(env.fixture);
+        expect(env.el.textContent).toContain("Ningún gasto coincide con estos filtros");
+        button(env, "Limpiar filtros")?.click();
+        await settle(env.fixture);
+        expect(env.router.url).toBe("/gastos-grupo");
+    });
+
+    it("un 500 muestra el error con «Reintentar», que repite la consulta", async () => {
+        const env = await setup();
+        const [list] = listRequests(env.http);
+        const { body, init } = failure(500, "internal_server_error");
+        list.flush(body, init);
+        reportRequests(env.http).forEach((r) => {
+            r.flush(distributionReport(0));
+        });
+        await settle(env.fixture);
+        expect(env.el.querySelector("zx-error-state")).not.toBeNull();
+        button(env, "Reintentar")?.click();
+        await settle(env.fixture);
+        expect(listRequests(env.http)).toHaveLength(1);
+        expect(reportRequests(env.http)).toHaveLength(1);
+    });
+
+    it("la respuesta tardía de un intento anterior se descarta", async () => {
+        const env = await setup();
+        const [first] = listRequests(env.http);
+        button(env, "Mes anterior")?.click();
+        await settle(env.fixture);
+        const [second] = listRequests(env.http);
+        second.flush(expensePage([expense({ description: "Del mes anterior" })]));
+        await settle(env.fixture);
+        first.flush(expensePage([expense({ description: "Tardío" })]));
+        await settle(env.fixture);
+        expect(env.el.textContent).toContain("Del mes anterior");
+        expect(env.el.textContent).not.toContain("Tardío");
+    });
+
+    it("cambiar de hogar activo consulta con otro grupo y vuelve a la página 1", async () => {
+        const env = await setup("MEMBER", "/gastos-grupo?pagina=2", [FAMILIA, CASA]);
+        const active = TestBed.inject(ActiveGroup);
+        expect(active.activeId()).toBe(OTHER_GROUP_ID);
+        active.select(GROUP_ID);
+        await settle(env.fixture);
+        const pending = listRequests(env.http);
+        expect(env.router.url).toBe("/gastos-grupo");
+        expect(pending.map((request) => request.request.params.get("grupo"))).toContain(GROUP_ID);
+        expect(pending.at(-1)?.request.params.get("page")).toBe("1");
+    });
+
+    it("un 403 de la lista saca el hogar de ActiveGroup y pasa al siguiente", async () => {
+        const env = await setup("MEMBER", "/gastos-grupo", [FAMILIA, CASA]);
+        const active = TestBed.inject(ActiveGroup);
+        const dropped = active.activeId();
+        const [list] = listRequests(env.http);
+        const { body, init } = failure(403, "forbidden");
+        list.flush(body, init);
+        await settle(env.fixture);
+        expect(active.groups()?.map((g) => g.id)).not.toContain(dropped);
+        expect(active.activeId()).not.toBe(dropped);
+        const next = listRequests(env.http);
+        expect(next.at(-1)?.request.params.get("grupo")).toBe(active.activeId());
+    });
+
+    it("un lector del grupo no ve «Agregar gasto» pero sí la lista", async () => {
+        const env = await setup("MEMBER", "/gastos-grupo", [FAMILIA], REA_ID);
+        await load(env);
+        expect(env.el.querySelector("a[href='/gastos-grupo/nuevo']")).toBeNull();
+        expect(rows(env)).toHaveLength(3);
+    });
+
+    it("un lector global tampoco ve «Agregar gasto»", async () => {
+        const env = await setup("READER");
+        await load(env);
+        expect(env.el.querySelector("a[href='/gastos-grupo/nuevo']")).toBeNull();
+    });
+
+    it("el administrador del grupo ve «Agregar gasto» en la cabecera", async () => {
+        const env = await setup();
+        await load(env);
+        expect(text(query(env.el, "a[href='/gastos-grupo/nuevo']"))).toBe("add Agregar gasto");
+    });
+
+    it("las filas entran escalonadas con zx-item-in y --zx-index", async () => {
+        const env = await setup();
+        await load(env);
+        const items = [...env.el.querySelectorAll("ul > li.zx-item-in")] as HTMLElement[];
+        expect(items.map((item) => item.style.getPropertyValue("--zx-index"))).toEqual(["0", "1", "2"]);
+    });
+
+    it("las categorías se piden una sola vez", async () => {
+        const env = await setup();
+        await load(env);
+        env.http.expectNone((r) => r.url === CATEGORIES_URL);
+    });
+});

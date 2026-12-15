@@ -1,0 +1,61 @@
+import { Injectable, effect, inject, signal, untracked } from "@angular/core";
+import { AuthService } from "@app/core/auth";
+import { firstValueFrom } from "rxjs";
+import type { Category } from "./expense-model";
+import { ExpensesApi } from "./expenses-api.service";
+
+export type CategoriesStatus = "idle" | "loading" | "ready" | "error";
+
+@Injectable({ providedIn: "root" })
+export class ExpenseCategories {
+    private readonly api = inject(ExpensesApi);
+    private readonly auth = inject(AuthService);
+    private readonly state = signal<readonly Category[] | null>(null);
+    private readonly statusState = signal<CategoriesStatus>("idle");
+    private attempt = 0;
+    private userId = this.auth.user()?.id ?? null;
+
+    readonly categories = this.state.asReadonly();
+    readonly status = this.statusState.asReadonly();
+
+    constructor() {
+        effect(() => {
+            const id = this.auth.user()?.id ?? null;
+            untracked(() => {
+                if (id !== this.userId) {
+                    this.userId = id;
+                    this.attempt++;
+                    this.state.set(null);
+                    this.statusState.set("idle");
+                }
+            });
+        });
+    }
+
+    byId(id: string): Category | undefined {
+        return this.state()?.find((category) => category.id === id);
+    }
+
+    load(): void {
+        const status = this.statusState();
+        if (status === "idle" || status === "error") {
+            void this.fetch();
+        }
+    }
+
+    private async fetch(): Promise<void> {
+        const current = ++this.attempt;
+        this.statusState.set("loading");
+        try {
+            const page = await firstValueFrom(this.api.categories());
+            if (current === this.attempt) {
+                this.state.set(page.data);
+                this.statusState.set("ready");
+            }
+        } catch {
+            if (current === this.attempt) {
+                this.statusState.set("error");
+            }
+        }
+    }
+}
