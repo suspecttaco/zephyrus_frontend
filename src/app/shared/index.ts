@@ -6,6 +6,7 @@ export { IconButtonComponent } from "./button/icon-button.component";
 export { CardDirective } from "./card/card.directive";
 export { ConfirmDialogService } from "./dialog/confirm-dialog.service";
 export type { ConfirmDialogOptions } from "./dialog/confirm-dialog.component";
+export { CheckboxComponent } from "./checkbox/checkbox.component";
 export { ChipGroupComponent, type ChipOption } from "./chip/chip-group.component";
 export {
     createUnsavedChangesGuard,
