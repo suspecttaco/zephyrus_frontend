@@ -89,6 +89,18 @@ Los montos viajan en centavos enteros (`...InCents`). Los errores llegan como `A
 
 El orden de los interceptores importa: `errorInterceptor` va al final de `withInterceptors([...])` para que los anteriores (por ejemplo el de sesión) reciban un `ApiError`.
 
+## Sesión renovable
+
+El token de acceso dura una hora. Al expirar, la aplicación lo canjea por uno nuevo con `POST /api/v1/auth/refresh-token`, sin pedir la contraseña. El refresh token vive solo en la cookie `zx_refresh` (`HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`) que el backend emite cuando el login o el registro piden `refreshTransport: "cookie"`; el código del navegador nunca lo lee ni lo guarda. El token de acceso sigue en `sessionStorage` (`zx.session`).
+
+- **Rutas con cookie**: `POST /auth/login`, `/auth/register`, `/auth/refresh-token`, `/auth/refresh-token/revoke` y `/auth/logout`. Solo en ellas `authInterceptor` marca `withCredentials`, y solo hacia `API_BASE_URL`. La renovación y la revocación envían cuerpo JSON `{}`: con la cookie, el backend responde 415 si falta `Content-Type: application/json`.
+- **Cuándo renueva**: 60 s antes de expirar (`min(60 s, 20 %)` del `expiresIn`) y solo con la pestaña visible; ante un 401 renueva y repite la petición una vez. Una sola renovación en vuelo por pestaña y, con Web Locks (`zx-auth-refresh`), entre pestañas. Un 409 (gracia del backend) se reintenta a 500 ms y 1 s. Un 401 de la renovación lleva a `/acceso?motivo=terminada`; 400 o 415, a `motivo=expirada`; 429 y fallos de red conservan la sesión.
+- **Marcadores**: `localStorage['zx.refresh-hint']` (`remember` o `browser`, sin datos personales) y, en modo `browser`, la cookie de sesión `zx_live`. Con la casilla «Mantener sesión iniciada en este equipo» sin marcar, al arrancar sin `zx_live` (navegador reiniciado) la aplicación revoca la cookie sobrante y no renueva. Es una garantía de la aplicación, no del servidor: el backend siempre emite una cookie persistente.
+- **Cierre**: limpia lo local, avisa a las demás pestañas por `BroadcastChannel('zx-auth')` y llama a `/auth/logout` (si hay token) y a `/auth/refresh-token/revoke`, ignorando sus errores.
+- **Desarrollo**: el proxy de `ng serve` (`proxy.conf.json`) y el de e2e (`e2e/support/proxy.conf.cjs`) reenvían `Set-Cookie` y `Cookie` tal cual, de modo que no cambian.
+- **Mismo sitio**: `SameSite=Strict` compara sitio (dominio registrable, sin puerto). En producción el frontend y la API deben compartir sitio y servirse por `https` con `REFRESH_COOKIE_SECURE=true`; con otro sitio la cookie no se envía y la renovación degrada a «sesión expirada». Para llamar a la API en otro origen del mismo sitio hace falta `CORS_ORIGIN=<origen del frontend>` y `CORS_ALLOW_CREDENTIALS=true` en el backend, además de definir `API_BASE_URL` con la URL absoluta (`withCredentials` ya se aplica).
+- **E2E**: `playwright.config.ts` arranca el backend con `REFRESH_REUSE_GRACE_SECONDS=3` y `REFRESH_RATE_LIMIT_MAX=1000` para probar el reuso sin esperar 10 s y sin agotar el contador por IP. Un backend ya en marcha ignora ese `env`: reinícialo antes de `npm run e2e`.
+
 ## Estructura
 
 ```
