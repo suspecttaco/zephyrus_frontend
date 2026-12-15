@@ -163,7 +163,7 @@ test.describe("renovación", () => {
         let served = 0;
         await page.route("**/api/v1/**", async (route) => {
             const { pathname } = new URL(route.request().url());
-            if (pathname.startsWith("/api/v1/auth/") || served >= 3) {
+            if (pathname.startsWith("/api/v1/auth/") || pathname.startsWith("/api/v1/grupohogares") || served >= 3) {
                 await route.fallback();
                 return;
             }
@@ -176,7 +176,12 @@ test.describe("renovación", () => {
         const completed = new Set<string>();
         page.on("response", (response) => {
             const { pathname } = new URL(response.url());
-            if (response.status() === 200 && !pathname.startsWith("/api/v1/auth/") && pathname.startsWith("/api/v1/")) {
+            if (
+                response.status() === 200 &&
+                !pathname.startsWith("/api/v1/auth/") &&
+                !pathname.startsWith("/api/v1/grupohogares") &&
+                pathname.startsWith("/api/v1/")
+            ) {
                 completed.add(pathname);
             }
         });

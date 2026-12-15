@@ -64,6 +64,7 @@ test.describe("estructura del shell", () => {
                 /Tarjetas y plazos$/,
                 /Cortes y pagos$/,
                 /Pagos recurrentes$/,
+                /Grupo familiar$/,
             ]);
             await expect(current.getByRole("link", { name: "Perfil" })).toHaveCount(0);
             const block = page.getByRole("button", { name: `Menú de cuenta de ${user.name}` });
@@ -111,6 +112,7 @@ test.describe("estructura del shell", () => {
                 /Tarjetas y plazos$/,
                 /Cortes y pagos$/,
                 /Pagos recurrentes$/,
+                /Grupo familiar$/,
             ]);
         }
     });
