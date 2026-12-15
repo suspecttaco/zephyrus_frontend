@@ -1,11 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { isDesktop, mockUnreadCount, signIn } from "./support/access";
-import { accountsApi, type SeededAccount } from "./support/accounts";
+import { accountsApi, civilToday, type SeededAccount } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { newUser, registerViaApi } from "./support/users";
 import { expectTouchTarget } from "./support/geometry";
 
 type Request = Parameters<typeof registerViaApi>[0];
+
+// Una compra hecha el día de corte entra al ciclo siguiente y su mensualidad no se puede pagar aún (409).
+const cutOffDay = () => (Number(civilToday().slice(-2)) === 10 ? 11 : 10);
 
 async function start(page: Page, request: Request) {
     const user = await registerViaApi(request, newUser());
@@ -15,7 +18,7 @@ async function start(page: Page, request: Request) {
         name: "Oro",
         type: "CREDIT",
         creditLimitInCents: 5_000_000,
-        cutOffDay: 15,
+        cutOffDay: cutOffDay(),
         paymentDueDays: 20,
     });
     return { user, api, oro };
