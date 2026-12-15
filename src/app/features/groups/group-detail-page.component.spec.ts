@@ -16,7 +16,7 @@ import {
 } from "@app/core/groups/group-fixtures";
 import type { Member } from "@app/core/groups";
 import { ToastService } from "@app/shared";
-import { query } from "@app/testing/dom";
+import { query, spacedText } from "@app/testing/dom";
 import { GroupDetailPageComponent } from "./group-detail-page.component";
 import { baseProviders, failure, flushActive, GROUPS_URL, resetBody, settle, testAuth } from "./groups-testing";
 
@@ -40,6 +40,7 @@ async function setup(options: Options = {}) {
         providers: [
             provideRouter([
                 { path: "grupo", children: [] },
+                { path: "balances", children: [] },
                 { path: "grupo/:id", component: GroupDetailPageComponent },
             ]),
             ...baseProviders(
@@ -247,6 +248,40 @@ describe("GroupDetailPageComponent: hogar activo", () => {
         expect(active.activeId()).toBe(GROUP_ID);
         expect(buttonByText(env.el, "Hacer activo")).toBeUndefined();
         expect(env.el.textContent).toContain("Activo");
+    });
+});
+
+describe("GroupDetailPageComponent: enlace a balances", () => {
+    const link = (env: Env) => query(env.el, "a[data-testid='view-balances']");
+
+    it("«Ver balances y plan» apunta a /balances", async () => {
+        const env = await open();
+        expect(spacedText(link(env)).trim()).toBe("Ver balances y plan");
+        expect(link(env).getAttribute("href")).toBe("/balances");
+    });
+
+    it("con otro hogar activo, el clic selecciona este grupo y navega", async () => {
+        const env = await open();
+        await flushActive(env.http, [group({ id: OTHER_GROUP_ID, name: "Alfa" }), group()]);
+        await settle(env.fixture);
+        const active = TestBed.inject(ActiveGroup);
+        expect(active.activeId()).toBe(OTHER_GROUP_ID);
+        link(env).click();
+        await settle(env.fixture);
+        expect(active.activeId()).toBe(GROUP_ID);
+        expect(env.router.url).toBe("/balances");
+    });
+
+    it("con este hogar ya activo, el clic solo navega", async () => {
+        const env = await open();
+        await flushActive(env.http, [group()]);
+        await settle(env.fixture);
+        const active = TestBed.inject(ActiveGroup);
+        const select = vi.spyOn(active, "select");
+        link(env).click();
+        await settle(env.fixture);
+        expect(select).not.toHaveBeenCalled();
+        expect(env.router.url).toBe("/balances");
     });
 });
 

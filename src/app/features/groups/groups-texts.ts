@@ -22,6 +22,7 @@ export const GROUP_TEXTS = {
     createdOn: (date: string) => `Creado el ${date}`,
     active: "Activo",
     makeActive: "Hacer activo",
+    viewBalances: "Ver balances y plan",
     makeActiveFor: (name: string) => `Hacer activo ${name}`,
     viewDetail: "Ver detalle",
     memberCount: (count: number) => (count === 1 ? "1 miembro" : `${String(count)} miembros`),

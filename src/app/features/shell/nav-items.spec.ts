@@ -105,6 +105,17 @@ describe("catálogo de navegación", () => {
         });
     });
 
+    it("al añadir la ruta balances su ítem aparece en la lista sin tocar el catálogo", () => {
+        const available = availableNavItems(NAV_ITEMS, ["", "balances", "perfil", "**"]);
+        expect(listItems(available).map((item) => item.label)).toEqual(["Inicio", "Balances"]);
+        expect(NAV_ITEMS.find((item) => item.path === "balances")).toEqual({
+            id: "balances",
+            path: "balances",
+            label: "Balances",
+            icon: "balance",
+        });
+    });
+
     it("la ruta ** y las rutas sin path se ignoran", () => {
         expect(availableNavItems(NAV_ITEMS, ["**", undefined])).toEqual([]);
     });

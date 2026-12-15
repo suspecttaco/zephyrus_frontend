@@ -124,6 +124,15 @@ function isMissing(error: unknown): boolean {
                             {{ texts.makeActive }}
                         </button>
                     }
+                    <a
+                        [class]="secondaryClasses"
+                        routerLink="/balances"
+                        data-testid="view-balances"
+                        (click)="selectForBalances()"
+                    >
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">balance</span>
+                        {{ texts.viewBalances }}
+                    </a>
                     @if (myBadge(); as mine) {
                         <zx-badge [tone]="mine.tone" [icon]="mine.icon">{{ mine.label }}</zx-badge>
                     }
@@ -246,6 +255,12 @@ export class GroupDetailPageComponent {
 
     protected makeActive(): void {
         this.active.select(this.groupId);
+    }
+
+    protected selectForBalances(): void {
+        if (!this.isActive()) {
+            this.makeActive();
+        }
     }
 
     protected onUpdated(member: Member): void {

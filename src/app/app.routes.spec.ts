@@ -53,7 +53,7 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zephyrus");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
@@ -68,6 +68,7 @@ describe("app.routes", () => {
             "pagos-recurrentes",
             "grupo",
             "gastos-grupo",
+            "balances",
             "**",
         ]);
         expect(children[0]?.title).toBe("Inicio · Zephyrus");
@@ -487,6 +488,41 @@ describe("app.routes", () => {
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/gastos-grupo?mes=2026-11");
             expect(router.url).toBe("/acceso?retorno=%2Fgastos-grupo%3Fmes%3D2026-11");
+        });
+    });
+
+    describe("balances", () => {
+        it("existe antes de ** con carga diferida y trae el marco con sus dos hijos y el comodín", async () => {
+            const children = routes.find((route) => route.path === "")?.children ?? [];
+            const index = children.findIndex((route) => route.path === "balances");
+            expect(index).toBeGreaterThan(-1);
+            expect(index).toBeLessThan(children.findIndex((route) => route.path === "**"));
+            expect(children[index]?.loadChildren).toBeTypeOf("function");
+            const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            expect(module).toHaveLength(1);
+            expect(module[0]?.children?.map((route) => route.path)).toEqual(["", "mi-parte", "**"]);
+        });
+
+        it("«Balances» aparece en el menú sin editar nav-items.ts y queda activo en /balances/mi-parte", async () => {
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/perfil", ShellComponent);
+            expect(dom(harness).querySelector("zx-sidebar a[href='/balances']")?.textContent).toContain("Balances");
+            await harness.navigateByUrl("/balances/mi-parte", ShellComponent);
+            expect(dom(harness).querySelector("zx-shell main#contenido zx-balances-layout")).not.toBeNull();
+            expect(document.title).toBe("Mi parte · Zephyrus");
+            expect(dom(harness).querySelector("zx-sidebar a[href='/balances']")?.getAttribute("aria-current")).toBe(
+                "page",
+            );
+            await harness.navigateByUrl("/balances", ShellComponent);
+            expect(document.title).toBe("Balances y plan · Zephyrus");
+        });
+
+        it("sin sesión, /balances/mi-parte lleva a /acceso conservando el retorno", async () => {
+            const router = setup("anonymous");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/balances/mi-parte?origen=PAYMENT");
+            expect(router.url).toBe("/acceso?retorno=%2Fbalances%2Fmi-parte%3Forigen%3DPAYMENT");
         });
     });
 
