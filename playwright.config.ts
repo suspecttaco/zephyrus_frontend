@@ -18,6 +18,8 @@ export default defineConfig({
         : "list",
     use: {
         baseURL: `http://localhost:${frontendPort}`,
+        // Las pruebas calculan «hoy» en esta zona (e2e/support/accounts.ts); sin fijarla al navegador, un equipo en UTC desfasa el día cada noche.
+        timezoneId: "America/Mexico_City",
         // Las trazas llevan Authorization, cookies y contraseñas; los artefactos de un repositorio público los puede bajar cualquiera.
         trace: ci ? "off" : "retain-on-failure",
         video: "off",
