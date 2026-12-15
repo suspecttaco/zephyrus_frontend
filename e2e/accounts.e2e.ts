@@ -272,7 +272,7 @@ test.describe("cuentas", () => {
         await page.getByRole("button", { name: "Eliminar Vieja" }).click();
         const dialog = page.getByRole("alertdialog", { name: '¿Eliminar "Vieja"?' });
         await expect(dialog).toContainText(
-            "Solo se pueden eliminar cuentas sin movimientos, sin compras a meses y con saldo en cero. Esta acción no se puede deshacer.",
+            "Solo se pueden eliminar cuentas sin movimientos, sin compras a meses ni pagos recurrentes y con saldo en cero. Esta acción no se puede deshacer.",
         );
         await dialog.getByRole("button", { name: "Cancelar" }).click();
         await expect(page.getByRole("heading", { name: "Vieja", level: 3 })).toBeVisible();
@@ -295,7 +295,7 @@ test.describe("cuentas", () => {
         await expect(
             page.getByRole("alert").filter({
                 hasText:
-                    "No se puede eliminar «Con saldo»: tiene movimientos, compras a meses o saldo distinto de cero.",
+                    "No se puede eliminar «Con saldo»: tiene movimientos, compras a meses, pagos recurrentes o saldo distinto de cero.",
             }),
         ).toBeVisible();
         await expect(page.getByRole("heading", { name: "Con saldo", level: 3 })).toBeVisible();

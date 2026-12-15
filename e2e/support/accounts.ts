@@ -63,6 +63,23 @@ export interface RecurringSeed {
     accountId: string;
     payDay: number;
     processingDays?: number;
+    frequency?: "WEEKLY" | "MONTHLY" | "YEARLY";
+    payMonth?: number;
+    category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER";
+    startDate?: string;
+}
+
+export interface SeededRecurring {
+    id: string;
+    name: string;
+    nextDueDate: string;
+}
+
+export interface SeededOccurrence {
+    paymentId: string;
+    date: string;
+    status: "UPCOMING" | "OVERDUE" | "CONFIRMED";
+    movementId: string | null;
 }
 
 export interface CycleStep {
@@ -102,7 +119,11 @@ export interface AccountsApiSession {
     tryInstallment(data: object): Promise<RawResponse>;
     payCard(cardId: string, seed: CardPaymentSeed): Promise<void>;
     tryPayCard(cardId: string, data: object): Promise<RawResponse>;
-    createRecurring(seed: RecurringSeed): Promise<void>;
+    createRecurring(seed: RecurringSeed): Promise<SeededRecurring>;
+    tryRecurring(data: object): Promise<RawResponse>;
+    confirmRecurring(id: string, data: object): Promise<RawResponse>;
+    recurringOccurrences(paymentId: string, from: string, to: string): Promise<SeededOccurrence[]>;
+    movements(accountId: string): Promise<{ id: string; description: string }[]>;
     cycle(cardId: string, cutOffDate?: string): Promise<CycleStep>;
 }
 
@@ -183,6 +204,33 @@ export async function accountsApi(request: APIRequestContext, user: TestUser): P
             if (response.status() !== 201) {
                 throw new Error(`No se pudo preparar el pago recurrente: HTTP ${String(response.status())}`);
             }
+            return (await response.json()) as SeededRecurring;
+        },
+        async tryRecurring(data) {
+            const response = await request.post("/api/v1/pagos-recurrentes", { headers, data });
+            return { status: response.status(), body: (await response.json()) as RawResponse["body"] };
+        },
+        async confirmRecurring(id, data) {
+            const response = await request.post(`/api/v1/pagos-recurrentes/${id}/confirmaciones`, { headers, data });
+            return { status: response.status(), body: (await response.json()) as RawResponse["body"] };
+        },
+        async recurringOccurrences(paymentId, from, to) {
+            const query = new URLSearchParams({ paymentId, from, to, limit: "100" });
+            const response = await request.get(`/api/v1/pagos-recurrentes/ocurrencias?${query.toString()}`, {
+                headers,
+            });
+            if (response.status() !== 200) {
+                throw new Error(`No se pudieron leer las ocurrencias: HTTP ${String(response.status())}`);
+            }
+            return ((await response.json()) as { data: SeededOccurrence[] }).data;
+        },
+        async movements(accountId) {
+            const response = await request.get(`/api/v1/accounts/${accountId}/movements?limit=100`, { headers });
+            if (response.status() !== 200) {
+                throw new Error(`No se pudieron leer los movimientos: HTTP ${String(response.status())}`);
+            }
+            const body = (await response.json()) as { data?: { id: string; description: string }[] };
+            return body.data ?? [];
         },
         async cycle(cardId, cutOffDate) {
             const query = new URLSearchParams({ limit: "1" });
