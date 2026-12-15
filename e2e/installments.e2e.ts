@@ -3,6 +3,7 @@ import { isDesktop, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, type SeededAccount } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { newUser, registerViaApi } from "./support/users";
+import { expectTouchTarget } from "./support/geometry";
 
 type Request = Parameters<typeof registerViaApi>[0];
 
@@ -555,7 +556,7 @@ test.describe("compras a plazos: movimiento, tema y contrato", () => {
             }));
             expect(contrast(pill.color, pill.background)).toBeGreaterThanOrEqual(4.5);
             for (const control of [item.getByRole("button", { name: /^Pagar mensualidad/ }), chip(page, "Activas")]) {
-                expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+                await expectTouchTarget(control, { axis: "height" });
             }
             const mobile = !isDesktop(page);
             if (mobile) {

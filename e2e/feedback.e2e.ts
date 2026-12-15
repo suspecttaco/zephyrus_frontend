@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goHome, goToProfile, mockUnreadCount, signIn } from "./support/access";
 import { registerViaApi } from "./support/users";
+import { expectTouchTarget } from "./support/geometry";
 
 async function toProfile(page: Page, request: Parameters<typeof registerViaApi>[0]) {
     const user = await registerViaApi(request);
@@ -22,9 +23,7 @@ test.describe("avisos", () => {
         const toast = region.getByRole("status").filter({ hasText: "Perfil actualizado." });
         await expect(toast).toBeVisible();
         const close = toast.getByRole("button", { name: "Cerrar aviso" });
-        const box = await close.boundingBox();
-        expect(box?.width).toBeGreaterThanOrEqual(44);
-        expect(box?.height).toBeGreaterThanOrEqual(44);
+        await expectTouchTarget(close);
         await close.click();
         await expect(toast).toBeHidden();
     });
@@ -74,7 +73,7 @@ test.describe("diálogo de confirmación", () => {
         const confirm = dialog.getByRole("button", { name: "Descartar" });
         await expect(cancel).toBeFocused();
         for (const button of [cancel, confirm]) {
-            await expect.poll(async () => (await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+            await expectTouchTarget(button, { axis: "height" });
         }
         for (let i = 0; i < 4; i++) {
             await page.keyboard.press("Tab");

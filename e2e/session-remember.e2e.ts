@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectTouchTarget } from "./support/geometry";
 import { contrast } from "./support/contrast";
 import { signIn, storedSession } from "./support/access";
 import { LIVE_COOKIE, REFRESH_URL, REVOKE_URL, refreshCookie, renewalCalls, countRequests } from "./support/session";
@@ -94,7 +95,7 @@ test.describe("mantener sesión", () => {
             const checkbox = page.getByLabel("Mantener sesión iniciada en este equipo");
             await expect(checkbox).toBeVisible();
             const label = page.locator("label", { hasText: "Mantener sesión iniciada en este equipo" });
-            expect((await label.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+            await expectTouchTarget(label, { axis: "height" });
             await expect(page.getByRole("status")).toContainText("Tu sesión ya no es válida");
             await page.keyboard.press("Tab");
             await checkbox.focus();

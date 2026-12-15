@@ -10,6 +10,7 @@ import {
     trackConsole,
 } from "./support/access";
 import { registerViaApi, type TestUser } from "./support/users";
+import { expectTouchTarget } from "./support/geometry";
 
 async function loggedIn(page: Page, request: Parameters<typeof registerViaApi>[0], unread = 0): Promise<TestUser> {
     const user = await registerViaApi(request);
@@ -68,7 +69,7 @@ test.describe("estructura del shell", () => {
             const block = page.getByRole("button", { name: `Menú de cuenta de ${user.name}` });
             await expect(block).toHaveAttribute("aria-haspopup", "dialog");
             await expect(block).toHaveAttribute("aria-expanded", "false");
-            expect((await block.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+            await expectTouchTarget(block, { axis: "height" });
             await expect(block).toContainText("Miembro");
             for (let i = 0; i < 12 && !(await block.evaluate((el) => el === document.activeElement)); i++) {
                 await page.keyboard.press("Tab");
@@ -132,9 +133,9 @@ test.describe("estructura del shell", () => {
         const viewport = page.viewportSize();
         const menuBox = await menu.boundingBox();
         const bellBox = await bell.boundingBox();
+        await expectTouchTarget(menu);
+        await expectTouchTarget(bell);
         for (const box of [menuBox, bellBox]) {
-            expect(box?.width).toBeGreaterThanOrEqual(44);
-            expect(box?.height).toBeGreaterThanOrEqual(44);
             expect(box?.y ?? 0).toBeGreaterThanOrEqual(8);
             expect(box?.x ?? 0).toBeGreaterThanOrEqual(8);
             expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((viewport?.width ?? 0) - 8);
@@ -233,7 +234,7 @@ test.describe("panel de navegación móvil", () => {
     test("abre con foco atrapado, Escape devuelve el foco, el velo y los ítems cierran", async ({ page, request }) => {
         await loggedIn(page, request);
         const menu = page.getByRole("button", { name: "Abrir menú de navegación" });
-        expect((await menu.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await expectTouchTarget(menu, { axis: "height" });
         await menu.click();
         const drawer = page.getByRole("dialog", { name: "Menú de navegación" });
         await expect(drawer).toBeVisible();
@@ -303,7 +304,7 @@ test.describe("cabecera: campana y menú de usuario", () => {
     }) => {
         await loggedIn(page, request, 3);
         const bell = page.getByRole("button", { name: "Notificaciones, 3 sin leer" });
-        expect((await bell.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
+        await expectTouchTarget(bell, { axis: "width" });
         await bell.click();
         const panel = page.getByRole("dialog", { name: "Notificaciones" });
         await expect(panel).toContainText("Tienes 3 avisos sin leer.");
@@ -348,7 +349,7 @@ test.describe("cabecera: campana y menú de usuario", () => {
         const profile = panel.getByRole("link", { name: "Perfil" });
         await expect(profile).toBeFocused();
         for (const target of [profile, panel.getByRole("button", { name: "Cerrar sesión" })]) {
-            await expect.poll(async () => (await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+            await expectTouchTarget(target, { axis: "height" });
         }
         await page.keyboard.press("Escape");
         await expect(panel).toBeHidden();
@@ -366,32 +367,47 @@ test.describe("foco y desplazamiento", () => {
     }) => {
         await loggedIn(page, request);
         await goToProfile(page);
+        // El panel que lanzó la navegación sigue en su animación de salida y también tiene un «Cerrar sesión»; enfocarlo pierde el foco al desmontarse.
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await page.setViewportSize({ width: isDesktop(page) ? 1280 : 412, height: 500 });
-        const padding = await page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingTop);
+        const readPadding = () => page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingTop);
         if (isDesktop(page)) {
-            expect(padding).toBe("auto");
+            await expect.poll(readPadding).toBe("auto");
         } else {
-            expect(Number.parseFloat(padding)).toBeGreaterThanOrEqual(72);
+            await expect.poll(async () => Number.parseFloat(await readPadding())).toBeGreaterThanOrEqual(72);
         }
-        await page.getByRole("button", { name: "Cerrar sesión" }).last().focus();
+        const signOut = page.getByRole("main").getByRole("button", { name: "Cerrar sesión" }).last();
+        await signOut.focus();
+        await expect(signOut).toBeFocused();
         await page.getByRole("main").evaluate((el) => {
             el.scrollIntoView({ block: "end" });
         });
         await page.evaluate(() => {
             window.scrollTo(0, document.documentElement.scrollHeight);
         });
-        for (let i = 0; i < 12; i++) {
-            await page.keyboard.press("Shift+Tab");
-            const field = page.getByLabel("Correo electrónico");
-            if (await field.evaluate((el) => el === document.activeElement)) {
-                break;
-            }
-        }
-        await expect(page.getByLabel("Correo electrónico")).toBeFocused();
-        await page.waitForTimeout(300);
-        const top = (await page.getByLabel("Correo electrónico").boundingBox())?.y ?? 0;
+        const field = page.getByLabel("Correo electrónico");
+        await expect
+            .poll(
+                async () => {
+                    await page.keyboard.press("Shift+Tab");
+                    return field.evaluate((el) => el === document.activeElement);
+                },
+                { timeout: 10_000, intervals: [50] },
+            )
+            .toBe(true);
         if (!isDesktop(page)) {
-            expect(top).toBeGreaterThanOrEqual(56);
+            let previous = Number.NaN;
+            await expect
+                .poll(
+                    async () => {
+                        const y = (await field.boundingBox())?.y ?? 0;
+                        const settled = y === previous;
+                        previous = y;
+                        return settled ? y : -1;
+                    },
+                    { intervals: [100] },
+                )
+                .toBeGreaterThanOrEqual(56);
         }
     });
 });

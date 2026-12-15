@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goToProfile, mockUnreadCount, signIn } from "./support/access";
 import { registerViaApi } from "./support/users";
+import { expectTouchTarget } from "./support/geometry";
 
 async function toProfile(page: Page, request: Parameters<typeof registerViaApi>[0]) {
     const user = await registerViaApi(request);
@@ -21,7 +22,7 @@ test.describe("interruptor de tema", () => {
         expect(await themeColor(page)).toBe("#f7f8fa");
         const toggle = page.getByRole("switch", { name: "Modo oscuro" });
         await expect(toggle).toHaveAttribute("aria-checked", "false");
-        expect((await toggle.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await expectTouchTarget(toggle, { axis: "height" });
     });
 
     test("cambia de inmediato, persiste en localStorage y sobrevive a la recarga", async ({ page, request }) => {

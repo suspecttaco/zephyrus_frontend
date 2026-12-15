@@ -3,6 +3,7 @@ import { isDesktop, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, civilNoon, civilToday, dayOfMonth, type AccountsApiSession } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { newUser, registerViaApi } from "./support/users";
+import { expectTouchTarget } from "./support/geometry";
 
 type Request = Parameters<typeof registerViaApi>[0];
 
@@ -368,7 +369,7 @@ test.describe("cortes y pagos: historial", () => {
         await expect(tab(page, "Ciclo")).toHaveAttribute("aria-selected", "true");
         await page.keyboard.press("End");
         await expect(tab(page, "Pagos")).toHaveAttribute("aria-selected", "true");
-        expect((await tab(page, "Pagos").boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await expectTouchTarget(tab(page, "Pagos"), { axis: "height" });
     });
 
     test("pagina el historial de 20 en 20", async ({ page, request }) => {
@@ -640,7 +641,7 @@ test.describe("cortes y pagos: aspecto", () => {
                 page.getByRole("button", { name: /^Ciclo siguiente/ }),
                 tab(page, "Pagos"),
             ]) {
-                expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+                await expectTouchTarget(button, { axis: "height" });
             }
             const cardSurface = await page
                 .locator("zx-cycle-totals article")
@@ -659,9 +660,7 @@ test.describe("cortes y pagos: aspecto", () => {
                 .evaluate((el) => getComputedStyle(el).backgroundColor);
             const previewColor = await page.getByTestId("preview-debt").evaluate((el) => getComputedStyle(el).color);
             expect(contrast(previewColor, previewSurface)).toBeGreaterThanOrEqual(4.5);
-            expect(
-                (await page.getByRole("button", { name: "Confirmar pago" }).boundingBox())?.height ?? 0,
-            ).toBeGreaterThanOrEqual(44);
+            await expectTouchTarget(page.getByRole("button", { name: "Confirmar pago" }), { axis: "height" });
         });
     }
 

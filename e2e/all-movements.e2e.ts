@@ -3,6 +3,7 @@ import { isDesktop, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, type AccountsApiSession, type SeededAccount } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { newUser, registerViaApi } from "./support/users";
+import { expectTouchTarget } from "./support/geometry";
 
 type Request = Parameters<typeof registerViaApi>[0];
 
@@ -219,7 +220,7 @@ test.describe("movimientos globales", () => {
                 moreFilters(page),
                 page.getByLabel("Buscar en la descripción"),
             ]) {
-                expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+                await expectTouchTarget(control, { axis: "height" });
             }
         });
     }

@@ -3,6 +3,7 @@ import { mockUnreadCount, signIn } from "./support/access";
 import { accountsApi } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { newUser, registerViaApi } from "./support/users";
+import { expectTouchTarget } from "./support/geometry";
 
 type Request = Parameters<typeof registerViaApi>[0];
 
@@ -564,7 +565,7 @@ test.describe("movimientos: movimiento y temas", () => {
             }));
             expect(contrast(pill.color, pill.background)).toBeGreaterThanOrEqual(4.5);
             for (const control of [chip(page, "Egresos"), moreFilters(page)]) {
-                expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+                await expectTouchTarget(control, { axis: "height" });
             }
 
             await page.goto(`/movimientos/nuevo?cuenta=${nomina.id}&tipo=TRANSFERENCIA`);
@@ -576,7 +577,7 @@ test.describe("movimientos: movimiento y temas", () => {
                 background: getComputedStyle(el).backgroundColor,
             }));
             expect(contrast(cardColors.color, cardColors.background)).toBeGreaterThanOrEqual(4.5);
-            expect((await card.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+            await expectTouchTarget(card, { axis: "height" });
         });
     }
 });

@@ -4,6 +4,7 @@ import { accountsApi } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { contactDebt, householdDebt } from "./support/dashboard";
 import { newUser, registerViaApi } from "./support/users";
+import { expectTouchTarget } from "./support/geometry";
 
 type Request = Parameters<typeof registerViaApi>[0];
 
@@ -171,7 +172,7 @@ test.describe("inicio: tablero", () => {
             const color = await page.getByTestId("assets").evaluate((el) => getComputedStyle(el).color);
             expect(contrast(color, surface)).toBeGreaterThanOrEqual(4.5);
             const refresh = page.getByRole("button", { name: "Actualizar" });
-            expect((await refresh.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+            await expectTouchTarget(refresh, { axis: "height" });
             const animation = await board(page)
                 .locator(".zx-item-in")
                 .first()

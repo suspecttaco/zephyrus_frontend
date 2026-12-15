@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectTouchTarget } from "./support/geometry";
 import {
     fillLogin,
     fillRegister,
@@ -154,12 +155,9 @@ test.describe("accesibilidad y maquetación", () => {
             page.getByRole("button", { name: "Entrar", exact: true }),
         ];
         for (const target of targets) {
-            const box = await target.boundingBox();
-            expect(box?.height ?? 0, await target.evaluate((el) => el.outerHTML.slice(0, 60))).toBeGreaterThanOrEqual(
-                44,
-            );
+            await expectTouchTarget(target, { axis: "height" });
         }
-        expect((await targets[4]?.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
+        await expectTouchTarget(page.getByRole("button", { name: "Mostrar contraseña" }), { axis: "width" });
         await page.getByLabel("Correo electrónico").focus();
         const ring = await page.getByLabel("Correo electrónico").evaluate((el) => getComputedStyle(el).boxShadow);
         expect(ring).toContain("rgb(0, 55, 176)");

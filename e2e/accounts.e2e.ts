@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { goToAccounts, isDesktop, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi } from "./support/accounts";
 import { newUser, registerViaApi } from "./support/users";
+import { expectTouchTarget } from "./support/geometry";
 
 type Request = Parameters<typeof registerViaApi>[0];
 
@@ -418,16 +419,12 @@ test.describe("cuentas", () => {
         await api.create({ name: "Nómina", type: "DEBIT" });
         await open(page, user);
         for (const name of ["Editar Nómina", "Eliminar Nómina"]) {
-            const box = await page.getByLabel(name).boundingBox();
-            expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-            expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+            await expectTouchTarget(page.getByLabel(name));
         }
         await page.goto("/cuentas/nueva");
         for (const radio of ["Débito", "Crédito", "Efectivo"]) {
-            expect((await page.getByRole("radio", { name: radio }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
-                44,
-            );
+            await expectTouchTarget(page.getByRole("radio", { name: radio }), { axis: "height" });
         }
-        expect((await page.getByLabel("Nombre de la cuenta").boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await expectTouchTarget(page.getByLabel("Nombre de la cuenta"), { axis: "height" });
     });
 });
