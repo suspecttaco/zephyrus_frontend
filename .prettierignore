@@ -3,6 +3,7 @@ dist/
 node_modules/
 package-lock.json
 playwright-report/
+ci-report/
 test-results/
 coverage/
 src/app/core/api/generated/

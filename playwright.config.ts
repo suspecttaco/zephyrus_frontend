@@ -4,16 +4,24 @@ import { defineConfig, devices } from "@playwright/test";
 const backendPort = process.env["E2E_BACKEND_PORT"] ?? "3000";
 const frontendPort = process.env["E2E_FRONTEND_PORT"] ?? "4200";
 const defaultPorts = backendPort === "3000" && frontendPort === "4200";
+const ci = !!process.env["CI"];
 
 export default defineConfig({
     testDir: "e2e",
     testMatch: "**/*.e2e.ts",
     fullyParallel: true,
-    forbidOnly: !!process.env["CI"],
-    reporter: process.env["CI"] ? "github" : "list",
+    forbidOnly: ci,
+    retries: ci ? 1 : 0,
+    workers: ci ? 2 : undefined,
+    reporter: ci
+        ? [["github"], ["html", { open: "never" }], ["json", { outputFile: "ci-report/results.json" }]]
+        : "list",
     use: {
         baseURL: `http://localhost:${frontendPort}`,
-        trace: "retain-on-failure",
+        // Las trazas llevan Authorization, cookies y contraseñas; los artefactos de un repositorio público los puede bajar cualquiera.
+        trace: ci ? "off" : "retain-on-failure",
+        video: "off",
+        screenshot: ci ? "only-on-failure" : "off",
     },
     projects: [
         {
@@ -44,7 +52,7 @@ export default defineConfig({
                 REFRESH_REUSE_GRACE_SECONDS: "3",
                 REFRESH_RATE_LIMIT_MAX: "1000",
             },
-            reuseExistingServer: !process.env["CI"],
+            reuseExistingServer: !ci,
             timeout: 120_000,
         },
         {
@@ -53,7 +61,7 @@ export default defineConfig({
                 : `npx ng serve --port ${frontendPort} --proxy-config e2e/support/proxy.conf.cjs`,
             url: `http://localhost:${frontendPort}`,
             ...(defaultPorts ? {} : { env: { E2E_BACKEND_PORT: backendPort, NG_BUILD_CACHE: "false" } }),
-            reuseExistingServer: !process.env["CI"],
+            reuseExistingServer: !ci,
             timeout: 120_000,
         },
     ],

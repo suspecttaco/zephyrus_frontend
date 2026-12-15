@@ -7,6 +7,7 @@ npm-debug.log
 .angular/
 coverage/
 playwright-report/
+ci-report/
 test-results/
 .vscode/
 .idea/

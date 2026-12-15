@@ -1,0 +1,233 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BACKEND_REPOSITORY: suspecttaco/zephyrus_backend
+  # Commit publicado del backend contra el que se prueba. Seguir su rama dev pondría este CI
+  # en rojo por cambios ajenos al frontend; se sube a mano en la misma feature que sincroniza
+  # el contrato (npm run api:generate).
+  BACKEND_REF: 0fa5ec92f279139342b7c885fc5178420c13e021
+
+defaults:
+  run:
+    shell: bash
+    working-directory: frontend
+
+jobs:
+  static:
+    name: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: frontend
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # Sin scripts de instalación: no se ejecuta husky y el lockfile manda. La build y las pruebas no los necesitan.
+      - name: Instalar dependencias
+        run: npm ci --ignore-scripts
+      - name: Comprobar tipos
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Formato
+        run: npm run format:check
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: frontend
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci --ignore-scripts
+      # El presupuesto de angular.json falla la build por encima de 500 kB; un aviso no la falla, por eso el paso siguiente.
+      - name: Compilar
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee ../build.log
+      - name: Sin avisos de compilación
+        run: |
+          if grep -n "WARNING" ../build.log; then
+            echo "La compilación imprimió avisos."
+            exit 1
+          fi
+      - name: Tamaño inicial
+        run: |
+          {
+            echo "### Tamaño inicial"
+            echo
+            echo '```'
+            grep "Initial total" ../build.log || echo "Sin línea de tamaño inicial."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  unit:
+    name: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: frontend
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci --ignore-scripts
+      - name: Pruebas unitarias
+        run: npm test
+      - name: Pruebas de los scripts de CI
+        run: npm run test:scripts
+
+  contract:
+    name: contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: frontend
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.BACKEND_REPOSITORY }}
+          ref: ${{ env.BACKEND_REF }}
+          path: backend
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+      - name: Instalar dependencias del frontend
+        run: npm ci --ignore-scripts
+      - name: Instalar dependencias del backend
+        working-directory: backend
+        run: npm ci --ignore-scripts
+      # El JWT_SECRET es un literal solo de CI: el backend corre en memoria y muere con el job.
+      - name: Arrancar el backend
+        working-directory: backend
+        run: |
+          PORT=3000 PERSISTENCE_DRIVER=memory QUEUE_DRIVER=memory LOG_LEVEL=warn \
+            JWT_SECRET=ci-only-jwt-secret-0123456789-abcdefghijklmnop \
+            node --import tsx src/server.ts > "$RUNNER_TEMP/backend.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/backend.pid"
+          for _ in $(seq 1 60); do
+            if curl -fs http://localhost:3000/api/v1/health > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/backend.log"
+          exit 1
+      - name: Contrato de la API
+        run: npm run api:check
+      - name: Mensajes de validación
+        run: npm run api:messages
+      - name: Apagar el backend
+        if: always()
+        run: kill "$(cat "$RUNNER_TEMP/backend.pid")" || true
+      - name: Subir el log del backend
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: contract-backend-log
+          path: ${{ runner.temp }}/backend.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+  e2e:
+    name: e2e (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [mobile, desktop]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: frontend
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.BACKEND_REPOSITORY }}
+          ref: ${{ env.BACKEND_REF }}
+          path: backend
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+      - name: Instalar dependencias del frontend
+        run: npm ci --ignore-scripts
+      - name: Instalar dependencias del backend
+        working-directory: backend
+        run: npm ci --ignore-scripts
+      - name: Versión de Playwright
+        id: playwright-version
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Caché de navegadores
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+      - name: Instalar navegador y bibliotecas
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      # La caché guarda el navegador pero no las bibliotecas del sistema.
+      - name: Instalar bibliotecas del sistema
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      # Playwright levanta el backend en memoria y npm start por su webServer; con CI no reutiliza servidores.
+      - name: Ejecutar las pruebas e2e
+        run: npx playwright test --project=${{ matrix.project }}
+      - name: Resumen de pruebas intermitentes
+        if: always()
+        run: node scripts/ci-flaky-summary.mjs ci-report/results.json
+      # Solo informe y capturas de las pruebas fallidas: sin trazas, vídeo ni red (el repositorio es público).
+      - name: Subir el informe
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-${{ matrix.project }}
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
