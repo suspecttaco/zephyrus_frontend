@@ -3,13 +3,18 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { ApiError, errorInterceptor, type components } from "@app/core/api";
+import { AuthChannel } from "./auth-channel";
 import { authInterceptor } from "./auth.interceptor";
 import { AuthService } from "./auth.service";
+import { HINT_KEY, HINT_STORAGE, SessionHint } from "./session-hint";
 import { SESSION_STORAGE_KEY, STORAGE } from "./session-store";
 
 const TOKEN = "aaa.bbb.ccc";
-const OTHER_TOKEN = "ddd.eee.fff";
+const NEXT_TOKEN = "ddd.eee.fff";
 const NOW = new Date("2026-12-05T12:00:00Z").getTime();
+const REFRESH = "/api/v1/auth/refresh-token";
+const REVOKE = "/api/v1/auth/refresh-token/revoke";
+const REFRESH_SECRET = "R".repeat(43);
 
 const USER: components["schemas"]["User"] = {
     id: "0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11",
@@ -19,45 +24,90 @@ const USER: components["schemas"]["User"] = {
     createdAt: "2026-12-05T10:00:00.000Z",
 };
 
-function session(token = TOKEN, expiresIn = 3600): components["schemas"]["AuthSession"] {
-    return { user: USER, accessToken: token, tokenType: "Bearer", expiresIn };
+function session(token = TOKEN, expiresIn = 3600, user = USER): components["schemas"]["AuthSession"] {
+    return { user, accessToken: token, tokenType: "Bearer", expiresIn };
 }
 
-function problem(status: number, code: string) {
-    return { body: { error: { code, message: "x" } }, init: { status, statusText: "err" } };
+function problem(status: number, code: string, headers: Record<string, string> = {}) {
+    return { body: { error: { code, message: "x" } }, init: { status, statusText: "err", headers } };
 }
 
-function setup(url = "/cuentas") {
+function setup(url = "/cuentas?x=1") {
     const router = { url, navigate: vi.fn().mockResolvedValue(true) };
+    const channel = {
+        postLogout: vi.fn(),
+        handler: null as (() => void) | null,
+        onLogout: vi.fn((handler: () => void) => {
+            channel.handler = handler;
+            return () => undefined;
+        }),
+    };
     TestBed.configureTestingModule({
         providers: [
             provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
             provideHttpClientTesting(),
             { provide: STORAGE, useValue: sessionStorage },
+            { provide: HINT_STORAGE, useValue: localStorage },
             { provide: Router, useValue: router },
+            { provide: AuthChannel, useValue: channel },
         ],
     });
-    return { service: TestBed.inject(AuthService), http: TestBed.inject(HttpTestingController), router };
+    return {
+        service: TestBed.inject(AuthService),
+        http: TestBed.inject(HttpTestingController),
+        hint: TestBed.inject(SessionHint),
+        router,
+        channel,
+    };
 }
+
+type Ctx = ReturnType<typeof setup>;
 
 function stored(expiresAt: number, token = TOKEN) {
     sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ accessToken: token, expiresAt }));
 }
 
+async function tick(ms = 0) {
+    await vi.advanceTimersByTimeAsync(ms);
+}
+
+async function loggedIn(ctx: Ctx, options: { remember?: boolean; expiresIn?: number } = {}) {
+    const done = ctx.service.login({ email: "a@b.c", password: "x", remember: options.remember });
+    ctx.http.expectOne("/api/v1/auth/login").flush(session(TOKEN, options.expiresIn ?? 3600));
+    await done;
+}
+
+function setVisibility(state: "visible" | "hidden") {
+    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+}
+
+function clearCookies() {
+    for (const part of document.cookie.split(";")) {
+        const name = part.split("=")[0]?.trim();
+        if (name) {
+            document.cookie = `${name}=; Path=/; Max-Age=0`;
+        }
+    }
+}
+
 describe("AuthService", () => {
     beforeEach(() => {
         sessionStorage.clear();
+        localStorage.clear();
+        clearCookies();
         vi.useFakeTimers();
         vi.setSystemTime(NOW);
+        vi.spyOn(Math, "random").mockReturnValue(0.5);
     });
 
     afterEach(() => {
+        Reflect.deleteProperty(document, "visibilityState");
         vi.useRealTimers();
         vi.restoreAllMocks();
     });
 
     describe("restore", () => {
-        it("sin sesión guardada queda anónimo sin llamar a la API", async () => {
+        it("sin sesión ni marcador queda anónimo sin ninguna petición", async () => {
             const { service, http } = setup();
             await service.restore();
             expect(service.status()).toBe("anonymous");
@@ -65,8 +115,8 @@ describe("AuthService", () => {
             http.expectNone(() => true);
         });
 
-        it("con sesión vigente pasa por checking, pide /auth/me con el token y queda autenticado", async () => {
-            stored(NOW + 60_000);
+        it("con sesión vigente pasa por checking, pide /auth/me con el token y queda autenticado sin rotar nada", async () => {
+            stored(NOW + 600_000);
             const { service, http } = setup();
             const done = service.restore();
             expect(service.status()).toBe("checking");
@@ -77,11 +127,11 @@ describe("AuthService", () => {
             expect(service.status()).toBe("authenticated");
             expect(service.user()).toEqual(USER);
             expect(service.role()).toBe("MEMBER");
-            expect(service.isAuthenticated()).toBe(true);
             expect(service.accessToken()).toBe(TOKEN);
+            http.expectNone(REFRESH);
         });
 
-        it("con sesión vencida borra y queda anónimo sin petición", async () => {
+        it("con sesión vencida y sin marcador borra y queda anónimo sin petición", async () => {
             stored(NOW - 1);
             const { service, http } = setup();
             await service.restore();
@@ -110,8 +160,8 @@ describe("AuthService", () => {
             http.expectNone(() => true);
         });
 
-        it("/auth/me con 401 borra y queda anónimo sin navegar", async () => {
-            stored(NOW + 60_000);
+        it("/auth/me con 401 y sin marcador queda anónimo, sin renovar ni navegar", async () => {
+            stored(NOW + 600_000);
             const { service, http, router } = setup();
             const done = service.restore();
             const { body, init } = problem(401, "unauthorized");
@@ -119,22 +169,44 @@ describe("AuthService", () => {
             await expect(done).resolves.toBeUndefined();
             expect(service.status()).toBe("anonymous");
             expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+            http.expectNone(REFRESH);
             expect(router.navigate).not.toHaveBeenCalled();
         });
 
-        it("/auth/me con 500 queda anónimo con el almacenamiento vacío", async () => {
-            stored(NOW + 60_000);
-            const { service, http } = setup();
+        it("/auth/me con 401 y marcador renueva y autentica con el usuario de la renovación, sin otro /auth/me", async () => {
+            stored(NOW + 600_000);
+            const { service, http, hint } = setup();
+            hint.write("remember");
             const done = service.restore();
-            const { body, init } = problem(500, "internal_server_error");
+            const { body, init } = problem(401, "unauthorized");
             http.expectOne("/api/v1/auth/me").flush(body, init);
+            await tick();
+            http.expectOne(REFRESH).flush(session(NEXT_TOKEN));
             await done;
-            expect(service.status()).toBe("anonymous");
-            expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+            expect(service.status()).toBe("authenticated");
+            expect(service.accessToken()).toBe(NEXT_TOKEN);
+            http.expectNone("/api/v1/auth/me");
         });
 
+        it.each([500, 503])(
+            "/auth/me con %i queda anónimo conservando el marcador y vacía el almacenamiento",
+            async (status) => {
+                stored(NOW + 600_000);
+                const { service, http, hint } = setup();
+                hint.write("remember");
+                const done = service.restore();
+                const { body, init } = problem(status, "internal_server_error");
+                http.expectOne("/api/v1/auth/me").flush(body, init);
+                await done;
+                expect(service.status()).toBe("anonymous");
+                expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+                expect(localStorage.getItem(HINT_KEY)).toBe("remember");
+                http.expectNone(REFRESH);
+            },
+        );
+
         it("sin red queda anónimo", async () => {
-            stored(NOW + 60_000);
+            stored(NOW + 600_000);
             const { service, http } = setup();
             const done = service.restore();
             http.expectOne("/api/v1/auth/me").error(new ProgressEvent("error"));
@@ -143,25 +215,160 @@ describe("AuthService", () => {
         });
 
         it("tras 8 s de espera queda anónimo, cancela la petición y no rechaza", async () => {
-            stored(NOW + 60_000);
+            stored(NOW + 600_000);
             const { service, http } = setup();
             const done = service.restore();
             const req = http.expectOne("/api/v1/auth/me");
-            vi.advanceTimersByTime(8000);
+            await tick(8000);
             await expect(done).resolves.toBeUndefined();
             expect(req.cancelled).toBe(true);
             expect(service.status()).toBe("anonymous");
             expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
         });
+
+        it("sin sesión pero con marcador renueva por cookie y autentica sin pedir /auth/me", async () => {
+            const { service, http, hint } = setup();
+            hint.write("remember");
+            const done = service.restore();
+            const req = http.expectOne(REFRESH);
+            expect(req.request.body).toEqual({});
+            req.flush(session(NEXT_TOKEN, 3600, { ...USER, name: "Ana B" }));
+            await done;
+            expect(service.status()).toBe("authenticated");
+            expect(service.user()?.name).toBe("Ana B");
+            expect(JSON.parse(sessionStorage.getItem(SESSION_STORAGE_KEY) ?? "{}")).toEqual({
+                accessToken: NEXT_TOKEN,
+                expiresAt: NOW + 3_600_000,
+            });
+            http.expectNone("/api/v1/auth/me");
+        });
+
+        it("con sesión vencida y marcador renueva por cookie", async () => {
+            stored(NOW - 5000);
+            const { service, http, hint } = setup();
+            hint.write("remember");
+            const done = service.restore();
+            http.expectOne(REFRESH).flush(session());
+            await done;
+            expect(service.status()).toBe("authenticated");
+            http.expectNone("/api/v1/auth/me");
+        });
+
+        it("marcador browser con zx_live presente renueva", async () => {
+            const { service, http, hint } = setup();
+            hint.write("browser");
+            const done = service.restore();
+            http.expectOne(REFRESH).flush(session());
+            await done;
+            expect(service.status()).toBe("authenticated");
+        });
+
+        it("marcador browser sin zx_live revoca, borra el marcador al confirmarse y queda anónimo sin renovar", async () => {
+            const { service, http, hint } = setup();
+            hint.write("browser");
+            clearCookies();
+            const done = service.restore();
+            http.expectNone(REFRESH);
+            const req = http.expectOne(REVOKE);
+            expect(req.request.method).toBe("POST");
+            expect(req.request.body).toEqual({});
+            expect(localStorage.getItem(HINT_KEY)).toBe("browser");
+            req.flush(null, { status: 204, statusText: "No Content" });
+            await done;
+            expect(service.status()).toBe("anonymous");
+            expect(localStorage.getItem(HINT_KEY)).toBeNull();
+        });
+
+        it.each(["5xx", "red"] as const)(
+            "si la revocación falla (%s) conserva el marcador, queda anónimo y no renueva",
+            async (kind) => {
+                const { service, http, hint } = setup();
+                hint.write("browser");
+                clearCookies();
+                const done = service.restore();
+                const req = http.expectOne(REVOKE);
+                if (kind === "5xx") {
+                    const { body, init } = problem(500, "internal_server_error");
+                    req.flush(body, init);
+                } else {
+                    req.error(new ProgressEvent("error"));
+                }
+                await expect(done).resolves.toBeUndefined();
+                expect(service.status()).toBe("anonymous");
+                expect(localStorage.getItem(HINT_KEY)).toBe("browser");
+                http.expectNone(REFRESH);
+            },
+        );
+
+        it("tras un fallo de la revocación, la siguiente restauración la reintenta y entonces borra el marcador", async () => {
+            const first = setup();
+            first.hint.write("browser");
+            clearCookies();
+            const failing = first.service.restore();
+            first.http.expectOne(REVOKE).error(new ProgressEvent("error"));
+            await failing;
+            expect(localStorage.getItem(HINT_KEY)).toBe("browser");
+            TestBed.resetTestingModule();
+            const second = setup();
+            const retry = second.service.restore();
+            second.http.expectOne(REVOKE).flush(null, { status: 204, statusText: "No Content" });
+            await retry;
+            expect(localStorage.getItem(HINT_KEY)).toBeNull();
+            second.http.expectNone(REFRESH);
+        });
+
+        it("con /auth/me 401, marcador browser y sin zx_live aplica la revocación, no la renovación", async () => {
+            stored(NOW + 600_000);
+            const { service, http, hint } = setup();
+            hint.write("browser");
+            clearCookies();
+            const done = service.restore();
+            const { body, init } = problem(401, "unauthorized");
+            http.expectOne("/api/v1/auth/me").flush(body, init);
+            await tick();
+            http.expectNone(REFRESH);
+            http.expectOne(REVOKE).flush(null, { status: 204, statusText: "No Content" });
+            await done;
+            expect(service.status()).toBe("anonymous");
+        });
+
+        it("renovación denegada al restaurar borra marcadores y queda anónimo sin navegar ni avisar", async () => {
+            const { service, http, hint, router } = setup();
+            hint.write("remember");
+            const done = service.restore();
+            const { body, init } = problem(401, "unauthorized");
+            http.expectOne(REFRESH).flush(body, init);
+            await done;
+            expect(service.status()).toBe("anonymous");
+            expect(localStorage.getItem(HINT_KEY)).toBeNull();
+            expect(router.navigate).not.toHaveBeenCalled();
+        });
+
+        it("renovación fallida al restaurar queda anónimo conservando el marcador", async () => {
+            const { service, http, hint, router } = setup();
+            hint.write("remember");
+            const done = service.restore();
+            const { body, init } = problem(500, "internal_server_error");
+            http.expectOne(REFRESH).flush(body, init);
+            await expect(done).resolves.toBeUndefined();
+            expect(service.status()).toBe("anonymous");
+            expect(localStorage.getItem(HINT_KEY)).toBe("remember");
+            expect(router.navigate).not.toHaveBeenCalled();
+        });
     });
 
     describe("login y registro", () => {
-        it("login guarda { accessToken, expiresAt } sin llamar a /auth/me ni guardar el usuario", async () => {
+        it("login envía { email, password, refreshTransport: 'cookie' } sin Authorization y guarda solo { accessToken, expiresAt }", async () => {
             const { service, http } = setup();
             const done = service.login({ email: "Ana@Example.com", password: "  clave1  " });
             const req = http.expectOne("/api/v1/auth/login");
-            expect(req.request.body).toEqual({ email: "Ana@Example.com", password: "  clave1  " });
+            expect(req.request.body).toEqual({
+                email: "Ana@Example.com",
+                password: "  clave1  ",
+                refreshTransport: "cookie",
+            });
             expect(req.request.headers.has("Authorization")).toBe(false);
+            expect(req.request.withCredentials).toBe(true);
             req.flush(session());
             await done;
             http.expectNone("/api/v1/auth/me");
@@ -170,14 +377,19 @@ describe("AuthService", () => {
             const raw = sessionStorage.getItem(SESSION_STORAGE_KEY) ?? "";
             expect(JSON.parse(raw)).toEqual({ accessToken: TOKEN, expiresAt: NOW + 3_600_000 });
             expect(raw).not.toContain("ana@example.com");
-            expect(localStorage.length).toBe(0);
         });
 
-        it("register envía exactamente { name, email, password } y guarda la sesión", async () => {
+        it("register envía { name, email, password, refreshTransport: 'cookie' } y guarda la sesión", async () => {
             const { service, http } = setup();
             const done = service.register({ name: "Ana", email: "ana@example.com", password: "clave123" });
             const req = http.expectOne("/api/v1/auth/register");
-            expect(req.request.body).toEqual({ name: "Ana", email: "ana@example.com", password: "clave123" });
+            expect(req.request.body).toEqual({
+                name: "Ana",
+                email: "ana@example.com",
+                password: "clave123",
+                refreshTransport: "cookie",
+            });
+            expect(req.request.withCredentials).toBe(true);
             req.flush(session(), { status: 201, statusText: "Created" });
             await done;
             http.expectNone(() => true);
@@ -185,7 +397,44 @@ describe("AuthService", () => {
             expect(service.accessToken()).toBe(TOKEN);
         });
 
-        it("rechaza con el ApiError y deja la sesión anónima", async () => {
+        it("sin remember escribe el marcador browser y la cookie zx_live; con remember escribe remember", async () => {
+            const first = setup();
+            await loggedIn(first);
+            expect(localStorage.getItem(HINT_KEY)).toBe("browser");
+            expect(first.hint.browserAlive()).toBe(true);
+            TestBed.resetTestingModule();
+            localStorage.clear();
+            clearCookies();
+            const second = setup();
+            await loggedIn(second, { remember: true });
+            expect(localStorage.getItem(HINT_KEY)).toBe("remember");
+            expect(second.hint.browserAlive()).toBe(false);
+        });
+
+        it("register con remember: true escribe el marcador remember", async () => {
+            const { service, http } = setup();
+            const done = service.register({ name: "Ana", email: "a@b.c", password: "x", remember: true });
+            http.expectOne("/api/v1/auth/register").flush(session(), { status: 201, statusText: "Created" });
+            await done;
+            expect(localStorage.getItem(HINT_KEY)).toBe("remember");
+        });
+
+        it("ignora un refreshToken que el servidor devolviera por error: no se guarda en ningún sitio", async () => {
+            const { service, http } = setup();
+            const done = service.login({ email: "a@b.c", password: "x", remember: true });
+            http.expectOne("/api/v1/auth/login").flush({
+                ...session(),
+                refreshToken: REFRESH_SECRET,
+                refreshExpiresIn: 604800,
+            });
+            await done;
+            const dump =
+                JSON.stringify([Object.entries(sessionStorage), Object.entries(localStorage)]) + document.cookie;
+            expect(dump).not.toContain(REFRESH_SECRET);
+            expect(JSON.stringify(service.user())).not.toContain(REFRESH_SECRET);
+        });
+
+        it("rechaza con el ApiError y deja la sesión anónima sin marcador", async () => {
             const { service, http } = setup();
             const done = service.login({ email: "a@b.c", password: "x" });
             const { body, init } = problem(401, "unauthorized");
@@ -193,197 +442,538 @@ describe("AuthService", () => {
             await expect(done).rejects.toBeInstanceOf(ApiError);
             expect(service.status()).toBe("anonymous");
             expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+            expect(localStorage.getItem(HINT_KEY)).toBeNull();
         });
     });
 
-    describe("expiración", () => {
-        async function loggedIn(url?: string) {
-            const ctx = setup(url);
-            const done = ctx.service.login({ email: "a@b.c", password: "x" });
-            ctx.http.expectOne("/api/v1/auth/login").flush(session());
-            await done;
-            return ctx;
-        }
+    describe("handleUnauthorized y renovación", () => {
+        it("renueva, aplica el token nuevo y conserva status authenticated durante todo el proceso", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            const pending = ctx.service.handleUnauthorized(TOKEN);
+            expect(ctx.service.status()).toBe("authenticated");
+            const req = ctx.http.expectOne(REFRESH);
+            expect(req.request.body).toEqual({});
+            expect(req.request.headers.has("Authorization")).toBe(false);
+            expect(req.request.withCredentials).toBe(true);
+            expect(ctx.service.status()).toBe("authenticated");
+            req.flush(session(NEXT_TOKEN));
+            expect(await pending).toEqual({ kind: "token", token: NEXT_TOKEN });
+            expect(ctx.service.accessToken()).toBe(NEXT_TOKEN);
+            expect(ctx.service.status()).toBe("authenticated");
+            expect(
+                (JSON.parse(sessionStorage.getItem(SESSION_STORAGE_KEY) ?? "{}") as { accessToken: string })
+                    .accessToken,
+            ).toBe(NEXT_TOKEN);
+            expect(ctx.router.navigate).not.toHaveBeenCalled();
+        });
 
-        it("al llegar expiresAt borra la sesión y navega a /acceso con motivo y retorno", async () => {
-            const { service, router } = await loggedIn("/cuentas?x=1");
-            vi.advanceTimersByTime(3_599_999);
-            expect(service.status()).toBe("authenticated");
-            vi.advanceTimersByTime(1);
-            expect(service.status()).toBe("anonymous");
-            expect(service.accessToken()).toBeNull();
+        it("el rol que trae la renovación se refleja sin nuevo login", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            expect(ctx.service.role()).toBe("MEMBER");
+            const pending = ctx.service.handleUnauthorized(TOKEN);
+            ctx.http.expectOne(REFRESH).flush(session(NEXT_TOKEN, 3600, { ...USER, role: "HOUSEHOLD_ADMIN" }));
+            await pending;
+            expect(ctx.service.role()).toBe("HOUSEHOLD_ADMIN");
+            expect(ctx.service.atLeast("HOUSEHOLD_ADMIN")).toBe(true);
+        });
+
+        it("con el token usado distinto al vigente resuelve token sin petición", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            expect(await ctx.service.handleUnauthorized("zzz.yyy.xxx")).toEqual({ kind: "token", token: TOKEN });
+            ctx.http.expectNone(REFRESH);
+        });
+
+        it("sin sesión resuelve ended sin petición ni navegación", async () => {
+            const ctx = setup();
+            expect(await ctx.service.handleUnauthorized(TOKEN)).toEqual({ kind: "ended" });
+            ctx.http.expectNone(() => true);
+            expect(ctx.router.navigate).not.toHaveBeenCalled();
+        });
+
+        it("tres llamadas simultáneas producen una sola petición y el mismo resultado", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            const all = Promise.all([1, 2, 3].map(() => ctx.service.handleUnauthorized(TOKEN)));
+            ctx.http.expectOne(REFRESH).flush(session(NEXT_TOKEN));
+            const results = await all;
+            expect(results).toEqual(Array(3).fill({ kind: "token", token: NEXT_TOKEN }));
+            ctx.http.expectNone(REFRESH);
+        });
+
+        it("tras renovar, una llamada con el token anterior no vuelve a renovar", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            const first = ctx.service.handleUnauthorized(TOKEN);
+            ctx.http.expectOne(REFRESH).flush(session(NEXT_TOKEN));
+            await first;
+            expect(await ctx.service.handleUnauthorized(TOKEN)).toEqual({ kind: "token", token: NEXT_TOKEN });
+            ctx.http.expectNone(REFRESH);
+        });
+
+        it("401 de la renovación cierra la sesión con motivo=terminada, el retorno y borra los tres almacenes", async () => {
+            const ctx = setup("/cuentas?x=1");
+            await loggedIn(ctx);
+            const pending = ctx.service.handleUnauthorized(TOKEN);
+            const { body, init } = problem(401, "unauthorized");
+            ctx.http.expectOne(REFRESH).flush(body, init);
+            expect(await pending).toEqual({ kind: "ended" });
+            expect(ctx.service.status()).toBe("anonymous");
+            expect(ctx.service.accessToken()).toBeNull();
             expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
-            expect(router.navigate).toHaveBeenCalledTimes(1);
-            expect(router.navigate).toHaveBeenCalledWith(["/acceso"], {
-                queryParams: { motivo: "expirada", retorno: "/cuentas?x=1" },
+            expect(localStorage.getItem(HINT_KEY)).toBeNull();
+            expect(ctx.hint.browserAlive()).toBe(false);
+            expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(["/acceso"], {
+                queryParams: { motivo: "terminada", retorno: "/cuentas?x=1" },
             });
         });
 
+        it("varias renovaciones fallidas simultáneas producen una sola navegación", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            const all = Promise.all([ctx.service.handleUnauthorized(TOKEN), ctx.service.handleUnauthorized(TOKEN)]);
+            const { body, init } = problem(401, "unauthorized");
+            ctx.http.expectOne(REFRESH).flush(body, init);
+            await all;
+            expect(ctx.router.navigate).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([
+            [400, "invalid_request"],
+            [415, "unsupported_media_type"],
+        ])("%i de la renovación cierra con motivo=expirada", async (status, code) => {
+            const ctx = setup("/");
+            await loggedIn(ctx);
+            const pending = ctx.service.handleUnauthorized(TOKEN);
+            const { body, init } = problem(status, code);
+            ctx.http.expectOne(REFRESH).flush(body, init);
+            expect(await pending).toEqual({ kind: "ended" });
+            expect(ctx.router.navigate).toHaveBeenCalledWith(["/acceso"], {
+                queryParams: { motivo: "expirada", retorno: null },
+            });
+            await tick(60_000);
+            ctx.http.expectNone(REFRESH);
+        });
+
+        it.each([
+            [500, "internal_server_error"],
+            [409, "conflict"],
+        ])("un fallo %i conserva la sesión, el marcador y devuelve el ApiError", async (status, code) => {
+            const ctx = setup();
+            await loggedIn(ctx, { remember: true });
+            const pending = ctx.service.handleUnauthorized(TOKEN);
+            const { body, init } = problem(status, code);
+            if (status === 409) {
+                for (const wait of [0, 500, 1000]) {
+                    await tick(wait);
+                    ctx.http.expectOne(REFRESH).flush(body, init);
+                }
+            } else {
+                ctx.http.expectOne(REFRESH).flush(body, init);
+            }
+            const result = await pending;
+            expect(result.kind).toBe("failed");
+            expect((result as { error: ApiError }).error.status).toBe(status);
+            expect(ctx.service.status()).toBe("authenticated");
+            expect(ctx.service.accessToken()).toBe(TOKEN);
+            expect(localStorage.getItem(HINT_KEY)).toBe("remember");
+            expect(ctx.router.navigate).not.toHaveBeenCalled();
+        });
+
+        it("un 429 conserva la sesión y no vuelve a llamar hasta pasado Retry-After", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            const first = ctx.service.handleUnauthorized(TOKEN);
+            const { body, init } = problem(429, "too_many_requests", { "Retry-After": "30" });
+            ctx.http.expectOne(REFRESH).flush(body, init);
+            const result = await first;
+            expect((result as { error: ApiError }).error.status).toBe(429);
+            expect(ctx.service.status()).toBe("authenticated");
+            expect(ctx.router.navigate).not.toHaveBeenCalled();
+            const second = await ctx.service.handleUnauthorized(TOKEN);
+            expect(second.kind).toBe("failed");
+            ctx.http.expectNone(REFRESH);
+        });
+
+        it("un cierre de sesión durante la renovación descarta el resultado tardío", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            const pending = ctx.service.handleUnauthorized(TOKEN);
+            const req = ctx.http.expectOne(REFRESH);
+            const closing = ctx.service.logout();
+            req.flush(session(NEXT_TOKEN));
+            expect(await pending).toEqual({ kind: "ended" });
+            expect(ctx.service.status()).toBe("anonymous");
+            expect(ctx.service.accessToken()).toBeNull();
+            expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+            ctx.http.expectOne("/api/v1/auth/logout").flush(null, { status: 204, statusText: "No Content" });
+            ctx.http.expectOne(REVOKE).flush(null, { status: 204, statusText: "No Content" });
+            await closing;
+        });
+
+        it("un nuevo inicio de sesión durante la renovación descarta el resultado tardío", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            const pending = ctx.service.handleUnauthorized(TOKEN);
+            const stale = ctx.http.expectOne(REFRESH);
+            const again = ctx.service.login({ email: "a@b.c", password: "x" });
+            ctx.http.expectOne("/api/v1/auth/login").flush(session("ggg.hhh.iii"));
+            await again;
+            stale.flush(session(NEXT_TOKEN));
+            expect(await pending).toEqual({ kind: "ended" });
+            expect(ctx.service.accessToken()).toBe("ggg.hhh.iii");
+        });
+
+        it("en modo browser una renovación vuelve a marcar el navegador como vivo", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            document.cookie = "zx_live=; Path=/; Max-Age=0";
+            expect(ctx.hint.browserAlive()).toBe(false);
+            const pending = ctx.service.handleUnauthorized(TOKEN);
+            ctx.http.expectOne(REFRESH).flush(session(NEXT_TOKEN));
+            await pending;
+            expect(ctx.hint.browserAlive()).toBe(true);
+        });
+
+        it("ni el token de acceso ni el refresh token aparecen en ningún console.*", async () => {
+            const spies = (["log", "info", "warn", "error", "debug"] as const).map((method) =>
+                vi.spyOn(console, method).mockImplementation(() => undefined),
+            );
+            const ctx = setup();
+            await loggedIn(ctx);
+            const pending = ctx.service.handleUnauthorized(TOKEN);
+            ctx.http.expectOne(REFRESH).flush({ ...session(NEXT_TOKEN), refreshToken: REFRESH_SECRET });
+            await pending;
+            const out = ctx.service.logout();
+            ctx.http.expectOne("/api/v1/auth/logout").error(new ProgressEvent("error"));
+            ctx.http.expectOne(REVOKE).error(new ProgressEvent("error"));
+            await out;
+            for (const spy of spies) {
+                const calls = JSON.stringify(spy.mock.calls);
+                expect(calls).not.toContain(TOKEN);
+                expect(calls).not.toContain(NEXT_TOKEN);
+                expect(calls).not.toContain(REFRESH_SECRET);
+            }
+        });
+    });
+
+    describe("renovación proactiva", () => {
+        it("renueva a expiresAt − 60 s con expiresIn de 3600 s", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            await tick(3_539_999);
+            ctx.http.expectNone(REFRESH);
+            await tick(1);
+            ctx.http.expectOne(REFRESH).flush(session(NEXT_TOKEN));
+            await tick();
+            expect(ctx.service.accessToken()).toBe(NEXT_TOKEN);
+            expect(ctx.service.status()).toBe("authenticated");
+            expect(ctx.router.navigate).not.toHaveBeenCalled();
+        });
+
+        it("con expiresIn de 60 s el adelanto es el 20 % (12 s)", async () => {
+            const ctx = setup();
+            await loggedIn(ctx, { expiresIn: 60 });
+            await tick(47_999);
+            ctx.http.expectNone(REFRESH);
+            await tick(1);
+            ctx.http.expectOne(REFRESH);
+        });
+
+        it("tras renovar reprograma el siguiente ciclo contra el nuevo expiresIn", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            await tick(3_540_000);
+            ctx.http.expectOne(REFRESH).flush(session(NEXT_TOKEN));
+            await tick();
+            await tick(3_539_999);
+            ctx.http.expectNone(REFRESH);
+            await tick(1);
+            ctx.http.expectOne(REFRESH);
+        });
+
+        it("restaurar con /auth/me programa la renovación antes de expiresAt", async () => {
+            stored(NOW + 600_000);
+            const ctx = setup();
+            const done = ctx.service.restore();
+            ctx.http.expectOne("/api/v1/auth/me").flush(USER);
+            await done;
+            await tick(539_999);
+            ctx.http.expectNone(REFRESH);
+            await tick(1);
+            ctx.http.expectOne(REFRESH);
+        });
+
+        it("con la pestaña oculta no renueva y al volver a ser visible renueva de inmediato", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            setVisibility("hidden");
+            await tick(3_540_000);
+            await tick(600_000);
+            ctx.http.expectNone(REFRESH);
+            expect(ctx.service.status()).toBe("authenticated");
+            setVisibility("visible");
+            document.dispatchEvent(new Event("visibilitychange"));
+            ctx.http.expectOne(REFRESH).flush(session(NEXT_TOKEN));
+            await tick();
+            expect(ctx.service.accessToken()).toBe(NEXT_TOKEN);
+        });
+
+        it("volver a ser visible antes de renewAt no renueva", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            setVisibility("hidden");
+            await tick(1000);
+            setVisibility("visible");
+            document.dispatchEvent(new Event("visibilitychange"));
+            ctx.http.expectNone(REFRESH);
+        });
+
+        it("un visibilitychange con la pestaña aún oculta no renueva", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            setVisibility("hidden");
+            await tick(3_540_000);
+            document.dispatchEvent(new Event("visibilitychange"));
+            ctx.http.expectNone(REFRESH);
+        });
+
+        it("un fallo transitorio no cierra la sesión y reintenta a 15, 30 y 60 s sin pasar de expiresAt", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            const { body, init } = problem(500, "internal_server_error");
+            await tick(3_540_000);
+            ctx.http.expectOne(REFRESH).flush(body, init);
+            await tick();
+            expect(ctx.service.status()).toBe("authenticated");
+            await tick(14_999);
+            ctx.http.expectNone(REFRESH);
+            await tick(1);
+            ctx.http.expectOne(REFRESH).flush(body, init);
+            await tick();
+            await tick(30_000 - 1);
+            ctx.http.expectNone(REFRESH);
+            await tick(1);
+            ctx.http.expectOne(REFRESH).flush(body, init);
+            await tick();
+            expect(ctx.service.status()).toBe("authenticated");
+            await tick(15_000);
+            ctx.http.expectOne(REFRESH).flush(body, init);
+            await tick();
+            await tick(600_000);
+            ctx.http.expectNone(REFRESH);
+            expect(ctx.router.navigate).not.toHaveBeenCalled();
+        });
+
+        it("una renovación proactiva denegada cierra la sesión con motivo=terminada", async () => {
+            const ctx = setup("/cuentas");
+            await loggedIn(ctx);
+            await tick(3_540_000);
+            const { body, init } = problem(401, "unauthorized");
+            ctx.http.expectOne(REFRESH).flush(body, init);
+            await tick();
+            expect(ctx.service.status()).toBe("anonymous");
+            expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(["/acceso"], {
+                queryParams: { motivo: "terminada", retorno: "/cuentas" },
+            });
+        });
+
+        it("el temporizador se cancela con logout y con expire", async () => {
+            const first = setup();
+            await loggedIn(first);
+            const closing = first.service.logout();
+            first.http.expectOne("/api/v1/auth/logout").flush(null, { status: 204, statusText: "No Content" });
+            first.http.expectOne(REVOKE).flush(null, { status: 204, statusText: "No Content" });
+            await closing;
+            await tick(7_200_000);
+            first.http.expectNone(REFRESH);
+            TestBed.resetTestingModule();
+            localStorage.clear();
+            const second = setup();
+            await loggedIn(second);
+            second.service.expire();
+            await tick(7_200_000);
+            second.http.expectNone(REFRESH);
+        });
+
+        it("respeta el tope de setTimeout (2^31−1 ms) con vencimientos lejanos", async () => {
+            const ctx = setup();
+            await loggedIn(ctx, { expiresIn: 3_000_000 });
+            await tick(2 ** 31 - 1);
+            ctx.http.expectNone(REFRESH);
+            await tick(3_000_000_000 - 60_000 - (2 ** 31 - 1) - 1);
+            ctx.http.expectNone(REFRESH);
+            await tick(1);
+            ctx.http.expectOne(REFRESH);
+        });
+
+        it("volver a iniciar sesión reprograma el temporizador anterior", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            await tick(3_000_000);
+            const again = ctx.service.login({ email: "a@b.c", password: "x" });
+            ctx.http.expectOne("/api/v1/auth/login").flush(session(NEXT_TOKEN));
+            await again;
+            await tick(700_000);
+            ctx.http.expectNone(REFRESH);
+            expect(ctx.service.status()).toBe("authenticated");
+        });
+    });
+
+    describe("expire", () => {
         it.each(["/", "/acceso", "/acceso?modo=registro"])("omite retorno si la URL actual es %s", async (url) => {
-            const { service, router } = await loggedIn(url);
-            service.expire();
-            expect(router.navigate).toHaveBeenCalledWith(["/acceso"], {
+            const ctx = setup(url);
+            await loggedIn(ctx);
+            ctx.service.expire();
+            expect(ctx.router.navigate).toHaveBeenCalledWith(["/acceso"], {
                 queryParams: { motivo: "expirada", retorno: null },
             });
         });
 
-        it("expire() es idempotente", async () => {
-            const { service, router } = await loggedIn();
-            service.expire();
-            service.expire();
-            vi.advanceTimersByTime(3_600_000);
-            expect(router.navigate).toHaveBeenCalledTimes(1);
-        });
+        it.each(["expirada", "terminada"] as const)(
+            "expire(%s) navega con ese motivo y es idempotente",
+            async (reason) => {
+                const ctx = setup("/cuentas?x=1");
+                await loggedIn(ctx);
+                ctx.service.expire(reason);
+                ctx.service.expire(reason);
+                expect(ctx.service.status()).toBe("anonymous");
+                expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(["/acceso"], {
+                    queryParams: { motivo: reason, retorno: "/cuentas?x=1" },
+                });
+                expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+                expect(localStorage.getItem(HINT_KEY)).toBeNull();
+            },
+        );
 
         it("expire() sin sesión no navega", () => {
             const { service, router } = setup();
             service.expire();
             expect(router.navigate).not.toHaveBeenCalled();
         });
-
-        it("restaurar programa el temporizador hasta expiresAt", async () => {
-            stored(NOW + 5000);
-            const { service, http, router } = setup();
-            const done = service.restore();
-            http.expectOne("/api/v1/auth/me").flush(USER);
-            await done;
-            vi.advanceTimersByTime(5000);
-            expect(service.status()).toBe("anonymous");
-            expect(router.navigate).toHaveBeenCalledTimes(1);
-        });
-
-        it("handleUnauthorized ignora un token distinto al vigente y expira con el vigente", async () => {
-            const { service, router } = await loggedIn();
-            service.handleUnauthorized(OTHER_TOKEN);
-            expect(service.status()).toBe("authenticated");
-            expect(router.navigate).not.toHaveBeenCalled();
-            service.handleUnauthorized(TOKEN);
-            expect(service.status()).toBe("anonymous");
-            expect(router.navigate).toHaveBeenCalledTimes(1);
-        });
-
-        it("volver a iniciar sesión reprograma el temporizador anterior", async () => {
-            const { service, http, router } = await loggedIn();
-            vi.advanceTimersByTime(3_000_000);
-            const again = service.login({ email: "a@b.c", password: "x" });
-            http.expectOne("/api/v1/auth/login").flush(session(OTHER_TOKEN));
-            await again;
-            vi.advanceTimersByTime(700_000);
-            expect(service.status()).toBe("authenticated");
-            expect(router.navigate).not.toHaveBeenCalled();
-        });
     });
 
     describe("logout", () => {
-        async function loggedIn() {
+        it("limpia y navega de inmediato, avisa a otras pestañas y envía /logout con el token capturado y /revoke sin Authorization", async () => {
             const ctx = setup();
-            const done = ctx.service.login({ email: "a@b.c", password: "x" });
-            ctx.http.expectOne("/api/v1/auth/login").flush(session());
-            await done;
-            return ctx;
-        }
-
-        it("limpia y navega de inmediato, y envía el token capturado en Authorization", async () => {
-            const { service, http, router } = await loggedIn();
-            const done = service.logout();
-            expect(service.status()).toBe("anonymous");
-            expect(service.accessToken()).toBeNull();
+            await loggedIn(ctx);
+            const done = ctx.service.logout();
+            expect(ctx.service.status()).toBe("anonymous");
+            expect(ctx.service.accessToken()).toBeNull();
             expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
-            expect(router.navigate).toHaveBeenCalledWith(["/acceso"]);
-            const req = http.expectOne("/api/v1/auth/logout");
-            expect(req.request.method).toBe("POST");
-            expect(req.request.headers.get("Authorization")).toBe(`Bearer ${TOKEN}`);
-            req.flush(null, { status: 204, statusText: "No Content" });
+            expect(localStorage.getItem(HINT_KEY)).toBeNull();
+            expect(ctx.hint.browserAlive()).toBe(false);
+            expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(["/acceso"]);
+            expect(ctx.channel.postLogout).toHaveBeenCalledTimes(1);
+            const logout = ctx.http.expectOne("/api/v1/auth/logout");
+            expect(logout.request.method).toBe("POST");
+            expect(logout.request.headers.get("Authorization")).toBe(`Bearer ${TOKEN}`);
+            expect(logout.request.withCredentials).toBe(true);
+            const revoke = ctx.http.expectOne(REVOKE);
+            expect(revoke.request.headers.has("Authorization")).toBe(false);
+            expect(revoke.request.withCredentials).toBe(true);
+            logout.flush(null, { status: 204, statusText: "No Content" });
+            revoke.flush(null, { status: 204, statusText: "No Content" });
             await done;
-            expect(router.navigate).toHaveBeenCalledTimes(1);
+            expect(ctx.router.navigate).toHaveBeenCalledTimes(1);
         });
 
-        it("con 401 del servidor limpia igual, sin expirar ni fallar", async () => {
-            const { service, http, router } = await loggedIn();
-            const done = service.logout();
-            const { body, init } = problem(401, "unauthorized");
-            http.expectOne("/api/v1/auth/logout").flush(body, init);
-            await expect(done).resolves.toBeUndefined();
-            expect(service.status()).toBe("anonymous");
-            expect(router.navigate).toHaveBeenCalledTimes(1);
-            expect(router.navigate).toHaveBeenCalledWith(["/acceso"]);
+        it("con marcador y sin token solo envía /revoke", async () => {
+            const ctx = setup();
+            ctx.hint.write("remember");
+            const done = ctx.service.logout();
+            ctx.http.expectNone("/api/v1/auth/logout");
+            ctx.http.expectOne(REVOKE).flush(null, { status: 204, statusText: "No Content" });
+            await done;
+            expect(localStorage.getItem(HINT_KEY)).toBeNull();
+            expect(ctx.router.navigate).toHaveBeenCalledWith(["/acceso"]);
         });
 
-        it("con la red caída limpia igual y no rechaza", async () => {
-            const { service, http } = await loggedIn();
-            const done = service.logout();
-            http.expectOne("/api/v1/auth/logout").error(new ProgressEvent("error"));
-            await expect(done).resolves.toBeUndefined();
-            expect(service.status()).toBe("anonymous");
-        });
-
-        it("sin sesión no hace petición y no falla", async () => {
-            const { service, http, router } = setup();
+        it("sin token ni marcador no hace peticiones ni navega y no falla", async () => {
+            const { service, http, router, channel } = setup();
             await expect(service.logout()).resolves.toBeUndefined();
             http.expectNone(() => true);
             expect(router.navigate).not.toHaveBeenCalled();
+            expect(channel.postLogout).not.toHaveBeenCalled();
+        });
+
+        it("ignora un 401 de /logout y un fallo de red de /revoke sin expirar ni rechazar", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            const done = ctx.service.logout();
+            const { body, init } = problem(401, "unauthorized");
+            ctx.http.expectOne("/api/v1/auth/logout").flush(body, init);
+            ctx.http.expectOne(REVOKE).error(new ProgressEvent("error"));
+            await expect(done).resolves.toBeUndefined();
+            expect(ctx.service.status()).toBe("anonymous");
+            expect(ctx.router.navigate).toHaveBeenCalledTimes(1);
+            expect(ctx.router.navigate).toHaveBeenCalledWith(["/acceso"]);
         });
     });
 
-    describe("rol", () => {
+    describe("cierre desde otra pestaña", () => {
+        it("cierra localmente, sin llamadas, y navega a /acceso sin motivo", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            ctx.channel.handler?.();
+            expect(ctx.service.status()).toBe("anonymous");
+            expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+            expect(localStorage.getItem(HINT_KEY)).toBeNull();
+            expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(["/acceso"]);
+            ctx.http.expectNone(() => true);
+            await tick(7_200_000);
+            ctx.http.expectNone(() => true);
+        });
+
+        it("sin sesión en esta pestaña no navega", () => {
+            const ctx = setup();
+            ctx.channel.handler?.();
+            expect(ctx.router.navigate).not.toHaveBeenCalled();
+        });
+
+        it("descarta una renovación en vuelo", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            const pending = ctx.service.handleUnauthorized(TOKEN);
+            const req = ctx.http.expectOne(REFRESH);
+            ctx.channel.handler?.();
+            req.flush(session(NEXT_TOKEN));
+            expect(await pending).toEqual({ kind: "ended" });
+            expect(ctx.service.status()).toBe("anonymous");
+        });
+    });
+
+    describe("rol y usuario", () => {
         it("hasRole y atLeast siguen el orden lector < miembro < administrador", async () => {
-            const { service, http } = setup();
-            expect(service.hasRole("MEMBER")).toBe(false);
-            expect(service.atLeast("READER")).toBe(false);
-            const done = service.login({ email: "a@b.c", password: "x" });
-            http.expectOne("/api/v1/auth/login").flush(session());
-            await done;
-            expect(service.hasRole("MEMBER")).toBe(true);
-            expect(service.hasRole("READER", "HOUSEHOLD_ADMIN")).toBe(false);
-            expect(service.atLeast("READER")).toBe(true);
-            expect(service.atLeast("MEMBER")).toBe(true);
-            expect(service.atLeast("HOUSEHOLD_ADMIN")).toBe(false);
-        });
-    });
-
-    describe("updateUser", () => {
-        const UPDATED = { ...USER, name: "Ana María", email: "ana.maria@example.com" };
-
-        it("asigna el usuario autenticado sin pedir /auth/me ni tocar el token ni la expiración", async () => {
-            const { service, http } = setup();
-            const done = service.login({ email: "a@b.c", password: "x" });
-            http.expectOne("/api/v1/auth/login").flush(session());
-            await done;
-            const stored = sessionStorage.getItem(SESSION_STORAGE_KEY);
-            service.updateUser(UPDATED);
-            expect(service.user()).toEqual(UPDATED);
-            expect(service.accessToken()).toBe(TOKEN);
-            expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBe(stored);
-            expect(service.status()).toBe("authenticated");
-            http.expectNone(() => true);
-            vi.advanceTimersByTime(3_599_000);
-            expect(service.status()).toBe("authenticated");
-            vi.advanceTimersByTime(2000);
-            expect(service.status()).toBe("anonymous");
+            const ctx = setup();
+            expect(ctx.service.hasRole("MEMBER")).toBe(false);
+            expect(ctx.service.atLeast("READER")).toBe(false);
+            await loggedIn(ctx);
+            expect(ctx.service.hasRole("MEMBER")).toBe(true);
+            expect(ctx.service.hasRole("READER", "HOUSEHOLD_ADMIN")).toBe(false);
+            expect(ctx.service.atLeast("READER")).toBe(true);
+            expect(ctx.service.atLeast("MEMBER")).toBe(true);
+            expect(ctx.service.atLeast("HOUSEHOLD_ADMIN")).toBe(false);
         });
 
-        it("se ignora si la sesión no está autenticada", async () => {
+        it("updateUser asigna el usuario autenticado sin tocar token ni expiración", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            const before = sessionStorage.getItem(SESSION_STORAGE_KEY);
+            const updated = { ...USER, name: "Ana María" };
+            ctx.service.updateUser(updated);
+            expect(ctx.service.user()).toEqual(updated);
+            expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBe(before);
+            ctx.http.expectNone(() => true);
+        });
+
+        it("updateUser se ignora si la sesión no está autenticada", async () => {
             const { service } = setup();
             await service.restore();
-            service.updateUser(UPDATED);
+            service.updateUser({ ...USER, name: "Otra" });
             expect(service.user()).toBeNull();
-            expect(service.status()).toBe("anonymous");
         });
-    });
-
-    it("el token no aparece en ningún console.*", async () => {
-        const spies = (["log", "info", "warn", "error", "debug"] as const).map((method) =>
-            vi.spyOn(console, method).mockImplementation(() => undefined),
-        );
-        const { service, http } = setup();
-        const done = service.login({ email: "a@b.c", password: "x" });
-        http.expectOne("/api/v1/auth/login").flush(session());
-        await done;
-        const out = service.logout();
-        http.expectOne("/api/v1/auth/logout").error(new ProgressEvent("error"));
-        await out;
-        for (const spy of spies) {
-            expect(JSON.stringify(spy.mock.calls)).not.toContain(TOKEN);
-        }
     });
 });

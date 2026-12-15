@@ -1,4 +1,13 @@
-export { AuthService, type AuthStatus, type SessionUser } from "./auth.service";
+export {
+    AuthService,
+    type AuthStatus,
+    type EndReason,
+    type SessionUser,
+    type UnauthorizedResolution,
+} from "./auth.service";
+export { AuthChannel } from "./auth-channel";
+export { HINT_KEY, HINT_STORAGE, LIVE_COOKIE, SessionHint, type SessionMode } from "./session-hint";
+export { TokenRenewer, type RenewOutcome } from "./token-renewer";
 export { authGuard, anonymousGuard } from "./auth.guards";
 export { authInterceptor } from "./auth.interceptor";
 export { safeReturnUrl } from "./return-url";
