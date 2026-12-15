@@ -24,9 +24,14 @@ export async function fillRegister(page: Page, user: TestUser): Promise<void> {
     await page.getByLabel("Contraseña", { exact: true }).fill(user.password);
 }
 
-export async function signIn(page: Page, user: TestUser): Promise<void> {
+export const REMEMBER_LABEL = "Mantener sesión iniciada en este equipo";
+
+export async function signIn(page: Page, user: TestUser, options: { remember?: boolean } = {}): Promise<void> {
     await openLogin(page);
     await fillLogin(page, user.email, user.password);
+    if (options.remember) {
+        await page.getByLabel(REMEMBER_LABEL).check();
+    }
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
 }

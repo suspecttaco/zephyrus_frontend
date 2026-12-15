@@ -79,7 +79,10 @@ test.describe("registro", () => {
 });
 
 test.describe("inicio y cierre de sesión", () => {
-    test("login correcto y cierre: vuelve a /acceso, borra la sesión y revoca el token", async ({ page, request }) => {
+    test("login correcto y cierre: vuelve a /acceso, borra la sesión y revoca el token y la renovación", async ({
+        page,
+        request,
+    }) => {
         const user = await registerViaApi(request);
         await signIn(page, user);
         await expect(page).toHaveURL("/");
@@ -87,10 +90,12 @@ test.describe("inicio y cierre de sesión", () => {
         expect(session).not.toBeNull();
         const token = session?.accessToken ?? "";
         const logout = page.waitForResponse((response) => response.url().endsWith("/auth/logout"));
+        const revoke = page.waitForResponse((response) => response.url().endsWith("/auth/refresh-token/revoke"));
         await signOut(page, user);
         await expect(page).toHaveURL("/acceso");
         expect(await storedSession(page)).toBeNull();
         expect((await logout).status()).toBe(204);
+        expect((await revoke).status()).toBe(204);
         const me = await request.get("/api/v1/auth/me", { headers: { Authorization: `Bearer ${token}` } });
         expect(me.status()).toBe(401);
         await page.goto("/");

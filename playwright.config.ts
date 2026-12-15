@@ -41,6 +41,8 @@ export default defineConfig({
                 QUEUE_DRIVER: "memory",
                 LOG_LEVEL: "warn",
                 LOGIN_RATE_LIMIT_IP_MAX: "1000",
+                REFRESH_REUSE_GRACE_SECONDS: "3",
+                REFRESH_RATE_LIMIT_MAX: "1000",
             },
             reuseExistingServer: !process.env["CI"],
             timeout: 120_000,

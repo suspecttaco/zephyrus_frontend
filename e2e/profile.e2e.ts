@@ -122,11 +122,13 @@ test.describe("perfil", () => {
         const user = await toProfile(page, request);
         const token = (await storedSession(page))?.accessToken ?? "";
         const logout = page.waitForResponse((response) => response.url().endsWith("/auth/logout"));
+        const revoke = page.waitForResponse((response) => response.url().endsWith("/auth/refresh-token/revoke"));
         await signOut(page, user);
         await expect(page).toHaveURL("/acceso");
         await expect(page.getByRole("status").filter({ hasText: "Cerraste sesión." })).toBeVisible();
         expect(await storedSession(page)).toBeNull();
         expect((await logout).status()).toBe(204);
+        expect((await revoke).status()).toBe(204);
         const me = await request.get("/api/v1/auth/me", { headers: { Authorization: `Bearer ${token}` } });
         expect(me.status()).toBe(401);
     });
