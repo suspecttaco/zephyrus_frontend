@@ -30,7 +30,7 @@ import {
     ValueFlashDirective,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
-import { ExpenseCategories } from "./expense-categories.service";
+import { ExpenseCategories } from "@app/core/expense-categories";
 import { canRegisterExpense, type Expense } from "./expense-model";
 import { ExpenseRowComponent } from "./expense-row.component";
 import { ExpensesFiltersComponent } from "./expenses-filters.component";

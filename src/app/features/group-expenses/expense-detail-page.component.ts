@@ -17,8 +17,8 @@ import {
     ValueFlashDirective,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
-import { ExpenseCategories } from "./expense-categories.service";
-import { categoryIcon, myShareOf, type Expense } from "./expense-model";
+import { categoryIcon, ExpenseCategories } from "@app/core/expense-categories";
+import { myShareOf, type Expense } from "./expense-model";
 import { ExpensesApi } from "./expenses-api.service";
 import { EXPENSE_TEXTS } from "./expenses-texts";
 

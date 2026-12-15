@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from "@an
 import { RouterLink } from "@angular/router";
 import { MemberDirectory } from "@app/core/groups";
 import { DatePipe, formatMoney, MoneyPipe } from "@app/shared";
-import { ExpenseCategories } from "./expense-categories.service";
-import { categoryIcon, myShareOf, payerLine, type Expense } from "./expense-model";
+import { categoryIcon, ExpenseCategories } from "@app/core/expense-categories";
+import { myShareOf, payerLine, type Expense } from "./expense-model";
 import { EXPENSE_TEXTS } from "./expenses-texts";
 
 @Component({

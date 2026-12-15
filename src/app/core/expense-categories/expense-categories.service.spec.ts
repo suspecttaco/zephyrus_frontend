@@ -2,13 +2,24 @@ import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { errorInterceptor } from "@app/core/api";
-import { AuthService } from "@app/core/auth";
-import { ANA_ID, LUIS_ID } from "@app/core/groups/group-fixtures";
-import { ALIMENTOS_ID, categoryPage } from "./expense-fixtures";
+import { errorInterceptor } from "../api";
+import { AuthService } from "../auth";
+import { ANA_ID, LUIS_ID } from "../groups/group-fixtures";
 import { ExpenseCategories } from "./expense-categories.service";
 
 const URL = "/api/v1/categoriagastos";
+const NAMES = ["Alimentos", "Renta", "Servicios", "Transporte", "Entretenimiento", "Salud", "Otros"];
+const ALIMENTOS_ID = "c0000000-0000-4000-8000-000000000001";
+
+function categoryPage() {
+    const data = NAMES.map((name, index) => ({
+        id: `c0000000-0000-4000-8000-00000000000${String(index + 1)}`,
+        name,
+        createdAt: "2026-12-01T00:00:00.000Z",
+        updatedAt: "2026-12-01T00:00:00.000Z",
+    }));
+    return { data, page: 1, limit: 100, total: data.length, totalPages: 1 };
+}
 
 function setup() {
     const user = signal<{ id: string } | null>({ id: ANA_ID });

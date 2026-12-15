@@ -1,14 +1,15 @@
 import { Injectable, effect, inject, signal, untracked } from "@angular/core";
-import { AuthService } from "@app/core/auth";
 import { firstValueFrom } from "rxjs";
-import type { Category } from "./expense-model";
-import { ExpensesApi } from "./expenses-api.service";
+import { ApiClient, type components } from "../api";
+import { AuthService } from "../auth";
+
+export type Category = components["schemas"]["Category"];
 
 export type CategoriesStatus = "idle" | "loading" | "ready" | "error";
 
 @Injectable({ providedIn: "root" })
 export class ExpenseCategories {
-    private readonly api = inject(ExpensesApi);
+    private readonly api = inject(ApiClient);
     private readonly auth = inject(AuthService);
     private readonly state = signal<readonly Category[] | null>(null);
     private readonly statusState = signal<CategoriesStatus>("idle");
@@ -47,7 +48,7 @@ export class ExpenseCategories {
         const current = ++this.attempt;
         this.statusState.set("loading");
         try {
-            const page = await firstValueFrom(this.api.categories());
+            const page = await firstValueFrom(this.api.get("/categoriagastos", { params: { query: { limit: 100 } } }));
             if (current === this.attempt) {
                 this.state.set(page.data);
                 this.statusState.set("ready");

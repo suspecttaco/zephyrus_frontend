@@ -7,19 +7,7 @@ import { buildEqualParticipants, buildExactParticipants, type SplitState } from 
 export type Expense = components["schemas"]["Expense"];
 export type Participation = components["schemas"]["Participation"];
 export type SplitExpenseBody = components["schemas"]["SplitExpenseRequest"];
-export type Category = components["schemas"]["Category"];
-
-const CATEGORY_ICONS: Readonly<Record<string, string>> = {
-    Alimentos: "shopping_bag",
-    Renta: "home",
-    Servicios: "receipt_long",
-    Transporte: "directions_car",
-    Entretenimiento: "theaters",
-    Salud: "health_and_safety",
-    Otros: "sell",
-};
-
-const DEFAULT_ICON = "sell";
+export type { Category } from "@app/core/expense-categories";
 
 export function canRegisterExpense(globalRole: GlobalRole | null, groupRole: GroupRole | null): boolean {
     if (globalRole === null) {
@@ -44,10 +32,6 @@ export function myShareOf(expense: Pick<Expense, "participations">, userId: stri
 
 export function payerLine(expense: Pick<Expense, "paidBy">, myId: string | null, nameOf: (id: string) => string) {
     return expense.paidBy === myId ? "Pagaste tú" : `Pagó ${nameOf(expense.paidBy)}`;
-}
-
-export function categoryIcon(name: string | undefined): string {
-    return (name !== undefined && CATEGORY_ICONS[name]) || DEFAULT_ICON;
 }
 
 export interface ExpenseFormValue {

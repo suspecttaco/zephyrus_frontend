@@ -6,7 +6,6 @@ import {
     buildExpenseBody,
     canChoosePayer,
     canRegisterExpense,
-    categoryIcon,
     myShareOf,
     payerLine,
     type ExpenseFormValue,
@@ -62,22 +61,6 @@ describe("payerLine", () => {
     it("distingue «Pagaste tú» de «Pagó {nombre}»", () => {
         expect(payerLine({ paidBy: ANA_ID }, ANA_ID, names)).toBe("Pagaste tú");
         expect(payerLine({ paidBy: LUIS_ID }, ANA_ID, names)).toBe("Pagó Miembro ·c3d4");
-    });
-});
-
-describe("categoryIcon", () => {
-    it.each([
-        ["Alimentos", "shopping_bag"],
-        ["Renta", "home"],
-        ["Servicios", "receipt_long"],
-        ["Transporte", "directions_car"],
-        ["Entretenimiento", "theaters"],
-        ["Salud", "health_and_safety"],
-        ["Otros", "sell"],
-        ["Mascotas", "sell"],
-        [undefined, "sell"],
-    ])("%s → %s", (name, icon) => {
-        expect(categoryIcon(name)).toBe(icon);
     });
 });
 

@@ -45,7 +45,7 @@ import {
     type SelectOption,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
-import { ExpenseCategories } from "./expense-categories.service";
+import { ExpenseCategories } from "@app/core/expense-categories";
 import { buildExpenseBody, canChoosePayer, canRegisterExpense, type ExpenseFormValue } from "./expense-model";
 import { ExpenseMutations, type ExpenseOutcome } from "./expense-mutations.service";
 import { validateSplit, type SplitState } from "./expense-split";
