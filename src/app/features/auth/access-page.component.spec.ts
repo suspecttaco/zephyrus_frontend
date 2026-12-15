@@ -149,7 +149,16 @@ describe("AccessPageComponent", () => {
         expect(alert?.classList.contains("bg-warning-container")).toBe(true);
     });
 
-    it.each(["", "?motivo=otra", "?motivo=EXPIRADA"])("sin aviso con %j", async (query) => {
+    it("motivo=terminada muestra el aviso de sesión ya no válida como role=status warning", async () => {
+        const { el } = await setup("/acceso?motivo=terminada");
+        const alert = el.querySelector("zx-alert[role=status]");
+        expect(alert?.textContent).toContain(
+            "Tu sesión ya no es válida: pudo cerrarse por inactividad o desde otro dispositivo. Inicia sesión de nuevo.",
+        );
+        expect(alert?.classList.contains("bg-warning-container")).toBe(true);
+    });
+
+    it.each(["", "?motivo=otra", "?motivo=EXPIRADA", "?motivo=TERMINADA"])("sin aviso con %j", async (query) => {
         const { el } = await setup(`/acceso${query}`);
         expect(el.querySelector("zx-alert[role=status]")).toBeNull();
     });

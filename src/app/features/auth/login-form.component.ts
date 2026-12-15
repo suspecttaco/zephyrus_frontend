@@ -15,6 +15,7 @@ import { AuthService, safeReturnUrl } from "@app/core/auth";
 import {
     AlertComponent,
     ButtonComponent,
+    CheckboxComponent,
     bindServerErrors,
     PasswordFieldComponent,
     TextFieldComponent,
@@ -28,7 +29,14 @@ const DEFAULT_RETRY_SECONDS = 60;
 @Component({
     selector: "zx-login-form",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AlertComponent, ButtonComponent, FormField, PasswordFieldComponent, TextFieldComponent],
+    imports: [
+        AlertComponent,
+        ButtonComponent,
+        CheckboxComponent,
+        FormField,
+        PasswordFieldComponent,
+        TextFieldComponent,
+    ],
     template: `
         <form class="flex flex-col gap-gutter-md" novalidate (submit)="onSubmit($event)">
             @if (formError(); as message) {
@@ -49,6 +57,7 @@ const DEFAULT_RETRY_SECONDS = 60;
                 [formField]="loginForm.email"
             />
             <zx-password-field label="Contraseña" autocomplete="current-password" [formField]="loginForm.password" />
+            <zx-checkbox [label]="texts.remember" [hint]="texts.rememberHint" [formField]="loginForm.remember" />
             <button
                 zxButton
                 type="submit"
@@ -71,7 +80,7 @@ export class LoginFormComponent {
     protected readonly texts = AUTH_TEXTS;
     protected readonly lockout = new LoginLockout(inject(DestroyRef));
     protected readonly formError = signal<string | null>(null);
-    private readonly model = signal({ email: "", password: "" });
+    private readonly model = signal({ email: "", password: "", remember: false });
     protected readonly loginForm = form(this.model, (path) => {
         required(path.email, { message: AUTH_TEXTS.emailRequired });
         required(path.password, { message: AUTH_TEXTS.passwordRequired });
@@ -104,9 +113,9 @@ export class LoginFormComponent {
     }
 
     private async attempt() {
-        const { email, password } = this.model();
+        const { email, password, remember } = this.model();
         try {
-            await this.auth.login({ email, password });
+            await this.auth.login({ email, password, remember });
         } catch (error) {
             return this.handleError(error);
         }

@@ -33,7 +33,7 @@ type Field = "name" | "email" | "password";
 
 function setup() {
     const register = vi
-        .fn<(input: { name: string; email: string; password: string }) => Promise<void>>()
+        .fn<(input: { name: string; email: string; password: string; remember?: boolean }) => Promise<void>>()
         .mockResolvedValue(undefined);
     const navigateByUrl = vi.fn().mockResolvedValue(true);
     TestBed.configureTestingModule({
@@ -101,7 +101,7 @@ describe("RegisterFormComponent", () => {
         expect(ctx.button().textContent.trim()).toBe("Crear cuenta");
     });
 
-    it("envía exactamente { name, email, password } con la contraseña sin recortar y navega", async () => {
+    it("envía { name, email, password, remember: false } con la contraseña sin recortar y navega", async () => {
         const ctx = setup();
         fill(ctx);
         await ctx.submit();
@@ -109,8 +109,26 @@ describe("RegisterFormComponent", () => {
             name: "Ana",
             email: "ana@example.com",
             password: "  clave123  ",
+            remember: false,
         });
         expect(ctx.navigateByUrl).toHaveBeenCalledExactlyOnceWith("/", { replaceUrl: true });
+    });
+
+    it("ofrece la casilla «Mantener sesión» desmarcada tras el aviso de rol y la envía como remember", async () => {
+        const ctx = setup();
+        const checkbox = ctx.el.querySelector<HTMLInputElement>('zx-checkbox input[type="checkbox"]');
+        expect(checkbox?.checked).toBe(false);
+        expect(ctx.el.querySelector("zx-checkbox")?.textContent).toContain("Mantener sesión iniciada en este equipo");
+        fill(ctx);
+        checkbox?.click();
+        ctx.fixture.detectChanges();
+        await ctx.submit();
+        expect(ctx.register).toHaveBeenCalledExactlyOnceWith({
+            name: "Ana",
+            email: "ana@example.com",
+            password: "  clave123  ",
+            remember: true,
+        });
     });
 
     it("navega a un retorno interno seguro e ignora uno externo", async () => {

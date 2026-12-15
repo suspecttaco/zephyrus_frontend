@@ -82,8 +82,8 @@ const MODES: readonly AccessMode[] = ["login", "register"];
                         }
                     </div>
 
-                    @if (expired()) {
-                        <zx-alert variant="warning">{{ texts.expired }}</zx-alert>
+                    @if (notice(); as message) {
+                        <zx-alert variant="warning">{{ message }}</zx-alert>
                     }
 
                     <div id="access-panel" role="tabpanel" class="grid" [attr.aria-labelledby]="'tab-' + mode()">
@@ -130,7 +130,10 @@ export class AccessPageComponent {
         const direction = this.direction();
         return direction ? `zx-pane zx-pane-in-${direction}` : "zx-pane";
     });
-    protected readonly expired = computed(() => this.params().get("motivo") === "expirada");
+    protected readonly notice = computed(() => {
+        const reason = this.params().get("motivo");
+        return reason === "expirada" ? AUTH_TEXTS.expired : reason === "terminada" ? AUTH_TEXTS.ended : null;
+    });
     protected readonly returnTo = computed(() => this.params().get("retorno"));
 
     protected leave(event: AnimationCallbackEvent): void {

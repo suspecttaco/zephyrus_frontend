@@ -33,7 +33,9 @@ function makeError(
 }
 
 function setup() {
-    const login = vi.fn<(input: { email: string; password: string }) => Promise<void>>().mockResolvedValue(undefined);
+    const login = vi
+        .fn<(input: { email: string; password: string; remember?: boolean }) => Promise<void>>()
+        .mockResolvedValue(undefined);
     const navigateByUrl = vi.fn().mockResolvedValue(true);
     TestBed.configureTestingModule({
         providers: [
@@ -121,8 +123,45 @@ describe("LoginFormComponent", () => {
         ui.type("email", "Ana@Example.com");
         ui.type("password", "  clave1  ");
         await ui.submit();
-        expect(login).toHaveBeenCalledExactlyOnceWith({ email: "Ana@Example.com", password: "  clave1  " });
+        expect(login).toHaveBeenCalledExactlyOnceWith({
+            email: "Ana@Example.com",
+            password: "  clave1  ",
+            remember: false,
+        });
         expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith("/", { replaceUrl: true });
+    });
+
+    it("ofrece la casilla «Mantener sesión» desmarcada, entre la contraseña y el botón", () => {
+        const { el } = setup();
+        const checkbox = el.querySelector<HTMLInputElement>('zx-checkbox input[type="checkbox"]');
+        expect(checkbox?.checked).toBe(false);
+        expect(el.querySelector("zx-checkbox")?.textContent).toContain("Mantener sesión iniciada en este equipo");
+        const order = [...el.querySelectorAll("zx-password-field, zx-checkbox, button[type=submit]")].map((node) =>
+            node.tagName.toLowerCase(),
+        );
+        expect(order).toEqual(["zx-password-field", "zx-checkbox", "button"]);
+    });
+
+    it("marcar la casilla viaja como remember: true", async () => {
+        const { login, el, fixture, ui } = setup();
+        ui.type("email", "a@b.c");
+        ui.type("password", "x");
+        el.querySelector<HTMLInputElement>('zx-checkbox input[type="checkbox"]')?.click();
+        fixture.detectChanges();
+        await ui.submit();
+        expect(login).toHaveBeenCalledExactlyOnceWith({ email: "a@b.c", password: "x", remember: true });
+    });
+
+    it("ante un 401 conserva la casilla marcada y el correo", async () => {
+        const { login, el, fixture, ui } = setup();
+        login.mockRejectedValue(problem(401, "unauthorized"));
+        ui.type("email", "a@b.c");
+        ui.type("password", "mala");
+        el.querySelector<HTMLInputElement>('zx-checkbox input[type="checkbox"]')?.click();
+        fixture.detectChanges();
+        await ui.submit();
+        expect(el.querySelector<HTMLInputElement>('zx-checkbox input[type="checkbox"]')?.checked).toBe(true);
+        expect(ui.inputs().email.value).toBe("a@b.c");
     });
 
     it("éxito: navega a un retorno interno seguro", async () => {

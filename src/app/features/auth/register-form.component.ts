@@ -6,6 +6,7 @@ import { AuthService, safeReturnUrl } from "@app/core/auth";
 import {
     AlertComponent,
     ButtonComponent,
+    CheckboxComponent,
     bindServerErrors,
     PasswordFieldComponent,
     TextFieldComponent,
@@ -16,7 +17,14 @@ import { focusFirstInvalid } from "./form-focus";
 @Component({
     selector: "zx-register-form",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AlertComponent, ButtonComponent, FormField, PasswordFieldComponent, TextFieldComponent],
+    imports: [
+        AlertComponent,
+        ButtonComponent,
+        CheckboxComponent,
+        FormField,
+        PasswordFieldComponent,
+        TextFieldComponent,
+    ],
     template: `
         <form class="flex flex-col gap-gutter-md" novalidate (submit)="onSubmit($event)">
             @if (formError(); as message) {
@@ -42,6 +50,7 @@ import { focusFirstInvalid } from "./form-focus";
                 [formField]="registerForm.password"
             />
             <p class="font-label text-label-md text-on-surface-variant">{{ texts.roleNotice }}</p>
+            <zx-checkbox [label]="texts.remember" [hint]="texts.rememberHint" [formField]="registerForm.remember" />
             <button zxButton type="submit" [loading]="registerForm().submitting()" loadingLabel="Creando cuenta…">
                 Crear cuenta
             </button>
@@ -56,7 +65,7 @@ export class RegisterFormComponent {
 
     protected readonly texts = AUTH_TEXTS;
     protected readonly formError = signal<string | null>(null);
-    private readonly model = signal({ name: "", email: "", password: "" });
+    private readonly model = signal({ name: "", email: "", password: "", remember: false });
     protected readonly registerForm = form(this.model, (path) => {
         validate(path.name, ({ value }) =>
             value().trim() === "" ? requiredError({ message: AUTH_TEXTS.nameRequired }) : undefined,
@@ -80,9 +89,9 @@ export class RegisterFormComponent {
     }
 
     private async attempt() {
-        const { name, email, password } = this.model();
+        const { name, email, password, remember } = this.model();
         try {
-            await this.auth.register({ name, email, password });
+            await this.auth.register({ name, email, password, remember });
         } catch (error) {
             return this.handleError(error);
         }
