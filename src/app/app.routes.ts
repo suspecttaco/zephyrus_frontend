@@ -46,6 +46,10 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/accounts/recurring/recurring.routes"),
             },
             {
+                path: "grupo",
+                loadChildren: () => import("@app/features/groups/groups.routes"),
+            },
+            {
                 path: "**",
                 title: "No encontrada · Zephyrus",
                 loadComponent: () =>

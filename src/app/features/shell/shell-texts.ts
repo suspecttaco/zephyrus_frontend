@@ -14,6 +14,8 @@ export const SHELL_TEXTS = {
     notFoundTitle: "No encontramos esta página",
     notFoundMessage: "La dirección no existe o ya no está disponible.",
     goHome: "Ir al inicio",
+    householdLabel: "Hogar activo:",
+    householdLoading: "Cargando hogares",
 } as const;
 
 export function bellLabel(count: number | null): string {

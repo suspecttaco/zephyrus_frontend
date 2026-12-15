@@ -53,7 +53,7 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zephyrus");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
@@ -66,6 +66,7 @@ describe("app.routes", () => {
             "tarjetas",
             "cortes",
             "pagos-recurrentes",
+            "grupo",
             "**",
         ]);
         expect(children[0]?.title).toBe("Inicio · Zephyrus");
@@ -385,6 +386,56 @@ describe("app.routes", () => {
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/cortes/abc?vista=pagos");
             expect(router.url).toBe("/acceso?retorno=%2Fcortes%2Fabc%3Fvista%3Dpagos");
+        });
+    });
+
+    describe("grupo", () => {
+        it("existe antes de ** con carga diferida y trae las cinco rutas en orden con sus títulos y guardas", async () => {
+            const children = routes.find((route) => route.path === "")?.children ?? [];
+            const index = children.findIndex((route) => route.path === "grupo");
+            expect(index).toBeGreaterThan(-1);
+            expect(index).toBeLessThan(children.findIndex((route) => route.path === "**"));
+            expect(children[index]?.loadChildren).toBeTypeOf("function");
+            const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":id", ":id/editar", ":id/miembros/nuevo"]);
+            expect(module.map((route) => route.title)).toEqual([
+                "Grupo familiar · Zephyrus",
+                "Nuevo grupo · Zephyrus",
+                "Detalle del grupo · Zephyrus",
+                "Editar grupo · Zephyrus",
+                "Agregar miembro · Zephyrus",
+            ]);
+            expect(module.filter((route) => route.canActivate !== undefined).map((route) => route.path)).toEqual([
+                "nuevo",
+            ]);
+        });
+
+        it("«Grupo familiar» aparece en el menú y queda activo en /grupo/abc/miembros/nuevo", async () => {
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/perfil", ShellComponent);
+            expect(dom(harness).querySelector("zx-sidebar a[href='/grupo']")?.textContent).toContain("Grupo familiar");
+            await harness.navigateByUrl("/grupo/abc/miembros/nuevo", ShellComponent);
+            expect(dom(harness).querySelector("zx-shell main#contenido zx-member-form-page")).not.toBeNull();
+            expect(document.title).toBe("Agregar miembro · Zephyrus");
+            expect(dom(harness).querySelector("zx-sidebar a[href='/grupo']")?.getAttribute("aria-current")).toBe(
+                "page",
+            );
+        });
+
+        it("un lector global que abre /grupo/nuevo vuelve a /grupo", async () => {
+            const router = setup("authenticated", "READER");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/grupo/nuevo", ShellComponent);
+            expect(router.url).toBe("/grupo");
+            expect(dom(harness).querySelector("zx-group-form-page")).toBeNull();
+        });
+
+        it("sin sesión, /grupo lleva a /acceso conservando el retorno", async () => {
+            const router = setup("anonymous");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/grupo?pagina=2");
+            expect(router.url).toBe("/acceso?retorno=%2Fgrupo%3Fpagina%3D2");
         });
     });
 

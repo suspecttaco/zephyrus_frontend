@@ -83,6 +83,17 @@ describe("catálogo de navegación", () => {
         expect(listItems(available).map((item) => item.label)).toEqual(["Inicio", "Pagos recurrentes"]);
     });
 
+    it("al añadir la ruta grupo su ítem aparece en la lista sin tocar el catálogo", () => {
+        const available = availableNavItems(NAV_ITEMS, ["", "grupo", "perfil", "**"]);
+        expect(listItems(available).map((item) => item.label)).toEqual(["Inicio", "Grupo familiar"]);
+        expect(NAV_ITEMS.find((item) => item.path === "grupo")).toEqual({
+            id: "household",
+            path: "grupo",
+            label: "Grupo familiar",
+            icon: "family_restroom",
+        });
+    });
+
     it("la ruta ** y las rutas sin path se ignoran", () => {
         expect(availableNavItems(NAV_ITEMS, ["**", undefined])).toEqual([]);
     });

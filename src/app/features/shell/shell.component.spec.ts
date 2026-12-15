@@ -5,6 +5,8 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { AuthService } from "@app/core/auth";
+import { HOUSEHOLD_STORAGE } from "@app/core/groups";
+import { group, groupPage } from "@app/core/groups/group-fixtures";
 import { ShellComponent } from "./shell.component";
 import { query } from "@app/testing/dom";
 
@@ -134,5 +136,56 @@ describe("ShellComponent", () => {
         show();
         http.expectOne(URL).flush({ unreadCount: 2 });
         Reflect.deleteProperty(document, "visibilityState");
+    });
+});
+
+describe("ShellComponent: hogar activo", () => {
+    const USER = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa1b2", name: "Ana", email: "a@b.c", role: "MEMBER" };
+
+    async function setupHousehold(groups: ReturnType<typeof group>[]) {
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(),
+                provideHttpClientTesting(),
+                provideRouter([
+                    { path: "", component: ShellComponent, children: [{ path: "**", component: PageComponent }] },
+                ]),
+                { provide: AuthService, useValue: { user: signal(USER), role: signal("MEMBER") } },
+                { provide: HOUSEHOLD_STORAGE, useValue: null },
+            ],
+        });
+        const http = TestBed.inject(HttpTestingController);
+        const harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl("/");
+        harness.fixture.detectChanges();
+        http.expectOne(URL).flush({ unreadCount: 0 });
+        const request = http.expectOne((r) => r.url === "/api/v1/grupohogares");
+        request.flush(groupPage(groups));
+        await harness.fixture.whenStable();
+        harness.fixture.detectChanges();
+        return { root: harness.fixture.nativeElement as HTMLElement, request };
+    }
+
+    it("pide los grupos del usuario al montar (100 por nombre) y proyecta el selector en el hueco", async () => {
+        const { root, request } = await setupHousehold([group({ name: "Familia Gómez" })]);
+        expect(request.request.params.get("limit")).toBe("100");
+        expect(request.request.params.get("sortBy")).toBe("name");
+        const slot = query(root, "[data-testid='household-slot']");
+        expect(slot.querySelector("zx-household-switcher select")).not.toBeNull();
+        expect(slot.textContent).toContain("Familia Gómez");
+    });
+
+    it("sin grupos el hueco queda vacío", async () => {
+        const { root } = await setupHousehold([]);
+        const slot = query(root, "[data-testid='household-slot']");
+        expect(slot.querySelector("select")).toBeNull();
+        expect(slot.textContent.trim()).toBe("");
+    });
+
+    it("la cabecera móvil conserva pointer-events-none y el selector reactiva el puntero", async () => {
+        const { root } = await setupHousehold([group()]);
+        expect(query(root, "zx-app-header header").classList.contains("pointer-events-none")).toBe(true);
+        const select = query(root, "[data-testid='household-slot'] select");
+        expect(select.closest(".pointer-events-auto")).not.toBeNull();
     });
 });

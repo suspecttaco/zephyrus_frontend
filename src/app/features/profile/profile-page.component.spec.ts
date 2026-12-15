@@ -155,4 +155,68 @@ describe("ProfilePageComponent", () => {
         fixture.detectChanges();
         expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
     });
+
+    describe("Tu identificador", () => {
+        const ID = "0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11";
+        const own = { ...USER, id: ID };
+        const copyButton = (el: HTMLElement) =>
+            [...el.querySelectorAll("[data-testid='profile-identifier'] button")].find((button) =>
+                button.textContent.includes("Copiar"),
+            ) as HTMLButtonElement;
+        const toasts = () =>
+            TestBed.inject(ToastService)
+                .toasts()
+                .map((toast) => toast.message);
+
+        const original = Object.getOwnPropertyDescriptor(Navigator.prototype, "clipboard");
+        const stubClipboard = (value: unknown) => {
+            Object.defineProperty(navigator, "clipboard", { value, configurable: true });
+        };
+
+        afterEach(() => {
+            Reflect.deleteProperty(navigator, "clipboard");
+            if (original) {
+                Object.defineProperty(Navigator.prototype, "clipboard", original);
+            }
+            TestBed.inject(ToastService).clear();
+        });
+
+        it("muestra el identificador completo de la sesión con su ayuda", () => {
+            const { el } = setup(own);
+            const block = el.querySelector("[data-testid='profile-identifier']");
+            expect(block?.textContent).toContain("Tu identificador");
+            expect(block?.querySelector("code")?.textContent.trim()).toBe(ID);
+            expect(block?.textContent).toContain("Compártelo con quien administre un grupo para que te agregue.");
+        });
+
+        it("«Copiar» escribe el identificador exacto en el portapapeles y avisa", async () => {
+            const writeText = vi.fn().mockResolvedValue(undefined);
+            stubClipboard({ writeText });
+            const { el } = setup(own);
+            copyButton(el).click();
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(writeText).toHaveBeenCalledExactlyOnceWith(ID);
+            expect(toasts()).toContain("Identificador copiado.");
+        });
+
+        it("si el portapapeles rechaza, el texto queda y se avisa que lo seleccione", async () => {
+            stubClipboard({ writeText: vi.fn().mockRejectedValue(new Error("denied")) });
+            const { el } = setup(own);
+            copyButton(el).click();
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(toasts()).toContain("Selecciona el identificador y cópialo.");
+            expect(el.querySelector("[data-testid='profile-identifier'] code")?.textContent.trim()).toBe(ID);
+        });
+
+        it("sin portapapeles disponible también avisa y no rompe", async () => {
+            stubClipboard(undefined);
+            const { el } = setup(own);
+            copyButton(el).click();
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(toasts()).toContain("Selecciona el identificador y cópialo.");
+        });
+    });
 });

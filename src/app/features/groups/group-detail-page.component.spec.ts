@@ -1,0 +1,544 @@
+import { HttpTestingController } from "@angular/common/http/testing";
+import { TestBed } from "@angular/core/testing";
+import { provideRouter, Router } from "@angular/router";
+import { RouterTestingHarness } from "@angular/router/testing";
+import type { GlobalRole } from "@app/core/auth";
+import { ActiveGroup } from "@app/core/groups";
+import {
+    ANA_ID,
+    group,
+    GROUP_ID,
+    LUIS_ID,
+    member,
+    OTHER_GROUP_ID,
+    REA_ID,
+    trio,
+} from "@app/core/groups/group-fixtures";
+import type { Member } from "@app/core/groups";
+import { ToastService } from "@app/shared";
+import { query } from "@app/testing/dom";
+import { GroupDetailPageComponent } from "./group-detail-page.component";
+import { baseProviders, failure, flushActive, GROUPS_URL, resetBody, settle, testAuth } from "./groups-testing";
+
+const NAMES: Record<string, string> = { [ANA_ID]: "Ana Gómez", [LUIS_ID]: "Luis Pérez", [REA_ID]: "Rea Díaz" };
+const MEMBERS_URL = `${GROUPS_URL}/${GROUP_ID}/miembros`;
+const toasts = () =>
+    TestBed.inject(ToastService)
+        .toasts()
+        .map((toast) => toast.message);
+
+interface Options {
+    role?: GlobalRole;
+    me?: string;
+    members?: Member[];
+    id?: string;
+}
+
+async function setup(options: Options = {}) {
+    const confirm = vi.fn().mockResolvedValue(true);
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([
+                { path: "grupo", children: [] },
+                { path: "grupo/:id", component: GroupDetailPageComponent },
+            ]),
+            ...baseProviders(
+                testAuth(options.role ?? "MEMBER", options.me ?? ANA_ID, NAMES[options.me ?? ANA_ID] ?? "Sistema"),
+                confirm,
+            ),
+        ],
+    });
+    const harness = await RouterTestingHarness.create();
+    document.body.append(harness.fixture.nativeElement as HTMLElement);
+    const http = TestBed.inject(HttpTestingController);
+    await harness.navigateByUrl(`/grupo/${options.id ?? GROUP_ID}`);
+    const el = harness.fixture.nativeElement as HTMLElement;
+    return { harness, http, el, confirm, fixture: harness.fixture, router: TestBed.inject(Router) };
+}
+
+type Env = Awaited<ReturnType<typeof setup>>;
+
+async function open(options: Options = {}) {
+    const env = await setup(options);
+    env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(group());
+    env.http.expectOne(MEMBERS_URL).flush({ data: options.members ?? trio() });
+    await settle(env.fixture);
+    return env;
+}
+
+const row = (env: Env, name: string) => query(env.el, `article[aria-label='${name}']`);
+const rowNames = (env: Env) =>
+    [...env.el.querySelectorAll("zx-member-row article")].map((a) => a.getAttribute("aria-label"));
+const buttonByText = (root: ParentNode, text: string) =>
+    [...root.querySelectorAll("button, a")].find((b) => b.textContent.trim().includes(text)) as HTMLElement | undefined;
+
+async function choose(env: Env, name: string, value: string) {
+    const select = query(row(env, name), "select") as HTMLSelectElement;
+    select.value = value;
+    select.dispatchEvent(new Event("change"));
+    await settle(env.fixture);
+}
+
+const noContent = { status: 204, statusText: "No Content" };
+
+afterEach(() => {
+    TestBed.inject(ToastService).clear();
+    resetBody();
+});
+
+describe("GroupDetailPageComponent: lectura", () => {
+    it("pide el grupo y los miembros en paralelo y muestra el encabezado", async () => {
+        const env = await setup();
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`);
+        env.http.expectOne(MEMBERS_URL);
+    });
+
+    it("muestra nombre, descripción, «3 miembros», la fecha y el rol propio", async () => {
+        const env = await open();
+        expect(query(env.el, "h1").textContent.trim()).toBe("Familia Gómez");
+        expect(env.el.textContent).toContain("Gastos de la casa");
+        expect(env.el.textContent).toContain("3 miembros");
+        expect(env.el.textContent).toContain("Creado el");
+        expect(query(env.el, "h2#group-members").textContent.trim()).toBe("Miembros");
+    });
+
+    it("con tres miembros, el administrador ve «Tú» solo en su fila y los nombres resueltos", async () => {
+        const env = await open();
+        expect(rowNames(env)).toEqual(["Ana Gómez", "Miembro ·c3d4", "Miembro ·e5f6"]);
+        expect(row(env, "Ana Gómez").textContent).toContain("Tú");
+        expect(row(env, "Miembro ·c3d4").textContent).not.toContain("Tú");
+        expect(row(env, "Miembro ·e5f6").textContent).not.toContain("Tú");
+        expect(row(env, "Miembro ·c3d4").querySelector("[data-testid='member-neutral-avatar']")).not.toBeNull();
+        expect(row(env, "Ana Gómez").querySelector("zx-avatar")).not.toBeNull();
+        expect(row(env, "Miembro ·c3d4").textContent).toMatch(/Desde 11 dic\.? 2026/);
+    });
+
+    it("para un miembro sin permiso de gestión cada fila trae una insignia de rol", async () => {
+        const env = await open({ me: LUIS_ID });
+        expect(rowNames(env)).toEqual(["Miembro ·a1b2", "Luis Pérez", "Miembro ·e5f6"]);
+        const roles = [...env.el.querySelectorAll("zx-member-row zx-badge")].map((b) =>
+            b.lastElementChild?.textContent.trim(),
+        );
+        expect(roles).toEqual(["Administrador", "Tú", "Miembro", "Lector"]);
+    });
+
+    it("con un solo miembro dice «1 miembro»", async () => {
+        const env = await open({ members: [member(ANA_ID, "GROUP_ADMIN")] });
+        expect(env.el.textContent).toContain("1 miembro");
+        expect(env.el.textContent).not.toContain("1 miembros");
+    });
+
+    it("no aparece nada de balances, gastos ni liquidaciones", async () => {
+        const env = await open();
+        for (const text of ["Liquidar", "Balance", "Registrar gasto", "Pagó", "A favor"]) {
+            expect(env.el.textContent, text).not.toContain(text);
+        }
+    });
+
+    it("mientras carga muestra el esqueleto", async () => {
+        const env = await setup();
+        env.fixture.detectChanges();
+        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`);
+        env.http.expectOne(MEMBERS_URL);
+    });
+
+    it("un id que no es UUID muestra «No encontramos este grupo» sin petición", async () => {
+        const env = await setup({ id: "abc" });
+        await settle(env.fixture);
+        env.http.expectNone((r) => r.url.startsWith(`${GROUPS_URL}/`));
+        expect(env.el.textContent).toContain("No encontramos este grupo");
+    });
+
+    it.each([403, 404])("un %i muestra el mismo estado «No encontramos este grupo»", async (status) => {
+        const env = await setup();
+        const { body, init } = failure(status, status === 403 ? "forbidden" : "not_found");
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(body, init);
+        env.http.expectOne(MEMBERS_URL).flush(body, init);
+        await settle(env.fixture);
+        expect(query(env.el, "zx-error-state").textContent).toContain("No encontramos este grupo");
+        expect(env.el.querySelector("zx-member-list")).toBeNull();
+    });
+
+    it("un error de servidor ofrece reintentar y repite las dos consultas", async () => {
+        const env = await setup();
+        const { body, init } = failure(500, "internal_server_error");
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(body, init);
+        env.http.expectOne(MEMBERS_URL).flush(body, init);
+        await settle(env.fixture);
+        buttonByText(query(env.el, "zx-error-state"), "Reintentar")?.click();
+        await settle(env.fixture);
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(group());
+        env.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+        await settle(env.fixture);
+        expect(query(env.el, "h1").textContent.trim()).toBe("Familia Gómez");
+    });
+
+    it("si solo fallan los miembros el encabezado se muestra con un error parcial y reintento", async () => {
+        const env = await setup();
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(group());
+        const { body, init } = failure(500, "internal_server_error");
+        env.http.expectOne(MEMBERS_URL).flush(body, init);
+        await settle(env.fixture);
+        expect(query(env.el, "h1").textContent.trim()).toBe("Familia Gómez");
+        expect(query(env.el, "zx-alert").textContent).toContain("No pudimos cargar los miembros.");
+        expect(buttonByText(env.el, "Eliminar grupo")).toBeUndefined();
+        buttonByText(query(env.el, "zx-alert"), "Reintentar")?.click();
+        env.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+        await settle(env.fixture);
+        expect(env.el.querySelector("zx-member-list")).not.toBeNull();
+    });
+
+    it("el administrador global que no es miembro ve el detalle completo, sin fila propia ni «Abandonar»", async () => {
+        const env = await open({ role: "HOUSEHOLD_ADMIN", me: "99999999-9999-4999-8999-999999999999" });
+        expect(rowNames(env)).toHaveLength(3);
+        expect(env.el.textContent).not.toContain("Tú");
+        expect(query(env.el, "[data-testid='system-admin-note']").textContent).toContain("administrador del sistema");
+        expect(buttonByText(env.el, "Eliminar grupo")).toBeDefined();
+        expect(buttonByText(env.el, "Editar")).toBeDefined();
+        expect(buttonByText(env.el, "Abandonar grupo")).toBeUndefined();
+    });
+});
+
+describe("GroupDetailPageComponent: autorización", () => {
+    it("el administrador del grupo ve editar, agregar, eliminar, selectores y quitar", async () => {
+        const env = await open();
+        expect(query(env.el, `a[href='/grupo/${GROUP_ID}/editar']`).textContent).toContain("Editar");
+        expect(query(env.el, `a[href='/grupo/${GROUP_ID}/miembros/nuevo']`).textContent).toContain("Agregar miembro");
+        expect(buttonByText(env.el, "Eliminar grupo")).toBeDefined();
+        expect(env.el.querySelectorAll("zx-member-row select")).toHaveLength(3);
+        expect([...env.el.querySelectorAll("zx-member-row button")].map((b) => b.getAttribute("aria-label"))).toEqual([
+            "Quitar a Miembro ·c3d4",
+            "Quitar a Miembro ·e5f6",
+        ]);
+    });
+
+    it.each([
+        ["MEMBER", LUIS_ID],
+        ["READER", REA_ID],
+    ] as const)("un %s del grupo no ve ninguna acción de escritura pero sí «Abandonar grupo»", async (_role, me) => {
+        const env = await open({ me });
+        expect(env.el.querySelector(`a[href$='/editar']`)).toBeNull();
+        expect(env.el.querySelector(`a[href$='/miembros/nuevo']`)).toBeNull();
+        expect(buttonByText(env.el, "Eliminar grupo")).toBeUndefined();
+        expect(env.el.querySelector("zx-member-row select")).toBeNull();
+        expect(env.el.querySelector("zx-member-row button")).toBeNull();
+        expect(buttonByText(env.el, "Abandonar grupo")).toBeDefined();
+    });
+
+    it("un lector global que es administrador de un grupo no gestiona (rol global manda)", async () => {
+        const env = await open({ role: "READER" });
+        expect(buttonByText(env.el, "Eliminar grupo")).toBeUndefined();
+        expect(env.el.querySelector("zx-member-row select")).toBeNull();
+    });
+});
+
+describe("GroupDetailPageComponent: hogar activo", () => {
+    it("el grupo activo muestra «Activo» y los demás el botón «Hacer activo»", async () => {
+        const env = await open();
+        await flushActive(env.http, [group({ id: OTHER_GROUP_ID, name: "Alfa" }), group()]);
+        await settle(env.fixture);
+        const active = TestBed.inject(ActiveGroup);
+        expect(active.activeId()).toBe(OTHER_GROUP_ID);
+        const button = buttonByText(env.el, "Hacer activo");
+        expect(button).toBeDefined();
+        button?.click();
+        await settle(env.fixture);
+        expect(active.activeId()).toBe(GROUP_ID);
+        expect(buttonByText(env.el, "Hacer activo")).toBeUndefined();
+        expect(env.el.textContent).toContain("Activo");
+    });
+});
+
+describe("GroupDetailPageComponent: baja del grupo", () => {
+    it("el diálogo lleva el título y el texto exactos con el nombre", async () => {
+        const env = await open();
+        env.confirm.mockResolvedValueOnce(false);
+        buttonByText(env.el, "Eliminar grupo")?.click();
+        await settle(env.fixture);
+        expect(env.confirm).toHaveBeenCalledWith(
+            expect.objectContaining({
+                title: "¿Eliminar Familia Gómez?",
+                message:
+                    "El grupo dejará de aparecer para todos sus miembros. No se puede deshacer. Solo se puede eliminar si ya no tiene gastos, liquidaciones, préstamos ni deudas abiertas.",
+                confirmLabel: "Eliminar grupo",
+                destructive: true,
+            }),
+        );
+        env.http.expectNone(`${GROUPS_URL}/${GROUP_ID}`);
+    });
+
+    it("con 204 avisa, saca el grupo de ActiveGroup (pasa al siguiente) y navega a /grupo", async () => {
+        const env = await open();
+        await flushActive(env.http, [group(), group({ id: OTHER_GROUP_ID, name: "Zeta" })]);
+        TestBed.inject(ActiveGroup).select(GROUP_ID);
+        buttonByText(env.el, "Eliminar grupo")?.click();
+        await settle(env.fixture);
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(null, noContent);
+        await settle(env.fixture);
+        expect(toasts()).toContain("Grupo eliminado.");
+        expect(TestBed.inject(ActiveGroup).activeId()).toBe(OTHER_GROUP_ID);
+        expect(env.router.url).toBe("/grupo");
+    });
+
+    it("si era el único grupo, el activo pasa a null", async () => {
+        const env = await open();
+        await flushActive(env.http, [group()]);
+        buttonByText(env.el, "Eliminar grupo")?.click();
+        await settle(env.fixture);
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(null, noContent);
+        await settle(env.fixture);
+        expect(TestBed.inject(ActiveGroup).activeId()).toBeNull();
+    });
+
+    it("un 409 avisa con las cuatro causas y la pantalla sigue", async () => {
+        const env = await open();
+        buttonByText(env.el, "Eliminar grupo")?.click();
+        await settle(env.fixture);
+        const { body, init } = failure(409);
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(body, init);
+        await settle(env.fixture);
+        expect(toasts()).toContain(
+            "No se puede eliminar mientras el grupo tenga gastos, liquidaciones, préstamos activos o deudas abiertas. Resuélvelos y vuelve a intentarlo.",
+        );
+        expect(env.router.url).toBe(`/grupo/${GROUP_ID}`);
+        expect(query(env.el, "h1").textContent.trim()).toBe("Familia Gómez");
+    });
+
+    it.each([403, 404])("un %i muestra «No encontramos este grupo»", async (status) => {
+        const env = await open();
+        buttonByText(env.el, "Eliminar grupo")?.click();
+        await settle(env.fixture);
+        const { body, init } = failure(status, "not_found");
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(body, init);
+        await settle(env.fixture);
+        expect(env.el.textContent).toContain("No encontramos este grupo");
+    });
+
+    it("un doble clic envía un solo DELETE", async () => {
+        const env = await open();
+        const button = buttonByText(env.el, "Eliminar grupo");
+        button?.click();
+        button?.click();
+        await settle(env.fixture);
+        expect(env.confirm).toHaveBeenCalledTimes(1);
+        const requests = env.http.match(`${GROUPS_URL}/${GROUP_ID}`);
+        expect(requests).toHaveLength(1);
+        requests[0]?.flush(null, noContent);
+    });
+});
+
+describe("GroupDetailPageComponent: abandonar", () => {
+    it("el diálogo lleva el título y el texto exactos y 204 avisa, saca el grupo y navega", async () => {
+        const env = await open({ me: LUIS_ID });
+        await flushActive(env.http, [group()]);
+        buttonByText(env.el, "Abandonar grupo")?.click();
+        await settle(env.fixture);
+        expect(env.confirm).toHaveBeenCalledWith(
+            expect.objectContaining({
+                title: "¿Abandonar Familia Gómez?",
+                message:
+                    "Dejarás de ver este grupo. Solo puedes salir si no tienes gastos, liquidaciones, préstamos ni deudas abiertas en él.",
+                confirmLabel: "Abandonar grupo",
+            }),
+        );
+        const request = env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`);
+        expect(request.request.method).toBe("DELETE");
+        request.flush(null, noContent);
+        await settle(env.fixture);
+        expect(toasts()).toContain("Saliste del grupo.");
+        expect(TestBed.inject(ActiveGroup).activeId()).toBeNull();
+        expect(env.router.url).toBe("/grupo");
+    });
+
+    it("un 409 avisa con el texto de salida y la pantalla sigue", async () => {
+        const env = await open({ me: REA_ID });
+        buttonByText(env.el, "Abandonar grupo")?.click();
+        await settle(env.fixture);
+        const { body, init } = failure(409);
+        env.http.expectOne(`${MEMBERS_URL}/${REA_ID}`).flush(body, init);
+        await settle(env.fixture);
+        env.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+        await settle(env.fixture);
+        expect(toasts()).toContain(
+            "No puedes salir: eres el último administrador o todavía tienes gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
+        );
+        expect(env.router.url).toBe(`/grupo/${GROUP_ID}`);
+    });
+
+    it("el único administrador ve la ayuda y no el botón", async () => {
+        const env = await open();
+        expect(buttonByText(env.el, "Abandonar grupo")).toBeUndefined();
+        expect(query(env.el, "[data-testid='last-admin-help']").textContent).toContain(
+            "Nombra a otro administrador antes de salir, o elimina el grupo.",
+        );
+    });
+
+    it("con dos administradores sí puede abandonar", async () => {
+        const env = await open({ members: [member(ANA_ID, "GROUP_ADMIN"), member(LUIS_ID, "GROUP_ADMIN")] });
+        expect(buttonByText(env.el, "Abandonar grupo")).toBeDefined();
+        expect(env.el.querySelector("[data-testid='last-admin-help']")).toBeNull();
+    });
+
+    it("un doble clic abre un solo diálogo y envía un solo DELETE", async () => {
+        const env = await open({ me: LUIS_ID });
+        const button = buttonByText(env.el, "Abandonar grupo");
+        button?.click();
+        button?.click();
+        await settle(env.fixture);
+        expect(env.confirm).toHaveBeenCalledTimes(1);
+        env.http.match(`${MEMBERS_URL}/${LUIS_ID}`)[0]?.flush(null, noContent);
+    });
+});
+
+describe("GroupDetailPageComponent: cambiar de rol", () => {
+    it("elegir «Lector» envía { role: READER }, deshabilita mientras vuela y avisa al terminar", async () => {
+        const env = await open();
+        await choose(env, "Miembro ·c3d4", "READER");
+        const request = env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`);
+        expect(request.request.method).toBe("PATCH");
+        expect(request.request.body).toEqual({ role: "READER" });
+        expect((query(row(env, "Miembro ·c3d4"), "select") as HTMLSelectElement).disabled).toBe(true);
+        request.flush(member(LUIS_ID, "READER"));
+        await settle(env.fixture);
+        const select = query(row(env, "Miembro ·c3d4"), "select") as HTMLSelectElement;
+        expect(select.disabled).toBe(false);
+        expect(select.value).toBe("READER");
+        expect(toasts()).toContain("Ahora Miembro ·c3d4 es Lector.");
+    });
+
+    it("un 409 revierte el selector, avisa y refresca la lista", async () => {
+        const env = await open({ members: [member(ANA_ID, "GROUP_ADMIN"), member(LUIS_ID, "GROUP_ADMIN")] });
+        await choose(env, "Miembro ·c3d4", "MEMBER");
+        const { body, init } = failure(409);
+        env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`).flush(body, init);
+        await settle(env.fixture);
+        expect((query(row(env, "Miembro ·c3d4"), "select") as HTMLSelectElement).value).toBe("GROUP_ADMIN");
+        expect(toasts()).toContain("No se pudo cambiar el rol: el grupo necesita al menos un administrador.");
+        env.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+    });
+
+    it("un 404 revierte, avisa que ya no es miembro y refresca", async () => {
+        const env = await open();
+        await choose(env, "Miembro ·c3d4", "READER");
+        const { body, init } = failure(404, "not_found");
+        env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`).flush(body, init);
+        await settle(env.fixture);
+        expect((query(row(env, "Miembro ·c3d4"), "select") as HTMLSelectElement).value).toBe("MEMBER");
+        expect(toasts()).toContain("Esa persona ya no es miembro.");
+        env.http.expectOne(MEMBERS_URL).flush({ data: [member(ANA_ID, "GROUP_ADMIN")] });
+        await settle(env.fixture);
+        expect(rowNames(env)).toEqual(["Ana Gómez"]);
+    });
+
+    it("un 403 revierte y avisa que solo el administrador puede cambiar roles", async () => {
+        const env = await open();
+        await choose(env, "Miembro ·c3d4", "READER");
+        const { body, init } = failure(403, "forbidden");
+        env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`).flush(body, init);
+        await settle(env.fixture);
+        expect(toasts()).toContain("Solo el administrador del grupo puede cambiar roles.");
+    });
+
+    it("con un solo administrador su selector solo ofrece «Administrador» y muestra la ayuda", async () => {
+        const env = await open();
+        const own = row(env, "Ana Gómez");
+        expect([...own.querySelectorAll("option")].map((o) => o.textContent.trim())).toEqual(["Administrador"]);
+        expect(own.textContent).toContain("Nombra a otro administrador antes de cambiar este rol.");
+        const other = row(env, "Miembro ·c3d4");
+        expect([...other.querySelectorAll("option")].map((o) => o.textContent.trim())).toEqual([
+            "Administrador",
+            "Miembro",
+            "Lector",
+        ]);
+    });
+
+    it("con dos administradores uno puede degradarse a sí mismo", async () => {
+        const env = await open({ members: [member(ANA_ID, "GROUP_ADMIN"), member(LUIS_ID, "GROUP_ADMIN")] });
+        const own = row(env, "Ana Gómez");
+        expect([...own.querySelectorAll("option")].map((o) => o.textContent.trim())).toEqual([
+            "Administrador",
+            "Miembro",
+            "Lector",
+        ]);
+        expect(own.textContent).not.toContain("Nombra a otro administrador");
+    });
+});
+
+describe("GroupDetailPageComponent: quitar miembros", () => {
+    it("el diálogo lleva el título y el texto exactos con el nombre y cancelar no envía nada", async () => {
+        const env = await open();
+        env.confirm.mockResolvedValueOnce(false);
+        (query(env.el, "button[aria-label='Quitar a Miembro ·c3d4']") as HTMLButtonElement).click();
+        await settle(env.fixture);
+        expect(env.confirm).toHaveBeenCalledWith(
+            expect.objectContaining({
+                title: "¿Quitar a Miembro ·c3d4?",
+                message:
+                    "Dejará de ver este grupo. Solo se puede quitar si no tiene gastos, liquidaciones, préstamos ni deudas abiertas en él.",
+                destructive: true,
+            }),
+        );
+        env.http.expectNone(`${MEMBERS_URL}/${LUIS_ID}`);
+    });
+
+    it("con 204 saca la fila con animación, avisa y actualiza el conteo", async () => {
+        const env = await open();
+        (query(env.el, "button[aria-label='Quitar a Miembro ·c3d4']") as HTMLButtonElement).click();
+        await settle(env.fixture);
+        const request = env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`);
+        expect(request.request.method).toBe("DELETE");
+        request.flush(null, noContent);
+        await settle(env.fixture);
+        expect(toasts()).toContain("Miembro ·c3d4 salió del grupo.");
+        expect(env.el.textContent).toContain("2 miembros");
+        const live = [...env.el.querySelectorAll("zx-member-row article")].filter(
+            (a) => !a.closest("li")?.classList.contains("zx-item-out"),
+        );
+        expect(live.map((a) => a.getAttribute("aria-label"))).toEqual(["Ana Gómez", "Miembro ·e5f6"]);
+    });
+
+    it("un 409 avisa con las dos causas posibles y refresca la lista", async () => {
+        const env = await open();
+        (query(env.el, "button[aria-label='Quitar a Miembro ·c3d4']") as HTMLButtonElement).click();
+        await settle(env.fixture);
+        const { body, init } = failure(409);
+        env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`).flush(body, init);
+        await settle(env.fixture);
+        expect(toasts()).toContain(
+            "No se pudo quitar a Miembro ·c3d4: es el último administrador o todavía tiene gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
+        );
+        env.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+    });
+
+    it("un 404 avisa que ya no es miembro y refresca", async () => {
+        const env = await open();
+        (query(env.el, "button[aria-label='Quitar a Miembro ·c3d4']") as HTMLButtonElement).click();
+        await settle(env.fixture);
+        const { body, init } = failure(404, "not_found");
+        env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`).flush(body, init);
+        await settle(env.fixture);
+        expect(toasts()).toContain("Esa persona ya no es miembro.");
+        env.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+    });
+
+    it("el único administrador no tiene «Quitar»", async () => {
+        const env = await open();
+        expect(env.el.querySelector("button[aria-label='Quitar a Ana Gómez']")).toBeNull();
+    });
+
+    it("nadie ve «Quitar» en su fila propia aunque haya dos administradores", async () => {
+        const env = await open({ members: [member(ANA_ID, "GROUP_ADMIN"), member(LUIS_ID, "GROUP_ADMIN")] });
+        expect(env.el.querySelector("button[aria-label='Quitar a Ana Gómez']")).toBeNull();
+        expect(env.el.querySelector("button[aria-label='Quitar a Miembro ·c3d4']")).not.toBeNull();
+    });
+
+    it("el administrador global ve «Quitar» incluso en los administradores si hay más de uno", async () => {
+        const env = await open({
+            role: "HOUSEHOLD_ADMIN",
+            me: "99999999-9999-4999-8999-999999999999",
+            members: [member(ANA_ID, "GROUP_ADMIN"), member(LUIS_ID, "GROUP_ADMIN")],
+        });
+        expect(env.el.querySelectorAll("zx-member-row button")).toHaveLength(2);
+    });
+});

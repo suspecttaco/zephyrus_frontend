@@ -12,8 +12,10 @@ import {
     viewChild,
 } from "@angular/core";
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from "@angular/router";
+import { ActiveGroup } from "@app/core/groups";
 import { filter } from "rxjs";
 import { AppHeaderComponent } from "./app-header.component";
+import { HouseholdSwitcherComponent } from "./household-switcher.component";
 import { availableNavItems, listItems, NAV_ITEMS } from "./nav-items";
 import { openNavDrawer } from "./nav-drawer.component";
 import { SHELL_TEXTS } from "./shell-texts";
@@ -29,7 +31,7 @@ function pathOf(url: string): string {
 @Component({
     selector: "zx-shell",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AppHeaderComponent, RouterOutlet, SidebarComponent],
+    imports: [AppHeaderComponent, HouseholdSwitcherComponent, RouterOutlet, SidebarComponent],
     providers: [UnreadCountService],
     host: { class: "block min-h-dvh bg-background text-on-background" },
     template: `
@@ -42,7 +44,9 @@ function pathOf(url: string): string {
         <div class="lg:flex">
             <zx-sidebar [items]="sidebarItems()" />
             <div class="flex min-h-dvh min-w-0 flex-1 flex-col">
-                <zx-app-header (menuRequested)="openMenu()" />
+                <zx-app-header (menuRequested)="openMenu()">
+                    <zx-household-switcher zxHouseholdSlot />
+                </zx-app-header>
                 <main
                     #main
                     id="contenido"
@@ -86,6 +90,7 @@ export class ShellComponent {
         });
 
         void this.unread.refresh();
+        inject(ActiveGroup).load();
         let hiddenAt: number | null = null;
         const onVisibility = () => {
             if (this.document.visibilityState === "hidden") {

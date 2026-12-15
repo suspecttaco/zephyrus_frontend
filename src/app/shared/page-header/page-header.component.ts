@@ -7,11 +7,13 @@ import { ChangeDetectionStrategy, Component, input } from "@angular/core";
     template: `
         <header class="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between">
             <div class="flex min-w-0 flex-col gap-gutter-xs">
-                <h1 class="font-headline text-headline-md lg:text-headline-lg text-on-surface text-balance">
+                <h1
+                    class="font-headline text-headline-md lg:text-headline-lg text-on-surface text-balance [overflow-wrap:anywhere]"
+                >
                     {{ title() }}
                 </h1>
                 @if (subtitle(); as text) {
-                    <p class="text-body-md text-on-surface-variant">{{ text }}</p>
+                    <p class="text-body-md text-on-surface-variant [overflow-wrap:anywhere]">{{ text }}</p>
                 }
             </div>
             <div class="flex flex-wrap items-center gap-gutter-sm empty:hidden">

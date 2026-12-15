@@ -52,6 +52,23 @@ const ROLE_CLASSES: Record<GlobalRole, string> = {
                 <p class="text-label-md text-on-surface-variant">
                     {{ texts.createdOn(user()?.createdAt | zxDate: "medium") }}
                 </p>
+                <div class="flex flex-col gap-gutter-xs pt-gutter-xs" data-testid="profile-identifier">
+                    <span id="profile-identifier-label" class="font-label text-label-md text-on-surface-variant">{{
+                        texts.identifier
+                    }}</span>
+                    <div class="flex flex-wrap items-center gap-gutter-sm">
+                        <code
+                            class="min-w-0 select-all break-all font-mono text-mono-md text-on-surface"
+                            aria-labelledby="profile-identifier-label"
+                            >{{ user()?.id }}</code
+                        >
+                        <button zxButton type="button" variant="secondary" (click)="copyIdentifier()">
+                            <span class="material-symbols-outlined text-title-md" aria-hidden="true">content_copy</span>
+                            {{ texts.copy }}
+                        </button>
+                    </div>
+                    <span class="font-label text-label-md text-on-surface-variant">{{ texts.identifierHint }}</span>
+                </div>
             </div>
         </section>
 
@@ -105,6 +122,19 @@ export class ProfilePageComponent {
 
     protected setDark(dark: boolean): void {
         this.theme.set(dark ? "dark" : "light");
+    }
+
+    protected async copyIdentifier(): Promise<void> {
+        const id = this.user()?.id;
+        if (id === undefined) {
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(id);
+            this.toasts.show({ variant: "success", message: PROFILE_TEXTS.copied });
+        } catch {
+            this.toasts.show({ variant: "info", message: PROFILE_TEXTS.copyFallback });
+        }
     }
 
     protected signOut(): void {
