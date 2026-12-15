@@ -22,6 +22,7 @@ import {
     movement,
     NOMINA_ID,
     PURCHASE_ID,
+    RECURRING_ID,
     recurringItem,
     VISA_ID,
 } from "./cutoff-fixtures";
@@ -151,17 +152,19 @@ describe("ciclo", () => {
         ]);
     });
 
-    it("projectedMeta: mensualidad con enlace, recurrente sin enlace y su estado", () => {
+    it("projectedMeta: mensualidad y recurrente con su enlace y el estado del recurrente", () => {
         expect(projectedMeta(installmentItem())).toEqual({
             icon: "event_repeat",
             label: "Mensualidad 1 de 6",
             badge: null,
             link: ["/tarjetas", PURCHASE_ID],
+            linkText: "Ver compra",
         });
         expect(projectedMeta(recurringItem())).toMatchObject({
             icon: "autorenew",
             label: "Pago recurrente",
-            link: null,
+            link: ["/pagos-recurrentes", RECURRING_ID],
+            linkText: "Ver pago",
             badge: { text: "Por confirmar", tone: "neutral" },
         });
         expect(projectedMeta(recurringItem({ occurrenceStatus: "OVERDUE" })).badge).toEqual({

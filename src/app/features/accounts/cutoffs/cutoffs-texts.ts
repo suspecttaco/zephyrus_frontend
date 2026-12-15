@@ -103,6 +103,7 @@ export const CUTOFF_TEXTS = {
     occurrenceOverdue: "Vencido",
     occurrenceUpcoming: "Por confirmar",
     viewPurchase: "Ver compra",
+    viewRecurring: "Ver pago",
 
     movementsTitle: "Movimientos del ciclo",
     movementsRegion: "Lista de movimientos del ciclo",

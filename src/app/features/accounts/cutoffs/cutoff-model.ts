@@ -181,6 +181,7 @@ export interface ProjectedMeta {
     label: string;
     badge: { text: string; tone: BadgeTone } | null;
     link: readonly string[] | null;
+    linkText: string;
 }
 
 export function projectedMeta(item: ProjectedItem): ProjectedMeta {
@@ -190,6 +191,7 @@ export function projectedMeta(item: ProjectedItem): ProjectedMeta {
             label: CUTOFF_TEXTS.installmentOf(item.installmentNumber ?? 0, item.totalInstallments ?? 0),
             badge: null,
             link: ["/tarjetas", item.sourceId],
+            linkText: CUTOFF_TEXTS.viewPurchase,
         };
     }
     return {
@@ -201,7 +203,8 @@ export function projectedMeta(item: ProjectedItem): ProjectedMeta {
                 : item.occurrenceStatus === "UPCOMING"
                   ? { text: CUTOFF_TEXTS.occurrenceUpcoming, tone: "neutral" }
                   : null,
-        link: null,
+        link: ["/pagos-recurrentes", item.sourceId],
+        linkText: CUTOFF_TEXTS.viewRecurring,
     };
 }
 

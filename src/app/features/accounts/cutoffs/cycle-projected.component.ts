@@ -51,7 +51,7 @@ import { CUTOFF_TEXTS } from "./cutoffs-texts";
                                     <a
                                         class="inline-flex min-h-11 w-fit items-center rounded font-label text-label-md text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                         [routerLink]="link"
-                                        >{{ texts.viewPurchase }}<span class="sr-only"> {{ item.description }}</span></a
+                                        >{{ meta.linkText }}<span class="sr-only"> {{ item.description }}</span></a
                                     >
                                 }
                             </div>

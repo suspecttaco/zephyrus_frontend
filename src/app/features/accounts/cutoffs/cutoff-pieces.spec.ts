@@ -11,6 +11,7 @@ import {
     movement,
     NOMINA_ID,
     PURCHASE_ID,
+    RECURRING_ID,
     recurringItem,
     totals,
     VISA_ID,
@@ -248,13 +249,17 @@ describe("CycleProjectedComponent", () => {
         return { el, rows: () => [...el.querySelectorAll("li")] };
     }
 
-    it("lista la mensualidad con su enlace y el recurrente sin enlace, en el orden de la API", () => {
+    it("lista la mensualidad y el recurrente, cada uno con su enlace, en el orden de la API", () => {
         const { el, rows } = render();
         expect(query(el, "h2").textContent.trim()).toBe("Por cargar en este ciclo");
         expect(spacedText(rows()[0])).toBe("Laptop Mensualidad 1 de 6 · 15 dic 2026 Ver compra Laptop $500.00");
         expect(rows()[0].querySelector("a")?.getAttribute("href")).toBe(`/tarjetas/${PURCHASE_ID}`);
-        expect(spacedText(rows()[1])).toBe("Netflix Pago recurrente · 20 dic 2026 Por confirmar $220.00");
-        expect(rows()[1].querySelector("a")).toBeNull();
+        expect(spacedText(rows()[1])).toBe(
+            "Netflix Pago recurrente · 20 dic 2026 Por confirmar Ver pago Netflix $220.00",
+        );
+        const link = rows()[1].querySelector("a");
+        expect(link?.getAttribute("href")).toBe(`/pagos-recurrentes/${RECURRING_ID}`);
+        expect(link?.textContent.replace(/\s+/g, " ").trim()).toBe("Ver pago Netflix");
     });
 
     it("una mensualidad con fecha fuera del rango se muestra tal cual y la nota lo explica", () => {
