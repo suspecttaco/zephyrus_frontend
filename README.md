@@ -1,10 +1,12 @@
 # Zephyrus — frontend
 
+![CI](https://github.com/suspecttaco/zephyrus_frontend/actions/workflows/ci.yml/badge.svg?branch=dev)
+
 Aplicación web (Angular) de finanzas personales y del hogar. Consume la API REST de `../backend` bajo `/api/v1`.
 
 ## Requisitos
 
-- Node `^22.22.3`, `^24.15.0` o `>=26` (los mismos que exige Angular CLI 22.3) y npm.
+- Node `^22.22.3`, `^24.15.0` o `>=26` (los mismos que exige Angular CLI 22.3) y npm. El CI usa Node 26.
 - El backend de Zephyrus (`../backend`) para las pruebas end to end y para regenerar los tipos de la API.
 
 ## Instalación
@@ -29,13 +31,15 @@ Se ejecutan desde `frontend/`.
 | `npm run build`                           | Compilación de producción (`ng build`)                                      |
 | `npm run lint`                            | ESLint (`ng lint`), incluye los límites de capas                            |
 | `npm run format` / `npm run format:check` | Prettier `--write` / `--check`                                              |
+| `npm run typecheck`                       | `tsc --noEmit` de las pruebas unitarias, `e2e/` y `playwright.config.ts`    |
 | `npm test`                                | Pruebas unitarias y de componentes (`ng test --no-watch`, Vitest con jsdom) |
+| `npm run test:scripts`                    | Pruebas `node:test` de los scripts de CI y del propio workflow              |
 | `npm run e2e`                             | Pruebas end to end con Playwright contra el backend real                    |
 | `npm run api:generate`                    | Regenera los tipos de la API desde `/api/docs-json`                         |
 | `npm run api:check`                       | Falla si los tipos versionados no coinciden con el OpenAPI en ejecución     |
 | `npm run api:messages`                    | Falla si algún mensaje de validación del backend no tiene traducción        |
 
-`./init.sh` encadena `lint`, `format:check`, `build` y `test`. Con `RUN_E2E=1` añade `npm run e2e` y con `RUN_CONTRACT=1` añade `npm run api:check` (necesita el backend en marcha) y `npm run api:messages`:
+`./init.sh` encadena `typecheck`, `lint`, `format:check`, `build`, `test` y `test:scripts`. Con `RUN_E2E=1` añade `npm run e2e` y con `RUN_CONTRACT=1` añade `npm run api:check` (necesita el backend en marcha) y `npm run api:messages`:
 
 ```bash
 ./init.sh
@@ -121,6 +125,26 @@ Reglas: `core/` y `shared/` no importan de `features/`; una feature no importa d
 ## Pruebas end to end
 
 `npm run e2e` usa Playwright con dos proyectos de Chromium (móvil 412×915 y escritorio 1280×800). `playwright.config.ts` arranca el backend en memoria (`../backend`, puerto 3000) y `npm start` (puerto 4200), o reutiliza los que ya estén en marcha. Las pruebas viven en `e2e/*.e2e.ts`; `e2e/tokens.ts` es la copia verificable de los tokens del sistema de diseño.
+
+## Integración continua
+
+`.github/workflows/ci.yml` se ejecuta en cada `push` y en cada pull request hacia `dev` o `main`. Las ramas `feat/fe-<n>` son locales y no lo disparan. Cada ejecución nueva sobre la misma rama o pull request cancela la anterior.
+
+| Job                             | Qué comprueba                                                                  | Equivalente local                                           |
+| ------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| `static`                        | Tipos (`typecheck`), lint y formato                                            | `npm run typecheck && npm run lint && npm run format:check` |
+| `build`                         | Compilación de producción; falla si supera 500 kB iniciales o imprime un aviso | `npm run build`                                             |
+| `unit`                          | Pruebas unitarias y pruebas de los scripts de CI                               | `npm test && npm run test:scripts`                          |
+| `contract`                      | Contrato de la API y catálogo de mensajes de validación                        | `RUN_CONTRACT=1 ./init.sh`                                  |
+| `e2e (mobile)`, `e2e (desktop)` | Pruebas end to end de Playwright, una por proyecto                             | `RUN_E2E=1 ./init.sh`                                       |
+
+`RUN_E2E=1 RUN_CONTRACT=1 ./init.sh` reúne todo en local.
+
+- **Backend.** `contract` y `e2e` hacen un segundo `checkout` del repositorio público del backend en `backend/`, fijado al commit de `BACKEND_REF` (variable al inicio del workflow). Seguir su rama `dev` haría rojo este CI por cambios ajenos al frontend. Para subir la referencia: cambia `BACKEND_REF`, levanta el backend de ese commit, ejecuta `npm run api:generate`, luego `npm run api:check` y `npm run api:messages`, y confirma `npm run build` y `npm test`, todo en el mismo cambio.
+- **Instalación.** Se usa `npm ci --ignore-scripts`: el `package-lock.json` manda, no se ejecuta `husky` y los scripts de instalación de las dependencias no se aprueban en el CI. La compilación y las pruebas no los necesitan.
+- **Leer un fallo.** En la pestaña Actions abre el job en rojo y el paso que falló. Si falló `e2e` o `contract`, la ejecución trae un artefacto durante 7 días: el informe HTML de Playwright con las capturas de las pruebas fallidas, o el log del backend. No hay trazas ni vídeo: llevan cabeceras `Authorization`, cookies y contraseñas de prueba y el repositorio es público. Para una traza, reproduce el fallo en local con `npm run e2e` (guarda trazas de las pruebas fallidas).
+- **Pruebas intermitentes.** En el CI Playwright reintenta una vez. Si una prueba pasa solo en el reintento, el job queda en verde pero el resumen lista la prueba y la ejecución lleva un aviso por cada una. Es un fallo por corregir, no un resultado aceptable.
+- **Lo que no hace.** No publica nada, no crea releases ni tags, no despliega, no usa secretos ni escribe en el repositorio (`permissions: contents: read`). Tampoco protege ramas: exigir los jobs antes de fusionar se configura aparte en GitHub.
 
 ## Commits
 
