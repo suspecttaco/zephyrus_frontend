@@ -12,6 +12,12 @@ export class MovementsApi {
         return this.api.get("/accounts/{accountId}/movements", { params: { path: { accountId }, query } });
     }
 
+    get(accountId: string, movementId: string) {
+        return this.api.get("/accounts/{accountId}/movements/{movementId}", {
+            params: { path: { accountId, movementId } },
+        });
+    }
+
     listAll(query: GlobalQuery) {
         return this.api.get("/movimientos", { params: { query } });
     }

@@ -38,6 +38,15 @@ describe("MovementsApi", () => {
         expect(req.request.headers.get("Authorization")).toBe("Bearer aaa.bbb.ccc");
     });
 
+    it("get envía GET /accounts/{cuenta}/movements/{id} sin consulta", () => {
+        const { api, http } = setup();
+        api.get(ID, "5c1d4f0a-1111-4b7b-9a63-0d3a5b9c7e01").subscribe();
+        const req = http.expectOne(`/api/v1/accounts/${ID}/movements/5c1d4f0a-1111-4b7b-9a63-0d3a5b9c7e01`);
+        expect(req.request.method).toBe("GET");
+        expect(req.request.params.keys()).toEqual([]);
+        expect(req.request.headers.get("Authorization")).toBe("Bearer aaa.bbb.ccc");
+    });
+
     it("create envía POST /accounts/{id}/movements con el cuerpo en centavos", () => {
         const { api, http } = setup();
         api.create(ID, { type: "INCOME", amountInCents: 123450, description: "" }).subscribe();
