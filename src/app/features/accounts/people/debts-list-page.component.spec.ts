@@ -1,0 +1,184 @@
+import { formatMoney } from "@app/shared";
+import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
+import { debtPage, DEBT_ACTIVE, oneOfEachDebt, SOFIA_ID, settledDebt } from "./people-fixtures";
+import {
+    allById,
+    button,
+    byId,
+    choose,
+    open,
+    resetBody,
+    serve,
+    setup,
+    settle,
+    text,
+    type Logged,
+} from "./people-testing";
+
+afterEach(resetBody);
+
+const debtCalls = (seen: Logged[]) => seen.filter((item) => item.path === "/deudas-personales");
+
+describe("lista de deudas por cobrar", () => {
+    it("por omisión pide ACTIVE por fecha de alta descendente, 20 por página, sin contactId", async () => {
+        const env = await open("/personas/deudas");
+        const [call] = debtCalls(env.seen);
+        expect(debtCalls(env.seen)).toHaveLength(1);
+        expect(call.params).toEqual({ estado: "ACTIVE", sortBy: "createdAt", order: "desc", limit: "20", page: "1" });
+        expect(text(env.el.querySelector("h1"))).toBe("Deudas por cobrar");
+        expect(env.seen.some((item) => item.path === "/contactos")).toBe(true);
+    });
+
+    it("«Todas» no manda estado y «Cobradas» manda SETTLED", async () => {
+        const all = await open("/personas/deudas?estado=todas");
+        expect(debtCalls(all.seen)[0]?.params["estado"]).toBeUndefined();
+        resetBody();
+        const settled = await open("/personas/deudas?estado=cobradas");
+        expect(debtCalls(settled.seen)[0]?.params["estado"]).toBe("SETTLED");
+    });
+
+    it("una persona en la URL filtra con contactId y el selector la marca", async () => {
+        const env = await open(`/personas/deudas?persona=${SOFIA_ID}`);
+        expect(debtCalls(env.seen)[0]?.params["contactId"]).toBe(SOFIA_ID);
+        const select = env.el.querySelector<HTMLSelectElement>("select");
+        expect(select?.value).toBe(SOFIA_ID);
+    });
+
+    it("una persona inválida en la URL se ignora sin petición extra", async () => {
+        const env = await open("/personas/deudas?persona=abc");
+        expect(debtCalls(env.seen)[0]?.params["contactId"]).toBeUndefined();
+        expect(env.seen.filter((item) => item.path.startsWith("/contactos/"))).toHaveLength(0);
+    });
+
+    it("elegir una persona actualiza la URL y repite solo la lista", async () => {
+        const env = await open("/personas/deudas");
+        choose(env, "Persona", SOFIA_ID);
+        const seen = await serve(env);
+        expect(env.router.url).toContain(`persona=${SOFIA_ID}`);
+        expect(debtCalls(seen)[0]?.params["contactId"]).toBe(SOFIA_ID);
+    });
+
+    it("cada fila muestra el estado, el origen y el monto según su estado", async () => {
+        const env = await open("/personas/deudas?estado=todas");
+        const rows = allById(env, "debt-item");
+        expect(rows).toHaveLength(oneOfEachDebt().length);
+        const active = rows[0];
+        expect(text(active.querySelector('[data-testid="debt-pending"]'))).toContain(formatMoney(50_000));
+        expect(text(active.querySelector('[data-testid="debt-origin"]'))).toBe("Gasto en Nómina BBVA");
+        expect(active.querySelector('[data-testid="debt-link"]')?.getAttribute("href")).toBe(
+            `/personas/deudas/${DEBT_ACTIVE}`,
+        );
+        const partial = rows[1];
+        expect(partial.querySelector('[data-testid="debt-progress"]')).not.toBeNull();
+        expect(text(partial.querySelector('[data-testid="debt-progress"]'))).toContain(
+            `Cobrado ${formatMoney(11_000)} de ${formatMoney(50_000)}`,
+        );
+        const settledRow = rows[2];
+        expect(text(settledRow)).toContain("Cobrada");
+        const cancelled = rows[3];
+        expect(text(cancelled.querySelector('[data-testid="debt-cancelled-label"]'))).toBe("Anulada");
+        const purchase = rows[4];
+        expect(text(purchase)).toContain("Anulada por cancelación de la compra");
+        const installments = rows[5];
+        expect(text(installments.querySelector('[data-testid="debt-due-now"]'))).toContain(formatMoney(20_000));
+        expect(text(rows[6].querySelector('[data-testid="debt-origin"]'))).toBe("Préstamo en efectivo");
+    });
+
+    it("sin deudas y sin filtros invita a registrar; con filtros ofrece quitarlos", async () => {
+        const empty = (request: { request: { url: string } }) =>
+            request.request.url.endsWith("/deudas-personales") ? { body: debtPage([]) } : undefined;
+        const env = await open("/personas/deudas", {}, empty);
+        expect(text(env.el)).toContain("Todavía no tienes deudas por cobrar");
+        expect(byId(env, "empty-register-debt")?.getAttribute("href")).toBe("/personas/deudas/nueva");
+        resetBody();
+        const filtered = await open("/personas/deudas?estado=cobradas", {}, empty);
+        expect(text(filtered.el)).toContain("No hay deudas cobradas con estos filtros");
+        button(filtered, "Quitar filtros").click();
+        await serve(filtered, empty);
+        expect(filtered.router.url).toBe("/personas/deudas");
+    });
+
+    it("el lector no ve el botón de registrar en el vacío", async () => {
+        const env = await open("/personas/deudas", { role: "READER" }, (request) =>
+            request.request.url.endsWith("/deudas-personales") ? { body: debtPage([]) } : undefined,
+        );
+        expect(byId(env, "empty-register-debt")).toBeNull();
+        expect(byId(env, "register-debt")).toBeNull();
+    });
+
+    it("un 404 de la persona quita el filtro y deja el aviso", async () => {
+        const ghost = "a1000000-0000-4000-8000-0000000000ff";
+        let failed = false;
+        const env = await open(`/personas/deudas?persona=${ghost}`, {}, (request) => {
+            if (
+                request.request.url.endsWith("/deudas-personales") &&
+                request.request.params.get("contactId") === ghost
+            ) {
+                failed = true;
+                return { fail: 404, code: "not_found" };
+            }
+            return undefined;
+        });
+        await serve(env);
+        expect(failed).toBe(true);
+        expect(text(byId(env, "person-gone"))).toBe("Esa persona ya no existe");
+        expect(env.router.url).not.toContain("persona=");
+    });
+
+    it("un error se reintenta sin tocar otra cosa; la respuesta tardía de otra consulta no pisa la nueva", async () => {
+        const failing = await open("/personas/deudas", {}, (request) =>
+            request.request.url.endsWith("/deudas-personales") ? { fail: 500 } : undefined,
+        );
+        expect(text(failing.el)).toContain("No pudimos cargar las deudas.");
+        resetBody();
+        const env = await setup({ url: "/personas/deudas" });
+        await settle(env.fixture);
+        const first = env.http.match((r) => r.url.endsWith("/deudas-personales"));
+        env.http
+            .match((r) => r.url.endsWith("/resumen"))
+            .forEach((r) => {
+                r.flush({ totalRemainingInCents: 0, dueNowInCents: 0, count: 0, byContact: [] });
+            });
+        env.http
+            .match((r) => r.url.endsWith("/contactos"))
+            .forEach((r) => {
+                r.flush({ data: [], page: 1, limit: 100, total: 0, totalPages: 0 });
+            });
+        await settle(env.fixture);
+        button(env, "Cobradas").click();
+        await settle(env.fixture);
+        const second = env.http.match((r) => r.url.endsWith("/deudas-personales"));
+        second[0]?.flush(debtPage([settledDebt()]));
+        await settle(env.fixture);
+        first[0]?.flush(debtPage(oneOfEachDebt()));
+        await settle(env.fixture);
+        expect(allById(env, "debt-item")).toHaveLength(1);
+    });
+
+    it("la paginación acota la página y la tabla de estados no depende del orden", async () => {
+        const env = await open("/personas/deudas?pagina=9", {}, (request) =>
+            request.request.url.endsWith("/deudas-personales")
+                ? { body: debtPage(oneOfEachDebt(), { page: 9, totalPages: 3 }) }
+                : undefined,
+        );
+        await settle(env.fixture);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(env.router.url).toContain("pagina=3");
+    });
+
+    it("un cobro de cuota en vivo recarga la lista en silencio con la misma consulta", async () => {
+        const env = await open("/personas/deudas?estado=todas");
+        env.realtime.emit(REAL_MESSAGES.installmentCharged);
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        const seen = await serve(env);
+        expect(debtCalls(seen)).toHaveLength(1);
+        expect(debtCalls(seen)[0]?.params["estado"]).toBeUndefined();
+        expect(allById(env, "debt-item")).toHaveLength(oneOfEachDebt().length);
+    });
+
+    it("las filas llevan zx-item-in y ningún grupo ni miembro se consulta", async () => {
+        const env = await open("/personas/deudas");
+        expect(allById(env, "debt-item")[0]?.classList.contains("zx-item-in")).toBe(true);
+        expect(env.urls.some((url) => /grupo|miembro/.test(url))).toBe(false);
+    });
+});

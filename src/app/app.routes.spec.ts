@@ -15,7 +15,7 @@ import { unsavedPaymentChangesGuard } from "@app/features/accounts/cutoffs/cutof
 import { PaymentFormPageComponent } from "@app/features/accounts/cutoffs/payment-form-page.component";
 import { MovementFormPageComponent } from "@app/features/accounts/movements/movement-form-page.component";
 import { unsavedMovementChangesGuard } from "@app/features/accounts/movements/movements.guards";
-import { NAV_ITEMS } from "@app/features/shell/nav-items";
+import { availableNavItems, listItems, NAV_ITEMS } from "@app/features/shell/nav-items";
 import { AccessPageComponent } from "@app/features/auth/access-page.component";
 import { ShellComponent } from "@app/features/shell/shell.component";
 
@@ -54,7 +54,7 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zephyrus");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones, deudas, notificaciones, actividad y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones, deudas, notificaciones, actividad, personas y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
@@ -74,6 +74,7 @@ describe("app.routes", () => {
             "deudas",
             "notificaciones",
             "actividad",
+            "personas",
             "**",
         ]);
         expect(children[0]?.title).toBe("Inicio · Zephyrus");
@@ -81,13 +82,15 @@ describe("app.routes", () => {
         expect(children[1]?.title).toBe("Perfil · Zephyrus");
         expect(children[2]?.title).toBe("Cuentas · Zephyrus");
         expect(children[2]?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-5)?.path).toBe("liquidaciones");
+        expect(children.at(-6)?.path).toBe("liquidaciones");
+        expect(children.at(-6)?.loadChildren).toBeTypeOf("function");
+        expect(children.at(-5)?.path).toBe("deudas");
         expect(children.at(-5)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-4)?.path).toBe("deudas");
+        expect(children.at(-4)?.path).toBe("notificaciones");
         expect(children.at(-4)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-3)?.path).toBe("notificaciones");
+        expect(children.at(-3)?.path).toBe("actividad");
         expect(children.at(-3)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-2)?.path).toBe("actividad");
+        expect(children.at(-2)?.path).toBe("personas");
         expect(children.at(-2)?.loadChildren).toBeTypeOf("function");
         expect(children.at(-1)?.title).toBe("No encontrada · Zephyrus");
         expect(routes.some((route) => route.path === "**")).toBe(false);
@@ -651,5 +654,27 @@ describe("app.routes", () => {
                 expect(router.url).toBe(`/acceso?retorno=${encodeURIComponent(url)}`);
             },
         );
+    });
+    describe("personas", () => {
+        it("el hijo personas existe antes de ** y carga diferido", () => {
+            const children = routes.find((route) => route.path === "")?.children ?? [];
+            const index = children.findIndex((child) => child.path === "personas");
+            expect(index).toBeGreaterThan(-1);
+            expect(children[index]?.loadChildren).toBeTypeOf("function");
+            expect(children[index + 1]?.path).toBe("**");
+        });
+
+        it("con el hijo el menú ofrece «Personas» sin cambiar el catálogo y sin él no", () => {
+            const children = routes.find((route) => route.path === "")?.children ?? [];
+            const withChild = listItems(
+                availableNavItems(
+                    NAV_ITEMS,
+                    children.map((child) => child.path),
+                ),
+            ).map((item) => item.label);
+            expect(withChild).toContain("Personas");
+            expect(availableNavItems(NAV_ITEMS, ["", "perfil"]).map((item) => item.label)).not.toContain("Personas");
+            expect(NAV_ITEMS).toHaveLength(18);
+        });
     });
 });

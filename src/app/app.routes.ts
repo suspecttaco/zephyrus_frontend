@@ -74,6 +74,10 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/activity/activity.routes"),
             },
             {
+                path: "personas",
+                loadChildren: () => import("@app/features/accounts/people/people.routes"),
+            },
+            {
                 path: "**",
                 title: "No encontrada · Zephyrus",
                 loadComponent: () =>
