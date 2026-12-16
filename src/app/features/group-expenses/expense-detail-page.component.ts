@@ -3,9 +3,11 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup, isUuid, MemberDirectory } from "@app/core/groups";
+import { statusMeta } from "@app/core/household-debts";
 import {
     AlertComponent,
     AvatarComponent,
+    BadgeComponent,
     ButtonComponent,
     buttonClasses,
     CardDirective,
@@ -42,6 +44,7 @@ function isMissing(error: unknown): boolean {
     imports: [
         AlertComponent,
         AvatarComponent,
+        BadgeComponent,
         ButtonComponent,
         CardDirective,
         ErrorStateComponent,
@@ -85,6 +88,17 @@ function isMissing(error: unknown): boolean {
                         >
                             <span class="material-symbols-outlined text-title-md" aria-hidden="true">edit</span>
                             {{ texts.editAction }}
+                        </a>
+                        <a
+                            [class]="secondaryClasses"
+                            routerLink="/deudas/nueva"
+                            [queryParams]="{ gasto: data.id }"
+                            data-testid="register-debt"
+                        >
+                            <span class="material-symbols-outlined text-title-md" aria-hidden="true"
+                                >request_quote</span
+                            >
+                            {{ texts.registerDebtAction }}
                         </a>
                         <button
                             zxButton
@@ -220,6 +234,43 @@ function isMissing(error: unknown): boolean {
                     <span class="font-mono tabular-nums">{{ partsTotal() | zxMoney }}</span>
                 </p>
             </section>
+
+            @if (debtRows().length > 0) {
+                <section
+                    aria-labelledby="expense-debts-heading"
+                    class="zx-item-in flex flex-col gap-gutter-md"
+                    style="--zx-index: 3"
+                    data-testid="expense-debts"
+                >
+                    <h2 id="expense-debts-heading" class="font-headline text-title-lg text-on-surface">
+                        {{ texts.debtsTitle }}
+                    </h2>
+                    <ul class="m-0 flex list-none flex-col gap-gutter-sm p-0" [attr.aria-label]="texts.debtsRegion">
+                        @for (row of debtRows(); track row.id; let index = $index) {
+                            <li class="zx-item-in" [style.--zx-index]="index">
+                                <a
+                                    class="flex min-h-11 flex-wrap items-center justify-between gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-md transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    [routerLink]="['/deudas', row.id]"
+                                    data-testid="expense-debt-link"
+                                >
+                                    <span
+                                        class="min-w-0 font-title text-title-md text-on-surface [overflow-wrap:anywhere]"
+                                        >{{ row.name }}</span
+                                    >
+                                    <span class="flex items-center gap-gutter-sm">
+                                        <span class="font-mono text-mono-md tabular-nums text-on-surface">{{
+                                            row.amountInCents | zxMoney
+                                        }}</span>
+                                        <zx-badge [tone]="row.meta.tone" [icon]="row.meta.icon">{{
+                                            row.meta.label
+                                        }}</zx-badge>
+                                    </span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
         } @else {
             <zx-skeleton kind="card" [rows]="3" />
         }
@@ -297,6 +348,14 @@ export class ExpenseDetailPageComponent {
             amountInCents: part.amountInCents,
         }));
     });
+    protected readonly debtRows = computed(() =>
+        (this.expense()?.debts ?? []).map((debt) => ({
+            id: debt.id,
+            name: debt.debtorUserId === this.myId() ? this.texts.you : this.directory.nameOf(debt.debtorUserId),
+            amountInCents: debt.amountInCents,
+            meta: statusMeta(debt.status),
+        })),
+    );
     protected readonly partsTotal = computed(() =>
         (this.expense()?.participations ?? []).reduce((sum, part) => sum + part.amountInCents, 0),
     );

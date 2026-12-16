@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import {
     AvatarComponent,
     BadgeComponent,
@@ -19,7 +20,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
 @Component({
     selector: "zx-dashboard-people",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AvatarComponent, BadgeComponent, CardDirective, MoneyPipe, ValueFlashDirective],
+    imports: [AvatarComponent, BadgeComponent, CardDirective, MoneyPipe, RouterLink, ValueFlashDirective],
     host: { class: "block" },
     template: `
         <section zxCard class="flex h-full flex-col gap-gutter-lg" [attr.aria-labelledby]="titleId()">
@@ -119,6 +120,14 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                                             }
                                         </ul>
                                     }
+                                    <a
+                                        class="inline-flex min-h-11 w-fit items-center font-label text-label-lg text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                        routerLink="/deudas"
+                                        [queryParams]="{ hogar: house.groupId }"
+                                        [attr.aria-label]="texts.viewDebtsOf(house.name)"
+                                        data-testid="house-debts-link"
+                                        >{{ texts.viewDebts }}</a
+                                    >
                                 </li>
                             }
                         </ul>

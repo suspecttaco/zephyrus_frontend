@@ -345,3 +345,45 @@ describe("ExpenseDetailPageComponent: acciones de gasto", () => {
         expect(TestBed.inject(Router).url).toBe("/gastos-grupo");
     });
 });
+
+describe("ExpenseDetailPageComponent: deudas del hogar", () => {
+    const DEBT_ID = "44444444-4444-4444-8444-444444444401";
+    const withDebts = () =>
+        expense({
+            debts: [
+                {
+                    id: DEBT_ID,
+                    debtorUserId: ANA_ID,
+                    amountInCents: 4000,
+                    status: "ACTIVE",
+                },
+            ],
+        });
+
+    it("con deudas muestra la sección con enlace, monto e insignia; sin deudas no hay sección", async () => {
+        const env = await setup();
+        await arriveWithRoster(env, trio(), withDebts());
+        const section = query(env.el, "[data-testid='expense-debts']");
+        expect(query(section, "a[data-testid='expense-debt-link']").getAttribute("href")).toBe(`/deudas/${DEBT_ID}`);
+        expect(text(section)).toContain("$40.00");
+        expect(text(section)).toContain("Activa");
+        resetBody();
+        const bare = await setup();
+        await arriveWithRoster(bare, trio());
+        expect(bare.el.querySelector("[data-testid='expense-debts']")).toBeNull();
+    });
+
+    it("quien puede gestionar el gasto ve «Registrar deuda de este gasto» hacia /deudas/nueva?gasto=; quien no, no", async () => {
+        const env = await setup();
+        await arriveWithRoster(env, trio());
+        expect(query(env.el, "[data-testid='register-debt']").getAttribute("href")).toBe(`/deudas/nueva?gasto=${ID}`);
+        resetBody();
+        const member_ = await setup();
+        await arriveWithRoster(member_, [member(ANA_ID, "MEMBER"), member(LUIS_ID, "GROUP_ADMIN")]);
+        expect(member_.el.querySelector("[data-testid='register-debt']")).toBeNull();
+        resetBody();
+        const reader = await setup(`/gastos-grupo/${ID}`, LUIS_ID, [FAMILIA], "READER");
+        await arriveWithRoster(reader, trio());
+        expect(reader.el.querySelector("[data-testid='register-debt']")).toBeNull();
+    });
+});

@@ -349,3 +349,21 @@ describe("Mi parte: estados del detalle (R7, R5)", () => {
         expect(rowsOf(env).map((row) => text(query(row, "[data-testid='line-description']")))).toEqual(["Nueva"]);
     });
 });
+
+describe("Mi parte: línea de deuda del hogar", () => {
+    const DEBT_REF = "44444444-4444-4444-8444-444444444401";
+
+    it("una línea household_debt enlaza a /deudas/{refId} y el gasto sigue enlazando a /gastos-grupo", async () => {
+        const env = await openLines(
+            URL,
+            detail([
+                line({ type: "household_debt", origin: "HOUSEHOLD_DEBT", refId: DEBT_REF, description: "Reparación" }),
+                line(),
+            ]),
+        );
+        const [debt, expense] = rowsOf(env);
+        const link = query(debt, "a[data-testid='debt-line-link']");
+        expect(link.getAttribute("href")).toBe(`/deudas/${DEBT_REF}`);
+        expect(expense.querySelector("a")?.getAttribute("href")).toBe(`/gastos-grupo/${RENT_EXPENSE_ID}`);
+    });
+});

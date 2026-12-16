@@ -106,6 +106,8 @@ export const DASHBOARD_TEXTS = {
     recentEmptyMessage: "Registra un ingreso, un egreso o una transferencia para empezar.",
     recentEmptyReader: "Cuando haya movimientos, aparecerán aquí.",
     viewAll: "Ver todos los movimientos",
+    viewDebts: "Ver deudas del hogar",
+    viewDebtsOf: (name: string) => `Ver deudas del hogar ${name}`,
 
     conceptLabels: {
         LOAN: "Préstamo",

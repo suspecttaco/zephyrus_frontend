@@ -1,8 +1,13 @@
 import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
 import { query, spacedText } from "@app/testing/dom";
 import { concepts, emptySummary, fullSummary, household, person } from "./dashboard-fixtures";
 import type { DashboardSummary, Direction } from "./dashboard-model";
 import { DashboardPeopleComponent } from "./dashboard-people.component";
+
+beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+});
 
 function setup(summary: DashboardSummary, direction: Direction) {
     const fixture = TestBed.createComponent(DashboardPeopleComponent);
@@ -115,6 +120,7 @@ describe("DashboardPeopleComponent: lo que debes", () => {
         const v = setup(owesWith({ households: [household()], householdsTruncated: true }), "owes");
         expect(v.text()).toContain("Se muestran los 20 hogares más antiguos.");
         TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [provideRouter([])] });
         const normal = setup(owesWith({ households: [household()] }), "owes");
         expect(normal.text()).not.toContain("Se muestran los 20");
     });
@@ -187,5 +193,36 @@ describe("DashboardPeopleComponent: te deben", () => {
     it("sin nada que cobrar: «Nadie te debe por ahora»", () => {
         const v = setup(emptySummary(), "owed");
         expect(v.text()).toContain("Nadie te debe por ahora");
+    });
+});
+
+describe("DashboardPeopleComponent: enlace a deudas del hogar", () => {
+    const second = () =>
+        household({ groupId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002", name: "Depa Condesa", iOweInCents: 20_000 });
+
+    it.each(["owes", "owed"] as const)(
+        "cada hogar de «%s» enlaza a /deudas con ?hogar= y un nombre accesible con el hogar",
+        (direction) => {
+            const base = emptySummary();
+            const summary =
+                direction === "owes"
+                    ? emptySummary({ owes: { ...base.owes, households: [household(), second()] } })
+                    : emptySummary({ owed: { ...base.owed, households: [household(), second()] } });
+            const v = setup(summary, direction);
+            const links = [...v.el.querySelectorAll<HTMLAnchorElement>("[data-testid='house-debts-link']")];
+            expect(links.map((a) => a.getAttribute("href"))).toEqual([
+                `/deudas?hogar=${household().groupId}`,
+                "/deudas?hogar=bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0002",
+            ]);
+            expect(links.map((a) => a.getAttribute("aria-label"))).toEqual([
+                `Ver deudas del hogar ${household().name}`,
+                "Ver deudas del hogar Depa Condesa",
+            ]);
+        },
+    );
+
+    it("el enlace no pide nada al servidor al pintarse", () => {
+        const v = setup(owesWith({ households: [household()] }), "owes");
+        expect(v.el.querySelectorAll("[data-testid='house-debts-link']")).toHaveLength(1);
     });
 });
