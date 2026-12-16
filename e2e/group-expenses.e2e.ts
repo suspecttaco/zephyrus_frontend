@@ -489,3 +489,151 @@ test.describe("gastos del grupo: aspecto y movimiento", () => {
         await expect(page.locator(".zx-item-out, .zx-pane-out-backward, .zx-pane-out-forward")).toHaveCount(0);
     });
 });
+
+test.describe("gastos del grupo: edición y eliminación", () => {
+    const dialog = (page: Page) => page.getByRole("alertdialog", { name: "¿Eliminar este gasto?" });
+
+    async function household(request: Request, page: Page) {
+        const env = await home(request, page);
+        const expense = await env.ana_api.create({
+            groupId: env.group.id,
+            categoryId: env.categories["Alimentos"] ?? "",
+            description: "Despensa",
+            amountInCents: 186_000,
+            participants: [env.ana.id, env.luis.id, env.rea.id],
+            paidBy: env.luis.id,
+            date: noonMexico(mexicoToday()),
+        });
+        return { ...env, expense };
+    }
+
+    async function addDebt(request: Request, env: Awaited<ReturnType<typeof household>>) {
+        const token = (await expensesApi(request, env.luis)).token;
+        const response = await request.post("/api/v1/deudas-hogar", {
+            headers: { Authorization: `Bearer ${token}`, "Idempotency-Key": randomUUID() },
+            data: {
+                groupId: env.group.id,
+                debtorId: env.ana.id,
+                concept: "Parte de la despensa",
+                amountInCents: 40_000,
+                source: { type: "EXPENSE", expenseId: env.expense.id },
+            },
+        });
+        expect(response.status()).toBe(201);
+    }
+
+    test("el administrador edita el gasto de otra persona: el pagador queda de solo lectura y la suma se ve en vivo", async ({
+        page,
+        request,
+    }) => {
+        const env = await household(request, page);
+        await open(page, env.ana, `/gastos-grupo/${env.expense.id}`);
+        await expect(page.getByRole("heading", { name: "Despensa", level: 1 })).toBeVisible();
+        await page.getByRole("link", { name: "Editar", exact: true }).click();
+        await expect(page).toHaveURL(`/gastos-grupo/${env.expense.id}/editar`);
+        await expect(page).toHaveTitle("Editar gasto del grupo · Zephyrus");
+        await expect(page.getByLabel("Descripción", { exact: true })).toHaveValue("Despensa");
+        await expect(page.getByLabel("Quién pagó")).toHaveCount(0);
+        await expect(page.getByTestId("fixed-payer")).toHaveText(anonymous(env.luis.id));
+        await page.getByLabel("Descripción", { exact: true }).fill("Despensa de diciembre");
+        await page.getByLabel("Monto total").fill("3000.00");
+        await expect(page.getByTestId("share")).toHaveText(["$1,000.00", "$1,000.00", "$1,000.00"]);
+        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        await expect(toast(page, "Gasto actualizado.")).toBeVisible();
+        await expect(page).toHaveURL(`/gastos-grupo/${env.expense.id}`);
+        await expect(page.getByRole("heading", { name: "Despensa de diciembre", level: 1 })).toBeVisible();
+        await expect(page.getByTestId("my-share")).toHaveText("$1,000.00");
+        const { data } = await env.ana_api.list(env.group.id);
+        expect(data[0]?.paidBy).toBe(env.luis.id);
+        expect(data[0]?.amountInCents).toBe(300_000);
+    });
+
+    test("la guarda de salida avisa con cambios sin guardar y una división desajustada no envía", async ({
+        page,
+        request,
+    }) => {
+        const env = await household(request, page);
+        await open(page, env.ana, `/gastos-grupo/${env.expense.id}/editar`);
+        await page.getByLabel("Monto total").fill("3000.00");
+        await page.getByRole("radio", { name: "Personalizada", exact: true }).click();
+        const patches: string[] = [];
+        page.on("request", (req) => {
+            if (req.method() === "PATCH") {
+                patches.push(req.url());
+            }
+        });
+        await page
+            .getByLabel(/^Monto de /)
+            .first()
+            .fill("1");
+        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        await expect(page.getByTestId("split-error")).toContainText("La división debe sumar $3,000.00");
+        expect(patches).toHaveLength(0);
+        await page.getByRole("link", { name: "Cancelar" }).click();
+        await expect(page.getByRole("alertdialog", { name: "¿Descartar el gasto?" })).toBeVisible();
+    });
+
+    test("eliminar pide confirmación y borra el gasto: la lista y la API lo reflejan", async ({ page, request }) => {
+        const env = await household(request, page);
+        await open(page, env.luis, `/gastos-grupo/${env.expense.id}`);
+        await page.getByRole("button", { name: "Eliminar", exact: true }).click();
+        await expect(dialog(page)).toContainText("«Despensa» por $1,860.00");
+        await dialog(page).getByRole("button", { name: "Conservar" }).click();
+        await expect(page).toHaveURL(`/gastos-grupo/${env.expense.id}`);
+        await page.getByRole("button", { name: "Eliminar", exact: true }).click();
+        await dialog(page).getByRole("button", { name: "Eliminar", exact: true }).click();
+        await expect(toast(page, "Gasto eliminado.")).toBeVisible();
+        await expect(page).toHaveURL("/gastos-grupo");
+        await expect(rowOf(page, "Despensa")).toHaveCount(0);
+        expect(await (await expensesApi(request, env.luis)).status(env.expense.id)).toBe(404);
+    });
+
+    test("con deudas del hogar el backend rechaza eliminar y editar a la baja: se explica sin perder el contexto", async ({
+        page,
+        request,
+    }) => {
+        const env = await household(request, page);
+        await addDebt(request, env);
+        await open(page, env.luis, `/gastos-grupo/${env.expense.id}`);
+        await page.getByRole("button", { name: "Eliminar", exact: true }).click();
+        await dialog(page).getByRole("button", { name: "Eliminar", exact: true }).click();
+        await expect(page.getByTestId("action-error")).toContainText(
+            "No se puede eliminar este gasto porque tiene deudas del hogar pendientes.",
+        );
+        await expect(page).toHaveURL(`/gastos-grupo/${env.expense.id}`);
+        expect(await (await expensesApi(request, env.luis)).status(env.expense.id)).toBe(200);
+
+        await page.getByRole("link", { name: "Editar", exact: true }).click();
+        await page.getByLabel("Monto total").fill("100.00");
+        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        await expect(page.getByRole("alert")).toContainText(
+            "No se puede guardar este cambio porque deja deudas del hogar sin respaldo.",
+        );
+        await expect(page.getByLabel("Monto total")).toHaveValue("100.00");
+    });
+
+    test("quien no pagó ni administra no ve las acciones y la URL de edición lo devuelve al detalle", async ({
+        page,
+        request,
+    }) => {
+        const env = await household(request, page);
+        await open(page, env.rea, `/gastos-grupo/${env.expense.id}`);
+        await expect(page.getByRole("heading", { name: "Despensa", level: 1 })).toBeVisible();
+        await expect(page.getByRole("link", { name: "Editar", exact: true })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Eliminar", exact: true })).toHaveCount(0);
+        await page.goto(`/gastos-grupo/${env.expense.id}/editar`);
+        await expect(page).toHaveURL(`/gastos-grupo/${env.expense.id}`);
+        await expect(toast(page, "No puedes editar este gasto con tu rol en el hogar.")).toBeVisible();
+    });
+
+    test("un id ajeno o mal formado en la URL de edición muestra «No encontramos este gasto»", async ({
+        page,
+        request,
+    }) => {
+        const env = await household(request, page);
+        await open(page, env.ana, "/gastos-grupo/no-es-un-id/editar");
+        await expect(page.getByText("No encontramos este gasto")).toBeVisible();
+        await page.goto(`/gastos-grupo/${randomUUID()}/editar`);
+        await expect(page.getByText("No encontramos este gasto")).toBeVisible();
+    });
+});

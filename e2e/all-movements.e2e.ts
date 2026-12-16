@@ -225,3 +225,43 @@ test.describe("movimientos globales", () => {
         });
     }
 });
+
+test.describe("movimientos globales: edición y eliminación", () => {
+    test("editar desde /movimientos vuelve con los filtros y eliminar recarga la lista filtrada", async ({
+        page,
+        request,
+    }) => {
+        const { user, api } = await start(page, request);
+        await seed(api);
+        await open(page, user, "/movimientos?tipo=EGRESO");
+        await expect(rows(page)).toHaveCount(1);
+        await rows(page)
+            .first()
+            .getByRole("link", { name: /^Editar movimiento/ })
+            .click();
+        await expect(page).toHaveURL(/\/movimientos\/[0-9a-f-]{36}\/editar\?cuenta=.*origen=movimientos/);
+        await page.getByLabel("Monto").fill("1,500");
+        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        await expect(page).toHaveURL("/movimientos?tipo=EGRESO");
+        await expect(rows(page).first()).toContainText("Egreso de $1,500.00");
+
+        await rows(page)
+            .first()
+            .getByRole("button", { name: /^Eliminar movimiento/ })
+            .click();
+        const dialog = page.getByRole("alertdialog", { name: "¿Eliminar este movimiento?" });
+        await dialog.getByRole("button", { name: "Eliminar", exact: true }).click();
+        await expect(page.getByRole("status").filter({ hasText: "Movimiento eliminado." })).toBeVisible();
+        await expect(page).toHaveURL("/movimientos?tipo=EGRESO");
+        await expect(rows(page)).toHaveCount(0);
+    });
+
+    test("la transferencia se edita pero su «Eliminar» aparece deshabilitado", async ({ page, request }) => {
+        const { user, api } = await start(page, request);
+        await seed(api);
+        await open(page, user, "/movimientos?tipo=TRANSFERENCIA");
+        const row = rows(page).first();
+        await expect(row.getByRole("button", { name: /^Eliminar movimiento/ })).toBeDisabled();
+        await expect(row.getByRole("link", { name: /^Editar movimiento/ })).toBeVisible();
+    });
+});

@@ -746,3 +746,213 @@ test.describe("movimientos: contrato de errores", () => {
         });
     }
 });
+
+test.describe("movimientos: edición y eliminación", () => {
+    const rowOf = (page: Page, text: string) => rows(page).filter({ hasText: text });
+    const dialog = (page: Page) => page.getByRole("alertdialog", { name: "¿Eliminar este movimiento?" });
+
+    async function seed(page: Page, request: Request) {
+        const { user, api } = await start(page, request);
+        const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
+        const ahorro = await api.create({ name: "Ahorro", type: "DEBIT" });
+        await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 100_000, description: "Fondeo" });
+        await api.addMovement(ahorro.id, { type: "INCOME", amountInCents: 50_000, description: "Colchón" });
+        await api.addMovement(nomina.id, { type: "EXPENSE", amountInCents: 20_000, description: "Súper" });
+        return { user, api, nomina, ahorro };
+    }
+
+    test("editar un egreso desde la lista actualiza el registro y el saldo", async ({ page, request }) => {
+        const { user, nomina } = await seed(page, request);
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await expect(metrics(page)).toContainText("$800.00");
+        await rowOf(page, "Súper")
+            .getByRole("link", { name: /^Editar movimiento/ })
+            .click();
+        await expect(page).toHaveURL(new RegExp(`/movimientos/[0-9a-f-]{36}/editar\\?cuenta=${nomina.id}$`));
+        await expect(page).toHaveTitle("Editar movimiento · Zephyrus");
+        await expect(page.getByRole("heading", { name: "Editar movimiento", level: 1 })).toBeVisible();
+        await expect(page.getByLabel("Monto")).toHaveValue("200.00");
+        await expect(page.getByLabel("Descripción")).toHaveValue("Súper");
+        await page.getByLabel("Monto").fill("300");
+        await page.getByLabel("Descripción").fill("Súper grande");
+        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        await expect(toast(page, "Movimiento actualizado.")).toBeVisible();
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
+        await expect(metrics(page)).toContainText("$700.00");
+        await expect(rowOf(page, "Súper grande")).toContainText("Egreso de $300.00");
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+
+    test("cambiar la cuenta de origen mueve el saldo y ambas cuentas quedan al día", async ({ page, request }) => {
+        const { user, nomina, ahorro } = await seed(page, request);
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await rowOf(page, "Súper")
+            .getByRole("link", { name: /^Editar movimiento/ })
+            .click();
+        await page.getByRole("radio", { name: /Ahorro/ }).click();
+        const puts: string[] = [];
+        page.on("request", (req) => {
+            if (req.method() === "PUT") {
+                puts.push(req.url());
+            }
+        });
+        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        await expect(toast(page, "Movimiento actualizado.")).toBeVisible();
+        expect(puts).toHaveLength(1);
+        expect(puts[0]).toContain(`/accounts/${nomina.id}/movements/`);
+        await expect(metrics(page)).toContainText("$1,000.00");
+        await expect(rowOf(page, "Súper")).toHaveCount(0);
+        await page.goto(`/cuentas/${ahorro.id}`);
+        await expect(metrics(page)).toContainText("$300.00");
+        await expect(rowOf(page, "Súper")).toHaveCount(1);
+    });
+
+    test("un monto sin fondos se explica con el disponible y conserva lo escrito", async ({ page, request }) => {
+        const { user, nomina } = await seed(page, request);
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await rowOf(page, "Súper")
+            .getByRole("link", { name: /^Editar movimiento/ })
+            .click();
+        await page.getByLabel("Monto").fill("5,000");
+        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        const notice = page.getByRole("alert");
+        await expect(notice).toContainText("Saldo insuficiente en «Nómina»");
+        await expect(notice).toContainText("Disponible: $1,000.00.");
+        await expect(page.getByLabel("Monto")).toHaveValue("5,000");
+        await expect(page).toHaveURL(/\/editar\?cuenta=/);
+    });
+
+    test("eliminar confirma, actualiza la lista y el saldo; cancelar no borra", async ({ page, request }) => {
+        const { user, nomina } = await seed(page, request);
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await expect(rows(page)).toHaveCount(2);
+        const row = rowOf(page, "Súper");
+        await row.getByRole("button", { name: /^Eliminar movimiento/ }).click();
+        await expect(dialog(page)).toContainText("«Súper» por $200.00");
+        await expect(dialog(page)).toContainText("actualiza el saldo");
+        await dialog(page).getByRole("button", { name: "Conservar" }).click();
+        await expect(dialog(page)).toHaveCount(0);
+        await expect(rows(page)).toHaveCount(2);
+
+        await row.getByRole("button", { name: /^Eliminar movimiento/ }).click();
+        await dialog(page).getByRole("button", { name: "Eliminar", exact: true }).click();
+        await expect(toast(page, "Movimiento eliminado.")).toBeVisible();
+        await expect(rows(page)).toHaveCount(1);
+        await expect(rowOf(page, "Súper")).toHaveCount(0);
+        await expect(metrics(page)).toContainText("$1,000.00");
+    });
+
+    test("una transferencia se edita pero su «Eliminar» está deshabilitado con el motivo", async ({
+        page,
+        request,
+    }) => {
+        const { user, api, nomina, ahorro } = await seed(page, request);
+        await api.addMovement(nomina.id, {
+            type: "TRANSFER",
+            amountInCents: 10_000,
+            description: "Ahorro mensual",
+            destinationAccountId: ahorro.id,
+        });
+        await open(page, user, `/cuentas/${nomina.id}`);
+        const row = rowOf(page, "Ahorro mensual");
+        const remove = row.getByRole("button", { name: /^Eliminar movimiento/ });
+        await expect(remove).toBeDisabled();
+        await expect(remove).toHaveAccessibleDescription(/Una transferencia no se puede eliminar/);
+        await expect(row.getByTestId("delete-reason")).toBeVisible();
+        await row.getByRole("link", { name: /^Editar movimiento/ }).click();
+        await expect(page.getByRole("radio", { name: "Transferencia", exact: true })).toHaveAttribute(
+            "aria-checked",
+            "true",
+        );
+        await page.getByLabel("Monto").fill("150");
+        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        await expect(toast(page, "Movimiento actualizado.")).toBeVisible();
+        await expect(metrics(page)).toContainText("$650.00");
+    });
+
+    test("un préstamo en efectivo solo deja editar la descripción y un cobro de deuda no se edita", async ({
+        page,
+        request,
+    }) => {
+        const { user, nomina } = await seed(page, request);
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await page.route(`**/api/v1/accounts/${nomina.id}/movements?*`, async (route) => {
+            const response = await route.fetch();
+            const body = (await response.json()) as { data: Record<string, unknown>[] };
+            for (const item of body.data) {
+                if (item["description"] === "Súper") {
+                    item["cashLoan"] = { debtId: "11111111-1111-4111-8111-111111111111" };
+                }
+                if (item["description"] === "Fondeo") {
+                    item["reimbursement"] = {
+                        debtId: "11111111-1111-4111-8111-111111111111",
+                        collectionId: "22222222-2222-4222-8222-222222222222",
+                        kind: "CASH_LOAN",
+                    };
+                }
+            }
+            await route.fulfill({ response, json: body });
+        });
+        await page.reload();
+        const loan = rowOf(page, "Súper");
+        await expect(loan.getByRole("button", { name: /^Eliminar movimiento/ })).toBeDisabled();
+        const collection = rowOf(page, "Fondeo");
+        await expect(collection.getByRole("link", { name: /^Editar movimiento/ })).toHaveCount(0);
+        await expect(collection.getByRole("button", { name: /^Eliminar movimiento/ })).toBeDisabled();
+        await loan.getByRole("link", { name: /^Editar movimiento/ }).click();
+        await expect(page.getByText("Solo la descripción de un préstamo en efectivo se puede editar.")).toBeVisible();
+        await expect(page.getByLabel("Monto")).toBeDisabled();
+        await expect(page.getByLabel("Fecha")).toBeDisabled();
+        await expect(page.getByLabel("Descripción")).toBeEnabled();
+        await page.getByLabel("Descripción").fill("Préstamo a Rea");
+        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        await expect(toast(page, "Movimiento actualizado.")).toBeVisible();
+        await expect(rowOf(page, "Préstamo a Rea")).toContainText("Egreso de $200.00");
+    });
+
+    test("un 409 de regla de negocio al eliminar o editar se muestra sin tocar la lista", async ({ page, request }) => {
+        const { user, nomina } = await seed(page, request);
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await page.route(`**/api/v1/accounts/${nomina.id}/movements/*`, async (route) => {
+            await route.fulfill({
+                status: 409,
+                json: { error: { code: "conflict", message: "installment purchase" } },
+            });
+        });
+        await rowOf(page, "Súper")
+            .getByRole("button", { name: /^Eliminar movimiento/ })
+            .click();
+        await dialog(page).getByRole("button", { name: "Eliminar", exact: true }).click();
+        await expect(
+            page.getByRole("alert").filter({ hasText: "no se puede eliminar por una regla del negocio" }),
+        ).toBeVisible();
+        await expect(rows(page)).toHaveCount(2);
+        await rowOf(page, "Súper")
+            .getByRole("link", { name: /^Editar movimiento/ })
+            .click();
+        await page.getByLabel("Descripción").fill("Otro");
+        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        await expect(page.getByTestId("form-error-panel")).toContainText(
+            "no se puede modificar por una regla del negocio",
+        );
+        await expect(page.getByLabel("Descripción")).toHaveValue("Otro");
+    });
+
+    test("recargar la edición recupera el movimiento y un id ajeno muestra el estado de no encontrado", async ({
+        page,
+        request,
+    }) => {
+        const { user, nomina } = await seed(page, request);
+        await open(page, user, `/cuentas/${nomina.id}`);
+        await rowOf(page, "Súper")
+            .getByRole("link", { name: /^Editar movimiento/ })
+            .click();
+        await expect(page.getByLabel("Descripción")).toHaveValue("Súper");
+        await page.reload();
+        await expect(page.getByLabel("Descripción")).toHaveValue("Súper");
+        await page.goto(`/movimientos/00000000-0000-4000-8000-000000000000/editar?cuenta=${nomina.id}`);
+        await expect(page.getByText("No encontramos este movimiento")).toBeVisible();
+        await page.getByRole("link", { name: "Volver a movimientos" }).click();
+        await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
+    });
+});
