@@ -14,6 +14,7 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
+import { LIVE_ANY, liveRefresh } from "@app/core/realtime";
 import {
     buttonClasses,
     ChipGroupComponent,
@@ -293,6 +294,17 @@ export class InstallmentsPageComponent {
             }
         });
         void this.loadAccounts();
+        liveRefresh({
+            kinds: ["installment"],
+            scope: () => LIVE_ANY,
+            reload: () => {
+                const id = this.card()?.id;
+                if (id !== undefined && this.list() !== null) {
+                    this.refreshSummary();
+                    void this.loadList(id, this.params(), true);
+                }
+            },
+        });
     }
 
     protected async loadAccounts(): Promise<void> {
@@ -407,14 +419,17 @@ export class InstallmentsPageComponent {
         }
     }
 
-    private async loadList(id: string, params: ListParams): Promise<void> {
+    // `quiet` es la recarga en vivo: sin marcar «cargando», sin error visible y conservando la lista si falla.
+    private async loadList(id: string, params: ListParams, quiet = false): Promise<void> {
         const current = ++this.listAttempt;
         if (id !== this.shownCard) {
             this.list.set(null);
             this.shownCard = id;
         }
-        this.loading.set(true);
-        this.listError.set(null);
+        if (!quiet) {
+            this.loading.set(true);
+            this.listError.set(null);
+        }
         try {
             const data = await firstValueFrom(this.api.list(toListQuery(params, id)));
             if (current !== this.listAttempt) {
@@ -433,7 +448,7 @@ export class InstallmentsPageComponent {
                 this.heading()?.nativeElement.focus();
             }
         } catch (error) {
-            if (current === this.listAttempt) {
+            if (current === this.listAttempt && !quiet) {
                 this.list.set(null);
                 this.listError.set(error);
                 this.loading.set(false);

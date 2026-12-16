@@ -8,6 +8,9 @@ import { directBalances, planPayments } from "@app/core/balances/balances-fixtur
 import { ActiveGroup } from "@app/core/groups";
 import { ANA_ID, GROUP_ID, LUIS_ID, OTHER_GROUP_ID } from "@app/core/groups/group-fixtures";
 import { oneOfEach, settlementPage } from "@app/core/settlements/settlements-fixtures";
+import { RealtimeClient } from "@app/core/realtime";
+import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
+import { fakeRealtime } from "@app/core/realtime/realtime-testing";
 import { failure } from "./settlements-testing";
 import { SettlementsState } from "./settlements-state.service";
 
@@ -161,5 +164,80 @@ describe("SettlementsState", () => {
         state.loadBalances();
         state.loadList({ page: 1, pending: true });
         http.verify();
+    });
+});
+
+describe("SettlementsState: recarga en vivo", () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    async function loaded() {
+        const realtime = fakeRealtime();
+        TestBed.overrideProvider(RealtimeClient, { useValue: realtime.client });
+        const env = { ...setup(), realtime };
+        env.state.loadBalances();
+        env.state.loadList({ page: 2, pending: false });
+        env.http.expectOne(direct()).flush({ data: directBalances() });
+        env.http.expectOne(plan()).flush({ data: planPayments() });
+        env.http.expectOne((r) => r.url === LIST).flush(settlementPage(oneOf()));
+        await Promise.resolve();
+        return env;
+    }
+
+    const oneOf = () => oneOfEach();
+    const listRequests = (env: Awaited<ReturnType<typeof loaded>>) => env.http.match((r) => r.url === LIST);
+
+    it("un mensaje del hogar activo recarga balance, deudas y la lista con su consulta, en silencio y una sola vez", async () => {
+        const env = await loaded();
+        env.realtime.emit(REAL_MESSAGES.balanceChanged);
+        env.realtime.emit(REAL_MESSAGES.expenseCreated);
+        vi.advanceTimersByTime(500);
+        env.http.expectOne(direct());
+        env.http.expectOne(plan());
+        const [list, ...rest] = listRequests(env);
+        expect(rest).toHaveLength(0);
+        expect(list.request.params.get("page")).toBe("2");
+        expect(env.state.list.state().status).toBe("ready");
+        expect(env.state.busy()).toBe(false);
+        vi.advanceTimersByTime(5000);
+        env.http.expectNone(direct());
+    });
+
+    it("un mensaje de otro hogar no recarga", async () => {
+        const env = await loaded();
+        env.realtime.emit({ ...REAL_MESSAGES.balanceChanged, groupId: OTHER_GROUP_ID });
+        vi.advanceTimersByTime(2000);
+        env.http.expectNone(direct());
+        expect(listRequests(env)).toHaveLength(0);
+    });
+
+    it("un fallo silencioso conserva balance, deudas y lista", async () => {
+        const env = await loaded();
+        env.realtime.emit(REAL_MESSAGES.balanceChanged);
+        vi.advanceTimersByTime(500);
+        const { body, init } = failure(500);
+        env.http.expectOne(direct()).flush(body, init);
+        env.http.expectOne(plan()).flush(body, init);
+        listRequests(env)[0]?.flush(body, init);
+        await Promise.resolve();
+        expect(env.state.direct.state().status).toBe("ready");
+        expect(env.state.direct.state().data).toEqual(directBalances());
+        expect(env.state.list.state().data).toEqual(settlementPage(oneOf()));
+        expect(env.drop).not.toHaveBeenCalled();
+    });
+
+    it("no recarga un bloque que ya está cargando", async () => {
+        const env = await loaded();
+        env.state.reload("plan");
+        env.realtime.emit(REAL_MESSAGES.balanceChanged);
+        vi.advanceTimersByTime(500);
+        env.http.expectOne(direct());
+        expect(env.http.match(plan())).toHaveLength(1);
+        listRequests(env);
     });
 });

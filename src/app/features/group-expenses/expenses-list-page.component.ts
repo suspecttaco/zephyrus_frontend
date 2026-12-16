@@ -15,6 +15,7 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
+import { liveRefresh } from "@app/core/realtime";
 import {
     buttonClasses,
     EmptyStateComponent,
@@ -289,6 +290,16 @@ export class ExpensesListPageComponent {
                 void this.fetch(groupId, params, false);
             });
         });
+        liveRefresh({
+            kinds: ["balance"],
+            scope: () => this.active.activeId(),
+            reload: () => {
+                const groupId = this.active.activeId();
+                if (groupId !== null && this.data() !== null) {
+                    void this.fetch(groupId, this.params(), true, true);
+                }
+            },
+        });
     }
 
     protected stagger(index: number): number {
@@ -328,15 +339,18 @@ export class ExpensesListPageComponent {
         });
     }
 
-    private async fetch(groupId: string, params: ExpensesParams, force: boolean): Promise<void> {
+    // `silent` es la recarga en vivo: sin esqueleto, sin error visible y conservando lista y total si falla.
+    private async fetch(groupId: string, params: ExpensesParams, force: boolean, silent = false): Promise<void> {
         const current = ++this.attempt;
-        this.error.set(null);
-        this.data.set(null);
+        if (!silent) {
+            this.error.set(null);
+            this.data.set(null);
+        }
         const month = params.month === ALL_PERIODS ? null : params.month;
         if (month === null) {
             this.totalState.set({ status: "none" });
         } else {
-            void this.fetchTotal(groupId, month, force, current);
+            void this.fetchTotal(groupId, month, force, current, silent);
         }
         try {
             const result = await firstValueFrom(
@@ -363,7 +377,7 @@ export class ExpensesListPageComponent {
                 });
             }
         } catch (error) {
-            if (current !== this.attempt) {
+            if (current !== this.attempt || silent) {
                 return;
             }
             this.focusOnArrival = false;
@@ -375,7 +389,13 @@ export class ExpensesListPageComponent {
         }
     }
 
-    private async fetchTotal(groupId: string, month: string, force: boolean, current: number): Promise<void> {
+    private async fetchTotal(
+        groupId: string,
+        month: string,
+        force: boolean,
+        current: number,
+        silent = false,
+    ): Promise<void> {
         const key = `${groupId}:${month}`;
         let entry = this.report;
         if (force || entry?.key !== key) {
@@ -383,7 +403,9 @@ export class ExpensesListPageComponent {
             this.report = entry;
         }
         if (entry.value === null) {
-            this.totalState.set({ status: "loading" });
+            if (!silent || this.totalState().status !== "ready") {
+                this.totalState.set({ status: "loading" });
+            }
         } else {
             this.totalState.set({ status: "ready", value: entry.value });
             return;
@@ -398,7 +420,7 @@ export class ExpensesListPageComponent {
             if (this.report === entry) {
                 this.report = null;
             }
-            if (current === this.attempt) {
+            if (current === this.attempt && !silent) {
                 this.totalState.set({ status: "failed" });
             }
         }

@@ -10,8 +10,9 @@ import {
     type NetBalance,
 } from "@app/core/balances";
 import { ActiveGroup, GroupsApi, type Member } from "@app/core/groups";
+import { liveRefresh } from "@app/core/realtime";
 import { Block, type BlockState, type BlockStatus } from "@app/shared";
-import { map } from "rxjs";
+import { map, type Observable } from "rxjs";
 
 export { Block, type BlockState, type BlockStatus };
 
@@ -43,6 +44,7 @@ export class BalancesState {
     readonly members = new Block<Member[]>();
 
     readonly detailTick = signal(0);
+    readonly liveTick = signal(0);
     readonly detailBusy = signal(false);
     readonly detailDenied = signal(false);
 
@@ -59,6 +61,36 @@ export class BalancesState {
                 this.sync(key);
             });
         });
+        liveRefresh({
+            kinds: ["balance"],
+            scope: () => this.active.activeId(),
+            reload: () => {
+                this.refreshAll();
+            },
+        });
+    }
+
+    // Recarga en silencio los bloques que ya están a la vista: sin esqueleto y conservando lo mostrado si falla.
+    refreshAll(): void {
+        const id = this.activeId();
+        if (id === null) {
+            return;
+        }
+        const pick = <T>(data: Observable<{ data: T }>) => data.pipe(map(({ data }) => data));
+        this.refreshReady(this.nets, pick(this.api.nets(id)));
+        this.refreshReady(this.plan, pick(this.api.plan(id)));
+        this.refreshReady(this.direct, pick(this.api.direct(id)));
+        this.refreshReady(this.summary, pick(this.api.summary(id)));
+        this.refreshReady(this.myShare, pick(this.api.myShare(id)));
+        if (this.myShare.state().status === "ready" && !this.detailBusy()) {
+            this.liveTick.update((tick) => tick + 1);
+        }
+    }
+
+    private refreshReady<T>(block: Block<T>, source: Observable<T>): void {
+        if (block.state().status === "ready") {
+            block.refresh(source);
+        }
     }
 
     busy(view: BalancesView): boolean {

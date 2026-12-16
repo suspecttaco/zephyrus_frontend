@@ -163,6 +163,7 @@ export class MyShareLinesComponent {
     private focusOnArrival = false;
     private lastGroup: string | null = null;
     private lastTick = this.state.detailTick();
+    private lastLiveTick = this.state.liveTick();
 
     protected readonly texts = BALANCE_TEXTS;
     protected readonly data = signal<MyShareLinePage | null>(null);
@@ -223,6 +224,16 @@ export class MyShareLinesComponent {
                 this.load();
             });
         });
+        effect(() => {
+            const tick = this.state.liveTick();
+            untracked(() => {
+                const groupId = this.active.activeId();
+                if (tick !== this.lastLiveTick && groupId !== null && this.data() !== null) {
+                    this.lastLiveTick = tick;
+                    void this.fetch(groupId, this.params(), true, true);
+                }
+            });
+        });
     }
 
     protected stagger(index: number): number {
@@ -274,13 +285,18 @@ export class MyShareLinesComponent {
         });
     }
 
-    private async fetch(groupId: string, params: MyShareParams, keepData = false): Promise<void> {
+    // `silent` es la recarga en vivo: no marca ocupado, no muestra error y conserva lo que se está leyendo.
+    private async fetch(groupId: string, params: MyShareParams, keepData = false, silent = false): Promise<void> {
         const current = ++this.attempt;
-        this.error.set(null);
+        if (!silent) {
+            this.error.set(null);
+        }
         if (!keepData) {
             this.data.set(null);
         }
-        this.state.detailBusy.set(true);
+        if (!silent) {
+            this.state.detailBusy.set(true);
+        }
         try {
             const result = await firstValueFrom(
                 this.api.myShareDetail(groupId, {
@@ -312,6 +328,9 @@ export class MyShareLinesComponent {
                 return;
             }
             this.state.detailBusy.set(false);
+            if (silent) {
+                return;
+            }
             this.focusOnArrival = false;
             if (error instanceof ApiError && error.status === 403) {
                 this.state.detailDenied.set(true);

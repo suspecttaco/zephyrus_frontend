@@ -3,6 +3,9 @@ import { HttpTestingController, provideHttpClientTesting, type TestRequest } fro
 import { TestBed } from "@angular/core/testing";
 import { ApiError, errorInterceptor } from "@app/core/api";
 import { emptySummary, fullSummary } from "./dashboard-fixtures";
+import { RealtimeClient } from "@app/core/realtime";
+import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
+import { fakeRealtime } from "@app/core/realtime/realtime-testing";
 import { DashboardStore } from "./dashboard-store.service";
 
 function setup() {
@@ -116,5 +119,75 @@ describe("DashboardStore", () => {
         const request = one();
         store.ngOnDestroy();
         expect(request.cancelled).toBe(true);
+    });
+});
+
+describe("DashboardStore: recarga en vivo", () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    function liveSetup() {
+        const realtime = fakeRealtime();
+        TestBed.overrideProvider(RealtimeClient, { useValue: realtime.client });
+        const env = setup();
+        env.store.load(30);
+        env.one().flush(emptySummary());
+        return { ...env, realtime };
+    }
+
+    it("balance.changed de cualquier hogar recarga el resumen una sola vez sin pasar por «refreshing»", () => {
+        const { store, one, pending, realtime } = liveSetup();
+        realtime.emit(REAL_MESSAGES.balanceChanged);
+        realtime.emit({ ...REAL_MESSAGES.balanceChanged, groupId: "dddddddd-dddd-4ddd-8ddd-dddddddd0002", id: "dos" });
+        vi.advanceTimersByTime(500);
+        expect(store.status()).toBe("ready");
+        const request = one();
+        expect(request.request.params.get("upcomingDays")).toBe("30");
+        request.flush(fullSummary());
+        expect(store.status()).toBe("ready");
+        expect(store.summary()?.accounts.items).toHaveLength(3);
+        vi.advanceTimersByTime(5000);
+        expect(pending()).toHaveLength(0);
+    });
+
+    it("las mensualidades también recargan el tablero", () => {
+        const { one, realtime } = liveSetup();
+        realtime.emit(REAL_MESSAGES.installmentCharged);
+        vi.advanceTimersByTime(500);
+        one().flush(fullSummary());
+    });
+
+    it("un fallo silencioso conserva el resumen y no marca error de recarga", () => {
+        const { store, one, realtime } = liveSetup();
+        const before = store.summary();
+        realtime.emit(REAL_MESSAGES.balanceChanged);
+        vi.advanceTimersByTime(500);
+        fail(one(), 500);
+        expect(store.summary()).toBe(before);
+        expect(store.status()).toBe("ready");
+        expect(store.refreshError()).toBeNull();
+        expect(store.error()).toBeNull();
+    });
+
+    it("no recarga mientras la primera carga sigue en curso", () => {
+        const realtime = fakeRealtime();
+        TestBed.overrideProvider(RealtimeClient, { useValue: realtime.client });
+        const { store, pending } = setup();
+        store.load(30);
+        realtime.emit(REAL_MESSAGES.balanceChanged);
+        vi.advanceTimersByTime(500);
+        expect(pending()).toHaveLength(1);
+    });
+
+    it("la resincronización del canal recarga el tablero", () => {
+        const { one, realtime } = liveSetup();
+        realtime.resync();
+        vi.advanceTimersByTime(500);
+        one().flush(fullSummary());
     });
 });

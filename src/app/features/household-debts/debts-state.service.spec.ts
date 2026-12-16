@@ -7,6 +7,9 @@ import { AuthService } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import { ANA_ID, GROUP_ID, OTHER_GROUP_ID } from "@app/core/groups/group-fixtures";
 import { debtPage, oneOfEachDebt, summary } from "@app/core/household-debts/household-debts-fixtures";
+import { RealtimeClient } from "@app/core/realtime";
+import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
+import { fakeRealtime } from "@app/core/realtime/realtime-testing";
 import { DebtsState } from "./debts-state.service";
 import { failure } from "./debts-testing";
 
@@ -137,5 +140,79 @@ describe("DebtsState", () => {
         state.loadList({ page: 1 });
         state.reloadAll();
         http.expectNone(() => true);
+    });
+});
+
+describe("DebtsState: recarga en vivo", () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    async function loaded() {
+        const realtime = fakeRealtime();
+        TestBed.overrideProvider(RealtimeClient, { useValue: realtime.client });
+        const env = { ...setup(), realtime };
+        env.state.loadSummary();
+        env.state.loadList({ page: 3, status: "DISPUTED", role: null });
+        env.http.expectOne((r) => r.url === SUMMARY).flush(summary());
+        env.http.expectOne((r) => r.url === LIST).flush(debtPage(oneOfEachDebt()));
+        await Promise.resolve();
+        return env;
+    }
+
+    type Env = Awaited<ReturnType<typeof loaded>>;
+    const summaries = (env: Env) => env.http.match((r) => r.url === SUMMARY);
+    const lists = (env: Env) => env.http.match((r) => r.url === LIST);
+
+    it("un mensaje del hogar activo recarga el resumen y la lista con su consulta, en silencio y una sola vez", async () => {
+        const env = await loaded();
+        env.realtime.emit(REAL_MESSAGES.balanceChanged);
+        env.realtime.emit(REAL_MESSAGES.expenseCreated);
+        vi.advanceTimersByTime(499);
+        expect(summaries(env)).toHaveLength(0);
+        vi.advanceTimersByTime(1);
+        const [one] = summaries(env);
+        const [list] = lists(env);
+        expect(one.request.params.get("grupo")).toBe(GROUP_ID);
+        expect(list.request.params.get("page")).toBe("3");
+        expect(list.request.params.get("estado")).toBe("DISPUTED");
+        expect(env.state.summary.state().status).toBe("ready");
+        expect(env.state.busy()).toBe(false);
+        vi.advanceTimersByTime(5000);
+        expect(summaries(env)).toHaveLength(0);
+    });
+
+    it("un mensaje de otro hogar no recarga", async () => {
+        const env = await loaded();
+        env.realtime.emit({ ...REAL_MESSAGES.balanceChanged, groupId: OTHER_GROUP_ID });
+        vi.advanceTimersByTime(2000);
+        expect(summaries(env)).toHaveLength(0);
+        expect(lists(env)).toHaveLength(0);
+    });
+
+    it("un fallo silencioso conserva el resumen y la lista sin descartar el hogar", async () => {
+        const env = await loaded();
+        env.realtime.emit(REAL_MESSAGES.balanceChanged);
+        vi.advanceTimersByTime(500);
+        const { body, init } = failure(404, "not_found");
+        summaries(env)[0]?.flush(body, init);
+        lists(env)[0]?.flush(body, init);
+        await Promise.resolve();
+        expect(env.state.summary.state().data).toEqual(summary());
+        expect(env.state.list.state().status).toBe("ready");
+        expect(env.drop).not.toHaveBeenCalled();
+    });
+
+    it("no recarga un bloque que ya está cargando", async () => {
+        const env = await loaded();
+        env.state.reload("summary");
+        env.realtime.emit(REAL_MESSAGES.balanceChanged);
+        vi.advanceTimersByTime(500);
+        expect(summaries(env)).toHaveLength(1);
+        expect(lists(env)).toHaveLength(1);
     });
 });

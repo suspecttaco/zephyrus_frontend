@@ -5,6 +5,9 @@ import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
+import { RealtimeClient } from "@app/core/realtime";
+import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
+import { fakeRealtime } from "@app/core/realtime/realtime-testing";
 import { AuthService, type GlobalRole } from "@app/core/auth";
 import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { query, queryButton } from "@app/testing/dom";
@@ -430,5 +433,64 @@ describe("InstallmentsPageComponent: acciones y coherencia", () => {
         await settle(view.fixture);
         expect(view.toasts()).toContain("Esta compra ya no existe.");
         expect(view.cards()).toHaveLength(1);
+    });
+});
+
+describe("InstallmentsPageComponent: recarga en vivo", () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    async function liveOpen(url = "/tarjetas") {
+        const realtime = fakeRealtime();
+        TestBed.overrideProvider(RealtimeClient, { useValue: realtime.client });
+        const view = await open(url);
+        await view.flushBoth(ORO.id, [purchase({ id: "p-1", description: "Refri" })]);
+        return { view, realtime };
+    }
+
+    const fire = (realtime: ReturnType<typeof fakeRealtime>, message: Parameters<typeof realtime.emit>[0]) => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        realtime.emit(message);
+        vi.advanceTimersByTime(500);
+        vi.useRealTimers();
+    };
+
+    it("un mensaje de mensualidades recarga resumen y lista en silencio, una sola vez, sin esqueleto", async () => {
+        const { view, realtime } = await liveOpen();
+        fire(realtime, REAL_MESSAGES.installmentPaid);
+        const summary = view.summaryReq(ORO.id);
+        const list = view.listReq((p) => p.get("activa") === "true" && p.get("page") === "1");
+        expect(view.el.querySelector("zx-skeleton")).toBeNull();
+        expect(view.cards()).toHaveLength(1);
+        summary.flush(summaryOf(ORO.id, { totalDebtInCents: 123_400 }));
+        list.flush(page([purchase({ id: "p-1", description: "Refri" }), purchase({ id: "p-3", description: "Sala" })]));
+        await settle(view.fixture);
+        expect(view.cards()).toHaveLength(2);
+        expect(view.text()).toContain("1,234.00");
+        fire(realtime, { ...REAL_MESSAGES.installmentPaid, id: "otra" });
+        view.http.match(() => true);
+    });
+
+    it("un fallo silencioso conserva las compras y no muestra error", async () => {
+        const { view, realtime } = await liveOpen();
+        fire(realtime, REAL_MESSAGES.installmentCharged);
+        view.summaryReq(ORO.id).flush(
+            { error: { code: "internal_server_error", message: "x" } },
+            { status: 500, statusText: "e" },
+        );
+        view.listReq().flush(
+            { error: { code: "internal_server_error", message: "x" } },
+            { status: 500, statusText: "e" },
+        );
+        await settle(view.fixture);
+        expect(view.cards()).toHaveLength(1);
+        expect(view.el.querySelector("zx-error-state")).toBeNull();
+    });
+
+    it("un mensaje de balance no recarga las mensualidades", async () => {
+        const { view, realtime } = await liveOpen();
+        fire(realtime, REAL_MESSAGES.balanceChanged);
+        expect(view.http.match((req) => req.url.includes("compras-plazos"))).toHaveLength(0);
     });
 });

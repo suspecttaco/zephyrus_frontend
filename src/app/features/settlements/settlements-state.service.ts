@@ -3,6 +3,7 @@ import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { BalancesApi, type DebtPayment, type DirectBalance } from "@app/core/balances";
 import { ActiveGroup } from "@app/core/groups";
+import { liveRefresh } from "@app/core/realtime";
 import { SettlementsApi, type SettlementPage, type SettlementsQuery } from "@app/core/settlements";
 import { Block } from "@app/shared";
 import { map } from "rxjs";
@@ -41,6 +42,30 @@ export class SettlementsState {
                 this.sync(key);
             });
         });
+        liveRefresh({
+            kinds: ["balance"],
+            scope: () => this.active.activeId(),
+            reload: () => {
+                this.refreshAll();
+            },
+        });
+    }
+
+    // Recarga en silencio los bloques que ya están a la vista: sin esqueleto y conservando lo mostrado si falla.
+    refreshAll(): void {
+        const id = this.activeId();
+        if (id === null) {
+            return;
+        }
+        if (this.direct.state().status === "ready") {
+            this.direct.refresh(this.balances.direct(id).pipe(map(({ data }) => data)));
+        }
+        if (this.plan.state().status === "ready") {
+            this.plan.refresh(this.balances.plan(id).pipe(map(({ data }) => data)));
+        }
+        if (this.list.state().status === "ready" && this.query !== null) {
+            this.list.refresh(this.settlements.list(id, this.query));
+        }
     }
 
     loadBalances(): void {

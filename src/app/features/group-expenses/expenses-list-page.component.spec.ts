@@ -15,6 +15,9 @@ import {
     REA_ID,
     trio,
 } from "@app/core/groups/group-fixtures";
+import { RealtimeClient } from "@app/core/realtime";
+import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
+import { fakeRealtime } from "@app/core/realtime/realtime-testing";
 import { ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
 import {
@@ -445,5 +448,87 @@ describe("ExpensesListPageComponent", () => {
         const env = await setup();
         await load(env);
         env.http.expectNone((r) => r.url === CATEGORIES_URL);
+    });
+});
+
+describe("ExpensesListPageComponent: recarga en vivo", () => {
+    async function liveSetup(loadFirst = true) {
+        const realtime = fakeRealtime();
+        TestBed.overrideProvider(RealtimeClient, { useValue: realtime.client });
+        const env = await setup();
+        if (loadFirst) {
+            await load(env);
+        }
+        return { ...env, realtime };
+    }
+
+    // Solo se simula el temporizador de coalescencia; el resto de la prueba corre con relojes reales.
+    function trigger(env: Awaited<ReturnType<typeof liveSetup>>, message: Parameters<typeof env.realtime.emit>[0]) {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        env.realtime.emit(message);
+        vi.advanceTimersByTime(500);
+        vi.useRealTimers();
+    }
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("un mensaje del hogar activo recarga lista y total en silencio, sin esqueleto, y refleja lo nuevo", async () => {
+        const env = await liveSetup();
+        const before = rows(env).length;
+        expect(before).toBeGreaterThan(2);
+        trigger(env, REAL_MESSAGES.expenseCreated);
+        const lists = listRequests(env.http);
+        expect(lists).toHaveLength(1);
+        expect(params(lists[0] as never)).toMatchObject({ grupo: GROUP_ID, page: "1" });
+        expect(env.el.querySelector("zx-skeleton")).toBeNull();
+        expect(rows(env)).toHaveLength(before);
+        const reports = reportRequests(env.http);
+        expect(reports).toHaveLength(1);
+        lists[0]?.flush(expensePage(probeExpenses().slice(0, 2)));
+        reports[0]?.flush(distributionReport(777_000));
+        await settle(env.fixture);
+        expect(rows(env)).toHaveLength(2);
+        expect(text(env.el.querySelector("[data-testid='period-total']"))).toContain("7,770.00");
+    });
+
+    it("varios mensajes seguidos hacen una sola recarga", async () => {
+        const env = await liveSetup();
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        env.realtime.emit(REAL_MESSAGES.expenseCreated);
+        env.realtime.emit(REAL_MESSAGES.balanceChanged);
+        env.realtime.emit({ ...REAL_MESSAGES.balanceChanged, id: "otro" });
+        vi.advanceTimersByTime(5000);
+        vi.useRealTimers();
+        expect(listRequests(env.http)).toHaveLength(1);
+    });
+
+    it("un mensaje de otro hogar no recarga", async () => {
+        const env = await liveSetup();
+        trigger(env, { ...REAL_MESSAGES.balanceChanged, groupId: OTHER_GROUP_ID });
+        expect(listRequests(env.http)).toHaveLength(0);
+        expect(reportRequests(env.http)).toHaveLength(0);
+    });
+
+    it("un fallo silencioso conserva la lista y el total y no muestra error", async () => {
+        const env = await liveSetup();
+        const before = rows(env).length;
+        const total = text(env.el.querySelector("[data-testid='period-total']"));
+        trigger(env, REAL_MESSAGES.balanceChanged);
+        const fail500 = failure(500);
+        listRequests(env.http)[0]?.flush(fail500.body, fail500.init);
+        const fail503 = failure(503, "service_unavailable");
+        reportRequests(env.http)[0]?.flush(fail503.body, fail503.init);
+        await settle(env.fixture);
+        expect(rows(env)).toHaveLength(before);
+        expect(env.el.querySelector("zx-error-state")).toBeNull();
+        expect(text(env.el.querySelector("[data-testid='period-total']"))).toBe(total);
+    });
+
+    it("mientras la primera carga sigue en curso no pide otra", async () => {
+        const env = await liveSetup(false);
+        trigger(env, REAL_MESSAGES.balanceChanged);
+        expect(listRequests(env.http)).toHaveLength(1);
     });
 });

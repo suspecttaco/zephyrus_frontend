@@ -1,6 +1,7 @@
 import type { OnDestroy } from "@angular/core";
 import { Injectable, inject, signal } from "@angular/core";
 import type { Subscription } from "rxjs";
+import { LIVE_ANY, liveRefresh } from "@app/core/realtime";
 import { DashboardApi } from "./dashboard-api.service";
 import { DEFAULT_DAYS, type DashboardSummary, type WindowDays } from "./dashboard-model";
 
@@ -17,6 +18,16 @@ export class DashboardStore implements OnDestroy {
     readonly error = signal<unknown>(null);
     readonly refreshError = signal<unknown>(null);
     readonly days = signal<WindowDays>(DEFAULT_DAYS);
+
+    constructor() {
+        liveRefresh({
+            kinds: ["balance", "installment"],
+            scope: () => LIVE_ANY,
+            reload: () => {
+                this.reloadQuietly();
+            },
+        });
+    }
 
     load(days: WindowDays): void {
         this.subscription?.unsubscribe();
@@ -45,6 +56,23 @@ export class DashboardStore implements OnDestroy {
                     this.status.set("ready");
                 }
             },
+        });
+    }
+
+    // Recarga en vivo: no cambia el estado ni muestra error; si falla, el resumen visible se queda como estaba.
+    private reloadQuietly(): void {
+        if (this.status() !== "ready" || this.summary() === null) {
+            return;
+        }
+        this.subscription?.unsubscribe();
+        const current = ++this.generation;
+        this.subscription = this.api.get(this.days()).subscribe({
+            next: (summary) => {
+                if (current === this.generation) {
+                    this.summary.set(summary);
+                }
+            },
+            error: () => undefined,
         });
     }
 

@@ -2,6 +2,7 @@ import { Injectable, effect, inject, untracked } from "@angular/core";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
+import { liveRefresh } from "@app/core/realtime";
 import {
     HouseholdDebtsApi,
     type DebtsQuery,
@@ -42,6 +43,27 @@ export class DebtsState {
                 this.sync(key);
             });
         });
+        liveRefresh({
+            kinds: ["balance"],
+            scope: () => this.active.activeId(),
+            reload: () => {
+                this.refreshAll();
+            },
+        });
+    }
+
+    // Recarga en silencio los bloques que ya están a la vista: sin esqueleto y conservando lo mostrado si falla.
+    refreshAll(): void {
+        const id = this.activeId();
+        if (id === null) {
+            return;
+        }
+        if (this.summary.state().status === "ready") {
+            this.summary.refresh(this.debts.summary(id));
+        }
+        if (this.list.state().status === "ready" && this.query !== null) {
+            this.list.refresh(this.debts.list(id, this.query));
+        }
     }
 
     loadSummary(): void {
