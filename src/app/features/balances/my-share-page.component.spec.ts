@@ -83,6 +83,35 @@ describe("Mi parte: resumen personal (R6)", () => {
         expect(origins[2]).toContain("-$40.00");
     });
 
+    it("«Pagos» y un origen con neto 0 usan el tono neutro; los demás conservan rojo y verde", async () => {
+        const share = anaShare();
+        share.byOrigin = share.byOrigin.map((row) => {
+            if (row.origin === "PAYMENT") {
+                return { ...row, lineCount: 1, iOweInCents: 4000, netInCents: -4000 };
+            }
+            if (row.origin === "LOAN") {
+                return { ...row, lineCount: 2, owedToMeInCents: 500, iOweInCents: 500, netInCents: 0 };
+            }
+            if (row.origin === "UTILITY") {
+                return { ...row, lineCount: 1, iOweInCents: 700, netInCents: -700 };
+            }
+            return row;
+        });
+        const env = await open({ url: URL }, { mine: { body: { data: share } }, ...NO_LINES });
+        const amounts = new Map(
+            [...env.el.querySelectorAll("[data-testid='origin-link']")].map((link) => {
+                const amount = query(link, "span.font-mono");
+                return [text(link).split(" ")[0], amount.className] as const;
+            }),
+        );
+        expect(amounts.get("Pagos")).toContain("text-on-surface");
+        expect(amounts.get("Pagos")).not.toContain("text-error");
+        expect(amounts.get("Préstamos")).toContain("text-on-surface");
+        expect(amounts.get("Préstamos")).not.toContain("text-success");
+        expect(amounts.get("Servicios")).toContain("text-error");
+        expect(amounts.get("Gastos")).toContain("text-success");
+    });
+
     it("cada persona enlaza al detalle con ?persona= y cada origen con ?origen=", async () => {
         const env = await open({ url: URL }, NO_LINES);
         const people = [...env.el.querySelectorAll<HTMLAnchorElement>("[data-testid='person-link']")];

@@ -1,0 +1,270 @@
+import { provideHttpClient, withInterceptors } from "@angular/common/http";
+import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
+import { signal } from "@angular/core";
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { provideRouter, Router } from "@angular/router";
+import { RouterTestingHarness } from "@angular/router/testing";
+import { errorInterceptor } from "@app/core/api";
+import type { HttpInterceptorFn } from "@angular/common/http";
+import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
+import { directBalances, MARIANA_ID, planPayments } from "@app/core/balances/balances-fixtures";
+import { HOUSEHOLD_STORAGE, MemberDirectory, type Group, type Member } from "@app/core/groups";
+import { ANA_ID, group, GROUP_ID, groupPage, LUIS_ID, member, REA_ID, trio } from "@app/core/groups/group-fixtures";
+import type { Settlement, SettlementHistoryEntry } from "@app/core/settlements";
+import { historyPage, oneOfEach, settlementPage } from "@app/core/settlements/settlements-fixtures";
+import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { spacedText } from "@app/testing/dom";
+import { SETTLEMENTS_ROUTES } from "./settlements.routes";
+
+export const API = "/api/v1";
+export const GROUPS_URL = `${API}/grupohogares`;
+export const SETTLEMENTS_URL = `${API}/liquidaciones`;
+export const BASE = `${API}/grupos/${GROUP_ID}`;
+
+export const FOUR: Member[] = [...trio(), member(MARIANA_ID, "MEMBER", { joinedAt: "2026-12-13T12:00:00.000Z" })];
+
+export type Reply = { body: unknown } | { fail: number; code?: string } | "hold";
+export type Table = Record<string, { url: string; fallback: unknown }>;
+export type Replies = Partial<Record<string, Reply>>;
+
+export function listTable(): Table {
+    return {
+        direct: { url: `${BASE}/balance`, fallback: { data: directBalances() } },
+        plan: { url: `${BASE}/deudas`, fallback: { data: planPayments() } },
+        list: { url: SETTLEMENTS_URL, fallback: settlementPage(oneOfEach()) },
+        members: { url: `${GROUPS_URL}/${GROUP_ID}/miembros`, fallback: { data: FOUR } },
+    };
+}
+
+export function detailTable(id: string, groupId: string = GROUP_ID): Table {
+    return {
+        get: { url: `${SETTLEMENTS_URL}/${id}`, fallback: {} },
+        history: { url: `${SETTLEMENTS_URL}/${id}/historial`, fallback: historyPage([]) },
+        direct: { url: `${API}/grupos/${groupId}/balance`, fallback: { data: directBalances() } },
+        members: { url: `${GROUPS_URL}/${groupId}/miembros`, fallback: { data: FOUR } },
+    };
+}
+
+export function formTable(): Table {
+    return {
+        direct: { url: `${BASE}/balance`, fallback: { data: directBalances() } },
+        members: { url: `${GROUPS_URL}/${GROUP_ID}/miembros`, fallback: { data: FOUR } },
+    };
+}
+
+export function testAuth(role: GlobalRole = "MEMBER", id = ANA_ID, name = "Ana Gómez") {
+    const user = signal<SessionUser>({
+        id,
+        name,
+        email: "ana@example.com",
+        role,
+        createdAt: "2026-12-01T00:00:00.000Z",
+    });
+    return { user, role: signal<GlobalRole>(role), status: signal("authenticated") };
+}
+
+export async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
+    for (let i = 0; i < 12; i++) {
+        await Promise.resolve();
+        fixture.detectChanges();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+}
+
+export function failure(
+    status: number,
+    code = "internal_server_error",
+    details?: { field: string; message: string }[],
+) {
+    return {
+        body: { error: { code, message: "backend text in english", ...(details ? { details } : {}) } },
+        init: { status, statusText: "e" },
+    };
+}
+
+export interface SetupOptions {
+    role?: GlobalRole;
+    me?: string;
+    name?: string;
+    url?: string;
+    auth?: ReturnType<typeof testAuth>;
+    confirm?: () => Promise<boolean>;
+    names?: boolean;
+}
+
+export async function setup(options: SetupOptions = {}) {
+    const auth = options.auth ?? testAuth(options.role ?? "MEMBER", options.me ?? ANA_ID, options.name);
+    const confirmCalls: unknown[] = [];
+    const urls: string[] = [];
+    const recorder: HttpInterceptorFn = (request, next) => {
+        urls.push(request.urlWithParams);
+        return next(request);
+    };
+    const confirm = (data: unknown) => {
+        confirmCalls.push(data);
+        return options.confirm ? options.confirm() : Promise.resolve(true);
+    };
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([
+                { path: "liquidaciones", children: SETTLEMENTS_ROUTES },
+                { path: "grupo", children: [] },
+                { path: "balances", children: [] },
+            ]),
+            provideHttpClient(withInterceptors([recorder, errorInterceptor])),
+            provideHttpClientTesting(),
+            { provide: AuthService, useValue: auth },
+            { provide: ConfirmDialogService, useValue: { confirm } },
+            { provide: HOUSEHOLD_STORAGE, useValue: null },
+            { provide: NOW, useValue: () => new Date("2026-12-15T18:00:00Z") },
+            { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+        ],
+    });
+    if (options.names !== false) {
+        const directory = TestBed.inject(MemberDirectory);
+        directory.remember(ANA_ID, "Ana");
+        directory.remember(LUIS_ID, "Luis");
+        directory.remember(MARIANA_ID, "Mariana");
+        directory.remember(REA_ID, "Rea");
+    }
+    const harness = await RouterTestingHarness.create();
+    document.body.append(harness.fixture.nativeElement as HTMLElement);
+    const http = TestBed.inject(HttpTestingController);
+    await harness.navigateByUrl(options.url ?? "/liquidaciones");
+    return {
+        harness,
+        http,
+        auth,
+        confirmCalls,
+        urls,
+        el: harness.fixture.nativeElement as HTMLElement,
+        fixture: harness.fixture,
+        router: TestBed.inject(Router),
+    };
+}
+
+export type Env = Awaited<ReturnType<typeof setup>>;
+
+export async function flushGroups(env: Env, groups: Group[] = [group()]): Promise<void> {
+    TestBed.tick();
+    for (const request of env.http.match((r) => r.url === GROUPS_URL && r.params.get("limit") === "100")) {
+        request.flush(groupPage(groups));
+    }
+    await settle(env.fixture);
+}
+
+function respond(request: TestRequest, reply: Reply, fallback: unknown): void {
+    if (reply === "hold") {
+        return;
+    }
+    if ("fail" in reply) {
+        const { body, init } = failure(reply.fail, reply.code);
+        request.flush(body, init);
+        return;
+    }
+    request.flush((reply.body ?? fallback) as Record<string, unknown>);
+}
+
+export async function answer(env: Env, table: Table, replies: Replies = {}): Promise<Record<string, TestRequest[]>> {
+    TestBed.tick();
+    const seen: Record<string, TestRequest[]> = {};
+    for (const [key, { url, fallback }] of Object.entries(table)) {
+        const reply = replies[key];
+        if (reply === "hold") {
+            continue;
+        }
+        const matched = env.http.match((r) => r.url === url);
+        seen[key] = matched;
+        for (const request of matched) {
+            respond(request, reply ?? { body: fallback }, fallback);
+        }
+    }
+    await settle(env.fixture);
+    return seen;
+}
+
+export async function openList(options: SetupOptions = {}, replies: Replies = {}) {
+    const env = await setup(options);
+    await flushGroups(env);
+    const seen = await answer(env, listTable(), replies);
+    return { ...env, seen };
+}
+
+export function pick<T>(items: readonly T[], predicate: (item: T) => boolean): T {
+    const found = items.find(predicate);
+    if (found === undefined) {
+        throw new Error("No se encontró el elemento");
+    }
+    return found;
+}
+
+export const text = (element: Element | null | undefined) => (element ? spacedText(element) : "");
+
+export const buttons = (env: Pick<Env, "el">) => [...env.el.querySelectorAll("button")];
+
+export const links = (env: Pick<Env, "el">) => [...env.el.querySelectorAll("a")];
+
+export function params(request: TestRequest): Record<string, string | null> {
+    return Object.fromEntries(request.request.params.keys().map((key) => [key, request.request.params.get(key)]));
+}
+
+export function resetBody(): void {
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+}
+
+export async function openForm(options: SetupOptions & { query: string }, replies: Replies = {}) {
+    const env = await setup({ ...options, url: `/liquidaciones/nueva?${options.query}` });
+    await flushGroups(env);
+    const seen = await answer(env, formTable(), replies);
+    return { ...env, seen };
+}
+
+export async function openDetail(
+    settlement: Settlement,
+    history: SettlementHistoryEntry[],
+    options: SetupOptions = {},
+    replies: Replies = {},
+) {
+    const env = await setup({ ...options, url: `/liquidaciones/${settlement.id}` });
+    await flushGroups(env);
+    const table = detailTable(settlement.id, settlement.groupId);
+    const seen = await answer(env, table, {
+        get: { body: settlement },
+        history: { body: historyPage(history) },
+        ...replies,
+    });
+    const rest: Record<string, TestRequest[]> = {};
+    for (let pass = 0; pass < 3; pass++) {
+        const more = await answer(env, table, { ...replies, get: "hold", history: "hold" });
+        for (const [key, requests] of Object.entries(more)) {
+            rest[key] = [...(rest[key] ?? []), ...requests];
+        }
+    }
+    return { ...env, seen: { ...seen, ...rest }, table };
+}
+
+export function fill(env: Pick<Env, "el" | "fixture">, label: string, value: string): void {
+    const found = [...env.el.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith(label));
+    if (!found) {
+        throw new Error(`Sin campo ${label}`);
+    }
+    const input = env.el.querySelector<HTMLInputElement>(`#${found.htmlFor}`);
+    if (!input) {
+        throw new Error(`Sin control ${label}`);
+    }
+    input.value = value;
+    input.dispatchEvent(new Event("input"));
+    env.fixture.detectChanges();
+}
+
+export function valueOf(env: Pick<Env, "el">, label: string): string {
+    const found = [...env.el.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith(label));
+    return env.el.querySelector<HTMLInputElement>(`#${found?.htmlFor ?? "-"}`)?.value ?? "";
+}
+
+export const toastMessages = () =>
+    TestBed.inject(ToastService)
+        .toasts()
+        .map((toast) => toast.message);

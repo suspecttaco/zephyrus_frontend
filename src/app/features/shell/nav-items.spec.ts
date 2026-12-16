@@ -116,6 +116,17 @@ describe("catálogo de navegación", () => {
         });
     });
 
+    it("al añadir la ruta liquidaciones su ítem aparece en la lista sin tocar el catálogo", () => {
+        const available = availableNavItems(NAV_ITEMS, ["", "liquidaciones", "perfil", "**"]);
+        expect(listItems(available).map((item) => item.label)).toEqual(["Inicio", "Liquidaciones"]);
+        expect(NAV_ITEMS.find((item) => item.path === "liquidaciones")).toEqual({
+            id: "settlements",
+            path: "liquidaciones",
+            label: "Liquidaciones",
+            icon: "handshake",
+        });
+    });
+
     it("la ruta ** y las rutas sin path se ignoran", () => {
         expect(availableNavItems(NAV_ITEMS, ["**", undefined])).toEqual([]);
     });

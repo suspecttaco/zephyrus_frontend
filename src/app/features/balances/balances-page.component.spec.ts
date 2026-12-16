@@ -234,13 +234,18 @@ describe("plan mínimo de pagos (R4)", () => {
         expect(env.el.querySelector("zx-payment-plan li")).toBeNull();
     });
 
-    it("no ofrece ningún botón ni enlace de pago", async () => {
+    it("no ofrece botones de pago y su único enlace lleva a «Liquidaciones» debajo de la nota", async () => {
         const env = await open();
         const names = buttons(env)
             .filter((b) => b.getAttribute("role") !== "tab")
             .map(text);
         expect(names).toEqual(["Actualizar"]);
-        expect(env.el.querySelector("zx-payment-plan button, zx-payment-plan a")).toBeNull();
+        expect(env.el.querySelector("zx-payment-plan button")).toBeNull();
+        const links = [...env.el.querySelectorAll("zx-payment-plan a")];
+        expect(links.map(text)).toEqual(["Saldar o ver liquidaciones"]);
+        expect(links[0].getAttribute("href")).toBe("/liquidaciones");
+        const note = query(env.el, "[data-testid='plan-note']");
+        expect(note.compareDocumentPosition(links[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(env.el.textContent).not.toContain("Saldar ahora");
         expect(env.el.textContent).not.toContain("Notificar pago");
     });

@@ -53,7 +53,7 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zephyrus");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
@@ -69,6 +69,7 @@ describe("app.routes", () => {
             "grupo",
             "gastos-grupo",
             "balances",
+            "liquidaciones",
             "**",
         ]);
         expect(children[0]?.title).toBe("Inicio · Zephyrus");
@@ -76,6 +77,8 @@ describe("app.routes", () => {
         expect(children[1]?.title).toBe("Perfil · Zephyrus");
         expect(children[2]?.title).toBe("Cuentas · Zephyrus");
         expect(children[2]?.loadChildren).toBeTypeOf("function");
+        expect(children.at(-2)?.path).toBe("liquidaciones");
+        expect(children.at(-2)?.loadChildren).toBeTypeOf("function");
         expect(children.at(-1)?.title).toBe("No encontrada · Zephyrus");
         expect(routes.some((route) => route.path === "**")).toBe(false);
     });

@@ -63,7 +63,7 @@ const LINK =
             <span class="flex flex-col gap-gutter-xs pl-[3.25rem] lg:shrink-0 lg:items-end lg:pl-0 lg:text-right">
                 <span
                     class="font-mono text-mono-md tabular-nums"
-                    [class]="sentence().tone === 'credit' ? 'text-success' : 'text-error'"
+                    [class]="amountClass()"
                     data-testid="line-amount"
                     [zxValueFlash]="amountText()"
                     >{{ amountText() }}</span
@@ -100,7 +100,18 @@ export class MyShareLineRowComponent {
     );
     protected readonly amountText = computed(() => {
         const { amountInCents } = this.line();
-        return formatMoney(this.sentence().sign === "+" ? amountInCents : -amountInCents, { sign: "always" });
+        const { sign } = this.sentence();
+        if (sign === "") {
+            return formatMoney(amountInCents);
+        }
+        return formatMoney(sign === "+" ? amountInCents : -amountInCents, { sign: "always" });
+    });
+    protected readonly amountClass = computed(() => {
+        const { tone } = this.sentence();
+        if (tone === "neutral") {
+            return "text-on-surface";
+        }
+        return tone === "credit" ? "text-success" : "text-error";
     });
     protected readonly badge = computed(() => {
         const { status } = this.line();

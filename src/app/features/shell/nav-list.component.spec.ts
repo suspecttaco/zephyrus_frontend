@@ -29,6 +29,9 @@ async function setup(url = "/") {
                 { path: "tarjetas", component: BlankComponent },
                 { path: "movimientos", component: BlankComponent },
                 { path: "movimientos/nuevo", component: BlankComponent },
+                { path: "liquidaciones", component: BlankComponent },
+                { path: "liquidaciones/nueva", component: BlankComponent },
+                { path: "liquidaciones/:id", component: BlankComponent },
             ]),
         ],
     });
@@ -83,6 +86,18 @@ describe("NavListComponent", () => {
         fixture.detectChanges();
         expect(host.activations()).toBe(1);
     });
+
+    it.each(["/liquidaciones", "/liquidaciones?vista=cerradas", "/liquidaciones/nueva?de=a&a=b", "/liquidaciones/abc"])(
+        "«Liquidaciones» queda con aria-current en %s",
+        async (url) => {
+            const view = await setup(url);
+            view.host.items.set(NAV_ITEMS.filter((item) => ["home", "settlements"].includes(item.id)));
+            view.fixture.detectChanges();
+            await view.fixture.whenStable();
+            view.fixture.detectChanges();
+            expect(links(view.root).map((a) => a.getAttribute("aria-current"))).toEqual([null, "page"]);
+        },
+    );
 
     describe("destinos exactos", () => {
         async function withMovements(url: string) {

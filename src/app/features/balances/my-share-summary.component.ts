@@ -21,6 +21,15 @@ const ROW_LINK =
     "flex min-h-11 items-center justify-between gap-gutter-sm rounded px-gutter-sm py-gutter-sm transition-colors duration-state-change " +
     "hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
+// Los pagos y un neto en cero no son ni a favor ni en contra: van en el color del texto, no en verde ni en rojo.
+function originClass(origin: string, net: number): string {
+    const state = netState(net);
+    if (origin === "PAYMENT" || state === "even") {
+        return "text-on-surface";
+    }
+    return state === "debit" ? "text-error" : "text-success";
+}
+
 @Component({
     selector: "zx-my-share-summary",
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -269,7 +278,7 @@ export class MyShareSummaryComponent {
                     icon: ORIGIN_ICONS[entry.origin],
                     count: this.texts.movementCount(entry.lineCount),
                     net: formatMoney(entry.netInCents, { sign: "always" }),
-                    netClass: netState(entry.netInCents) === "debit" ? "text-error" : "text-success",
+                    netClass: originClass(entry.origin, entry.netInCents),
                     split: `${this.texts.youAreOwed} ${formatMoney(entry.owedToMeInCents)} · ${this.texts.youOwe} ${formatMoney(entry.iOweInCents)}`,
                     aria: `${label}. ${this.texts.filterByOrigin(label)}`,
                 };

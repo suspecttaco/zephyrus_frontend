@@ -118,16 +118,23 @@ export function statusBadge(status: string): { label: string; tone: BadgeTone } 
 
 export interface LineSentence {
     text: string;
-    tone: "credit" | "debit";
-    sign: "+" | "−";
+    tone: "credit" | "debit" | "neutral";
+    sign: "+" | "−" | "";
 }
 
 export function lineSentence(line: Pick<MyShareLine, "direction" | "origin">, name: string): LineSentence {
-    const payment = line.origin === "PAYMENT";
-    if (line.direction === "owed_to_me") {
-        return { text: payment ? `Le pagaste a ${name}` : `${name} te debe`, tone: "credit", sign: "+" };
+    // Un pago ya hecho reduce una deuda: no es ni a favor ni en contra, así que no lleva signo ni color.
+    if (line.origin === "PAYMENT") {
+        return {
+            text: line.direction === "owed_to_me" ? `Le pagaste a ${name}` : `${name} te pagó`,
+            tone: "neutral",
+            sign: "",
+        };
     }
-    return { text: payment ? `${name} te pagó` : `Le debes a ${name}`, tone: "debit", sign: "−" };
+    if (line.direction === "owed_to_me") {
+        return { text: `${name} te debe`, tone: "credit", sign: "+" };
+    }
+    return { text: `Le debes a ${name}`, tone: "debit", sign: "−" };
 }
 
 export function lineKey(line: Pick<MyShareLine, "type" | "refId" | "counterpartyUserId" | "direction">): string {

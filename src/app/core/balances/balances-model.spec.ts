@@ -115,17 +115,29 @@ describe("lineSentence", () => {
         });
     });
 
-    it("en el origen PAYMENT invierte la frase y conserva el signo del servidor", () => {
+    it("en el origen PAYMENT invierte la frase y no lleva signo ni tono de saldo", () => {
         expect(lineSentence(settlementLine({ direction: "i_owe" }), "Luis")).toEqual({
             text: "Luis te pagó",
-            tone: "debit",
-            sign: "−",
+            tone: "neutral",
+            sign: "",
         });
         expect(lineSentence(settlementLine({ direction: "owed_to_me" }), "Luis")).toEqual({
             text: "Le pagaste a Luis",
-            tone: "credit",
-            sign: "+",
+            tone: "neutral",
+            sign: "",
         });
+    });
+
+    it.each([
+        ["EXPENSE", "owed_to_me", "credit", "+"],
+        ["EXPENSE", "i_owe", "debit", "−"],
+        ["LOAN", "owed_to_me", "credit", "+"],
+        ["HOUSEHOLD_DEBT", "i_owe", "debit", "−"],
+        ["PAYMENT", "owed_to_me", "neutral", ""],
+        ["PAYMENT", "i_owe", "neutral", ""],
+    ] as const)("origen %s en dirección %s: tono %s y signo «%s»", (origin, direction, tone, sign) => {
+        const result = lineSentence(line({ origin, direction }), "Ana");
+        expect([result.tone, result.sign]).toEqual([tone, sign]);
     });
 });
 

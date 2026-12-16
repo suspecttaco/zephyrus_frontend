@@ -101,6 +101,26 @@ describe("Mi parte: detalle (R7)", () => {
         expect(text(received)).toContain("Liquidación");
     });
 
+    it("las líneas de pago salen en tono neutro y sin signo, en ambos sentidos", async () => {
+        const env = await openLines(
+            URL,
+            detail([
+                settlementLine({ direction: "i_owe", amountInCents: 1500 }),
+                settlementLine({ direction: "owed_to_me", amountInCents: 4000, refId: CINEMA_EXPENSE_ID }),
+            ]),
+        );
+        const [received, sent] = rowsOf(env);
+        const receivedAmount = query(received, "[data-testid='line-amount']");
+        const sentAmount = query(sent, "[data-testid='line-amount']");
+        expect(text(receivedAmount)).toBe("$15.00");
+        expect(text(sentAmount)).toBe("$40.00");
+        for (const amount of [receivedAmount, sentAmount]) {
+            expect(amount.className).toContain("text-on-surface");
+            expect(amount.className).not.toContain("text-error");
+            expect(amount.className).not.toContain("text-success");
+        }
+    });
+
     it("una descripción vacía fuera de las liquidaciones usa la etiqueta del tipo", async () => {
         const env = await openLines(URL, detail([line({ description: "", type: "loan_payment", origin: "PAYMENT" })]));
         expect(text(query(rowsOf(env)[0], "[data-testid='line-description']"))).toBe("Abono de préstamo");

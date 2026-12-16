@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { planRows, type DebtPayment, type DirectBalance, type DirectMark, type PlanRow } from "@app/core/balances";
 import { MemberDirectory } from "@app/core/groups";
@@ -31,6 +32,7 @@ interface Mark {
         AvatarComponent,
         BadgeComponent,
         ErrorStateComponent,
+        RouterLink,
         SkeletonComponent,
         ValueFlashDirective,
     ],
@@ -96,6 +98,12 @@ interface Mark {
                 <p class="font-label text-label-md text-on-surface-variant" data-testid="plan-note">
                     {{ texts.planNote }}
                 </p>
+                <a
+                    class="inline-flex min-h-11 w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    data-testid="plan-settle-link"
+                    routerLink="/liquidaciones"
+                    >{{ texts.planSettleLink }}</a
+                >
                 @if (direct().status === "error") {
                     <zx-alert variant="warning">{{ texts.directFailed }}</zx-alert>
                 }

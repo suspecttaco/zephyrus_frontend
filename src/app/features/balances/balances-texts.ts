@@ -57,6 +57,7 @@ export const BALANCE_TEXTS = {
         count === 1 ? "1 transferencia salda el grupo" : `${String(count)} transferencias saldan el grupo`,
     planEmpty: "Todos están al corriente",
     planNote: "Es un plan sugerido para saldar con pocas transferencias. No crea liquidaciones ni mueve dinero.",
+    planSettleLink: "Saldar o ver liquidaciones",
     planPair: (debtor: string, creditor: string) => `${debtor} → ${creditor}`,
     markFull: "Se puede saldar directamente",
     markPartial: (amount: string) => `Saldo directo parcial: ${amount}`,
