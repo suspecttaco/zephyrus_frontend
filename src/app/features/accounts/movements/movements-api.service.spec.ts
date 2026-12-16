@@ -46,4 +46,30 @@ describe("MovementsApi", () => {
         expect(req.request.body).toEqual({ type: "INCOME", amountInCents: 123450, description: "" });
         expect(req.request.headers.get("Authorization")).toBe("Bearer aaa.bbb.ccc");
     });
+
+    it("update envía PUT /accounts/{cuenta}/movements/{id} con la cuenta elegida en el cuerpo", () => {
+        const { api, http } = setup();
+        const body = {
+            type: "EXPENSE",
+            amountInCents: 5_000,
+            accountId: "b2",
+            description: "x",
+            date: "2026-12-06T12:00:00.000Z",
+        } as const;
+        api.update(ID, "m1", body).subscribe();
+        const req = http.expectOne(`/api/v1/accounts/${ID}/movements/m1`);
+        expect(req.request.method).toBe("PUT");
+        expect(req.request.body).toEqual(body);
+        expect(req.request.headers.get("Authorization")).toBe("Bearer aaa.bbb.ccc");
+    });
+
+    it("remove envía DELETE /accounts/{cuenta}/movements/{id} y resuelve el 204", () => {
+        const { api, http } = setup();
+        const done = vi.fn();
+        api.remove(ID, "m1").subscribe(done);
+        const req = http.expectOne(`/api/v1/accounts/${ID}/movements/m1`);
+        expect(req.request.method).toBe("DELETE");
+        req.flush(null, { status: 204, statusText: "No Content" });
+        expect(done).toHaveBeenCalledOnce();
+    });
 });

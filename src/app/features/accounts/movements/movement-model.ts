@@ -1,5 +1,5 @@
-import { availableInCentsOf, describeApiError, isFundsErrorCode, type ApiError, type components } from "@app/core/api";
-import { civilNoonIso, formatMoney, parseMoney, todayCivil } from "@app/shared";
+import { ApiError, availableInCentsOf, describeApiError, isFundsErrorCode, type components } from "@app/core/api";
+import { centsToInput, civilNoonIso, formatMoney, parseMoney, todayCivil } from "@app/shared";
 import { MOVEMENT_TEXTS } from "./movements-texts";
 
 export type Movement = components["schemas"]["Movement"];
@@ -8,6 +8,7 @@ export type GlobalMovement = components["schemas"]["GlobalMovement"];
 export type GlobalMovementPage = components["schemas"]["GlobalMovementPage"];
 export type MovementTotals = components["schemas"]["MovementTotals"];
 export type CreateMovementBody = components["schemas"]["CreateMovementRequest"];
+export type UpdateMovementBody = components["schemas"]["UpdateMovementRequest"];
 export type MovementType = Movement["type"];
 export type MovementCategory = NonNullable<Movement["category"]>;
 
@@ -188,4 +189,93 @@ export function fundsMessage(error: ApiError, accountName: string | null): Confl
 
 export function hiddenFields(type: MovementType): readonly string[] {
     return type === "TRANSFER" ? ["category"] : ["destinationAccountId"];
+}
+
+export function toFormValue(movement: Movement, timeZone: string | undefined): MovementFormValue {
+    return {
+        type: movement.type,
+        amount: centsToInput(movement.amountInCents),
+        description: movement.description,
+        originId: movement.accountId,
+        destinationId: movement.destinationAccountId ?? "",
+        category: movement.category ?? "",
+        date: todayCivil(new Date(movement.date), timeZone),
+    };
+}
+
+export function buildUpdateBody(
+    value: MovementFormValue,
+    original: Movement,
+    timeZone: string | undefined,
+): UpdateMovementBody {
+    const amountInCents = parseMoney(value.amount);
+    if (amountInCents === null) {
+        throw new RangeError("buildUpdateBody: monto no válido");
+    }
+    const transfer = value.type === "TRANSFER";
+    // Un día sin cambios conserva la hora original: reenviarlo a mediodía movería el movimiento dentro del día.
+    const unchangedDay = value.date === todayCivil(new Date(original.date), timeZone);
+    return {
+        type: value.type,
+        amountInCents,
+        accountId: value.originId,
+        description: value.description.trim(),
+        date: unchangedDay ? original.date : civilNoonIso(value.date, timeZone),
+        category: transfer ? null : (categoryFromValue(value.category) ?? null),
+        destinationAccountId: transfer ? value.destinationId : null,
+        postedDate: transfer ? null : original.postedDate,
+    };
+}
+
+export interface MovementEditPolicy {
+    canEdit: boolean;
+    descriptionOnly: boolean;
+    lockAccount: boolean;
+    lockTypeToExpense: boolean;
+    warnReceivable: boolean;
+}
+
+export type DeleteBlockReason = "transfer" | "cash_loan" | "reimbursement" | "receivable";
+
+export interface MovementDeletePolicy {
+    canDelete: boolean;
+    reason: DeleteBlockReason | null;
+}
+
+type PolicyInput = Pick<
+    Movement,
+    "reimbursement" | "cashLoan" | "receivable" | "recurringPaymentId" | "destinationAccountId"
+>;
+
+// Anticipa solo lo que el cliente ve; las compras a plazos y las deudas canceladas no traen marcador y las resuelve el 409.
+export function movementEditPolicy(movement: PolicyInput): MovementEditPolicy {
+    const linkedDebt = movement.receivable.length > 0;
+    return {
+        canEdit: movement.reimbursement === null,
+        descriptionOnly: movement.cashLoan !== null,
+        lockAccount: movement.cashLoan !== null || linkedDebt,
+        lockTypeToExpense: movement.recurringPaymentId !== null || linkedDebt,
+        warnReceivable: linkedDebt,
+    };
+}
+
+export function movementDeletePolicy(movement: PolicyInput): MovementDeletePolicy {
+    let reason: DeleteBlockReason | null = null;
+    if (movement.destinationAccountId !== null) {
+        reason = "transfer";
+    } else if (movement.cashLoan !== null) {
+        reason = "cash_loan";
+    } else if (movement.reimbursement !== null) {
+        reason = "reimbursement";
+    } else if (movement.receivable.length > 0) {
+        reason = "receivable";
+    }
+    return { canDelete: reason === null, reason };
+}
+
+export function movementConflictMessage(error: unknown, action: "edit" | "delete"): string | null {
+    if (!(error instanceof ApiError) || error.status !== 409 || isFundsErrorCode(error.code)) {
+        return null;
+    }
+    return action === "edit" ? MOVEMENT_TEXTS.conflictEdit : MOVEMENT_TEXTS.conflictDelete;
 }

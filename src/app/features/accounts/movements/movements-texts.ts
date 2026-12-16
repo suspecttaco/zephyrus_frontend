@@ -8,7 +8,11 @@ const DATE_INVALID = "Escribe una fecha válida.";
 const TYPE_INVALID = "Elige el tipo de movimiento.";
 
 export const MOVEMENT_TEXTS = {
-    routeTitles: { create: "Nuevo movimiento · Zephyrus", all: "Movimientos · Zephyrus" },
+    routeTitles: {
+        create: "Nuevo movimiento · Zephyrus",
+        edit: "Editar movimiento · Zephyrus",
+        all: "Movimientos · Zephyrus",
+    },
     discardTitle: "¿Descartar el movimiento?",
     discardMessage: "Los datos del movimiento no se han guardado.",
     discardConfirm: "Descartar",
@@ -126,6 +130,43 @@ export const MOVEMENT_TEXTS = {
             ? `Excede el límite de crédito de «${account}».`
             : `Excede el límite de crédito de «${account}». Crédito disponible: ${available}.`,
     creditExceededField: "El monto es mayor que el crédito disponible.",
+
+    editTitle: "Editar movimiento",
+    editSubtitle: "Corrige los datos del movimiento; los saldos se ajustan solos.",
+    editAction: "Editar",
+    editLabel: "Editar movimiento",
+    deleteAction: "Eliminar",
+    deleteLabel: "Eliminar movimiento",
+    rowActions: "Acciones del movimiento",
+    saveChanges: "Guardar cambios",
+    savingChanges: "Guardando…",
+    updated: "Movimiento actualizado.",
+    deleted: "Movimiento eliminado.",
+    deleteTitle: "¿Eliminar este movimiento?",
+    deleteMessage: (label: string, amount: string) =>
+        `Se eliminará «${label}» por ${amount}. Es irreversible y actualiza el saldo de tus cuentas.`,
+    deleteConfirm: "Eliminar",
+    deleteCancel: "Conservar",
+    deleteBlocked: {
+        transfer: "Una transferencia no se puede eliminar; edítala o registra una transferencia en sentido contrario.",
+        cash_loan: "Un préstamo en efectivo está ligado a una deuda y no se puede eliminar.",
+        reimbursement: "Un cobro de deuda no se puede eliminar.",
+        receivable: "Este movimiento tiene deudas por cobrar y no se puede eliminar.",
+    },
+    descriptionOnlyNote: "Solo la descripción de un préstamo en efectivo se puede editar.",
+    lockedTypeNote: "El tipo se queda en egreso: el movimiento está ligado a un pago recurrente o a una deuda.",
+    receivableNote:
+        "Este movimiento tiene deudas por cobrar: la cuenta y el tipo no cambian, y un monto menor al ligado se rechaza.",
+    editBlockedTitle: "Este movimiento no se puede editar",
+    editBlockedMessage: "Un cobro de deuda se administra desde la deuda que lo originó.",
+    editNotFoundTitle: "No encontramos este movimiento",
+    editNotFoundMessage: "Puede que ya no exista, que sea muy antiguo o que no tengas acceso a él.",
+    backToMovements: "Volver a movimientos",
+    conflictEdit: "Este movimiento no se puede modificar por una regla del negocio (compra a plazos, deuda o cobro).",
+    conflictDelete:
+        "Este movimiento no se puede eliminar por una regla del negocio (compra a plazos, deuda o transferencia).",
+    deleteGone: "El movimiento ya no existe.",
+    deleteFailed: "No pudimos eliminar el movimiento. Inténtalo de nuevo.",
 } as const;
 
 export const MOVEMENT_MESSAGES: ValidationMessageSet = {

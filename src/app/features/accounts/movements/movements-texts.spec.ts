@@ -78,3 +78,29 @@ describe("MOVEMENT_TEXTS", () => {
         expect(MOVEMENT_TEXTS.resultCount(3)).toBe("3 resultados");
     });
 });
+
+describe("textos de edición y eliminación", () => {
+    it("cada motivo de bloqueo de borrado tiene texto en español y el de transferencia sugiere alternativas", () => {
+        expect(Object.keys(MOVEMENT_TEXTS.deleteBlocked).sort()).toEqual([
+            "cash_loan",
+            "receivable",
+            "reimbursement",
+            "transfer",
+        ]);
+        expect(MOVEMENT_TEXTS.deleteBlocked.transfer).toBe(
+            "Una transferencia no se puede eliminar; edítala o registra una transferencia en sentido contrario.",
+        );
+        for (const text of Object.values(MOVEMENT_TEXTS.deleteBlocked)) {
+            expect(text).not.toMatch(ENGLISH);
+        }
+    });
+
+    it("la confirmación nombra el registro, el monto y avisa que actualiza saldos", () => {
+        expect(MOVEMENT_TEXTS.deleteMessage("Súper", "$1,250.00")).toBe(
+            "Se eliminará «Súper» por $1,250.00. Es irreversible y actualiza el saldo de tus cuentas.",
+        );
+        expect(MOVEMENT_TEXTS.descriptionOnlyNote).toBe(
+            "Solo la descripción de un préstamo en efectivo se puede editar.",
+        );
+    });
+});

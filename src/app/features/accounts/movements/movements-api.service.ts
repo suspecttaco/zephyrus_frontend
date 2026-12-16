@@ -2,7 +2,7 @@ import { Injectable, inject } from "@angular/core";
 import { ApiClient } from "@app/core/api";
 import type { GlobalQuery } from "./all-movements-filters";
 import type { ListQuery } from "./movement-filters";
-import type { CreateMovementBody } from "./movement-model";
+import type { CreateMovementBody, UpdateMovementBody } from "./movement-model";
 
 @Injectable({ providedIn: "root" })
 export class MovementsApi {
@@ -18,5 +18,18 @@ export class MovementsApi {
 
     create(accountId: string, body: CreateMovementBody) {
         return this.api.post("/accounts/{accountId}/movements", { params: { path: { accountId } }, body });
+    }
+
+    update(accountId: string, movementId: string, body: UpdateMovementBody) {
+        return this.api.put("/accounts/{accountId}/movements/{movementId}", {
+            params: { path: { accountId, movementId } },
+            body,
+        });
+    }
+
+    remove(accountId: string, movementId: string) {
+        return this.api.delete("/accounts/{accountId}/movements/{movementId}", {
+            params: { path: { accountId, movementId } },
+        });
     }
 }

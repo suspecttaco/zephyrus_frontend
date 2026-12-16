@@ -3,10 +3,15 @@ import { ID } from "../account-fixtures";
 import { movement, OTHER_ID } from "./movement-fixtures";
 import {
     buildCreateBody,
+    buildUpdateBody,
     categoryFromValue,
     describeMovement,
     fundsMessage,
     hiddenFields,
+    movementConflictMessage,
+    movementDeletePolicy,
+    movementEditPolicy,
+    toFormValue,
     typeFromUrl,
     typeToUrl,
     type MovementFormValue,
@@ -244,5 +249,132 @@ describe("conversión de valores de URL", () => {
         expect(categoryFromValue("RENT")).toBe("RENT");
         expect(categoryFromValue("rent")).toBeNull();
         expect(categoryFromValue(null)).toBeNull();
+    });
+});
+
+describe("toFormValue y buildUpdateBody", () => {
+    const original = movement({
+        amountInCents: 125_050,
+        description: " Súper ",
+        category: "GROCERIES",
+        date: "2026-12-06T21:30:00.000Z",
+        postedDate: "2026-12-07",
+    });
+    const base = toFormValue(original, MEXICO);
+
+    it("precarga monto decimal, fecha civil, categoría y cuenta del movimiento", () => {
+        expect(base).toEqual({
+            type: "EXPENSE",
+            amount: "1250.50",
+            description: " Súper ",
+            originId: original.accountId,
+            destinationId: "",
+            category: "GROCERIES",
+            date: "2026-12-06",
+        });
+    });
+
+    it("sin cambios conserva la hora original y la fecha de cargo, y manda la cuenta elegida", () => {
+        const body = buildUpdateBody({ ...base, originId: OTHER_ID, description: "Súper " }, original, MEXICO);
+        expect(body).toEqual({
+            type: "EXPENSE",
+            amountInCents: 125_050,
+            accountId: OTHER_ID,
+            description: "Súper",
+            date: "2026-12-06T21:30:00.000Z",
+            category: "GROCERIES",
+            destinationAccountId: null,
+            postedDate: "2026-12-07",
+        });
+    });
+
+    it("un día distinto se manda a mediodía civil y una categoría vacía se borra con null", () => {
+        const body = buildUpdateBody({ ...base, date: "2026-12-01", category: "" }, original, MEXICO);
+        expect(body.date).toBe("2026-12-01T12:00:00-06:00");
+        expect(body.category).toBeNull();
+    });
+
+    it("una transferencia manda destino, sin categoría ni fecha de cargo", () => {
+        const body = buildUpdateBody({ ...base, type: "TRANSFER", destinationId: OTHER_ID }, original, MEXICO);
+        expect(body).toMatchObject({
+            type: "TRANSFER",
+            destinationAccountId: OTHER_ID,
+            category: null,
+            postedDate: null,
+        });
+    });
+
+    it("un monto inválido lanza RangeError", () => {
+        expect(() => buildUpdateBody({ ...base, amount: "" }, original, MEXICO)).toThrow(RangeError);
+    });
+});
+
+describe("movementEditPolicy y movementDeletePolicy", () => {
+    it("un movimiento común se edita y se elimina", () => {
+        expect(movementEditPolicy(movement())).toEqual({
+            canEdit: true,
+            descriptionOnly: false,
+            lockAccount: false,
+            lockTypeToExpense: false,
+            warnReceivable: false,
+        });
+        expect(movementDeletePolicy(movement())).toEqual({ canDelete: true, reason: null });
+    });
+
+    it("una transferencia se edita pero no se elimina", () => {
+        const transfer = movement({ type: "TRANSFER", destinationAccountId: OTHER_ID });
+        expect(movementEditPolicy(transfer).canEdit).toBe(true);
+        expect(movementDeletePolicy(transfer)).toEqual({ canDelete: false, reason: "transfer" });
+    });
+
+    it("un préstamo en efectivo solo permite editar la descripción y con la cuenta fija", () => {
+        const loan = movement({ cashLoan: { debtId: OTHER_ID } });
+        expect(movementEditPolicy(loan)).toMatchObject({ canEdit: true, descriptionOnly: true, lockAccount: true });
+        expect(movementDeletePolicy(loan).reason).toBe("cash_loan");
+    });
+
+    it("un cobro de deuda no se edita ni se elimina", () => {
+        const collection = movement({
+            type: "INCOME",
+            reimbursement: { debtId: OTHER_ID, collectionId: ID, kind: "EXPENSE" },
+        });
+        expect(movementEditPolicy(collection).canEdit).toBe(false);
+        expect(movementDeletePolicy(collection).reason).toBe("reimbursement");
+    });
+
+    it("con deudas por cobrar fija cuenta y tipo, advierte y bloquea el borrado", () => {
+        const debt = movement({
+            receivable: [
+                { debtId: OTHER_ID, contactName: "Rea", amountInCents: 1, remainingInCents: 1, status: "ACTIVE" },
+            ],
+        });
+        expect(movementEditPolicy(debt)).toMatchObject({
+            lockAccount: true,
+            lockTypeToExpense: true,
+            warnReceivable: true,
+        });
+        expect(movementDeletePolicy(debt).reason).toBe("receivable");
+    });
+
+    it("un pago recurrente fija el tipo en egreso pero deja cambiar de cuenta", () => {
+        expect(movementEditPolicy(movement({ recurringPaymentId: OTHER_ID }))).toMatchObject({
+            lockTypeToExpense: true,
+            lockAccount: false,
+        });
+    });
+});
+
+describe("movementConflictMessage", () => {
+    const conflict = new ApiError(409, "conflict", "x");
+
+    it("traduce un 409 de regla de negocio según la acción", () => {
+        expect(movementConflictMessage(conflict, "edit")).toContain("no se puede modificar");
+        expect(movementConflictMessage(conflict, "delete")).toContain("no se puede eliminar");
+    });
+
+    it("deja fuera los 409 de fondos y los demás errores", () => {
+        expect(movementConflictMessage(new ApiError(409, "insufficient_funds", "x"), "edit")).toBeNull();
+        expect(movementConflictMessage(new ApiError(500, "internal_server_error", "x"), "edit")).toBeNull();
+        expect(movementConflictMessage(new Error("x"), "delete")).toBeNull();
     });
 });
