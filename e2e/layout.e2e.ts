@@ -69,6 +69,7 @@ test.describe("estructura del shell", () => {
                 /Balances$/,
                 /Liquidaciones$/,
                 /Deudas del hogar$/,
+                /Personas$/,
                 /Actividad$/,
                 /Notificaciones$/,
             ]);
@@ -123,6 +124,7 @@ test.describe("estructura del shell", () => {
                 /Balances$/,
                 /Liquidaciones$/,
                 /Deudas del hogar$/,
+                /Personas$/,
                 /Actividad$/,
                 /Notificaciones$/,
             ]);

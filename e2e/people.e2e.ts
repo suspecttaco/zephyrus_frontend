@@ -1,0 +1,1365 @@
+import { expect, test, type Page } from "@playwright/test";
+import { isDesktop, mockUnreadCount, signIn } from "./support/access";
+import { accountsApi, civilToday } from "./support/accounts";
+import { contrast } from "./support/contrast";
+import { contactDebt, householdDebt } from "./support/dashboard";
+import { expectTouchTarget } from "./support/geometry";
+import { asReader, peopleApi } from "./support/people";
+import { newUser, registerViaApi } from "./support/users";
+
+type Request = Parameters<typeof registerViaApi>[0];
+
+const toast = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
+const overflow = (page: Page) =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const dialogOf = (page: Page) => page.getByRole("dialog").or(page.getByRole("alertdialog"));
+const personRows = (page: Page) => page.getByTestId("person-item");
+const debtRows = (page: Page) => page.getByTestId("debt-link");
+const submit = (page: Page) => page.getByTestId("submit");
+const cutOffDay = () => (Number(civilToday().slice(-2)) === 10 ? 11 : 10);
+
+async function start(page: Page, request: Request) {
+    const user = await registerViaApi(request, newUser("Ana Gómez"));
+    const accounts = await accountsApi(request, user);
+    const people = await peopleApi(request, user);
+    await mockUnreadCount(page, 0);
+    const nomina = await accounts.create({ name: "Nómina", type: "DEBIT" });
+    await accounts.move(nomina.id, "INCOME", 1_000_000);
+    const efectivo = await accounts.create({ name: "Efectivo", type: "CASH" });
+    await accounts.move(efectivo.id, "INCOME", 200_000);
+    return { user, accounts, people, nomina, efectivo };
+}
+
+async function open(page: Page, user: Awaited<ReturnType<typeof start>>["user"], url: string) {
+    await signIn(page, user);
+    await page.goto(url);
+}
+
+async function fillDebt(page: Page, person: string, concept: string, amount: string) {
+    await page.getByLabel("Persona", { exact: true }).selectOption({ label: person });
+    await page.getByLabel("Concepto").fill(concept);
+    await page.getByLabel("Monto de la deuda").fill(amount);
+}
+
+const account = (page: Page, name: string | RegExp) => page.getByRole("radio", { name });
+
+test.describe("personas: marco, lista y menú", () => {
+    test("el menú lleva a Personas, con título, ayuda y nota de que no son usuarios", async ({ page, request }) => {
+        const { user } = await start(page, request);
+        await signIn(page, user);
+        if (isDesktop(page)) {
+            await page
+                .getByRole("navigation", { name: "Navegación principal" })
+                .getByRole("link", { name: "Personas" })
+                .click();
+        } else {
+            await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
+            await page
+                .getByRole("dialog", { name: "Menú de navegación" })
+                .getByRole("link", { name: "Personas" })
+                .click();
+        }
+        await expect(page).toHaveURL("/personas");
+        await expect(page).toHaveTitle("Personas · Zephyrus");
+        await expect(page.getByRole("heading", { name: "Personas", level: 1 })).toBeVisible();
+        await expect(page.getByTestId("contacts-note")).toContainText("no son usuarios de Zephyrus");
+        await expect(page.getByText("Todavía no registras personas")).toBeVisible();
+        await expect(page.getByTestId("summary-empty")).toContainText("No tienes nada por cobrar");
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+
+    test("alta, edición, búsqueda, archivar y restaurar una persona", async ({ page, request }) => {
+        const { user } = await start(page, request);
+        await open(page, user, "/personas");
+        await page.getByTestId("add-person").click();
+        await expect(page).toHaveURL("/personas/nueva");
+        await page.getByLabel("Nombre").fill("Sofía Ramírez");
+        await page.getByLabel("Correo electrónico (opcional)").fill("sofia@example.com");
+        await submit(page).click();
+        await expect(toast(page, "Persona agregada.")).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Sofía Ramírez", level: 1 })).toBeVisible();
+        await expect(page.getByTestId("owes-nothing")).toBeVisible();
+
+        await page.getByTestId("edit-person").click();
+        await expect(submit(page)).toHaveAttribute("aria-disabled", "true");
+        await page.getByLabel("Nombre").fill("Sofía R.");
+        await submit(page).click();
+        await expect(toast(page, "Cambios guardados.")).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Sofía R.", level: 1 })).toBeVisible();
+
+        await page.goto("/personas");
+        await expect(personRows(page)).toHaveCount(1);
+        await expect(personRows(page).first()).toContainText("Al día");
+        await page.getByLabel("Buscar").fill("zzz");
+        await expect(page).toHaveURL(/buscar=zzz/);
+        await expect(page.getByText("No hay personas con ese nombre o correo")).toBeVisible();
+        await page.getByRole("button", { name: "Quitar búsqueda" }).click();
+        await expect(personRows(page)).toHaveCount(1);
+
+        await personRows(page).first().getByTestId("view-person").click();
+        await page.getByTestId("archive-person").click();
+        await dialogOf(page).getByRole("button", { name: "Archivar", exact: true }).click();
+        await expect(toast(page, "Sofía R. se archivó.")).toBeVisible();
+        await expect(page.getByTestId("archived-badge")).toBeVisible();
+        await page.getByTestId("restore-person").click();
+        await expect(toast(page, "volvió a tus personas activas")).toBeVisible();
+        await expect(page.getByTestId("archived-badge")).toHaveCount(0);
+    });
+
+    test("un nombre repetido (409) explica el motivo y conserva lo escrito", async ({ page, request }) => {
+        const { user, people } = await start(page, request);
+        await people.createPerson("Sofía Ramírez");
+        await open(page, user, "/personas/nueva");
+        await page.getByLabel("Nombre").fill("Sofía Ramírez");
+        await submit(page).click();
+        await expect(page.getByTestId("form-error-panel")).toContainText(
+            "Ya tienes una persona con ese nombre o correo",
+        );
+        await expect(page.getByLabel("Nombre")).toHaveValue("Sofía Ramírez");
+    });
+
+    test("un correo repetido (409) se rechaza aunque el nombre sea distinto y no se crea nada", async ({
+        page,
+        request,
+    }) => {
+        const { user, people } = await start(page, request);
+        await people.createPerson("Sofía Ramírez", "sofia@example.com");
+        await open(page, user, "/personas/nueva");
+        await page.getByLabel("Nombre").fill("Otra Sofía");
+        await page.getByLabel("Correo electrónico (opcional)").fill("sofia@example.com");
+        await submit(page).click();
+        await expect(page.getByTestId("form-error-panel")).toContainText(
+            "Ya tienes una persona con ese nombre o correo",
+        );
+        await expect(page).toHaveURL("/personas/nueva");
+        await expect(page.getByLabel("Correo electrónico (opcional)")).toHaveValue("sofia@example.com");
+        await page.goto("/personas");
+        await expect(personRows(page)).toHaveCount(1);
+    });
+
+    test("el correo se bloquea con una deuda abierta y se puede cambiar cuando ya no hay ninguna", async ({
+        page,
+        request,
+    }) => {
+        const { user, people, nomina } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez", "sofia@example.com");
+        const debt = await people.createDebt({
+            contactId: sofia.id,
+            concept: "Cena",
+            amountInCents: 10_000,
+            source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 10_000, description: "Cena" },
+        });
+        await open(page, user, `/personas/${sofia.id}/editar`);
+        const email = page.getByLabel("Correo electrónico (opcional)");
+        await expect(email).toBeDisabled();
+        await expect(
+            page.getByText("El correo no se puede cambiar mientras la persona tenga deudas abiertas"),
+        ).toBeVisible();
+        await page.getByLabel("Nombre").fill("Sofía R.");
+        await submit(page).click();
+        await expect(toast(page, "Cambios guardados.")).toBeVisible();
+        expect((await people.cancel(debt.id)).status).toBeLessThan(300);
+        await page.goto(`/personas/${sofia.id}/editar`);
+        await expect(email).toBeEnabled();
+        await email.fill("nuevo@example.com");
+        await submit(page).click();
+        await expect(toast(page, "Cambios guardados.")).toBeVisible();
+        await expect(page.getByTestId("person-email")).toHaveText("nuevo@example.com");
+    });
+
+    test("archivar se permite con una deuda cobrada o anulada, y se bloquea con una abierta", async ({
+        page,
+        request,
+    }) => {
+        const { user, people, nomina } = await start(page, request);
+        const settled = await people.createPerson("Cobrada Completa");
+        const cancelled = await people.createPerson("Anulada Sola");
+        const open_ = await people.createPerson("Abierta");
+        const seed = (contactId: string) => ({
+            contactId,
+            concept: "Cena",
+            amountInCents: 10_000,
+            source: { type: "NEW_EXPENSE" as const, accountId: nomina.id, spentInCents: 10_000, description: "Cena" },
+        });
+        const first = await people.createDebt(seed(settled.id));
+        expect((await people.collect(first.id, 10_000, nomina.id)).status).toBe(201);
+        const second = await people.createDebt(seed(cancelled.id));
+        expect((await people.cancel(second.id)).status).toBeLessThan(300);
+        await people.createDebt(seed(open_.id));
+
+        await open(page, user, `/personas/${open_.id}`);
+        await expect(page.getByTestId("archive-person")).toHaveAttribute("aria-disabled", "true");
+        for (const person of [settled, cancelled]) {
+            await page.goto(`/personas/${person.id}`);
+            await expect(page.getByTestId("archive-person")).not.toHaveAttribute("aria-disabled", "true");
+            await page.getByTestId("archive-person").click();
+            await dialogOf(page).getByRole("button", { name: "Archivar", exact: true }).click();
+            await expect(toast(page, `${person.name} se archivó.`)).toBeVisible();
+            await expect(page.getByTestId("archived-badge")).toBeVisible();
+        }
+        expect((await people.tryPerson("", settled.id, "GET")).body).toMatchObject({ archived: true });
+    });
+
+    test("restaurar con otra persona activa del mismo nombre (409) explica el motivo y sigue archivada", async ({
+        page,
+        request,
+    }) => {
+        const { user, people } = await start(page, request);
+        const first = await people.createPerson("Sofía Ramírez");
+        expect((await people.tryPerson("archivar", first.id)).status).toBeLessThan(300);
+        await people.createPerson("Sofía Ramírez");
+        await open(page, user, `/personas/${first.id}`);
+        await page.getByTestId("restore-person").click();
+        await expect(page.getByTestId("person-notice")).toContainText(
+            "No se pudo restaurar: ya hay una persona activa con ese nombre o correo",
+        );
+        await expect(page.getByTestId("archived-badge")).toBeVisible();
+        expect((await people.tryPerson("restaurar", first.id)).status).toBe(409);
+    });
+
+    test("una persona sin historial se elimina; con historial solo se archiva", async ({ page, request }) => {
+        const { user, people, efectivo } = await start(page, request);
+        const clean = await people.createPerson("Sin historial");
+        const withDebt = await people.createPerson("Con historial");
+        const debt = await people.createDebt({
+            contactId: withDebt.id,
+            concept: "Préstamo",
+            amountInCents: 10_000,
+            source: { type: "CASH_LOAN", accountId: efectivo.id },
+        });
+        await open(page, user, `/personas/${clean.id}`);
+        await page.getByTestId("delete-person").click();
+        await dialogOf(page).getByRole("button", { name: "Eliminar", exact: true }).click();
+        await expect(toast(page, "Persona eliminada.")).toBeVisible();
+        await expect(page).toHaveURL("/personas");
+        await page.goto(`/personas/${withDebt.id}`);
+        await expect(page.getByTestId("delete-reason")).toContainText("Tiene historial de deudas");
+        await expect(page.getByTestId("archive-reason")).toContainText("Tiene 1 deuda abierta");
+        await expect(page.getByTestId("archive-person")).toHaveAttribute("aria-disabled", "true");
+        expect((await people.tryPerson("", withDebt.id, "DELETE")).status).toBe(409);
+        expect((await people.tryPerson("archivar", withDebt.id)).status).toBe(409);
+        await people.cancel(debt.id);
+        expect((await people.tryPerson("", withDebt.id, "DELETE")).status).toBe(409);
+    });
+
+    test("un id inválido o inexistente muestra «No encontramos esta persona» sin romper", async ({ page, request }) => {
+        const { user } = await start(page, request);
+        await open(page, user, "/personas/abc");
+        await expect(page.getByText("No encontramos esta persona")).toBeVisible();
+        await page.goto("/personas/a1000000-0000-4000-8000-0000000000ff");
+        await expect(page.getByText("No encontramos esta persona")).toBeVisible();
+    });
+});
+
+test.describe("deudas: los cuatro orígenes", () => {
+    test("gasto nuevo: registra el egreso y la deuda, y navega al detalle", async ({ page, request }) => {
+        const { user, people, nomina } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        await open(page, user, "/personas/deudas/nueva");
+        await fillDebt(page, sofia.name, "Cena de cumpleaños", "500");
+        await account(page, /Nómina/).click();
+        await expect(page.getByLabel("Descripción del gasto")).toHaveValue("Cena de cumpleaños");
+        await expect(page.getByTestId("origin-note")).toContainText("Se registrará un egreso de $500.00 en Nómina");
+        await submit(page).click();
+        await expect(toast(page, "Deuda registrada.")).toBeVisible();
+        await expect(page).toHaveURL(/\/personas\/deudas\/[0-9a-f-]{36}$/);
+        await expect(page.getByRole("heading", { name: "Cena de cumpleaños", level: 1 })).toBeVisible();
+        await expect(page.getByTestId("detail-origin")).toContainText("Gasto registrado en Nómina");
+        await expect(page.getByTestId("detail-pending")).toContainText("$500.00");
+        await expect(page.getByTestId("detail-account")).toHaveAttribute("href", `/cuentas/${nomina.id}`);
+        expect(await people.summaryTotal()).toBe(50_000);
+    });
+
+    test("gasto nuevo con tarjeta: si supera el crédito (409) explica el límite y con un monto menor registra la deuda", async ({
+        page,
+        request,
+    }) => {
+        const { user, people, accounts } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        await accounts.create({
+            name: "Oro",
+            type: "CREDIT",
+            creditLimitInCents: 20_000,
+            cutOffDay: cutOffDay(),
+            paymentDueDays: 20,
+        });
+        await open(page, user, "/personas/deudas/nueva");
+        await fillDebt(page, sofia.name, "Cena", "500");
+        await account(page, /Oro/).click();
+        await submit(page).click();
+        await expect(page.getByTestId("form-error-panel")).toContainText(
+            "La compra supera el crédito disponible de Oro",
+        );
+        await expect(page).toHaveURL("/personas/deudas/nueva");
+        expect((await people.listDebts()).total).toBe(0);
+        await page.getByLabel("Monto de la deuda").fill("150");
+        await submit(page).click();
+        await expect(toast(page, "Deuda registrada.")).toBeVisible();
+        await expect(page.getByTestId("detail-origin")).toContainText("Gasto registrado en Oro");
+        expect((await people.listDebts()).total).toBe(1);
+    });
+
+    test("deuda mayor que el gasto: no se envía y el mensaje señala el monto del gasto", async ({ page, request }) => {
+        const { user, people } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        await open(page, user, "/personas/deudas/nueva");
+        await fillDebt(page, sofia.name, "Cena", "500");
+        await account(page, /Nómina/).click();
+        await page.getByLabel("Monto del gasto").fill("300");
+        await submit(page).click();
+        await expect(page.getByText("La deuda no puede superar el monto del gasto.")).toBeVisible();
+        await expect(page).toHaveURL("/personas/deudas/nueva");
+        expect((await people.listDebts()).total).toBe(0);
+    });
+
+    test("préstamo en efectivo: solo ofrece débito y efectivo y sin fondos explica el saldo", async ({
+        page,
+        request,
+    }) => {
+        const { user, people, accounts } = await start(page, request);
+        await accounts.create({
+            name: "Oro",
+            type: "CREDIT",
+            creditLimitInCents: 5_000_000,
+            cutOffDay: cutOffDay(),
+            paymentDueDays: 20,
+        });
+        const luis = await people.createPerson("Luis Prieto");
+        await open(page, user, "/personas/deudas/nueva?origen=prestamo");
+        await expect(account(page, /Oro/)).toHaveCount(0);
+        await fillDebt(page, luis.name, "Préstamo para renta", "5000");
+        await account(page, /Efectivo/).click();
+        await submit(page).click();
+        await expect(page.getByTestId("form-error-panel")).toContainText("No hay saldo suficiente en Efectivo");
+        await page.getByLabel("Monto de la deuda").fill("1500");
+        await submit(page).click();
+        await expect(toast(page, "Deuda registrada.")).toBeVisible();
+        await expect(page.getByTestId("detail-origin")).toContainText("Préstamo en efectivo desde Efectivo");
+        await expect(page.getByTestId("cancel-explanation")).toContainText(
+            "Un préstamo en efectivo no se anula: se cobra.",
+        );
+        await expect(page.getByTestId("cancel-debt")).toHaveCount(0);
+    });
+
+    test("movimiento existente: desde la fila del movimiento llega con el movimiento elegido", async ({
+        page,
+        request,
+    }) => {
+        const { user, people, accounts, nomina } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        await accounts.addMovement(nomina.id, {
+            type: "EXPENSE",
+            amountInCents: 90_000,
+            description: "Cena en el centro",
+        });
+        await open(page, user, `/cuentas/${nomina.id}`);
+        const row = page.locator("zx-movement-row").filter({ hasText: "Cena en el centro" });
+        await row.getByTestId("register-debt").click();
+        await expect(page).toHaveURL(/origen=movimiento&movimiento=/);
+        await expect(page.getByTestId("chosen-movement")).toContainText("Cena en el centro");
+        await fillDebt(page, sofia.name, "Mi parte", "300");
+        await submit(page).click();
+        await expect(toast(page, "Deuda registrada.")).toBeVisible();
+        await expect(page.getByTestId("detail-origin")).toContainText("Gasto registrado en Nómina");
+        await page.goto(`/cuentas/${nomina.id}`);
+        const badge = page
+            .locator("zx-movement-row")
+            .filter({ hasText: "Cena en el centro" })
+            .getByTestId("debt-badge-link");
+        await expect(badge).toContainText("Por cobrar a Sofía Ramírez");
+        await expectTouchTarget(badge, { axis: "height" });
+        await badge.click();
+        await expect(page).toHaveURL(/\/personas\/deudas\/[0-9a-f-]{36}$/);
+    });
+
+    test("movimiento: el selector lista egresos, las filas de préstamo no tienen botón y exige elegir", async ({
+        page,
+        request,
+    }) => {
+        const { user, people, accounts, nomina, efectivo } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        await accounts.addMovement(nomina.id, { type: "EXPENSE", amountInCents: 40_000, description: "Gasolina" });
+        await people.createDebt({
+            contactId: sofia.id,
+            concept: "Préstamo",
+            amountInCents: 5_000,
+            source: { type: "CASH_LOAN", accountId: efectivo.id },
+        });
+        await open(page, user, "/personas/deudas/nueva?origen=movimiento");
+        await expect(page.getByTestId("movement-option")).toHaveCount(2);
+        await expect(page.getByTestId("cash-loan-row")).toHaveText("Es un préstamo en efectivo");
+        await expect(page.getByTestId("choose-movement")).toHaveCount(1);
+        await fillDebt(page, sofia.name, "Mi parte", "100");
+        await submit(page).click();
+        await expect(page.getByTestId("movement-issue")).toBeVisible();
+        await page.getByTestId("choose-movement").click();
+        await expect(page.getByTestId("chosen-movement")).toContainText("Gasolina");
+        await submit(page).click();
+        await expect(toast(page, "Deuda registrada.")).toBeVisible();
+    });
+
+    test("compra a meses: desde el detalle de la compra se liga y el detalle de la deuda muestra las cuotas", async ({
+        page,
+        request,
+    }) => {
+        const { user, people, accounts } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        const oro = await accounts.create({
+            name: "Oro",
+            type: "CREDIT",
+            creditLimitInCents: 5_000_000,
+            cutOffDay: cutOffDay(),
+            paymentDueDays: 20,
+        });
+        const purchase = await accounts.createInstallment({
+            accountId: oro.id,
+            description: "Refrigerador",
+            totalAmountInCents: 300_000,
+            totalInstallments: 6,
+        });
+        await open(page, user, `/tarjetas/${purchase.id}`);
+        await page.getByTestId("register-debt").click();
+        await expect(page).toHaveURL(new RegExp(`origen=compra&compra=${purchase.id}`));
+        await expect(page.getByTestId("chosen-purchase")).toContainText("Refrigerador");
+        await fillDebt(page, sofia.name, "Mi parte del refri", "1500");
+        await submit(page).click();
+        await expect(toast(page, "Deuda registrada.")).toBeVisible();
+        await expect(page.getByTestId("detail-origin")).toContainText("Compra a meses en Oro");
+        await expect(page.getByTestId("installment-row")).toHaveCount(6);
+        await expect(
+            page.getByTestId("installment-state").filter({ hasText: "Aún no exigible" }).first(),
+        ).toBeVisible();
+        await expect(page.getByTestId("detail-due-now")).toBeVisible();
+    });
+
+    test("compra: el selector pide la tarjeta y solo ofrece compras activas", async ({ page, request }) => {
+        const { user, people, accounts } = await start(page, request);
+        await people.createPerson("Sofía Ramírez");
+        const oro = await accounts.create({
+            name: "Oro",
+            type: "CREDIT",
+            creditLimitInCents: 5_000_000,
+            cutOffDay: cutOffDay(),
+            paymentDueDays: 20,
+        });
+        await accounts.createInstallment({
+            accountId: oro.id,
+            description: "Refrigerador",
+            totalAmountInCents: 300_000,
+            totalInstallments: 6,
+        });
+        const gone = await accounts.createInstallment({
+            accountId: oro.id,
+            description: "Cancelada",
+            totalAmountInCents: 120_000,
+            totalInstallments: 3,
+        });
+        await accounts.cancelInstallment(gone.id);
+        await open(page, user, "/personas/deudas/nueva?origen=compra");
+        await account(page, /Oro/).click();
+        await expect(page.getByTestId("purchase-option")).toHaveCount(1);
+        await expect(page.getByTestId("purchase-option")).toContainText("Refrigerador");
+        await page.getByTestId("choose-purchase").click();
+        await expect(page.getByTestId("chosen-purchase")).toContainText("Refrigerador");
+    });
+
+    test("un usuario sin cuenta de débito ni efectivo ve la alerta y no puede registrar", async ({ page, request }) => {
+        const user = await registerViaApi(request, newUser("Ana Gómez"));
+        const accounts = await accountsApi(request, user);
+        const people = await peopleApi(request, user);
+        await mockUnreadCount(page, 0);
+        await accounts.create({
+            name: "Oro",
+            type: "CREDIT",
+            creditLimitInCents: 5_000_000,
+            cutOffDay: cutOffDay(),
+            paymentDueDays: 20,
+        });
+        await people.createPerson("Sofía Ramírez");
+        await open(page, user, "/personas/deudas/nueva");
+        await expect(page.getByTestId("no-collection-account")).toBeVisible();
+        await expect(page.getByTestId("add-account")).toHaveAttribute("href", "/cuentas/nueva");
+        await expect(submit(page)).toHaveAttribute("aria-disabled", "true");
+    });
+
+    test("«¿No está en la lista? Agrégala» crea la persona y vuelve con ella elegida", async ({ page, request }) => {
+        const { user } = await start(page, request);
+        await open(page, user, "/personas/deudas/nueva");
+        await page.getByTestId("add-person-link").click();
+        await expect(page).toHaveURL("/personas/nueva?volver=deuda");
+        await page.getByLabel("Nombre").fill("Nueva Persona");
+        await submit(page).click();
+        await expect(page).toHaveURL(/\/personas\/deudas\/nueva\?persona=/);
+        await expect(page.getByLabel("Persona", { exact: true })).toHaveText(/Nueva Persona/);
+    });
+
+    test("el enlace «Regístralo como deuda» del alta de un egreso lleva al formulario de deuda", async ({
+        page,
+        request,
+    }) => {
+        const { user } = await start(page, request);
+        await open(page, user, "/movimientos/nuevo");
+        await page.getByTestId("register-debt-link").click();
+        await expect(page).toHaveURL(/\/personas\/deudas\/nueva\?origen=gasto/);
+    });
+});
+
+test.describe("cobros y anulación", () => {
+    async function seeded(page: Page, request: Request, amountInCents = 50_000) {
+        const env = await start(page, request);
+        const sofia = await env.people.createPerson("Sofía Ramírez");
+        const debt = await env.people.createDebt({
+            contactId: sofia.id,
+            concept: "Cena de cumpleaños",
+            amountInCents,
+            source: { type: "NEW_EXPENSE", accountId: env.nomina.id, spentInCents: amountInCents, description: "Cena" },
+        });
+        return { ...env, sofia, debt };
+    }
+
+    test("cobro parcial y luego total: avance, toasts y «Cobrada por completo»", async ({ page, request }) => {
+        const { user, debt, people } = await seeded(page, request);
+        await open(page, user, `/personas/deudas/${debt.id}`);
+        await page.getByTestId("open-collect").click();
+        await expect(page.getByTestId("collect-panel")).toBeVisible();
+        await page.getByLabel("Monto del cobro").fill("200");
+        await page.getByLabel("Nota (opcional)").fill("Transferencia");
+        await page
+            .getByTestId("collect-panel")
+            .getByRole("radio", { name: /Nómina/ })
+            .click();
+        await expect(page.getByTestId("collect-ingress")).toContainText("ingreso de $200.00 en Nómina");
+        await page.getByTestId("collect-confirm").click();
+        await expect(toast(page, "Cobro registrado. Quedan $300.00.")).toBeVisible();
+        await expect(page.getByTestId("detail-pending")).toContainText("$300.00");
+        await expect(page.getByTestId("collection-row")).toHaveCount(1);
+        await expect(page.getByTestId("collection-note")).toHaveText("Nota: Transferencia");
+        await expect(page.getByTestId("cancel-explanation")).toContainText("Una deuda con cobros no se puede anular.");
+        await page.getByTestId("open-collect").click();
+        await page.getByTestId("collect-all").click();
+        await page.getByTestId("collect-confirm").click();
+        await expect(toast(page, "Deuda cobrada por completo.")).toBeVisible();
+        await expect(page.getByTestId("detail-settled")).toHaveText("Cobrada por completo");
+        await expect(page.getByTestId("open-collect")).toHaveCount(0);
+        await expect(page.getByTestId("collection-row")).toHaveCount(2);
+        expect((await people.getDebt(debt.id)).status).toBe("SETTLED");
+    });
+
+    test("cobro eligiendo la cuenta: el ingreso entra a esa cuenta y el tablero baja lo que te deben", async ({
+        page,
+        request,
+    }) => {
+        const { user, debt, people, efectivo, nomina } = await seeded(page, request);
+        await open(page, user, "/");
+        await expect(page.getByTestId("owed-total")).toContainText("$500.00");
+        await page.goto(`/personas/deudas/${debt.id}`);
+        await page.getByTestId("open-collect").click();
+        await page.getByLabel("Monto del cobro").fill("200");
+        await page
+            .getByTestId("collect-panel")
+            .getByRole("radio", { name: /Efectivo/ })
+            .click();
+        await expect(page.getByTestId("collect-ingress")).toContainText("ingreso de $200.00 en Efectivo");
+        await page.getByTestId("collect-confirm").click();
+        await expect(toast(page, "Cobro registrado. Quedan $300.00.")).toBeVisible();
+        await expect(page.getByTestId("collection-account")).toHaveText(/Efectivo/);
+        expect((await people.getDebt(debt.id)).collectedInCents).toBe(20_000);
+
+        await page.goto(`/cuentas/${efectivo.id}`);
+        const income = page.locator("zx-movement-row").filter({ hasText: "Cobro de deuda" });
+        await expect(income).toHaveCount(1);
+        await expect(income).toContainText("$200.00");
+        await page.goto(`/cuentas/${nomina.id}`);
+        await expect(page.locator("zx-movement-row").filter({ hasText: "Cobro de deuda" })).toHaveCount(0);
+
+        await page.goto("/");
+        await expect(page.getByTestId("owed-total")).toContainText("$300.00");
+        await expect(page.getByTestId("owed-total")).not.toContainText("$500.00");
+    });
+
+    test("«Cobrar lo exigible» en una compra a meses cobra solo las cuotas ya cargadas", async ({ page, request }) => {
+        const { user, people, accounts, sofia } = await seeded(page, request);
+        const oro = await accounts.create({
+            name: "Oro",
+            type: "CREDIT",
+            creditLimitInCents: 5_000_000,
+            cutOffDay: cutOffDay(),
+            paymentDueDays: 20,
+        });
+        const purchase = await accounts.createInstallment({
+            accountId: oro.id,
+            description: "Refrigerador",
+            totalAmountInCents: 300_000,
+            totalInstallments: 6,
+        });
+        const debt = await people.createDebt({
+            contactId: sofia.id,
+            concept: "Mi parte del refri",
+            amountInCents: 150_000,
+            source: { type: "INSTALLMENT_PURCHASE", installmentPurchaseId: purchase.id },
+        });
+        await accounts.advanceInstallments(purchase.id, { count: 1 });
+        const before = await people.getDebt(debt.id);
+        expect(before.dueNowInCents).toBeGreaterThan(0);
+        expect(before.dueNowInCents).toBeLessThan(before.remainingInCents);
+
+        await open(page, user, `/personas/deudas/${debt.id}`);
+        await expect(page.getByTestId("detail-due-now")).toBeVisible();
+        await page.getByTestId("open-collect").click();
+        await expect(page.getByTestId("collect-due")).toContainText("Cobrar lo exigible");
+        await page.getByTestId("collect-due").click();
+        await expect(page.getByLabel("Monto del cobro")).toHaveValue(/\d/);
+        await page
+            .getByTestId("collect-panel")
+            .getByRole("radio", { name: /Nómina/ })
+            .click();
+        await page.getByTestId("collect-confirm").click();
+        await expect(toast(page, "Cobro registrado.")).toBeVisible();
+        const after = await people.getDebt(debt.id);
+        expect(after.collectedInCents).toBe(before.dueNowInCents);
+        expect(after.dueNowInCents).toBe(0);
+        await expect(page.getByTestId("collect-due")).toHaveCount(0);
+    });
+
+    test("un monto mayor a lo pendiente no se envía", async ({ page, request }) => {
+        const { user, debt, people } = await seeded(page, request);
+        await open(page, user, `/personas/deudas/${debt.id}`);
+        await page.getByTestId("open-collect").click();
+        await page.getByLabel("Monto del cobro").fill("501");
+        await page.getByTestId("collect-confirm").click();
+        await expect(page.getByText("El cobro no puede superar lo pendiente: $500.00.")).toBeVisible();
+        expect((await people.getDebt(debt.id)).collectedInCents).toBe(0);
+    });
+
+    test("otra sesión cobra primero: el saldo cambió y la explicación dice cuánto queda", async ({ page, request }) => {
+        const { user, debt, people, nomina } = await seeded(page, request);
+        await open(page, user, `/personas/deudas/${debt.id}`);
+        await page.getByTestId("open-collect").click();
+        await page.getByLabel("Monto del cobro").fill("400");
+        expect((await people.collect(debt.id, 20_000, nomina.id)).status).toBe(201);
+        await page.getByTestId("collect-confirm").click();
+        await expect(page.getByTestId("notice")).toContainText("El saldo pendiente cambió: ahora quedan $300.00.");
+    });
+
+    test("anular: diálogo destructivo, estado Anulada y sin más acciones", async ({ page, request }) => {
+        const { user, debt, people } = await seeded(page, request);
+        await open(page, user, `/personas/deudas/${debt.id}`);
+        await page.getByTestId("cancel-debt").click();
+        await expect(dialogOf(page)).toContainText("¿Anular esta deuda de Sofía Ramírez?");
+        await dialogOf(page).getByRole("button", { name: "Anular deuda", exact: true }).click();
+        await expect(toast(page, "Deuda anulada.")).toBeVisible();
+        await expect(page.getByTestId("cancel-note")).toContainText("Anulaste esta deuda");
+        await expect(page.getByTestId("cancel-debt")).toHaveCount(0);
+        await expect(page.getByTestId("open-collect")).toHaveCount(0);
+        expect((await people.getDebt(debt.id)).status).toBe("CANCELLED");
+    });
+
+    test("anular con la deuda ya cobrada por otra sesión explica el estado actual", async ({ page, request }) => {
+        const { user, debt, people, nomina } = await seeded(page, request);
+        await open(page, user, `/personas/deudas/${debt.id}`);
+        await page.getByTestId("cancel-debt").waitFor();
+        await people.collect(debt.id, 10_000, nomina.id);
+        await page.getByTestId("cancel-debt").click();
+        await dialogOf(page).getByRole("button", { name: "Anular deuda", exact: true }).click();
+        await expect(page.getByTestId("notice")).toContainText("Una deuda con cobros no se puede anular.");
+    });
+
+    test("una compra cancelada anula la deuda ligada y el detalle lo explica", async ({ page, request }) => {
+        const { user, people, accounts, sofia } = await seeded(page, request);
+        const oro = await accounts.create({
+            name: "Oro",
+            type: "CREDIT",
+            creditLimitInCents: 5_000_000,
+            cutOffDay: cutOffDay(),
+            paymentDueDays: 20,
+        });
+        const purchase = await accounts.createInstallment({
+            accountId: oro.id,
+            description: "Lavadora",
+            totalAmountInCents: 120_000,
+            totalInstallments: 3,
+        });
+        const debt = await people.createDebt({
+            contactId: sofia.id,
+            concept: "Mi parte de la lavadora",
+            amountInCents: 60_000,
+            source: { type: "INSTALLMENT_PURCHASE", installmentPurchaseId: purchase.id },
+        });
+        await accounts.cancelInstallment(purchase.id);
+        await open(page, user, `/personas/deudas/${debt.id}`);
+        await expect(page.getByTestId("cancel-note")).toContainText("Se anuló porque se canceló la compra a meses.");
+        await page.goto("/personas/deudas?estado=anuladas");
+        await expect(page.getByTestId("debt-purchase-cancelled")).toBeVisible();
+    });
+
+    test("movimientos ligados: gasto, préstamo y cobro activan las políticas de F25 y tras anular el 409 sigue", async ({
+        page,
+        request,
+    }) => {
+        const { user, people, accounts, sofia, debt, nomina, efectivo } = await seeded(page, request);
+        const loan = await people.createDebt({
+            contactId: sofia.id,
+            concept: "Préstamo para renta",
+            amountInCents: 30_000,
+            source: { type: "CASH_LOAN", accountId: efectivo.id },
+        });
+        expect((await people.collect(loan.id, 10_000, efectivo.id)).status).toBe(201);
+        const rows = (name: string) => page.locator("zx-movement-row").filter({ hasText: name });
+
+        await open(page, user, `/cuentas/${nomina.id}`);
+        const expense = rows("Cena");
+        await expect(expense).toHaveCount(1);
+        await expect(expense.getByTestId("debt-badge-link")).toContainText("Por cobrar a Sofía Ramírez");
+        await expect(expense.getByTestId("debt-badge-link")).toHaveAttribute("href", `/personas/deudas/${debt.id}`);
+        await expect(expense.getByTestId("delete-movement")).toBeDisabled();
+        await expect(expense.getByTestId("delete-reason")).toHaveText(
+            "Este movimiento tiene deudas por cobrar y no se puede eliminar.",
+        );
+        await expect(expense.getByTestId("edit-movement")).toHaveCount(1);
+        await expect(expense.getByTestId("register-debt")).toHaveCount(1);
+
+        await page.goto(`/cuentas/${efectivo.id}`);
+        const loanRow = rows("Prestamo:");
+        await expect(loanRow).toHaveCount(1);
+        await expect(loanRow.getByRole("link", { name: "Préstamo en efectivo: ver la deuda" })).toHaveAttribute(
+            "href",
+            `/personas/deudas/${loan.id}`,
+        );
+        await expect(loanRow.getByTestId("delete-movement")).toBeDisabled();
+        await expect(loanRow.getByTestId("delete-reason")).toHaveText(
+            "Un préstamo en efectivo está ligado a una deuda y no se puede eliminar.",
+        );
+        await expect(loanRow.getByTestId("register-debt")).toHaveCount(0);
+        await expect(loanRow.getByTestId("edit-movement")).toHaveCount(1);
+        const collection = rows("Devolucion:");
+        await expect(collection).toHaveCount(1);
+        await expect(collection.getByTestId("edit-movement")).toHaveCount(0);
+        await expect(collection.getByTestId("register-debt")).toHaveCount(0);
+        await expect(collection.getByTestId("delete-movement")).toBeDisabled();
+        await expect(collection.getByTestId("delete-reason")).toHaveText("Un cobro de deuda no se puede eliminar.");
+        await collection.getByTestId("debt-badge-link").first().click();
+        await expect(page).toHaveURL(`/personas/deudas/${loan.id}`);
+
+        const movement = (await accounts.movements(nomina.id)).find((item) => item.description === "Cena");
+        expect(movement).toBeDefined();
+        const movementId = movement?.id ?? "";
+        const blocked = await people.deleteMovement(nomina.id, movementId);
+        expect(blocked.status).toBe(409);
+        expect(blocked.body.error?.code).toBe("conflict");
+        expect((await people.cancel(debt.id)).status).toBeLessThan(300);
+        await page.goto(`/cuentas/${nomina.id}`);
+        await expect(expense.getByTestId("debt-badge-link")).toHaveCount(0);
+        await expect(expense.getByTestId("delete-movement")).toBeEnabled();
+        const after = await people.deleteMovement(nomina.id, movementId);
+        expect(after.status).toBe(409);
+        expect(after.body.error?.code).toBe("conflict");
+    });
+
+    test("doble clic al registrar y al cobrar: una sola deuda y un solo cobro", async ({ page, request }) => {
+        const { user, people } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        await open(page, user, "/personas/deudas/nueva");
+        const posts: string[] = [];
+        page.on("request", (call) => {
+            if (call.method() === "POST" && call.url().includes("/deudas-personales")) {
+                posts.push(call.url());
+            }
+        });
+        await fillDebt(page, sofia.name, "Cena", "500");
+        await account(page, /Nómina/).click();
+        await submit(page).dblclick();
+        await expect(toast(page, "Deuda registrada.")).toBeVisible();
+        const list = await people.listDebts();
+        expect(list.total).toBe(1);
+        expect(posts.filter((url) => !url.includes("/cobros"))).toHaveLength(1);
+        const id = list.data[0]?.id ?? "";
+
+        await page.getByTestId("open-collect").click();
+        await page.getByLabel("Monto del cobro").fill("200");
+        await page
+            .getByTestId("collect-panel")
+            .getByRole("radio", { name: /Nómina/ })
+            .click();
+        await page.getByTestId("collect-confirm").dblclick();
+        await expect(toast(page, "Cobro registrado. Quedan $300.00.")).toBeVisible();
+        await expect(page.getByTestId("collection-row")).toHaveCount(1);
+        const collections = await people.debtRaw(id, "/cobros");
+        expect((collections.body as { data: unknown[] }).data).toHaveLength(1);
+        expect((await people.getDebt(id)).collectedInCents).toBe(20_000);
+        expect(posts.filter((url) => url.includes("/cobros"))).toHaveLength(1);
+    });
+
+    test("cobro con resultado desconocido: el reintento usa la misma clave y no duplica el cobro", async ({
+        page,
+        request,
+    }) => {
+        const { user, debt, people } = await seeded(page, request);
+        await open(page, user, `/personas/deudas/${debt.id}`);
+        const keys: string[] = [];
+        let dropped = false;
+        await page.route(/\/api\/v1\/deudas-personales\/[^/]+\/cobros$/, async (route) => {
+            if (route.request().method() !== "POST") {
+                await route.continue();
+                return;
+            }
+            keys.push(route.request().headers()["idempotency-key"] ?? "");
+            if (!dropped) {
+                dropped = true;
+                await route.fetch();
+                await route.abort("failed");
+                return;
+            }
+            await route.continue();
+        });
+        await page.getByTestId("open-collect").click();
+        await page.getByLabel("Monto del cobro").fill("200");
+        await page
+            .getByTestId("collect-panel")
+            .getByRole("radio", { name: /Nómina/ })
+            .click();
+        await page.getByTestId("collect-confirm").click();
+        await expect(page.getByText("No pudimos confirmar si se registró")).toBeVisible();
+        await page.getByTestId("collect-confirm").click();
+        await expect(toast(page, "Cobro registrado. Quedan $300.00.")).toBeVisible();
+        expect(keys).toHaveLength(2);
+        expect(keys[0]).toBeTruthy();
+        expect(keys[1]).toBe(keys[0]);
+        const collections = await people.debtRaw(debt.id, "/cobros");
+        expect((collections.body as { data: unknown[] }).data).toHaveLength(1);
+        expect((await people.getDebt(debt.id)).collectedInCents).toBe(20_000);
+    });
+
+    test("resultado desconocido: la respuesta se pierde, el reintento usa la misma clave y no duplica la deuda", async ({
+        page,
+        request,
+    }) => {
+        const { user, people } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        await open(page, user, "/personas/deudas/nueva");
+        const keys: string[] = [];
+        let dropped = false;
+        await page.route("**/api/v1/deudas-personales", async (route) => {
+            if (route.request().method() !== "POST") {
+                await route.continue();
+                return;
+            }
+            keys.push(route.request().headers()["idempotency-key"] ?? "");
+            if (!dropped) {
+                dropped = true;
+                await route.fetch();
+                await route.abort("failed");
+                return;
+            }
+            await route.continue();
+        });
+        await fillDebt(page, sofia.name, "Cena", "500");
+        await account(page, /Nómina/).click();
+        await submit(page).click();
+        await expect(page.getByTestId("unknown-panel")).toContainText("No pudimos confirmar si se registró");
+        await submit(page).click();
+        await expect(toast(page, "Deuda registrada.")).toBeVisible();
+        expect(keys).toHaveLength(2);
+        expect(keys[0]).toBeTruthy();
+        expect(keys[1]).toBe(keys[0]);
+        expect((await people.listDebts()).total).toBe(1);
+    });
+});
+
+test.describe("listas, privacidad y enlaces", () => {
+    test("25 deudas se reparten en dos páginas y la segunda conserva el filtro; el selector de persona filtra", async ({
+        page,
+        request,
+    }) => {
+        const { user, people, nomina } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        const luis = await people.createPerson("Luis Prieto");
+        for (let index = 1; index <= 25; index++) {
+            await people.createDebt({
+                contactId: sofia.id,
+                concept: `Deuda ${String(index)}`,
+                amountInCents: 100,
+                source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 100, description: "Gasto" },
+            });
+        }
+        await people.createDebt({
+            contactId: luis.id,
+            concept: "De Luis",
+            amountInCents: 100,
+            source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 100, description: "Gasto" },
+        });
+        await open(page, user, "/personas/deudas");
+        await expect(debtRows(page)).toHaveCount(20);
+        const next = page.getByRole("button", { name: /Siguiente|2/ }).first();
+        await expectTouchTarget(next, { axis: "height" });
+        await next.click();
+        await expect(page).toHaveURL(/pagina=2/);
+        await expect(debtRows(page)).toHaveCount(6);
+        await page.getByLabel("Persona", { exact: true }).selectOption({ label: "Luis Prieto" });
+        await expect(page).toHaveURL(/persona=/);
+        await expect(debtRows(page)).toHaveCount(1);
+        await expect(debtRows(page).first()).toContainText("De Luis");
+        await page.getByRole("button", { name: "Cobradas", exact: true }).click();
+        await expect(page).toHaveURL(/estado=cobradas/);
+        await expect(page.getByText("No hay deudas cobradas con estos filtros")).toBeVisible();
+        await page.getByRole("button", { name: "Quitar filtros" }).click();
+        await expect(debtRows(page)).toHaveCount(20);
+    });
+
+    test("las filas de persona y el resumen reflejan lo que se debe, por persona", async ({ page, request }) => {
+        const { user, people, nomina } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        await people.createPerson("Luis Prieto");
+        await people.createDebt({
+            contactId: sofia.id,
+            concept: "Cena",
+            amountInCents: 30_000,
+            source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 30_000, description: "Cena" },
+        });
+        await open(page, user, "/personas");
+        await expect(page.getByTestId("summary-total")).toContainText("$300.00");
+        await expect(page.getByTestId("summary-count")).toHaveText("1 deuda abierta");
+        await expect(personRows(page).filter({ hasText: "Sofía Ramírez" })).toContainText("$300.00");
+        await expect(personRows(page).filter({ hasText: "Luis Prieto" })).toContainText("Al día");
+        await page.getByRole("tab", { name: "Deudas por cobrar" }).click();
+        await expect(page).toHaveURL("/personas/deudas");
+        await expect(debtRows(page)).toHaveCount(1);
+        await page.getByRole("tab", { name: "Personas" }).click();
+        await expect(page).toHaveURL("/personas");
+    });
+
+    test("un segundo usuario no ve nada ajeno: 404 en la interfaz y en la API", async ({ page, request }) => {
+        const first = await start(page, request);
+        const sofia = await first.people.createPerson("Sofía Ramírez");
+        const debt = await first.people.createDebt({
+            contactId: sofia.id,
+            concept: "Privada",
+            amountInCents: 1_000,
+            source: { type: "NEW_EXPENSE", accountId: first.nomina.id, spentInCents: 1_000, description: "Gasto" },
+        });
+        const other = await registerViaApi(request, newUser("Luis Pérez"));
+        const otherApi = await peopleApi(request, other);
+        const otherAccounts = await accountsApi(request, other);
+        const cash = await otherAccounts.create({ name: "Efectivo", type: "CASH" });
+        expect((await otherApi.tryPerson("", sofia.id, "GET")).status).toBe(404);
+        expect((await otherApi.tryPerson("archivar", sofia.id)).status).toBe(404);
+        expect((await otherApi.debtRaw(debt.id)).status).toBe(404);
+        expect((await otherApi.debtRaw(debt.id, "/cobros")).status).toBe(404);
+        expect((await otherApi.collect(debt.id, 100, cash.id)).status).toBe(404);
+        expect((await otherApi.cancel(debt.id)).status).toBe(404);
+        expect(
+            (
+                await otherApi.tryDebt({
+                    contactId: sofia.id,
+                    concept: "x",
+                    amountInCents: 100,
+                    source: { type: "CASH_LOAN", accountId: cash.id },
+                })
+            ).status,
+        ).toBe(404);
+        expect((await otherApi.listDebts()).total).toBe(0);
+        await mockUnreadCount(page, 0);
+        await open(page, other, `/personas/deudas/${debt.id}`);
+        await expect(page.getByText("No encontramos esta deuda")).toBeVisible();
+        await page.goto(`/personas/${sofia.id}`);
+        await expect(page.getByText("No encontramos esta persona")).toBeVisible();
+        await page.goto("/personas");
+        await expect(page.getByText("Todavía no registras personas")).toBeVisible();
+    });
+
+    test("el tablero enlaza a la persona y el detalle muestra sus cuentas y conceptos", async ({ page, request }) => {
+        const { user, efectivo, people } = await start(page, request);
+        await contactDebt(request, user, efectivo.id, "Tía Marta", 30_000);
+        await open(page, user, "/");
+        const link = page.locator("zx-dashboard-people[direction='owed']").getByTestId("person-link");
+        await expect(link).toHaveAttribute("aria-label", "Ver a Tía Marta");
+        await link.click();
+        await expect(page).toHaveURL(/\/personas\/[0-9a-f-]{36}$/);
+        await expect(page.getByRole("heading", { name: "Tía Marta", level: 1 })).toBeVisible();
+        await expect(page.getByTestId("owes-total")).toContainText("$300.00");
+        await expect(page.getByTestId("by-account")).toContainText("Efectivo");
+        await page.getByTestId("concepts").getByRole("link", { name: "Préstamo" }).click();
+        await expect(page).toHaveURL(/\/personas\/deudas\/[0-9a-f-]{36}$/);
+        expect(await people.summaryTotal()).toBe(30_000);
+    });
+
+    test("un contacto con el nombre de un miembro del hogar aparece como «Contacto» y aparte del miembro", async ({
+        page,
+        request,
+    }) => {
+        const { user, efectivo } = await start(page, request);
+        const member = await registerViaApi(request, newUser("Beto Casa"));
+        await householdDebt(request, user, member, 200_000);
+        await contactDebt(request, user, efectivo.id, "Beto Casa", 30_000);
+        await open(page, user, "/");
+        const entries = page.locator("zx-dashboard-people[direction='owed'] li.zx-item-in:has(zx-avatar)").filter({
+            hasText: "Beto Casa",
+        });
+        await expect(entries).toHaveCount(2);
+        const contactEntry = entries.filter({ hasText: "Contacto" });
+        await expect(contactEntry).toHaveCount(1);
+        await expect(contactEntry).toContainText("$300.00");
+        await expect(contactEntry.getByTestId("person-link")).toHaveAttribute("href", /\/personas\/[0-9a-f-]{36}$/);
+        const memberEntry = entries.filter({ hasNotText: "Contacto" });
+        await expect(memberEntry).toHaveCount(1);
+        await expect(memberEntry).toContainText("$1,000.00");
+        await expect(memberEntry.getByTestId("person-link")).toHaveCount(0);
+
+        await page.goto("/personas");
+        await expect(personRows(page)).toHaveCount(1);
+        await expect(page.getByTestId("summary-total")).toContainText("$300.00");
+    });
+
+    test("ninguna pantalla de personas y deudas pide grupos ni hogares", async ({ page, request }) => {
+        const { user, people, nomina } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        const debt = await people.createDebt({
+            contactId: sofia.id,
+            concept: "Cena",
+            amountInCents: 10_000,
+            source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 10_000, description: "Cena" },
+        });
+        await signIn(page, user);
+        const urls: string[] = [];
+        page.on("request", (call) => {
+            urls.push(call.url());
+        });
+        const screens = [
+            "/personas",
+            "/personas/deudas",
+            "/personas/nueva",
+            `/personas/${sofia.id}`,
+            `/personas/${sofia.id}/editar`,
+            "/personas/deudas/nueva",
+            `/personas/deudas/${debt.id}`,
+        ];
+        for (const url of screens) {
+            await page.goto(url);
+            await page.waitForLoadState("networkidle");
+        }
+        const api = urls.filter((url) => url.includes("/api/v1/"));
+        expect(api.length).toBeGreaterThan(0);
+        // El selector de hogar del marco pide la lista de grupos una vez por carga completa; ninguna pantalla de F20 pide más.
+        const groups = api.filter((url) => /grupo|hogar|gastos/i.test(url));
+        expect(groups).toHaveLength(screens.length);
+        expect(groups.every((url) => url.endsWith("/api/v1/grupohogares?page=1&limit=100&sortBy=name&order=asc"))).toBe(
+            true,
+        );
+    });
+
+    test("API: sin cuenta de cobro la deuda es 422, anular con cobros es 409 y las listas vacías son vacías", async ({
+        page,
+        request,
+    }) => {
+        const user = await registerViaApi(request, newUser("Ana Gómez"));
+        const accounts = await accountsApi(request, user);
+        const people = await peopleApi(request, user);
+        await mockUnreadCount(page, 0);
+        const oro = await accounts.create({
+            name: "Oro",
+            type: "CREDIT",
+            creditLimitInCents: 5_000_000,
+            cutOffDay: cutOffDay(),
+            paymentDueDays: 20,
+        });
+        const sofia = await people.createPerson("Sofía Ramírez");
+        const empty = await people.listDebts();
+        expect(empty.data).toEqual([]);
+        expect(empty.total).toBe(0);
+        expect(await people.summaryTotal()).toBe(0);
+        const noAccount = await people.tryDebt({
+            contactId: sofia.id,
+            concept: "Cena",
+            amountInCents: 5_000,
+            source: { type: "NEW_EXPENSE", accountId: oro.id, spentInCents: 5_000, description: "Cena" },
+        });
+        expect(noAccount.status).toBe(422);
+        expect(noAccount.body.error?.code).toBe("unprocessable_entity");
+
+        const nomina = await accounts.create({ name: "Nómina", type: "DEBIT" });
+        await accounts.move(nomina.id, "INCOME", 100_000);
+        const debt = await people.createDebt({
+            contactId: sofia.id,
+            concept: "Cena",
+            amountInCents: 10_000,
+            source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 10_000, description: "Cena" },
+        });
+        const none = await people.debtRaw(debt.id, "/cobros");
+        expect((none.body as { data: unknown[] }).data).toEqual([]);
+        expect((await people.collect(debt.id, 4_000, nomina.id)).status).toBe(201);
+        const cancel = await people.cancel(debt.id);
+        expect(cancel.status).toBe(409);
+        expect(cancel.body.error?.code).toBe("conflict");
+        expect((await people.collect(debt.id, 1_000, oro.id)).status).toBe(422);
+        expect((await people.getDebt(debt.id)).collectedInCents).toBe(4_000);
+    });
+
+    test("un lector (rol global) consulta pero no ve acciones y las rutas de alta lo devuelven", async ({
+        page,
+        request,
+    }) => {
+        const { user, people, nomina } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        const debt = await people.createDebt({
+            contactId: sofia.id,
+            concept: "Cena",
+            amountInCents: 1_000,
+            source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 1_000, description: "Cena" },
+        });
+        await asReader(page);
+        await open(page, user, "/personas");
+        await expect(page.getByTestId("read-only-note")).toBeVisible();
+        await expect(page.getByTestId("add-person")).toHaveCount(0);
+        await expect(page.getByTestId("register-debt")).toHaveCount(0);
+        await page.goto(`/personas/deudas/${debt.id}`);
+        await expect(page.getByTestId("open-collect")).toHaveCount(0);
+        await expect(page.getByTestId("cancel-debt")).toHaveCount(0);
+        await page.goto("/personas/deudas/nueva");
+        await expect(page).toHaveURL("/personas/deudas");
+        await expect(toast(page, "Tu rol es de solo lectura: no puedes registrar deudas.")).toBeVisible();
+        await page.goto("/personas/nueva");
+        await expect(page).toHaveURL("/personas");
+    });
+});
+
+test.describe("accesibilidad, tema y movimiento", () => {
+    test("textos largos no desbordan en las pantallas de personas y deudas", async ({ page, request }) => {
+        const { user, people, nomina } = await start(page, request);
+        const longName = "N".repeat(100);
+        const longEmail = `${"a".repeat(64)}@${"d".repeat(63)}.${"d".repeat(63)}.${"d".repeat(57)}.com`;
+        expect(longEmail).toHaveLength(254);
+        const sofia = await people.createPerson(longName, longEmail);
+        const debt = await people.createDebt({
+            contactId: sofia.id,
+            concept: "C".repeat(200),
+            amountInCents: 1_000,
+            source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 1_000, description: "D".repeat(500) },
+        });
+        const note = "N".repeat(500);
+        expect((await people.collect(debt.id, 100, nomina.id, undefined, note)).status).toBe(201);
+        await signIn(page, user);
+        for (const url of [
+            "/personas",
+            "/personas/deudas",
+            `/personas/${sofia.id}`,
+            `/personas/${sofia.id}/editar`,
+            `/personas/deudas/${debt.id}`,
+            "/personas/deudas/nueva",
+        ]) {
+            await page.goto(url);
+            await page.waitForLoadState("networkidle");
+            expect(await overflow(page), url).toBeLessThanOrEqual(0);
+        }
+        await page.goto(`/personas/${sofia.id}`);
+        await expect(page.getByTestId("person-email")).toHaveText(longEmail);
+        await page.goto(`/personas/deudas/${debt.id}`);
+        await expect(page.getByTestId("collection-note")).toHaveText(`Nota: ${note}`);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+
+    test("los objetivos táctiles de filas, chips, paneles y botones miden al menos 44 px", async ({
+        page,
+        request,
+    }) => {
+        const { user, people, nomina, accounts } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        const debt = await people.createDebt({
+            contactId: sofia.id,
+            concept: "Cena",
+            amountInCents: 1_000,
+            source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 1_000, description: "Cena" },
+        });
+        await accounts.addMovement(nomina.id, { type: "EXPENSE", amountInCents: 2_000, description: "Café" });
+        await open(page, user, "/personas");
+        await expectTouchTarget(personRows(page).first().getByTestId("view-person"), { axis: "height" });
+        await expectTouchTarget(page.getByTestId("add-person"), { axis: "height" });
+        await page.goto("/personas/deudas");
+        await expectTouchTarget(debtRows(page).first(), { axis: "height" });
+        await expectTouchTarget(page.getByRole("button", { name: "Cobradas", exact: true }), { axis: "height" });
+        await page.goto(`/personas/deudas/${debt.id}`);
+        await expectTouchTarget(page.getByTestId("open-collect"), { axis: "height" });
+        await expectTouchTarget(page.getByTestId("cancel-debt"), { axis: "height" });
+        await page.getByTestId("open-collect").click();
+        const panel = page.getByTestId("collect-panel");
+        await expectTouchTarget(panel.getByTestId("collect-all"), { axis: "height" });
+        await expectTouchTarget(panel.getByTestId("collect-confirm"), { axis: "height" });
+        await expectTouchTarget(panel.getByRole("radio", { name: /Nómina/ }), { axis: "height" });
+        await page.goto(`/cuentas/${nomina.id}`);
+        await expectTouchTarget(
+            page.locator("zx-movement-row").filter({ hasText: "Café" }).getByTestId("register-debt"),
+            { axis: "height" },
+        );
+        await page.goto("/personas/deudas/nueva");
+        await expectTouchTarget(page.getByTestId("origin-gasto"), { axis: "height" });
+        await expectTouchTarget(page.getByTestId("add-person-link"), { axis: "height" });
+    });
+
+    for (const dark of [false, true]) {
+        test(`el contraste de las insignias de estado cumple AA en tema ${dark ? "oscuro" : "claro"}`, async ({
+            page,
+            request,
+        }) => {
+            await page.addInitScript(
+                (theme) => {
+                    localStorage.setItem("zx.theme", theme);
+                },
+                dark ? "dark" : "light",
+            );
+            const { user, people, nomina } = await start(page, request);
+            const sofia = await people.createPerson("Sofía Ramírez");
+            await people.createDebt({
+                contactId: sofia.id,
+                concept: "Cena",
+                amountInCents: 1_000,
+                source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 1_000, description: "Cena" },
+            });
+            const debt = (await people.listDebts()).data[0];
+            expect((await people.collect(debt.id, 400, nomina.id)).status).toBe(201);
+            await open(page, user, "/personas/deudas");
+            const badge = page.locator("zx-personal-debt-status zx-badge").first();
+            await expect(badge).toBeVisible();
+            const colors = await badge.evaluate((node) => {
+                const style = getComputedStyle(node);
+                return { fg: style.color, bg: style.backgroundColor };
+            });
+            expect(contrast(colors.fg, colors.bg)).toBeGreaterThanOrEqual(4.5);
+
+            const text = (testId: string) =>
+                page
+                    .getByTestId(testId)
+                    .first()
+                    .evaluate((node) => {
+                        let background = "";
+                        for (let at: Element | null = node; at; at = at.parentElement) {
+                            const value = getComputedStyle(at).backgroundColor;
+                            if (!/rgba\(\d+,\s*\d+,\s*\d+,\s*0\)|transparent/.test(value)) {
+                                background = value;
+                                break;
+                            }
+                        }
+                        return { fg: getComputedStyle(node).color, bg: background };
+                    });
+            for (const testId of ["debt-pending", "debt-progress"]) {
+                const sample = await text(testId);
+                expect(contrast(sample.fg, sample.bg), testId).toBeGreaterThanOrEqual(4.5);
+            }
+            const bar = await page
+                .getByRole("progressbar")
+                .first()
+                .evaluate((node) => {
+                    const fill = node.querySelector(".zx-bar-fill");
+                    return {
+                        fill: fill ? getComputedStyle(fill).backgroundColor : "",
+                        track: getComputedStyle(node).backgroundColor,
+                    };
+                });
+            expect(contrast(bar.fill, bar.track)).toBeGreaterThanOrEqual(3);
+            await page.goto(`/personas/deudas/${debt.id}`);
+            for (const testId of ["detail-amount", "detail-pending", "detail-collected"]) {
+                const sample = await text(testId);
+                expect(contrast(sample.fg, sample.bg), testId).toBeGreaterThanOrEqual(4.5);
+            }
+        });
+    }
+
+    test("teclado: chips, tarjetas de origen, panel de cobro y diálogo se operan sin ratón", async ({
+        page,
+        request,
+    }) => {
+        const { user, people, nomina } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        const debt = await people.createDebt({
+            contactId: sofia.id,
+            concept: "Cena",
+            amountInCents: 50_000,
+            source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 50_000, description: "Cena" },
+        });
+        await open(page, user, "/personas/deudas");
+        const chip = page.getByRole("button", { name: "Cobradas", exact: true });
+        await chip.focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/estado=cobradas/);
+        await expect(chip).toHaveAttribute("aria-pressed", "true");
+
+        await page.goto("/personas/deudas/nueva");
+        await page.getByTestId("origin-gasto").focus();
+        await page.keyboard.press("ArrowRight");
+        await expect(page.getByTestId("origin-movimiento")).toHaveAttribute("aria-checked", "true");
+        await page.keyboard.press("ArrowLeft");
+        await expect(page.getByTestId("origin-gasto")).toHaveAttribute("aria-checked", "true");
+        await page.getByTestId("origin-prestamo").focus();
+        await page.keyboard.press("Space");
+        await expect(page.getByTestId("origin-prestamo")).toHaveAttribute("aria-checked", "true");
+
+        await page.goto(`/personas/deudas/${debt.id}`);
+        await page.getByTestId("open-collect").focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByTestId("collect-panel")).toBeVisible();
+        await page.getByTestId("collect-all").focus();
+        await page.keyboard.press("Enter");
+        await expect(page.getByLabel("Monto del cobro")).toHaveValue(/500/);
+        const radio = page.getByTestId("collect-panel").getByRole("radio", { name: /Nómina/ });
+        await radio.focus();
+        await page.keyboard.press("Space");
+        await expect(radio).toHaveAttribute("aria-checked", "true");
+        await page.getByTestId("collect-confirm").focus();
+        await page.keyboard.press("Enter");
+        await expect(toast(page, "Deuda cobrada por completo.")).toBeVisible();
+
+        await page.goto(`/personas/${sofia.id}`);
+        const archive = page.getByTestId("archive-person");
+        await archive.focus();
+        await page.keyboard.press("Enter");
+        await expect(dialogOf(page)).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(dialogOf(page)).toHaveCount(0);
+        await expect(archive).toBeFocused();
+    });
+
+    test("el panel de cobro entra con zx-pane y con movimiento reducido solo se desvanece", async ({
+        page,
+        request,
+    }) => {
+        const { user, people, nomina } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        const debt = await people.createDebt({
+            contactId: sofia.id,
+            concept: "Cena",
+            amountInCents: 50_000,
+            source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 50_000, description: "Cena" },
+        });
+        await open(page, user, `/personas/deudas/${debt.id}`);
+        const pane = page.locator(".zx-pane").filter({ has: page.getByTestId("collect-panel") });
+        const animation = () => pane.evaluate((node) => getComputedStyle(node).animationName);
+        await page.getByTestId("open-collect").click();
+        await expect(pane).toHaveClass(/zx-pane-in-forward/);
+        expect(await animation()).toBe("zx-pane-grow");
+        await page.getByTestId("open-collect").click();
+        await expect(page.getByTestId("collect-panel")).toHaveCount(0);
+
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.getByTestId("open-collect").click();
+        await expect(pane).toHaveClass(/zx-pane-in-forward/);
+        expect(await animation()).toBe("zx-fade-in");
+    });
+
+    test("las filas entran con el sistema de movimiento y con movimiento reducido no hay animación", async ({
+        page,
+        request,
+    }) => {
+        const { user, people } = await start(page, request);
+        await people.createPerson("Sofía Ramírez");
+        await signIn(page, user);
+        await page.goto("/personas");
+        const row = personRows(page).first();
+        await expect(row).toBeVisible();
+        expect(await row.evaluate((node) => node.classList.contains("zx-item-in"))).toBe(true);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.goto("/personas");
+        await expect(personRows(page).first()).toBeVisible();
+        expect(
+            await personRows(page)
+                .first()
+                .evaluate((node) => getComputedStyle(node).transform),
+        ).toBe("none");
+    });
+});
