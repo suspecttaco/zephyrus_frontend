@@ -9,7 +9,7 @@ import {
     type ResolveAction,
 } from "@app/core/household-debts";
 import { firstValueFrom, type Observable } from "rxjs";
-import { IntentKeys } from "./idempotency";
+import { IntentKeys } from "@app/core/idempotency";
 
 export type DebtFailure =
     | { kind: "invalid"; error: ApiError }
