@@ -1,7 +1,7 @@
 import { Injectable, inject } from "@angular/core";
 import { ApiClient } from "@app/core/api";
 import { map } from "rxjs";
-import type { SplitExpenseBody } from "./expense-model";
+import type { SplitExpenseBody, UpdateExpenseBody } from "./expense-model";
 
 export const PAGE_SIZE = 20;
 
@@ -44,6 +44,14 @@ export class ExpensesApi {
 
     split(body: SplitExpenseBody) {
         return this.api.post("/gastos/repartir", { body });
+    }
+
+    update(id: string, body: UpdateExpenseBody) {
+        return this.api.patch("/gastos/{id}", { params: { path: { id } }, body });
+    }
+
+    remove(id: string) {
+        return this.api.delete("/gastos/{id}", { params: { path: { id } } });
     }
 
     categories() {

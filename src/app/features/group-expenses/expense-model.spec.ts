@@ -4,10 +4,14 @@ import type { GroupRole } from "@app/core/groups";
 import { expense } from "./expense-fixtures";
 import {
     buildExpenseBody,
+    buildUpdateExpenseBody,
     canChoosePayer,
+    canManageExpense,
     canRegisterExpense,
     myShareOf,
     payerLine,
+    toExpenseFormValue,
+    toSplitState,
     type ExpenseFormValue,
 } from "./expense-model";
 import type { SplitState } from "./expense-split";
@@ -120,5 +124,136 @@ describe("buildExpenseBody", () => {
 
     it("sin pagador elegido no envía paidBy", () => {
         expect(buildExpenseBody({ ...value, paidBy: "" }, ctx)).not.toHaveProperty("paidBy");
+    });
+});
+
+describe("canManageExpense", () => {
+    const luisPaid = { paidBy: LUIS_ID };
+
+    it("quien pagó puede, con cualquier rol de grupo, salvo lector global", () => {
+        expect(canManageExpense(luisPaid, LUIS_ID, "MEMBER", "MEMBER")).toBe(true);
+        expect(canManageExpense(luisPaid, LUIS_ID, "READER", "MEMBER")).toBe(false);
+    });
+
+    it("el administrador del grupo y el global pueden aunque no hayan pagado", () => {
+        expect(canManageExpense(luisPaid, ANA_ID, "MEMBER", "GROUP_ADMIN")).toBe(true);
+        expect(canManageExpense(luisPaid, ANA_ID, "HOUSEHOLD_ADMIN", null)).toBe(true);
+    });
+
+    it("un miembro que no pagó, o sin rol de grupo conocido, no puede", () => {
+        expect(canManageExpense(luisPaid, ANA_ID, "MEMBER", "MEMBER")).toBe(false);
+        expect(canManageExpense(luisPaid, ANA_ID, "MEMBER", null)).toBe(false);
+        expect(canManageExpense(luisPaid, ANA_ID, null, "GROUP_ADMIN")).toBe(false);
+    });
+});
+
+describe("toExpenseFormValue y toSplitState", () => {
+    const members = [{ userId: ANA_ID }, { userId: LUIS_ID }, { userId: REA_ID }];
+
+    it("precarga monto decimal, fecha civil, nota y pagador del gasto", () => {
+        const value = toExpenseFormValue(expense({ notes: "Quincena" }), "America/Mexico_City");
+        expect(value).toEqual({
+            description: "Despensa",
+            amount: "1860.00",
+            categoryId: "c0000000-0000-4000-8000-000000000001",
+            date: "2026-12-12",
+            notes: "Quincena",
+            paidBy: LUIS_ID,
+        });
+    });
+
+    it("un reparto que coincide con el igualitario del servidor se muestra como partes iguales", () => {
+        const split = toSplitState(
+            expense({
+                amountInCents: 10_000,
+                shares: [
+                    [ANA_ID, 3_334],
+                    [LUIS_ID, 3_333],
+                    [REA_ID, 3_333],
+                ],
+            }),
+            members,
+        );
+        expect(split.mode).toBe("equal");
+        expect([...split.marked]).toEqual([ANA_ID, LUIS_ID, REA_ID]);
+    });
+
+    it("un reparto distinto o con menos participantes que los marcados iguales se muestra personalizado", () => {
+        const custom = toSplitState(expense(), members);
+        expect(custom.mode).toBe("custom");
+        expect(custom.amounts.get(REA_ID)).toBe("930.00");
+        const partial = toSplitState(
+            expense({
+                amountInCents: 5_000,
+                shares: [
+                    [ANA_ID, 2_500],
+                    [REA_ID, 2_500],
+                ],
+            }),
+            members,
+        );
+        expect(partial.mode).toBe("equal");
+        expect([...partial.marked]).toEqual([ANA_ID, REA_ID]);
+    });
+});
+
+describe("buildUpdateExpenseBody", () => {
+    const members = [{ userId: ANA_ID }, { userId: LUIS_ID }];
+    const value: ExpenseFormValue = {
+        description: " Despensa nueva ",
+        amount: "100.00",
+        categoryId: "c0000000-0000-4000-8000-000000000002",
+        date: "2026-12-12",
+        notes: "  ",
+        paidBy: LUIS_ID,
+    };
+    const ctx = {
+        amountInCents: 10_001,
+        originalDate: "2026-12-12",
+        originalIso: "2026-12-12T18:00:00.000Z",
+        timeZone: "America/Mexico_City",
+        members,
+        split: { mode: "equal", marked: new Set([ANA_ID, LUIS_ID]), amounts: new Map() } satisfies SplitState,
+    };
+
+    it("manda el reparto igualitario en centavos, sin pagador ni grupo, y borra la nota vacía", () => {
+        const body = buildUpdateExpenseBody(value, ctx);
+        expect(body).toEqual({
+            description: "Despensa nueva",
+            categoryId: "c0000000-0000-4000-8000-000000000002",
+            amountInCents: 10_001,
+            notes: null,
+            date: "2026-12-12T18:00:00.000Z",
+            split: [
+                { userId: ANA_ID, amountInCents: 5_001 },
+                { userId: LUIS_ID, amountInCents: 5_000 },
+            ],
+        });
+        expect(body).not.toHaveProperty("paidBy");
+        expect(body).not.toHaveProperty("groupId");
+    });
+
+    it("una fecha distinta se manda a mediodía civil y el reparto personalizado respeta los montos", () => {
+        const body = buildUpdateExpenseBody(
+            { ...value, date: "2026-12-01", notes: "Nota" },
+            {
+                ...ctx,
+                amountInCents: 10_000,
+                split: {
+                    mode: "custom",
+                    marked: new Set([ANA_ID, LUIS_ID]),
+                    amounts: new Map([
+                        [ANA_ID, "30.00"],
+                        [LUIS_ID, "70.00"],
+                    ]),
+                },
+            },
+        );
+        expect(body.date).toBe("2026-12-01T12:00:00-06:00");
+        expect(body.notes).toBe("Nota");
+        expect(body.split).toEqual([
+            { userId: ANA_ID, amountInCents: 3_000 },
+            { userId: LUIS_ID, amountInCents: 7_000 },
+        ]);
     });
 });

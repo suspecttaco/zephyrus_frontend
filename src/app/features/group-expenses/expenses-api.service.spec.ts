@@ -99,4 +99,23 @@ describe("ExpensesApi", () => {
         });
         expect(result).not.toHaveProperty("personal");
     });
+
+    it("update envía PATCH /gastos/{id} con el cuerpo parcial", () => {
+        const { api, http } = setup();
+        const body = { description: "Nueva", notes: null, split: [{ userId: LUIS_ID, amountInCents: 5_000 }] };
+        api.update("g1", body).subscribe();
+        const req = http.expectOne(`${API}/gastos/g1`);
+        expect(req.request.method).toBe("PATCH");
+        expect(req.request.body).toEqual(body);
+    });
+
+    it("remove envía DELETE /gastos/{id}", () => {
+        const { api, http } = setup();
+        const done = vi.fn();
+        api.remove("g1").subscribe(done);
+        const req = http.expectOne(`${API}/gastos/g1`);
+        expect(req.request.method).toBe("DELETE");
+        req.flush(null, { status: 204, statusText: "No Content" });
+        expect(done).toHaveBeenCalledOnce();
+    });
 });

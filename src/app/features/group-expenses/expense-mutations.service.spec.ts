@@ -91,3 +91,73 @@ describe("ExpenseMutations.create", () => {
         await second;
     });
 });
+
+describe("ExpenseMutations.update", () => {
+    const URL_ID = "/api/v1/gastos/g1";
+
+    it("200 devuelve updated con el gasto", async () => {
+        const { mutations, http } = setup();
+        const pending = mutations.update("g1", { description: "Nueva" });
+        const saved = expense({ description: "Nueva" });
+        const req = http.expectOne(URL_ID);
+        expect(req.request.method).toBe("PATCH");
+        req.flush(saved);
+        expect(await pending).toEqual({ kind: "updated", expense: saved });
+    });
+
+    it.each([
+        [403, "forbidden", "forbidden"],
+        [404, "not_found", "gone"],
+        [409, "conflict", "conflict"],
+        [422, "unprocessable_entity", "unprocessable"],
+        [500, "internal_server_error", "unknown"],
+    ])("%i produce %s", async (status, code, kind) => {
+        const { mutations, http } = setup();
+        const pending = mutations.update("g1", { description: "Nueva" });
+        http.expectOne(URL_ID).flush(body(code), { status, statusText: "e" });
+        expect((await pending).kind).toBe(kind);
+    });
+
+    it("dos guardados simultáneos del mismo gasto son una sola petición", async () => {
+        const { mutations, http } = setup();
+        const first = mutations.update("g1", { description: "Nueva" });
+        const second = mutations.update("g1", { description: "Nueva" });
+        http.expectOne(URL_ID).flush(expense());
+        expect(await first).toBe(await second);
+    });
+});
+
+describe("ExpenseMutations.remove", () => {
+    const URL_ID = "/api/v1/gastos/g1";
+
+    it("204 devuelve removed", async () => {
+        const { mutations, http } = setup();
+        const pending = mutations.remove("g1");
+        const req = http.expectOne(URL_ID);
+        expect(req.request.method).toBe("DELETE");
+        req.flush(null, { status: 204, statusText: "No Content" });
+        expect(await pending).toEqual({ kind: "removed" });
+    });
+
+    it("409 por deudas del hogar devuelve conflict", async () => {
+        const { mutations, http } = setup();
+        const pending = mutations.remove("g1");
+        http.expectOne(URL_ID).flush(body("conflict"), { status: 409, statusText: "e" });
+        expect((await pending).kind).toBe("conflict");
+    });
+
+    it("el 409 de un alta sigue siendo desconocido: solo editar y borrar lo tratan como conflicto", async () => {
+        const { mutations, http } = setup();
+        const pending = mutations.create(BODY);
+        http.expectOne(URL).flush(body("conflict"), { status: 409, statusText: "e" });
+        expect((await pending).kind).toBe("unknown");
+    });
+
+    it("dos borrados simultáneos del mismo gasto son una sola petición", async () => {
+        const { mutations, http } = setup();
+        const first = mutations.remove("g1");
+        const second = mutations.remove("g1");
+        http.expectOne(URL_ID).flush(null, { status: 204, statusText: "No Content" });
+        expect(await first).toBe(await second);
+    });
+});

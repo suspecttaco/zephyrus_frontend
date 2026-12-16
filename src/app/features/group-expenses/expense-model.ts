@@ -1,12 +1,23 @@
-import type { components } from "@app/core/api";
+import type { components, paths } from "@app/core/api";
 import { ROLE_ORDER, type GlobalRole } from "@app/core/auth";
 import { canManage, type GroupRole } from "@app/core/groups";
-import { civilNoonIso } from "@app/shared";
-import { buildEqualParticipants, buildExactParticipants, type SplitState } from "./expense-split";
+import { centsToInput, civilNoonIso, todayCivil } from "@app/shared";
+import {
+    buildEqualParticipants,
+    buildExactParticipants,
+    equalShares,
+    equalSplit,
+    markedMembers,
+    customAmounts,
+    type SplitState,
+} from "./expense-split";
 
 export type Expense = components["schemas"]["Expense"];
 export type Participation = components["schemas"]["Participation"];
 export type SplitExpenseBody = components["schemas"]["SplitExpenseRequest"];
+export type UpdateExpenseBody = NonNullable<
+    paths["/gastos/{id}"]["patch"]["requestBody"]
+>["content"]["application/json"];
 export type { Category } from "@app/core/expense-categories";
 
 export function canRegisterExpense(globalRole: GlobalRole | null, groupRole: GroupRole | null): boolean {
@@ -71,4 +82,71 @@ export function buildExpenseBody(form: ExpenseFormValue, ctx: ExpenseBodyContext
               splitType: "exact",
               participants: buildExactParticipants(ctx.members, ctx.split.marked, ctx.split.amounts),
           };
+}
+
+export function canManageExpense(
+    expense: Pick<Expense, "paidBy">,
+    myId: string | null,
+    globalRole: GlobalRole | null,
+    groupRole: GroupRole | null,
+): boolean {
+    if (globalRole === null || globalRole === "READER") {
+        return false;
+    }
+    return expense.paidBy === myId || canChoosePayer(globalRole, groupRole);
+}
+
+export function toExpenseFormValue(expense: Expense, timeZone: string | undefined): ExpenseFormValue {
+    return {
+        description: expense.description,
+        amount: centsToInput(expense.amountInCents),
+        categoryId: expense.categoryId,
+        date: todayCivil(new Date(expense.date), timeZone),
+        notes: expense.notes ?? "",
+        paidBy: expense.paidBy,
+    };
+}
+
+// Reparto igual solo si coincide con el que calcularía el servidor para ese orden de miembros; si no, se muestra exacto.
+export function toSplitState(expense: Expense, members: readonly { userId: string }[]): SplitState {
+    const shares = new Map(expense.participations.map((part) => [part.userId, part.amountInCents]));
+    const marked = new Set(shares.keys());
+    const ordered = markedMembers(members, marked);
+    const expected = equalSplit(expense.amountInCents, ordered.length);
+    const equal =
+        ordered.length === shares.size &&
+        ordered.every((member, index) => shares.get(member.userId) === expected[index]);
+    return {
+        mode: equal ? "equal" : "custom",
+        marked,
+        amounts: new Map([...shares].map(([userId, cents]) => [userId, centsToInput(cents)])),
+    };
+}
+
+export interface UpdateBodyContext {
+    amountInCents: number;
+    originalDate: string;
+    originalIso: string;
+    timeZone: string | undefined;
+    members: readonly { userId: string }[];
+    split: SplitState;
+}
+
+export function buildUpdateExpenseBody(form: ExpenseFormValue, ctx: UpdateBodyContext): UpdateExpenseBody {
+    const notes = form.notes.trim();
+    const shares =
+        ctx.split.mode === "equal"
+            ? equalShares(ctx.members, ctx.split.marked, ctx.amountInCents)
+            : customAmounts(ctx.members, ctx.split);
+    return {
+        description: form.description.trim(),
+        categoryId: form.categoryId,
+        amountInCents: ctx.amountInCents,
+        notes: notes === "" ? null : notes,
+        date: form.date === ctx.originalDate ? ctx.originalIso : civilNoonIso(form.date, ctx.timeZone),
+        split: markedMembers(ctx.members, ctx.split.marked).map(({ userId }) => ({
+            userId,
+            amountInCents: shares.get(userId) ?? 0,
+        })),
+    };
 }
