@@ -66,6 +66,14 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/household-debts/debts.routes"),
             },
             {
+                path: "notificaciones",
+                loadChildren: () => import("@app/features/notifications/notifications.routes"),
+            },
+            {
+                path: "actividad",
+                loadChildren: () => import("@app/features/activity/activity.routes"),
+            },
+            {
                 path: "**",
                 title: "No encontrada · Zephyrus",
                 loadComponent: () =>

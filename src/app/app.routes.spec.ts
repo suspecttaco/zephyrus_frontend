@@ -33,6 +33,7 @@ function setup(status: AuthStatus, role: GlobalRole = "MEMBER") {
         }).asReadonly(),
         role: signal<GlobalRole>(role).asReadonly(),
         logout: vi.fn(),
+        accessToken: () => null,
     };
     TestBed.configureTestingModule({
         providers: [
@@ -53,7 +54,7 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zephyrus");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones, deudas y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones, deudas, notificaciones, actividad y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
@@ -71,6 +72,8 @@ describe("app.routes", () => {
             "balances",
             "liquidaciones",
             "deudas",
+            "notificaciones",
+            "actividad",
             "**",
         ]);
         expect(children[0]?.title).toBe("Inicio · Zephyrus");
@@ -78,9 +81,13 @@ describe("app.routes", () => {
         expect(children[1]?.title).toBe("Perfil · Zephyrus");
         expect(children[2]?.title).toBe("Cuentas · Zephyrus");
         expect(children[2]?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-3)?.path).toBe("liquidaciones");
+        expect(children.at(-5)?.path).toBe("liquidaciones");
+        expect(children.at(-5)?.loadChildren).toBeTypeOf("function");
+        expect(children.at(-4)?.path).toBe("deudas");
+        expect(children.at(-4)?.loadChildren).toBeTypeOf("function");
+        expect(children.at(-3)?.path).toBe("notificaciones");
         expect(children.at(-3)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-2)?.path).toBe("deudas");
+        expect(children.at(-2)?.path).toBe("actividad");
         expect(children.at(-2)?.loadChildren).toBeTypeOf("function");
         expect(children.at(-1)?.title).toBe("No encontrada · Zephyrus");
         expect(routes.some((route) => route.path === "**")).toBe(false);
@@ -586,5 +593,63 @@ describe("app.routes", () => {
             await harness.navigateByUrl("/pagos-recurrentes?vista=calendario");
             expect(router.url).toBe("/acceso?retorno=%2Fpagos-recurrentes%3Fvista%3Dcalendario");
         });
+    });
+
+    describe("notificaciones y actividad", () => {
+        it.each([
+            ["notificaciones", ["", "**"]],
+            ["actividad", ["", "**"]],
+        ])("%s existe antes de ** con carga diferida y trae su pantalla y el comodín", async (path, expected) => {
+            const children = routes.find((route) => route.path === "")?.children ?? [];
+            const index = children.findIndex((route) => route.path === path);
+            expect(index).toBeGreaterThan(-1);
+            expect(index).toBeLessThan(children.findIndex((route) => route.path === "**"));
+            expect(children[index]?.loadChildren).toBeTypeOf("function");
+            const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            expect(module.map((route) => route.path)).toEqual(expected);
+        });
+
+        it("los títulos de las dos pantallas son «Notificaciones · Zephyrus» y «Actividad · Zephyrus»", async () => {
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/notificaciones", ShellComponent);
+            expect(document.title).toBe("Notificaciones · Zephyrus");
+            expect(dom(harness).querySelector("zx-shell main#contenido zx-notifications-page")).not.toBeNull();
+            await harness.navigateByUrl("/actividad", ShellComponent);
+            expect(document.title).toBe("Actividad · Zephyrus");
+            expect(dom(harness).querySelector("zx-shell main#contenido zx-activity-page")).not.toBeNull();
+        });
+
+        it("«Notificaciones» y «Actividad» aparecen en el menú sin editar nav-items.ts y quedan activos en su ruta", async () => {
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/notificaciones", ShellComponent);
+            const side = dom(harness).querySelector("zx-sidebar");
+            expect(side?.querySelector("a[href='/notificaciones']")?.getAttribute("aria-current")).toBe("page");
+            expect(side?.querySelector("a[href='/actividad']")?.textContent).toContain("Actividad");
+            await harness.navigateByUrl("/actividad", ShellComponent);
+            expect(dom(harness).querySelector("zx-sidebar a[href='/actividad']")?.getAttribute("aria-current")).toBe(
+                "page",
+            );
+        });
+
+        it("una ruta desconocida bajo cada pantalla vuelve a su raíz", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/notificaciones/zzz", ShellComponent);
+            expect(router.url).toBe("/notificaciones");
+            await harness.navigateByUrl("/actividad/zzz", ShellComponent);
+            expect(router.url).toBe("/actividad");
+        });
+
+        it.each(["/notificaciones?estado=sin-leer", "/actividad?tipo=gastos"])(
+            "sin sesión, %s lleva a /acceso conservando el retorno",
+            async (url) => {
+                const router = setup("anonymous");
+                const harness = await RouterTestingHarness.create();
+                await harness.navigateByUrl(url);
+                expect(router.url).toBe(`/acceso?retorno=${encodeURIComponent(url)}`);
+            },
+        );
     });
 });
