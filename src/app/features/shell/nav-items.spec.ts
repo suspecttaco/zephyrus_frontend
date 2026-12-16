@@ -127,6 +127,17 @@ describe("catálogo de navegación", () => {
         });
     });
 
+    it("al añadir la ruta deudas su ítem aparece sin tocar el catálogo", () => {
+        const available = availableNavItems(NAV_ITEMS, ["", "deudas", "perfil", "**"]);
+        expect(listItems(available).map((item) => item.label)).toEqual(["Inicio", "Deudas del hogar"]);
+        expect(NAV_ITEMS.find((item) => item.path === "deudas")).toEqual({
+            id: "debts",
+            path: "deudas",
+            label: "Deudas del hogar",
+            icon: "account_balance",
+        });
+    });
+
     it("la ruta ** y las rutas sin path se ignoran", () => {
         expect(availableNavItems(NAV_ITEMS, ["**", undefined])).toEqual([]);
     });

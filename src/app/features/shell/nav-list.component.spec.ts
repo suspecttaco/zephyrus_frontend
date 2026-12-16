@@ -32,6 +32,9 @@ async function setup(url = "/") {
                 { path: "liquidaciones", component: BlankComponent },
                 { path: "liquidaciones/nueva", component: BlankComponent },
                 { path: "liquidaciones/:id", component: BlankComponent },
+                { path: "deudas", component: BlankComponent },
+                { path: "deudas/nueva", component: BlankComponent },
+                { path: "deudas/:id", component: BlankComponent },
             ]),
         ],
     });
@@ -92,6 +95,18 @@ describe("NavListComponent", () => {
         async (url) => {
             const view = await setup(url);
             view.host.items.set(NAV_ITEMS.filter((item) => ["home", "settlements"].includes(item.id)));
+            view.fixture.detectChanges();
+            await view.fixture.whenStable();
+            view.fixture.detectChanges();
+            expect(links(view.root).map((a) => a.getAttribute("aria-current"))).toEqual([null, "page"]);
+        },
+    );
+
+    it.each(["/deudas", "/deudas?estado=disputa&pagina=2", "/deudas/nueva?gasto=a", "/deudas/abc"])(
+        "«Deudas del hogar» queda con aria-current en %s",
+        async (url) => {
+            const view = await setup(url);
+            view.host.items.set(NAV_ITEMS.filter((item) => ["home", "debts"].includes(item.id)));
             view.fixture.detectChanges();
             await view.fixture.whenStable();
             view.fixture.detectChanges();

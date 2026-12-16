@@ -1,0 +1,141 @@
+import { provideHttpClient, withInterceptors } from "@angular/common/http";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { errorInterceptor } from "@app/core/api";
+import { AuthService } from "@app/core/auth";
+import { ActiveGroup } from "@app/core/groups";
+import { ANA_ID, GROUP_ID, OTHER_GROUP_ID } from "@app/core/groups/group-fixtures";
+import { debtPage, oneOfEachDebt, summary } from "@app/core/household-debts/household-debts-fixtures";
+import { DebtsState } from "./debts-state.service";
+import { failure } from "./debts-testing";
+
+function setup() {
+    const activeId = signal<string | null>(GROUP_ID);
+    const user = signal({ id: ANA_ID });
+    const drop = vi.fn();
+    TestBed.configureTestingModule({
+        providers: [
+            DebtsState,
+            provideHttpClient(withInterceptors([errorInterceptor])),
+            provideHttpClientTesting(),
+            { provide: ActiveGroup, useValue: { activeId, drop } },
+            { provide: AuthService, useValue: { user } },
+        ],
+    });
+    return { state: TestBed.inject(DebtsState), http: TestBed.inject(HttpTestingController), activeId, user, drop };
+}
+
+const SUMMARY = "/api/v1/deudas-hogar/resumen";
+const LIST = "/api/v1/deudas-hogar";
+
+afterEach(() => {
+    TestBed.resetTestingModule();
+});
+
+describe("DebtsState", () => {
+    it("loadSummary pide el resumen del hogar activo", () => {
+        const { state, http } = setup();
+        state.loadSummary();
+        const request = http.expectOne((r) => r.url === SUMMARY);
+        expect(request.request.params.get("grupo")).toBe(GROUP_ID);
+        request.flush(summary());
+        expect(state.summary.state().data).toEqual(summary());
+    });
+
+    it("loadList envía el estado y el rol con el hogar activo", () => {
+        const { state, http } = setup();
+        state.loadList({ page: 2, status: "DISPUTED", role: "deudor" });
+        const request = http.expectOne((r) => r.url === LIST);
+        expect(request.request.params.get("grupo")).toBe(GROUP_ID);
+        expect(request.request.params.get("page")).toBe("2");
+        expect(request.request.params.get("estado")).toBe("DISPUTED");
+        expect(request.request.params.get("rol")).toBe("deudor");
+        request.flush(debtPage(oneOfEachDebt()));
+        expect(state.list.state().data?.data).toHaveLength(4);
+    });
+
+    it("la respuesta tardía de un intento anterior se descarta", () => {
+        const { state, http } = setup();
+        state.loadList({ page: 1 });
+        const first = http.expectOne((r) => r.url === LIST);
+        state.loadList({ page: 2 });
+        const second = http.expectOne((r) => r.url === LIST && r.params.get("page") === "2");
+        second.flush(debtPage([oneOfEachDebt()[0]], { page: 2 }));
+        first.flush(debtPage(oneOfEachDebt(), { page: 1 }));
+        expect(state.list.state().data?.page).toBe(2);
+        expect(state.list.state().data?.data).toHaveLength(1);
+    });
+
+    it("«Actualizar» no duplica el pedido que ya va en vuelo y repite el otro", () => {
+        const { state, http } = setup();
+        state.loadSummary();
+        state.loadList({ page: 1 });
+        http.expectOne((r) => r.url === SUMMARY).flush(summary());
+        state.reloadAll();
+        http.expectOne((r) => r.url === SUMMARY);
+        expect(http.match((r) => r.url === LIST)).toHaveLength(1);
+        state.reloadAll();
+        expect(http.match(() => true)).toHaveLength(0);
+    });
+
+    it("reload de la lista repite la última consulta y sin consulta no hace nada", () => {
+        const { state, http } = setup();
+        state.reload("list");
+        http.expectNone((r) => r.url === LIST);
+        state.loadList({ page: 3, status: "ACTIVE" });
+        http.expectOne((r) => r.url === LIST).flush(debtPage([]));
+        state.reload("list");
+        const again = http.expectOne((r) => r.url === LIST);
+        expect(again.request.params.get("page")).toBe("3");
+        expect(again.request.params.get("estado")).toBe("ACTIVE");
+    });
+
+    it("cada bloque falla por separado", () => {
+        const { state, http } = setup();
+        state.loadSummary();
+        state.loadList({ page: 1 });
+        http.expectOne((r) => r.url === SUMMARY).flush(failure(500).body, failure(500).init);
+        http.expectOne((r) => r.url === LIST).flush(debtPage([]));
+        expect(state.summary.state().status).toBe("error");
+        expect(state.list.state().status).toBe("ready");
+    });
+
+    it("un 403 o 404 de la lista descarta el hogar y el resumen no", () => {
+        const { state, http, drop } = setup();
+        state.loadSummary();
+        http.expectOne((r) => r.url === SUMMARY).flush(failure(404, "not_found").body, failure(404).init);
+        expect(drop).not.toHaveBeenCalled();
+        state.loadList({ page: 1 });
+        http.expectOne((r) => r.url === LIST).flush(failure(403, "forbidden").body, failure(403).init);
+        expect(drop).toHaveBeenCalledTimes(1);
+        expect(drop).toHaveBeenCalledWith(GROUP_ID);
+    });
+
+    it("al cambiar de hogar o de usuario el estado se reinicia antes de pedir de nuevo", () => {
+        const { state, http, activeId, user } = setup();
+        state.loadSummary();
+        http.expectOne((r) => r.url === SUMMARY).flush(summary());
+        state.loadList({ page: 1 });
+        http.expectOne((r) => r.url === LIST).flush(debtPage(oneOfEachDebt()));
+        activeId.set(OTHER_GROUP_ID);
+        state.loadSummary();
+        expect(state.list.state().data).toBeNull();
+        const request = http.expectOne((r) => r.url === SUMMARY);
+        expect(request.request.params.get("grupo")).toBe(OTHER_GROUP_ID);
+        request.flush(summary());
+        user.set({ id: "otra-sesion" });
+        state.loadSummary();
+        expect(state.summary.state().data).toBeNull();
+        http.expectOne((r) => r.url === SUMMARY).flush(summary());
+    });
+
+    it("sin hogar activo no pide nada", () => {
+        const { state, http, activeId } = setup();
+        activeId.set(null);
+        state.loadSummary();
+        state.loadList({ page: 1 });
+        state.reloadAll();
+        http.expectNone(() => true);
+    });
+});
