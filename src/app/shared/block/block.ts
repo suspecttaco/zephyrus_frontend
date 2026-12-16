@@ -37,6 +37,36 @@ export class Block<T> {
         });
     }
 
+    // Recarga sin parpadeo: no toca el estado mientras espera y un fallo conserva los datos visibles; una carga en curso manda.
+    refresh(source: Observable<T>, onFailure?: (error: unknown) => void): void {
+        const { status } = this.current();
+        if (status === "idle" || status === "error") {
+            this.load(source);
+            return;
+        }
+        if (status === "loading") {
+            return;
+        }
+        const attempt = ++this.attempt;
+        source.subscribe({
+            next: (data) => {
+                if (attempt === this.attempt) {
+                    this.current.set({ status: "ready", data, error: null });
+                }
+            },
+            error: (error: unknown) => {
+                if (attempt === this.attempt) {
+                    onFailure?.(error);
+                }
+            },
+        });
+    }
+
+    // Cambia los datos ya cargados (cambios optimistas) sin tocar el estado ni invalidar pedidos en curso.
+    update(change: (data: T) => T): void {
+        this.current.update((state) => (state.data === null ? state : { ...state, data: change(state.data) }));
+    }
+
     reset(): void {
         this.attempt++;
         this.current.set({ status: "idle", data: null, error: null });
