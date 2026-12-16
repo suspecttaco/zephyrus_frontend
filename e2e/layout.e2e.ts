@@ -67,6 +67,7 @@ test.describe("estructura del shell", () => {
                 /Grupo familiar$/,
                 /Gastos del grupo$/,
                 /Balances$/,
+                /Liquidaciones$/,
             ]);
             await expect(current.getByRole("link", { name: "Perfil" })).toHaveCount(0);
             const block = page.getByRole("button", { name: `Menú de cuenta de ${user.name}` });
@@ -117,6 +118,7 @@ test.describe("estructura del shell", () => {
                 /Grupo familiar$/,
                 /Gastos del grupo$/,
                 /Balances$/,
+                /Liquidaciones$/,
             ]);
         }
     });

@@ -68,6 +68,8 @@ test.describe("balances y plan", () => {
         await expect(planRows(page).nth(1)).toContainText("Se puede saldar directamente");
         await expect(page.getByTestId("plan-note")).toContainText("No crea liquidaciones ni mueve dinero.");
         await expect(page.getByRole("button", { name: /Saldar|Notificar/ })).toHaveCount(0);
+        await expect(page.getByTestId("plan-settle-link")).toHaveAttribute("href", "/liquidaciones");
+        await expect(page.getByTestId("plan-settle-link")).toHaveText("Saldar o ver liquidaciones");
 
         await expect(page.getByTestId("summary-total")).toHaveText("$150.00");
         await expect(page.getByTestId("summary-count")).toHaveText("2 gastos");
@@ -170,9 +172,10 @@ test.describe("balances y plan", () => {
         await tab(page, "Mi parte").click();
         await expect(page).toHaveURL("/balances/mi-parte");
         await expect(page.getByTestId("my-share-headline")).toHaveText("Te deben $55.00");
-        await expect(lines(page).filter({ hasText: "Pago entre miembros" })).toContainText(
-            `${anonymous(s.luis.id)} te pagó`,
-        );
+        const payment = lines(page).filter({ hasText: "Pago entre miembros" });
+        await expect(payment).toContainText(`${anonymous(s.luis.id)} te pagó`);
+        await expect(payment.getByTestId("line-amount")).toHaveClass(/text-on-surface/);
+        await expect(payment.getByTestId("line-amount")).not.toContainText(/[+-]/);
     });
 
     test("quien no pertenece a ningún hogar ve el estado sin hogar y no pide balances", async ({ page, request }) => {
