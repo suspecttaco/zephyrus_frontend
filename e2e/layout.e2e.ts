@@ -68,6 +68,7 @@ test.describe("estructura del shell", () => {
                 /Gastos del grupo$/,
                 /Balances$/,
                 /Liquidaciones$/,
+                /Deudas del hogar$/,
             ]);
             await expect(current.getByRole("link", { name: "Perfil" })).toHaveCount(0);
             const block = page.getByRole("button", { name: `Menú de cuenta de ${user.name}` });
@@ -75,7 +76,7 @@ test.describe("estructura del shell", () => {
             await expect(block).toHaveAttribute("aria-expanded", "false");
             await expectTouchTarget(block, { axis: "height" });
             await expect(block).toContainText("Miembro");
-            for (let i = 0; i < 12 && !(await block.evaluate((el) => el === document.activeElement)); i++) {
+            for (let i = 0; i < 14 && !(await block.evaluate((el) => el === document.activeElement)); i++) {
                 await page.keyboard.press("Tab");
             }
             expect(await block.evaluate((el) => getComputedStyle(el).boxShadow)).toContain("rgb(0, 55, 176)");
@@ -119,6 +120,7 @@ test.describe("estructura del shell", () => {
                 /Gastos del grupo$/,
                 /Balances$/,
                 /Liquidaciones$/,
+                /Deudas del hogar$/,
             ]);
         }
     });
