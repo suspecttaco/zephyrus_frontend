@@ -2,7 +2,7 @@ import { Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { AppHeaderComponent } from "./app-header.component";
-import { UnreadCountService } from "./unread-count.service";
+import { UnreadCountService } from "@app/core/notifications";
 import { query } from "@app/testing/dom";
 
 @Component({

@@ -5,6 +5,8 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { AuthService } from "@app/core/auth";
+import { NoticeWatcher, UnreadCountService } from "@app/core/notifications";
+import { LiveNotices, RealtimeClient, WEBSOCKET_FACTORY } from "@app/core/realtime";
 import { HOUSEHOLD_STORAGE } from "@app/core/groups";
 import { group, groupPage } from "@app/core/groups/group-fixtures";
 import { ShellComponent } from "./shell.component";
@@ -34,7 +36,11 @@ async function setup(paths: string[] = ["", "perfil", "cuentas"]) {
             ]),
             {
                 provide: AuthService,
-                useValue: { user: signal({ name: "Ana", email: "a@b.c", role: "MEMBER" }), role: signal("MEMBER") },
+                useValue: {
+                    user: signal({ name: "Ana", email: "a@b.c", role: "MEMBER" }),
+                    role: signal("MEMBER"),
+                    accessToken: () => null,
+                },
             },
         ],
     });
@@ -150,7 +156,10 @@ describe("ShellComponent: hogar activo", () => {
                 provideRouter([
                     { path: "", component: ShellComponent, children: [{ path: "**", component: PageComponent }] },
                 ]),
-                { provide: AuthService, useValue: { user: signal(USER), role: signal("MEMBER") } },
+                {
+                    provide: AuthService,
+                    useValue: { user: signal(USER), role: signal("MEMBER"), accessToken: () => null },
+                },
                 { provide: HOUSEHOLD_STORAGE, useValue: null },
             ],
         });
@@ -187,5 +196,93 @@ describe("ShellComponent: hogar activo", () => {
         expect(query(root, "zx-app-header header").classList.contains("pointer-events-none")).toBe(true);
         const select = query(root, "[data-testid='household-slot'] select");
         expect(select.closest(".pointer-events-auto")).not.toBeNull();
+    });
+});
+
+describe("ShellComponent: canal en vivo, avisos y sondeo", () => {
+    class FakeSocket {
+        static all: FakeSocket[] = [];
+        onmessage: ((event: MessageEvent) => void) | null = null;
+        onclose: ((event: CloseEvent) => void) | null = null;
+        closedWith: number | null = null;
+
+        constructor(
+            readonly url: string,
+            readonly protocols: string[],
+        ) {
+            FakeSocket.all.push(this);
+        }
+
+        close(code?: number): void {
+            this.closedWith = code ?? 1005;
+        }
+    }
+
+    async function setupLive(token: string | null) {
+        FakeSocket.all = [];
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(),
+                provideHttpClientTesting(),
+                provideRouter([
+                    { path: "", component: ShellComponent, children: [{ path: "**", component: PageComponent }] },
+                ]),
+                {
+                    provide: AuthService,
+                    useValue: {
+                        user: signal({ id: "u1", name: "Ana", email: "a@b.c", role: "MEMBER" }),
+                        role: signal("MEMBER"),
+                        accessToken: () => token,
+                    },
+                },
+                { provide: HOUSEHOLD_STORAGE, useValue: null },
+                { provide: WEBSOCKET_FACTORY, useValue: (url: string, p: string[]) => new FakeSocket(url, p) },
+            ],
+        });
+        const spies = {
+            realtimeStart: vi.spyOn(TestBed.inject(RealtimeClient), "start"),
+            realtimeStop: vi.spyOn(TestBed.inject(RealtimeClient), "stop"),
+            noticesStart: vi.spyOn(TestBed.inject(LiveNotices), "start"),
+            noticesStop: vi.spyOn(TestBed.inject(LiveNotices), "stop"),
+            watcherStart: vi.spyOn(TestBed.inject(NoticeWatcher), "start"),
+            watcherStop: vi.spyOn(TestBed.inject(NoticeWatcher), "stop"),
+            pollStart: vi.spyOn(TestBed.inject(UnreadCountService), "startPolling"),
+            pollStop: vi.spyOn(TestBed.inject(UnreadCountService), "stopPolling"),
+        };
+        const http = TestBed.inject(HttpTestingController);
+        const harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl("/");
+        harness.fixture.detectChanges();
+        http.expectOne(URL).flush({ unreadCount: 0 });
+        return { harness, http, spies };
+    }
+
+    it("al crearse arranca el canal, los avisos en vivo, el vigilante y el sondeo, y al destruirse los detiene", async () => {
+        const { harness, spies } = await setupLive("tok");
+        expect(spies.realtimeStart).toHaveBeenCalledTimes(1);
+        expect(spies.noticesStart).toHaveBeenCalledTimes(1);
+        expect(spies.watcherStart).toHaveBeenCalledTimes(1);
+        expect(spies.pollStart).toHaveBeenCalledTimes(1);
+        expect(spies.realtimeStop).not.toHaveBeenCalled();
+        harness.fixture.destroy();
+        expect(spies.realtimeStop).toHaveBeenCalledTimes(1);
+        expect(spies.noticesStop).toHaveBeenCalledTimes(1);
+        expect(spies.watcherStop).toHaveBeenCalledTimes(1);
+        expect(spies.pollStop).toHaveBeenCalledTimes(1);
+    });
+
+    it("abre una sola conexión con el token de la sesión y la cierra con 1000 al destruirse sin dejar el canal activo", async () => {
+        const { harness } = await setupLive("tok-sesion");
+        expect(FakeSocket.all).toHaveLength(1);
+        expect(FakeSocket.all[0]?.protocols).toEqual(["bearer", "tok-sesion"]);
+        harness.fixture.destroy();
+        expect(FakeSocket.all[0]?.closedWith).toBe(1000);
+        expect(TestBed.inject(RealtimeClient).status()).toBe("idle");
+    });
+
+    it("sin token de acceso no abre ninguna conexión y el canal queda en reposo", async () => {
+        await setupLive(null);
+        expect(FakeSocket.all).toHaveLength(0);
+        expect(TestBed.inject(RealtimeClient).status()).toBe("idle");
     });
 });

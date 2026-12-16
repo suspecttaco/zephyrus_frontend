@@ -1,8 +1,10 @@
 import { ApplicationRef, Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
+import { provideRouter, Router } from "@angular/router";
 import { ApiError } from "@app/core/api";
+import { AuthService, type GlobalRole } from "@app/core/auth";
+import { NotificationMutations, UnreadCountService, type UnreadStatus } from "@app/core/notifications";
 import { NotificationBellComponent } from "./notification-bell.component";
-import { UnreadCountService, type UnreadStatus } from "./unread-count.service";
 import { query } from "@app/testing/dom";
 
 @Component({ imports: [NotificationBellComponent], template: `<zx-notification-bell />` })
@@ -15,11 +17,24 @@ class FakeUnread {
     readonly refresh = vi.fn(() => Promise.resolve());
 }
 
+class FakeMutations {
+    readonly markingAll = signal(false);
+    readonly markAll = vi.fn(() => Promise.resolve("ok"));
+}
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function setup() {
+async function setup(role: GlobalRole = "MEMBER") {
     const unread = new FakeUnread();
-    TestBed.configureTestingModule({ providers: [{ provide: UnreadCountService, useValue: unread }] });
+    const mutations = new FakeMutations();
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([{ path: "notificaciones", component: HostComponent }]),
+            { provide: UnreadCountService, useValue: unread },
+            { provide: NotificationMutations, useValue: mutations },
+            { provide: AuthService, useValue: { role: signal(role) } },
+        ],
+    });
     const fixture = TestBed.createComponent(HostComponent);
     document.body.append(fixture.nativeElement as HTMLElement);
     fixture.detectChanges();
@@ -32,7 +47,7 @@ async function setup() {
     await flush();
     const root = fixture.nativeElement as HTMLElement;
     const bell = query(root, "button");
-    return { fixture, unread, flush, root, bell };
+    return { fixture, unread, mutations, flush, root, bell };
 }
 
 const badge = (bell: HTMLElement) => bell.querySelector(".bg-error");
@@ -119,7 +134,8 @@ describe("NotificationBellComponent", () => {
         bell.click();
         await flush();
         expect(panel()?.textContent).toContain(text);
-        expect(panel()?.querySelector("a")).toBeNull();
+        expect(panel()?.querySelectorAll("a")).toHaveLength(1);
+        expect(panel()?.querySelector("li")).toBeNull();
     });
 
     it("panel cargando: esqueleto con «Cargando…»", async () => {
@@ -166,5 +182,87 @@ describe("NotificationBellComponent", () => {
         bell.click();
         await flush();
         expect(bell.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it.each([
+        [0, null],
+        [5, "5"],
+        [100, "99+"],
+    ])("la insignia con %i avisos muestra %s", async (count, text) => {
+        const { unread, flush, bell } = await setup();
+        unread.count.set(count);
+        await flush();
+        expect(badge(bell)?.textContent.trim() ?? null).toBe(text);
+    });
+
+    it("el popover trae el enlace «Ver todas las notificaciones» a la bandeja", async () => {
+        const { unread, flush, bell } = await setup();
+        unread.count.set(2);
+        bell.click();
+        await flush();
+        const link = panel()?.querySelector<HTMLAnchorElement>("[data-testid='bell-view-all']");
+        expect(link?.textContent.trim()).toBe("Ver todas las notificaciones");
+        expect(link?.getAttribute("href")).toBe("/notificaciones");
+        link?.click();
+        await flush();
+        expect(bell.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("«Marcar todas como leídas» aparece solo con avisos sin leer y con rol de escritura", async () => {
+        const member = await setup("MEMBER");
+        member.unread.count.set(0);
+        member.bell.click();
+        await member.flush();
+        expect(panel()?.querySelector("[data-testid='bell-mark-all']")).toBeNull();
+        member.unread.count.set(3);
+        await member.flush();
+        expect(panel()?.querySelector("[data-testid='bell-mark-all']")?.textContent.trim()).toBe(
+            "Marcar todas como leídas",
+        );
+    });
+
+    it("un lector global ve el contador y el enlace pero no «Marcar todas»", async () => {
+        const reader = await setup("READER");
+        reader.unread.count.set(4);
+        reader.bell.click();
+        await reader.flush();
+        expect(panel()?.querySelector("[data-testid='bell-view-all']")).not.toBeNull();
+        expect(panel()?.querySelector("[data-testid='bell-mark-all']")).toBeNull();
+        expect(panel()?.textContent).toContain("Tienes 4 avisos sin leer.");
+    });
+
+    it("pulsar «Marcar todas como leídas» lo ejecuta una vez y cierra el popover", async () => {
+        const { unread, mutations, flush, bell } = await setup();
+        unread.count.set(3);
+        bell.click();
+        await flush();
+        panel()?.querySelector<HTMLButtonElement>("[data-testid='bell-mark-all']")?.click();
+        await flush();
+        expect(mutations.markAll).toHaveBeenCalledTimes(1);
+        expect(bell.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("con la bandeja abierta el popover no duplica ni el enlace ni la acción pero sigue accesible", async () => {
+        const { unread, flush, bell } = await setup();
+        unread.count.set(3);
+        await TestBed.inject(Router).navigateByUrl("/notificaciones");
+        bell.click();
+        await flush();
+        expect(panel()?.textContent).toContain("Tienes 3 avisos sin leer.");
+        expect(panel()?.querySelector("[data-testid='bell-view-all']")).toBeNull();
+        expect(panel()?.querySelector("[data-testid='bell-mark-all']")).toBeNull();
+    });
+
+    it("el mensaje de conteo se anuncia con aria-live y la insignia se anima al cambiar", async () => {
+        const { unread, flush, bell } = await setup();
+        unread.count.set(3);
+        bell.click();
+        await flush();
+        expect(panel()?.querySelector("p[aria-live='polite']")?.textContent).toContain("Tienes 3 avisos sin leer.");
+        expect(badge(bell)?.classList.contains("zx-value-flash")).toBe(false);
+        unread.count.set(4);
+        await flush();
+        expect(badge(bell)?.textContent.trim()).toBe("4");
+        expect(badge(bell)?.classList.contains("zx-value-flash")).toBe(true);
     });
 });

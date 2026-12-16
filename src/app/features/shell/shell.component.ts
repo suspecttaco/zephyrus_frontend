@@ -3,7 +3,6 @@ import type { ElementRef } from "@angular/core";
 import {
     ChangeDetectionStrategy,
     Component,
-    DOCUMENT,
     DestroyRef,
     Injector,
     computed,
@@ -13,6 +12,8 @@ import {
 } from "@angular/core";
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from "@angular/router";
 import { ActiveGroup } from "@app/core/groups";
+import { NoticeWatcher, UnreadCountService } from "@app/core/notifications";
+import { LiveNotices, RealtimeClient } from "@app/core/realtime";
 import { filter } from "rxjs";
 import { AppHeaderComponent } from "./app-header.component";
 import { HouseholdSwitcherComponent } from "./household-switcher.component";
@@ -20,9 +21,6 @@ import { availableNavItems, listItems, NAV_ITEMS } from "./nav-items";
 import { openNavDrawer } from "./nav-drawer.component";
 import { SHELL_TEXTS } from "./shell-texts";
 import { SidebarComponent } from "./sidebar.component";
-import { UnreadCountService } from "./unread-count.service";
-
-const HIDDEN_BEFORE_REFRESH_MS = 60_000;
 
 function pathOf(url: string): string {
     return url.split(/[?#]/)[0] ?? url;
@@ -32,7 +30,6 @@ function pathOf(url: string): string {
     selector: "zx-shell",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [AppHeaderComponent, HouseholdSwitcherComponent, RouterOutlet, SidebarComponent],
-    providers: [UnreadCountService],
     host: { class: "block min-h-dvh bg-background text-on-background" },
     template: `
         <a
@@ -63,7 +60,6 @@ function pathOf(url: string): string {
 })
 export class ShellComponent {
     private readonly router = inject(Router);
-    private readonly document = inject(DOCUMENT);
     private readonly dialog = inject(Dialog);
     private readonly injector = inject(Injector);
     private readonly unread = inject(UnreadCountService);
@@ -89,22 +85,21 @@ export class ShellComponent {
             navigation.unsubscribe();
         });
 
-        void this.unread.refresh();
         inject(ActiveGroup).load();
-        let hiddenAt: number | null = null;
-        const onVisibility = () => {
-            if (this.document.visibilityState === "hidden") {
-                hiddenAt = Date.now();
-            } else if (hiddenAt !== null && Date.now() - hiddenAt >= HIDDEN_BEFORE_REFRESH_MS) {
-                hiddenAt = null;
-                void this.unread.refresh();
-            } else {
-                hiddenAt = null;
-            }
-        };
-        this.document.addEventListener("visibilitychange", onVisibility);
+        const realtime = inject(RealtimeClient);
+        const liveNotices = inject(LiveNotices);
+        const watcher = inject(NoticeWatcher);
+        watcher.start();
+        liveNotices.start();
+        void this.unread.refresh({ reason: "manual" });
+        this.unread.startPolling();
+        realtime.start();
+        // Sin shell no hay sesión que atender: el canal, el sondeo y los avisos se detienen juntos.
         destroyed.onDestroy(() => {
-            this.document.removeEventListener("visibilitychange", onVisibility);
+            realtime.stop();
+            liveNotices.stop();
+            watcher.stop();
+            this.unread.stopPolling();
         });
     }
 

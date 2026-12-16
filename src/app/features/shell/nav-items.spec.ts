@@ -141,4 +141,21 @@ describe("catálogo de navegación", () => {
     it("la ruta ** y las rutas sin path se ignoran", () => {
         expect(availableNavItems(NAV_ITEMS, ["**", undefined])).toEqual([]);
     });
+
+    it("al añadir las rutas notificaciones y actividad sus ítems aparecen sin tocar el catálogo", () => {
+        const available = availableNavItems(NAV_ITEMS, ["", "actividad", "notificaciones", "perfil", "**"]);
+        expect(listItems(available).map((item) => item.label)).toEqual(["Inicio", "Actividad", "Notificaciones"]);
+        expect(NAV_ITEMS.find((item) => item.path === "notificaciones")).toEqual({
+            id: "notifications",
+            path: "notificaciones",
+            label: "Notificaciones",
+            icon: "notifications",
+        });
+        expect(NAV_ITEMS.find((item) => item.path === "actividad")).toEqual({
+            id: "activity",
+            path: "actividad",
+            label: "Actividad",
+            icon: "history",
+        });
+    });
 });
