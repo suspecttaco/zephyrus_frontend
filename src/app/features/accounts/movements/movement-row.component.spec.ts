@@ -160,3 +160,94 @@ describe("MovementRowComponent: extraBadges", () => {
         expect(badges).toEqual(["Supermercado", "scheduleEn proceso"]);
     });
 });
+
+describe("MovementRowComponent: enlaces a la deuda por cobrar", () => {
+    const debt = {
+        debtId: "c3000000-0000-4000-8000-000000000001",
+        amountInCents: 100,
+        remainingInCents: 100,
+        status: "ACTIVE" as const,
+    };
+
+    function renderRow(data: Movement, canWrite = true) {
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([]),
+                { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
+                { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+            ],
+        });
+        const fixture = TestBed.createComponent(MovementRowComponent);
+        fixture.componentRef.setInput("movement", data);
+        fixture.componentRef.setInput("accountId", ID);
+        fixture.componentRef.setInput("canWrite", canWrite);
+        fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    it("una deuda por cobrar enlaza su insignia al detalle de esa deuda", () => {
+        const el = renderRow(movement({ receivable: [{ ...debt, contactName: "Tía Marta" }] }));
+        const link = el.querySelector<HTMLAnchorElement>("[data-testid='debt-badge-link']");
+        expect(link?.getAttribute("href")).toBe(`/personas/deudas/${debt.debtId}`);
+        expect(link?.getAttribute("aria-label")).toBe("Por cobrar a Tía Marta: ver la deuda");
+        expect(link?.classList.contains("min-h-11")).toBe(true);
+    });
+
+    it("varias deudas dejan la insignia sin enlace y listan un enlace por persona", () => {
+        const el = renderRow(
+            movement({
+                receivable: [
+                    { ...debt, contactName: "A" },
+                    { ...debt, debtId: "c3000000-0000-4000-8000-000000000002", contactName: "B" },
+                ],
+            }),
+        );
+        expect(el.querySelector("[data-testid='debt-badge-link']")).toBeNull();
+        const links = [...el.querySelectorAll<HTMLAnchorElement>("[data-testid='receivable-link']")];
+        expect(links.map((link) => link.getAttribute("href"))).toEqual([
+            "/personas/deudas/c3000000-0000-4000-8000-000000000001",
+            "/personas/deudas/c3000000-0000-4000-8000-000000000002",
+        ]);
+        expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
+            "Ver la deuda de A",
+            "Ver la deuda de B",
+        ]);
+    });
+
+    it("«Cobro de deuda» y «Préstamo en efectivo» enlazan a su deuda", () => {
+        const reimbursement = renderRow(
+            movement({ type: "INCOME", reimbursement: { debtId: debt.debtId, collectionId: "c", kind: "EXPENSE" } }),
+        );
+        expect(reimbursement.querySelector("[data-testid='debt-badge-link']")?.getAttribute("href")).toBe(
+            `/personas/deudas/${debt.debtId}`,
+        );
+        TestBed.resetTestingModule();
+        const loan = renderRow(movement({ cashLoan: { debtId: debt.debtId } }));
+        expect(loan.querySelector("[data-testid='debt-badge-link']")?.getAttribute("href")).toBe(
+            `/personas/deudas/${debt.debtId}`,
+        );
+    });
+
+    it("«Registrar deuda» solo en un egreso sin préstamo ni transferencia y con escritura", () => {
+        const expense = renderRow(movement());
+        const action = expense.querySelector<HTMLAnchorElement>("[data-testid='register-debt']");
+        expect(action?.getAttribute("href")).toBe(
+            `/personas/deudas/nueva?origen=movimiento&movimiento=${movement().id}&cuenta=${movement().accountId}`,
+        );
+        expect(action?.getAttribute("aria-label")).toContain("Registrar deuda por cobrar");
+        TestBed.resetTestingModule();
+        expect(renderRow(movement({ type: "INCOME" })).querySelector("[data-testid='register-debt']")).toBeNull();
+        TestBed.resetTestingModule();
+        expect(
+            renderRow(movement({ cashLoan: { debtId: debt.debtId } })).querySelector("[data-testid='register-debt']"),
+        ).toBeNull();
+        TestBed.resetTestingModule();
+        expect(
+            renderRow(movement({ type: "TRANSFER", destinationAccountId: OTHER_ID })).querySelector(
+                "[data-testid='register-debt']",
+            ),
+        ).toBeNull();
+        TestBed.resetTestingModule();
+        expect(renderRow(movement(), false).querySelector("[data-testid='register-debt']")).toBeNull();
+    });
+});

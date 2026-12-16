@@ -149,6 +149,16 @@ const LINK =
                         (changed)="onChanged($event)"
                         (gone)="onGone()"
                     />
+                    @if (canWrite()) {
+                        <a
+                            [class]="secondaryClasses"
+                            class="w-fit"
+                            routerLink="/personas/deudas/nueva"
+                            [queryParams]="{ origen: 'compra', compra: data.id }"
+                            data-testid="register-debt"
+                            >{{ texts.registerDebt }}</a
+                        >
+                    }
                 } @else {
                     <p class="zx-content-in text-body-md text-on-surface-variant">
                         {{ data.status === "SETTLED" ? texts.settledNote : texts.cancelledNote }}

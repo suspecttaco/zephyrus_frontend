@@ -226,3 +226,29 @@ describe("DashboardPeopleComponent: enlace a deudas del hogar", () => {
         expect(v.el.querySelectorAll("[data-testid='house-debts-link']")).toHaveLength(1);
     });
 });
+
+describe("DashboardPeopleComponent: enlace a la persona registrada", () => {
+    const contact = () =>
+        person({
+            kind: "CONTACT",
+            id: "a1000000-0000-4000-8000-000000000001",
+            name: "Sofía",
+            owedToMeInCents: 50_000,
+            iOweInCents: 0,
+            netInCents: 50_000,
+            dueNowInCents: 50_000,
+        });
+
+    it("una persona CONTACT enlaza a /personas/{id} con nombre accesible y sin pedir nada", () => {
+        const v = setup(owedWith({ persons: [contact()] }), "owed");
+        const link = v.el.querySelector<HTMLAnchorElement>("[data-testid='person-link']");
+        expect(link?.getAttribute("href")).toBe("/personas/a1000000-0000-4000-8000-000000000001");
+        expect(link?.getAttribute("aria-label")).toBe("Ver a Sofía");
+        expect(link?.textContent.trim()).toBe("Ver detalle");
+    });
+
+    it("un miembro del hogar (USER) no lleva ese enlace", () => {
+        const v = setup(owedWith({ persons: [person({ owedToMeInCents: 10_000 })] }), "owed");
+        expect(v.el.querySelector("[data-testid='person-link']")).toBeNull();
+    });
+});

@@ -18,6 +18,8 @@ export interface RowBadge {
     text: string;
     tone: "neutral" | "info" | "warning" | "success";
     icon?: string;
+    link?: readonly string[];
+    linkLabel?: string;
 }
 
 const ICON_TONES: Record<MovementTone, string> = {
@@ -67,9 +69,39 @@ const ACCESSIBLE: Record<MovementKind, (amount: string) => string> = {
             @if (badges().length > 0) {
                 <span class="flex flex-wrap gap-gutter-xs">
                     @for (badge of badges(); track badge.text) {
-                        <zx-badge [tone]="badge.tone" [icon]="badge.icon">{{ badge.text }}</zx-badge>
+                        @if (badge.link; as link) {
+                            <a
+                                class="inline-flex min-h-11 items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                [routerLink]="link"
+                                [attr.aria-label]="badge.linkLabel"
+                                data-testid="debt-badge-link"
+                            >
+                                <zx-badge [tone]="badge.tone" [icon]="badge.icon">{{ badge.text }}</zx-badge>
+                            </a>
+                        } @else {
+                            <zx-badge [tone]="badge.tone" [icon]="badge.icon">{{ badge.text }}</zx-badge>
+                        }
                     }
                 </span>
+            }
+            @if (movement().receivable.length > 1) {
+                <ul
+                    class="m-0 flex list-none flex-wrap gap-gutter-xs p-0"
+                    [attr.aria-label]="texts.viewReceivableMany"
+                    data-testid="receivable-links"
+                >
+                    @for (debt of movement().receivable; track debt.debtId) {
+                        <li>
+                            <a
+                                class="inline-flex min-h-11 items-center font-label text-label-lg text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                [routerLink]="['/personas/deudas', debt.debtId]"
+                                [attr.aria-label]="texts.viewReceivableOf(debt.contactName)"
+                                data-testid="receivable-link"
+                                >{{ debt.contactName }}</a
+                            >
+                        </li>
+                    }
+                </ul>
             }
             <span class="font-label text-label-md text-on-surface-variant">
                 @if (view().subtitle; as subtitle) {
@@ -94,6 +126,20 @@ const ACCESSIBLE: Record<MovementKind, (amount: string) => string> = {
                         >
                             <span class="material-symbols-outlined text-title-md" aria-hidden="true">edit</span>
                             {{ texts.editAction }}
+                        </a>
+                    }
+                    @if (canRegisterDebt()) {
+                        <a
+                            [class]="actionClasses + ' hover:text-on-surface'"
+                            routerLink="/personas/deudas/nueva"
+                            [queryParams]="registerDebtParams()"
+                            [attr.aria-label]="texts.registerDebtLabel + ': ' + view().title"
+                            data-testid="register-debt"
+                        >
+                            <span class="material-symbols-outlined text-title-md" aria-hidden="true"
+                                >request_quote</span
+                            >
+                            {{ texts.registerDebtAction }}
                         </a>
                     }
                     <button
@@ -144,6 +190,16 @@ export class MovementRowComponent {
         const reason = this.deletePolicy().reason;
         return reason === null ? null : MOVEMENT_TEXTS.deleteBlocked[reason];
     });
+    // Los egresos de compras a meses no traen marcador: la acción se ofrece y el servidor decide.
+    protected readonly canRegisterDebt = computed(() => {
+        const movement = this.movement();
+        return movement.type === "EXPENSE" && movement.cashLoan === null && movement.destinationAccountId === null;
+    });
+    protected readonly registerDebtParams = computed(() => ({
+        origen: "movimiento",
+        movimiento: this.movement().id,
+        cuenta: this.movement().accountId,
+    }));
     protected readonly reasonId = computed(() => `movement-reason-${this.movement().id}`);
     protected readonly editPath = computed(() => ["/movimientos", this.movement().id, "editar"]);
     // La ruta del PUT lleva la cuenta dueña del movimiento, también al editarlo desde la cuenta destino de una transferencia.
@@ -173,10 +229,13 @@ export class MovementRowComponent {
             badges.push({ text: CATEGORY_LABELS[movement.category], tone: "neutral" });
         }
         if (movement.receivable.length === 1) {
+            const [only] = movement.receivable;
             badges.push({
-                text: MOVEMENT_TEXTS.receivableTo(movement.receivable[0]?.contactName ?? ""),
+                text: MOVEMENT_TEXTS.receivableTo(only.contactName),
                 tone: "info",
                 icon: "person",
+                link: ["/personas/deudas", only.debtId],
+                linkLabel: MOVEMENT_TEXTS.viewReceivable(only.contactName),
             });
         } else if (movement.receivable.length > 1) {
             badges.push({
@@ -186,10 +245,22 @@ export class MovementRowComponent {
             });
         }
         if (movement.reimbursement) {
-            badges.push({ text: MOVEMENT_TEXTS.reimbursement, tone: "success", icon: "payments" });
+            badges.push({
+                text: MOVEMENT_TEXTS.reimbursement,
+                tone: "success",
+                icon: "payments",
+                link: ["/personas/deudas", movement.reimbursement.debtId],
+                linkLabel: MOVEMENT_TEXTS.viewReimbursement,
+            });
         }
         if (movement.cashLoan) {
-            badges.push({ text: MOVEMENT_TEXTS.cashLoan, tone: "warning", icon: "request_quote" });
+            badges.push({
+                text: MOVEMENT_TEXTS.cashLoan,
+                tone: "warning",
+                icon: "request_quote",
+                link: ["/personas/deudas", movement.cashLoan.debtId],
+                linkLabel: MOVEMENT_TEXTS.viewCashLoan,
+            });
         }
         return [...badges, ...this.extraBadges()];
     });

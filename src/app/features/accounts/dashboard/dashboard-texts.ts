@@ -108,6 +108,8 @@ export const DASHBOARD_TEXTS = {
     viewAll: "Ver todos los movimientos",
     viewDebts: "Ver deudas del hogar",
     viewDebtsOf: (name: string) => `Ver deudas del hogar ${name}`,
+    viewPerson: "Ver detalle",
+    viewPersonOf: (name: string) => `Ver a ${name}`,
 
     conceptLabels: {
         LOAN: "Préstamo",

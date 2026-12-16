@@ -158,6 +158,18 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                             texts.transferNeedsTwo
                         }}</span>
                     }
+                    @if (!editing && model().type === "EXPENSE") {
+                        <span class="font-label text-label-md text-on-surface-variant" data-testid="register-debt-line">
+                            {{ texts.registerDebtHint }}
+                            <a
+                                class="inline-flex min-h-11 items-center text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                routerLink="/personas/deudas/nueva"
+                                [queryParams]="{ origen: 'gasto' }"
+                                data-testid="register-debt-link"
+                                >{{ texts.registerDebtLink }}</a
+                            >
+                        </span>
+                    }
                 </div>
                 <zx-money-field
                     [label]="texts.amount"

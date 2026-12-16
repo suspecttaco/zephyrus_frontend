@@ -1,5 +1,6 @@
 import { Component, input } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { ID } from "../account-fixtures";
@@ -20,6 +21,7 @@ class HostComponent {
 function render(data: Movement | GlobalMovement, scope: "account" | "global" = "global") {
     TestBed.configureTestingModule({
         providers: [
+            provideRouter([]),
             { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],

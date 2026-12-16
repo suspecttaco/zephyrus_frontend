@@ -935,3 +935,19 @@ describe("MovementFormPageComponent: origen del alta", () => {
         expect(v.router.url).toContain("/movimientos/nuevo");
     });
 });
+
+describe("MovementFormPageComponent: línea de deuda por cobrar", () => {
+    it("un egreso nuevo ofrece registrarlo como deuda con enlace a origen=gasto", async () => {
+        const v = await open("/movimientos/nuevo");
+        const link = v.el.querySelector<HTMLAnchorElement>("[data-testid='register-debt-link']");
+        expect(link?.getAttribute("href")).toBe("/personas/deudas/nueva?origen=gasto");
+        expect(v.el.querySelector("[data-testid='register-debt-line']")?.textContent.replace(/\s+/g, " ")).toContain(
+            "¿Lo pagaste por otra persona? Regístralo como deuda por cobrar.",
+        );
+    });
+
+    it("un ingreso nuevo no muestra la línea", async () => {
+        const v = await open("/movimientos/nuevo?tipo=INGRESO");
+        expect(v.el.querySelector("[data-testid='register-debt-line']")).toBeNull();
+    });
+});

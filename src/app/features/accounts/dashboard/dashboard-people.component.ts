@@ -174,6 +174,15 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                                             }
                                         </ul>
                                     }
+                                    @if (who.kind === "CONTACT") {
+                                        <a
+                                            class="inline-flex min-h-11 w-fit items-center font-label text-label-lg text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                            [routerLink]="['/personas', who.id]"
+                                            [attr.aria-label]="texts.viewPersonOf(who.name ?? texts.exMember)"
+                                            data-testid="person-link"
+                                            >{{ texts.viewPerson }}</a
+                                        >
+                                    }
                                     @if (direction() === "owes" && who.owedToMeInCents > 0) {
                                         <p class="font-label text-label-md text-on-surface-variant">
                                             {{ texts.alsoOwesYou(money(who.owedToMeInCents)) }}

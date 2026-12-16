@@ -228,3 +228,23 @@ describe("InstallmentDetailPageComponent", () => {
         expect(query(view.el, "zx-installment-calendar").classList.contains("zx-item-in")).toBe(true);
     });
 });
+
+describe("InstallmentDetailPageComponent: deuda por cobrar", () => {
+    it("una compra activa ofrece «Registrar deuda de esta compra» con la compra en la URL", async () => {
+        const view = await open();
+        await view.load(purchase());
+        const action = view.el.querySelector<HTMLAnchorElement>("[data-testid='register-debt']");
+        expect(action?.textContent.trim()).toBe("Registrar deuda de esta compra");
+        expect(action?.getAttribute("href")).toBe(`/personas/deudas/nueva?origen=compra&compra=${PURCHASE_ID}`);
+    });
+
+    it("una compra liquidada o cancelada, o un lector, no lo ve", async () => {
+        const settled = await open();
+        await settled.load(settledPurchase());
+        expect(settled.el.querySelector("[data-testid='register-debt']")).toBeNull();
+        TestBed.resetTestingModule();
+        const reader = await open("READER");
+        await reader.load(purchase());
+        expect(reader.el.querySelector("[data-testid='register-debt']")).toBeNull();
+    });
+});

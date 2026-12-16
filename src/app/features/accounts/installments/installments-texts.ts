@@ -135,6 +135,7 @@ export const INSTALLMENT_TEXTS = {
     settledNote: "Liquidada: no quedan mensualidades por cargar",
     cancelledNote: "Cancelada: se liberó el crédito reservado y se abonó lo ya cargado",
     viewMovements: "Ver movimientos de la tarjeta",
+    registerDebt: "Registrar deuda de esta compra",
     viewPurchases: "Ver compras a plazos",
     summaryFailed: "No pudimos cargar el corte de la tarjeta; el calendario muestra solo el próximo cargo.",
 
