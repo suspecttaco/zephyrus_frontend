@@ -10,50 +10,12 @@ import {
     type NetBalance,
 } from "@app/core/balances";
 import { ActiveGroup, GroupsApi, type Member } from "@app/core/groups";
-import { map, type Observable } from "rxjs";
+import { Block, type BlockState, type BlockStatus } from "@app/shared";
+import { map } from "rxjs";
 
-export type BlockStatus = "idle" | "loading" | "ready" | "error";
-
-export interface BlockState<T> {
-    status: BlockStatus;
-    data: T | null;
-    error: unknown;
-}
+export { Block, type BlockState, type BlockStatus };
 
 export type BalancesView = "main" | "mine";
-
-export class Block<T> {
-    private readonly current = signal<BlockState<T>>({ status: "idle", data: null, error: null });
-    private attempt = 0;
-
-    readonly state = this.current.asReadonly();
-    readonly loading = computed(() => this.current().status === "loading");
-
-    constructor(private readonly onError?: (error: unknown) => void) {}
-
-    load(source: Observable<T>): void {
-        const attempt = ++this.attempt;
-        this.current.update((state) => ({ status: "loading", data: state.data, error: null }));
-        source.subscribe({
-            next: (data) => {
-                if (attempt === this.attempt) {
-                    this.current.set({ status: "ready", data, error: null });
-                }
-            },
-            error: (error: unknown) => {
-                if (attempt === this.attempt) {
-                    this.current.set({ status: "error", data: null, error });
-                    this.onError?.(error);
-                }
-            },
-        });
-    }
-
-    reset(): void {
-        this.attempt++;
-        this.current.set({ status: "idle", data: null, error: null });
-    }
-}
 
 function isMissing(error: unknown): boolean {
     return error instanceof ApiError && (error.status === 403 || error.status === 404);

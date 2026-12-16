@@ -43,3 +43,6 @@ export { TabsComponent, type TabOption } from "./tabs/tabs.component";
 export { ToastHostComponent } from "./toast/toast-host.component";
 export { ToastService, type Toast, type ToastOptions, type ToastVariant } from "./toast/toast.service";
 export { SHARED_TEXTS } from "./texts";
+export { Block, type BlockState, type BlockStatus } from "./block/block";
+export { formatTime } from "./format/time";
+export { StepperComponent, type StepperStep, type StepState } from "./stepper/stepper.component";
