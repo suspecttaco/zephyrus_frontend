@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { BadgeComponent, DatePipe, formatMoney, MoneyPipe } from "@app/shared";
 import {
     CATEGORY_LABELS,
     describeGlobalMovement,
     describeMovement,
+    movementDeletePolicy,
+    movementEditPolicy,
     type GlobalMovement,
     type Movement,
     type MovementKind,
@@ -29,6 +32,12 @@ const AMOUNT_TONES: Record<MovementTone, string> = {
     neutral: "text-on-surface",
 };
 
+const ACTION =
+    "inline-flex min-h-11 items-center gap-gutter-xs rounded px-gutter-sm font-label text-label-lg text-on-surface-variant " +
+    "transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none " +
+    "focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100 " +
+    "disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent";
+
 const ACCESSIBLE: Record<MovementKind, (amount: string) => string> = {
     income: MOVEMENT_TEXTS.incomeOf,
     expense: MOVEMENT_TEXTS.expenseOf,
@@ -39,7 +48,7 @@ const ACCESSIBLE: Record<MovementKind, (amount: string) => string> = {
 @Component({
     selector: "zx-movement-row",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [BadgeComponent, DatePipe, MoneyPipe],
+    imports: [BadgeComponent, DatePipe, MoneyPipe, RouterLink],
     host: {
         role: "listitem",
         class: "zx-item-in flex items-start gap-gutter-md py-gutter-md",
@@ -68,6 +77,47 @@ const ACCESSIBLE: Record<MovementKind, (amount: string) => string> = {
                 }
                 {{ movement().date | zxDate: "short" }}
             </span>
+            @if (canWrite()) {
+                <div
+                    class="flex flex-wrap items-center gap-gutter-xs"
+                    role="group"
+                    [attr.aria-label]="texts.rowActions"
+                >
+                    @if (editPolicy().canEdit) {
+                        <a
+                            [class]="actionClasses + ' hover:text-on-surface'"
+                            [routerLink]="editPath()"
+                            [queryParams]="editParams()"
+                            [state]="editState()"
+                            [attr.aria-label]="texts.editLabel + ': ' + view().title"
+                            data-testid="edit-movement"
+                        >
+                            <span class="material-symbols-outlined text-title-md" aria-hidden="true">edit</span>
+                            {{ texts.editAction }}
+                        </a>
+                    }
+                    <button
+                        type="button"
+                        [class]="actionClasses + ' enabled:hover:text-error'"
+                        [disabled]="!deletePolicy().canDelete"
+                        [attr.aria-label]="texts.deleteLabel + ': ' + view().title"
+                        [attr.aria-describedby]="deleteReason() === null ? null : reasonId()"
+                        data-testid="delete-movement"
+                        (click)="removeRequested.emit(movement())"
+                    >
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+                        {{ texts.deleteAction }}
+                    </button>
+                </div>
+                @if (deleteReason(); as reason) {
+                    <span
+                        class="font-label text-label-md text-on-surface-variant"
+                        [id]="reasonId()"
+                        data-testid="delete-reason"
+                        >{{ reason }}</span
+                    >
+                }
+            }
         </div>
         <span class="shrink-0 text-right font-mono text-mono-md tabular-nums" [class]="amountClasses()">
             <span class="sr-only">{{ accessibleAmount() }}</span>
@@ -82,6 +132,23 @@ export class MovementRowComponent {
     readonly names = input<ReadonlyMap<string, string> | null>(null);
     readonly index = input(0);
     readonly extraBadges = input<readonly RowBadge[]>([]);
+    readonly canWrite = input(false);
+    readonly editQuery = input<Readonly<Record<string, string>>>({});
+    readonly removeRequested = output<Movement | GlobalMovement>();
+
+    protected readonly texts = MOVEMENT_TEXTS;
+    protected readonly actionClasses = ACTION;
+    protected readonly editPolicy = computed(() => movementEditPolicy(this.movement()));
+    protected readonly deletePolicy = computed(() => movementDeletePolicy(this.movement()));
+    protected readonly deleteReason = computed(() => {
+        const reason = this.deletePolicy().reason;
+        return reason === null ? null : MOVEMENT_TEXTS.deleteBlocked[reason];
+    });
+    protected readonly reasonId = computed(() => `movement-reason-${this.movement().id}`);
+    protected readonly editPath = computed(() => ["/movimientos", this.movement().id, "editar"]);
+    // La ruta del PUT lleva la cuenta dueña del movimiento, también al editarlo desde la cuenta destino de una transferencia.
+    protected readonly editParams = computed(() => ({ cuenta: this.movement().accountId, ...this.editQuery() }));
+    protected readonly editState = computed(() => ({ movement: this.movement() }));
 
     private readonly described = computed(() => {
         const movement = this.movement();

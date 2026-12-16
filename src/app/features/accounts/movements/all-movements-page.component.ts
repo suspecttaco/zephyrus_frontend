@@ -41,7 +41,8 @@ import {
 } from "./all-movements-filters";
 import { rangeError, type MovementFilters } from "./movement-filters";
 import { MovementFiltersComponent } from "./movement-filters.component";
-import type { GlobalMovementPage } from "./movement-model";
+import type { GlobalMovement, GlobalMovementPage, Movement } from "./movement-model";
+import { MovementActions } from "./movement-actions.service";
 import { MovementRowComponent } from "./movement-row.component";
 import { MovementTotalsComponent } from "./movement-totals.component";
 import { MovementsApi } from "./movements-api.service";
@@ -187,7 +188,14 @@ const QUERY_FIELDS = ["q"];
                                     [attr.aria-label]="texts.listRegion"
                                 >
                                     @for (movement of data.data; track movement.id; let i = $index) {
-                                        <zx-movement-row [movement]="movement" scope="global" [index]="stagger(i)" />
+                                        <zx-movement-row
+                                            [movement]="movement"
+                                            scope="global"
+                                            [index]="stagger(i)"
+                                            [canWrite]="canWrite()"
+                                            [editQuery]="registerParams()"
+                                            (removeRequested)="onRemove($event)"
+                                        />
                                     }
                                 </ul>
                             }
@@ -220,6 +228,7 @@ const QUERY_FIELDS = ["q"];
 })
 export class AllMovementsPageComponent {
     private readonly api = inject(MovementsApi);
+    private readonly actions = inject(MovementActions);
     private readonly accountsApi = inject(AccountsApi);
     private readonly auth = inject(AuthService);
     private readonly route = inject(ActivatedRoute);
@@ -325,6 +334,12 @@ export class AllMovementsPageComponent {
         }
         this.focusOnArrival = true;
         void this.navigate({ ...this.filters(), page: target });
+    }
+
+    protected async onRemove(movement: Movement | GlobalMovement): Promise<void> {
+        if ((await this.actions.remove(movement)) === "deleted") {
+            this.reloads.update((value) => value + 1);
+        }
     }
 
     protected retry(): void {

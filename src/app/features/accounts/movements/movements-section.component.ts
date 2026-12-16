@@ -6,6 +6,7 @@ import {
     effect,
     inject,
     input,
+    output,
     signal,
     untracked,
     viewChild,
@@ -33,7 +34,8 @@ import {
 } from "./movement-filters";
 import type { MovementFilters } from "./movement-filters";
 import { MovementFiltersComponent } from "./movement-filters.component";
-import type { MovementPage } from "./movement-model";
+import type { GlobalMovement, Movement, MovementPage } from "./movement-model";
+import { MovementActions } from "./movement-actions.service";
 import { MovementRowComponent } from "./movement-row.component";
 import { MovementsApi } from "./movements-api.service";
 import { MOVEMENT_TEXTS } from "./movements-texts";
@@ -142,6 +144,8 @@ const MAX_STAGGER = 6;
                                         [accountId]="accountId()"
                                         [names]="names()"
                                         [index]="stagger(i)"
+                                        [canWrite]="canWrite()"
+                                        (removeRequested)="onRemove($event)"
                                     />
                                 }
                             </ul>
@@ -170,6 +174,7 @@ const MAX_STAGGER = 6;
 })
 export class MovementsSectionComponent {
     private readonly api = inject(MovementsApi);
+    private readonly actions = inject(MovementActions);
     private readonly accounts = inject(AccountsApi);
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
@@ -183,6 +188,7 @@ export class MovementsSectionComponent {
     readonly accountId = input.required<string>();
     readonly accountName = input.required<string>();
     readonly canWrite = input(false);
+    readonly changed = output();
 
     protected readonly texts = MOVEMENT_TEXTS;
     protected readonly newPath = ["/movimientos", "nuevo"];
@@ -237,6 +243,13 @@ export class MovementsSectionComponent {
         }
         this.focusOnArrival = true;
         void this.navigate({ ...this.filters(), page: target });
+    }
+
+    protected async onRemove(movement: Movement | GlobalMovement): Promise<void> {
+        if ((await this.actions.remove(movement)) === "deleted") {
+            this.reloads.update((value) => value + 1);
+            this.changed.emit();
+        }
     }
 
     protected retry(): void {

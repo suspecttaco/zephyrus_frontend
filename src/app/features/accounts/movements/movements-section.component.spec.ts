@@ -6,7 +6,8 @@ import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { NOW, TIME_ZONE } from "@app/shared";
+import { By } from "@angular/platform-browser";
+import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { query, queryButton } from "@app/testing/dom";
 import { account, ID } from "../account-fixtures";
 import { movement, movementPage, OTHER_ID } from "./movement-fixtures";
@@ -14,6 +15,7 @@ import type { Movement } from "./movement-model";
 import { MovementsSectionComponent } from "./movements-section.component";
 
 const role = signal<"MEMBER" | "READER">("MEMBER");
+const confirm = vi.fn();
 
 @Component({
     imports: [MovementsSectionComponent],
@@ -42,6 +44,7 @@ async function open(url = `/cuentas/${ID}`, as: "MEMBER" | "READER" = "MEMBER") 
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
             { provide: AuthService, useValue: { status: signal("authenticated"), role } },
+            { provide: ConfirmDialogService, useValue: { confirm } },
             { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
@@ -95,8 +98,13 @@ const three = (): Movement[] => [
     movement({ id: "m3", description: "Gasolina", category: "TRANSPORT" }),
 ];
 
+beforeEach(() => {
+    confirm.mockReset().mockResolvedValue(true);
+});
+
 afterEach(() => {
     document.body.replaceChildren();
+    TestBed.inject(ToastService).clear();
 });
 
 describe("MovementsSectionComponent: carga y lista", () => {
@@ -380,5 +388,57 @@ describe("MovementsSectionComponent: accesos al alta", () => {
         expect(v.button("Registrar movimiento")).toBeUndefined();
         expect(v.button("Transferir")).toBeUndefined();
         expect(v.rows()).toHaveLength(3);
+    });
+});
+
+describe("MovementsSectionComponent: acciones por fila", () => {
+    it("un lector no ve «Editar» ni «Eliminar» en las filas", async () => {
+        const v = await open(`/cuentas/${ID}`, "READER");
+        await v.respond(v.list(), movementPage(three()));
+        expect(v.el.querySelector("[data-testid='edit-movement']")).toBeNull();
+        expect(v.el.querySelector("[data-testid='delete-movement']")).toBeNull();
+    });
+
+    it("eliminar confirma, borra en la cuenta dueña, recarga la lista y avisa con `changed`", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(three()));
+        const changed = vi.fn();
+        const section = v.fixture.debugElement.query(By.directive(MovementsSectionComponent));
+        (section.componentInstance as MovementsSectionComponent).changed.subscribe(changed);
+        queryButton(v.rows()[0], "[data-testid='delete-movement']").click();
+        await settle(v.fixture);
+        expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true }));
+        const request = v.http.expectOne(`${LIST_URL}/m1`);
+        expect(request.request.method).toBe("DELETE");
+        request.flush(null, { status: 204, statusText: "No Content" });
+        await settle(v.fixture);
+        expect(changed).toHaveBeenCalledOnce();
+        await v.respond(v.list(), movementPage(three().slice(1)));
+        expect(v.rows()).toHaveLength(2);
+        expect(v.text()).toContain("2 movimientos");
+    });
+
+    it("si se cancela la confirmación no se borra ni se recarga", async () => {
+        confirm.mockResolvedValue(false);
+        const v = await open();
+        await v.respond(v.list(), movementPage(three()));
+        queryButton(v.rows()[0], "[data-testid='delete-movement']").click();
+        await settle(v.fixture);
+        v.http.expectNone(`${LIST_URL}/m1`);
+        expect(v.lists()).toHaveLength(0);
+    });
+
+    it("un 409 al borrar deja la lista como estaba y muestra el conflicto", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(three()));
+        queryButton(v.rows()[0], "[data-testid='delete-movement']").click();
+        await settle(v.fixture);
+        v.http
+            .expectOne(`${LIST_URL}/m1`)
+            .flush({ error: { code: "conflict", message: "x" } }, { status: 409, statusText: "e" });
+        await settle(v.fixture);
+        expect(v.rows()).toHaveLength(3);
+        expect(v.lists()).toHaveLength(0);
+        expect(TestBed.inject(ToastService).toasts()[0]?.message).toContain("no se puede eliminar");
     });
 });

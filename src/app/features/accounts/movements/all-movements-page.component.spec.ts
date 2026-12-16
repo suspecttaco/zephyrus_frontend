@@ -6,7 +6,7 @@ import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { NOW, TIME_ZONE } from "@app/shared";
+import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { query, queryInput, spacedText } from "@app/testing/dom";
 import { account } from "../account-fixtures";
 import type { Account } from "../account-model";
@@ -23,6 +23,7 @@ const ACCOUNTS_URL = "/api/v1/accounts";
 const LIST_URL = "/api/v1/movimientos";
 
 const role = signal<"MEMBER" | "READER">("MEMBER");
+const confirm = vi.fn();
 
 async function settle(fixture: ComponentFixture<unknown>) {
     for (let i = 0; i < 14; i++) {
@@ -42,6 +43,7 @@ async function open(
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
             { provide: AuthService, useValue: { status: signal("authenticated"), role } },
+            { provide: ConfirmDialogService, useValue: { confirm } },
             { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
@@ -113,9 +115,14 @@ const three = (): GlobalMovement[] => [
 const fillList = async (v: View, data: GlobalMovement[] = three(), patch = {}) =>
     v.respond(v.list(), globalPage(data, patch));
 
+beforeEach(() => {
+    confirm.mockReset().mockResolvedValue(true);
+});
+
 afterEach(() => {
     document.body.replaceChildren();
     vi.useRealTimers();
+    TestBed.inject(ToastService).clear();
 });
 
 describe("AllMovementsPageComponent: carga", () => {
@@ -535,5 +542,49 @@ describe("AllMovementsPageComponent: acciones", () => {
         await fillList(v);
         expect(v.el.querySelector("[data-testid='register-movement']")).toBeNull();
         expect(v.el.querySelector("[data-testid='transfer-movement']")).toBeNull();
+    });
+});
+
+describe("AllMovementsPageComponent: editar y eliminar", () => {
+    it("«Editar» lleva a la ruta de edición con la cuenta dueña, el origen y los filtros activos", async () => {
+        const v = await open("/movimientos?tipo=EGRESO");
+        await fillList(v);
+        const href = v.el.querySelector("[data-testid='edit-movement']")?.getAttribute("href") ?? "";
+        const url = new URL(href, "http://localhost");
+        expect(url.pathname).toBe("/movimientos/m1/editar");
+        expect(url.searchParams.get("cuenta")).toBe("0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11");
+        expect(url.searchParams.get("origen")).toBe("movimientos");
+        expect(new URLSearchParams(url.searchParams.get("volver") ?? "").get("tipo")).toBe("EGRESO");
+    });
+
+    it("eliminar confirma, borra y recarga la lista con los mismos filtros", async () => {
+        const v = await open("/movimientos?tipo=EGRESO");
+        await fillList(v);
+        v.el.querySelector<HTMLButtonElement>("[data-testid='delete-movement']")?.click();
+        await settle(v.fixture);
+        expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true }));
+        const request = v.http.expectOne("/api/v1/accounts/0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11/movements/m1");
+        expect(request.request.method).toBe("DELETE");
+        request.flush(null, { status: 204, statusText: "No Content" });
+        await settle(v.fixture);
+        const reload = v.list();
+        expect(reload.request.params.get("type")).toBe("EXPENSE");
+        await v.respond(reload, globalPage(three().slice(1)));
+        expect(v.rows()).toHaveLength(2);
+    });
+
+    it("la transferencia aparece con «Eliminar» deshabilitado y su motivo", async () => {
+        const v = await open();
+        await fillList(v);
+        const row = v.rows()[2] as HTMLElement;
+        expect(row.querySelector<HTMLButtonElement>("[data-testid='delete-movement']")?.disabled).toBe(true);
+        expect(row.querySelector("[data-testid='delete-reason']")?.textContent).toContain("transferencia");
+    });
+
+    it("un lector no ve acciones por fila", async () => {
+        const v = await open("/movimientos", { as: "READER" });
+        await fillList(v);
+        expect(v.el.querySelector("[data-testid='edit-movement']")).toBeNull();
+        expect(v.el.querySelector("[data-testid='delete-movement']")).toBeNull();
     });
 });

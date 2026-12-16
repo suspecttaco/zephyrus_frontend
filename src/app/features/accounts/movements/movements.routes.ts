@@ -19,6 +19,13 @@ const routes: Routes = [
         canActivate: [writeAccessGuard],
         canDeactivate: [unsavedMovementChangesGuard],
     },
+    {
+        path: ":movementId/editar",
+        title: MOVEMENT_TEXTS.routeTitles.edit,
+        component: MovementFormPageComponent,
+        canActivate: [writeAccessGuard],
+        canDeactivate: [unsavedMovementChangesGuard],
+    },
 ];
 
 export default routes;

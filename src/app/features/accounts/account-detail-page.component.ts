@@ -228,6 +228,7 @@ const ICON_LINK =
                 [accountId]="data.accountId"
                 [accountName]="data.name"
                 [canWrite]="canWrite()"
+                (changed)="refreshSummary()"
             />
         } @else {
             <zx-skeleton kind="card" [rows]="3" />
@@ -291,6 +292,18 @@ export class AccountDetailPageComponent {
             if (current === this.attempt) {
                 this.error.set(error);
             }
+        }
+    }
+
+    protected async refreshSummary(): Promise<void> {
+        const current = ++this.attempt;
+        try {
+            const data = await firstValueFrom(this.api.summary(this.accountId));
+            if (current === this.attempt) {
+                this.summary.set(data);
+            }
+        } catch {
+            return;
         }
     }
 

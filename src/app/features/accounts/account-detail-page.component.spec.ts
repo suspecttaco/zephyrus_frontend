@@ -478,3 +478,22 @@ describe("AccountDetailPageComponent: enlaces a cortes y pagos", () => {
         expect(el.querySelector("[data-testid='view-cycle']")).toBeNull();
     });
 });
+
+describe("AccountDetailPageComponent: eliminar un movimiento", () => {
+    it("tras borrar recarga la lista y el resumen sin parpadeo, con el saldo nuevo", async () => {
+        const env = await open(summary({ balanceInCents: 1_000_000 }));
+        const section = query(env.el, "zx-movements-section");
+        query(env.el, "[data-testid='delete-movement']").click();
+        await settle(env.fixture);
+        expect(env.confirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true }));
+        env.http.expectOne(`${MOVEMENTS_URL}/${movement().id}`).flush(null, { status: 204, statusText: "No Content" });
+        await settle(env.fixture);
+        env.http.expectOne(URL).flush(summary({ balanceInCents: 1_125_000 }));
+        env.http.expectOne((r) => r.url === MOVEMENTS_URL).flush(movementPage([]));
+        await settle(env.fixture);
+        expect(query(env.el, "zx-movements-section")).toBe(section);
+        expect(env.el.querySelector("zx-skeleton[kind='card']")).toBeNull();
+        expect(env.text()).toContain("$11,250.00");
+        expect(env.toasts.toasts().map((toast) => toast.message)).toContain("Movimiento eliminado.");
+    });
+});
