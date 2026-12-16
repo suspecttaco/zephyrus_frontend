@@ -69,6 +69,8 @@ test.describe("estructura del shell", () => {
                 /Balances$/,
                 /Liquidaciones$/,
                 /Deudas del hogar$/,
+                /Actividad$/,
+                /Notificaciones$/,
             ]);
             await expect(current.getByRole("link", { name: "Perfil" })).toHaveCount(0);
             const block = page.getByRole("button", { name: `Menú de cuenta de ${user.name}` });
@@ -76,7 +78,7 @@ test.describe("estructura del shell", () => {
             await expect(block).toHaveAttribute("aria-expanded", "false");
             await expectTouchTarget(block, { axis: "height" });
             await expect(block).toContainText("Miembro");
-            for (let i = 0; i < 14 && !(await block.evaluate((el) => el === document.activeElement)); i++) {
+            for (let i = 0; i < 20 && !(await block.evaluate((el) => el === document.activeElement)); i++) {
                 await page.keyboard.press("Tab");
             }
             expect(await block.evaluate((el) => getComputedStyle(el).boxShadow)).toContain("rgb(0, 55, 176)");
@@ -121,6 +123,8 @@ test.describe("estructura del shell", () => {
                 /Balances$/,
                 /Liquidaciones$/,
                 /Deudas del hogar$/,
+                /Actividad$/,
+                /Notificaciones$/,
             ]);
         }
     });
@@ -318,7 +322,8 @@ test.describe("cabecera: campana y menú de usuario", () => {
         await bell.click();
         const panel = page.getByRole("dialog", { name: "Notificaciones" });
         await expect(panel).toContainText("Tienes 3 avisos sin leer.");
-        await expect(panel.getByRole("link")).toHaveCount(0);
+        await expect(panel.getByRole("link")).toHaveCount(1);
+        await expect(panel.getByRole("link")).toHaveText("Ver todas las notificaciones");
         await expect(bell).toHaveAttribute("aria-expanded", "true");
         await page.keyboard.press("Escape");
         await expect(panel).toBeHidden();
