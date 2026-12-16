@@ -1,12 +1,13 @@
 import routes from "./expenses.routes";
-import { expenseCreateGuard, unsavedExpenseChangesGuard } from "./expenses.guards";
+import { expenseCreateGuard, expenseEditGuard, unsavedExpenseChangesGuard } from "./expenses.guards";
 
 describe("expenses.routes", () => {
-    it("tres rutas en orden, con `nuevo` antes de `:id`, y sus títulos", () => {
-        expect(routes.map((route) => route.path)).toEqual(["", "nuevo", ":id"]);
+    it("cuatro rutas en orden, con `nuevo` y `:id/editar` antes de `:id`, y sus títulos", () => {
+        expect(routes.map((route) => route.path)).toEqual(["", "nuevo", ":id/editar", ":id"]);
         expect(routes.map((route) => route.title)).toEqual([
             "Gastos del grupo · Zephyrus",
             "Registrar gasto del grupo · Zephyrus",
+            "Editar gasto del grupo · Zephyrus",
             "Detalle del gasto · Zephyrus",
         ]);
     });
@@ -16,7 +17,12 @@ describe("expenses.routes", () => {
         expect(routes[1]?.canActivate).toEqual([expenseCreateGuard]);
         expect(routes[1]?.canDeactivate).toEqual([unsavedExpenseChangesGuard]);
         expect(routes[0]?.canActivate).toBeUndefined();
-        expect(routes[2]?.canActivate).toBeUndefined();
-        expect(routes[2]?.canDeactivate).toBeUndefined();
+        expect(routes[3]?.canActivate).toBeUndefined();
+        expect(routes[3]?.canDeactivate).toBeUndefined();
+    });
+
+    it("la edición lleva su propia guarda de rol y la de cambios sin guardar", () => {
+        expect(routes[2]?.canActivate).toEqual([expenseEditGuard]);
+        expect(routes[2]?.canDeactivate).toEqual([unsavedExpenseChangesGuard]);
     });
 });

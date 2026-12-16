@@ -445,21 +445,23 @@ describe("app.routes", () => {
     });
 
     describe("gastos-grupo", () => {
-        it("existe antes de ** con carga diferida y trae las tres rutas en orden con sus títulos y guardas", async () => {
+        it("existe antes de ** con carga diferida y trae las cuatro rutas en orden con sus títulos y guardas", async () => {
             const children = routes.find((route) => route.path === "")?.children ?? [];
             const index = children.findIndex((route) => route.path === "gastos-grupo");
             expect(index).toBeGreaterThan(-1);
             expect(index).toBeLessThan(children.findIndex((route) => route.path === "**"));
             expect(children[index]?.loadChildren).toBeTypeOf("function");
             const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
-            expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":id"]);
+            expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":id/editar", ":id"]);
             expect(module.map((route) => route.title)).toEqual([
                 "Gastos del grupo · Zephyrus",
                 "Registrar gasto del grupo · Zephyrus",
+                "Editar gasto del grupo · Zephyrus",
                 "Detalle del gasto · Zephyrus",
             ]);
             expect(module.filter((route) => route.canActivate !== undefined).map((route) => route.path)).toEqual([
                 "nuevo",
+                ":id/editar",
             ]);
         });
 

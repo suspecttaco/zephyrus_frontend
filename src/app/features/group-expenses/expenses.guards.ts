@@ -12,4 +12,12 @@ export const expenseCreateGuard: CanActivateFn = () => {
     return inject(Router).createUrlTree(["/gastos-grupo"]);
 };
 
+export const expenseEditGuard: CanActivateFn = (route) => {
+    if (inject(AuthService).role() !== "READER") {
+        return true;
+    }
+    inject(ToastService).show({ variant: "warning", message: EXPENSE_TEXTS.editReadOnlyNotice });
+    return inject(Router).createUrlTree(["/gastos-grupo", route.paramMap.get("id") ?? ""]);
+};
+
 export const unsavedExpenseChangesGuard = createUnsavedChangesGuard(EXPENSE_TEXTS);

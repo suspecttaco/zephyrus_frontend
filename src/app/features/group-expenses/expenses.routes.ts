@@ -1,7 +1,7 @@
 import type { Routes } from "@angular/router";
 import { ExpenseDetailPageComponent } from "./expense-detail-page.component";
 import { ExpenseFormPageComponent } from "./expense-form-page.component";
-import { expenseCreateGuard, unsavedExpenseChangesGuard } from "./expenses.guards";
+import { expenseCreateGuard, expenseEditGuard, unsavedExpenseChangesGuard } from "./expenses.guards";
 import { ExpensesListPageComponent } from "./expenses-list-page.component";
 import { EXPENSE_TEXTS } from "./expenses-texts";
 
@@ -14,6 +14,13 @@ const routes: Routes = [
         title: routeTitles.create,
         component: ExpenseFormPageComponent,
         canActivate: [expenseCreateGuard],
+        canDeactivate: [unsavedExpenseChangesGuard],
+    },
+    {
+        path: ":id/editar",
+        title: routeTitles.edit,
+        component: ExpenseFormPageComponent,
+        canActivate: [expenseEditGuard],
         canDeactivate: [unsavedExpenseChangesGuard],
     },
     { path: ":id", title: routeTitles.detail, component: ExpenseDetailPageComponent },

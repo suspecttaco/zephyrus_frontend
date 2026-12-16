@@ -22,6 +22,7 @@ import { unsavedExpenseChangesGuard } from "./expenses.guards";
 import {
     baseProviders,
     CATEGORIES_URL,
+    EXPENSES_URL,
     failure,
     flushActive,
     flushCategories,
@@ -537,5 +538,200 @@ describe("ExpenseFormPageComponent", () => {
         await flushCategories(http);
         await settle(harness.fixture);
         expect(TestBed.inject(Router).url).toBe("/gastos-grupo");
+    });
+});
+
+const EDIT_ID = "11111111-1111-4111-8111-111111111111";
+const EXPENSE_URL = `${EXPENSES_URL}/${EDIT_ID}`;
+
+async function setupEdit(
+    options: {
+        role?: GlobalRole;
+        me?: string;
+        members?: Member[];
+        data?: ReturnType<typeof expense>;
+        url?: string;
+    } = {},
+) {
+    const { role = "MEMBER", me = ANA_ID, members = trio(), data = expense(), url } = options;
+    const confirm = vi.fn().mockResolvedValue(true);
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([
+                {
+                    path: "gastos-grupo/:id/editar",
+                    component: ExpenseFormPageComponent,
+                    canDeactivate: [unsavedExpenseChangesGuard],
+                },
+                { path: "gastos-grupo/:id", children: [] },
+                { path: "gastos-grupo", children: [] },
+            ]),
+            ...baseProviders(testAuth(role, me), confirm),
+        ],
+    });
+    const harness = await RouterTestingHarness.create();
+    document.body.append(harness.fixture.nativeElement as HTMLElement);
+    const http = TestBed.inject(HttpTestingController);
+    await harness.navigateByUrl(url ?? `/gastos-grupo/${EDIT_ID}/editar`);
+    await flushCategories(http);
+    await settle(harness.fixture);
+    if (url === undefined) {
+        http.expectOne(EXPENSE_URL).flush(data);
+        await settle(harness.fixture);
+        http.expectOne(MEMBERS_URL).flush({ data: members });
+        await settle(harness.fixture);
+    }
+    return { harness, http, confirm, router: TestBed.inject(Router), ...formView(harness.fixture) };
+}
+
+describe("ExpenseFormPageComponent: edición", () => {
+    it("precarga los campos, muestra al pagador como dato fijo y cambia título y botón", async () => {
+        const v = await setupEdit();
+        expect(query(v.el, "h1").textContent.trim()).toBe("Editar gasto compartido");
+        expect(v.el.textContent).toContain("Corrige los datos del gasto GAS-000001.");
+        expect(v.field("Descripción").value).toBe("Despensa");
+        expect(v.field("Monto total").value).toBe("1860.00");
+        expect(v.field("Categoría").value).toBe(ALIMENTOS_ID);
+        expect(v.field("Fecha").value).toBe("2026-12-12");
+        expect(v.has("Quién pagó")).toBe(false);
+        expect(query(v.el, "[data-testid='fixed-payer']").textContent.trim()).toBe("Miembro ·c3d4");
+        expect(v.el.textContent).toContain("Quien pagó no se puede cambiar.");
+        expect(v.el.querySelector("button[type='submit']")?.textContent.trim()).toBe("Guardar cambios");
+        expect(v.el.querySelector<HTMLAnchorElement>("a[href='/gastos-grupo/" + EDIT_ID + "']")).not.toBeNull();
+    });
+
+    it("la división actual se precarga personalizada y envía los montos en centavos sin pagador ni grupo", async () => {
+        const v = await setupEdit();
+        expect(v.field("Monto de Miembro ·e5f6").value).toBe("930.00");
+        v.type("Descripción", "Despensa semanal");
+        await v.submit();
+        const request = v.http.expectOne(EXPENSE_URL);
+        expect(request.request.method).toBe("PATCH");
+        expect(request.request.body).toEqual({
+            description: "Despensa semanal",
+            categoryId: ALIMENTOS_ID,
+            amountInCents: 186_000,
+            notes: null,
+            date: "2026-12-12T18:00:00.000Z",
+            split: [
+                { userId: ANA_ID, amountInCents: 46_500 },
+                { userId: LUIS_ID, amountInCents: 46_500 },
+                { userId: REA_ID, amountInCents: 93_000 },
+            ],
+        });
+        request.flush(expense({ description: "Despensa semanal" }));
+        await settle(v.harness.fixture);
+        expect(toasts()).toContain("Gasto actualizado.");
+        expect(v.router.url).toBe(`/gastos-grupo/${EDIT_ID}`);
+    });
+
+    it("un reparto igualitario se precarga en «Partes iguales» y se reenvía recalculado al cambiar el monto", async () => {
+        const v = await setupEdit({
+            data: expense({
+                amountInCents: 10_000,
+                shares: [
+                    [ANA_ID, 3_334],
+                    [LUIS_ID, 3_333],
+                    [REA_ID, 3_333],
+                ],
+            }),
+        });
+        expect(radio(v, "Partes iguales").getAttribute("aria-checked")).toBe("true");
+        v.type("Monto total", "90.00");
+        await v.submit();
+        const body = v.http.expectOne(EXPENSE_URL).request.body as { amountInCents: number; split: unknown[] };
+        expect(body.amountInCents).toBe(9_000);
+        expect(body.split).toEqual([
+            { userId: ANA_ID, amountInCents: 3_000 },
+            { userId: LUIS_ID, amountInCents: 3_000 },
+            { userId: REA_ID, amountInCents: 3_000 },
+        ]);
+    });
+
+    it("cambiar el monto sin ajustar una división personalizada no envía y avisa la diferencia", async () => {
+        const v = await setupEdit();
+        v.type("Monto total", "2000.00");
+        await v.submit();
+        v.http.expectNone(EXPENSE_URL);
+        expect(query(v.el, "[data-testid='split-error']").textContent).toContain("La división debe sumar $2,000.00");
+    });
+
+    it("un 409 explica que deja deudas del hogar sin respaldo y conserva lo capturado", async () => {
+        const v = await setupEdit();
+        v.type("Descripción", "Otra");
+        await v.submit();
+        const { body, init } = failure(409, "conflict");
+        v.http.expectOne(EXPENSE_URL).flush(body, init);
+        await settle(v.harness.fixture);
+        expect(v.el.textContent).toContain(
+            "No se puede guardar este cambio porque deja deudas del hogar sin respaldo.",
+        );
+        expect(v.field("Descripción").value).toBe("Otra");
+        expect(v.router.url).toContain("/editar");
+    });
+
+    it("un 422 refresca la plantilla de miembros y avisa sin perder datos", async () => {
+        const v = await setupEdit();
+        v.type("Descripción", "Otra");
+        await v.submit();
+        const { body, init } = failure(422, "unprocessable_entity");
+        v.http.expectOne(EXPENSE_URL).flush(body, init);
+        await settle(v.harness.fixture);
+        expect(v.el.textContent).toContain("No se pudo guardar: revisa que la categoría exista");
+        expect(v.field("Descripción").value).toBe("Otra");
+        v.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+    });
+
+    it("un 403 muestra quién puede editar y un 404 avisa y vuelve a la lista", async () => {
+        const denied = await setupEdit();
+        await denied.submit();
+        const forbidden = failure(403, "forbidden");
+        denied.http.expectOne(EXPENSE_URL).flush(forbidden.body, forbidden.init);
+        await settle(denied.harness.fixture);
+        expect(denied.el.textContent).toContain("Solo quien pagó o quien administra el hogar puede editar");
+        resetBody();
+
+        const gone = await setupEdit();
+        await gone.submit();
+        const missing = failure(404, "not_found");
+        gone.http.expectOne(EXPENSE_URL).flush(missing.body, missing.init);
+        await settle(gone.harness.fixture);
+        expect(gone.router.url).toBe("/gastos-grupo");
+        expect(toasts()).toContain("Este gasto ya no existe.");
+    });
+
+    it("un miembro que no pagó vuelve al detalle con el aviso de que no puede editar", async () => {
+        const members = [member(ANA_ID, "MEMBER"), member(LUIS_ID, "GROUP_ADMIN")];
+        const v = await setupEdit({ members });
+        expect(v.router.url).toBe(`/gastos-grupo/${EDIT_ID}`);
+        expect(toasts()).toContain("No puedes editar este gasto con tu rol en el hogar.");
+        expect(v.el.querySelector("form")).toBeNull();
+    });
+
+    it("un id mal formado muestra «No encontramos este gasto» sin pedir el gasto", async () => {
+        const v = await setupEdit({ url: "/gastos-grupo/no-es-un-id/editar" });
+        expect(v.el.textContent).toContain("No encontramos este gasto");
+        expect(v.el.querySelector("form")).toBeNull();
+        v.http.expectNone((r) => r.url.startsWith(EXPENSES_URL));
+    });
+
+    it("un gasto ajeno o inexistente (404 al cargar) muestra el estado de no encontrado", async () => {
+        const v = await setupEdit({ url: `/gastos-grupo/${EDIT_ID}/editar` });
+        const { body, init } = failure(404, "not_found");
+        v.http.expectOne(EXPENSE_URL).flush(body, init);
+        await settle(v.harness.fixture);
+        expect(v.el.textContent).toContain("No encontramos este gasto");
+        expect(v.el.textContent).toContain("Volver a gastos");
+    });
+
+    it("el alta sigue igual: el 409 de un registro nuevo no se trata como deudas del hogar", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        const { body, init } = failure(409, "conflict");
+        v.http.expectOne(SPLIT_URL).flush(body, init);
+        await settle(v.harness.fixture);
+        expect(v.el.textContent).not.toContain("deudas del hogar sin respaldo");
+        expect(v.el.textContent).toContain("No sabemos si el gasto se guardó");
     });
 });

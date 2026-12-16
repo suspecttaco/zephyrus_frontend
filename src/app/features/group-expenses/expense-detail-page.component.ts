@@ -1,24 +1,30 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
-import { ActivatedRoute, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup, isUuid, MemberDirectory } from "@app/core/groups";
 import {
+    AlertComponent,
     AvatarComponent,
+    ButtonComponent,
     buttonClasses,
     CardDirective,
+    ConfirmDialogService,
     ErrorStateComponent,
     formatDate,
+    formatMoney,
     MoneyPipe,
     NOW,
     PageHeaderComponent,
     SkeletonComponent,
     TIME_ZONE,
+    ToastService,
     ValueFlashDirective,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { categoryIcon, ExpenseCategories } from "@app/core/expense-categories";
-import { myShareOf, type Expense } from "./expense-model";
+import { canManageExpense, myShareOf, type Expense } from "./expense-model";
+import { ExpenseMutations } from "./expense-mutations.service";
 import { ExpensesApi } from "./expenses-api.service";
 import { EXPENSE_TEXTS } from "./expenses-texts";
 
@@ -34,7 +40,9 @@ function isMissing(error: unknown): boolean {
     selector: "zx-expense-detail-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AlertComponent,
         AvatarComponent,
+        ButtonComponent,
         CardDirective,
         ErrorStateComponent,
         MoneyPipe,
@@ -64,6 +72,37 @@ function isMissing(error: unknown): boolean {
         } @else if (expense(); as data) {
             <div class="zx-item-in flex flex-col gap-gutter-xs">
                 <zx-page-header [title]="data.description" [subtitle]="subtitle()" />
+                @if (canManage()) {
+                    <div
+                        class="flex flex-wrap items-center gap-gutter-sm"
+                        role="group"
+                        [attr.aria-label]="texts.actionsRegion"
+                    >
+                        <a
+                            [class]="secondaryClasses"
+                            [routerLink]="['/gastos-grupo', data.id, 'editar']"
+                            data-testid="edit-expense"
+                        >
+                            <span class="material-symbols-outlined text-title-md" aria-hidden="true">edit</span>
+                            {{ texts.editAction }}
+                        </a>
+                        <button
+                            zxButton
+                            type="button"
+                            variant="destructive"
+                            [loading]="removing()"
+                            [loadingLabel]="texts.deleting"
+                            data-testid="delete-expense"
+                            (click)="confirmRemove(data)"
+                        >
+                            <span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+                            {{ texts.deleteAction }}
+                        </button>
+                    </div>
+                }
+                @if (actionError(); as message) {
+                    <zx-alert variant="error" data-testid="action-error">{{ message }}</zx-alert>
+                }
                 @if (otherHousehold(); as name) {
                     <p class="font-label text-label-md text-on-surface-variant" data-testid="household">
                         {{ texts.household(name) }}
@@ -191,6 +230,10 @@ export class ExpenseDetailPageComponent {
     private readonly auth = inject(AuthService);
     private readonly directory = inject(MemberDirectory);
     private readonly categories = inject(ExpenseCategories);
+    private readonly mutations = inject(ExpenseMutations);
+    private readonly dialog = inject(ConfirmDialogService);
+    private readonly toasts = inject(ToastService);
+    private readonly router = inject(Router);
     private readonly active = inject(ActiveGroup);
     private readonly now = inject(NOW);
     private readonly timeZone = inject(TIME_ZONE);
@@ -203,9 +246,19 @@ export class ExpenseDetailPageComponent {
     protected readonly expense = signal<Expense | null>(null);
     protected readonly error = signal<unknown>(null);
     protected readonly gone = signal(!isUuid(this.expenseId));
+    protected readonly removing = signal(false);
+    protected readonly actionError = signal<string | null>(null);
 
     protected readonly missing = computed(() => this.gone() || isMissing(this.error()));
     private readonly myId = computed(() => this.auth.user()?.id ?? null);
+    protected readonly canManage = computed(() => {
+        const data = this.expense();
+        if (data === null) {
+            return false;
+        }
+        const roster = this.directory.rosterOf(data.groupId);
+        return canManageExpense(data, this.myId(), this.auth.role(), roster?.status === "ready" ? roster.role : null);
+    });
     protected readonly categoryName = computed(() => {
         const data = this.expense();
         return data === null ? "" : (this.categories.byId(data.categoryId)?.name ?? "");
@@ -259,6 +312,44 @@ export class ExpenseDetailPageComponent {
         void this.fetch();
     }
 
+    protected async confirmRemove(data: Expense): Promise<void> {
+        if (this.removing()) {
+            return;
+        }
+        this.actionError.set(null);
+        const confirmed = await this.dialog.confirm({
+            title: EXPENSE_TEXTS.deleteTitle,
+            message: EXPENSE_TEXTS.deleteMessage(data.description, formatMoney(data.amountInCents)),
+            confirmLabel: EXPENSE_TEXTS.deleteConfirm,
+            cancelLabel: EXPENSE_TEXTS.deleteCancel,
+            destructive: true,
+        });
+        if (!confirmed) {
+            return;
+        }
+        this.removing.set(true);
+        const outcome = await this.mutations.remove(data.id);
+        this.removing.set(false);
+        switch (outcome.kind) {
+            case "removed":
+                this.toasts.show({ variant: "success", message: EXPENSE_TEXTS.deleted });
+                void this.router.navigate(["/gastos-grupo"], { replaceUrl: true });
+                return;
+            case "conflict":
+                this.actionError.set(EXPENSE_TEXTS.deleteConflict);
+                return;
+            case "forbidden":
+                this.actionError.set(EXPENSE_TEXTS.deleteForbidden);
+                return;
+            case "gone":
+                this.toasts.show({ variant: "error", message: EXPENSE_TEXTS.deleteGone });
+                void this.router.navigate(["/gastos-grupo"], { replaceUrl: true });
+                return;
+            default:
+                this.actionError.set(EXPENSE_TEXTS.deleteFailed);
+        }
+    }
+
     private date(value: string): string {
         return formatDate(value, { now: this.now(), timeZone: this.timeZone }, "medium");
     }
@@ -271,6 +362,7 @@ export class ExpenseDetailPageComponent {
             const expense = await firstValueFrom(this.api.get(this.expenseId));
             if (current === this.attempt) {
                 this.expense.set(expense);
+                this.directory.requestRosters([expense.groupId]);
             }
         } catch (error) {
             if (current === this.attempt) {

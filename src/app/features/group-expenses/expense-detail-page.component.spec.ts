@@ -1,8 +1,19 @@
 import { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
-import { provideRouter } from "@angular/router";
+import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
-import { ANA_ID, group, GROUP_ID, LUIS_ID, OTHER_GROUP_ID, REA_ID } from "@app/core/groups/group-fixtures";
+import type { GlobalRole } from "@app/core/auth";
+import {
+    ANA_ID,
+    group,
+    GROUP_ID,
+    LUIS_ID,
+    member,
+    OTHER_GROUP_ID,
+    REA_ID,
+    trio,
+} from "@app/core/groups/group-fixtures";
+import { ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
 import { ExpenseDetailPageComponent } from "./expense-detail-page.component";
 import { expense } from "./expense-fixtures";
@@ -11,6 +22,7 @@ import {
     CATEGORIES_URL,
     EXPENSES_URL,
     failure,
+    GROUPS_URL,
     flushActive,
     resetBody,
     settle,
@@ -21,14 +33,20 @@ const ID = "11111111-1111-4111-8111-111111111111";
 const FAMILIA = group({ name: "Familia Gómez" });
 const CASA = group({ id: OTHER_GROUP_ID, name: "Casa de playa" });
 
-async function setup(url = `/gastos-grupo/${ID}`, me = ANA_ID, groups = [FAMILIA]) {
+async function setup(
+    url = `/gastos-grupo/${ID}`,
+    me = ANA_ID,
+    groups = [FAMILIA],
+    role: GlobalRole = "MEMBER",
+    confirm = vi.fn().mockResolvedValue(true),
+) {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([
                 { path: "gastos-grupo/:id", component: ExpenseDetailPageComponent },
                 { path: "gastos-grupo", children: [] },
             ]),
-            ...baseProviders(testAuth("MEMBER", me), vi.fn()),
+            ...baseProviders(testAuth(role, me), confirm),
         ],
     });
     const harness = await RouterTestingHarness.create();
@@ -37,7 +55,7 @@ async function setup(url = `/gastos-grupo/${ID}`, me = ANA_ID, groups = [FAMILIA
     await harness.navigateByUrl(url);
     await flushActive(http, groups);
     await settle(harness.fixture);
-    return { harness, http, fixture: harness.fixture, el: harness.fixture.nativeElement as HTMLElement };
+    return { harness, http, confirm, fixture: harness.fixture, el: harness.fixture.nativeElement as HTMLElement };
 }
 
 type Env = Awaited<ReturnType<typeof setup>>;
@@ -179,5 +197,151 @@ describe("ExpenseDetailPageComponent", () => {
         expect(labels.join("|")).not.toMatch(/Editar|Eliminar|Borrar/);
         expect(query(env.el, "a[href='/gastos-grupo']").textContent).toContain("Volver a gastos");
         env.http.expectNone((r) => r.url.includes("/usuarios"));
+    });
+});
+
+const ROSTER_URL = `${GROUPS_URL}/${GROUP_ID}/miembros`;
+const actions = (env: Env) => ({
+    edit: env.el.querySelector<HTMLAnchorElement>("[data-testid='edit-expense']"),
+    remove: env.el.querySelector<HTMLButtonElement>("[data-testid='delete-expense']"),
+});
+
+async function arriveWithRoster(env: Env, roster: ReturnType<typeof trio> | "failed" | "pending", data = expense()) {
+    await arrive(env, data);
+    if (roster === "pending") {
+        return;
+    }
+    const request = env.http.expectOne(ROSTER_URL);
+    if (roster === "failed") {
+        const { body, init } = failure(500, "internal_server_error");
+        request.flush(body, init);
+    } else {
+        request.flush({ data: roster });
+    }
+    await settle(env.fixture);
+}
+
+afterEach(() => {
+    TestBed.inject(ToastService).clear();
+});
+
+describe("ExpenseDetailPageComponent: acciones de gasto", () => {
+    it("quien pagó ve «Editar» y «Eliminar» aunque su rol de grupo sea miembro", async () => {
+        const env = await setup(`/gastos-grupo/${ID}`, LUIS_ID);
+        await arriveWithRoster(env, trio());
+        expect(actions(env).edit?.getAttribute("href")).toBe(`/gastos-grupo/${ID}/editar`);
+        expect(actions(env).remove).not.toBeNull();
+        expect(env.el.querySelector("[role='group'][aria-label='Acciones del gasto']")).not.toBeNull();
+    });
+
+    it("el administrador del hogar ve las acciones aunque no haya pagado", async () => {
+        const env = await setup();
+        await arriveWithRoster(env, trio());
+        expect(actions(env).edit).not.toBeNull();
+        expect(actions(env).remove).not.toBeNull();
+    });
+
+    it("un miembro que no pagó no ve las acciones", async () => {
+        const env = await setup();
+        await arriveWithRoster(env, [member(ANA_ID, "MEMBER"), member(LUIS_ID, "GROUP_ADMIN")]);
+        expect(actions(env).edit).toBeNull();
+        expect(actions(env).remove).toBeNull();
+    });
+
+    it("un lector global no las ve ni siendo el pagador", async () => {
+        const env = await setup(`/gastos-grupo/${ID}`, LUIS_ID, [FAMILIA], "READER");
+        await arriveWithRoster(env, trio());
+        expect(actions(env).edit).toBeNull();
+        expect(actions(env).remove).toBeNull();
+    });
+
+    it("con el roster cargando o fallido quedan ocultas salvo para el pagador o el administrador global", async () => {
+        const loading = await setup();
+        await arriveWithRoster(loading, "pending");
+        expect(actions(loading).edit).toBeNull();
+        resetBody();
+
+        const failed = await setup();
+        await arriveWithRoster(failed, "failed");
+        expect(actions(failed).edit).toBeNull();
+        resetBody();
+
+        const payer = await setup(`/gastos-grupo/${ID}`, LUIS_ID);
+        await arriveWithRoster(payer, "pending");
+        expect(actions(payer).edit).not.toBeNull();
+        resetBody();
+
+        const admin = await setup(`/gastos-grupo/${ID}`, ANA_ID, [FAMILIA], "HOUSEHOLD_ADMIN");
+        await arriveWithRoster(admin, "failed");
+        expect(actions(admin).remove).not.toBeNull();
+    });
+
+    it("eliminar confirma de forma destructiva, borra, avisa y vuelve a la lista", async () => {
+        const env = await setup();
+        await arriveWithRoster(env, trio());
+        actions(env).remove?.click();
+        await settle(env.fixture);
+        expect(env.confirm).toHaveBeenCalledWith(
+            expect.objectContaining({
+                destructive: true,
+                message:
+                    "Se eliminará «Despensa» por $1,860.00 y sus participaciones. Es irreversible y actualiza los saldos del hogar.",
+            }),
+        );
+        const request = env.http.expectOne(`${EXPENSES_URL}/${ID}`);
+        expect(request.request.method).toBe("DELETE");
+        request.flush(null, { status: 204, statusText: "No Content" });
+        await settle(env.fixture);
+        expect(TestBed.inject(Router).url).toBe("/gastos-grupo");
+        expect(
+            TestBed.inject(ToastService)
+                .toasts()
+                .map((toast) => toast.message),
+        ).toEqual(["Gasto eliminado."]);
+    });
+
+    it("si se cancela la confirmación no se llama a la API", async () => {
+        const env = await setup(`/gastos-grupo/${ID}`, ANA_ID, [FAMILIA], "MEMBER", vi.fn().mockResolvedValue(false));
+        await arriveWithRoster(env, trio());
+        actions(env).remove?.click();
+        await settle(env.fixture);
+        env.http.expectNone(`${EXPENSES_URL}/${ID}`);
+        expect(TestBed.inject(Router).url).toBe(`/gastos-grupo/${ID}`);
+    });
+
+    it("un 409 por deudas del hogar muestra el mensaje y no navega", async () => {
+        const env = await setup();
+        await arriveWithRoster(env, trio());
+        actions(env).remove?.click();
+        await settle(env.fixture);
+        const { body, init } = failure(409, "conflict");
+        env.http.expectOne(`${EXPENSES_URL}/${ID}`).flush(body, init);
+        await settle(env.fixture);
+        expect(text(query(env.el, "[data-testid='action-error']"))).toContain(
+            "No se puede eliminar este gasto porque tiene deudas del hogar pendientes.",
+        );
+        expect(TestBed.inject(Router).url).toBe(`/gastos-grupo/${ID}`);
+        expect(actions(env).remove?.disabled).toBeFalsy();
+    });
+
+    it("un 403 explica quién puede eliminar y un 404 vuelve a la lista", async () => {
+        const forbidden = await setup();
+        await arriveWithRoster(forbidden, trio());
+        actions(forbidden).remove?.click();
+        await settle(forbidden.fixture);
+        const denied = failure(403, "forbidden");
+        forbidden.http.expectOne(`${EXPENSES_URL}/${ID}`).flush(denied.body, denied.init);
+        await settle(forbidden.fixture);
+        expect(text(query(forbidden.el, "[data-testid='action-error']"))).toContain("Solo quien pagó");
+        resetBody();
+
+        const gone = await setup();
+        await arriveWithRoster(gone, trio());
+        actions(gone).remove?.click();
+        await settle(gone.fixture);
+        const missing = failure(404, "not_found");
+        gone.http.expectOne(`${EXPENSES_URL}/${ID}`).flush(missing.body, missing.init);
+        await settle(gone.fixture);
+        expect(TestBed.inject(Router).url).toBe("/gastos-grupo");
     });
 });

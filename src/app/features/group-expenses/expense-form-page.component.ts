@@ -12,7 +12,7 @@ import {
     type AnimationCallbackEvent,
 } from "@angular/core";
 import { form, FormField, submit, validate, type FieldTree } from "@angular/forms/signals";
-import { Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import {
     ApiError,
     describeApiError,
@@ -21,7 +21,7 @@ import {
     translateValidationMessage,
 } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { ActiveGroup, GroupsApi, MemberDirectory, roleOf, type Member } from "@app/core/groups";
+import { ActiveGroup, GroupsApi, isUuid, MemberDirectory, roleOf, type Member } from "@app/core/groups";
 import {
     AlertComponent,
     bindServerErrors,
@@ -46,8 +46,19 @@ import {
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { ExpenseCategories } from "@app/core/expense-categories";
-import { buildExpenseBody, canChoosePayer, canRegisterExpense, type ExpenseFormValue } from "./expense-model";
+import {
+    buildExpenseBody,
+    buildUpdateExpenseBody,
+    canChoosePayer,
+    canManageExpense,
+    canRegisterExpense,
+    toExpenseFormValue,
+    toSplitState,
+    type Expense,
+    type ExpenseFormValue,
+} from "./expense-model";
 import { ExpenseMutations, type ExpenseOutcome } from "./expense-mutations.service";
+import { ExpensesApi } from "./expenses-api.service";
 import { validateSplit, type SplitState } from "./expense-split";
 import { EXPENSE_MESSAGES, EXPENSE_TEXTS } from "./expenses-texts";
 import { SplitEditorComponent, type EditorMember } from "./split-editor.component";
@@ -89,9 +100,18 @@ function signatureOf(value: ExpenseFormValue, split: SplitState): string {
     ],
     host: { class: "flex w-full max-w-3xl flex-col gap-gutter-lg" },
     template: `
-        <zx-page-header [title]="texts.formTitle" [subtitle]="subtitle()" />
+        <zx-page-header [title]="title()" [subtitle]="subtitle()" />
 
-        @if (active.status() === "error") {
+        @if (gone()) {
+            <zx-error-state
+                icon="search_off"
+                [title]="texts.notFoundTitle"
+                [message]="texts.notFoundMessage"
+                [retryable]="false"
+            >
+                <a [class]="secondaryClasses" routerLink="/gastos-grupo">{{ texts.backToList }}</a>
+            </zx-error-state>
+        } @else if (!editing && active.status() === "error") {
             <zx-error-state (retry)="active.refresh()" />
         } @else if (loadError() !== null) {
             <zx-error-state [error]="loadError()" (retry)="reload()" />
@@ -140,7 +160,20 @@ function signatureOf(value: ExpenseFormValue, split: SplitState): string {
                         [formField]="expenseForm.categoryId"
                     />
                     <zx-date-field [label]="texts.date" [formField]="expenseForm.date" />
-                    @if (choosePayer()) {
+                    @if (editing) {
+                        <div class="flex flex-col gap-gutter-xs">
+                            <span class="font-label text-label-lg text-on-surface">{{ texts.payer }}</span>
+                            <p
+                                class="m-0 flex min-h-11 items-center text-body-md text-on-surface"
+                                data-testid="fixed-payer"
+                            >
+                                {{ payerName() }}
+                            </p>
+                            <span class="font-label text-label-md text-on-surface-variant">{{
+                                texts.payerFixedHint
+                            }}</span>
+                        </div>
+                    } @else if (choosePayer()) {
                         <zx-select-field
                             [label]="texts.payer"
                             [options]="payerOptions()"
@@ -173,14 +206,14 @@ function signatureOf(value: ExpenseFormValue, split: SplitState): string {
                     [serverIssue]="participantsIssue()"
                 />
                 <div class="flex flex-col-reverse gap-gutter-sm sm:flex-row sm:justify-end">
-                    <a [class]="secondaryClasses" routerLink="/gastos-grupo">{{ texts.cancel }}</a>
+                    <a [class]="secondaryClasses" [routerLink]="cancelLink()">{{ texts.cancel }}</a>
                     <button
                         zxButton
                         type="submit"
                         [loading]="expenseForm().submitting()"
                         [loadingLabel]="texts.submitting"
                     >
-                        {{ texts.submit }}
+                        {{ editing ? texts.saveChanges : texts.submit }}
                     </button>
                 </div>
             </form>
@@ -192,6 +225,8 @@ export class ExpenseFormPageComponent {
     private readonly groupsApi = inject(GroupsApi);
     private readonly directory = inject(MemberDirectory);
     private readonly mutations = inject(ExpenseMutations);
+    private readonly expensesApi = inject(ExpensesApi);
+    private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
     private readonly toasts = inject(ToastService);
     private readonly injector = inject(Injector);
@@ -204,6 +239,8 @@ export class ExpenseFormPageComponent {
     private sending = false;
     private initial: string | null = null;
 
+    protected readonly editId = this.route.snapshot.paramMap.get("id");
+    protected readonly editing = this.editId !== null;
     protected readonly active = inject(ActiveGroup);
     protected readonly categories = inject(ExpenseCategories);
     protected readonly texts = EXPENSE_TEXTS;
@@ -212,6 +249,8 @@ export class ExpenseFormPageComponent {
     protected readonly loadError = signal<unknown>(null);
     protected readonly formError = signal<string | null>(null);
     protected readonly unknownResult = signal(false);
+    protected readonly gone = signal(this.editing && !isUuid(this.editId ?? ""));
+    private readonly loaded = signal<Expense | null>(null);
     protected readonly splitSubmitted = signal(false);
     protected readonly participantsIssue = signal<string | null>(null);
     protected readonly split = signal<SplitState>({ mode: "equal", marked: new Set(), amounts: new Map() });
@@ -228,9 +267,24 @@ export class ExpenseFormPageComponent {
     private readonly myRole = computed(() => roleOf(this.members() ?? [], this.myId()));
 
     protected readonly ready = computed(() => this.members() !== null && this.categories.status() === "ready");
-    protected readonly choosePayer = computed(() => canChoosePayer(this.auth.role(), this.myRole()));
+    protected readonly choosePayer = computed(() => !this.editing && canChoosePayer(this.auth.role(), this.myRole()));
+    protected readonly payerName = computed(() => {
+        const paidBy = this.loaded()?.paidBy;
+        if (paidBy === undefined) {
+            return "";
+        }
+        return paidBy === this.myId() ? EXPENSE_TEXTS.you : this.directory.nameOf(paidBy);
+    });
+    protected readonly title = computed(() => (this.editing ? EXPENSE_TEXTS.editTitle : EXPENSE_TEXTS.formTitle));
+    protected readonly cancelLink = computed(() =>
+        this.editing ? ["/gastos-grupo", this.editId ?? ""] : ["/gastos-grupo"],
+    );
     protected readonly total = computed(() => parseMoney(this.model().amount));
     protected readonly subtitle = computed(() => {
+        if (this.editing) {
+            const current = this.loaded();
+            return current === null ? undefined : EXPENSE_TEXTS.editSubtitle(current.folio);
+        }
         const name = this.active.active()?.name;
         return name === undefined ? undefined : EXPENSE_TEXTS.formSubtitle(name);
     });
@@ -280,6 +334,12 @@ export class ExpenseFormPageComponent {
 
     constructor() {
         this.categories.load();
+        if (this.editing) {
+            if (!this.gone()) {
+                void this.loadEdit();
+            }
+            return;
+        }
         effect(() => {
             const id = this.active.activeId();
             const status = this.active.status();
@@ -305,6 +365,10 @@ export class ExpenseFormPageComponent {
     }
 
     protected reload(): void {
+        if (this.editing) {
+            void this.loadEdit();
+            return;
+        }
         const id = this.active.activeId();
         if (id !== null) {
             void this.loadHousehold(id, false);
@@ -412,10 +476,36 @@ export class ExpenseFormPageComponent {
         }
     }
 
+    private async loadEdit(): Promise<void> {
+        this.loadError.set(null);
+        this.members.set(null);
+        try {
+            const expense = await firstValueFrom(this.expensesApi.get(this.editId ?? ""));
+            const { data: list } = await firstValueFrom(this.groupsApi.members(expense.groupId));
+            if (!canManageExpense(expense, this.myId(), this.auth.role(), roleOf(list, this.myId()))) {
+                this.toasts.show({ variant: "warning", message: EXPENSE_TEXTS.editReadOnlyNotice });
+                this.leaving = true;
+                void this.router.navigate(["/gastos-grupo", expense.id], { replaceUrl: true });
+                return;
+            }
+            this.loaded.set(expense);
+            this.split.set(toSplitState(expense, list));
+            this.model.set(toExpenseFormValue(expense, this.timeZone));
+            this.initial = signatureOf(this.model(), this.split());
+            this.members.set(list);
+        } catch (error) {
+            if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+                this.gone.set(true);
+            } else {
+                this.loadError.set(error);
+            }
+        }
+    }
+
     private async refreshMembers(groupId: string): Promise<void> {
         this.directory.invalidateRoster(groupId);
         const list = await this.fetchMembers(groupId);
-        if (list === null || groupId !== this.active.activeId()) {
+        if (list === null || groupId !== (this.loaded()?.groupId ?? this.active.activeId())) {
             return;
         }
         this.members.set(list);
@@ -429,7 +519,60 @@ export class ExpenseFormPageComponent {
         );
     }
 
+    private async sendUpdate(current: Expense) {
+        const amountInCents = this.total();
+        if (amountInCents === null) {
+            return undefined;
+        }
+        const body = buildUpdateExpenseBody(this.model(), {
+            amountInCents,
+            originalDate: todayCivil(new Date(current.date), this.timeZone),
+            originalIso: current.date,
+            timeZone: this.timeZone,
+            members: this.editorMembers(),
+            split: this.split(),
+        });
+        return this.handleUpdate(await this.mutations.update(current.id, body), current);
+    }
+
+    private handleUpdate(outcome: ExpenseOutcome, current: Expense) {
+        switch (outcome.kind) {
+            case "updated":
+                this.toasts.show({ variant: "success", message: EXPENSE_TEXTS.updated });
+                this.leaving = true;
+                void this.router.navigate(["/gastos-grupo", current.id], { replaceUrl: true });
+                return undefined;
+            case "conflict":
+                this.formError.set(EXPENSE_TEXTS.updateConflict);
+                return undefined;
+            case "invalid":
+                return this.bindInvalid(outcome.error);
+            case "forbidden":
+                this.formError.set(EXPENSE_TEXTS.updateForbidden);
+                return undefined;
+            case "gone":
+                this.toasts.show({ variant: "error", message: EXPENSE_TEXTS.deleteGone });
+                this.leaving = true;
+                void this.router.navigate(["/gastos-grupo"], { replaceUrl: true });
+                return undefined;
+            case "unprocessable":
+                this.formError.set(EXPENSE_TEXTS.updateUnprocessable);
+                void this.refreshMembers(current.groupId);
+                return undefined;
+            case "throttled":
+                this.formError.set(describeApiError(outcome.error));
+                return undefined;
+            default:
+                this.formError.set(EXPENSE_TEXTS.updateFailed);
+                return undefined;
+        }
+    }
+
     private async send() {
+        const current = this.loaded();
+        if (this.editing) {
+            return current === null ? undefined : this.sendUpdate(current);
+        }
         const groupId = this.active.activeId();
         const amountInCents = this.total();
         if (groupId === null || amountInCents === null) {
