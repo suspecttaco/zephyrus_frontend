@@ -133,6 +133,15 @@ function isMissing(error: unknown): boolean {
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">balance</span>
                         {{ texts.viewBalances }}
                     </a>
+                    <a
+                        [class]="secondaryClasses"
+                        routerLink="/prestamos"
+                        [queryParams]="{ hogar: data.id }"
+                        data-testid="view-loans"
+                    >
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">trending_up</span>
+                        {{ texts.viewLoans }}
+                    </a>
                     @if (myBadge(); as mine) {
                         <zx-badge [tone]="mine.tone" [icon]="mine.icon">{{ mine.label }}</zx-badge>
                     }

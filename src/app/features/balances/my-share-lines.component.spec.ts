@@ -63,7 +63,7 @@ describe("Mi parte: detalle (R7)", () => {
         expect(text(query(rowsOf(env)[0], "[data-testid='line-sentence']"))).toBe("Miembro ·a1b2 te debe");
     });
 
-    it("el gasto enlaza a /gastos-grupo/{refId} y las demás líneas son texto", async () => {
+    it("el gasto enlaza a /gastos-grupo/{refId}, el préstamo a /prestamos/{refId} y las demás líneas son texto", async () => {
         const env = await openLines(
             URL,
             detail([line(), settlementLine(), line({ type: "loan", origin: "LOAN", refId: CINEMA_EXPENSE_ID })]),
@@ -71,7 +71,7 @@ describe("Mi parte: detalle (R7)", () => {
         const [expense, settlement, loan] = rowsOf(env);
         expect(expense.querySelector("a")?.getAttribute("href")).toBe(`/gastos-grupo/${RENT_EXPENSE_ID}`);
         expect(settlement.querySelector("a")).toBeNull();
-        expect(loan.querySelector("a")).toBeNull();
+        expect(loan.querySelector("a")?.getAttribute("href")).toBe(`/prestamos/${CINEMA_EXPENSE_ID}`);
     });
 
     it("dos líneas del mismo gasto con distinta contraparte son filas distintas", async () => {
@@ -365,5 +365,22 @@ describe("Mi parte: línea de deuda del hogar", () => {
         const link = query(debt, "a[data-testid='debt-line-link']");
         expect(link.getAttribute("href")).toBe(`/deudas/${DEBT_REF}`);
         expect(expense.querySelector("a")?.getAttribute("href")).toBe(`/gastos-grupo/${RENT_EXPENSE_ID}`);
+    });
+});
+
+describe("Mi parte: línea de préstamo", () => {
+    const LOAN_REF = "55555555-5555-4555-8555-555555555501";
+
+    it("una línea loan enlaza a /prestamos/{refId} y loan_payment no enlaza", async () => {
+        const env = await openLines(
+            URL,
+            detail([
+                line({ type: "loan", origin: "LOAN", refId: LOAN_REF, description: "Seguro" }),
+                line({ type: "loan_payment", origin: "LOAN", refId: LOAN_REF, description: "Abono" }),
+            ]),
+        );
+        const [loan, payment] = rowsOf(env);
+        expect(query(loan, "a[data-testid='loan-line-link']").getAttribute("href")).toBe(`/prestamos/${LOAN_REF}`);
+        expect(payment.querySelector("a")).toBeNull();
     });
 });

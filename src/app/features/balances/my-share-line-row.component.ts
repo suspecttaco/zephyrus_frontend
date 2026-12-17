@@ -33,6 +33,10 @@ const LINK =
             <a [class]="linkClasses" [routerLink]="['/deudas', line().refId]" data-testid="debt-line-link">
                 <ng-container [ngTemplateOutlet]="content" />
             </a>
+        } @else if (isLoan()) {
+            <a [class]="linkClasses" [routerLink]="['/prestamos', line().refId]" data-testid="loan-line-link">
+                <ng-container [ngTemplateOutlet]="content" />
+            </a>
         } @else {
             <div [class]="rowClasses">
                 <ng-container [ngTemplateOutlet]="content" />
@@ -90,6 +94,7 @@ export class MyShareLineRowComponent {
     protected readonly rowClasses = ROW;
     protected readonly linkClasses = `${ROW} ${LINK}`;
     protected readonly isExpense = computed(() => this.line().type === "expense");
+    protected readonly isLoan = computed(() => this.line().type === "loan");
     protected readonly isDebt = computed(() => this.line().type === "household_debt");
     protected readonly icon = computed(() => labelOf(ORIGIN_ICONS, this.line().origin, "sell"));
     protected readonly typeLabel = computed(() => labelOf(TYPE_LABELS, this.line().type));

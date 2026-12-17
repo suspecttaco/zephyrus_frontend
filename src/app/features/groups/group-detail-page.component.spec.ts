@@ -577,3 +577,12 @@ describe("GroupDetailPageComponent: quitar miembros", () => {
         expect(env.el.querySelectorAll("zx-member-row button")).toHaveLength(2);
     });
 });
+
+describe("GroupDetailPageComponent: enlace a préstamos e inversiones", () => {
+    it("«Ver préstamos e inversiones» apunta a /prestamos con ?hogar= del grupo", async () => {
+        const env = await open();
+        const link = query(env.el, "a[data-testid='view-loans']");
+        expect(spacedText(link).trim()).toContain("Ver préstamos e inversiones");
+        expect(link.getAttribute("href")).toBe(`/prestamos?hogar=${GROUP_ID}`);
+    });
+});

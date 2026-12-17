@@ -23,6 +23,7 @@ export const GROUP_TEXTS = {
     active: "Activo",
     makeActive: "Hacer activo",
     viewBalances: "Ver balances y plan",
+    viewLoans: "Ver préstamos e inversiones",
     makeActiveFor: (name: string) => `Hacer activo ${name}`,
     viewDetail: "Ver detalle",
     memberCount: (count: number) => (count === 1 ? "1 miembro" : `${String(count)} miembros`),
