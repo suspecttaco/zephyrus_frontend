@@ -158,4 +158,9 @@ describe("catálogo de navegación", () => {
             icon: "history",
         });
     });
+
+    it("«Préstamos e inversiones» declara «inversiones» como destino hermano y ningún otro ítem lo hace", () => {
+        expect(NAV_ITEMS.find((item) => item.id === "loans")?.also).toEqual(["inversiones"]);
+        expect(NAV_ITEMS.filter((item) => item.also !== undefined).map((item) => item.id)).toEqual(["loans"]);
+    });
 });

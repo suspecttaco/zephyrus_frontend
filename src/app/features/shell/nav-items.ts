@@ -5,6 +5,7 @@ export interface NavItem {
     icon: string;
     list?: boolean;
     exact?: boolean;
+    also?: readonly string[];
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -31,7 +32,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     { id: "debts", path: "deudas", label: "Deudas del hogar", icon: "account_balance" },
     { id: "lists", path: "listas", label: "Listas compartidas", icon: "shopping_cart" },
     { id: "people", path: "personas", label: "Personas", icon: "group" },
-    { id: "loans", path: "prestamos", label: "Préstamos e inversiones", icon: "trending_up" },
+    { id: "loans", path: "prestamos", label: "Préstamos e inversiones", icon: "trending_up", also: ["inversiones"] },
     {
         id: "reports",
         path: "reportes",

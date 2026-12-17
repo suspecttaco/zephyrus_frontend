@@ -35,6 +35,10 @@ async function setup(url = "/") {
                 { path: "deudas", component: BlankComponent },
                 { path: "deudas/nueva", component: BlankComponent },
                 { path: "deudas/:id", component: BlankComponent },
+                { path: "prestamos", component: BlankComponent },
+                { path: "prestamos/:id", component: BlankComponent },
+                { path: "inversiones", component: BlankComponent },
+                { path: "inversiones/:id", component: BlankComponent },
             ]),
         ],
     });
@@ -136,6 +140,35 @@ describe("NavListComponent", () => {
 
         it("Inicio sigue activo con ?dias=7", async () => {
             const view = await withMovements("/?dias=7");
+            expect(links(view.root).map((a) => a.getAttribute("aria-current"))).toEqual(["page", null]);
+        });
+    });
+
+    describe("destinos hermanos (also)", () => {
+        async function withLoans(url: string) {
+            const view = await setup(url);
+            view.host.items.set(NAV_ITEMS.filter((item) => ["home", "loans"].includes(item.id)));
+            view.fixture.detectChanges();
+            await view.fixture.whenStable();
+            view.fixture.detectChanges();
+            return view;
+        }
+
+        it.each(["/prestamos", "/prestamos/abc?x=1", "/inversiones", "/inversiones/abc?vista=rendimientos"])(
+            "«Préstamos e inversiones» queda con aria-current en %s",
+            async (url) => {
+                const view = await withLoans(url);
+                expect(links(view.root).map((a) => a.getAttribute("aria-current"))).toEqual([null, "page"]);
+            },
+        );
+
+        it("al navegar de /prestamos a /inversiones sigue activo y al volver a / se apaga", async () => {
+            const view = await withLoans("/prestamos");
+            await view.harness.navigateByUrl("/inversiones");
+            view.fixture.detectChanges();
+            expect(links(view.root).map((a) => a.getAttribute("aria-current"))).toEqual([null, "page"]);
+            await view.harness.navigateByUrl("/");
+            view.fixture.detectChanges();
             expect(links(view.root).map((a) => a.getAttribute("aria-current"))).toEqual(["page", null]);
         });
     });
