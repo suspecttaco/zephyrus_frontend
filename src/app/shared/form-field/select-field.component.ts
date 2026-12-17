@@ -4,6 +4,7 @@ import { FieldBase } from "./field-base";
 export interface SelectOption {
     value: string;
     label: string;
+    disabled?: boolean;
 }
 
 @Component({
@@ -26,7 +27,13 @@ export interface SelectOption {
                 (blur)="touch.emit()"
             >
                 @for (option of options(); track option.value) {
-                    <option [value]="option.value" [selected]="option.value === value()">{{ option.label }}</option>
+                    <option
+                        [value]="option.value"
+                        [disabled]="option.disabled === true"
+                        [selected]="option.value === value()"
+                    >
+                        {{ option.label }}
+                    </option>
                 }
             </select>
             <span

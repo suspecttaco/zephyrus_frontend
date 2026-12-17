@@ -47,6 +47,17 @@ class FormHostComponent {
     readonly f = form(this.model);
 }
 
+@Component({
+    imports: [SelectFieldComponent],
+    template: `<zx-select-field label="Persona" [options]="options" value="A" />`,
+})
+class DisabledOptionHostComponent {
+    readonly options: SelectOption[] = [
+        { value: "A", label: "Ana" },
+        { value: "B", label: "Beto", disabled: true },
+    ];
+}
+
 function plain() {
     const fixture = TestBed.createComponent(PlainHostComponent);
     fixture.detectChanges();
@@ -110,5 +121,12 @@ describe("SelectFieldComponent", () => {
         host.disabled.set(true);
         fixture.detectChanges();
         expect(select().disabled).toBe(true);
+    });
+
+    it("una opción con disabled queda deshabilitada y las demás no", () => {
+        const fixture = TestBed.createComponent(DisabledOptionHostComponent);
+        fixture.detectChanges();
+        const options = [...(fixture.nativeElement as HTMLElement).querySelectorAll("option")];
+        expect(options.map((option) => option.disabled)).toEqual([false, true]);
     });
 });
