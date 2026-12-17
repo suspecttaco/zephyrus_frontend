@@ -1,5 +1,5 @@
 import { HttpErrorResponse, type HttpInterceptorFn } from "@angular/common/http";
-import { catchError, throwError } from "rxjs";
+import { catchError, from, switchMap, throwError, type Observable } from "rxjs";
 import { ApiError, isBackendErrorCode, type ApiErrorDetail } from "./api-error";
 
 export function toApiError(error: unknown): ApiError {
@@ -21,8 +21,39 @@ export function toApiError(error: unknown): ApiError {
     return new ApiError(error.status, "unexpected_error", "Unexpected error", [], requestId, retryAfterSeconds);
 }
 
+function parseJson(text: string): unknown {
+    try {
+        return JSON.parse(text);
+    } catch {
+        return null;
+    }
+}
+
+// Una descarga pide el archivo como Blob y el servidor responde sus errores en JSON: se lee para no perder el código.
+function readBlobError(error: HttpErrorResponse): Observable<never> {
+    const blob = error.error as Blob;
+    return from(blob.text()).pipe(
+        switchMap((text) => {
+            const readable = new HttpErrorResponse({
+                error: parseJson(text),
+                headers: error.headers,
+                status: error.status,
+                url: error.url ?? undefined,
+            });
+            return throwError(() => toApiError(readable));
+        }),
+    );
+}
+
 export const errorInterceptor: HttpInterceptorFn = (req, next) =>
-    next(req).pipe(catchError((error: unknown) => throwError(() => toApiError(error))));
+    next(req).pipe(
+        catchError((error: unknown) => {
+            if (error instanceof HttpErrorResponse && error.error instanceof Blob && /json/i.test(error.error.type)) {
+                return readBlobError(error);
+            }
+            return throwError(() => toApiError(error));
+        }),
+    );
 
 function parseRetryAfter(value: string | null): number | null {
     if (value === null || !/^\d+$/.test(value.trim())) {

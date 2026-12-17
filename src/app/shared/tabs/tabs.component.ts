@@ -9,7 +9,7 @@ export interface TabOption {
 }
 
 const TAB =
-    "relative z-10 min-h-11 flex-1 rounded-sm px-gutter-md py-gutter-xs font-label text-label-lg transition-colors duration-state-change " +
+    "relative z-10 min-h-11 flex-1 rounded-sm px-gutter-sm py-gutter-xs sm:px-gutter-md font-label text-label-lg transition-colors duration-state-change " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100 " +
     "disabled:cursor-not-allowed disabled:opacity-60";
 const SELECTED = "text-primary border border-transparent";

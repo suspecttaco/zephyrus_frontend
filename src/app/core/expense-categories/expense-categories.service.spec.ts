@@ -83,4 +83,47 @@ describe("ExpenseCategories", () => {
         await tick();
         expect(categories.status()).toBe("ready");
     });
+
+    describe("reload", () => {
+        async function loaded() {
+            const env = setup();
+            env.categories.load();
+            env.http.expectOne((r) => r.url === URL).flush(categoryPage());
+            await tick();
+            return env;
+        }
+
+        it("conserva la lista y el estado mientras llega la nueva y luego la reemplaza", async () => {
+            const { categories, http } = await loaded();
+            categories.reload();
+            expect(categories.status()).toBe("ready");
+            expect(categories.categories()).toHaveLength(7);
+            const page = categoryPage();
+            http.expectOne((r) => r.url === URL).flush({ ...page, data: [...page.data.slice(0, 2)] });
+            await tick();
+            expect(categories.categories()).toHaveLength(2);
+        });
+
+        it("si falla no vacía lo mostrado", async () => {
+            const { categories, http } = await loaded();
+            categories.reload();
+            http.expectOne((r) => r.url === URL).flush({}, { status: 500, statusText: "e" });
+            await tick();
+            expect(categories.status()).toBe("ready");
+            expect(categories.categories()).toHaveLength(7);
+        });
+
+        it("descarta una respuesta tardía de una recarga anterior", async () => {
+            const { categories, http } = await loaded();
+            categories.reload();
+            categories.reload();
+            const [first, second] = http.match((r) => r.url === URL);
+            const page = categoryPage();
+            second.flush({ ...page, data: page.data.slice(0, 3) });
+            await tick();
+            first.flush({ ...page, data: page.data.slice(0, 1) });
+            await tick();
+            expect(categories.categories()).toHaveLength(3);
+        });
+    });
 });

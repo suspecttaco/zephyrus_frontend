@@ -59,6 +59,25 @@
     animation: zx-bar-in var(--zx-duration-slow) var(--zx-ease-standard) backwards;
 }
 
+.zx-chart-in {
+    transform-origin: center;
+    animation: zx-chart-in var(--zx-duration-slow) var(--zx-ease-enter) backwards;
+}
+
+.zx-chart-grow-y {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: zx-chart-grow-y var(--zx-duration-slow) var(--zx-ease-standard) backwards;
+    animation-delay: calc(var(--zx-index, 0) * var(--zx-stagger-step));
+}
+
+.zx-chart-grow-x {
+    transform-box: fill-box;
+    transform-origin: var(--zx-chart-origin, left) center;
+    animation: zx-chart-grow-x var(--zx-duration-slow) var(--zx-ease-standard) backwards;
+    animation-delay: calc(var(--zx-index, 0) * var(--zx-stagger-step));
+}
+
 .zx-value-flash {
     animation: zx-value-flash var(--zx-duration-slow) var(--zx-ease-standard);
 }
@@ -143,6 +162,27 @@
     }
 }
 
+@keyframes zx-chart-in {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+}
+
+@keyframes zx-chart-grow-y {
+    from {
+        opacity: 0;
+        transform: scaleY(0);
+    }
+}
+
+@keyframes zx-chart-grow-x {
+    from {
+        opacity: 0;
+        transform: scaleX(0);
+    }
+}
+
 @keyframes zx-pulse {
     0%,
     100% {
@@ -194,6 +234,9 @@
     .zx-toast-in,
     .zx-scrim,
     .zx-drawer-panel,
+    .zx-chart-in,
+    .zx-chart-grow-y,
+    .zx-chart-grow-x,
     .zx-error-msg {
         animation: zx-fade-in var(--zx-duration-fast) linear backwards !important;
     }
@@ -204,6 +247,11 @@
     .zx-scrim-out,
     .zx-drawer-out {
         animation: zx-fade-out var(--zx-duration-fast) linear forwards !important;
+    }
+
+    .zx-chart-grow-y,
+    .zx-chart-grow-x {
+        animation-delay: 0ms !important;
     }
 
     .zx-item-in {

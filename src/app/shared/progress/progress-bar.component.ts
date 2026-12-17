@@ -1,15 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 
-export type ProgressVariant = "normal" | "installments";
+export type ProgressVariant = "normal" | "installments" | "warning" | "exceeded";
 
-const FILLS: Record<ProgressVariant, string> = { normal: "bg-primary", installments: "bg-success" };
+const FILLS: Record<ProgressVariant, string> = {
+    normal: "bg-primary",
+    installments: "bg-success",
+    warning: "bg-warning",
+    exceeded: "bg-error",
+};
 
 @Component({
     selector: "zx-progress-bar",
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         role: "progressbar",
-        class: "block h-2.5 w-full overflow-hidden rounded-full bg-surface-container",
+        class: "block h-2.5 w-full overflow-hidden rounded-full",
+        "[class.bg-surface-container]": "variant() !== 'exceeded'",
+        "[class.bg-error-container]": "variant() === 'exceeded'",
         "aria-valuemin": "0",
         "aria-valuemax": "100",
         "[attr.aria-valuenow]": "percent()",

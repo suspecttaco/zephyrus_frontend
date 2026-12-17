@@ -93,3 +93,17 @@ describe("motion.css", () => {
         expect(alpha).toBeGreaterThanOrEqual(0.4);
     });
 });
+
+describe("motion.css de las gráficas", () => {
+    it("la entrada solo usa opacity y transform y se reduce a un fundido", () => {
+        const entry = /@keyframes zx-chart-in \{([\s\S]*?)\n\}/.exec(BASE)?.[1] ?? "";
+        const grow = /@keyframes zx-chart-grow-y \{([\s\S]*?)\n\}/.exec(BASE)?.[1] ?? "";
+        expect(entry).toMatch(/opacity: 0/);
+        expect(grow).toContain("scaleY(0)");
+        expect(`${entry}${grow}`).not.toMatch(/\b(width|height|stroke-dashoffset)\s*:/);
+        for (const name of ["zx-chart-in", "zx-chart-grow-y", "zx-chart-grow-x"]) {
+            expect(REDUCED).toMatch(new RegExp(String.raw`\.${name}\b`));
+        }
+        expect(rule(REDUCED, "zx-chart-in")).toContain("zx-fade-in");
+    });
+});

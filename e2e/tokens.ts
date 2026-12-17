@@ -42,6 +42,12 @@ export const LIGHT_TOKENS: Record<string, string> = {
     "--zx-on-warning": "#ffffff",
     "--zx-warning-container": "#fef3c7",
     "--zx-on-warning-container": "#78350f",
+    "--zx-chart-1": "#1d4ed8",
+    "--zx-chart-2": "#0f766e",
+    "--zx-chart-3": "#b45309",
+    "--zx-chart-4": "#9333ea",
+    "--zx-chart-5": "#be185d",
+    "--zx-chart-6": "#475569",
 };
 
 export const DARK_TOKENS: Record<string, string> = {
@@ -87,4 +93,10 @@ export const DARK_TOKENS: Record<string, string> = {
     "--zx-on-warning": "#451a03",
     "--zx-warning-container": "#fef3c7",
     "--zx-on-warning-container": "#78350f",
+    "--zx-chart-1": "#b7c4ff",
+    "--zx-chart-2": "#5eead4",
+    "--zx-chart-3": "#fcd34d",
+    "--zx-chart-4": "#d8b4fe",
+    "--zx-chart-5": "#f9a8d4",
+    "--zx-chart-6": "#94a3b8",
 };

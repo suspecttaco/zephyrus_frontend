@@ -40,3 +40,15 @@ describe.each([
         expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
     });
 });
+
+describe.each([
+    ["claro", LIGHT_TOKENS],
+    ["oscuro", DARK_TOKENS],
+])("colores de serie de las gráficas en el tema %s", (_theme, tokens) => {
+    it.each([1, 2, 3, 4, 5, 6])("--zx-chart-%i ≥ 3:1 contra la superficie y su contenedor", (n) => {
+        const color = tokens[`--zx-chart-${String(n)}`];
+        expect(color).toBeDefined();
+        expect(ratio(color, tokens["--zx-surface"])).toBeGreaterThanOrEqual(3);
+        expect(ratio(color, tokens["--zx-surface-container"])).toBeGreaterThanOrEqual(3);
+    });
+});

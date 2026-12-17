@@ -66,4 +66,25 @@ describe("ProgressBarComponent", () => {
     it("la transición de ancho se anula con movimiento reducido", () => {
         expect(setup().fill().className).toContain("motion-reduce:transition-none");
     });
+
+    it("la variante de aviso rellena en ámbar y la excedida en rojo sobre contenedor de error", () => {
+        const { fixture, host, bar, fill } = setup();
+        host.variant.set("warning");
+        fixture.detectChanges();
+        expect(fill().classList.contains("bg-warning")).toBe(true);
+        expect(bar().classList.contains("bg-surface-container")).toBe(true);
+        host.variant.set("exceeded");
+        fixture.detectChanges();
+        expect(fill().classList.contains("bg-error")).toBe(true);
+        expect(bar().classList.contains("bg-error-container")).toBe(true);
+        expect(bar().classList.contains("bg-surface-container")).toBe(false);
+    });
+
+    it("el excedido sigue acotado a 100 en aria-valuenow", () => {
+        const { fixture, host, bar } = setup();
+        host.variant.set("exceeded");
+        host.value.set(111.36);
+        fixture.detectChanges();
+        expect(bar().getAttribute("aria-valuenow")).toBe("100");
+    });
 });

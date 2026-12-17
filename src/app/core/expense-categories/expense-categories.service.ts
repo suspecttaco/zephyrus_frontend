@@ -44,9 +44,16 @@ export class ExpenseCategories {
         }
     }
 
-    private async fetch(): Promise<void> {
+    // Tras escribir en el catálogo: conserva lo mostrado mientras llega la lista nueva y, si falla, no lo vacía.
+    reload(): void {
+        void this.fetch(this.state() !== null);
+    }
+
+    private async fetch(keepVisible = false): Promise<void> {
         const current = ++this.attempt;
-        this.statusState.set("loading");
+        if (!keepVisible) {
+            this.statusState.set("loading");
+        }
         try {
             const page = await firstValueFrom(this.api.get("/categoriagastos", { params: { query: { limit: 100 } } }));
             if (current === this.attempt) {
@@ -54,7 +61,7 @@ export class ExpenseCategories {
                 this.statusState.set("ready");
             }
         } catch {
-            if (current === this.attempt) {
+            if (current === this.attempt && !keepVisible) {
                 this.statusState.set("error");
             }
         }

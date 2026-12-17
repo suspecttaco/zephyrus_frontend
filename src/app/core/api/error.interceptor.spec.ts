@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors } fr
 import type { HttpInterceptorFn } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
-import { catchError, firstValueFrom, throwError } from "rxjs";
+import { catchError, firstValueFrom, of, throwError } from "rxjs";
 import { ApiError } from "./api-error";
 import { errorInterceptor, toApiError } from "./error.interceptor";
 
@@ -159,5 +159,54 @@ describe("errorInterceptor", () => {
         const result = firstValueFrom(TestBed.inject(HttpClient).get("/ok"));
         TestBed.inject(HttpTestingController).expectOne("/ok").flush({ ok: true });
         expect(await result).toEqual({ ok: true });
+    });
+});
+
+describe("errorInterceptor con cuerpo Blob", () => {
+    function setupBlob() {
+        TestBed.configureTestingModule({
+            providers: [provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting()],
+        });
+        return { http: TestBed.inject(HttpClient), controller: TestBed.inject(HttpTestingController) };
+    }
+
+    async function failWith(blob: Blob, status: number, headers: Record<string, string> = {}): Promise<unknown> {
+        const { http, controller } = setupBlob();
+        const result = firstValueFrom(
+            http.get("/file", { responseType: "blob" }).pipe(catchError((e: unknown) => of(e))),
+        );
+        controller.expectOne("/file").flush(blob, { status, statusText: "e", headers });
+        return result;
+    }
+
+    it("lee un cuerpo de error JSON dentro del blob y conserva código, estado y Retry-After", async () => {
+        const blob = new Blob([JSON.stringify(backendBody("service_unavailable"))], { type: "application/json" });
+        const error = (await failWith(blob, 503, { "Retry-After": "7" })) as ApiError;
+        expect(error).toBeInstanceOf(ApiError);
+        expect([error.status, error.code, error.retryAfterSeconds]).toEqual([503, "service_unavailable", 7]);
+    });
+
+    it("un 422 en blob mantiene su código", async () => {
+        const blob = new Blob([JSON.stringify(backendBody("unprocessable_entity"))], { type: "application/json" });
+        const error = (await failWith(blob, 422)) as ApiError;
+        expect([error.status, error.code]).toEqual([422, "unprocessable_entity"]);
+    });
+
+    it("un blob que no es JSON queda como error inesperado con su estado", async () => {
+        const error = (await failWith(new Blob(["<html>"], { type: "text/html" }), 502)) as ApiError;
+        expect([error.status, error.code]).toEqual([502, "unexpected_error"]);
+    });
+
+    it("un blob JSON ilegible queda como error inesperado", async () => {
+        const error = (await failWith(new Blob(["{no"], { type: "application/json" }), 500)) as ApiError;
+        expect([error.status, error.code]).toEqual([500, "unexpected_error"]);
+    });
+
+    it("un error normal sigue su camino sin cambios", async () => {
+        const { http, controller } = setupBlob();
+        const result = firstValueFrom(http.get("/api").pipe(catchError((e: unknown) => of(e))));
+        controller.expectOne("/api").flush(backendBody("conflict"), { status: 409, statusText: "e" });
+        const error = (await result) as ApiError;
+        expect([error.status, error.code]).toEqual([409, "conflict"]);
     });
 });
