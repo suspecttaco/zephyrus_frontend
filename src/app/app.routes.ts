@@ -78,6 +78,14 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/accounts/people/people.routes"),
             },
             {
+                path: "prestamos",
+                loadChildren: () => import("@app/features/accounts/loans-investments/loans.routes"),
+            },
+            {
+                path: "inversiones",
+                loadChildren: () => import("@app/features/accounts/loans-investments/investments.routes"),
+            },
+            {
                 path: "**",
                 title: "No encontrada · Zephyrus",
                 loadComponent: () =>
