@@ -54,7 +54,7 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zephyrus");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones, deudas, notificaciones, actividad, personas, prestamos, inversiones y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones, deudas, notificaciones, actividad, personas, prestamos, inversiones, presupuestos, reportes, categorias y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
@@ -77,6 +77,9 @@ describe("app.routes", () => {
             "personas",
             "prestamos",
             "inversiones",
+            "presupuestos",
+            "reportes",
+            "categorias",
             "**",
         ]);
         expect(children[0]?.title).toBe("Inicio · Zephyrus");
@@ -84,20 +87,28 @@ describe("app.routes", () => {
         expect(children[1]?.title).toBe("Perfil · Zephyrus");
         expect(children[2]?.title).toBe("Cuentas · Zephyrus");
         expect(children[2]?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-8)?.path).toBe("liquidaciones");
+        expect(children.at(-11)?.path).toBe("liquidaciones");
+        expect(children.at(-11)?.loadChildren).toBeTypeOf("function");
+        expect(children.at(-10)?.path).toBe("deudas");
+        expect(children.at(-10)?.loadChildren).toBeTypeOf("function");
+        expect(children.at(-9)?.path).toBe("notificaciones");
+        expect(children.at(-9)?.loadChildren).toBeTypeOf("function");
+        expect(children.at(-8)?.path).toBe("actividad");
         expect(children.at(-8)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-7)?.path).toBe("deudas");
+        expect(children.at(-7)?.path).toBe("personas");
         expect(children.at(-7)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-6)?.path).toBe("notificaciones");
+        expect(children.at(-6)?.path).toBe("prestamos");
         expect(children.at(-6)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-5)?.path).toBe("actividad");
+        expect(children.at(-5)?.path).toBe("inversiones");
         expect(children.at(-5)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-4)?.path).toBe("personas");
-        expect(children.at(-4)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-3)?.path).toBe("prestamos");
-        expect(children.at(-3)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-2)?.path).toBe("inversiones");
-        expect(children.at(-2)?.loadChildren).toBeTypeOf("function");
+        for (const [offset, path] of [
+            [-4, "presupuestos"],
+            [-3, "reportes"],
+            [-2, "categorias"],
+        ] as const) {
+            expect(children.at(offset)?.path).toBe(path);
+            expect(children.at(offset)?.loadChildren).toBeTypeOf("function");
+        }
         expect(children.at(-1)?.title).toBe("No encontrada · Zephyrus");
         expect(routes.some((route) => route.path === "**")).toBe(false);
     });
@@ -691,7 +702,12 @@ describe("app.routes", () => {
             expect(children[loans]?.loadChildren).toBeTypeOf("function");
             expect(children[loans + 1]?.path).toBe("inversiones");
             expect(children[loans + 1]?.loadChildren).toBeTypeOf("function");
-            expect(children[loans + 2]?.path).toBe("**");
+            expect(children.slice(loans + 2, loans + 5).map((child) => child.path)).toEqual([
+                "presupuestos",
+                "reportes",
+                "categorias",
+            ]);
+            expect(children[loans + 5]?.path).toBe("**");
         });
     });
 });

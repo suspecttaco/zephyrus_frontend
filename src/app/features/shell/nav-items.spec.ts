@@ -161,6 +161,10 @@ describe("catálogo de navegación", () => {
 
     it("«Préstamos e inversiones» declara «inversiones» como destino hermano y ningún otro ítem lo hace", () => {
         expect(NAV_ITEMS.find((item) => item.id === "loans")?.also).toEqual(["inversiones"]);
-        expect(NAV_ITEMS.filter((item) => item.also !== undefined).map((item) => item.id)).toEqual(["loans"]);
+        expect(NAV_ITEMS.filter((item) => item.also !== undefined).map((item) => item.id)).toEqual([
+            "loans",
+            "reports",
+        ]);
+        expect(NAV_ITEMS.find((item) => item.id === "reports")?.also).toEqual(["presupuestos", "categorias"]);
     });
 });

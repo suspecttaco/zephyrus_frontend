@@ -38,6 +38,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
         path: "reportes",
         label: "Presupuestos y reportes",
         icon: "bar_chart",
+        also: ["presupuestos", "categorias"],
     },
     { id: "activity", path: "actividad", label: "Actividad", icon: "history" },
     { id: "notifications", path: "notificaciones", label: "Notificaciones", icon: "notifications" },

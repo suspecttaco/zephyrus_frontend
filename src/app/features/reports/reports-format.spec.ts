@@ -1,0 +1,77 @@
+import {
+    civilRangeLabel,
+    formatMonth,
+    formatPercent,
+    formatPeriod,
+    labelOfMovementCategory,
+    MOVEMENT_CATEGORY_LABELS,
+} from "./reports-format";
+
+describe("formatPercent", () => {
+    it.each([
+        [88, { exceeded: false }, "88 %"],
+        [80, { exceeded: false }, "80 %"],
+        [99.96, { exceeded: false }, "99.9 %"],
+        [100.01, { exceeded: true }, "100.1 %"],
+        [111.36, { exceeded: true }, "111.4 %"],
+        [500, { exceeded: true }, "500 %"],
+        [0, { exceeded: false }, "0 %"],
+        [77.88, {}, "77.9 %"],
+        [22.12, {}, "22.1 %"],
+        [-25, { sign: true }, "−25 %"],
+        [20, { sign: true }, "+20 %"],
+    ] as const)("%s %j → %s", (value, options, expected) => {
+        expect(formatPercent(value, options)).toBe(expected);
+    });
+
+    it("null se muestra como raya", () => {
+        expect(formatPercent(null)).toBe("—");
+    });
+
+    it("un presupuesto no excedido nunca se ve como 100 % ni uno excedido como 100 % o menos", () => {
+        expect(formatPercent(99.99, { exceeded: false })).not.toBe("100 %");
+        expect(formatPercent(100.01, { exceeded: true })).toBe("100.1 %");
+    });
+});
+
+describe("formatPeriod y formatMonth", () => {
+    it("un mes completo y varios meses", () => {
+        expect(formatPeriod("2026-12-01T06:00:00.000Z", "2027-01-01T06:00:00.000Z")).toBe("diciembre de 2026");
+        expect(formatPeriod("2026-07-01T00:00:00-06:00", "2027-01-01T00:00:00-06:00")).toBe(
+            "julio – diciembre de 2026",
+        );
+        expect(formatPeriod("2026-11-01T00:00:00-06:00", "2027-02-01T00:00:00-06:00")).toBe(
+            "noviembre de 2026 – enero de 2027",
+        );
+    });
+
+    it("un rango que no son meses completos muestra días", () => {
+        expect(formatPeriod("2026-12-10T00:00:00-06:00", "2026-12-16T00:00:00-06:00")).toContain("2026");
+        expect(civilRangeLabel("2026-12-10", "2026-12-15")).toBe("10 dic – 15 dic de 2026");
+    });
+
+    it("formatMonth", () => {
+        expect(formatMonth("2026-03")).toBe("marzo de 2026");
+    });
+});
+
+describe("categorías de movimiento", () => {
+    it("traduce cada valor del enum", () => {
+        expect(Object.keys(MOVEMENT_CATEGORY_LABELS).sort()).toEqual(
+            ["ENTERTAINMENT", "GROCERIES", "OTHER", "RENT", "TRANSPORT", "UTILITIES"].sort(),
+        );
+        expect(labelOfMovementCategory("GROCERIES")).toBe("Supermercado");
+        expect(labelOfMovementCategory("UTILITIES")).toBe("Servicios");
+    });
+
+    it("un valor desconocido sale tal cual con mayúscula inicial", () => {
+        expect(labelOfMovementCategory("PETS")).toBe("Pets");
+        expect(labelOfMovementCategory("")).toBe("Sin nombre");
+    });
+});
+
+describe("civilRangeLabel", () => {
+    it("repite el año cuando el periodo cruza de año", () => {
+        expect(civilRangeLabel("2026-12-20", "2027-01-05")).toBe("20 dic de 2026 – 5 ene de 2027");
+    });
+});

@@ -39,6 +39,10 @@ async function setup(url = "/") {
                 { path: "prestamos/:id", component: BlankComponent },
                 { path: "inversiones", component: BlankComponent },
                 { path: "inversiones/:id", component: BlankComponent },
+                { path: "presupuestos", component: BlankComponent },
+                { path: "presupuestos/nuevo", component: BlankComponent },
+                { path: "reportes", component: BlankComponent },
+                { path: "categorias", component: BlankComponent },
             ]),
         ],
     });
@@ -170,6 +174,21 @@ describe("NavListComponent", () => {
             await view.harness.navigateByUrl("/");
             view.fixture.detectChanges();
             expect(links(view.root).map((a) => a.getAttribute("aria-current"))).toEqual(["page", null]);
+        });
+
+        it.each([
+            "/presupuestos",
+            "/presupuestos/nuevo",
+            "/presupuestos?mes=todos",
+            "/reportes?vista=balance",
+            "/categorias?q=ali",
+        ])("«Presupuestos y reportes» queda con aria-current en %s y «Préstamos» no", async (url) => {
+            const view = await setup(url);
+            view.host.items.set(NAV_ITEMS.filter((item) => ["loans", "reports"].includes(item.id)));
+            view.fixture.detectChanges();
+            await view.fixture.whenStable();
+            view.fixture.detectChanges();
+            expect(links(view.root).map((a) => a.getAttribute("aria-current"))).toEqual([null, "page"]);
         });
     });
 });
