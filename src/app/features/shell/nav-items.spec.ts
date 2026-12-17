@@ -138,6 +138,11 @@ describe("catálogo de navegación", () => {
         });
     });
 
+    it("al añadir la ruta listas su ítem aparece sin tocar el catálogo", () => {
+        const available = availableNavItems(NAV_ITEMS, ["", "listas", "perfil", "**"]);
+        expect(listItems(available).map((item) => item.label)).toEqual(["Inicio", "Listas compartidas"]);
+    });
+
     it("la ruta ** y las rutas sin path se ignoran", () => {
         expect(availableNavItems(NAV_ITEMS, ["**", undefined])).toEqual([]);
     });

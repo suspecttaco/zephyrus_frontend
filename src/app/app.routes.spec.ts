@@ -54,7 +54,7 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zephyrus");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones, deudas, notificaciones, actividad, personas, prestamos, inversiones, presupuestos, reportes, categorias y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones, deudas, notificaciones, actividad, personas, prestamos, inversiones, presupuestos, reportes, categorias, listas y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
@@ -80,6 +80,7 @@ describe("app.routes", () => {
             "presupuestos",
             "reportes",
             "categorias",
+            "listas",
             "**",
         ]);
         expect(children[0]?.title).toBe("Inicio · Zephyrus");
@@ -87,24 +88,25 @@ describe("app.routes", () => {
         expect(children[1]?.title).toBe("Perfil · Zephyrus");
         expect(children[2]?.title).toBe("Cuentas · Zephyrus");
         expect(children[2]?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-11)?.path).toBe("liquidaciones");
+        expect(children.at(-12)?.path).toBe("liquidaciones");
+        expect(children.at(-12)?.loadChildren).toBeTypeOf("function");
+        expect(children.at(-11)?.path).toBe("deudas");
         expect(children.at(-11)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-10)?.path).toBe("deudas");
+        expect(children.at(-10)?.path).toBe("notificaciones");
         expect(children.at(-10)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-9)?.path).toBe("notificaciones");
+        expect(children.at(-9)?.path).toBe("actividad");
         expect(children.at(-9)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-8)?.path).toBe("actividad");
+        expect(children.at(-8)?.path).toBe("personas");
         expect(children.at(-8)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-7)?.path).toBe("personas");
+        expect(children.at(-7)?.path).toBe("prestamos");
         expect(children.at(-7)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-6)?.path).toBe("prestamos");
+        expect(children.at(-6)?.path).toBe("inversiones");
         expect(children.at(-6)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-5)?.path).toBe("inversiones");
-        expect(children.at(-5)?.loadChildren).toBeTypeOf("function");
         for (const [offset, path] of [
-            [-4, "presupuestos"],
-            [-3, "reportes"],
-            [-2, "categorias"],
+            [-5, "presupuestos"],
+            [-4, "reportes"],
+            [-3, "categorias"],
+            [-2, "listas"],
         ] as const) {
             expect(children.at(offset)?.path).toBe(path);
             expect(children.at(offset)?.loadChildren).toBeTypeOf("function");
@@ -702,12 +704,13 @@ describe("app.routes", () => {
             expect(children[loans]?.loadChildren).toBeTypeOf("function");
             expect(children[loans + 1]?.path).toBe("inversiones");
             expect(children[loans + 1]?.loadChildren).toBeTypeOf("function");
-            expect(children.slice(loans + 2, loans + 5).map((child) => child.path)).toEqual([
+            expect(children.slice(loans + 2, loans + 6).map((child) => child.path)).toEqual([
                 "presupuestos",
                 "reportes",
                 "categorias",
+                "listas",
             ]);
-            expect(children[loans + 5]?.path).toBe("**");
+            expect(children[loans + 6]?.path).toBe("**");
         });
     });
 });

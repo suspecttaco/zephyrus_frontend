@@ -98,6 +98,10 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/reports/categories.routes"),
             },
             {
+                path: "listas",
+                loadChildren: () => import("@app/features/shopping-lists/shopping.routes"),
+            },
+            {
                 path: "**",
                 title: "No encontrada · Zephyrus",
                 loadComponent: () =>
