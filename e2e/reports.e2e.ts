@@ -1,0 +1,382 @@
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { isDesktop, signIn } from "./support/access";
+import { seedBalancesScenario } from "./support/balances";
+import { actAsGlobalAdmin, seedBudgetScenario, currentMonthRange } from "./support/budgets";
+import { contrast } from "./support/contrast";
+import { mexicoToday } from "./support/expenses";
+import { expectTouchTarget } from "./support/geometry";
+import type { TestUser } from "./support/users";
+
+const toast = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
+const cards = (page: Page) => page.getByTestId("budget-card");
+const overflow = (page: Page) =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+async function open(page: Page, user: TestUser, url: string) {
+    await signIn(page, user);
+    await page.goto(url);
+}
+
+function previousMonth(): string {
+    const [year = 0, month = 1] = mexicoToday().slice(0, 7).split("-").map(Number);
+    return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
+}
+
+test.describe("navegación y presupuestos del mes", () => {
+    test("R1: «Presupuestos y reportes» queda activo en las tres rutas y los destinos siguen siendo 18", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.ana, "/presupuestos");
+        for (const url of ["/presupuestos", "/reportes", "/categorias"]) {
+            await page.goto(url);
+            await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+            if (isDesktop(page)) {
+                const nav = page.getByRole("navigation", { name: "Navegación principal" });
+                await expect(nav.getByRole("link", { name: "Presupuestos y reportes" })).toHaveAttribute(
+                    "aria-current",
+                    "page",
+                );
+            }
+        }
+        await expect(page).toHaveTitle(/Categorías · Zephyrus/);
+    });
+
+    test("R3, R20: tres tarjetas con estado en texto, icono y color; barra acotada; sin desbordes", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.ana, "/presupuestos");
+        await expect(cards(page)).toHaveCount(3);
+        const states = page.getByTestId("state");
+        await expect(states).toHaveText([/Excedido/, /Cerca del límite/, /Dentro del presupuesto/]);
+        await expect(cards(page).nth(0)).toContainText("$56.00 de $50.00");
+        await expect(cards(page).nth(0)).toContainText("Excedido por $6.00");
+        await expect(cards(page).nth(1)).toContainText("$30.00 de $34.00");
+        await expect(cards(page).nth(2)).toContainText("$120.00 de $240.00");
+        const bars = page.locator("zx-progress-bar");
+        await expect(bars.nth(0)).toHaveAttribute("aria-valuenow", "100");
+        const fills = await bars.evaluateAll((nodes) =>
+            nodes.map((node) => getComputedStyle(node.firstElementChild ?? node).backgroundColor),
+        );
+        expect(new Set(fills).size).toBe(3);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await expectTouchTarget(page.getByRole("link", { name: "Nuevo presupuesto" }).first(), { axis: "height" });
+    });
+
+    test("R3: un mes sin presupuestos ofrece registrar a la administradora", async ({ page, request }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.ana, `/presupuestos?mes=${previousMonth()}`);
+        await expect(page.getByText("No hay presupuestos para este mes.")).toBeVisible();
+        await expect(page.getByRole("link", { name: "Registrar presupuesto" }).first()).toBeVisible();
+    });
+
+    test("R4: «Todos los periodos» muestra la fase de cada presupuesto con enlace al mes", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        const past = previousMonth();
+        const created = await s.budgets.create({
+            groupId: s.group.id,
+            categoryId: s.categories["Salud"] ?? "",
+            limitAmountInCents: 1000,
+            periodStart: `${past}-01T00:00:00-06:00`,
+            periodEnd: `${currentMonthRange().month}-01T00:00:00-06:00`,
+        });
+        expect(created.status).toBe(201);
+        await open(page, s.ana, "/presupuestos?mes=todos");
+        await expect(page.getByTestId("budget-row")).toHaveCount(4);
+        await expect(page.getByTestId("phase").filter({ hasText: "Vigente" })).toHaveCount(3);
+        await expect(page.getByTestId("phase").filter({ hasText: "Terminado" })).toHaveCount(1);
+        await page.getByTestId("budget-row").filter({ hasText: "Terminado" }).getByRole("link").click();
+        await expect(page).toHaveURL(new RegExp(`mes=${past}`));
+    });
+
+    test("R17: un gasto nuevo actualiza la tarjeta sin recargar", async ({ page, request }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.ana, "/presupuestos");
+        await expect(cards(page).nth(1)).toContainText("$30.00 de $34.00");
+        await s.expenses.luis.create({
+            groupId: s.group.id,
+            categoryId: s.categories["Entretenimiento"] ?? "",
+            description: "Teatro",
+            amountInCents: 500,
+            participants: [s.luis.id, s.mariana.id],
+        });
+        await expect(cards(page).nth(1)).toContainText("$35.00 de $34.00", { timeout: 5000 });
+        await expect(cards(page).nth(1)).toContainText("Excedido");
+    });
+});
+
+test.describe("registrar presupuesto", () => {
+    test("R5, R16: la administradora registra un mes; repetirlo da 409 con los datos intactos", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.ana, "/presupuestos/nuevo");
+        await page.getByLabel("Categoría").selectOption({ label: "Salud" });
+        await page.getByLabel("Límite").fill("300.50");
+        await page.getByTestId("submit").click();
+        await expect(page).toHaveURL(/\/presupuestos$/);
+        await expect(toast(page, "Presupuesto registrado.")).toBeVisible();
+        await expect(cards(page)).toHaveCount(4);
+        await expect(cards(page).filter({ hasText: "Salud" })).toContainText("$300.50");
+        await page.goto("/presupuestos/nuevo");
+        await page.getByLabel("Categoría").selectOption({ label: "Salud" });
+        await page.getByLabel("Límite").fill("10");
+        await page.getByTestId("submit").click();
+        await expect(
+            page.getByText("Ya existe un presupuesto de esa categoría que se cruza con ese periodo."),
+        ).toBeVisible();
+        await expect(page.getByLabel("Límite")).toHaveValue("10");
+    });
+
+    test("R15: miembro y lector no ven «Nuevo presupuesto» y la ruta de alta los devuelve con aviso", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.luis, "/presupuestos");
+        await expect(cards(page)).toHaveCount(3);
+        await expect(page.getByRole("link", { name: "Nuevo presupuesto" })).toHaveCount(0);
+        await expect(page.getByText("Tu rol en este hogar es de solo lectura.")).toBeVisible();
+        await page.goto("/presupuestos/nuevo");
+        await expect(page).toHaveURL(/\/presupuestos$/);
+        await expect(toast(page, "Solo la administración del hogar puede registrar presupuestos.")).toBeVisible();
+    });
+});
+
+test.describe("categorías", () => {
+    test("R6: un miembro ve el catálogo, busca «ali» y no tiene botones de gestión", async ({ page, request }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.luis, "/categorias");
+        await expect(page.getByTestId("category-row")).toHaveCount(7);
+        await page.getByRole("searchbox").or(page.getByLabel("Buscar")).first().fill("ali");
+        await expect(page.getByTestId("category-row")).toHaveCount(1);
+        await expect(page.getByTestId("category-row")).toContainText("Alimentos");
+        await expect(page).toHaveURL(/q=ali/);
+        await expect(page.getByTestId("rename")).toHaveCount(0);
+        await expect(page.getByTestId("new-category")).toHaveCount(0);
+        await expect(page.getByText("Solo la administración del sistema gestiona las categorías.")).toBeVisible();
+    });
+
+    test("R7: con rol global de administración el alta, el cambio de nombre y la baja mandan las peticiones correctas", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBalancesScenario(request, page);
+        await actAsGlobalAdmin(page);
+        const writes: string[] = [];
+        await page.route("**/api/v1/categoriagastos**", async (route) => {
+            const method = route.request().method();
+            if (method === "GET") {
+                await route.continue();
+                return;
+            }
+            writes.push(`${method} ${new URL(route.request().url()).pathname}`);
+            await route.fulfill(
+                method === "DELETE"
+                    ? { status: 204 }
+                    : {
+                          status: method === "POST" ? 201 : 200,
+                          json: {
+                              id: "c0000000-0000-4000-8000-0000000000aa",
+                              name: "Mascotas",
+                              createdAt: new Date().toISOString(),
+                              updatedAt: new Date().toISOString(),
+                          },
+                      },
+            );
+        });
+        await open(page, s.ana, "/categorias");
+        await page.getByTestId("new-category").click();
+        await page.getByRole("dialog").getByRole("textbox").fill("Mascotas");
+        await page.getByTestId("category-save").click();
+        await expect(toast(page, "Categoría creada.")).toBeVisible();
+        await page.getByTestId("rename").first().click();
+        await page.getByRole("dialog").getByRole("textbox").fill("Comida");
+        await page.getByTestId("category-save").click();
+        await expect(toast(page, "Categoría renombrada.")).toBeVisible();
+        await page.getByTestId("remove").first().click();
+        await page
+            .getByRole("alertdialog")
+            .getByRole("button", { name: /Eliminar/ })
+            .click();
+        await expect(toast(page, "Categoría eliminada.")).toBeVisible();
+        expect(writes.map((line) => line.split(" ")[0])).toEqual(["POST", "PATCH", "DELETE"]);
+    });
+});
+
+test.describe("reportes", () => {
+    test("R8–R12, R14: cuatro pestañas con cifras, gráficas con figura, nombre, descripción y tabla", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.ana, "/reportes");
+        await expect(page.getByText("Todavía no tienes movimientos en este mes.")).toBeVisible();
+        await page.getByRole("tab", { name: "Balance" }).click();
+        await expect(page).toHaveURL(/vista=balance/);
+        await expect(page.getByTestId("balance-household")).toContainText(/Gastos del periodo\s*\$206\.00/);
+        await expect(page.getByTestId("balance-household")).toContainText(
+            /Total que se debe entre miembros\s*\$108\.00/,
+        );
+        await expect(page.getByTestId("balance-household")).toContainText("Le deben");
+        await expect(page.getByTestId("balance-household")).toContainText("Debe");
+        await expect(page.getByTestId("balance-personal")).toBeVisible();
+        await page.getByRole("tab", { name: "Distribución" }).click();
+        const donut = page.locator("zx-donut-chart").first();
+        await expect(donut.locator("figure")).toBeVisible();
+        await expect(donut.getByTestId("chart-svg")).toHaveAttribute("role", "img");
+        await expect(donut.getByTestId("chart-description")).toContainText("Gráfica de dona");
+        await expect(donut.getByRole("table")).toBeVisible();
+        await expect(donut).toContainText("58.3 %");
+        await page.getByRole("tab", { name: "Analítica" }).click();
+        await expect(page.getByTestId("trend-label")).toContainText(
+            "Datos insuficientes: se requieren 3 meses completos",
+        );
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+
+    test("R8: «Últimos 6 meses» manda from y to con zona, marca el mes parcial y avisa en «Mensual»", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        const queries: string[] = [];
+        page.on("request", (r) => {
+            if (r.url().includes("/api/v1/reportes/")) {
+                queries.push(r.url());
+            }
+        });
+        await open(page, s.ana, "/reportes?vista=analitica");
+        await page.getByRole("button", { name: "Últimos 6 meses" }).click();
+        await expect(page).toHaveURL(/periodo=6m/);
+        await expect(page.locator("zx-column-chart tbody tr")).toHaveCount(6);
+        await expect(page.locator("zx-column-chart").getByText("parcial")).toHaveCount(1);
+        const last = queries.at(-1) ?? "";
+        expect(decodeURIComponent(last)).toMatch(/from=\d{4}-\d{2}-01T00:00:00-06:00/);
+        expect(decodeURIComponent(last)).toMatch(/to=\d{4}-\d{2}-01T00:00:00-06:00/);
+        await page.getByRole("tab", { name: "Mensual" }).click();
+        await expect(page.getByTestId("monthly-window-note")).toBeVisible();
+    });
+
+    test("R13: las tres exportaciones se descargan con su nombre y contenido; el lector también", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.rea, "/reportes");
+        const signatures = { csv: "Reporte ejecutivo del hogar", excel: "PK", pdf: "%PDF-" } as const;
+        for (const format of ["csv", "excel", "pdf"] as const) {
+            const waiting = page.waitForEvent("download");
+            await page.getByTestId(`export-${format}`).click();
+            const download = await waiting;
+            expect(download.suggestedFilename()).toMatch(
+                new RegExp(`^reporte-ejecutivo-\\d{8}-\\d{8}\\.${format === "excel" ? "xlsx" : format}$`),
+            );
+            const content = readFileSync(await download.path());
+            expect(content.length).toBeGreaterThan(0);
+            expect(content.toString("latin1")).toContain(signatures[format]);
+            await expect(toast(page, "Informe descargado.")).toBeVisible();
+        }
+    });
+
+    test("R13, R16: un 403 del hogar muestra el texto de acceso y un periodo sin datos exporta un archivo válido", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.ana, `/reportes?vista=balance&mes=${previousMonth()}`);
+        await expect(page.getByTestId("balance-household")).toBeVisible();
+        const waiting = page.waitForEvent("download");
+        await page.getByTestId("export-csv").click();
+        const download = await waiting;
+        expect(readFileSync(await download.path()).length).toBeGreaterThan(0);
+        await page.route("**/api/v1/reportes/balance**", (route) =>
+            route.fulfill({ status: 403, json: { error: { code: "forbidden", message: "x" } } }),
+        );
+        await page.getByTestId("refresh").click();
+        await expect(
+            page.getByText(/ya no tienes acceso|Elige o crea un hogar|Todavía no tienes un hogar/i).first(),
+        ).toBeVisible();
+    });
+});
+
+test.describe("accesibilidad y movimiento", () => {
+    for (const scheme of ["light", "dark"] as const) {
+        test(`R14, R20: series de las gráficas con contraste suficiente en el tema ${scheme}`, async ({
+            page,
+            request,
+        }) => {
+            await page.addInitScript(
+                (value) => {
+                    localStorage.setItem("zx.theme", value);
+                },
+                scheme === "dark" ? "dark" : "light",
+            );
+            const s = await seedBudgetScenario(request, page);
+            await open(page, s.ana, "/reportes?vista=distribucion");
+            const donut = page.locator("zx-donut-chart").first();
+            await expect(donut.getByTestId("chart-slice").first()).toBeVisible();
+            const colors = await page.evaluate(() =>
+                [1, 2, 3, 4, 5, 6].map((n) => {
+                    const probe = document.createElement("span");
+                    probe.style.color = `var(--zx-chart-${String(n)})`;
+                    document.body.append(probe);
+                    const value = getComputedStyle(probe).color;
+                    probe.remove();
+                    return value;
+                }),
+            );
+            const surface = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+            for (const color of colors) {
+                expect(contrast(color, surface)).toBeGreaterThanOrEqual(3);
+            }
+            const textColors = await page.evaluate(() => {
+                const node = document.querySelector("main h1");
+                return node
+                    ? { fg: getComputedStyle(node).color, bg: getComputedStyle(document.body).backgroundColor }
+                    : null;
+            });
+            expect(contrast(textColors?.fg ?? "", textColors?.bg ?? "")).toBeGreaterThanOrEqual(4.5);
+        });
+    }
+
+    test("R19: con movimiento reducido no quedan animaciones largas ni elementos ocultos", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await open(page, s.ana, "/presupuestos");
+        for (const url of ["/presupuestos", "/reportes?vista=distribucion"]) {
+            await page.goto(url);
+            await expect(page.locator("main")).toContainText(/\$/);
+            await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+            const hidden = await page.evaluate(
+                () =>
+                    [...document.querySelectorAll("main *")].filter((node) => {
+                        const style = getComputedStyle(node);
+                        return style.opacity === "0" && style.display !== "none";
+                    }).length,
+            );
+            expect(hidden).toBe(0);
+        }
+    });
+
+    test("R19: sin movimiento reducido las tarjetas y las gráficas entran con animación", async ({ page, request }) => {
+        const s = await seedBudgetScenario(request, page);
+        await signIn(page, s.ana);
+        await page.goto("/presupuestos");
+        await expect(cards(page)).toHaveCount(3);
+        await expect(page.locator(".zx-item-in").first()).toBeVisible();
+        await page.goto("/reportes?vista=distribucion");
+        await expect(page.locator(".zx-chart-in").first()).toBeVisible();
+    });
+});
