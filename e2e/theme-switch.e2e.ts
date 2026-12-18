@@ -11,6 +11,12 @@ async function toProfile(page: Page, request: Parameters<typeof registerViaApi>[
     return user;
 }
 
+const savedTheme = (page: Page) =>
+    page.waitForResponse(
+        (response) =>
+            response.request().method() === "PATCH" && /\/usuarios\/[^/]+\/preferencias$/.test(response.url()),
+    );
+
 const theme = (page: Page) => page.evaluate(() => document.documentElement.getAttribute("data-theme"));
 const themeColor = (page: Page) =>
     page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute("content"));
@@ -28,10 +34,12 @@ test.describe("interruptor de tema", () => {
     test("cambia de inmediato, persiste en localStorage y sobrevive a la recarga", async ({ page, request }) => {
         await toProfile(page, request);
         const toggle = page.getByRole("switch", { name: "Modo oscuro" });
+        const saved = savedTheme(page);
         await toggle.click();
         await expect(toggle).toHaveAttribute("aria-checked", "true");
         expect(await theme(page)).toBe("dark");
         expect(await themeColor(page)).toBe("#11131b");
+        expect((await saved).status()).toBe(200);
         expect(await page.evaluate(() => localStorage.getItem("zx.theme"))).toBe("dark");
         expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(17, 19, 27)");
 
@@ -50,7 +58,9 @@ test.describe("interruptor de tema", () => {
         request,
     }) => {
         await toProfile(page, request);
+        const saved = savedTheme(page);
         await page.getByRole("switch", { name: "Modo oscuro" }).click();
+        await saved;
         await page.addInitScript(() => {
             const record = { darkAt: null as number | null, paintAt: null as number | null, background: "" };
             (window as unknown as { __theme: typeof record }).__theme = record;

@@ -69,7 +69,9 @@ test.describe("R1, R7: sin ser administrador (backend real)", () => {
         await page.goto("/administracion/usuarios");
         await expect(page.getByText("Esta sección es solo para administradores.")).toBeVisible();
         await expect(page).toHaveURL(/\/$/);
-        expect(calls.filter((url) => /\/api\/v1\/(usuarios|audit-logs)/.test(url))).toEqual([]);
+        expect(
+            calls.filter((url) => /\/api\/v1\/(usuarios|audit-logs)/.test(url) && !url.endsWith("/preferencias")),
+        ).toEqual([]);
     });
 
     test("el menú de un miembro real no lista «Administración»", async ({ page, request }) => {
