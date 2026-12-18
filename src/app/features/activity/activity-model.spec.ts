@@ -147,13 +147,7 @@ describe("eventTarget", () => {
         expect(eventTarget(event({ type, aggregateId }))).toEqual({ path: [...path] });
     });
 
-    it.each([
-        "expense.deleted",
-        "settlement.deleted",
-        "loan.registered",
-        "investment.created",
-        "shopping_list.created",
-    ] as const)("%s no enlaza", (type) => {
+    it.each(["expense.deleted", "settlement.deleted"] as const)("%s no enlaza", (type) => {
         expect(eventTarget(event({ type }))).toBeNull();
     });
 
@@ -166,6 +160,51 @@ describe("eventTarget", () => {
         expect(eventTarget(event({ type: "participation.created", payload: {} }))).toBeNull();
         expect(eventTarget(event({ type: "participation.deleted", payload: { expenseId: "" } }))).toBeNull();
     });
+});
+
+describe("eventTarget de préstamos, inversiones y listas", () => {
+    const LOAN = "77777777-7777-4777-8777-777777777701";
+    const INVESTMENT = "77777777-7777-4777-8777-777777777702";
+    const LIST = "77777777-7777-4777-8777-777777777703";
+
+    it.each([
+        ["loan.registered", LOAN, "/prestamos"],
+        ["loan.payment_registered", LOAN, "/prestamos"],
+        ["loan.liquidated", LOAN, "/prestamos"],
+        ["investment.created", INVESTMENT, "/inversiones"],
+        ["investment.contribution_registered", INVESTMENT, "/inversiones"],
+        ["investment.return_registered", INVESTMENT, "/inversiones"],
+        ["shopping_list.created", LIST, "/listas"],
+        ["shopping_list.item_added", LIST, "/listas"],
+        ["shopping_list.item_purchased", LIST, "/listas"],
+    ] as const)("%s enlaza a %s con el recurso mismo", (type, aggregateId, base) => {
+        expect(eventTarget(event({ type, aggregateId }))).toEqual({ path: [base, aggregateId] });
+    });
+
+    it("ningún tipo de préstamo, inversión o lista queda sin enlace", () => {
+        const related = GROUP_EVENT_TYPES.filter((type) => /^(loan|investment|shopping_list)\./.test(type));
+        expect(related).toHaveLength(9);
+        for (const type of related) {
+            expect(eventTarget(event({ type }))).not.toBeNull();
+        }
+    });
+});
+
+describe("frase de la compra de un artículo de lista", () => {
+    const purchased = (payload: Record<string, unknown>) =>
+        describeEvent(event({ type: "shopping_list.item_purchased", payload }), nameOf);
+
+    it("incluye el monto cuando priceInCents es un entero seguro", () => {
+        expect(purchased({ priceInCents: 4550 })).toBe("Luis marcó un artículo como comprado por $45.50.");
+        expect(purchased({ priceInCents: 0 })).toBe("Luis marcó un artículo como comprado por $0.00.");
+    });
+
+    it.each([[59.5], ["4550"], [null], [undefined], [Number.MAX_SAFE_INTEGER + 2]])(
+        "se omite con %j",
+        (priceInCents) => {
+            expect(purchased({ priceInCents })).toBe("Luis marcó un artículo como comprado.");
+        },
+    );
 });
 
 describe("stampOfEvent", () => {

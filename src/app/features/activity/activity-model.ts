@@ -26,6 +26,8 @@ interface PhraseContext {
 type Phrase = (ctx: PhraseContext) => string;
 
 const of = (money: string | null) => (money === null ? "" : ` de ${money}`);
+const by = (cents: unknown) =>
+    typeof cents === "number" && Number.isSafeInteger(cents) ? ` por ${formatMoney(cents)}` : "";
 
 const TRANSITIONS: Record<string, (who: string) => string> = {
     CALCULATED_PENDING: (who) => `${who} reabrió una liquidación.`,
@@ -60,7 +62,8 @@ export const EVENT_PHRASES: Record<GroupEventType, Phrase> = {
     "investment.return_registered": ({ who, money }) => `${who} registró un rendimiento de una inversión${of(money)}.`,
     "shopping_list.created": ({ who }) => `${who} creó una lista de compras.`,
     "shopping_list.item_added": ({ who }) => `${who} agregó un artículo a una lista de compras.`,
-    "shopping_list.item_purchased": ({ who }) => `${who} marcó un artículo como comprado.`,
+    "shopping_list.item_purchased": ({ who, payload }) =>
+        `${who} marcó un artículo como comprado${by(payload["priceInCents"])}.`,
     "household_debt.created": ({ who, money }) => `${who} registró una deuda del hogar${of(money)}.`,
     "household_debt.collected": ({ who, money }) => `${who} registró un cobro${of(money)} de una deuda del hogar.`,
     "household_debt.settled": ({ who }) => `${who} saldó una deuda del hogar.`,
@@ -107,6 +110,15 @@ export function eventTarget(event: DomainEvent): EventTarget | null {
     }
     if (type.startsWith("household_debt.")) {
         return { path: ["/deudas", aggregateId] };
+    }
+    if (type.startsWith("loan.")) {
+        return { path: ["/prestamos", aggregateId] };
+    }
+    if (type.startsWith("investment.")) {
+        return { path: ["/inversiones", aggregateId] };
+    }
+    if (type.startsWith("shopping_list.")) {
+        return { path: ["/listas", aggregateId] };
     }
     return null;
 }

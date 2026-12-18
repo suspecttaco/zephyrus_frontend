@@ -200,6 +200,37 @@ describe("ActivityPageComponent", () => {
         expect(request.request.params.get("agregado")).toBe(agregado);
     });
 
+    it.each([
+        ["Préstamos", "prestamos", "loan"],
+        ["Inversiones", "inversiones", "investment"],
+    ])("el chip %s pide agregado=%s→%s", async (label, tipo, agregado) => {
+        const env = await setup();
+        await answer(env, eventPage([]));
+        press(env, label);
+        await settle(env.fixture);
+        expect(env.router.url).toBe(`/actividad?tipo=${tipo}`);
+        const request = await answer(env, eventPage([]));
+        expect(request.request.params.get("agregado")).toBe(agregado);
+    });
+
+    it("ofrece los siete chips en orden y la nota de las participaciones", async () => {
+        const env = await setup();
+        await answer(env, eventPage([]));
+        const group = env.root.querySelector("zx-chip-group[ng-reflect-label], zx-chip-group");
+        expect([...(group?.querySelectorAll("button") ?? [])].map((chip) => chip.textContent.trim())).toEqual([
+            "Todos",
+            "Gastos",
+            "Liquidaciones",
+            "Deudas",
+            "Listas",
+            "Préstamos",
+            "Inversiones",
+        ]);
+        expect(text(query(env.root, "[data-testid='type-note']"))).toBe(
+            "Las participaciones en gastos solo aparecen en “Todos”.",
+        );
+    });
+
     it("el chip de periodo pide from como ISO con zona restando los días", async () => {
         const env = await setup();
         await answer(env, eventPage([]));

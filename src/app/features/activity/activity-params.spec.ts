@@ -53,6 +53,32 @@ describe("serializeActivityParams", () => {
     });
 });
 
+describe("chips de préstamos e inversiones", () => {
+    it.each([
+        [{ tipo: "prestamos" }, { type: "prestamos", period: "todo", page: 1 }],
+        [
+            { tipo: "inversiones", periodo: "7d", pagina: "2" },
+            { type: "inversiones", period: "7d", page: 2 },
+        ],
+        [{ tipo: "prestamo" }, { type: "todos", period: "todo", page: 1 }],
+    ])("%j → %j", (query, expected) => {
+        expect(parse(query)).toEqual(expected);
+    });
+
+    it("se serializan como cualquier otro tipo", () => {
+        expect(serializeActivityParams({ type: "prestamos", period: "todo", page: 1 })).toEqual({
+            tipo: "prestamos",
+            periodo: null,
+            pagina: null,
+        });
+        expect(serializeActivityParams({ type: "inversiones", period: "30d", page: 3 })).toEqual({
+            tipo: "inversiones",
+            periodo: "30d",
+            pagina: "3",
+        });
+    });
+});
+
 describe("filtros de actividad", () => {
     it("cada chip se traduce al agregado que el servidor admite", () => {
         expect(AGGREGATE_BY_TYPE).toEqual({
@@ -61,6 +87,8 @@ describe("filtros de actividad", () => {
             liquidaciones: "settlement",
             deudas: "household_debt",
             listas: "shopping_list",
+            prestamos: "loan",
+            inversiones: "investment",
         });
     });
 

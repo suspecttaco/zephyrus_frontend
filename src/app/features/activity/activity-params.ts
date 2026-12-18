@@ -1,6 +1,6 @@
 import type { ParamMap } from "@angular/router";
 
-export type ActivityType = "todos" | "gastos" | "liquidaciones" | "deudas" | "listas";
+export type ActivityType = "todos" | "gastos" | "liquidaciones" | "deudas" | "listas" | "prestamos" | "inversiones";
 export type ActivityPeriod = "todo" | "7d" | "30d";
 
 export interface ActivityParams {
@@ -17,6 +17,8 @@ export const AGGREGATE_BY_TYPE = {
     liquidaciones: "settlement",
     deudas: "household_debt",
     listas: "shopping_list",
+    prestamos: "loan",
+    inversiones: "investment",
 } as const satisfies Record<ActivityType, string | null>;
 
 export const PERIOD_DAYS = { todo: null, "7d": 7, "30d": 30 } as const satisfies Record<ActivityPeriod, number | null>;

@@ -69,4 +69,31 @@ describe("ActivityRowComponent", () => {
         expect(query(root, "a").getAttribute("href")).toBe(`/deudas/${DEBT_AGGREGATE}`);
         expect(root.textContent).toContain("Luis Pérez registró un cobro de $200.00 de una deuda del hogar.");
     });
+
+    it.each([
+        ["loan.registered", "loan", "/prestamos"],
+        ["investment.created", "investment", "/inversiones"],
+        ["shopping_list.created", "shopping_list", "/listas"],
+    ] as const)("un evento %s enlaza «Ver detalle» a %s", async (type, aggregate, base) => {
+        const { root, update } = await setup();
+        const aggregateId = "77777777-7777-4777-8777-777777777799";
+        update(event({ type, aggregate, aggregateId, payload: {} }));
+        const link = query(root, "[data-testid='activity-link']");
+        expect(link.getAttribute("href")).toBe(`${base}/${aggregateId}`);
+        expect(link.getAttribute("aria-label")).toMatch(/^Ver detalle: /);
+    });
+
+    it("la compra de un artículo muestra el monto en la fila", async () => {
+        const { root, update } = await setup();
+        update(
+            event({
+                type: "shopping_list.item_purchased",
+                aggregate: "shopping_list",
+                payload: { listId: "x", itemId: "y", priceInCents: 4550 },
+            }),
+        );
+        expect(query(root, "[data-testid='activity-link']").textContent.trim()).toBe(
+            "Luis Pérez marcó un artículo como comprado por $45.50.",
+        );
+    });
 });

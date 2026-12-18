@@ -103,6 +103,9 @@ function channelOf(status: RealtimeStatus): ChannelBadge {
                 [value]="params().type"
                 (valueChange)="changeType($event)"
             />
+            <p class="m-0 font-label text-label-md text-on-surface-variant" data-testid="type-note">
+                {{ texts.typeNote }}
+            </p>
             <zx-chip-group
                 [label]="texts.periodLabel"
                 [options]="periodOptions"
