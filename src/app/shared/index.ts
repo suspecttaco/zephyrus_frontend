@@ -44,6 +44,8 @@ export { DESKTOP_QUERY } from "./layout/desktop-query";
 export { EmptyStateComponent } from "./states/empty-state.component";
 export { ErrorStateComponent, ERROR_STATE_TEXTS } from "./states/error-state.component";
 export { ProgressBarComponent, type ProgressVariant } from "./progress/progress-bar.component";
+export { SplitBarComponent, type SplitBarVariant } from "./progress/split-bar.component";
+export { SplitLegendComponent } from "./progress/split-legend.component";
 export { SegmentedControlComponent, type SegmentedOption } from "./segmented-control/segmented-control.component";
 export { SkeletonComponent, type SkeletonKind } from "./states/skeleton.component";
 export { SwitchComponent } from "./switch/switch.component";

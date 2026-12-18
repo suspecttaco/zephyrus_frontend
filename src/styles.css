@@ -10,3 +10,14 @@
         scroll-padding-top: calc(4.5rem + env(safe-area-inset-top));
     }
 }
+
+/* El tramo "te deben" no depende del color: lleva rayas a 45° como las series de los gráficos. */
+.zx-owed-stripes {
+    background-image: repeating-linear-gradient(
+        45deg,
+        var(--color-outline) 0,
+        var(--color-outline) 3px,
+        transparent 3px,
+        transparent 6px
+    );
+}
