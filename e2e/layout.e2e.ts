@@ -9,6 +9,7 @@ import {
     signIn,
     trackConsole,
 } from "./support/access";
+import { actAsGlobalAdmin } from "./support/admin";
 import { registerViaApi, type TestUser } from "./support/users";
 import { expectTouchTarget } from "./support/geometry";
 
@@ -90,6 +91,28 @@ test.describe("estructura del shell", () => {
             await goToProfile(page);
             await expect(page).toHaveURL("/perfil");
         }
+    });
+
+    test("el administrador simulado ve «Administración» al final del menú y el miembro real no", async ({
+        page,
+        request,
+    }) => {
+        const user = await registerViaApi(request);
+        await mockUnreadCount(page, 0);
+        await actAsGlobalAdmin(page);
+        await signIn(page, user);
+        const links = isDesktop(page)
+            ? page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link")
+            : await (async () => {
+                  await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
+                  return page
+                      .getByRole("dialog", { name: "Menú de navegación" })
+                      .getByRole("navigation")
+                      .getByRole("link");
+              })();
+        await expect(links).toHaveCount(18);
+        await expect(links.last()).toHaveText(/Administración$/);
+        await expect(links.nth(16)).toHaveText(/Notificaciones$/);
     });
 
     test("accesos a la cuenta: escritorio solo el menú del pie; móvil solo el bloque del panel lateral", async ({

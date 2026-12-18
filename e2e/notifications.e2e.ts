@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { isDesktop, mockUnreadCount, signIn } from "./support/access";
 import { seedBalancesScenario, type Scenario } from "./support/balances";
 import { createDebtViaApi, transitionDebtViaApi } from "./support/household-debts";
+import { createInvestmentViaApi, createLoanViaApi } from "./support/loans";
+import { shoppingApi } from "./support/shopping-lists";
 import {
     markReadViaApi,
     noticesViaApi,
@@ -349,6 +351,61 @@ test.describe("actividad", () => {
                 page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Actividad" }),
             ).toHaveAttribute("aria-current", "page");
         }
+    });
+});
+
+test.describe("actividad: préstamos, inversiones y listas", () => {
+    test("los chips dejan solo su tipo y cada fila enlaza a su detalle con el monto de la compra", async ({
+        page,
+        request,
+    }) => {
+        const s = await scenario(page, request);
+        const loan = await createLoanViaApi(request, s.ana, {
+            groupId: s.group.id,
+            lenderId: s.ana.id,
+            borrowerId: s.luis.id,
+            amountInCents: 10_000,
+            description: "Seguro",
+        });
+        const investment = await createInvestmentViaApi(request, s.ana, { groupId: s.group.id, name: "Bonos" });
+        const shopping = await shoppingApi(request, s.luis);
+        const list = await shopping.createList(s.group.id, "Despensa");
+        const item = await shopping.addItem(list.id, { name: "Leche" });
+        expect((await shopping.purchase(list.id, item.id, 4550)).status).toBe(200);
+        expect(loan.status).toBe(201);
+        expect(investment.status).toBe(201);
+
+        await open(page, s.ana, "/actividad");
+        await expect(page.getByTestId("type-note")).toHaveText(
+            "Las participaciones en gastos solo aparecen en “Todos”.",
+        );
+        const links = page.getByTestId("activity-link");
+        await expect(links.first()).toBeVisible();
+        const hrefs = async () => links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
+        await expect
+            .poll(hrefs)
+            .toEqual(
+                expect.arrayContaining([
+                    `/prestamos/${loan.id}`,
+                    `/inversiones/${investment.id}`,
+                    `/listas/${list.id}`,
+                ]),
+            );
+        await expect(page.getByTestId("activity-event").filter({ hasText: "como comprado por $45.50." })).toHaveCount(
+            1,
+        );
+
+        await page.getByRole("button", { name: "Préstamos", exact: true }).click();
+        await expect(page).toHaveURL(/tipo=prestamos/);
+        await expect.poll(hrefs).toEqual([`/prestamos/${loan.id}`]);
+        await page.getByRole("button", { name: "Inversiones", exact: true }).click();
+        await expect(page).toHaveURL(/tipo=inversiones/);
+        await expect.poll(hrefs).toEqual([`/inversiones/${investment.id}`]);
+        await page.getByRole("button", { name: "Listas", exact: true }).click();
+        await expect.poll(hrefs).toEqual(expect.arrayContaining([`/listas/${list.id}`]));
+        await page.getByRole("button", { name: "Todos", exact: true }).click();
+        await expect.poll(async () => (await hrefs()).length).toBeGreaterThanOrEqual(5);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 });
 
