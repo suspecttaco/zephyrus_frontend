@@ -449,11 +449,19 @@ test.describe("preferencias: presentación", () => {
             await save(page).click();
             const alert = page.getByRole("alert").filter({ hasText: "No pudimos guardar tus preferencias." });
             await expect(alert).toBeVisible();
-            const colors = await alert.evaluate((node) => {
-                const style = getComputedStyle(node);
-                return { fg: style.color, bg: style.backgroundColor };
-            });
-            expect(contrast(colors.fg, colors.bg)).toBeGreaterThanOrEqual(4.5);
+            await expect
+                .poll(async () => {
+                    const colors = await alert.evaluate((node) => {
+                        const style = getComputedStyle(node);
+                        return { fg: style.color, bg: style.backgroundColor };
+                    });
+                    try {
+                        return contrast(colors.fg, colors.bg);
+                    } catch {
+                        return 0;
+                    }
+                })
+                .toBeGreaterThanOrEqual(4.5);
             expect(await overflow(page)).toBeLessThanOrEqual(0);
         }
     });

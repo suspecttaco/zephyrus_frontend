@@ -157,7 +157,7 @@ test.describe("R3, R4: usuarios", () => {
         await page.getByRole("button", { name: "Siguiente" }).click();
         await expect(page).toHaveURL(/pagina=2/);
         await expect(userRows(page)).toHaveCount(20);
-        expect(lastRead(state.reads.users)?.get("page")).toBe("2");
+        await expect.poll(() => lastRead(state.reads.users)?.get("page")).toBe("2");
         await page.getByRole("radio", { name: "Nombre" }).click();
         await expect(page).toHaveURL(/orden=nombre/);
         await expect(page).not.toHaveURL(/pagina=/);
