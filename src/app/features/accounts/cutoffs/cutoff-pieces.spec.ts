@@ -426,3 +426,95 @@ describe("CycleMovementsComponent", () => {
         expect(rows()[0].textContent).toContain("Transferencia a Nomina");
     });
 });
+
+describe("CycleTotalsComponent: lo que te deben y tu parte", () => {
+    function render(value = totals(), status: "CURRENT" | "FUTURE" | "CLOSED" = "CURRENT") {
+        provide();
+        const fixture = TestBed.createComponent(CycleTotalsComponent);
+        fixture.componentRef.setInput("totals", value);
+        fixture.componentRef.setInput("accountId", VISA_ID);
+        fixture.componentRef.setInput("status", status);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        return { fixture, el, owed: () => el.querySelector("[data-testid='cycle-owed']") };
+    }
+
+    const OWED = totals({
+        cycleTotalInCents: 170_000,
+        owedFromChargesInCents: 30_000,
+        owedFromProjectedInCents: 20_000,
+        owedToMeInCents: 50_000,
+        ownShareInCents: 120_000,
+    });
+
+    it.each(["CURRENT", "FUTURE"] as const)("%s: bloque con total, desglose y tu parte del ciclo", (status) => {
+        const { el, owed } = render(OWED, status);
+        expect(query(el, "h3#cycle-owed-title").textContent.trim()).toBe("Te deben de este ciclo");
+        expect(query(el, "[data-testid='total-owed']").textContent.trim()).toBe("$500.00");
+        expect(query(el, "[data-testid='owed-charges']").textContent.trim()).toBe("$300.00");
+        expect(query(el, "[data-testid='owed-projected']").textContent.trim()).toBe("$200.00");
+        expect(spacedText(el)).toContain("De cargos");
+        expect(spacedText(el)).toContain("De mensualidades y pagos por cargar");
+        expect(spacedText(query(el, "[data-testid='own-share-cycle']"))).toBe(
+            "$1,200.00 Total del ciclo menos lo que te deben",
+        );
+        expect(spacedText(el)).toContain("Tu parte del ciclo");
+        expect(owed()?.classList.contains("zx-content-in")).toBe(true);
+    });
+
+    it("CLOSED: rótulo «Aún te deben de este ciclo» y sin tu parte aunque llegue un valor", () => {
+        const { el } = render(OWED, "CLOSED");
+        expect(query(el, "h3#cycle-owed-title").textContent.trim()).toBe("Aún te deben de este ciclo");
+        expect(query(el, "[data-testid='total-owed']").textContent.trim()).toBe("$500.00");
+        expect(el.querySelector("[data-testid='own-share-cycle']")).toBeNull();
+        expect(spacedText(el)).not.toContain("Tu parte del ciclo");
+    });
+
+    it("CLOSED con ownShare null no calcula nada", () => {
+        const { el } = render(totals({ ...OWED, ownShareInCents: null }), "CLOSED");
+        expect(el.querySelector("[data-testid='own-share-cycle']")).toBeNull();
+    });
+
+    it("por cobrar en cero, en cualquier estado, no pinta el bloque", () => {
+        for (const status of ["CURRENT", "FUTURE", "CLOSED"] as const) {
+            const { owed } = render(totals(), status);
+            expect(owed()).toBeNull();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it("campos ausentes (backend anterior) no rompen ni muestran nada", () => {
+        const old = { ...totals() } as Partial<ReturnType<typeof totals>>;
+        delete old.owedToMeInCents;
+        delete old.ownShareInCents;
+        const { owed } = render(old as ReturnType<typeof totals>);
+        expect(owed()).toBeNull();
+    });
+
+    it("al cambiar de ciclo cambian las cifras", () => {
+        const { fixture, el } = render(OWED);
+        fixture.componentRef.setInput("totals", totals({ ...OWED, owedToMeInCents: 70_000, ownShareInCents: 100_000 }));
+        fixture.detectChanges();
+        expect(query(el, "[data-testid='total-owed']").textContent.trim()).toBe("$700.00");
+        expect(spacedText(query(el, "[data-testid='own-share-cycle']"))).toContain("$1,000.00");
+    });
+});
+
+describe("CycleProjectedComponent: te deben en la fila", () => {
+    function render(items = [installmentItem({ owedToMeInCents: 12_500 }), recurringItem()]) {
+        provide();
+        const fixture = TestBed.createComponent(CycleProjectedComponent);
+        fixture.componentRef.setInput("items", items);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        return { rows: () => [...el.querySelectorAll("li")] };
+    }
+
+    it("la mensualidad con por cobrar lo muestra con texto e icono; el pago recurrente con 0 no", () => {
+        const { rows } = render();
+        const badge = rows()[0].querySelector("[data-testid='row-owed']");
+        expect(spacedText(badge ?? document.createElement("div"))).toContain("Te deben $125.00");
+        expect(badge?.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("group");
+        expect(rows()[1].querySelector("[data-testid='row-owed']")).toBeNull();
+    });
+});

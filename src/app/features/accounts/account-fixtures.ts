@@ -54,6 +54,8 @@ export function summary(patch: Partial<AccountSummary> = {}): AccountSummary {
         daysUntilPaymentDue: null,
         nextInstallmentsTotalInCents: 0,
         pendingInstallments: [],
+        owedToMeInCents: 0,
+        ownShareInCents: null,
         ...patch,
     };
 }
@@ -67,6 +69,7 @@ export function creditSummary(patch: Partial<AccountSummary> = {}): AccountSumma
         availableCreditInCents: 2_770_000,
         installmentDebtInCents: 150_000,
         totalDebtInCents: 1_380_000,
+        ownShareInCents: 1_380_000,
         cutOffDay: 18,
         paymentDueDays: 20,
         ...patch,

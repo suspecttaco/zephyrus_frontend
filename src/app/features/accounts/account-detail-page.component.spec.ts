@@ -497,3 +497,82 @@ describe("AccountDetailPageComponent: eliminar un movimiento", () => {
         expect(env.toasts.toasts().map((toast) => toast.message)).toContain("Movimiento eliminado.");
     });
 });
+
+describe("AccountDetailPageComponent: lo que te deben y tu parte", () => {
+    const CARD_OWED = creditSummary({
+        accountId: ID,
+        name: "Tarjeta Oro",
+        totalDebtInCents: 20_000,
+        owedToMeInCents: 5_000,
+        ownShareInCents: 15_000,
+    });
+    const metrics = (el: HTMLElement) => [...el.querySelectorAll("section[aria-labelledby='account-metrics'] article")];
+    const card = (el: HTMLElement, label: string) => metrics(el).find((a) => a.textContent.includes(label));
+
+    const spaced = (element: Element | undefined) => spacedText(element ?? document.createElement("div"));
+
+    it("crédito con por cobrar: «Te deben de esto», «Tu parte» con su nota y «Deuda total» intacta", async () => {
+        const { el } = await open(CARD_OWED);
+        expect(spaced(card(el, "Te deben de esto"))).toContain("$50.00");
+        expect(spaced(card(el, "Tu parte"))).toBe("Tu parte $150.00 Deuda total menos lo que te deben");
+        expect(spaced(card(el, "Deuda total"))).toContain("$200.00");
+        expect(el.querySelector("[data-testid='nobody-owes']")).toBeNull();
+    });
+
+    it("el enlace lleva a las deudas de la cuenta y nombra la cuenta", async () => {
+        const { el } = await open(CARD_OWED);
+        const link = query(el, "[data-testid='owed-debts-link']");
+        expect(link.getAttribute("href")).toBe(`/personas/deudas?cuenta=${ID}`);
+        expect(spacedText(link)).toBe("Ver las deudas de esta cuenta (Tarjeta Oro)");
+        expect(link.classList.contains("min-h-11")).toBe(true);
+    });
+
+    it("un lector también ve el enlace", async () => {
+        const { el } = await open(CARD_OWED, "READER");
+        expect(el.querySelector("[data-testid='owed-debts-link']")).not.toBeNull();
+    });
+
+    it("crédito con 0 por cobrar: «Nadie te debe de esta tarjeta» y sin las dos tarjetas ni enlace", async () => {
+        const { el, text } = await open(creditSummary({ owedToMeInCents: 0, ownShareInCents: 1_380_000 }));
+        expect(text()).toContain("Nadie te debe de esta tarjeta");
+        expect(card(el, "Te deben de esto")).toBeUndefined();
+        expect(card(el, "Tu parte")).toBeUndefined();
+        expect(el.querySelector("[data-testid='owed-debts-link']")).toBeNull();
+    });
+
+    it.each(["DEBIT", "CASH"] as const)("%s con por cobrar: solo «Te deben de esta cuenta» y su nota", async (type) => {
+        const { el, text } = await open(summary({ type, balanceInCents: 1_000_000, owedToMeInCents: 30_000 }));
+        expect(spaced(card(el, "Te deben de esta cuenta"))).toContain(
+            "$300.00 Préstamos y deudas activas ligadas a esta cuenta",
+        );
+        expect(text()).not.toContain("Tu parte");
+        expect(text()).not.toContain("Nadie te debe");
+        expect(metrics(el)).toHaveLength(2);
+        expect(el.querySelector("[data-testid='owed-debts-link']")).not.toBeNull();
+    });
+
+    it("débito con 0 por cobrar no muestra nada nuevo", async () => {
+        const { el, text } = await open(summary({ owedToMeInCents: 0 }));
+        expect(metrics(el)).toHaveLength(1);
+        expect(text()).not.toContain("Te deben");
+        expect(text()).not.toContain("Nadie te debe");
+    });
+
+    it("un backend anterior sin los campos no rompe ni muestra nada nuevo", async () => {
+        const old = { ...creditSummary() } as Partial<AccountSummary>;
+        delete old.owedToMeInCents;
+        delete old.ownShareInCents;
+        const { el, text } = await open(old as AccountSummary);
+        expect(text()).toContain("Deuda total");
+        expect(text()).not.toContain("Te deben");
+        expect(text()).not.toContain("Nadie te debe");
+        expect(card(el, "Tu parte")).toBeUndefined();
+    });
+
+    it("resalta las cifras nuevas cuando cambiaron desde la última vez", async () => {
+        const { el } = await open(CARD_OWED, "MEMBER", true, { [`${ID}:owed`]: 1_000, [`${ID}:own`]: 14_000 });
+        expect(card(el, "Te deben de esto")?.querySelector("p")?.classList.contains("zx-value-flash")).toBe(true);
+        expect(card(el, "Tu parte")?.querySelector("p")?.classList.contains("zx-value-flash")).toBe(true);
+        expect(card(el, "Te deben de esto")?.classList.contains("zx-content-in")).toBe(true);
+    });
+});

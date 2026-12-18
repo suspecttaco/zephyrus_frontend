@@ -194,7 +194,11 @@ function isCycleDateError(error: unknown): boolean {
                                     [attr.aria-busy]="cycleLoading() ? 'true' : null"
                                 >
                                     <zx-cycle-card [view]="view" (navigate)="navigateCycle($event)" />
-                                    <zx-cycle-totals [totals]="view.totals" [accountId]="view.accountId" />
+                                    <zx-cycle-totals
+                                        [totals]="view.totals"
+                                        [accountId]="view.accountId"
+                                        [status]="view.cycle.status"
+                                    />
                                     @if (view.data.length === 0 && view.projected.length === 0) {
                                         <zx-empty-state
                                             icon="receipt_long"

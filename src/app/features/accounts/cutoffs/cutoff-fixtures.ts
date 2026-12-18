@@ -95,6 +95,7 @@ export function installmentItem(patch: Partial<ProjectedItem> = {}): ProjectedIt
         totalInstallments: 6,
         occurrenceStatus: null,
         projected: true,
+        owedToMeInCents: 0,
         ...patch,
     };
 }
@@ -110,6 +111,7 @@ export function recurringItem(patch: Partial<ProjectedItem> = {}): ProjectedItem
         totalInstallments: null,
         occurrenceStatus: "UPCOMING",
         projected: true,
+        owedToMeInCents: 0,
         ...patch,
     };
 }
@@ -123,6 +125,10 @@ export function totals(patch: Partial<CycleTotals> = {}): CycleTotals {
         projectedInCents: 50_000,
         projectedCount: 1,
         cycleTotalInCents: 170_000,
+        owedFromChargesInCents: 0,
+        owedFromProjectedInCents: 0,
+        owedToMeInCents: 0,
+        ownShareInCents: 170_000,
         ...patch,
     };
 }

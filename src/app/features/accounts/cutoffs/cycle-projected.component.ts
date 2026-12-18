@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { BadgeComponent, DatePipe, MoneyPipe } from "@app/shared";
+import { owedOf } from "../own-vs-owed";
 import { projectedMeta, type ProjectedItem } from "./cutoff-model";
 import { CUTOFF_TEXTS } from "./cutoffs-texts";
 
@@ -46,6 +47,11 @@ import { CUTOFF_TEXTS } from "./cutoffs-texts";
                                     @if (meta.badge; as badge) {
                                         <zx-badge [tone]="badge.tone">{{ badge.text }}</zx-badge>
                                     }
+                                    @if (rowOwed(item) > 0) {
+                                        <zx-badge tone="neutral" icon="group" data-testid="row-owed">{{
+                                            texts.owedInRow(rowOwed(item) | zxMoney)
+                                        }}</zx-badge>
+                                    }
                                 </span>
                                 @if (meta.link; as link) {
                                     <a
@@ -69,6 +75,10 @@ export class CycleProjectedComponent {
     readonly items = input.required<readonly ProjectedItem[]>();
 
     protected readonly texts = CUTOFF_TEXTS;
+
+    protected rowOwed(item: ProjectedItem): number {
+        return owedOf(item.owedToMeInCents);
+    }
 
     protected metaOf(item: ProjectedItem) {
         return projectedMeta(item);

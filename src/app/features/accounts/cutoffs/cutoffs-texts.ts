@@ -93,6 +93,13 @@ export const CUTOFF_TEXTS = {
     totalCycleNote: "Cargos más lo que falta por cargar",
     totalCredits: "Abonos y reembolsos",
     totalCreditsNote: "Se informan aparte: no se restan del total del ciclo",
+    owedCycle: "Te deben de este ciclo",
+    owedCycleClosed: "Aún te deben de este ciclo",
+    owedFromCharges: "De cargos",
+    owedFromProjected: "De mensualidades y pagos por cargar",
+    ownShareCycle: "Tu parte del ciclo",
+    ownShareCycleNote: "Total del ciclo menos lo que te deben",
+    owedInRow: (amount: string) => `Te deben ${amount}`,
     movementsCount: (count: number) => `${String(count)} ${plural(count, "movimiento", "movimientos")}`,
     elementsCount: (count: number) => `${String(count)} ${plural(count, "elemento", "elementos")}`,
 

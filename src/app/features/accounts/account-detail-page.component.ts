@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from "@angular/common";
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError } from "@app/core/api";
@@ -20,6 +21,7 @@ import { chargedDebt, isCredit, TYPE_ICONS, TYPE_LABELS, TYPE_TONES, type Accoun
 import { AccountRemoval } from "./account-removal.service";
 import { AccountsApi } from "./accounts-api.service";
 import { ACCOUNT_TEXTS } from "./accounts-texts";
+import { isKnown, owedOf } from "./own-vs-owed";
 import { InstallmentsListComponent } from "./installments-list.component";
 import { MovementsSectionComponent } from "./movements/movements-section.component";
 
@@ -40,6 +42,7 @@ const ICON_LINK =
         InstallmentsListComponent,
         MoneyPipe,
         MovementsSectionComponent,
+        NgTemplateOutlet,
         PageHeaderComponent,
         RouterLink,
         SkeletonComponent,
@@ -101,7 +104,7 @@ const ICON_LINK =
             <section
                 aria-labelledby="account-metrics"
                 style="--zx-index: 1"
-                class="zx-item-in grid grid-cols-1 items-stretch gap-gutter-md md:grid-cols-3"
+                class="zx-item-in grid grid-cols-1 items-stretch gap-gutter-md md:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]"
             >
                 <h2 id="account-metrics" class="sr-only">{{ texts.metricsRegion }}</h2>
                 @if (credit()) {
@@ -153,6 +156,49 @@ const ICON_LINK =
                             texts.includesInstallments(data.installmentDebtInCents | zxMoney)
                         }}</span>
                     </article>
+                    @if (owed() > 0) {
+                        <article
+                            zxCard
+                            class="zx-content-in flex h-full flex-col gap-gutter-sm"
+                            data-testid="owed-card"
+                        >
+                            <span class="font-label text-label-md text-on-surface-variant">{{ texts.owedToMe }}</span>
+                            <p
+                                class="w-fit rounded-sm font-headline text-headline-md tabular-nums text-on-surface"
+                                [zxValueFlash]="owed()"
+                                [zxValueFlashKey]="data.accountId + ':owed'"
+                            >
+                                {{ owed() | zxMoney }}
+                            </p>
+                            <ng-container [ngTemplateOutlet]="debtsLink" />
+                        </article>
+                        @if (ownShare() !== null) {
+                            <article
+                                zxCard
+                                class="zx-content-in flex h-full flex-col gap-gutter-sm"
+                                data-testid="own-card"
+                            >
+                                <span class="font-label text-label-md text-on-surface-variant">{{
+                                    texts.ownShare
+                                }}</span>
+                                <p
+                                    class="w-fit rounded-sm font-headline text-headline-md tabular-nums text-on-surface"
+                                    [zxValueFlash]="ownShare() ?? 0"
+                                    [zxValueFlashKey]="data.accountId + ':own'"
+                                >
+                                    {{ ownShare() ?? 0 | zxMoney }}
+                                </p>
+                                <span class="text-body-md text-on-surface-variant">{{ texts.ownShareNote }}</span>
+                            </article>
+                        }
+                    } @else if (owedKnown()) {
+                        <p
+                            class="zx-content-in col-span-full m-0 text-body-md text-on-surface-variant"
+                            data-testid="nobody-owes"
+                        >
+                            {{ texts.nobodyOwes }}
+                        </p>
+                    }
                 } @else {
                     <article zxCard class="flex h-full flex-col gap-gutter-sm">
                         <span class="font-label text-label-md text-on-surface-variant">{{ texts.balance }}</span>
@@ -165,8 +211,37 @@ const ICON_LINK =
                             {{ data.balanceInCents | zxMoney }}
                         </p>
                     </article>
+                    @if (owed() > 0) {
+                        <article
+                            zxCard
+                            class="zx-content-in flex h-full flex-col gap-gutter-sm"
+                            data-testid="owed-card"
+                        >
+                            <span class="font-label text-label-md text-on-surface-variant">{{
+                                texts.owedToMeAccount
+                            }}</span>
+                            <p
+                                class="w-fit rounded-sm font-headline text-headline-md tabular-nums text-on-surface"
+                                [zxValueFlash]="owed()"
+                                [zxValueFlashKey]="data.accountId + ':owed'"
+                            >
+                                {{ owed() | zxMoney }}
+                            </p>
+                            <span class="text-body-md text-on-surface-variant">{{ texts.owedToMeAccountNote }}</span>
+                            <ng-container [ngTemplateOutlet]="debtsLink" />
+                        </article>
+                    }
                 }
             </section>
+            <ng-template #debtsLink>
+                <a
+                    class="inline-flex min-h-11 w-fit items-center rounded font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    routerLink="/personas/deudas"
+                    [queryParams]="{ cuenta: data.accountId }"
+                    data-testid="owed-debts-link"
+                    >{{ texts.viewAccountDebts }}<span class="sr-only"> ({{ data.name }})</span></a
+                >
+            </ng-template>
 
             @if (credit() && data.nextCutOffDate; as cutOff) {
                 <section
@@ -259,6 +334,12 @@ export class AccountDetailPageComponent {
         return data !== null && isCredit(data.type);
     });
     protected readonly charged = computed(() => chargedDebt(this.summary()?.balanceInCents ?? 0));
+    protected readonly owedKnown = computed(() => isKnown(this.summary()?.owedToMeInCents));
+    protected readonly owed = computed(() => owedOf(this.summary()?.owedToMeInCents));
+    protected readonly ownShare = computed(() => {
+        const share = this.summary()?.ownShareInCents;
+        return isKnown(share) ? share : null;
+    });
     protected readonly typeLabel = computed(() => TYPE_LABELS[this.summary()?.type ?? "DEBIT"]);
     protected readonly typeIcon = computed(() => TYPE_ICONS[this.summary()?.type ?? "DEBIT"]);
     protected readonly typeTone = computed(() => TYPE_TONES[this.summary()?.type ?? "DEBIT"]);
