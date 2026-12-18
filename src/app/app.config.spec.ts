@@ -3,8 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import type { Provider } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
-import { appConfig } from "@app/app.config";
+import { API_INTERCEPTORS, appConfig } from "@app/app.config";
 import { errorInterceptor } from "@app/core/api";
+import { connectionInterceptor } from "@app/core/connection";
 import { AuthChannel, AuthService, SESSION_LIFECYCLE, authInterceptor } from "@app/core/auth";
 import { HINT_STORAGE } from "@app/core/auth/session-hint";
 import { SESSION_STORAGE_KEY, STORAGE } from "@app/core/auth/session-store";
@@ -28,6 +29,10 @@ describe("appConfig", () => {
             multi: true,
             useExisting: PreferencesLifecycle,
         });
+    });
+
+    it("registra los interceptores en orden auth, conexión y error", () => {
+        expect(API_INTERCEPTORS).toEqual([authInterceptor, connectionInterceptor, errorInterceptor]);
     });
 
     it("la restauración espera la carga de preferencias antes de resolver", async () => {
