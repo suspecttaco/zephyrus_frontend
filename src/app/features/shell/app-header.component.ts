@@ -11,7 +11,7 @@ import { SHELL_TEXTS } from "./shell-texts";
     host: { class: "block" },
     template: `
         <header
-            class="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-gutter-md pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] lg:pointer-events-auto lg:static lg:z-auto lg:border-b lg:border-outline-variant lg:bg-surface lg:px-gutter-xl lg:py-gutter-sm lg:pt-gutter-sm"
+            class="zx-below-banner-top pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-gutter-md pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] lg:pointer-events-auto lg:static lg:z-auto lg:border-b lg:border-outline-variant lg:bg-surface lg:px-gutter-xl lg:py-gutter-sm lg:pt-gutter-sm"
         >
             <button
                 zxIconButton

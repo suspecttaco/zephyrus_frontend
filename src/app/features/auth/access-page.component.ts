@@ -24,10 +24,10 @@ const MODES: readonly AccessMode[] = ["login", "register"];
     selector: "zx-access-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [AlertComponent, LoginFormComponent, RegisterFormComponent],
-    host: { class: "block" },
+    host: { class: "zx-below-banner-pad block" },
     template: `
         <div
-            class="bg-background text-on-background font-body text-body-md flex min-h-screen flex-col justify-between p-gutter-md lg:p-gutter-xl"
+            class="bg-background text-on-background font-body text-body-md zx-below-banner-min-h flex min-h-screen flex-col justify-between p-gutter-md lg:p-gutter-xl"
         >
             <main class="py-gutter-lg flex flex-1 items-center justify-center">
                 <div

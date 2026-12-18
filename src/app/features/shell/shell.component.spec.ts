@@ -77,6 +77,12 @@ describe("ShellComponent", () => {
         expect(content.querySelector("#page")).not.toBeNull();
     });
 
+    it("el shell suma el aviso de conexión al relleno superior y descuenta su altura del alto mínimo", async () => {
+        const { root } = await setup();
+        expect(query(root, "zx-shell").classList.contains("zx-below-banner-pad")).toBe(true);
+        expect(root.querySelector(".zx-below-banner-min-h")).not.toBeNull();
+    });
+
     it("el primer elemento enfocable es «Saltar al contenido» y lleva el foco a main", async () => {
         const { root } = await setup();
         const first = root.querySelector<HTMLElement>("a[href], button");

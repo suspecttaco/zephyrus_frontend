@@ -52,6 +52,12 @@ describe("AccessPageComponent", () => {
         expect(el.innerHTML).not.toMatch(/light-|dark-/);
     });
 
+    it("la página de acceso deja sitio al aviso de conexión sin tapar el formulario", async () => {
+        const { el } = await setup("/acceso");
+        expect(el.classList.contains("zx-below-banner-pad")).toBe(true);
+        expect(el.querySelector(".zx-below-banner-min-h")).not.toBeNull();
+    });
+
     it("las pestañas tienen role tablist/tab/tabpanel, aria-selected, aria-controls y 44 px", async () => {
         const { el, tabs, panel } = await setup("/acceso");
         expect(el.querySelector('[role="tablist"]')?.getAttribute("aria-label")).toBe("Modo de acceso");

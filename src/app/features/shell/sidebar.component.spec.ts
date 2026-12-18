@@ -48,6 +48,13 @@ describe("SidebarComponent", () => {
         expect(root.querySelector("a[href='/perfil']")).toBeNull();
     });
 
+    it("la barra lateral pegada arriba descuenta el aviso de conexión de su posición y su alto", () => {
+        const root = setup();
+        const sidebar = query(root, "zx-sidebar");
+        expect(sidebar.classList.contains("zx-below-banner-top")).toBe(true);
+        expect(sidebar.classList.contains("zx-below-banner-height")).toBe(true);
+    });
+
     it("mide 240 px, se oculta en móvil y solo la lista se desplaza", () => {
         const root = setup();
         const sidebar = query(root, "zx-sidebar");

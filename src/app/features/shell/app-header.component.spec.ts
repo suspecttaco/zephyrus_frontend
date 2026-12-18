@@ -81,6 +81,13 @@ describe("AppHeaderComponent", () => {
         expect(header.className).toContain("env(safe-area-inset-right)");
     });
 
+    it("la cabecera fija se corre bajo el aviso de conexión sin perder top-0", () => {
+        const { root } = setup();
+        const header = query(root, "header");
+        expect(header.classList.contains("zx-below-banner-top")).toBe(true);
+        expect(header.classList.contains("top-0")).toBe(true);
+    });
+
     it("los dos botones flotantes son circulares, de 44 px y con borde; no hay marca, avatar ni enlace a /perfil", () => {
         const { root } = setup();
         const menu = query(root, "button[aria-label='Abrir menú de navegación']");

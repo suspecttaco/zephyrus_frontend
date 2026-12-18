@@ -9,7 +9,7 @@ import { UserBlockComponent } from "./user-block.component";
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [NavListComponent, UserBlockComponent],
     host: {
-        class: "hidden lg:flex w-60 shrink-0 sticky top-0 h-dvh flex-col gap-gutter-md border-r border-outline-variant bg-surface p-gutter-md",
+        class: "zx-below-banner-top zx-below-banner-height hidden lg:flex w-60 shrink-0 sticky top-0 h-dvh flex-col gap-gutter-md border-r border-outline-variant bg-surface p-gutter-md",
     },
     template: `
         <div class="flex items-center gap-gutter-sm px-gutter-sm">

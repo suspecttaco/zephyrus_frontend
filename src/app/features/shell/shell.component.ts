@@ -31,7 +31,7 @@ function pathOf(url: string): string {
     selector: "zx-shell",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [AppHeaderComponent, HouseholdSwitcherComponent, RouterOutlet, SidebarComponent],
-    host: { class: "block min-h-dvh bg-background text-on-background" },
+    host: { class: "zx-below-banner-pad block min-h-dvh bg-background text-on-background" },
     template: `
         <a
             href="#contenido"
@@ -41,7 +41,7 @@ function pathOf(url: string): string {
         >
         <div class="lg:flex">
             <zx-sidebar [items]="sidebarItems()" />
-            <div class="flex min-h-dvh min-w-0 flex-1 flex-col">
+            <div class="zx-below-banner-min-h flex min-h-dvh min-w-0 flex-1 flex-col">
                 <zx-app-header (menuRequested)="openMenu()">
                     <zx-household-switcher zxHouseholdSlot />
                 </zx-app-header>
