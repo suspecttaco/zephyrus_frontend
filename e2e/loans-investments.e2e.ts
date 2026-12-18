@@ -1158,6 +1158,14 @@ test.describe("E11 movimiento y accesibilidad", () => {
         page,
         request,
     }) => {
+        // La respuesta cortada también activa el aviso global de conexión, que empuja el contenido por diseño; aquí se mide solo el aviso de la pantalla.
+        await page.addInitScript(() => {
+            document.addEventListener("DOMContentLoaded", () => {
+                const style = document.createElement("style");
+                style.textContent = "zx-connection-banner { display: none !important; }";
+                document.head.append(style);
+            });
+        });
         const s = await scenario(page, request);
         const { id } = await anaLoan(s);
         await cutResponseOnce(page, `**/api/v1/prestamos/${id}/abonos`);
