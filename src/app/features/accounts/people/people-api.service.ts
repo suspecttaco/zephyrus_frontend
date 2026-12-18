@@ -23,6 +23,7 @@ export interface ContactsQuery {
 export interface PersonalDebtsQuery {
     estado?: DebtStatus;
     contactId?: string;
+    cuentaId?: string;
     page: number;
     limit?: number;
 }
@@ -84,7 +85,7 @@ export class PeopleApi {
         return this.api.get("/deudas-personales/resumen");
     }
 
-    debts({ estado, contactId, page, limit = PEOPLE_PAGE_SIZE }: PersonalDebtsQuery) {
+    debts({ estado, contactId, cuentaId, page, limit = PEOPLE_PAGE_SIZE }: PersonalDebtsQuery) {
         return this.api.get("/deudas-personales", {
             params: {
                 query: {
@@ -94,6 +95,7 @@ export class PeopleApi {
                     page,
                     ...(estado ? { estado } : {}),
                     ...(contactId ? { contactId } : {}),
+                    ...(cuentaId ? { cuentaId } : {}),
                 },
             },
         });

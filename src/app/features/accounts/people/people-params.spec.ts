@@ -48,18 +48,36 @@ describe("parseListParams", () => {
 
 describe("parseDebtListParams", () => {
     it.each([
-        [{}, { state: "activas", personId: null, page: 1 }],
-        [{ estado: "cobradas" }, { state: "cobradas", personId: null, page: 1 }],
-        [{ estado: "anuladas" }, { state: "anuladas", personId: null, page: 1 }],
-        [{ estado: "todas" }, { state: "todas", personId: null, page: 1 }],
-        [{ estado: "ACTIVE" }, { state: "activas", personId: null, page: 1 }],
-        [{ estado: "toString" }, { state: "activas", personId: null, page: 1 }],
-        [{ persona: SOFIA_ID }, { state: "activas", personId: SOFIA_ID, page: 1 }],
-        [{ persona: "no-es-uuid" }, { state: "activas", personId: null, page: 1 }],
-        [{ pagina: "2" }, { state: "activas", personId: null, page: 2 }],
-        [{ pagina: "x" }, { state: "activas", personId: null, page: 1 }],
+        [{}, { state: "activas", personId: null, accountId: null, page: 1 }],
+        [{ estado: "cobradas" }, { state: "cobradas", personId: null, accountId: null, page: 1 }],
+        [{ estado: "anuladas" }, { state: "anuladas", personId: null, accountId: null, page: 1 }],
+        [{ estado: "todas" }, { state: "todas", personId: null, accountId: null, page: 1 }],
+        [{ estado: "ACTIVE" }, { state: "activas", personId: null, accountId: null, page: 1 }],
+        [{ estado: "toString" }, { state: "activas", personId: null, accountId: null, page: 1 }],
+        [{ persona: SOFIA_ID }, { state: "activas", personId: SOFIA_ID, accountId: null, page: 1 }],
+        [{ persona: "no-es-uuid" }, { state: "activas", personId: null, accountId: null, page: 1 }],
+        [{ pagina: "2" }, { state: "activas", personId: null, accountId: null, page: 2 }],
+        [{ pagina: "x" }, { state: "activas", personId: null, accountId: null, page: 1 }],
     ])("%j", (values, expected) => {
         expect(parseDebtListParams(source(values))).toEqual(expected);
+    });
+
+    it.each([
+        [{ cuenta: DEBIT_ID }, DEBIT_ID],
+        [{ cuenta: "no-es-uuid" }, null],
+        [{ cuenta: "" }, null],
+    ])("la cuenta %j se lee solo si es UUID", (values, expected) => {
+        expect(parseDebtListParams(source(values)).accountId).toBe(expected);
+    });
+
+    it("cuenta, persona y estado conviven y se conservan al serializar", () => {
+        const parsed = parseDebtListParams(source({ cuenta: DEBIT_ID, persona: SOFIA_ID, estado: "todas" }));
+        expect(serializeDebtListParams({ ...parsed, accountId: null })).toEqual({
+            estado: "todas",
+            persona: SOFIA_ID,
+            cuenta: null,
+            pagina: null,
+        });
     });
 
     it("los estados se traducen al del servidor y «todas» no envía estado", () => {
@@ -72,14 +90,16 @@ describe("parseDebtListParams", () => {
     });
 
     it("el serializador omite «activas», la persona ausente y la primera página", () => {
-        expect(serializeDebtListParams({ state: "activas", personId: null, page: 1 })).toEqual({
+        expect(serializeDebtListParams({ state: "activas", personId: null, accountId: null, page: 1 })).toEqual({
             estado: null,
             persona: null,
+            cuenta: null,
             pagina: null,
         });
-        expect(serializeDebtListParams({ state: "todas", personId: SOFIA_ID, page: 3 })).toEqual({
+        expect(serializeDebtListParams({ state: "todas", personId: SOFIA_ID, accountId: DEBIT_ID, page: 3 })).toEqual({
             estado: "todas",
             persona: SOFIA_ID,
+            cuenta: DEBIT_ID,
             pagina: "3",
         });
     });

@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { errorInterceptor } from "@app/core/api";
 import { authInterceptor, AuthService } from "@app/core/auth";
-import { ANA_ID, contact, contactPage, DEBT_ACTIVE, MOVEMENT_ID, SOFIA_ID } from "./people-fixtures";
+import { ANA_ID, contact, contactPage, DEBIT_ID, DEBT_ACTIVE, MOVEMENT_ID, SOFIA_ID } from "./people-fixtures";
 import { PeopleApi } from "./people-api.service";
 
 const BASE = "/api/v1";
@@ -110,6 +110,15 @@ describe("PeopleApi: deudas", () => {
         api.debts({ estado: "ACTIVE", contactId: SOFIA_ID, page: 2 }).subscribe();
         const filtered = http.expectOne((r) => r.url === `${BASE}/deudas-personales`);
         expect(query(filtered)).toMatchObject({ estado: "ACTIVE", contactId: SOFIA_ID, page: "2", order: "desc" });
+    });
+
+    it("debts envía cuentaId solo cuando hay cuenta", () => {
+        const { api, http } = setup();
+        api.debts({ estado: "ACTIVE", cuentaId: DEBIT_ID, page: 1 }).subscribe();
+        const req = http.expectOne((r) => r.url === `${BASE}/deudas-personales`);
+        expect(query(req)).toMatchObject({ estado: "ACTIVE", cuentaId: DEBIT_ID });
+        api.debts({ page: 1 }).subscribe();
+        expect(query(http.expectOne((r) => r.url === `${BASE}/deudas-personales`))).not.toHaveProperty("cuentaId");
     });
 
     it("debts admite limit 1 para contar las abiertas de una persona", () => {

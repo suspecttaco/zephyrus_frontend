@@ -18,6 +18,7 @@ export interface ListParams {
 export interface DebtListParams {
     state: DebtStateParam;
     personId: string | null;
+    accountId: string | null;
     page: number;
 }
 
@@ -74,9 +75,11 @@ export function serializeListParams(params: ListParams): Record<string, string |
 export function parseDebtListParams(params: ParamSource): DebtListParams {
     const state = params.get("estado");
     const person = params.get("persona");
+    const account = params.get("cuenta");
     return {
         state: isDebtState(state) ? state : "activas",
         personId: isUuid(person) ? person : null,
+        accountId: isUuid(account) ? account : null,
         page: pageOf(params.get("pagina")),
     };
 }
@@ -85,6 +88,7 @@ export function serializeDebtListParams(params: DebtListParams): Record<string, 
     return {
         estado: params.state === "activas" ? null : params.state,
         persona: params.personId,
+        cuenta: params.accountId,
         pagina: params.page > 1 ? String(params.page) : null,
     };
 }

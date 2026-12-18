@@ -1,6 +1,6 @@
 import { formatMoney } from "@app/shared";
 import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
-import { debtPage, DEBT_ACTIVE, oneOfEachDebt, SOFIA_ID, settledDebt } from "./people-fixtures";
+import { debtPage, DEBIT_ID, DEBT_ACTIVE, oneOfEachDebt, SOFIA_ID, settledDebt } from "./people-fixtures";
 import {
     allById,
     button,
@@ -56,6 +56,48 @@ describe("lista de deudas por cobrar", () => {
         const seen = await serve(env);
         expect(env.router.url).toContain(`persona=${SOFIA_ID}`);
         expect(debtCalls(seen)[0]?.params["contactId"]).toBe(SOFIA_ID);
+    });
+
+    it("una cuenta en la URL filtra con cuentaId y ACTIVE, y el chip lleva su nombre", async () => {
+        const env = await open(`/personas/deudas?cuenta=${DEBIT_ID}`);
+        const [call] = debtCalls(env.seen);
+        expect(call.params["cuentaId"]).toBe(DEBIT_ID);
+        expect(call.params["estado"]).toBe("ACTIVE");
+        expect(text(byId(env, "account-filter"))).toBe("Cuenta: Nómina BBVA Quitar filtro");
+    });
+
+    it("una cuenta inválida se ignora: sin cuentaId, sin chip y sin pedir cuentas", async () => {
+        const env = await open("/personas/deudas?cuenta=abc");
+        expect(debtCalls(env.seen)[0]?.params["cuentaId"]).toBeUndefined();
+        expect(byId(env, "account-filter")).toBeNull();
+        expect(env.seen.some((item) => item.path === "/accounts")).toBe(false);
+    });
+
+    it("si las cuentas no cargan el chip dice «Cuenta filtrada» y la lista no se bloquea", async () => {
+        const env = await open(`/personas/deudas?cuenta=${DEBIT_ID}`, {}, (request) =>
+            request.request.url.endsWith("/accounts") ? { fail: 500 } : undefined,
+        );
+        expect(text(byId(env, "account-filter"))).toBe("Cuenta filtrada Quitar filtro");
+        expect(allById(env, "debt-item").length).toBeGreaterThan(0);
+    });
+
+    it("una cuenta sin deudas activas muestra su vacío y el chip entra con la animación de paneles", async () => {
+        const env = await open(`/personas/deudas?cuenta=${DEBIT_ID}`, {}, (request) =>
+            request.request.url.endsWith("/deudas-personales") ? { body: debtPage([]) } : undefined,
+        );
+        expect(text(env.el)).toContain("No hay deudas activas ligadas a esta cuenta");
+        expect(byId(env, "account-filter")?.closest(".zx-pane")?.classList.contains("zx-pane-in-forward")).toBe(true);
+    });
+
+    it("quitar el filtro conserva estado y persona, vuelve a la página 1 y repite la lista", async () => {
+        const env = await open(`/personas/deudas?cuenta=${DEBIT_ID}&persona=${SOFIA_ID}&estado=todas&pagina=2`);
+        byId(env, "remove-account-filter")?.click();
+        const seen = await serve(env);
+        expect(env.router.url).toContain(`persona=${SOFIA_ID}`);
+        expect(env.router.url).toContain("estado=todas");
+        expect(env.router.url).not.toContain("cuenta=");
+        expect(env.router.url).not.toContain("pagina=");
+        expect(debtCalls(seen)[0]?.params["cuentaId"]).toBeUndefined();
     });
 
     it("cada fila muestra el estado, el origen y el monto según su estado", async () => {

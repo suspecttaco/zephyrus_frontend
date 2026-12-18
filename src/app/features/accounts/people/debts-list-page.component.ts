@@ -77,6 +77,35 @@ const MAX_STAGGER = 8;
                 [value]="params().personId ?? ''"
                 (valueChange)="changePerson($event)"
             />
+            <div class="grid empty:hidden">
+                @if (params().accountId !== null) {
+                    <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
+                        <div class="min-h-0">
+                            <div
+                                role="group"
+                                class="flex w-fit max-w-full items-center gap-gutter-xs rounded-full border border-outline-variant bg-surface-container-low py-gutter-xs pl-gutter-md pr-gutter-xs"
+                                [attr.aria-label]="texts.accountFilterRegion"
+                                data-testid="account-filter"
+                            >
+                                <span class="min-w-0 break-words font-label text-label-lg text-on-surface">{{
+                                    accountChip()
+                                }}</span>
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-on-surface-variant transition-colors duration-state-change hover:bg-surface-container hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    data-testid="remove-account-filter"
+                                    (click)="removeAccountFilter()"
+                                >
+                                    <span class="material-symbols-outlined text-title-md" aria-hidden="true"
+                                        >close</span
+                                    >
+                                    <span class="sr-only">{{ texts.removeAccountFilter }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
             <div class="grid empty:hidden" aria-live="polite">
                 @if (goneNotice()) {
                     <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
@@ -98,7 +127,7 @@ const MAX_STAGGER = 8;
                     @if (filtered()) {
                         <zx-empty-state
                             icon="filter_alt_off"
-                            [title]="texts.emptyFilteredTitle(stateLabel())"
+                            [title]="emptyTitle()"
                             [message]="texts.emptyFilteredMessage"
                         >
                             <button
@@ -156,6 +185,7 @@ export class DebtsListPageComponent {
     private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
     private seenRefreshes = this.overview.refreshes();
     private loadedPerson: string | null | undefined;
+    private loadedAccount: string | null | undefined;
 
     protected readonly state = inject(DebtsListState);
     protected readonly texts = PEOPLE_TEXTS.debts;
@@ -167,7 +197,19 @@ export class DebtsListPageComponent {
     ).map((value) => ({ value, label: PEOPLE_TEXTS.debts.states[value] }));
     protected readonly params = computed(() => parseDebtListParams(this.query()));
     protected readonly canWrite = computed(() => canWritePeople(this.auth.role()));
-    protected readonly filtered = computed(() => this.params().state !== "activas" || this.params().personId !== null);
+    protected readonly filtered = computed(
+        () => this.params().state !== "activas" || this.params().personId !== null || this.params().accountId !== null,
+    );
+    protected readonly accountChip = computed(() => {
+        const id = this.params().accountId;
+        const name = this.state.accounts.state().data?.find((account) => account.id === id)?.name;
+        return name === undefined ? PEOPLE_TEXTS.debts.accountFilterUnknown : PEOPLE_TEXTS.debts.accountFilter(name);
+    });
+    protected readonly emptyTitle = computed(() =>
+        this.params().accountId !== null && this.params().state === "activas"
+            ? PEOPLE_TEXTS.debts.emptyAccount
+            : PEOPLE_TEXTS.debts.emptyFilteredTitle(this.stateLabel()),
+    );
     protected readonly stateLabel = computed(() => PEOPLE_TEXTS.debts.states[this.params().state].toLowerCase());
     protected readonly personGone = computed(() => {
         const list = this.state.list.state();
@@ -192,6 +234,10 @@ export class DebtsListPageComponent {
                     this.loadedPerson = params.personId;
                     this.state.loadPeople(params.personId);
                 }
+                if (params.accountId !== null && this.loadedAccount !== params.accountId) {
+                    this.state.loadAccounts();
+                }
+                this.loadedAccount = params.accountId;
                 this.state.load(params);
             });
         });
@@ -249,7 +295,12 @@ export class DebtsListPageComponent {
 
     protected clearFilters(): void {
         this.goneNotice.set(false);
-        void this.navigate({ state: "activas", personId: null, page: 1 });
+        void this.navigate({ state: "activas", personId: null, accountId: null, page: 1 });
+    }
+
+    protected removeAccountFilter(): void {
+        this.goneNotice.set(false);
+        void this.navigate({ ...this.params(), accountId: null, page: 1 });
     }
 
     protected goToPage(page: number): void {
