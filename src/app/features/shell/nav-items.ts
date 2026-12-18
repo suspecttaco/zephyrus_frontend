@@ -1,3 +1,5 @@
+import type { GlobalRole } from "@app/core/auth";
+
 export interface NavItem {
     id: string;
     path: string;
@@ -6,6 +8,7 @@ export interface NavItem {
     list?: boolean;
     exact?: boolean;
     also?: readonly string[];
+    roles?: readonly GlobalRole[];
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -51,6 +54,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     },
 ];
 
+export const ADMIN_NAV_ITEM: NavItem = {
+    id: "admin",
+    path: "administracion",
+    label: "Administración",
+    icon: "admin_panel_settings",
+    roles: ["HOUSEHOLD_ADMIN"],
+};
+
+export const SHELL_NAV_ITEMS: readonly NavItem[] = [...NAV_ITEMS, ADMIN_NAV_ITEM];
+
 export function availableNavItems(items: readonly NavItem[], childPaths: readonly (string | undefined)[]): NavItem[] {
     const existing = new Set(childPaths.filter((path): path is string => path !== undefined));
     return items.filter((item) => existing.has(item.path));
@@ -58,4 +71,8 @@ export function availableNavItems(items: readonly NavItem[], childPaths: readonl
 
 export function listItems(items: readonly NavItem[]): NavItem[] {
     return items.filter((item) => item.list !== false);
+}
+
+export function visibleNavItems(items: readonly NavItem[], role: GlobalRole | null): NavItem[] {
+    return items.filter((item) => item.roles === undefined || (role !== null && item.roles.includes(role)));
 }

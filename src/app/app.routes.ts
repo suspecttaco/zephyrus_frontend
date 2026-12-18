@@ -102,6 +102,10 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/shopping-lists/shopping.routes"),
             },
             {
+                path: "administracion",
+                loadChildren: () => import("@app/features/admin/admin.routes"),
+            },
+            {
                 path: "**",
                 title: "No encontrada · Zephyrus",
                 loadComponent: () =>

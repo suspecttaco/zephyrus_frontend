@@ -1,4 +1,4 @@
-import { availableNavItems, listItems, NAV_ITEMS } from "./nav-items";
+import { ADMIN_NAV_ITEM, availableNavItems, listItems, NAV_ITEMS, SHELL_NAV_ITEMS, visibleNavItems } from "./nav-items";
 
 describe("catálogo de navegación", () => {
     it("tiene 18 destinos con el orden y las etiquetas de la maqueta", () => {
@@ -171,5 +171,41 @@ describe("catálogo de navegación", () => {
             "reports",
         ]);
         expect(NAV_ITEMS.find((item) => item.id === "reports")?.also).toEqual(["presupuestos", "categorias"]);
+    });
+});
+
+describe("ítem de administración", () => {
+    it("va al final de la lista del shell, con su ruta, icono y solo para el administrador", () => {
+        expect(ADMIN_NAV_ITEM).toEqual({
+            id: "admin",
+            path: "administracion",
+            label: "Administración",
+            icon: "admin_panel_settings",
+            roles: ["HOUSEHOLD_ADMIN"],
+        });
+        expect(SHELL_NAV_ITEMS).toHaveLength(19);
+        expect(SHELL_NAV_ITEMS.at(-1)).toBe(ADMIN_NAV_ITEM);
+        expect(NAV_ITEMS.some((item) => item.id === "admin")).toBe(false);
+    });
+
+    it.each([
+        ["HOUSEHOLD_ADMIN", true],
+        ["MEMBER", false],
+        ["READER", false],
+        [null, false],
+    ] as const)("visibleNavItems con el rol %s muestra «Administración»: %s", (role, visible) => {
+        const labels = visibleNavItems(SHELL_NAV_ITEMS, role).map((item) => item.label);
+        expect(labels.includes("Administración")).toBe(visible);
+        expect(labels).toHaveLength(visible ? 19 : 18);
+    });
+
+    it("aparece en la lista solo si la ruta existe y el rol lo permite", () => {
+        const available = availableNavItems(SHELL_NAV_ITEMS, ["", "administracion", "perfil", "**"]);
+        expect(listItems(visibleNavItems(available, "HOUSEHOLD_ADMIN")).map((item) => item.label)).toEqual([
+            "Inicio",
+            "Administración",
+        ]);
+        expect(listItems(visibleNavItems(available, "MEMBER")).map((item) => item.label)).toEqual(["Inicio"]);
+        expect(availableNavItems(SHELL_NAV_ITEMS, ["", "perfil"]).some((item) => item.id === "admin")).toBe(false);
     });
 });

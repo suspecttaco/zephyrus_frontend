@@ -11,13 +11,14 @@ import {
     viewChild,
 } from "@angular/core";
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from "@angular/router";
+import { AuthService } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import { NoticeWatcher, UnreadCountService } from "@app/core/notifications";
 import { LiveNotices, RealtimeClient } from "@app/core/realtime";
 import { filter } from "rxjs";
 import { AppHeaderComponent } from "./app-header.component";
 import { HouseholdSwitcherComponent } from "./household-switcher.component";
-import { availableNavItems, listItems, NAV_ITEMS } from "./nav-items";
+import { availableNavItems, listItems, SHELL_NAV_ITEMS, visibleNavItems } from "./nav-items";
 import { openNavDrawer } from "./nav-drawer.component";
 import { SHELL_TEXTS } from "./shell-texts";
 import { SidebarComponent } from "./sidebar.component";
@@ -68,10 +69,12 @@ export class ShellComponent {
 
     protected readonly texts = SHELL_TEXTS;
     private readonly available = availableNavItems(
-        NAV_ITEMS,
+        SHELL_NAV_ITEMS,
         inject(ActivatedRoute).routeConfig?.children?.map((child) => child.path) ?? [],
     );
-    protected readonly sidebarItems = computed(() => listItems(this.available));
+    private readonly role = inject(AuthService).role;
+    // El rol puede cambiar con la sesión abierta: la lista se recalcula y el panel móvil comparte la misma.
+    protected readonly sidebarItems = computed(() => listItems(visibleNavItems(this.available, this.role())));
     protected readonly routeKey = signal<string | null>(null);
 
     constructor() {

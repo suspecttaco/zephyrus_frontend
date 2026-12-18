@@ -3,7 +3,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { NavListComponent } from "./nav-list.component";
-import { NAV_ITEMS, type NavItem } from "./nav-items";
+import { ADMIN_NAV_ITEM, NAV_ITEMS, type NavItem } from "./nav-items";
 
 @Component({ template: "" })
 class BlankComponent {}
@@ -43,6 +43,8 @@ async function setup(url = "/") {
                 { path: "presupuestos/nuevo", component: BlankComponent },
                 { path: "reportes", component: BlankComponent },
                 { path: "categorias", component: BlankComponent },
+                { path: "administracion/usuarios", component: BlankComponent },
+                { path: "administracion/auditoria", component: BlankComponent },
             ]),
         ],
     });
@@ -190,5 +192,19 @@ describe("NavListComponent", () => {
             view.fixture.detectChanges();
             expect(links(view.root).map((a) => a.getAttribute("aria-current"))).toEqual([null, "page"]);
         });
+    });
+
+    describe("administración", () => {
+        it.each(["/administracion/usuarios", "/administracion/auditoria?resultado=denied"])(
+            "«Administración» queda con aria-current en %s",
+            async (url) => {
+                const view = await setup(url);
+                view.host.items.set([NAV_ITEMS[0], ADMIN_NAV_ITEM]);
+                view.fixture.detectChanges();
+                await view.fixture.whenStable();
+                view.fixture.detectChanges();
+                expect(links(view.root).map((a) => a.getAttribute("aria-current"))).toEqual([null, "page"]);
+            },
+        );
     });
 });

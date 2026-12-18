@@ -17,7 +17,7 @@ class PageComponent {}
 
 const URL = "/api/v1/notificaciones/unread-count";
 
-async function setup(paths: string[] = ["", "perfil", "cuentas"]) {
+async function setup(paths: string[] = ["", "perfil", "cuentas"], role = signal<string>("MEMBER")) {
     const children = paths.map((path) => ({
         path,
         ...(path === "" ? { pathMatch: "full" as const } : {}),
@@ -38,7 +38,7 @@ async function setup(paths: string[] = ["", "perfil", "cuentas"]) {
                 provide: AuthService,
                 useValue: {
                     user: signal({ name: "Ana", email: "a@b.c", role: "MEMBER" }),
-                    role: signal("MEMBER"),
+                    role,
                     accessToken: () => null,
                 },
             },
@@ -92,6 +92,28 @@ describe("ShellComponent", () => {
         );
         expect(side).toEqual(["/", "/cuentas"]);
         expect(root.querySelector("zx-bottom-nav")).toBeNull();
+    });
+
+    it("«Administración» aparece y desaparece en el menú al cambiar el rol de la sesión", async () => {
+        const role = signal<string>("MEMBER");
+        const { harness, root } = await setup(["", "perfil", "cuentas", "administracion"], role);
+        const hrefs = () =>
+            [...(root.querySelector("zx-sidebar nav")?.querySelectorAll("a") ?? [])].map((a) => a.getAttribute("href"));
+        expect(hrefs()).toEqual(["/", "/cuentas"]);
+        role.set("HOUSEHOLD_ADMIN");
+        harness.fixture.detectChanges();
+        expect(hrefs()).toEqual(["/", "/cuentas", "/administracion"]);
+        role.set("READER");
+        harness.fixture.detectChanges();
+        expect(hrefs()).toEqual(["/", "/cuentas"]);
+    });
+
+    it("sin la ruta de administración ni el administrador ve el ítem", async () => {
+        const { root } = await setup(["", "perfil", "cuentas"], signal<string>("HOUSEHOLD_ADMIN"));
+        const hrefs = [...(root.querySelector("zx-sidebar nav")?.querySelectorAll("a") ?? [])].map((a) =>
+            a.getAttribute("href"),
+        );
+        expect(hrefs).toEqual(["/", "/cuentas"]);
     });
 
     it("la primera activación no anima ni mueve el foco", async () => {
