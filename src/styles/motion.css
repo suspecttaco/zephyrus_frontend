@@ -268,3 +268,75 @@
         animation: none !important;
     }
 }
+
+:root {
+    --zx-connection-offset: 0px;
+}
+
+.zx-connection-in {
+    animation: zx-connection-in var(--zx-duration-base) var(--zx-ease-enter) backwards;
+}
+
+.zx-connection-out {
+    animation: zx-connection-out var(--zx-duration-base) var(--zx-ease-exit) forwards;
+}
+
+.zx-indeterminate {
+    animation: zx-indeterminate var(--zx-duration-pulse) var(--zx-ease-standard) infinite;
+}
+
+/* Lo que va fijo o pegado arriba se corre bajo el aviso de conexión, que publica su altura en la variable. */
+.zx-below-banner-top {
+    top: var(--zx-connection-offset, 0px);
+}
+
+.zx-below-banner-pad {
+    padding-top: var(--zx-connection-offset, 0px);
+}
+
+.zx-below-banner-height {
+    height: calc(100dvh - var(--zx-connection-offset, 0px));
+}
+
+@keyframes zx-connection-in {
+    from {
+        grid-template-rows: 0fr;
+        opacity: 0;
+    }
+}
+
+@keyframes zx-connection-out {
+    to {
+        grid-template-rows: 0fr;
+        opacity: 0;
+    }
+}
+
+@keyframes zx-indeterminate {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: translateX(250%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .zx-connection-in {
+        animation: zx-fade-in var(--zx-duration-fast) linear backwards !important;
+    }
+
+    .zx-connection-out {
+        animation: zx-fade-out var(--zx-duration-fast) linear forwards !important;
+    }
+
+    .zx-indeterminate {
+        width: 100%;
+        opacity: 0.5;
+        animation: none !important;
+    }
+}
+
+.zx-below-banner-min-h {
+    min-height: calc(100dvh - var(--zx-connection-offset, 0px));
+}
