@@ -1,6 +1,6 @@
 import { ApiError } from "@app/core/api";
 import type { MemberDirectory } from "@app/core/groups";
-import { formatMoney, type ChartSeries } from "@app/shared";
+import { formatLocale, formatMoney, type ChartSeries } from "@app/shared";
 import { formatPercent, labelOfMovementCategory } from "./reports-format";
 import { REPORTS_TEXTS } from "./reports-texts";
 
@@ -45,11 +45,22 @@ export function reportErrorText(error: unknown): ErrorText | null {
     }
 }
 
-const shortMonthFormat = new Intl.DateTimeFormat("es-MX", { month: "short", timeZone: "UTC" });
+const shortMonthFormats = new Map<string, Intl.DateTimeFormat>();
+
+function shortMonthFormat(locale: string): Intl.DateTimeFormat {
+    let found = shortMonthFormats.get(locale);
+    if (!found) {
+        found = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
+        shortMonthFormats.set(locale, found);
+    }
+    return found;
+}
 
 export function shortMonth(month: string): string {
     const [year = 2000, number = 1] = month.split("-").map(Number);
-    return shortMonthFormat.format(new Date(Date.UTC(year, number - 1, 1))).replace(".", "");
+    return shortMonthFormat(formatLocale())
+        .format(new Date(Date.UTC(year, number - 1, 1)))
+        .replace(".", "");
 }
 
 export function movementSeries(

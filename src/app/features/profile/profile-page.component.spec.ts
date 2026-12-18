@@ -1,7 +1,8 @@
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideHttpClient } from "@angular/common/http";
-import { provideHttpClientTesting } from "@angular/common/http/testing";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { PreferencesService } from "@app/core/preferences";
 import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
 import { THEME_STORAGE } from "@app/core/theme";
 import { NOW, TIME_ZONE, ToastService } from "@app/shared";
@@ -24,6 +25,10 @@ class FakeStorage {
     setItem(key: string, value: string) {
         this.data.set(key, value);
     }
+}
+
+function toggleTheme(el: HTMLElement): void {
+    queryButton(el, "button[role='switch']").click();
 }
 
 function setup(user: SessionUser = USER, storage = new FakeStorage()) {
@@ -90,16 +95,17 @@ describe("ProfilePageComponent", () => {
         }
     });
 
-    it("Preferencias es una lista de filas con «Modo oscuro» y su ayuda", () => {
+    it("Preferencias es una lista de tres filas con «Modo oscuro», moneda y formato regional", () => {
         const { el } = setup();
         const preferences = [...el.querySelectorAll("zx-profile-section")].find(
             (s) => s.querySelector("h2")?.textContent.trim() === "Preferencias",
         );
         const list = preferences?.querySelector("ul");
         expect(list?.classList.contains("divide-y")).toBe(true);
-        expect(list?.querySelectorAll(":scope > li")).toHaveLength(1);
+        expect(list?.querySelectorAll(":scope > li")).toHaveLength(3);
         expect(list?.textContent).toContain("Modo oscuro");
-        expect(list?.textContent).toContain("Se guarda solo en este dispositivo.");
+        expect(list?.textContent).toContain("Se guarda en tu cuenta y se aplica en todos tus dispositivos.");
+        expect(list?.textContent).not.toContain("Se guarda solo en este dispositivo.");
     });
 
     it("el interruptor refleja el tema actual y lo cambia de inmediato", () => {
@@ -137,13 +143,53 @@ describe("ProfilePageComponent", () => {
 
     it("no muestra datos que /auth/me no entrega ni cambio de contraseña", () => {
         const { el } = setup();
-        expect(el.textContent).not.toMatch(/contraseña|teléfono|dirección|moneda/i);
+        expect(el.textContent).not.toMatch(/contraseña|teléfono|dirección/i);
         expect(el.querySelector("input[type='password']")).toBeNull();
     });
 
     it("limita el ancho a max-w-2xl", () => {
         const { el } = setup();
         expect(el.classList.contains("max-w-2xl")).toBe(true);
+    });
+
+    it("hasUnsavedChanges suma el de las preferencias y solo el tema no cuenta", async () => {
+        const { fixture, el } = setup();
+        toggleTheme(el);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+        const http = TestBed.inject(HttpTestingController);
+        http.match(() => true).forEach((request) => {
+            if (request.request.url.endsWith("/monedas")) {
+                request.flush({
+                    data: [
+                        { code: "MXN", name: "x", minorUnits: 2 },
+                        { code: "USD", name: "y", minorUnits: 2 },
+                    ],
+                });
+            } else if (request.request.url.endsWith("/locales")) {
+                request.flush({ data: [{ code: "es-MX", name: "x" }] });
+            }
+        });
+        const service = TestBed.inject(PreferencesService);
+        const loading = service.load();
+        http.expectOne(`/api/v1/usuarios/${USER.id}/preferencias`).flush({
+            userId: USER.id,
+            currency: "MXN",
+            locale: "es-MX",
+            theme: "LIGHT",
+            updatedAt: "2026-12-15T18:00:00.000Z",
+        });
+        await loading;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        fixture.detectChanges();
+        const select = el.querySelector<HTMLSelectElement>("[data-testid='preferences-currency'] select");
+        if (!select) {
+            throw new Error("Falta el selector de moneda");
+        }
+        select.value = "USD";
+        select.dispatchEvent(new Event("change"));
+        fixture.detectChanges();
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
     });
 
     it("hasUnsavedChanges refleja el formulario", () => {

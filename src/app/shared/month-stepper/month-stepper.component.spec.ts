@@ -1,6 +1,7 @@
 import { Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { query } from "@app/testing/dom";
+import { setFormat } from "../format/format-settings";
 import { monthLabel, shiftMonth } from "./month";
 import { MonthStepperComponent } from "./month-stepper.component";
 
@@ -86,5 +87,19 @@ describe("MonthStepperComponent", () => {
     it("los botones son nativos y se activan con el teclado", () => {
         const { el } = setup();
         expect(query(el, "[data-testid='month-next']").tagName).toBe("BUTTON");
+    });
+});
+
+describe("monthLabel por locale", () => {
+    it.each([
+        ["es-MX", "diciembre de 2026"],
+        ["es-ES", "diciembre de 2026"],
+        ["en-US", "December 2026"],
+        ["en-GB", "December 2026"],
+        ["pt-BR", "dezembro de 2026"],
+    ])("%s → %s", (locale, expected) => {
+        setFormat({ locale, currency: "MXN" });
+        expect(monthLabel("2026-12")).toBe(expected);
+        expect(monthLabel("2026-12", "es-MX")).toBe("diciembre de 2026");
     });
 });

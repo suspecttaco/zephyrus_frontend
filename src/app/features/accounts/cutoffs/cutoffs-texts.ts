@@ -1,9 +1,10 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import { amountExample } from "@app/shared";
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
 const ORIGIN_REQUIRED = "Elige la cuenta de origen.";
-const AMOUNT_INVALID = "Escribe un monto mayor que cero, por ejemplo 1,250.50.";
+const amountInvalid = () => `Escribe un monto mayor que cero, por ejemplo ${amountExample(125050)}.`;
 const AMOUNT_TOO_LARGE = "El monto es demasiado grande.";
 const DESCRIPTION_MAX = "La descripción admite hasta 1000 caracteres.";
 const DATE_INVALID = "Escribe una fecha válida.";
@@ -162,7 +163,9 @@ export const CUTOFF_TEXTS = {
     formError: "No pudimos cargar el formulario de pago",
 
     originRequired: ORIGIN_REQUIRED,
-    amountInvalid: AMOUNT_INVALID,
+    get amountInvalid() {
+        return amountInvalid();
+    },
     amountOverDebt: (debt: string) => `El monto es mayor que la deuda cargada (${debt}).`,
     dateInvalid: DATE_INVALID,
     descriptionTooLong: DESCRIPTION_MAX,
@@ -195,9 +198,9 @@ export const CUTOFF_MESSAGES: ValidationMessageSet = {
             invalid_format: ORIGIN_REQUIRED,
         },
         amountInCents: {
-            required: AMOUNT_INVALID,
-            invalid_type: AMOUNT_INVALID,
-            min_value: AMOUNT_INVALID,
+            required: amountInvalid,
+            invalid_type: amountInvalid,
+            min_value: amountInvalid,
             max_value: AMOUNT_TOO_LARGE,
         },
         description: {
@@ -214,7 +217,9 @@ export const CUTOFF_MESSAGES: ValidationMessageSet = {
     },
     fieldFallbacks: {
         sourceAccountId: ORIGIN_REQUIRED,
-        amountInCents: AMOUNT_INVALID,
+        get amountInCents() {
+            return amountInvalid();
+        },
         description: DESCRIPTION_MAX,
         date: DATE_INVALID,
     },

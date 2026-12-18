@@ -1,28 +1,12 @@
+import { formatLocale } from "./format-settings";
+
 export type DateStyle = "short" | "medium" | "long";
 
 export interface DateContext {
     now: Date;
     timeZone?: string;
+    locale?: string;
 }
-
-export const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"] as const;
-
-export const MONTHS_LONG = [
-    "enero",
-    "febrero",
-    "marzo",
-    "abril",
-    "mayo",
-    "junio",
-    "julio",
-    "agosto",
-    "septiembre",
-    "octubre",
-    "noviembre",
-    "diciembre",
-] as const;
-
-export const WEEKDAYS_LONG = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"] as const;
 
 interface CivilDay {
     y: number;
@@ -81,22 +65,47 @@ function dayIndex({ y, m, d }: CivilDay): number {
     return Date.UTC(y, m - 1, d) / DAY_MS;
 }
 
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+const relativeFormatters = new Map<string, Intl.RelativeTimeFormat>();
+
+function dayFormatter(locale: string, style: DateStyle, withYear: boolean): Intl.DateTimeFormat {
+    const key = `${locale}|${style}|${withYear ? "y" : "n"}`;
+    let found = dayFormatters.get(key);
+    if (!found) {
+        // UTC sobre el día civil: la zona del navegador no debe mover el día que se escribe.
+        found = new Intl.DateTimeFormat(locale, {
+            timeZone: "UTC",
+            day: "numeric",
+            ...(style === "long" ? { weekday: "long", month: "long" } : { month: "short" }),
+            ...(withYear ? { year: "numeric" } : {}),
+        });
+        dayFormatters.set(key, found);
+    }
+    return found;
+}
+
+function relativeFormatter(locale: string): Intl.RelativeTimeFormat {
+    let found = relativeFormatters.get(locale);
+    if (!found) {
+        found = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+        relativeFormatters.set(locale, found);
+    }
+    return found;
+}
+
+function capitalize(text: string, locale: string): string {
+    return `${text.charAt(0).toLocaleUpperCase(locale)}${text.slice(1)}`;
+}
+
 export function formatDate(value: string | Date, ctx: DateContext, style: DateStyle = "short"): string {
+    const locale = ctx.locale ?? formatLocale();
     const day = toCivil(value, ctx.timeZone);
     const today = civilInZone(ctx.now, ctx.timeZone);
     const diff = dayIndex(day) - dayIndex(today);
-    const otherYear = day.y !== today.y;
-    if (style === "short" && diff === 0) {
-        return "Hoy";
+    if (style === "short" && (diff === 0 || diff === -1)) {
+        return capitalize(relativeFormatter(locale).format(diff, "day"), locale);
     }
-    if (style === "short" && diff === -1) {
-        return "Ayer";
-    }
-    if (style === "long") {
-        const weekday = WEEKDAYS_LONG[new Date(Date.UTC(day.y, day.m - 1, day.d)).getUTCDay()];
-        const head = `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${String(day.d)} de ${MONTHS_LONG[day.m - 1]}`;
-        return otherYear ? `${head} de ${String(day.y)}` : head;
-    }
-    const base = `${String(day.d)} ${MONTHS[day.m - 1]}`;
-    return style === "medium" || otherYear ? `${base} ${String(day.y)}` : base;
+    const instant = new Date(Date.UTC(day.y, day.m - 1, day.d));
+    const text = dayFormatter(locale, style, style === "medium" || day.y !== today.y).format(instant);
+    return style === "long" ? capitalize(text, locale) : text;
 }

@@ -1,0 +1,29 @@
+export {
+    PreferenceCatalogs,
+    withCurrentOption,
+    type CatalogKind,
+    type CatalogOption,
+    type CatalogState,
+    type CatalogStatus,
+} from "./preference-catalogs";
+export { PreferencesApi } from "./preferences-api";
+export { PREFERENCES_KEY, PREFERENCES_STORAGE, PreferencesCache } from "./preferences-cache";
+export { PreferencesLifecycle } from "./preferences-lifecycle";
+export {
+    COLOR_SCHEME_QUERY,
+    LOAD_TIMEOUT_MS,
+    PreferencesService,
+    THEME_SAVE_ERROR,
+    type PreferencesStatus,
+    type SaveResult,
+} from "./preferences.service";
+export {
+    DEFAULT_PREFERENCES,
+    FACTORY_PREFERENCES,
+    normalizePreferences,
+    type ConfirmedPreferences,
+    type FormatPreferences,
+    type Preferences,
+    type PreferencesChange,
+    type ThemePreference,
+} from "./preferences.model";

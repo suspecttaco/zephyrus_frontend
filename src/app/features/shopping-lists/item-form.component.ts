@@ -63,7 +63,6 @@ const SERVER_FIELDS: Record<string, FieldKey> = {
                 <zx-money-field
                     [label]="texts.estimate"
                     [hint]="texts.estimateHint"
-                    placeholder="0.00"
                     [value]="estimate()"
                     [invalid]="issue('estimate') !== null"
                     [touched]="attempted() || issue('estimate') !== null"

@@ -1,12 +1,13 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import { formatMoney } from "@app/shared";
 
 export const SHOPPING_LIMITS = { name: 120, minQuantity: 1, maxQuantity: 9999, listPage: 20, itemPage: 50 } as const;
 
 const NAME_REQUIRED = "Escribe un nombre.";
 const NAME_TOO_LONG = "El nombre puede tener hasta 120 caracteres.";
 const QUANTITY_INVALID = "La cantidad debe ser un entero de 1 a 9999.";
-const ESTIMATE_INVALID = "Escribe un precio válido, mayor a $0.00, o déjalo vacío.";
-const PRICE_INVALID = "Escribe el total pagado, mayor a $0.00.";
+const estimateInvalid = () => `Escribe un precio válido, mayor a ${formatMoney(0)}, o déjalo vacío.`;
+const priceInvalid = () => `Escribe el total pagado, mayor a ${formatMoney(0)}.`;
 
 function plural(count: number, one: string, many: string): string {
     return count === 1 ? `1 ${one}` : `${String(count)} ${many}`;
@@ -104,7 +105,9 @@ export const SHOPPING_TEXTS = {
         nameRequired: NAME_REQUIRED,
         nameTooLong: NAME_TOO_LONG,
         quantityInvalid: QUANTITY_INVALID,
-        estimateInvalid: ESTIMATE_INVALID,
+        get estimateInvalid() {
+            return estimateInvalid();
+        },
     },
 
     purchase: {
@@ -117,7 +120,9 @@ export const SHOPPING_TEXTS = {
         noExpense: "Esto solo anota lo que se gastó; para repartirlo, registra el gasto en Gastos del grupo.",
         expensesLink: "Gastos del grupo",
         submit: "Registrar compra",
-        priceInvalid: PRICE_INVALID,
+        get priceInvalid() {
+            return priceInvalid();
+        },
         done: (name: string, price: string) => `Compra registrada: ${name}, ${price}.`,
     },
 
@@ -163,21 +168,25 @@ export const SHOPPING_MESSAGES: ValidationMessageSet = {
             max_value: QUANTITY_INVALID,
         },
         estimatedPriceInCents: {
-            invalid_type: ESTIMATE_INVALID,
-            invalid_value: ESTIMATE_INVALID,
-            min_value: ESTIMATE_INVALID,
+            invalid_type: estimateInvalid,
+            invalid_value: estimateInvalid,
+            min_value: estimateInvalid,
         },
         priceInCents: {
-            required: PRICE_INVALID,
-            invalid_type: PRICE_INVALID,
-            invalid_value: PRICE_INVALID,
-            min_value: PRICE_INVALID,
+            required: priceInvalid,
+            invalid_type: priceInvalid,
+            invalid_value: priceInvalid,
+            min_value: priceInvalid,
         },
     },
     fieldFallbacks: {
         name: NAME_REQUIRED,
         quantity: QUANTITY_INVALID,
-        estimatedPriceInCents: ESTIMATE_INVALID,
-        priceInCents: PRICE_INVALID,
+        get estimatedPriceInCents() {
+            return estimateInvalid();
+        },
+        get priceInCents() {
+            return priceInvalid();
+        },
     },
 };

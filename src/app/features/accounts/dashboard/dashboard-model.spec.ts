@@ -1,3 +1,4 @@
+import { setFormat } from "@app/shared";
 import { card, concepts, emptySummary, fullSummary, upcoming, VISA } from "./dashboard-fixtures";
 import {
     buildAlerts,
@@ -374,5 +375,13 @@ describe("textos del tablero", () => {
 
     it("la tarjeta de ejemplo usa el id esperado", () => {
         expect(card().accountId).toBe(VISA);
+    });
+});
+
+describe("monthLabel y formatClock siguen el locale vigente", () => {
+    it("en-US escribe el mes y la hora a su manera", () => {
+        setFormat({ locale: "en-US", currency: "USD" });
+        expect(monthLabel("2026-12")).toBe("December 2026");
+        expect(formatClock("2026-12-15T18:05:00.000Z", "America/Mexico_City")).toMatch(/^12:05/);
     });
 });

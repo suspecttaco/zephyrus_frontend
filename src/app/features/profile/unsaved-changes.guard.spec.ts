@@ -7,6 +7,7 @@ import type { ProfilePageComponent } from "./profile-page.component";
 import { unsavedChangesGuard } from "./unsaved-changes.guard";
 
 function setup(status: AuthStatus, dirty: boolean, answer = true) {
+    const discardChanges = vi.fn();
     const confirm = vi.fn().mockResolvedValue(answer);
     TestBed.configureTestingModule({
         providers: [
@@ -14,7 +15,7 @@ function setup(status: AuthStatus, dirty: boolean, answer = true) {
             { provide: ConfirmDialogService, useValue: { confirm } },
         ],
     });
-    const component = { hasUnsavedChanges: () => dirty } as unknown as ProfilePageComponent;
+    const component = { hasUnsavedChanges: () => dirty, discardChanges } as unknown as ProfilePageComponent;
     const run = () =>
         TestBed.runInInjectionContext(() =>
             unsavedChangesGuard(
@@ -24,7 +25,7 @@ function setup(status: AuthStatus, dirty: boolean, answer = true) {
                 undefined as unknown as RouterStateSnapshot,
             ),
         );
-    return { confirm, run };
+    return { confirm, run, discardChanges };
 }
 
 describe("unsavedChangesGuard", () => {
@@ -53,5 +54,15 @@ describe("unsavedChangesGuard", () => {
         const { confirm, run } = setup(status, true);
         expect(run()).toBe(true);
         expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it("descartar restablece los selectores de preferencias y seguir editando no", async () => {
+        const accepted = setup("authenticated", true, true);
+        await accepted.run();
+        expect(accepted.discardChanges).toHaveBeenCalledTimes(1);
+        TestBed.resetTestingModule();
+        const refused = setup("authenticated", true, false);
+        await refused.run();
+        expect(refused.discardChanges).not.toHaveBeenCalled();
     });
 });

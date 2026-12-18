@@ -161,7 +161,6 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                     <zx-money-field
                         [label]="texts.amount"
                         [large]="true"
-                        placeholder="0.00"
                         [hint]="texts.amountMax(money(debt()))"
                         [formField]="paymentForm.amount"
                     />

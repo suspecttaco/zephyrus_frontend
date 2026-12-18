@@ -178,7 +178,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                 </div>
 
                 <div class="grid grid-cols-1 gap-gutter-md">
-                    <zx-money-field [label]="texts.amountLabel" placeholder="0.00" [formField]="settleForm.amount" />
+                    <zx-money-field [label]="texts.amountLabel" [formField]="settleForm.amount" />
                     <zx-text-field
                         [label]="texts.notesLabel"
                         [hint]="texts.notesHint"

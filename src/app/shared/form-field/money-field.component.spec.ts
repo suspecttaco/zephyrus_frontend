@@ -2,6 +2,7 @@ import { Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { form, FormField, validate } from "@angular/forms/signals";
 import { query, queryInput, queryLabel } from "@app/testing/dom";
+import { setFormat } from "../format/format-settings";
 import { MoneyFieldComponent } from "./money-field.component";
 
 @Component({
@@ -70,5 +71,43 @@ describe("MoneyFieldComponent", () => {
         expect(input().getAttribute("aria-invalid")).toBe("true");
         expect(query(el, "ul li").textContent).toContain("Debe ser mayor que cero.");
         expect(input().getAttribute("aria-describedby")).toContain(query(el, "ul").id);
+    });
+
+    it("con MXN el prefijo es «$», el relleno pl-8 y el marcador 0.00", () => {
+        const { el, input } = setup();
+        expect(query(el, "span[aria-hidden='true']").textContent).toBe("$");
+        expect(query(el, "span.sr-only").textContent).toBe("MXN");
+        expect(input().classList.contains("pl-8")).toBe(true);
+        expect(input().getAttribute("placeholder")).toBe("0.00");
+    });
+
+    it.each([
+        ["EUR", "es-ES", "€", "pl-8", "0,00"],
+        ["CHF", "es-MX", "CHF", "pl-12", "0.00"],
+        ["BRL", "pt-BR", "R$", "pl-12", "0,00"],
+    ])("%s en %s: prefijo %s, relleno %s y marcador %s", (currency, locale, symbol, padding, placeholder) => {
+        setFormat({ currency, locale });
+        const { el, input } = setup();
+        expect(query(el, "span[aria-hidden='true']").textContent).toBe(symbol);
+        expect(query(el, "span.sr-only").textContent).toBe(currency);
+        expect(input().classList.contains(padding)).toBe(true);
+        expect(input().getAttribute("placeholder")).toBe(placeholder);
+    });
+
+    it("sigue la preferencia sin recrearse", () => {
+        const { fixture, el, input } = setup();
+        setFormat({ currency: "CHF", locale: "es-MX" });
+        fixture.detectChanges();
+        expect(query(el, "span[aria-hidden='true']").textContent).toBe("CHF");
+        expect(input().classList.contains("pl-12")).toBe(true);
+        expect(input().classList.contains("pl-8")).toBe(false);
+    });
+
+    it("un marcador explícito manda sobre el del locale", () => {
+        const field = TestBed.createComponent(MoneyFieldComponent);
+        field.componentRef.setInput("label", "Monto");
+        field.componentRef.setInput("placeholder", "100");
+        field.detectChanges();
+        expect(queryInput(field.nativeElement as HTMLElement, "input").getAttribute("placeholder")).toBe("100");
     });
 });

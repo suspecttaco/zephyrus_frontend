@@ -112,12 +112,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                     autocomplete="off"
                     [formField]="purchaseForm.description"
                 />
-                <zx-money-field
-                    [label]="texts.total"
-                    [large]="true"
-                    placeholder="0.00"
-                    [formField]="purchaseForm.total"
-                />
+                <zx-money-field [label]="texts.total" [large]="true" [formField]="purchaseForm.total" />
                 <div class="flex flex-col gap-gutter-sm">
                     <zx-numeric-stepper
                         [label]="texts.installments"

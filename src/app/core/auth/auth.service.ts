@@ -7,6 +7,7 @@ import { AuthChannel } from "./auth-channel";
 import { safeReturnUrl } from "./return-url";
 import { ROLE_ORDER, type GlobalRole } from "./roles";
 import { SessionHint } from "./session-hint";
+import { SESSION_LIFECYCLE } from "./session-lifecycle";
 import { SessionStore, type StoredSession } from "./session-store";
 import { TokenRenewer } from "./token-renewer";
 
@@ -94,6 +95,7 @@ export class AuthService {
             }),
         );
         this.startSession(response, input.remember === true);
+        await this.notifyStart(response.user);
     }
 
     async register(input: { name: string; email: string; password: string; remember?: boolean }): Promise<void> {
@@ -108,6 +110,7 @@ export class AuthService {
             }),
         );
         this.startSession(response, input.remember === true);
+        await this.notifyStart(response.user);
     }
 
     async logout(): Promise<void> {
@@ -183,6 +186,7 @@ export class AuthService {
                 this.userState.set(user);
                 this.statusState.set("authenticated");
                 this.schedule(stored.expiresAt, stored.expiresAt - Date.now());
+                await this.notifyStart(user);
                 return;
             } catch (error) {
                 this.store.clear();
@@ -215,6 +219,11 @@ export class AuthService {
         const result = await this.renew(true);
         if (result.kind !== "token") {
             this.setAnonymous();
+            return;
+        }
+        const user = this.userState();
+        if (user !== null) {
+            await this.notifyStart(user);
         }
     }
 
@@ -284,6 +293,28 @@ export class AuthService {
         this.session.set(null);
         this.userState.set(null);
         this.statusState.set("anonymous");
+        this.notifyEnd();
+    }
+
+    // Una renovación de token no es un inicio de sesión: solo login, registro y restauración llaman aquí.
+    private async notifyStart(user: SessionUser): Promise<void> {
+        for (const hook of this.injector.get(SESSION_LIFECYCLE, [])) {
+            try {
+                await hook.onStart(user);
+            } catch {
+                // Un gancho que falla no debe romper la sesión.
+            }
+        }
+    }
+
+    private notifyEnd(): void {
+        for (const hook of this.injector.get(SESSION_LIFECYCLE, [])) {
+            try {
+                hook.onEnd();
+            } catch {
+                // Ídem.
+            }
+        }
     }
 
     private schedule(expiresAt: number, windowMs: number): void {

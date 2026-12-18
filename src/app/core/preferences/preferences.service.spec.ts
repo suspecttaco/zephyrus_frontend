@@ -1,0 +1,637 @@
+import { provideHttpClient, withInterceptors } from "@angular/common/http";
+import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
+import { signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { ApiError, errorInterceptor } from "@app/core/api";
+import { AuthService, type SessionUser } from "@app/core/auth";
+import { THEME_KEY, THEME_STORAGE, ThemeService } from "@app/core/theme";
+import { ToastService, formatCurrency, formatLocale, setFormat } from "@app/shared";
+import { PREFERENCES_KEY, PREFERENCES_STORAGE } from "./preferences-cache";
+import { COLOR_SCHEME_QUERY, LOAD_TIMEOUT_MS, PreferencesService, THEME_SAVE_ERROR } from "./preferences.service";
+
+const USER: SessionUser = {
+    id: "0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11",
+    email: "ana@example.com",
+    name: "Ana",
+    role: "MEMBER",
+    createdAt: "2026-12-05T10:00:00.000Z",
+};
+const URL = `/api/v1/usuarios/${USER.id}/preferencias`;
+const SAVED_AT = "2026-12-15T18:00:00.000Z";
+
+class FakeStorage {
+    readonly data = new Map<string, string>();
+    getItem(key: string): string | null {
+        return this.data.get(key) ?? null;
+    }
+    setItem(key: string, value: string): void {
+        this.data.set(key, value);
+    }
+    removeItem(key: string): void {
+        this.data.delete(key);
+    }
+}
+
+class FakeScheme {
+    matches: boolean;
+    private readonly listeners = new Set<() => void>();
+    constructor(dark: boolean) {
+        this.matches = dark;
+    }
+    addEventListener(_type: string, listener: () => void): void {
+        this.listeners.add(listener);
+    }
+    removeEventListener(_type: string, listener: () => void): void {
+        this.listeners.delete(listener);
+    }
+    change(dark: boolean): void {
+        this.matches = dark;
+        for (const listener of this.listeners) {
+            listener();
+        }
+    }
+}
+
+function body(patch: Record<string, unknown> = {}) {
+    return {
+        userId: USER.id,
+        currency: "MXN",
+        locale: "es-MX",
+        theme: "LIGHT",
+        updatedAt: null,
+        ...patch,
+    };
+}
+
+function setup({ dark = false, localTheme }: { dark?: boolean; localTheme?: "light" | "dark" } = {}) {
+    const user = signal<SessionUser | null>(USER);
+    const prefsStorage = new FakeStorage();
+    const themeStorage = new FakeStorage();
+    if (localTheme) {
+        themeStorage.setItem(THEME_KEY, localTheme);
+    }
+    const scheme = new FakeScheme(dark);
+    TestBed.configureTestingModule({
+        providers: [
+            provideHttpClient(withInterceptors([errorInterceptor])),
+            provideHttpClientTesting(),
+            { provide: AuthService, useValue: { user } },
+            { provide: PREFERENCES_STORAGE, useValue: prefsStorage },
+            { provide: THEME_STORAGE, useValue: themeStorage },
+            { provide: COLOR_SCHEME_QUERY, useValue: scheme },
+        ],
+    });
+    return {
+        user,
+        prefsStorage,
+        themeStorage,
+        scheme,
+        service: TestBed.inject(PreferencesService),
+        theme: TestBed.inject(ThemeService),
+        toasts: TestBed.inject(ToastService),
+        http: TestBed.inject(HttpTestingController),
+    };
+}
+
+type Env = ReturnType<typeof setup>;
+
+function patches(env: Env): TestRequest[] {
+    return env.http.match((request) => request.method === "PATCH" && request.url === URL);
+}
+
+function expectPatch(env: Env): TestRequest {
+    return env.http.expectOne((request) => request.method === "PATCH" && request.url === URL);
+}
+
+async function loaded(env: Env, response: Record<string, unknown> = body()): Promise<void> {
+    const promise = env.service.load();
+    env.http.expectOne(URL).flush(response);
+    await promise;
+}
+
+function fail(request: TestRequest, status: number, code = "internal_server_error", details: unknown[] = []): void {
+    request.flush({ error: { code, message: "x", details } }, { status, statusText: "err" });
+}
+
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+afterEach(() => {
+    vi.useRealTimers();
+    document.documentElement.removeAttribute("data-theme");
+});
+
+describe("PreferencesService: carga (R1)", () => {
+    it("pide una sola vez las preferencias con el id del usuario y aplica los valores efectivos", async () => {
+        const env = setup();
+        const first = env.service.load();
+        const second = env.service.load();
+        const request = env.http.expectOne(URL);
+        expect(request.request.method).toBe("GET");
+        request.flush(body({ currency: "USD", locale: "en-US", updatedAt: SAVED_AT }));
+        await Promise.all([first, second]);
+        env.http.verify();
+        expect(env.service.status()).toBe("ready");
+        expect(formatCurrency()).toBe("USD");
+        expect(formatLocale()).toBe("en-US");
+        expect(env.service.confirmed()).toEqual({
+            currency: "USD",
+            locale: "en-US",
+            theme: "LIGHT",
+            updatedAt: SAVED_AT,
+        });
+        expect(JSON.parse(env.prefsStorage.data.get(PREFERENCES_KEY) ?? "")).toEqual({
+            userId: USER.id,
+            currency: "USD",
+            locale: "en-US",
+        });
+    });
+
+    it("sin sesión no hay petición y el estado queda en reposo", async () => {
+        const env = setup();
+        env.user.set(null);
+        await env.service.load();
+        env.http.verify();
+        expect(env.service.status()).toBe("idle");
+    });
+
+    it("a los 3 s abandona la carga: failed con los defectos y sin cerrar la sesión", async () => {
+        vi.useFakeTimers();
+        const env = setup();
+        const promise = env.service.load();
+        expect(env.service.status()).toBe("loading");
+        await vi.advanceTimersByTimeAsync(LOAD_TIMEOUT_MS);
+        await promise;
+        expect(env.service.status()).toBe("failed");
+        expect(formatCurrency()).toBe("MXN");
+        expect(formatLocale()).toBe("es-MX");
+    });
+
+    it("tras el tope usa la caché del mismo usuario", async () => {
+        vi.useFakeTimers();
+        const env = setup();
+        env.prefsStorage.data.set(
+            PREFERENCES_KEY,
+            JSON.stringify({ userId: USER.id, currency: "EUR", locale: "es-ES" }),
+        );
+        const promise = env.service.load();
+        await vi.advanceTimersByTimeAsync(LOAD_TIMEOUT_MS);
+        await promise;
+        expect(env.service.status()).toBe("failed");
+        expect(formatCurrency()).toBe("EUR");
+        expect(formatLocale()).toBe("es-ES");
+    });
+
+    it.each([
+        [
+            "500",
+            (request: TestRequest) => {
+                fail(request, 500);
+            },
+        ],
+        [
+            "404",
+            (request: TestRequest) => {
+                fail(request, 404, "not_found");
+            },
+        ],
+        [
+            "red",
+            (request: TestRequest) => {
+                request.error(new ProgressEvent("error"));
+            },
+        ],
+    ])("%s deja el estado en failed con la caché", async (_name, respond) => {
+        const env = setup();
+        env.prefsStorage.data.set(
+            PREFERENCES_KEY,
+            JSON.stringify({ userId: USER.id, currency: "USD", locale: "en-US" }),
+        );
+        const promise = env.service.load();
+        respond(env.http.expectOne(URL));
+        await promise;
+        expect(env.service.status()).toBe("failed");
+        expect(formatCurrency()).toBe("USD");
+    });
+
+    it("la caché de otro usuario no se usa", async () => {
+        const env = setup();
+        env.prefsStorage.data.set(
+            PREFERENCES_KEY,
+            JSON.stringify({ userId: "otro", currency: "USD", locale: "en-US" }),
+        );
+        const promise = env.service.load();
+        fail(env.http.expectOne(URL), 500);
+        await promise;
+        expect(formatCurrency()).toBe("MXN");
+    });
+
+    it("reintentar tras un fallo vuelve a pedir y deja ready", async () => {
+        const env = setup();
+        const failed = env.service.load();
+        fail(env.http.expectOne(URL), 500);
+        await failed;
+        await loaded(env, body({ currency: "COP", updatedAt: SAVED_AT }));
+        expect(env.service.status()).toBe("ready");
+        expect(formatCurrency()).toBe("COP");
+    });
+
+    it.each([
+        [{ currency: "XXX" }, "MXN", "en-US"],
+        [{ locale: "zz-ZZ" }, "USD", "es-MX"],
+        [{ theme: "NOPE" }, "USD", "en-US"],
+    ])("una clave inválida %j se sustituye sola", async (patch, currency, locale) => {
+        const env = setup();
+        await loaded(env, body({ currency: "USD", locale: "en-US", updatedAt: SAVED_AT, ...patch }));
+        expect(formatCurrency()).toBe(currency);
+        expect(formatLocale()).toBe(locale);
+        expect(env.service.confirmed().theme).toBe("LIGHT");
+    });
+});
+
+describe("PreferencesService: qué tema gana (R2)", () => {
+    it("updatedAt no nulo con DARK sobre un tema local claro: oscuro, zx.theme y theme-color", async () => {
+        const meta = document.createElement("meta");
+        meta.name = "theme-color";
+        document.head.append(meta);
+        const env = setup({ localTheme: "light" });
+        await loaded(env, body({ theme: "DARK", updatedAt: SAVED_AT }));
+        expect(env.theme.isDark()).toBe(true);
+        expect(env.themeStorage.getItem(THEME_KEY)).toBe("dark");
+        expect(meta.getAttribute("content")).toBe("#11131b");
+        meta.remove();
+    });
+
+    it("updatedAt no nulo con LIGHT sobre un tema local oscuro: claro", async () => {
+        const env = setup({ localTheme: "dark" });
+        expect(env.theme.isDark()).toBe(true);
+        await loaded(env, body({ theme: "LIGHT", updatedAt: SAVED_AT }));
+        expect(env.theme.isDark()).toBe(false);
+        expect(env.themeStorage.getItem(THEME_KEY)).toBe("light");
+    });
+
+    it("updatedAt nulo conserva el tema local oscuro y no hay PATCH", async () => {
+        const env = setup({ localTheme: "dark" });
+        await loaded(env, body({ theme: "LIGHT", updatedAt: null }));
+        expect(env.theme.isDark()).toBe(true);
+        expect(patches(env)).toHaveLength(0);
+        env.http.verify();
+    });
+
+    it.each([
+        [true, "dark"],
+        [false, "light"],
+    ])("SYSTEM con el sistema oscuro=%s resuelve %s y escribe solo el resuelto", async (dark, resolved) => {
+        const env = setup({ dark, localTheme: dark ? "light" : "dark" });
+        await loaded(env, body({ theme: "SYSTEM", updatedAt: SAVED_AT }));
+        expect(env.theme.theme()).toBe(resolved);
+        expect(env.themeStorage.getItem(THEME_KEY)).toBe(resolved);
+        expect(env.service.confirmed().theme).toBe("SYSTEM");
+    });
+
+    it("SYSTEM sigue los cambios del sistema y deja de seguirlos cuando el servidor fija otro tema", async () => {
+        const env = setup({ dark: false });
+        await loaded(env, body({ theme: "SYSTEM", updatedAt: SAVED_AT }));
+        env.scheme.change(true);
+        expect(env.theme.isDark()).toBe(true);
+        env.scheme.change(false);
+        expect(env.theme.isDark()).toBe(false);
+        const saving = env.service.saveFormat({ currency: "USD" });
+        expectPatch(env).flush(body({ currency: "USD", theme: "LIGHT", updatedAt: SAVED_AT }));
+        await saving;
+        env.scheme.change(true);
+        expect(env.theme.isDark()).toBe(false);
+    });
+
+    it("el primer guardado con updatedAt nulo incluye el tema vigente y el segundo no", async () => {
+        const env = setup({ localTheme: "dark" });
+        await loaded(env, body({ updatedAt: null }));
+        const first = env.service.saveFormat({ currency: "USD" });
+        const firstRequest = expectPatch(env);
+        expect(firstRequest.request.body).toEqual({ currency: "USD", theme: "DARK" });
+        firstRequest.flush(body({ currency: "USD", theme: "DARK", updatedAt: SAVED_AT }));
+        await first;
+        const second = env.service.saveFormat({ locale: "en-US" });
+        const secondRequest = expectPatch(env);
+        expect(secondRequest.request.body).toEqual({ locale: "en-US" });
+        secondRequest.flush(body({ currency: "USD", locale: "en-US", theme: "DARK", updatedAt: SAVED_AT }));
+        await second;
+    });
+});
+
+describe("PreferencesService: interruptor de tema (R3)", () => {
+    it("un clic aplica el tema antes de la respuesta y envía un solo PATCH", async () => {
+        const env = setup();
+        await loaded(env);
+        env.service.setDark(true);
+        expect(env.theme.isDark()).toBe(true);
+        const request = expectPatch(env);
+        expect(request.request.body).toEqual({ theme: "DARK" });
+        request.flush(body({ theme: "DARK", updatedAt: SAVED_AT }));
+        await tick();
+        expect(env.service.confirmed().theme).toBe("DARK");
+        expect(env.service.confirmed().updatedAt).toBe(SAVED_AT);
+        expect(env.toasts.toasts()).toHaveLength(0);
+    });
+
+    it("tres cambios con uno en vuelo dejan una sola petición pendiente con el último valor", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        env.service.setDark(true);
+        const first = expectPatch(env);
+        env.service.setDark(false);
+        env.service.setDark(true);
+        env.service.setDark(false);
+        expect(patches(env)).toHaveLength(0);
+        first.flush(body({ theme: "DARK", updatedAt: SAVED_AT }));
+        await tick();
+        const second = expectPatch(env);
+        expect(second.request.body).toEqual({ theme: "LIGHT" });
+        second.flush(body({ theme: "LIGHT", updatedAt: SAVED_AT }));
+        await tick();
+        expect(env.theme.isDark()).toBe(false);
+        expect(env.service.saving()).toBe(false);
+    });
+
+    it("si el último valor pedido iguala al confirmado no hay segunda petición", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        env.service.setDark(true);
+        const first = expectPatch(env);
+        env.service.setDark(false);
+        env.service.setDark(true);
+        first.flush(body({ theme: "DARK", updatedAt: SAVED_AT }));
+        await tick();
+        expect(env.service.saving()).toBe(false);
+        env.http.verify();
+        expect(env.theme.isDark()).toBe(true);
+    });
+
+    it("sin cambio efectivo respecto de lo confirmado no envía nada", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        env.service.setDark(false);
+        await tick();
+        expect(env.service.saving()).toBe(false);
+        env.http.verify();
+    });
+
+    it("un 500 devuelve el tema confirmado, zx.theme y avisa con el texto exacto", async () => {
+        const env = setup({ localTheme: "light" });
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        env.service.setDark(true);
+        fail(expectPatch(env), 500);
+        await tick();
+        expect(env.theme.isDark()).toBe(false);
+        expect(env.themeStorage.getItem(THEME_KEY)).toBe("light");
+        expect(env.toasts.toasts()[0]?.variant).toBe("error");
+        expect(env.toasts.toasts()[0]?.message.startsWith(THEME_SAVE_ERROR)).toBe(true);
+        expect(THEME_SAVE_ERROR).toBe("No se pudo guardar el tema en tu cuenta.");
+    });
+
+    it("el fallo de un valor ya reemplazado no revierte el nuevo", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        env.service.setDark(true);
+        const first = expectPatch(env);
+        env.service.setDark(false);
+        env.service.setDark(true);
+        fail(first, 500);
+        await tick();
+        expect(env.theme.isDark()).toBe(true);
+        expect(env.toasts.toasts()).toHaveLength(0);
+        const next = env.http.match((request) => request.method === "PATCH");
+        expect(next).toHaveLength(1);
+        expect(next[0]?.request.body).toEqual({ theme: "DARK" });
+        next[0]?.flush(body({ theme: "DARK", updatedAt: SAVED_AT }));
+    });
+
+    it("un 400 con detalle theme revierte y avisa", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        env.service.setDark(true);
+        fail(expectPatch(env), 400, "invalid_request", [{ field: "theme", message: "Invalid value." }]);
+        await tick();
+        expect(env.theme.isDark()).toBe(false);
+        expect(env.toasts.toasts()).toHaveLength(1);
+    });
+
+    it("un 401 definitivo revierte sin aviso propio", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        env.service.setDark(true);
+        fail(expectPatch(env), 401, "unauthorized");
+        await tick();
+        expect(env.theme.isDark()).toBe(false);
+        expect(env.toasts.toasts()).toHaveLength(0);
+    });
+});
+
+describe("PreferencesService: guardar moneda y formato (R6)", () => {
+    it.each([
+        [{ currency: "USD" }, { currency: "USD", theme: "LIGHT" }],
+        [{ locale: "en-US" }, { locale: "en-US", theme: "LIGHT" }],
+        [
+            { currency: "USD", locale: "en-US" },
+            { currency: "USD", locale: "en-US", theme: "LIGHT" },
+        ],
+    ])("cuerpo exacto de %j en el primer guardado", async (changes, expected) => {
+        const env = setup();
+        await loaded(env);
+        const result = env.service.saveFormat(changes);
+        const request = expectPatch(env);
+        expect(request.request.body).toEqual(expected);
+        request.flush(body({ ...changes, updatedAt: SAVED_AT }));
+        expect(await result).toEqual({ ok: true });
+    });
+
+    it("la respuesta manda: si el servidor devuelve otro valor se muestra ese", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        const result = env.service.saveFormat({ currency: "USD" });
+        expect(formatCurrency()).toBe("MXN");
+        expectPatch(env).flush(body({ currency: "EUR", updatedAt: "2026-12-16T00:00:00.000Z" }));
+        await result;
+        expect(env.service.confirmed().currency).toBe("EUR");
+        expect(formatCurrency()).toBe("EUR");
+        expect(env.service.confirmed().updatedAt).toBe("2026-12-16T00:00:00.000Z");
+    });
+
+    it("sin cambios efectivos no envía nada y el resultado es correcto", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        expect(await env.service.saveFormat({ currency: "MXN", locale: "es-MX" })).toEqual({ ok: true });
+        env.http.verify();
+    });
+
+    it("un doble envío seguido coalesce en una sola petición y ambos reciben el resultado", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        const first = env.service.saveFormat({ currency: "USD" });
+        const second = env.service.saveFormat({ currency: "USD" });
+        expectPatch(env).flush(body({ currency: "USD", updatedAt: SAVED_AT }));
+        expect(await first).toEqual({ ok: true });
+        expect(await second).toEqual({ ok: true });
+        expect(env.service.saving()).toBe(false);
+        env.http.verify();
+    });
+
+    it("FormatSettings y la caché cambian con la respuesta y no antes", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        const result = env.service.saveFormat({ currency: "USD", locale: "en-US" });
+        expect(formatCurrency()).toBe("MXN");
+        expect(env.service.saving()).toBe(true);
+        expectPatch(env).flush(body({ currency: "USD", locale: "en-US", updatedAt: SAVED_AT }));
+        await result;
+        expect(formatCurrency()).toBe("USD");
+        expect(formatLocale()).toBe("en-US");
+        expect((JSON.parse(env.prefsStorage.data.get(PREFERENCES_KEY) ?? "") as { currency: string }).currency).toBe(
+            "USD",
+        );
+        expect(env.service.saving()).toBe(false);
+    });
+
+    it("un 400 por campo devuelve el ApiError y conserva lo confirmado", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        const result = env.service.saveFormat({ currency: "USD" });
+        fail(expectPatch(env), 400, "invalid_request", [{ field: "currency", message: "Invalid value." }]);
+        const outcome = await result;
+        expect(outcome.ok).toBe(false);
+        expect(!outcome.ok && outcome.error instanceof ApiError && outcome.error.details[0]?.field).toBe("currency");
+        expect(formatCurrency()).toBe("MXN");
+        expect(env.service.saving()).toBe(false);
+    });
+
+    it.each([500, 429, 404])("un %s resuelve con error y el servicio queda libre", async (status) => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        const result = env.service.saveFormat({ currency: "USD" });
+        fail(expectPatch(env), status, status === 404 ? "not_found" : "internal_server_error");
+        expect((await result).ok).toBe(false);
+        expect(env.service.saving()).toBe(false);
+    });
+
+    it("un fallo de red resuelve con error", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        const result = env.service.saveFormat({ currency: "USD" });
+        expectPatch(env).error(new ProgressEvent("error"));
+        const outcome = await result;
+        expect(!outcome.ok && outcome.error instanceof ApiError && outcome.error.code).toBe("network_error");
+    });
+});
+
+describe("PreferencesService: restablecer (R8)", () => {
+    it("envía tres null y aplica la respuesta, incluido el tema claro", async () => {
+        const env = setup();
+        await loaded(env, body({ currency: "USD", locale: "en-US", theme: "DARK", updatedAt: SAVED_AT }));
+        expect(env.theme.isDark()).toBe(true);
+        const result = env.service.reset();
+        const request = expectPatch(env);
+        expect(request.request.body).toEqual({ currency: null, locale: null, theme: null });
+        request.flush(body({ updatedAt: "2026-12-16T00:00:00.000Z" }));
+        expect(await result).toEqual({ ok: true });
+        expect(formatCurrency()).toBe("MXN");
+        expect(formatLocale()).toBe("es-MX");
+        expect(env.theme.isDark()).toBe(false);
+        expect(env.service.confirmed()).toEqual({
+            currency: "MXN",
+            locale: "es-MX",
+            theme: "LIGHT",
+            updatedAt: "2026-12-16T00:00:00.000Z",
+        });
+    });
+
+    it("un error conserva el estado confirmado", async () => {
+        const env = setup();
+        await loaded(env, body({ currency: "USD", locale: "en-US", theme: "DARK", updatedAt: SAVED_AT }));
+        const result = env.service.reset();
+        fail(expectPatch(env), 500);
+        expect((await result).ok).toBe(false);
+        expect(formatCurrency()).toBe("USD");
+        expect(env.theme.isDark()).toBe(true);
+        expect(env.toasts.toasts()).toHaveLength(0);
+    });
+});
+
+describe("PreferencesService: ciclo de vida (R12)", () => {
+    it("clear borra zx.prefs, devuelve el formato al defecto y conserva zx.theme", async () => {
+        const env = setup({ localTheme: "dark" });
+        await loaded(env, body({ currency: "USD", locale: "en-US", updatedAt: SAVED_AT, theme: "DARK" }));
+        env.service.clear();
+        expect(env.prefsStorage.data.has(PREFERENCES_KEY)).toBe(false);
+        expect(formatCurrency()).toBe("MXN");
+        expect(formatLocale()).toBe("es-MX");
+        expect(env.themeStorage.getItem(THEME_KEY)).toBe("dark");
+        expect(env.service.status()).toBe("idle");
+    });
+
+    it("clear durante una carga en vuelo ignora su respuesta", async () => {
+        const env = setup();
+        const promise = env.service.load();
+        env.service.clear();
+        env.http.expectOne(URL).flush(body({ currency: "USD", updatedAt: SAVED_AT }));
+        await promise;
+        expect(formatCurrency()).toBe("MXN");
+        expect(env.prefsStorage.data.has(PREFERENCES_KEY)).toBe(false);
+    });
+
+    it("clear con un guardado pendiente lo descarta sin dejar la promesa colgada", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        const first = env.service.saveFormat({ currency: "USD" });
+        const second = env.service.saveFormat({ locale: "en-US" });
+        env.service.clear();
+        expectPatch(env).flush(body({ currency: "USD", updatedAt: SAVED_AT }));
+        expect((await first).ok).toBe(true);
+        expect((await second).ok).toBe(false);
+        expect(formatCurrency()).toBe("MXN");
+    });
+
+    it("storage con el mismo usuario aplica moneda y locale", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        window.dispatchEvent(
+            new StorageEvent("storage", {
+                key: PREFERENCES_KEY,
+                newValue: JSON.stringify({ userId: USER.id, currency: "EUR", locale: "es-ES" }),
+            }),
+        );
+        expect(formatCurrency()).toBe("EUR");
+        expect(formatLocale()).toBe("es-ES");
+        expect(env.service.confirmed().currency).toBe("EUR");
+        env.http.verify();
+    });
+
+    it.each([
+        ["otro usuario", JSON.stringify({ userId: "otro", currency: "EUR", locale: "es-ES" })],
+        ["moneda inválida", JSON.stringify({ userId: USER.id, currency: "XXX", locale: "es-ES" })],
+        ["locale inválido", JSON.stringify({ userId: USER.id, currency: "EUR", locale: "zz-ZZ" })],
+        ["JSON roto", "{roto"],
+        ["borrado", null],
+    ])("storage con %s se ignora", async (_name, newValue) => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        window.dispatchEvent(new StorageEvent("storage", { key: PREFERENCES_KEY, newValue }));
+        expect(formatCurrency()).toBe("MXN");
+        expect(formatLocale()).toBe("es-MX");
+    });
+
+    it("storage de otra clave se ignora", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        window.dispatchEvent(
+            new StorageEvent("storage", {
+                key: "otra",
+                newValue: JSON.stringify({ userId: USER.id, currency: "EUR", locale: "es-ES" }),
+            }),
+        );
+        expect(formatCurrency()).toBe("MXN");
+    });
+
+    it("el estado de módulo se restablece entre pruebas", () => {
+        setFormat({ currency: "USD", locale: "en-US" });
+        expect(formatCurrency()).toBe("USD");
+    });
+});

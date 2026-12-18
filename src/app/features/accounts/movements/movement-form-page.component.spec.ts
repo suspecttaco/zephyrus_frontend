@@ -6,7 +6,7 @@ import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { ConfirmDialogService, NOW, SeenValues, TIME_ZONE, ToastService } from "@app/shared";
+import { ConfirmDialogService, NOW, SeenValues, TIME_ZONE, ToastService, setFormat } from "@app/shared";
 import { query, queryButton, queryInput } from "@app/testing/dom";
 import { account, creditAccount } from "../account-fixtures";
 import type { Account } from "../account-model";
@@ -949,5 +949,47 @@ describe("MovementFormPageComponent: línea de deuda por cobrar", () => {
     it("un ingreso nuevo no muestra la línea", async () => {
         const v = await open("/movimientos/nuevo?tipo=INGRESO");
         expect(v.el.querySelector("[data-testid='register-debt-line']")).toBeNull();
+    });
+});
+
+describe("MovementFormPageComponent: formato regional (R10, R13)", () => {
+    it("el mismo monto envía el mismo amountInCents con es-MX/MXN y con en-US/USD", async () => {
+        const mx = await open("/movimientos/nuevo?cuenta=a1");
+        mx.type("Monto", "100");
+        await mx.submit();
+        const mxBody = mx.post().request.body as { amountInCents: number };
+        TestBed.resetTestingModule();
+        document.body.replaceChildren();
+        setFormat({ locale: "en-US", currency: "USD" });
+        const us = await open("/movimientos/nuevo?cuenta=a1");
+        us.type("Monto", "100");
+        await us.submit();
+        const usBody = us.post().request.body as { amountInCents: number };
+        expect(mxBody.amountInCents).toBe(10_000);
+        expect(usBody.amountInCents).toBe(10_000);
+    });
+
+    it("con es-ES, «1.250,50» envía 125050 y «1,250.50» muestra el error con el ejemplo del locale", async () => {
+        setFormat({ locale: "es-ES", currency: "EUR" });
+        const ok = await open("/movimientos/nuevo?cuenta=a1");
+        ok.type("Monto", "1.250,50");
+        await ok.submit();
+        expect((ok.post().request.body as { amountInCents: number }).amountInCents).toBe(125_050);
+        TestBed.resetTestingModule();
+        document.body.replaceChildren();
+        setFormat({ locale: "es-ES", currency: "EUR" });
+        const bad = await open("/movimientos/nuevo?cuenta=a1");
+        bad.type("Monto", "1,250.50");
+        await bad.submit();
+        expect(bad.text()).toContain("por ejemplo 1.250,50.");
+        expect(bad.text()).not.toContain("por ejemplo 1,250.50.");
+    });
+
+    it("el campo de monto escribe el prefijo y el marcador de la preferencia", async () => {
+        setFormat({ locale: "es-ES", currency: "EUR" });
+        const v = await open("/movimientos/nuevo?cuenta=a1");
+        const input = v.control("Monto") as HTMLInputElement;
+        expect(input.getAttribute("placeholder")).toBe("0,00");
+        expect(v.el.querySelector("zx-money-field span[aria-hidden='true']")?.textContent).toBe("€");
     });
 });

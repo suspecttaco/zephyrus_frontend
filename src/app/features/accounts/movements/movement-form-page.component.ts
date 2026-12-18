@@ -171,12 +171,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         </span>
                     }
                 </div>
-                <zx-money-field
-                    [label]="texts.amount"
-                    [large]="true"
-                    placeholder="0.00"
-                    [formField]="movementForm.amount"
-                />
+                <zx-money-field [label]="texts.amount" [large]="true" [formField]="movementForm.amount" />
                 <zx-text-field
                     [label]="texts.description"
                     [hint]="texts.descriptionHint"

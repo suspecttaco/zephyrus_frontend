@@ -153,7 +153,7 @@ function signatureOf(value: ExpenseFormValue, split: SplitState): string {
                         autocomplete="off"
                         [formField]="expenseForm.description"
                     />
-                    <zx-money-field [label]="texts.amount" placeholder="0.00" [formField]="expenseForm.amount" />
+                    <zx-money-field [label]="texts.amount" [formField]="expenseForm.amount" />
                     <zx-select-field
                         [label]="texts.categoryField"
                         [options]="categoryOptions()"

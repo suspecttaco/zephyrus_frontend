@@ -1,5 +1,6 @@
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import type { Provider } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { ApiError, errorInterceptor, type components } from "@app/core/api";
@@ -7,6 +8,7 @@ import { AuthChannel } from "./auth-channel";
 import { authInterceptor } from "./auth.interceptor";
 import { AuthService } from "./auth.service";
 import { HINT_KEY, HINT_STORAGE, SessionHint } from "./session-hint";
+import { SESSION_LIFECYCLE, type SessionLifecycle } from "./session-lifecycle";
 import { SESSION_STORAGE_KEY, STORAGE } from "./session-store";
 
 const TOKEN = "aaa.bbb.ccc";
@@ -32,7 +34,7 @@ function problem(status: number, code: string, headers: Record<string, string> =
     return { body: { error: { code, message: "x" } }, init: { status, statusText: "err", headers } };
 }
 
-function setup(url = "/cuentas?x=1") {
+function setup(url = "/cuentas?x=1", extra: Provider[] = []) {
     const router = { url, navigate: vi.fn().mockResolvedValue(true) };
     const channel = {
         postLogout: vi.fn(),
@@ -50,6 +52,7 @@ function setup(url = "/cuentas?x=1") {
             { provide: HINT_STORAGE, useValue: localStorage },
             { provide: Router, useValue: router },
             { provide: AuthChannel, useValue: channel },
+            ...extra,
         ],
     });
     return {
@@ -974,6 +977,134 @@ describe("AuthService", () => {
             await service.restore();
             service.updateUser({ ...USER, name: "Otra" });
             expect(service.user()).toBeNull();
+        });
+    });
+
+    describe("ganchos del ciclo de sesión", () => {
+        function hooked(overrides: Partial<SessionLifecycle> = {}) {
+            const hook = { onStart: vi.fn().mockResolvedValue(undefined), onEnd: vi.fn(), ...overrides };
+            const ctx = setup("/cuentas?x=1", [{ provide: SESSION_LIFECYCLE, multi: true, useValue: hook }]);
+            return { ...ctx, hook };
+        }
+
+        it("login llama a onStart con el usuario y espera a que termine antes de resolver", async () => {
+            let release: () => void = () => undefined;
+            const { service, http, hook } = hooked({
+                onStart: vi.fn(() => new Promise<void>((resolve) => (release = resolve))),
+            });
+            let resolved = false;
+            const done = service.login({ email: "a@b.c", password: "x" }).then(() => {
+                resolved = true;
+            });
+            http.expectOne("/api/v1/auth/login").flush(session());
+            await tick();
+            expect(hook.onStart).toHaveBeenCalledExactlyOnceWith(USER);
+            expect(service.status()).toBe("authenticated");
+            expect(resolved).toBe(false);
+            release();
+            await done;
+            expect(resolved).toBe(true);
+        });
+
+        it("register llama a onStart con el usuario", async () => {
+            const { service, http, hook } = hooked();
+            const done = service.register({ name: "Ana", email: "a@b.c", password: "x" });
+            http.expectOne("/api/v1/auth/register").flush(session());
+            await done;
+            expect(hook.onStart).toHaveBeenCalledExactlyOnceWith(USER);
+        });
+
+        it("la restauración por token llama a onStart tras /auth/me y antes de resolver restore()", async () => {
+            stored(NOW + 600_000);
+            const { service, http, hook } = hooked();
+            const done = service.restore();
+            http.expectOne("/api/v1/auth/me").flush(USER);
+            await done;
+            expect(hook.onStart).toHaveBeenCalledExactlyOnceWith(USER);
+            expect(hook.onEnd).not.toHaveBeenCalled();
+        });
+
+        it("la restauración por cookie llama a onStart con el usuario de la renovación, una sola vez", async () => {
+            const { service, http, hint, hook } = hooked();
+            hint.write("remember");
+            const done = service.restore();
+            await tick();
+            http.expectOne(REFRESH).flush(session(NEXT_TOKEN));
+            await done;
+            expect(hook.onStart).toHaveBeenCalledExactlyOnceWith(USER);
+            expect(service.status()).toBe("authenticated");
+        });
+
+        it("una renovación proactiva no vuelve a llamar a onStart", async () => {
+            const ctx = hooked();
+            await loggedIn(ctx);
+            await tick(3_540_000);
+            ctx.http.expectOne(REFRESH).flush(session(NEXT_TOKEN));
+            await tick();
+            expect(ctx.hook.onStart).toHaveBeenCalledTimes(1);
+        });
+
+        it("el reintento tras un 401 tampoco llama a onStart", async () => {
+            const ctx = hooked();
+            await loggedIn(ctx);
+            const pending = ctx.service.handleUnauthorized(TOKEN);
+            ctx.http.expectOne(REFRESH).flush(session(NEXT_TOKEN));
+            expect(await pending).toEqual({ kind: "token", token: NEXT_TOKEN });
+            expect(ctx.hook.onStart).toHaveBeenCalledTimes(1);
+        });
+
+        it("onEnd se llama una vez en logout, expire, cierre cruzado y restauración fallida", async () => {
+            const logout = hooked();
+            await loggedIn(logout);
+            void logout.service.logout();
+            expect(logout.hook.onEnd).toHaveBeenCalledTimes(1);
+
+            TestBed.resetTestingModule();
+            const expire = hooked();
+            await loggedIn(expire);
+            expire.service.expire();
+            expire.service.expire();
+            expect(expire.hook.onEnd).toHaveBeenCalledTimes(1);
+
+            TestBed.resetTestingModule();
+            const cross = hooked();
+            await loggedIn(cross);
+            cross.channel.handler?.();
+            expect(cross.hook.onEnd).toHaveBeenCalledTimes(1);
+
+            TestBed.resetTestingModule();
+            stored(NOW + 600_000);
+            const failed = hooked();
+            const done = failed.service.restore();
+            const { body, init } = problem(500, "internal_server_error");
+            failed.http.expectOne("/api/v1/auth/me").flush(body, init);
+            await done;
+            expect(failed.hook.onEnd).toHaveBeenCalledTimes(1);
+            expect(failed.hook.onStart).not.toHaveBeenCalled();
+        });
+
+        it("también se llama a onEnd en el arranque sin sesión", async () => {
+            const { service, hook } = hooked();
+            await service.restore();
+            expect(hook.onEnd).toHaveBeenCalledTimes(1);
+            expect(hook.onStart).not.toHaveBeenCalled();
+        });
+
+        it("un gancho que lanza no rompe la sesión", async () => {
+            const { service, http } = hooked({
+                onStart: vi.fn().mockRejectedValue(new Error("falla")),
+                onEnd: vi.fn(() => {
+                    throw new Error("falla");
+                }),
+            });
+            const done = service.login({ email: "a@b.c", password: "x" });
+            http.expectOne("/api/v1/auth/login").flush(session());
+            await expect(done).resolves.toBeUndefined();
+            expect(service.status()).toBe("authenticated");
+            expect(() => {
+                service.expire();
+            }).not.toThrow();
+            expect(service.status()).toBe("anonymous");
         });
     });
 });

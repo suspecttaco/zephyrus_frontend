@@ -6,6 +6,7 @@ import {
     labelOfMovementCategory,
     MOVEMENT_CATEGORY_LABELS,
 } from "./reports-format";
+import { setFormat } from "@app/shared";
 
 describe("formatPercent", () => {
     it.each([
@@ -73,5 +74,44 @@ describe("categorías de movimiento", () => {
 describe("civilRangeLabel", () => {
     it("repite el año cuando el periodo cruza de año", () => {
         expect(civilRangeLabel("2026-12-20", "2027-01-05")).toBe("20 dic de 2026 – 5 ene de 2027");
+    });
+});
+
+describe("formato de reportes por locale", () => {
+    it("porcentaje con coma decimal y espacio previo al %", () => {
+        setFormat({ locale: "es-ES", currency: "EUR" });
+        expect(formatPercent(12.5)).toBe("12,5 %");
+        setFormat({ locale: "pt-BR", currency: "BRL" });
+        expect(formatPercent(12.5)).toBe("12,5 %");
+        setFormat({ locale: "en-US", currency: "USD" });
+        expect(formatPercent(12.5)).toBe("12.5 %");
+    });
+
+    it("rangos en es-* conservan el conector «de»", () => {
+        setFormat({ locale: "es-ES", currency: "EUR" });
+        expect(civilRangeLabel("2026-12-10", "2026-12-15")).toMatch(/^10 dic – 15 dic de 2026$/);
+        expect(civilRangeLabel("2026-12-10", "2027-01-05")).toMatch(/^10 dic de 2026 – 5 ene de 2027$/);
+    });
+
+    it("en-US compone el rango con Intl, sin conectores en español", () => {
+        setFormat({ locale: "en-US", currency: "USD" });
+        expect(civilRangeLabel("2026-12-10", "2026-12-15")).toBe("Dec 10 – Dec 15, 2026");
+        expect(civilRangeLabel("2026-12-10", "2027-01-05")).toBe("Dec 10, 2026 – Jan 5, 2027");
+        expect(civilRangeLabel("2026-12-10", "2026-12-15")).not.toContain(" de ");
+    });
+
+    it("pt-BR compone el rango con su propio conector", () => {
+        setFormat({ locale: "pt-BR", currency: "BRL" });
+        const label = civilRangeLabel("2026-12-10", "2026-12-15");
+        expect(label).toContain("10");
+        expect(label).toContain("15");
+        expect(label).toContain("2026");
+        expect(label).toContain(" – ");
+    });
+
+    it("formatPeriod de varios meses sin año repetido en en-US", () => {
+        setFormat({ locale: "en-US", currency: "USD" });
+        expect(formatPeriod("2026-07-01T06:00:00.000Z", "2027-01-01T06:00:00.000Z")).toBe("July – December 2026");
+        expect(formatMonth("2026-12")).toBe("December 2026");
     });
 });

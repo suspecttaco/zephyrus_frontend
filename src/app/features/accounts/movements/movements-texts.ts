@@ -1,6 +1,7 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import { amountExample } from "@app/shared";
 
-const AMOUNT_INVALID = "Escribe un monto mayor que cero, por ejemplo 1,250.50.";
+const amountInvalid = () => `Escribe un monto mayor que cero, por ejemplo ${amountExample(125050)}.`;
 const DESCRIPTION_MAX = "La descripción admite hasta 1000 caracteres.";
 const CATEGORY_INVALID = "Elige una categoría de la lista.";
 const DESTINATION_INVALID = "Elige la cuenta de destino.";
@@ -121,7 +122,9 @@ export const MOVEMENT_TEXTS = {
     createAccount: "Crear cuenta",
     backToAccounts: "Volver a cuentas",
 
-    amountRequired: AMOUNT_INVALID,
+    get amountRequired() {
+        return amountInvalid();
+    },
     originRequired: "Elige la cuenta de origen.",
     destinationRequired: DESTINATION_INVALID,
     destinationSame: "La cuenta de destino debe ser distinta de la de origen.",
@@ -181,9 +184,9 @@ export const MOVEMENT_TEXTS = {
 export const MOVEMENT_MESSAGES: ValidationMessageSet = {
     fields: {
         amountInCents: {
-            required: AMOUNT_INVALID,
-            invalid_type: AMOUNT_INVALID,
-            min_value: AMOUNT_INVALID,
+            required: amountInvalid,
+            invalid_type: amountInvalid,
+            min_value: amountInvalid,
             max_value: "El monto es demasiado grande.",
         },
         description: {
@@ -212,7 +215,9 @@ export const MOVEMENT_MESSAGES: ValidationMessageSet = {
         },
     },
     fieldFallbacks: {
-        amountInCents: AMOUNT_INVALID,
+        get amountInCents() {
+            return amountInvalid();
+        },
         description: DESCRIPTION_MAX,
         category: CATEGORY_INVALID,
         destinationAccountId: DESTINATION_INVALID,

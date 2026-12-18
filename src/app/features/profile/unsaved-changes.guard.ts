@@ -9,11 +9,17 @@ export const unsavedChangesGuard: CanDeactivateFn<ProfilePageComponent> = (compo
     if (inject(AuthService).status() !== "authenticated" || !component.hasUnsavedChanges()) {
         return true;
     }
-    return inject(ConfirmDialogService).confirm({
+    const confirmation = inject(ConfirmDialogService).confirm({
         title: PROFILE_TEXTS.discardTitle,
         message: PROFILE_TEXTS.discardMessage,
         confirmLabel: PROFILE_TEXTS.discardConfirm,
         cancelLabel: PROFILE_TEXTS.discardCancel,
         destructive: true,
+    });
+    return confirmation.then((discard) => {
+        if (discard) {
+            component.discardChanges();
+        }
+        return discard;
     });
 };

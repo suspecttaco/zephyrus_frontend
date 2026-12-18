@@ -1,4 +1,6 @@
+import { formatCurrency, formatLocale, setFormat } from "./format-settings";
 import { DEFAULT_CURRENCY, formatMoney } from "./money";
+import { decimalSeparator, groupSeparator } from "./money-hints";
 
 const NBSP = " ";
 
@@ -80,4 +82,109 @@ describe("formatMoney", () => {
             expect(() => formatMoney(cents)).toThrow(RangeError);
         },
     );
+});
+
+const CURRENCIES = [
+    "ARS",
+    "AUD",
+    "BRL",
+    "CAD",
+    "CHF",
+    "COP",
+    "CRC",
+    "DOP",
+    "EUR",
+    "GBP",
+    "GTQ",
+    "MXN",
+    "PEN",
+    "USD",
+    "UYU",
+];
+const LOCALES = ["en-GB", "en-US", "es-AR", "es-CO", "es-ES", "es-MX", "pt-BR"];
+
+function numericValue(text: string, locale: string): number {
+    const run = /\d[\d.,\s\u00a0\u202f']*\d/.exec(text)?.[0] ?? "";
+    const group = groupSeparator(locale);
+    const decimal = decimalSeparator(locale);
+    const plain = run
+        .replace(/[\s\u00a0\u202f']/g, "")
+        .replaceAll(group, "")
+        .replace(decimal, ".");
+    return Number(plain);
+}
+
+describe("formatMoney con moneda y locale de la preferencia", () => {
+    const pairs = CURRENCIES.flatMap((currency) => LOCALES.map((locale) => [currency, locale] as const));
+
+    it.each(pairs)("%s en %s: dos decimales, dígitos y valor intactos", (currency, locale) => {
+        setFormat({ currency, locale });
+        const text = formatMoney(123456);
+        const decimal = decimalSeparator(locale).replace(".", "\\.");
+        expect(text).toMatch(new RegExp(`${decimal}56(?!\\d)`));
+        expect(text.replace(/\D/g, "")).toBe("123456");
+        expect(numericValue(text, locale)).toBe(1234.56);
+    });
+
+    it("la matriz cubre 105 combinaciones", () => {
+        expect(pairs).toHaveLength(105);
+    });
+
+    it("COP conserva los centavos que ICU descartaría por omisión", () => {
+        setFormat({ currency: "COP", locale: "es-MX" });
+        expect(formatMoney(123456)).toBe(`COP${NBSP}1,234.56`);
+        expect(formatMoney(123456, { currency: "COP" })).toBe(`COP${NBSP}1,235`);
+    });
+
+    it("es-MX con MXN sigue siendo literal", () => {
+        setFormat({ currency: "MXN", locale: "es-MX" });
+        expect(formatMoney(123456)).toBe("$1,234.56");
+        expect(formatMoney(-123456)).toBe("-$1,234.56");
+    });
+
+    it.each([
+        ["en-US", "USD", "$1,234.56"],
+        ["es-MX", "USD", `USD${NBSP}1,234.56`],
+        ["pt-BR", "BRL", `R$${NBSP}1.234,56`],
+    ])("%s con %s escribe %j", (locale, currency, expected) => {
+        setFormat({ currency, locale });
+        expect(formatMoney(123456)).toBe(expected);
+    });
+
+    it("sign always, cero, negativos y el tope seguro con otra preferencia", () => {
+        setFormat({ currency: "USD", locale: "en-US" });
+        expect(formatMoney(100, { sign: "always" })).toBe("+$1.00");
+        expect(formatMoney(0, { sign: "always" })).toBe("$0.00");
+        expect(formatMoney(-1)).toBe("-$0.01");
+        expect(formatMoney(Number.MAX_SAFE_INTEGER)).toBe("$90,071,992,547,409.91");
+    });
+
+    it("las opciones explícitas mandan sobre la preferencia", () => {
+        setFormat({ currency: "USD", locale: "en-US" });
+        expect(formatMoney(123456, { currency: "MXN", locale: "es-MX" })).toBe("$1,234.56");
+        expect(formatMoney(123456, { locale: "es-MX" })).toBe(`USD${NBSP}1,234.56`);
+    });
+
+    it("JPY explícito no fija decimales; fixedDecimals los fuerza", () => {
+        expect(formatMoney(12345, { currency: "JPY" })).toBe(`JPY${NBSP}123`);
+        expect(formatMoney(12345, { currency: "JPY", fixedDecimals: true })).toBe(`JPY${NBSP}123.45`);
+    });
+
+    it("reutiliza una sola instancia de Intl.NumberFormat por clave", () => {
+        setFormat({ currency: "CHF", locale: "pt-BR" });
+        formatMoney(100);
+        const construct = vi.spyOn(Intl, "NumberFormat");
+        for (let index = 0; index < 20; index++) {
+            formatMoney(index * 100);
+        }
+        expect(construct).not.toHaveBeenCalled();
+        construct.mockRestore();
+    });
+
+    it("lee la preferencia vigente en cada llamada", () => {
+        expect(formatCurrency()).toBe("MXN");
+        expect(formatLocale()).toBe("es-MX");
+        setFormat({ currency: "EUR", locale: "es-ES" });
+        expect(formatMoney(123456)).toContain("1234,56");
+    });
 });

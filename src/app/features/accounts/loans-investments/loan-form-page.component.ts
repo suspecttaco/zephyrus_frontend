@@ -133,7 +133,6 @@ const SERVER_FIELDS: Record<string, FieldKey> = {
                     }
                     <zx-money-field
                         [label]="texts.amountLabel"
-                        placeholder="0.00"
                         [value]="amount()"
                         [invalid]="issue('amount') !== null"
                         [touched]="attempted() || issue('amount') !== null"

@@ -2,7 +2,8 @@ import { Pipe, inject, type PipeTransform } from "@angular/core";
 import { NOW, TIME_ZONE } from "./clock";
 import { formatDate, type DateStyle } from "./date";
 
-@Pipe({ name: "zxDate" })
+// Impuro: formatDate lee el locale de FormatSettings y la plantilla debe reaccionar al guardar una preferencia.
+@Pipe({ name: "zxDate", pure: false })
 export class DatePipe implements PipeTransform {
     private readonly now = inject(NOW);
     private readonly timeZone = inject(TIME_ZONE);

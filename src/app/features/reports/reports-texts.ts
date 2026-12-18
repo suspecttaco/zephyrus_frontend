@@ -1,8 +1,9 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import { formatMoney } from "@app/shared";
 
 export const REPORTS_LIMITS = { categoryName: 200, search: 100 } as const;
 
-const AMOUNT_INVALID = "Escribe un límite válido, mayor a $0.00.";
+const amountInvalid = () => `Escribe un límite válido, mayor a ${formatMoney(0)}.`;
 const NAME_TOO_LONG = "El nombre puede tener hasta 200 caracteres.";
 
 function plural(count: number, one: string, many: string): string {
@@ -87,7 +88,9 @@ export const REPORTS_TEXTS = {
         categoryRequired: "Elige una categoría.",
         categoriesError: "No pudimos cargar las categorías.",
         limitLabel: "Límite",
-        limitInvalid: AMOUNT_INVALID,
+        get limitInvalid() {
+            return amountInvalid();
+        },
         periodLabel: "Periodo",
         modeMonth: "Un mes",
         modeRange: "Otro periodo",
@@ -321,10 +324,10 @@ export const REPORTS_MESSAGES: ValidationMessageSet = {
             invalid_format: REPORTS_TEXTS.form.categoryRequired,
         },
         limitAmountInCents: {
-            required: AMOUNT_INVALID,
-            invalid_type: AMOUNT_INVALID,
-            invalid_value: AMOUNT_INVALID,
-            min_value: AMOUNT_INVALID,
+            required: amountInvalid,
+            invalid_type: amountInvalid,
+            invalid_value: amountInvalid,
+            min_value: amountInvalid,
         },
         periodStart: {
             required: REPORTS_TEXTS.form.dateRequired,
@@ -342,7 +345,9 @@ export const REPORTS_MESSAGES: ValidationMessageSet = {
     },
     fieldFallbacks: {
         categoryId: REPORTS_TEXTS.form.categoryRequired,
-        limitAmountInCents: AMOUNT_INVALID,
+        get limitAmountInCents() {
+            return amountInvalid();
+        },
         periodStart: REPORTS_TEXTS.form.dateRequired,
         periodEnd: REPORTS_TEXTS.form.dateRequired,
         name: REPORTS_TEXTS.categories.nameRequired,

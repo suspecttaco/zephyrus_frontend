@@ -1,4 +1,5 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import { formatMoney } from "@app/shared";
 
 const DESCRIPTION_REQUIRED = "Escribe la descripción del gasto.";
 const AMOUNT_INVALID = "Escribe un monto mayor que cero.";
@@ -147,7 +148,9 @@ export const EXPENSE_TEXTS = {
     missing: (amount: string) => `Faltan ${amount}`,
     over: (amount: string) => `Sobran ${amount}`,
     centsNote: "Los centavos que sobran se asignan a los primeros de la lista.",
-    zeroNote: "Algunas partes son de $0.00.",
+    get zeroNote() {
+        return `Algunas partes son de ${formatMoney(0)}.`;
+    },
     noneMarked: "Elige al menos una persona para dividir el gasto.",
     tooMany: "Un gasto admite hasta 200 personas.",
     missingAmount: (name: string) => `Escribe lo que corresponde a ${name}.`,

@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
+import { formatCurrency, formatLocale } from "../format/format-settings";
+import { currencySymbol, moneyPlaceholder } from "../format/money-hints";
 import { FieldBase } from "./field-base";
 
 @Component({
@@ -10,19 +12,22 @@ import { FieldBase } from "./field-base";
             <span
                 class="pointer-events-none absolute inset-y-0 left-gutter-md flex items-center font-body text-body-md text-on-surface-variant"
                 aria-hidden="true"
-                >$</span
+                >{{ symbol() }}</span
             >
+            <span class="sr-only">{{ currency() }}</span>
             <input
                 #control
                 [id]="inputId"
                 [class]="moneyClasses()"
-                class="pl-8 tabular-nums"
+                class="tabular-nums"
+                [class.pl-8]="symbol().length === 1"
+                [class.pl-12]="symbol().length > 1"
                 type="text"
                 inputmode="decimal"
                 autocomplete="off"
                 [value]="value()"
                 [disabled]="disabled()"
-                [attr.placeholder]="placeholder() ?? null"
+                [attr.placeholder]="placeholder() ?? defaultPlaceholder()"
                 [attr.aria-invalid]="showErrors() ? 'true' : null"
                 [attr.aria-describedby]="describedBy()"
                 [class.zx-field-shake]="shaking()"
@@ -53,6 +58,9 @@ import { FieldBase } from "./field-base";
 export class MoneyFieldComponent extends FieldBase {
     readonly large = input(false);
 
+    protected readonly currency = formatCurrency;
+    protected readonly symbol = computed(() => currencySymbol(formatCurrency(), formatLocale()));
+    protected readonly defaultPlaceholder = computed(() => moneyPlaceholder(formatLocale()));
     protected readonly moneyClasses = computed(() =>
         this.large() ? `${this.inputClasses()} text-title-lg! py-gutter-md!` : this.inputClasses(),
     );

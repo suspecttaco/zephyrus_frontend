@@ -1,4 +1,5 @@
 import type { components } from "@app/core/api";
+import { formatTime } from "@app/shared";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 
 export type DashboardSummary = components["schemas"]["DashboardSummary"];
@@ -268,17 +269,10 @@ export function buildAlerts(summary: DashboardSummary, canWrite = false): AlertL
     return { shown: ordered.slice(0, MAX_ALERTS), hidden: Math.max(0, ordered.length - MAX_ALERTS) };
 }
 
-export function monthLabel(month: string): string {
-    const [year, number] = month.split("-").map(Number);
-    return new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric", timeZone: "UTC" }).format(
-        new Date(Date.UTC(year, number - 1, 1)),
-    );
-}
+export { monthLabel } from "@app/shared";
 
 export function formatClock(iso: string, timeZone: string | undefined): string {
-    return new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(
-        new Date(iso),
-    );
+    return formatTime(iso, { timeZone });
 }
 
 export function isEmptyBoard(summary: DashboardSummary): boolean {

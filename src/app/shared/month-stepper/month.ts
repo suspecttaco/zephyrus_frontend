@@ -1,6 +1,17 @@
+import { formatLocale } from "../format/format-settings";
+
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
-const formatter = new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric", timeZone: "UTC" });
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(locale: string): Intl.DateTimeFormat {
+    let found = formatters.get(locale);
+    if (!found) {
+        found = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" });
+        formatters.set(locale, found);
+    }
+    return found;
+}
 
 export function isMonth(value: string | null | undefined): value is string {
     return typeof value === "string" && MONTH.test(value);
@@ -22,7 +33,7 @@ export function shiftMonth(month: string, delta: number): string {
     return `${String(nextYear).padStart(4, "0")}-${String((index % 12) + 1).padStart(2, "0")}`;
 }
 
-export function monthLabel(month: string): string {
+export function monthLabel(month: string, locale: string = formatLocale()): string {
     const [year, number] = parts(month);
-    return formatter.format(new Date(Date.UTC(year, number - 1, 1)));
+    return formatterFor(locale).format(new Date(Date.UTC(year, number - 1, 1)));
 }

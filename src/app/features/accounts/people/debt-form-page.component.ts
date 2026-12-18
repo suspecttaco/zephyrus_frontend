@@ -190,7 +190,6 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         class="sm:col-span-2"
                         [label]="texts.amountLabel"
                         [hint]="texts.amountHint"
-                        placeholder="0.00"
                         [formField]="debtForm.amount"
                     />
                 </div>
@@ -204,11 +203,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                                 [formField]="debtForm.accountId"
                             />
                             <div class="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
-                                <zx-money-field
-                                    [label]="texts.spentLabel"
-                                    placeholder="0.00"
-                                    [formField]="debtForm.spent"
-                                />
+                                <zx-money-field [label]="texts.spentLabel" [formField]="debtForm.spent" />
                                 <zx-date-field [label]="texts.dateLabel" [formField]="debtForm.date" />
                                 <zx-text-field
                                     class="sm:col-span-2"

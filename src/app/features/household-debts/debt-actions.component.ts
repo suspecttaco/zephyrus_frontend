@@ -121,7 +121,6 @@ function isPanel(action: DebtAction): action is PanelAction {
                                         @case ("collect") {
                                             <zx-money-field
                                                 [label]="texts.collectAmountLabel"
-                                                placeholder="0.00"
                                                 [value]="amount()"
                                                 [invalid]="amountIssue() !== null"
                                                 [touched]="amountIssue() !== null"

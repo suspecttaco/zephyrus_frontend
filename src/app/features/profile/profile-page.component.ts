@@ -1,15 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from "@angular/core";
 import { AuthService, ROLE_LABELS, type GlobalRole } from "@app/core/auth";
-import { ThemeService } from "@app/core/theme";
 import {
     AvatarComponent,
     ButtonComponent,
     CardDirective,
     DatePipe,
     PageHeaderComponent,
-    SwitchComponent,
     ToastService,
 } from "@app/shared";
+import { PreferencesSectionComponent } from "./preferences-section.component";
 import { ProfileFormComponent } from "./profile-form.component";
 import { ProfileSectionComponent } from "./profile-section.component";
 import { PROFILE_TEXTS } from "./profile-texts";
@@ -29,9 +28,9 @@ const ROLE_CLASSES: Record<GlobalRole, string> = {
         CardDirective,
         DatePipe,
         PageHeaderComponent,
+        PreferencesSectionComponent,
         ProfileFormComponent,
         ProfileSectionComponent,
-        SwitchComponent,
     ],
     host: { class: "flex w-full max-w-2xl flex-col gap-gutter-lg" },
     template: `
@@ -77,16 +76,7 @@ const ROLE_CLASSES: Record<GlobalRole, string> = {
         </zx-profile-section>
 
         <zx-profile-section [title]="texts.preferences">
-            <ul class="m-0 flex list-none flex-col divide-y divide-outline-variant p-0">
-                <li class="py-gutter-xs first:pt-0 last:pb-0">
-                    <zx-switch
-                        [label]="texts.darkMode"
-                        [hint]="texts.darkModeHint"
-                        [checked]="theme.isDark()"
-                        (checkedChange)="setDark($event)"
-                    />
-                </li>
-            </ul>
+            <zx-preferences-section />
         </zx-profile-section>
 
         <zx-profile-section [title]="texts.session">
@@ -103,8 +93,8 @@ export class ProfilePageComponent {
     private readonly auth = inject(AuthService);
     private readonly toasts = inject(ToastService);
     private readonly form = viewChild(ProfileFormComponent);
+    private readonly preferences = viewChild(PreferencesSectionComponent);
 
-    protected readonly theme = inject(ThemeService);
     protected readonly texts = PROFILE_TEXTS;
     protected readonly user = this.auth.user;
     protected readonly roleLabel = computed(() => {
@@ -117,11 +107,11 @@ export class ProfilePageComponent {
     });
 
     hasUnsavedChanges(): boolean {
-        return this.form()?.hasUnsavedChanges() ?? false;
+        return (this.form()?.hasUnsavedChanges() ?? false) || (this.preferences()?.hasUnsavedChanges() ?? false);
     }
 
-    protected setDark(dark: boolean): void {
-        this.theme.set(dark ? "dark" : "light");
+    discardChanges(): void {
+        this.preferences()?.discardChanges();
     }
 
     protected async copyIdentifier(): Promise<void> {

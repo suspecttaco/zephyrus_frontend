@@ -262,9 +262,9 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         autocomplete="off"
                         [formField]="debtForm.concept"
                     />
-                    <zx-money-field [label]="texts.amountLabel" placeholder="0.00" [formField]="debtForm.amount" />
+                    <zx-money-field [label]="texts.amountLabel" [formField]="debtForm.amount" />
                     @if (origin() === "new") {
-                        <zx-money-field [label]="texts.spentLabel" placeholder="0.00" [formField]="debtForm.spent" />
+                        <zx-money-field [label]="texts.spentLabel" [formField]="debtForm.spent" />
                         <zx-select-field
                             [label]="texts.categoryLabel"
                             [options]="categoryOptions()"

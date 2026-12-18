@@ -70,8 +70,11 @@ export class ThemeService {
     private apply(theme: Theme): void {
         this.state.set(theme);
         const root = this.document.documentElement;
+        // Reescribir el mismo valor también dispara los observadores de mutaciones: se evita para no parpadear.
         if (theme === "dark") {
-            root.setAttribute("data-theme", "dark");
+            if (root.getAttribute("data-theme") !== "dark") {
+                root.setAttribute("data-theme", "dark");
+            }
         } else {
             root.removeAttribute("data-theme");
         }

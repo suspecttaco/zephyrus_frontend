@@ -10,7 +10,8 @@ import {
 import { provideRouter, withInMemoryScrolling } from "@angular/router";
 import { routes } from "@app/app.routes";
 import { errorInterceptor, GlobalErrorHandler } from "@app/core/api";
-import { AuthService, authInterceptor } from "@app/core/auth";
+import { AuthService, authInterceptor, SESSION_LIFECYCLE } from "@app/core/auth";
+import { PreferencesLifecycle } from "@app/core/preferences";
 import { ThemeService } from "@app/core/theme";
 
 export const appConfig: ApplicationConfig = {
@@ -20,6 +21,7 @@ export const appConfig: ApplicationConfig = {
         { provide: ErrorHandler, useClass: GlobalErrorHandler },
         provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: "enabled" })),
         provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
+        { provide: SESSION_LIFECYCLE, multi: true, useExisting: PreferencesLifecycle },
         provideAppInitializer(() => {
             inject(ThemeService);
         }),

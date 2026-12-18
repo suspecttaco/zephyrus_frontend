@@ -1,3 +1,4 @@
+import { setFormat } from "@app/shared";
 import { ApiError } from "@app/core/api";
 import type { GlobalRole } from "@app/core/auth";
 import type { GroupRole } from "@app/core/groups";
@@ -329,5 +330,30 @@ describe("errores de fondos (R11)", () => {
         expect(describeFunds(error("credit_limit_exceeded"), "Visa")).toBe(
             "El aporte supera el crédito disponible de Visa.",
         );
+    });
+});
+
+describe("parseRate y formatRate por locale", () => {
+    it.each(["es-MX", "en-US", "en-GB"])("%s conserva la regla actual (punto decimal, la coma también)", (locale) => {
+        expect(parseRate("12.5", locale)).toEqual({ ok: true, centi: 1250 });
+        expect(parseRate("12,5", locale)).toEqual({ ok: true, centi: 1250 });
+        expect(parseRate("12.345", locale)).toEqual({ ok: false });
+    });
+
+    it.each(["es-ES", "es-AR", "es-CO", "pt-BR"])("%s: coma decimal y el punto es inválido", (locale) => {
+        expect(parseRate("12,5", locale)).toEqual({ ok: true, centi: 1250 });
+        expect(parseRate("12,50", locale)).toEqual({ ok: true, centi: 1250 });
+        expect(parseRate("12.5", locale)).toEqual({ ok: false });
+        expect(parseRate("1.234,5", locale)).toEqual({ ok: false });
+        expect(parseRate("12,345", locale)).toEqual({ ok: false });
+        expect(parseRate("", locale)).toEqual({ ok: true, centi: null });
+    });
+
+    it("formatRate escribe con el locale", () => {
+        expect(formatRate(12.5, "es-MX")).toBe("12.5");
+        expect(formatRate(12.5, "es-ES")).toBe("12,5");
+        expect(formatRate(12.5, "pt-BR")).toBe("12,5");
+        setFormat({ locale: "es-ES", currency: "EUR" });
+        expect(formatRate(7.25)).toBe("7,25");
     });
 });

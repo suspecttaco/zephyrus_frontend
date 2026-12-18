@@ -1,9 +1,10 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import { amountExample } from "@app/shared";
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${String(count)} ${many}`);
 
 const NAME_INVALID = "Escribe un nombre de hasta 200 caracteres.";
-const AMOUNT_INVALID = "Escribe un monto mayor que cero, por ejemplo 599.00.";
+const amountInvalid = () => `Escribe un monto mayor que cero, por ejemplo ${amountExample(59900)}.`;
 const AMOUNT_TOO_LARGE = "El monto es demasiado grande.";
 const DAY_INVALID = "Elige un día del 1 al 31.";
 const ACCOUNT_INVALID = "Elige la cuenta de cargo.";
@@ -172,7 +173,9 @@ export const RECURRING_TEXTS = {
     processingHint: "0 si se asienta el mismo día. El ciclo de una tarjeta se cuenta por la fecha de asiento.",
     nameRequired: "Escribe el nombre del pago.",
     nameTooLong: NAME_INVALID,
-    amountInvalid: AMOUNT_INVALID,
+    get amountInvalid() {
+        return amountInvalid();
+    },
     dayInvalid: (max: number) => `Elige un día del 1 al ${String(max)}.`,
     accountRequired: ACCOUNT_INVALID,
     processingInvalid: PROCESSING_INVALID,
@@ -252,9 +255,9 @@ export const RECURRING_MESSAGES: ValidationMessageSet = {
             control_characters: "El nombre no admite caracteres de control.",
         },
         amountInCents: {
-            required: AMOUNT_INVALID,
-            invalid_type: AMOUNT_INVALID,
-            min_value: AMOUNT_INVALID,
+            required: amountInvalid,
+            invalid_type: amountInvalid,
+            min_value: amountInvalid,
             max_value: AMOUNT_TOO_LARGE,
         },
         payDay: {
@@ -306,7 +309,9 @@ export const RECURRING_MESSAGES: ValidationMessageSet = {
     },
     fieldFallbacks: {
         name: NAME_INVALID,
-        amountInCents: AMOUNT_INVALID,
+        get amountInCents() {
+            return amountInvalid();
+        },
         payDay: DAY_INVALID,
         payMonth: "Elige un mes.",
         accountId: ACCOUNT_INVALID,

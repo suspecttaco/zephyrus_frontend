@@ -43,7 +43,7 @@ export const ACCOUNT_TEXTS = {
     type: "Tipo de cuenta",
     typeLocked: "El tipo no se puede cambiar",
     limit: "Límite de crédito",
-    limitHint: "En pesos.",
+    limitHint: "Monto en tu moneda.",
     cutOffDay: "Día de corte",
     cutOffDayHint: "Del 1 al 31.",
     paymentDueDays: "Días para pagar después del corte",

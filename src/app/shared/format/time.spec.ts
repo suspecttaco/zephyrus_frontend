@@ -1,3 +1,4 @@
+import { setFormat } from "./format-settings";
 import { formatTime } from "./time";
 
 describe("formatTime", () => {
@@ -20,5 +21,20 @@ describe("formatTime", () => {
 
     it("rechaza un valor que no es una hora", () => {
         expect(() => formatTime("no es una hora")).toThrow(RangeError);
+    });
+
+    it.each(["es-MX", "es-ES", "es-AR", "es-CO", "en-US", "en-GB", "pt-BR"])(
+        "%s usa 24 horas y la hora correcta de la zona",
+        (locale) => {
+            expect(formatTime("2026-12-15T21:07:00Z", { timeZone: "UTC", locale })).toMatch(/^21[:.]07$/);
+            expect(formatTime("2026-12-15T18:05:00Z", { timeZone: "America/Mexico_City", locale })).toMatch(
+                /^12[:.]05$/,
+            );
+        },
+    );
+
+    it("sigue el locale vigente de la preferencia", () => {
+        setFormat({ locale: "en-GB", currency: "GBP" });
+        expect(formatTime("2026-12-15T21:07:00Z", { timeZone: "UTC" })).toBe("21:07");
     });
 });

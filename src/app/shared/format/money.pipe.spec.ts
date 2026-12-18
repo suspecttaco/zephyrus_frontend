@@ -1,4 +1,14 @@
+import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { setFormat } from "./format-settings";
 import { MoneyPipe } from "./money.pipe";
+
+@Component({
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [MoneyPipe],
+    template: `<span>{{ 123456 | zxMoney }}</span>`,
+})
+class HostComponent {}
 
 describe("MoneyPipe", () => {
     const pipe = new MoneyPipe();
@@ -19,5 +29,19 @@ describe("MoneyPipe", () => {
 
     it("propaga el RangeError de una moneda inválida", () => {
         expect(() => pipe.transform(100, "mxn")).toThrow(RangeError);
+    });
+
+    it("es impuro y una plantilla OnPush cambia con la preferencia sin markForCheck", async () => {
+        const fixture = TestBed.createComponent(HostComponent);
+        await fixture.whenStable();
+        const text = () => (fixture.nativeElement as HTMLElement).textContent;
+        expect(text()).toBe("$1,234.56");
+        setFormat({ locale: "es-ES", currency: "EUR" });
+        await fixture.whenStable();
+        expect(text()).toContain("1234,56");
+        expect(text()).toContain("€");
+        setFormat({ locale: "en-US", currency: "USD" });
+        await fixture.whenStable();
+        expect(text()).toBe("$1,234.56");
     });
 });

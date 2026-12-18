@@ -105,6 +105,17 @@ El token de acceso dura una hora. Al expirar, la aplicación lo canjea por uno n
 - **Mismo sitio**: `SameSite=Strict` compara sitio (dominio registrable, sin puerto). En producción el frontend y la API deben compartir sitio y servirse por `https` con `REFRESH_COOKIE_SECURE=true`; con otro sitio la cookie no se envía y la renovación degrada a «sesión expirada». Para llamar a la API en otro origen del mismo sitio hace falta `CORS_ORIGIN=<origen del frontend>` y `CORS_ALLOW_CREDENTIALS=true` en el backend, además de definir `API_BASE_URL` con la URL absoluta (`withCredentials` ya se aplica).
 - **E2E**: `playwright.config.ts` arranca el backend con `REFRESH_REUSE_GRACE_SECONDS=3` y `REFRESH_RATE_LIMIT_MAX=1000` para probar el reuso sin esperar 10 s y sin agotar el contador por IP. Un backend ya en marcha ignora ese `env`: reinícialo antes de `npm run e2e`.
 
+## Preferencias
+
+La página `/perfil` guarda tres preferencias en la cuenta (`GET` y `PATCH /api/v1/usuarios/{id}/preferencias`): moneda, formato regional y tema. Se cargan al iniciar sesión, al registrarse y al restaurar la sesión (nunca en una renovación del token); al cerrar sesión se descartan.
+
+- **Qué cambia**: la forma de escribir números, importes, porcentajes, horas y fechas, y la gramática del campo de monto (en `es-ES`, `1.250,50`; en `es-MX`, `1,250.50`). El prefijo del campo de monto muestra el símbolo de la moneda.
+- **Qué no cambia**: los importes viajan siempre en centavos y no se convierten. Cambiar de moneda es solo presentación: no hay tipo de cambio, por eso la pantalla lo advierte. Los textos de la interfaz siguen en español y el idioma del documento no cambia; los mensajes que traduce el servidor tampoco.
+- **Valores por defecto**: `es-MX` y `MXN`, tema claro. El catálogo ofrece 15 monedas y 7 formatos regionales (`/monedas` y `/locales`).
+- **Tema**: el interruptor guarda al instante y, si el servidor falla, vuelve atrás y avisa. Si la cuenta nunca guardó preferencias, se conserva el tema local y no se envía nada hasta el primer guardado.
+- **Claves locales**: `zx.prefs` (usuario, moneda y formato; se borra al cerrar sesión) y `zx.theme` (tema; se conserva para que el primer pintado no parpadee).
+- **Pruebas**: `npm run test:scripts` revisa que no queden formateadores con configuración regional escrita a mano fuera de `shared/format`; los e2e están en `e2e/preferences.e2e.ts` y `e2e/preferences-contract.e2e.ts` (`npx playwright test e2e/preferences`).
+
 ## Estructura
 
 ```

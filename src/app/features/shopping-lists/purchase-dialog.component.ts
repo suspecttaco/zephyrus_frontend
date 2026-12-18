@@ -43,7 +43,6 @@ const TITLE_ID = "zx-purchase-dialog-title";
                 data-autofocus
                 [label]="texts.price"
                 [hint]="texts.priceHelp(data.item.quantity)"
-                placeholder="0.00"
                 [value]="price()"
                 [invalid]="issue() !== null"
                 [touched]="attempted() || issue() !== null"

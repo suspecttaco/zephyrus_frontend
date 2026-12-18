@@ -1,4 +1,5 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import { formatMoney } from "@app/shared";
 
 export const LI_LIMITS = {
     loanDescription: 1000,
@@ -7,7 +8,7 @@ export const LI_LIMITS = {
     rateMaxCenti: 100_000,
 } as const;
 
-const AMOUNT_INVALID = "Escribe un monto válido, mayor a $0.00.";
+const amountInvalid = () => `Escribe un monto válido, mayor a ${formatMoney(0)}.`;
 const DESCRIPTION_TOO_LONG = "La descripción puede tener hasta 1,000 caracteres.";
 const RETURN_DESCRIPTION_TOO_LONG = "La descripción puede tener hasta 500 caracteres.";
 const NAME_TOO_LONG = "El nombre puede tener hasta 120 caracteres.";
@@ -99,7 +100,9 @@ export const LI_TEXTS = {
         lenderRequired: "Elige quién presta.",
         borrowerRequired: "Elige quién recibe.",
         distinct: "El préstamo necesita dos personas distintas.",
-        amountRequired: AMOUNT_INVALID,
+        get amountRequired() {
+            return amountInvalid();
+        },
         descriptionRequired: "Escribe una descripción.",
         descriptionTooLong: DESCRIPTION_TOO_LONG,
         submit: "Registrar préstamo",
@@ -149,7 +152,9 @@ export const LI_TEXTS = {
         payAmountLabel: "Monto del abono",
         payAll: "Pagar todo el saldo",
         payOver: (remaining: string) => `El abono no puede superar el saldo pendiente (${remaining}).`,
-        payRequired: AMOUNT_INVALID,
+        get payRequired() {
+            return amountInvalid();
+        },
         payConfirm: "Confirmar abono",
         panelBack: "Cancelar",
         moneyNotice: MONEY_NOTICE,
@@ -248,7 +253,9 @@ export const LI_TEXTS = {
             noAccount: "Necesitas una cuenta para aportar.",
             addAccount: "Agregar una cuenta",
             accountRequired: "Elige la cuenta de la que sale el aporte.",
-            amountRequired: AMOUNT_INVALID,
+            get amountRequired() {
+                return amountInvalid();
+            },
             expense: (amount: string, account: string) => `Se registrará un egreso de ${amount} en ${account}.`,
             confirm: "Confirmar aporte",
             cannot: "Solo los miembros del hogar con permiso de escritura pueden aportar.",
@@ -271,7 +278,9 @@ export const LI_TEXTS = {
             loss: "Pérdida",
             amountLabel: "Monto",
             descriptionLabel: "Descripción (opcional)",
-            amountRequired: AMOUNT_INVALID,
+            get amountRequired() {
+                return amountInvalid();
+            },
             descriptionTooLong: RETURN_DESCRIPTION_TOO_LONG,
             confirm: "Confirmar rendimiento",
             cannot: "Solo la administración del hogar registra rendimientos.",
@@ -301,15 +310,15 @@ export const LI_TEXTS = {
 } as const;
 
 const AMOUNT_FIELD = {
-    required: AMOUNT_INVALID,
-    invalid_type: AMOUNT_INVALID,
-    min_value: AMOUNT_INVALID,
+    required: amountInvalid,
+    invalid_type: amountInvalid,
+    min_value: amountInvalid,
     max_value: "El monto es demasiado grande.",
 } as const;
 
 export const LI_MESSAGES: ValidationMessageSet = {
     fields: {
-        amountInCents: { ...AMOUNT_FIELD, invalid_value: AMOUNT_INVALID },
+        amountInCents: { ...AMOUNT_FIELD, invalid_value: amountInvalid },
         description: {
             required: LI_TEXTS.loanForm.descriptionRequired,
             min_length: LI_TEXTS.loanForm.descriptionRequired,
@@ -332,7 +341,9 @@ export const LI_MESSAGES: ValidationMessageSet = {
         },
     },
     fieldFallbacks: {
-        amountInCents: AMOUNT_INVALID,
+        get amountInCents() {
+            return amountInvalid();
+        },
         description: LI_TEXTS.loanForm.descriptionRequired,
         name: LI_TEXTS.investmentForm.nameRequired,
         expectedReturn: RATE_INVALID,

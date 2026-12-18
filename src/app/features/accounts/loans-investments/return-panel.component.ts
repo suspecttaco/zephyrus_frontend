@@ -46,7 +46,6 @@ import { LI_TEXTS } from "./loans-investments-texts";
                             />
                             <zx-money-field
                                 [label]="texts.amountLabel"
-                                placeholder="0.00"
                                 [value]="amount()"
                                 [invalid]="issues().amount !== undefined"
                                 [touched]="issues().amount !== undefined"

@@ -96,7 +96,6 @@ type Mode = "count" | "amount";
                             <zx-money-field
                                 [label]="texts.amountLabel"
                                 [hint]="texts.maxAmount(maxAmountText())"
-                                placeholder="0.00"
                                 [invalid]="amountError() !== null"
                                 [touched]="true"
                                 [errors]="amountErrors()"

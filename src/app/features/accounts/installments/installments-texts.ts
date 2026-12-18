@@ -1,11 +1,12 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import { amountExample } from "@app/shared";
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
 const CARD_REQUIRED = "Elige la tarjeta de crédito.";
 const DESCRIPTION_REQUIRED = "Escribe qué compraste.";
 const DESCRIPTION_MAX = "La descripción admite hasta 1000 caracteres.";
-const AMOUNT_INVALID = "Escribe un monto mayor que cero, por ejemplo 1,250.50.";
+const amountInvalid = () => `Escribe un monto mayor que cero, por ejemplo ${amountExample(125050)}.`;
 const AMOUNT_TOO_LARGE = "El monto es demasiado grande.";
 const INSTALLMENTS_INVALID = "Escribe un número entero de mensualidades entre 1 y 120.";
 const COUNT_INVALID = "Elige un número entero de mensualidades, de 1 en adelante.";
@@ -113,7 +114,9 @@ export const INSTALLMENT_TEXTS = {
     amountPreview: (installments: number, partial: string | null) =>
         `Cubre ${String(installments)} ${plural(installments, "mensualidad completa", "mensualidades completas")}${partial === null ? "." : ` y deja un abono de ${partial} en la última.`}`,
     onlyOneLeft: "Solo queda una mensualidad: usa «Pagar mensualidad» o adelanta por mensualidades.",
-    amountRequired: AMOUNT_INVALID,
+    get amountRequired() {
+        return amountInvalid();
+    },
     amountOverMax: (max: string) => `El monto máximo que se puede adelantar es ${max}.`,
     advanceSubmit: "Adelantar",
     advancing: "Adelantando…",
@@ -177,7 +180,9 @@ export const INSTALLMENT_TEXTS = {
     cardRequired: CARD_REQUIRED,
     descriptionRequired: DESCRIPTION_REQUIRED,
     descriptionTooLong: DESCRIPTION_MAX,
-    amountInvalid: AMOUNT_INVALID,
+    get amountInvalid() {
+        return amountInvalid();
+    },
     amountTooLarge: "El monto es demasiado grande para ese número de mensualidades.",
     installmentsInvalid: INSTALLMENTS_INVALID,
     creditLimit: (card: string, debt: string, available: string | null) =>
@@ -202,9 +207,9 @@ export const INSTALLMENT_MESSAGES: ValidationMessageSet = {
             max_length: DESCRIPTION_MAX,
         },
         totalAmountInCents: {
-            required: AMOUNT_INVALID,
-            invalid_type: AMOUNT_INVALID,
-            min_value: AMOUNT_INVALID,
+            required: amountInvalid,
+            invalid_type: amountInvalid,
+            min_value: amountInvalid,
             max_value: AMOUNT_TOO_LARGE,
         },
         totalInstallments: {
@@ -227,19 +232,23 @@ export const INSTALLMENT_MESSAGES: ValidationMessageSet = {
             max_value: "Puedes adelantar hasta 120 mensualidades.",
         },
         amountInCents: {
-            required: AMOUNT_INVALID,
-            invalid_type: AMOUNT_INVALID,
-            min_value: AMOUNT_INVALID,
+            required: amountInvalid,
+            invalid_type: amountInvalid,
+            min_value: amountInvalid,
             max_value: AMOUNT_TOO_LARGE,
         },
     },
     fieldFallbacks: {
         accountId: CARD_REQUIRED,
         description: DESCRIPTION_REQUIRED,
-        totalAmountInCents: AMOUNT_INVALID,
+        get totalAmountInCents() {
+            return amountInvalid();
+        },
         totalInstallments: INSTALLMENTS_INVALID,
         monthlyPaymentInCents: MONTHLY_MISMATCH,
         count: COUNT_INVALID,
-        amountInCents: AMOUNT_INVALID,
+        get amountInCents() {
+            return amountInvalid();
+        },
     },
 };

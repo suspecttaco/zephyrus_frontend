@@ -26,6 +26,14 @@ export { formatDate, type DateStyle } from "./format/date";
 export { DEFAULT_CURRENCY, formatMoney, type MoneyOptions } from "./format/money";
 export { MoneyPipe } from "./format/money.pipe";
 export { centsToInput, parseMoney } from "./format/parse-money";
+export { DEFAULT_LOCALE, formatCurrency, formatLocale, resetFormat, setFormat } from "./format/format-settings";
+export {
+    amountExample,
+    currencySymbol,
+    decimalSeparator,
+    groupSeparator,
+    moneyPlaceholder,
+} from "./format/money-hints";
 export { SeenValues, ValueFlashDirective } from "./motion/value-flash.directive";
 export { leaveItem, leavePane, paneClass, type PaneDirection } from "./overlay/pane-animation";
 export { NumericStepperComponent } from "./numeric-stepper/numeric-stepper.component";

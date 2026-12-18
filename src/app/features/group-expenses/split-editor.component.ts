@@ -107,7 +107,6 @@ const MODE_OPTIONS: SegmentedOption[] = [
                             <zx-money-field
                                 class="zx-content-in w-36 [&>label]:sr-only"
                                 [label]="texts.amountOf(member.name)"
-                                placeholder="0.00"
                                 [value]="state().amounts.get(member.userId) ?? ''"
                                 [invalid]="rowInvalid(member.userId)"
                                 [touched]="rowInvalid(member.userId)"

@@ -1,5 +1,5 @@
 import { availableInCentsOf, type ApiError, type components } from "@app/core/api";
-import { formatMoney, parseMoney, type BadgeTone } from "@app/shared";
+import { decimalSeparator, formatLocale, formatMoney, parseMoney, type BadgeTone } from "@app/shared";
 import { LI_LIMITS, LI_TEXTS } from "./loans-investments-texts";
 
 export type Loan = components["schemas"]["Loan"];
@@ -215,8 +215,13 @@ export type RateParse = { ok: true; centi: number | null } | { ok: false };
 const RATE = /^(\d{1,4})(?:\.(\d{1,2}))?$/;
 
 // La tasa es un porcentaje con a lo sumo 2 decimales: se maneja en centésimas enteras y nunca con coma flotante.
-export function parseRate(text: string): RateParse {
-    const value = text.trim().replace(",", ".");
+export function parseRate(text: string, locale: string = formatLocale()): RateParse {
+    const trimmed = text.trim();
+    // Con coma decimal el punto es ambiguo (miles) y no se acepta; con punto decimal se tolera la coma, como siempre.
+    if (decimalSeparator(locale) === "," && trimmed.includes(".")) {
+        return { ok: false };
+    }
+    const value = trimmed.replace(",", ".");
     if (value === "") {
         return { ok: true, centi: null };
     }
@@ -233,10 +238,15 @@ export function rateToBody(centi: number): number {
     return centi / 100;
 }
 
-const RATE_FORMAT = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 });
+const rateFormats = new Map<string, Intl.NumberFormat>();
 
-export function formatRate(value: number): string {
-    return RATE_FORMAT.format(value);
+export function formatRate(value: number, locale: string = formatLocale()): string {
+    let format = rateFormats.get(locale);
+    if (!format) {
+        format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+        rateFormats.set(locale, format);
+    }
+    return format.format(value);
 }
 
 export interface InvestmentDraft {

@@ -161,12 +161,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                     autocomplete="off"
                     [formField]="paymentForm.name"
                 />
-                <zx-money-field
-                    [label]="texts.amount"
-                    [large]="true"
-                    placeholder="0.00"
-                    [formField]="paymentForm.amount"
-                />
+                <zx-money-field [label]="texts.amount" [large]="true" [formField]="paymentForm.amount" />
                 <div class="flex flex-col gap-gutter-xs">
                     <span class="font-label text-label-lg text-on-surface">{{ texts.frequency }}</span>
                     <zx-segmented-control
