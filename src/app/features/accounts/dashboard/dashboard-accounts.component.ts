@@ -7,8 +7,10 @@ import {
     EmptyStateComponent,
     MoneyPipe,
     ProgressBarComponent,
+    SplitBarComponent,
     ValueFlashDirective,
 } from "@app/shared";
+import { owedOf, splitDebt, splitFill, type SplitFill } from "../own-vs-owed";
 import { TYPE_ICONS, TYPE_LABELS, TYPE_TONES } from "../account-model";
 import type { DashboardAccounts } from "./dashboard-model";
 import { usagePercentOf } from "./dashboard-model";
@@ -24,6 +26,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
         MoneyPipe,
         ProgressBarComponent,
         RouterLink,
+        SplitBarComponent,
         ValueFlashDirective,
     ],
     host: { class: "block" },
@@ -138,11 +141,40 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                                             {{ item.availableCreditInCents | zxMoney }}
                                         </span>
                                         @if (item.creditLimitInCents) {
-                                            <zx-progress-bar
-                                                [label]="texts.accountUsage(item.name)"
-                                                [value]="percent(item.usedCreditInCents, item.creditLimitInCents)"
-                                            />
+                                            @if (fill(item); as split) {
+                                                <zx-split-bar
+                                                    [label]="
+                                                        texts.splitLabel(own(item) | zxMoney, owed(item) | zxMoney)
+                                                    "
+                                                    [ownPercent]="split.ownPercent"
+                                                    [owedPercent]="split.owedPercent"
+                                                />
+                                            } @else {
+                                                <zx-progress-bar
+                                                    [label]="texts.accountUsage(item.name)"
+                                                    [value]="percent(item.usedCreditInCents, item.creditLimitInCents)"
+                                                />
+                                            }
                                         }
+                                        @if (owed(item) > 0) {
+                                            <span
+                                                class="zx-content-in font-label text-label-md text-on-surface-variant"
+                                                data-testid="account-owed"
+                                                [zxValueFlash]="owed(item)"
+                                                [zxValueFlashKey]="item.id + ':owed'"
+                                            >
+                                                {{ texts.accountOwedOwn(owed(item) | zxMoney, own(item) | zxMoney) }}
+                                            </span>
+                                        }
+                                    } @else if (owed(item) > 0) {
+                                        <span
+                                            class="zx-content-in w-fit rounded-sm font-label text-label-md text-on-surface-variant"
+                                            data-testid="account-owed"
+                                            [zxValueFlash]="owed(item)"
+                                            [zxValueFlashKey]="item.id + ':owed'"
+                                        >
+                                            {{ texts.accountOwed(owed(item) | zxMoney) }}
+                                        </span>
                                     }
                                 </a>
                             </li>
@@ -170,6 +202,24 @@ export class DashboardAccountsComponent {
 
     protected percent(used: number | null, limit: number | null): number {
         return used === null ? 0 : (usagePercentOf(used, limit) ?? 0);
+    }
+
+    protected owed(item: DashboardAccounts["items"][number]): number {
+        return owedOf(item.owedToMeInCents);
+    }
+
+    protected own(item: DashboardAccounts["items"][number]): number {
+        return item.ownShareInCents ?? 0;
+    }
+
+    protected fill(item: DashboardAccounts["items"][number]): SplitFill | null {
+        const own = item.ownShareInCents;
+        const owed = this.owed(item);
+        const used =
+            item.usedCreditInCents === null ? null : usagePercentOf(item.usedCreditInCents, item.creditLimitInCents);
+        // La lista no trae la deuda total: con parte propia, total = propia + por cobrar; con parte propia 0 todo el relleno es por cobrar.
+        const split = item.type === "CREDIT" ? splitDebt((own ?? 0) + owed, own, owed) : null;
+        return used === null || split === null ? null : splitFill(used, split);
     }
 
     protected stagger(index: number): number {

@@ -155,3 +155,65 @@ describe("DashboardCardsComponent", () => {
         expect(v.el.textContent).toContain("Aún no tienes tarjetas de crédito");
     });
 });
+
+describe("DashboardCardsComponent: lo que te deben y tu parte", () => {
+    const OWED = { owedToMeInCents: 100_000, ownShareInCents: 270_000 };
+    const bar = (el: HTMLElement) => el.querySelector("zx-split-bar");
+    const segment = (el: HTMLElement, name: string) => el.querySelector<HTMLElement>(`[data-segment='${name}']`);
+
+    it("con por cobrar muestra «Te deben» y «Tu parte», la barra segmentada y su leyenda", () => {
+        const v = setup([card(OWED)]);
+        expect(spacedText(query(v.el, "[data-testid='card-owed']"))).toBe("$1,000.00");
+        expect(spacedText(query(v.el, "[data-testid='card-own']"))).toBe("$2,700.00");
+        expect(v.text()).toContain("Deuda total $3,700.00");
+        expect(bar(v.el)?.getAttribute("aria-label")).toBe("Uso del límite: tu parte $2,700.00, te deben $1,000.00");
+        expect(segment(v.el, "own")?.style.width).toBe("18.24%");
+        expect(segment(v.el, "owed")?.style.width).toBe("6.76%");
+        expect(v.el.querySelector("zx-progress-bar")).toBeNull();
+        expect(spacedText(query(v.el, "zx-split-legend"))).toBe("Tu parte $2,700.00 Te deben $1,000.00");
+        expect(v.el.querySelector("[data-testid='card-nobody-owes']")).toBeNull();
+    });
+
+    it("con 0 por cobrar conserva la barra sencilla y dice «Nadie te debe de esta tarjeta»", () => {
+        const v = setup([card()]);
+        const progress = query(v.el, "zx-progress-bar");
+        expect(progress.getAttribute("aria-valuenow")).toBe("25");
+        expect(progress.getAttribute("aria-label")).toBe("Uso del límite (25 %)");
+        expect(bar(v.el)).toBeNull();
+        expect(spacedText(query(v.el, "[data-testid='card-nobody-owes']"))).toBe("Nadie te debe de esta tarjeta");
+        expect(v.el.querySelector("[data-testid='card-owed']")).toBeNull();
+    });
+
+    it("por cobrar mayor que la deuda: tu parte 0, el tramo se acota y la cifra muestra el valor recibido", () => {
+        const v = setup([card({ owedToMeInCents: 900_000, ownShareInCents: 0 })]);
+        expect(spacedText(query(v.el, "[data-testid='card-owed']"))).toBe("$9,000.00");
+        expect(spacedText(query(v.el, "[data-testid='card-own']"))).toBe("$0.00");
+        expect(segment(v.el, "own")).toBeNull();
+        expect(segment(v.el, "owed")?.style.width).toBe("25%");
+    });
+
+    it("sin límite muestra las cifras pero no hay barra", () => {
+        const v = setup([card({ ...OWED, creditLimitInCents: null })]);
+        expect(v.el.querySelector("[data-testid='card-owed']")).not.toBeNull();
+        expect(bar(v.el)).toBeNull();
+        expect(v.el.querySelector("zx-progress-bar")).toBeNull();
+    });
+
+    it("un backend anterior sin los campos no rompe ni muestra nada nuevo", () => {
+        const old = { ...card() } as Partial<DashboardCard>;
+        delete old.owedToMeInCents;
+        delete old.ownShareInCents;
+        const v = setup([old as DashboardCard]);
+        expect(v.text()).not.toContain("Te deben");
+        expect(v.text()).not.toContain("Nadie te debe");
+        expect(v.el.querySelector("zx-progress-bar")).not.toBeNull();
+    });
+
+    it("las cifras nuevas entran con animación y resaltan al cambiar", () => {
+        const v = setup([card(OWED)]);
+        const owed = query(v.el, "[data-testid='card-owed']");
+        expect(owed.closest("div")?.classList.contains("zx-content-in")).toBe(true);
+        expect(segment(v.el, "owed")?.classList.contains("transition-[width]")).toBe(true);
+        expect(owed.classList.contains("zx-value-flash")).toBe(false);
+    });
+});

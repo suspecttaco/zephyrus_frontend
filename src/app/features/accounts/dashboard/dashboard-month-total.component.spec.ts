@@ -1,8 +1,8 @@
 import { TestBed } from "@angular/core/testing";
 import { query, spacedText } from "@app/testing/dom";
 import { DashboardMonthTotalComponent } from "./dashboard-month-total.component";
-import { emptySummary, fullSummary, person } from "./dashboard-fixtures";
-import type { DashboardSummary } from "./dashboard-model";
+import { card, emptySummary, fullSummary, person } from "./dashboard-fixtures";
+import type { DashboardCard, DashboardSummary } from "./dashboard-model";
 
 function setup(summary: DashboardSummary) {
     const fixture = TestBed.createComponent(DashboardMonthTotalComponent);
@@ -95,5 +95,55 @@ describe("DashboardMonthTotalComponent", () => {
         const total = query(v.el, "[data-testid='month-total']");
         v.update(withMonth(200, 0, 200));
         expect(total.classList.contains("zx-value-flash")).toBe(true);
+    });
+});
+
+describe("DashboardMonthTotalComponent: Tus tarjetas", () => {
+    const TWO = [
+        card({ accountId: "a", totalDebtInCents: 200_000, ownShareInCents: 150_000, owedToMeInCents: 50_000 }),
+        card({ accountId: "b", totalDebtInCents: 100_000, ownShareInCents: 40_000, owedToMeInCents: 60_000 }),
+    ];
+    const withCards = (cards: DashboardCard[]) => {
+        const base = emptySummary();
+        return emptySummary({ owes: { ...base.owes, cards } });
+    };
+
+    it("suma tu parte y lo que te deben sobre todas las tarjetas, con barra de dos tramos", () => {
+        const v = setup(withCards(TWO));
+        expect(query(v.el, "#dash-your-cards-title").textContent.trim()).toBe("Tus tarjetas");
+        expect(spacedText(query(v.el, "[data-testid='your-cards-own']"))).toBe("$1,900.00");
+        expect(spacedText(query(v.el, "[data-testid='your-cards-owed']"))).toBe("$1,100.00");
+        const bar = query(v.el, "[data-testid='your-cards'] zx-split-bar");
+        expect(bar.getAttribute("aria-label")).toBe("Deuda de tus tarjetas: tu parte $1,900.00, te deben $1,100.00");
+        expect(v.el.querySelector<HTMLElement>("[data-segment='own']")?.style.width).toBe("63.33%");
+        expect(v.el.querySelector<HTMLElement>("[data-segment='owed']")?.style.width).toBe("36.67%");
+        expect(query(v.el, "[data-testid='your-cards']").classList.contains("zx-content-in")).toBe(true);
+    });
+
+    it("no altera «Debes este mes» ni el balance orientativo", () => {
+        const v = setup(withCards(TWO));
+        expect(query(v.el, "[data-testid='month-total']").textContent.trim()).toBe("$0.00");
+        expect(query(v.el, "[data-testid='net']")).toBeTruthy();
+    });
+
+    it("sin tarjetas con por cobrar el bloque no aparece", () => {
+        expect(setup(withCards([card()])).el.querySelector("[data-testid='your-cards']")).toBeNull();
+        TestBed.resetTestingModule();
+        expect(setup(withCards([])).el.querySelector("[data-testid='your-cards']")).toBeNull();
+    });
+
+    it("una tarjeta sin los campos se omite de la suma", () => {
+        const old = { ...card({ accountId: "c", totalDebtInCents: 900_000 }) } as Partial<DashboardCard>;
+        delete old.ownShareInCents;
+        delete old.owedToMeInCents;
+        const v = setup(withCards([TWO[0], old as DashboardCard]));
+        expect(spacedText(query(v.el, "[data-testid='your-cards-own']"))).toBe("$1,500.00");
+        expect(spacedText(query(v.el, "[data-testid='your-cards-owed']"))).toBe("$500.00");
+    });
+
+    it("resalta las cifras cuando cambian", () => {
+        const v = setup(withCards(TWO));
+        v.update(withCards([TWO[0], { ...TWO[1], ownShareInCents: 30_000, owedToMeInCents: 70_000 }]));
+        expect(query(v.el, "[data-testid='your-cards-owed']").classList.contains("zx-value-flash")).toBe(true);
     });
 });

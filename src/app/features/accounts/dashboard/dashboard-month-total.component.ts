@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
-import { CardDirective, MoneyPipe, ValueFlashDirective } from "@app/shared";
+import { CardDirective, MoneyPipe, SplitBarComponent, SplitLegendComponent, ValueFlashDirective } from "@app/shared";
+import { splitFill, sumCards } from "../own-vs-owed";
 import { monthLabel, type DashboardSummary } from "./dashboard-model";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 
 @Component({
     selector: "zx-dashboard-month-total",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CardDirective, MoneyPipe, ValueFlashDirective],
+    imports: [CardDirective, MoneyPipe, SplitBarComponent, SplitLegendComponent, ValueFlashDirective],
     host: { class: "block" },
     template: `
         <section zxCard class="flex h-full flex-col gap-gutter-md" aria-labelledby="dash-month-title">
@@ -53,6 +54,51 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
             </dl>
             <p class="font-label text-label-md text-on-surface-variant">{{ texts.owesMonthNote }}</p>
 
+            @if (yourCards(); as mine) {
+                <section
+                    class="zx-content-in flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-md"
+                    aria-labelledby="dash-your-cards-title"
+                    data-testid="your-cards"
+                >
+                    <h3 id="dash-your-cards-title" class="font-label text-label-lg text-on-surface-variant">
+                        {{ texts.yourCardsTitle }}
+                    </h3>
+                    <dl class="m-0 grid grid-cols-2 gap-gutter-sm">
+                        <div class="flex flex-col gap-gutter-xs rounded bg-surface-container-low p-gutter-sm">
+                            <dt class="font-label text-label-md text-on-surface-variant">{{ texts.yourCardsOwn }}</dt>
+                            <dd
+                                class="m-0 w-fit rounded-sm font-mono text-mono-md tabular-nums"
+                                data-testid="your-cards-own"
+                                [zxValueFlash]="mine.ownInCents"
+                                zxValueFlashKey="your-cards:own"
+                            >
+                                {{ mine.ownInCents | zxMoney }}
+                            </dd>
+                        </div>
+                        <div class="flex flex-col gap-gutter-xs rounded bg-surface-container-low p-gutter-sm">
+                            <dt class="font-label text-label-md text-on-surface-variant">{{ texts.yourCardsOwed }}</dt>
+                            <dd
+                                class="m-0 w-fit rounded-sm font-mono text-mono-md tabular-nums"
+                                data-testid="your-cards-owed"
+                                [zxValueFlash]="mine.owedInCents"
+                                zxValueFlashKey="your-cards:owed"
+                            >
+                                {{ mine.owedInCents | zxMoney }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <zx-split-bar
+                        [label]="texts.yourCardsLabel(mine.ownInCents | zxMoney, mine.owedInCents | zxMoney)"
+                        [ownPercent]="mine.fill.ownPercent"
+                        [owedPercent]="mine.fill.owedPercent"
+                    />
+                    <zx-split-legend
+                        [own]="texts.legendOwn(mine.ownInCents | zxMoney)"
+                        [owed]="texts.legendOwed(mine.owedInCents | zxMoney)"
+                    />
+                </section>
+            }
+
             <div class="mt-auto flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-md">
                 <h3 class="font-label text-label-lg text-on-surface-variant">{{ texts.balanceTitle }}</h3>
                 <p
@@ -75,6 +121,10 @@ export class DashboardMonthTotalComponent {
     protected readonly texts = DASHBOARD_TEXTS;
     protected readonly month = computed(() => this.summary().owes.month);
     protected readonly net = computed(() => this.summary().netInCents);
+    protected readonly yourCards = computed(() => {
+        const sums = sumCards(this.summary().owes.cards);
+        return sums.owedInCents > 0 && sums.debtInCents > 0 ? { ...sums, fill: splitFill(100, sums) } : null;
+    });
     protected readonly label = computed(() => monthLabel(this.summary().month));
     protected readonly icon = computed(() =>
         this.net() > 0 ? "trending_up" : this.net() < 0 ? "trending_down" : "trending_flat",

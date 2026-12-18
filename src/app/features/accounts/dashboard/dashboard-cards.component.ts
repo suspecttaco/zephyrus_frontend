@@ -6,9 +6,12 @@ import {
     DatePipe,
     MoneyPipe,
     ProgressBarComponent,
+    SplitBarComponent,
+    SplitLegendComponent,
     ValueFlashDirective,
     type BadgeTone,
 } from "@app/shared";
+import { isKnown, owedOf, splitDebt, splitFill, type SplitFill } from "../own-vs-owed";
 import { describeDue, usagePercentOf, type DashboardCard, type DueTone } from "./dashboard-model";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 
@@ -22,6 +25,8 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
         MoneyPipe,
         ProgressBarComponent,
         RouterLink,
+        SplitBarComponent,
+        SplitLegendComponent,
         ValueFlashDirective,
     ],
     host: { class: "block" },
@@ -123,12 +128,60 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                                         {{ card.availableCreditInCents | zxMoney }}
                                     </dd>
                                 </div>
+                                @if (owed(card) > 0) {
+                                    <div class="zx-content-in flex min-w-0 flex-col gap-gutter-xs">
+                                        <dt class="font-label text-label-md text-on-surface-variant">
+                                            {{ texts.cardOwed }}
+                                        </dt>
+                                        <dd
+                                            class="m-0 w-fit rounded-sm font-mono text-mono-md tabular-nums"
+                                            data-testid="card-owed"
+                                            [zxValueFlash]="owed(card)"
+                                            [zxValueFlashKey]="card.accountId + ':owed'"
+                                        >
+                                            {{ owed(card) | zxMoney }}
+                                        </dd>
+                                    </div>
+                                    <div class="zx-content-in flex min-w-0 flex-col gap-gutter-xs">
+                                        <dt class="font-label text-label-md text-on-surface-variant">
+                                            {{ texts.cardOwnShare }}
+                                        </dt>
+                                        <dd
+                                            class="m-0 w-fit rounded-sm font-mono text-mono-md tabular-nums"
+                                            data-testid="card-own"
+                                            [zxValueFlash]="own(card)"
+                                            [zxValueFlashKey]="card.accountId + ':own'"
+                                        >
+                                            {{ own(card) | zxMoney }}
+                                        </dd>
+                                    </div>
+                                }
                             </dl>
                             @if (percent(card) !== null) {
-                                <zx-progress-bar
-                                    [label]="texts.cardUsage(percent(card) ?? 0)"
-                                    [value]="percent(card) ?? 0"
-                                />
+                                @if (fill(card); as split) {
+                                    <zx-split-bar
+                                        [label]="texts.splitLabel(own(card) | zxMoney, owed(card) | zxMoney)"
+                                        [ownPercent]="split.ownPercent"
+                                        [owedPercent]="split.owedPercent"
+                                    />
+                                    <zx-split-legend
+                                        [own]="texts.legendOwn(own(card) | zxMoney)"
+                                        [owed]="texts.legendOwed(owed(card) | zxMoney)"
+                                    />
+                                } @else {
+                                    <zx-progress-bar
+                                        [label]="texts.cardUsage(percent(card) ?? 0)"
+                                        [value]="percent(card) ?? 0"
+                                    />
+                                }
+                            }
+                            @if (nobodyOwes(card)) {
+                                <p
+                                    class="zx-content-in m-0 font-label text-label-md text-on-surface-variant"
+                                    data-testid="card-nobody-owes"
+                                >
+                                    {{ texts.cardNobodyOwes }}
+                                </p>
                             }
                             <div
                                 class="flex flex-wrap items-center gap-gutter-md border-t border-outline-variant pt-gutter-sm"
@@ -196,6 +249,24 @@ export class DashboardCardsComponent {
 
     protected percent(card: DashboardCard): number | null {
         return usagePercentOf(card.usedCreditInCents, card.creditLimitInCents);
+    }
+
+    protected owed(card: DashboardCard): number {
+        return owedOf(card.owedToMeInCents);
+    }
+
+    protected own(card: DashboardCard): number {
+        return card.ownShareInCents;
+    }
+
+    protected nobodyOwes(card: DashboardCard): boolean {
+        return isKnown(card.owedToMeInCents) && card.owedToMeInCents <= 0;
+    }
+
+    protected fill(card: DashboardCard): SplitFill | null {
+        const used = this.percent(card);
+        const split = splitDebt(card.totalDebtInCents, card.ownShareInCents, card.owedToMeInCents);
+        return used === null || split === null ? null : splitFill(used, split);
     }
 
     protected stagger(index: number): number {

@@ -49,6 +49,8 @@ export function card(patch: Partial<DashboardCard> = {}): DashboardCard {
         totalDebtInCents: 370_000,
         installmentsDueAtCutOffInCents: 10_000,
         dueThisMonthInCents: 250_000,
+        owedToMeInCents: 0,
+        ownShareInCents: 370_000,
         ...patch,
     };
 }
@@ -171,6 +173,8 @@ export function fullSummary(patch: Partial<DashboardSummary> = {}): DashboardSum
                     creditLimitInCents: null,
                     usedCreditInCents: null,
                     availableCreditInCents: null,
+                    owedToMeInCents: 0,
+                    ownShareInCents: null,
                 },
                 {
                     id: EFECTIVO,
@@ -180,6 +184,8 @@ export function fullSummary(patch: Partial<DashboardSummary> = {}): DashboardSum
                     creditLimitInCents: null,
                     usedCreditInCents: null,
                     availableCreditInCents: null,
+                    owedToMeInCents: 0,
+                    ownShareInCents: null,
                 },
                 {
                     id: VISA,
@@ -189,6 +195,8 @@ export function fullSummary(patch: Partial<DashboardSummary> = {}): DashboardSum
                     creditLimitInCents: 1_000_000,
                     usedCreditInCents: 250_000,
                     availableCreditInCents: 750_000,
+                    owedToMeInCents: 0,
+                    ownShareInCents: 370_000,
                 },
             ],
         },

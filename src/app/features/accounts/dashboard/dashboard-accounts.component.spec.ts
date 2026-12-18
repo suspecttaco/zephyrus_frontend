@@ -2,7 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { query, spacedText } from "@app/testing/dom";
 import { DashboardAccountsComponent } from "./dashboard-accounts.component";
-import { emptySummary, fullSummary, NOMINA, VISA } from "./dashboard-fixtures";
+import { EFECTIVO, emptySummary, fullSummary, NOMINA, VISA } from "./dashboard-fixtures";
 import type { DashboardAccounts } from "./dashboard-model";
 
 function setup(accounts: DashboardAccounts, canWrite = true) {
@@ -126,5 +126,55 @@ describe("DashboardAccountsComponent", () => {
         const rows = [...v.el.querySelectorAll<HTMLElement>("ul[role='list'] > li")];
         expect(rows.map((row) => row.style.getPropertyValue("--zx-index"))).toEqual(["0", "1", "2"]);
         expect(rows.every((row) => row.classList.contains("zx-item-in"))).toBe(true);
+    });
+});
+
+describe("DashboardAccountsComponent: lo que te deben y tu parte", () => {
+    function withItems(patches: Record<string, Record<string, unknown>>): DashboardAccounts {
+        const base = fullSummary().accounts;
+        return { ...base, items: base.items.map((item) => ({ ...item, ...(patches[item.id] ?? {}) })) };
+    }
+    const rowOf = (el: HTMLElement, href: string) => query(el, `ul[role='list'] > li a[href='${href}']`);
+
+    it("crédito con por cobrar: barra segmentada y «Te deben $X · Tu parte $Y»", () => {
+        const v = setup(withItems({ [VISA]: { owedToMeInCents: 100_000, ownShareInCents: 270_000 } }));
+        const row = rowOf(v.el, `/cuentas/${VISA}`);
+        expect(spacedText(query(row, "[data-testid='account-owed']"))).toBe("Te deben $1,000.00 · Tu parte $2,700.00");
+        const bar = query(row, "zx-split-bar");
+        expect(bar.getAttribute("aria-label")).toBe("Uso del límite: tu parte $2,700.00, te deben $1,000.00");
+        expect(row.querySelector("zx-progress-bar")).toBeNull();
+        const own = Number.parseFloat(row.querySelector<HTMLElement>("[data-segment='own']")?.style.width ?? "0");
+        const owed = Number.parseFloat(row.querySelector<HTMLElement>("[data-segment='owed']")?.style.width ?? "0");
+        expect(own + owed).toBeCloseTo(25, 1);
+    });
+
+    it("crédito sin por cobrar conserva su barra sencilla y no agrega líneas", () => {
+        const v = setup(fullSummary().accounts);
+        const row = rowOf(v.el, `/cuentas/${VISA}`);
+        expect(row.querySelector("zx-progress-bar")).not.toBeNull();
+        expect(row.querySelector("zx-split-bar")).toBeNull();
+        expect(row.querySelector("[data-testid='account-owed']")).toBeNull();
+    });
+
+    it.each([
+        ["débito", NOMINA],
+        ["efectivo", EFECTIVO],
+    ])("%s con por cobrar: solo «Te deben $X» sin tu parte", (_name, id) => {
+        const v = setup(withItems({ [id]: { owedToMeInCents: 30_000 } }));
+        const row = rowOf(v.el, `/cuentas/${id}`);
+        expect(spacedText(query(row, "[data-testid='account-owed']"))).toBe("Te deben $300.00");
+        expect(row.textContent).not.toContain("Tu parte");
+        expect(row.querySelector("zx-split-bar")).toBeNull();
+    });
+
+    it("sin por cobrar en débito y efectivo no hay línea nueva", () => {
+        const v = setup(fullSummary().accounts);
+        expect(v.el.querySelectorAll("[data-testid='account-owed']")).toHaveLength(0);
+    });
+
+    it("las filas conservan el orden y la entrada escalonada", () => {
+        const v = setup(withItems({ [VISA]: { owedToMeInCents: 100_000, ownShareInCents: 270_000 } }));
+        const rows = [...v.el.querySelectorAll<HTMLElement>("ul[role='list'] > li")];
+        expect(rows.map((row) => row.style.getPropertyValue("--zx-index"))).toEqual(["0", "1", "2"]);
     });
 });
