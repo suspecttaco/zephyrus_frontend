@@ -75,15 +75,6 @@ const MAX_STAGGER = 6;
                 @if (canWrite()) {
                     <div class="flex flex-wrap items-center gap-gutter-sm">
                         <a
-                            [class]="primaryClasses"
-                            [routerLink]="newPath"
-                            [queryParams]="{ cuenta: accountId() }"
-                            data-testid="register-movement"
-                        >
-                            <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
-                            {{ texts.register }}
-                        </a>
-                        <a
                             [class]="secondaryClasses"
                             [routerLink]="newPath"
                             [queryParams]="{ cuenta: accountId(), tipo: 'TRANSFERENCIA' }"

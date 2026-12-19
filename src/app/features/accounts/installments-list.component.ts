@@ -59,11 +59,13 @@ import { coveredCount, coveredPercent } from "./installments/installment-model";
                     </li>
                 }
             </ul>
-            <p
-                class="mt-gutter-lg border-t border-outline-variant pt-gutter-sm font-title text-title-md text-on-surface tabular-nums"
-            >
-                {{ texts.installmentsTotal(total() | zxMoney) }}
-            </p>
+            @if (showTotal()) {
+                <p
+                    class="mt-gutter-lg border-t border-outline-variant pt-gutter-sm font-title text-title-md text-on-surface tabular-nums"
+                >
+                    {{ texts.installmentsTotal(total() | zxMoney) }}
+                </p>
+            }
         }
         @if (accountId(); as id) {
             <a
@@ -83,6 +85,7 @@ export class InstallmentsListComponent {
     readonly total = input.required<number>();
     readonly accountId = input("");
     readonly canWrite = input(false);
+    readonly showTotal = input(true);
 
     protected readonly texts = ACCOUNT_TEXTS;
     protected readonly primaryClasses = buttonClasses("primary");

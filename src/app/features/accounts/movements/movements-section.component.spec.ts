@@ -374,10 +374,11 @@ describe("MovementsSectionComponent: nombres de transferencias", () => {
 });
 
 describe("MovementsSectionComponent: accesos al alta", () => {
-    it("«Registrar movimiento» y «Transferir» apuntan al formulario con la cuenta (y el tipo)", async () => {
+    it("«Transferir» apunta al formulario con la cuenta y el tipo; «Registrar movimiento» ya no está en el encabezado", async () => {
         const v = await open();
         await v.respond(v.list(), movementPage(three()));
-        expect(v.button("Registrar movimiento")?.getAttribute("href")).toBe(`/movimientos/nuevo?cuenta=${ID}`);
+        expect(v.button("Registrar movimiento")).toBeUndefined();
+        expect(v.el.querySelector("[data-testid='register-movement']")).toBeNull();
         expect(v.button("Transferir")?.getAttribute("href")).toBe(`/movimientos/nuevo?cuenta=${ID}&tipo=TRANSFERENCIA`);
         expect(v.text()).not.toContain("Pagar tarjeta");
     });

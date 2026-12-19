@@ -7,7 +7,7 @@ import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole } from "@app/core/auth";
 import { ConfirmDialogService, NOW, SeenValues, TIME_ZONE, ToastService } from "@app/shared";
 import { of } from "rxjs";
-import { query, spacedText } from "@app/testing/dom";
+import { query, queryButton, spacedText } from "@app/testing/dom";
 import { creditSummary, ID, summary } from "./account-fixtures";
 import type { AccountSummary } from "./account-model";
 import { AccountDetailPageComponent } from "./account-detail-page.component";
@@ -119,12 +119,48 @@ describe("AccountDetailPageComponent: cabecera y métricas", () => {
         expect(text()).toContain("Saldo a favor");
         expect(text()).toContain("$250.00");
         expect(text()).toContain("$0.00");
-        expect(el.querySelectorAll("section[aria-labelledby='account-metrics'] article")).toHaveLength(4);
+        expect(el.querySelectorAll("section[aria-labelledby='account-metrics'] article")).toHaveLength(3);
+        expect(spacedText(query(el, "[data-testid='debt-card']"))).toContain("Saldo a favor $250.00");
+    });
+
+    it("crédito: tres tarjetas en la rejilla md:grid-cols-3, con la deuda total y su nota como cifra secundaria", async () => {
+        const { el } = await open(creditSummary());
+        const grid = query(el, "section[aria-labelledby='account-metrics']");
+        expect(grid.classList.contains("md:grid-cols-3")).toBe(true);
+        expect(
+            [...grid.querySelectorAll("article")].map((article) =>
+                article.textContent.includes("Deuda cargada")
+                    ? "debt"
+                    : article.textContent.includes("Crédito disponible")
+                      ? "available"
+                      : "owed",
+            ),
+        ).toEqual(["debt", "available", "owed"]);
+        const debt = spacedText(query(el, "[data-testid='debt-card']"));
+        expect(debt).toContain("Deuda total $13,800.00");
+        expect(debt).toContain("Incluye $1,500.00 de compras a meses por cargar");
+    });
+
+    it("crédito: la tarjeta de disponible lleva el límite y la barra de uso", async () => {
+        const { el } = await open(creditSummary());
+        const available = [...el.querySelectorAll("section[aria-labelledby='account-metrics'] article")].find((a) =>
+            a.textContent.includes("Crédito disponible"),
+        );
+        const bar = available?.querySelector("[role='progressbar']");
+        expect(bar?.getAttribute("aria-valuenow")).toBe("31");
+        expect(bar?.getAttribute("aria-label")).toBe("Uso del límite");
+        expect(spacedText(available ?? document.body)).toContain("Límite total de $40,000.00");
+    });
+
+    it("la cabecera pone la insignia del tipo en línea con el título", async () => {
+        const { el } = await open(creditSummary());
+        const row = query(el, "h1").parentElement;
+        expect(row?.querySelector("zx-badge")?.textContent).toContain("Crédito");
     });
 });
 
 describe("AccountDetailPageComponent: corte y pago", () => {
-    const badge = (el: HTMLElement) => el.querySelector("#account-cutoff + p zx-badge, section zx-badge");
+    const badge = (el: HTMLElement) => el.querySelector("[data-testid='cutoff-lines'] zx-badge");
 
     it.each([
         [0, "Hoy", true],
@@ -219,10 +255,13 @@ describe("AccountDetailPageComponent: parcialidades", () => {
                 ],
             }),
         );
+        const list = query(el, "zx-installments-list");
         expect(query(el, "#account-installments").textContent.trim()).toBe("Próximas parcialidades");
-        expect(query(el, "[role='progressbar']").getAttribute("aria-valuenow")).toBe("25");
-        expect(query(el, "[role='progressbar'] > div").classList.contains("zx-bar-fill")).toBe(true);
-        expect(query(el, "#account-installments").closest("section")?.classList.contains("zx-item-in")).toBe(true);
+        expect(query(list, "[role='progressbar']").getAttribute("aria-valuenow")).toBe("25");
+        expect(query(list, "[role='progressbar'] > div").classList.contains("zx-bar-fill")).toBe(true);
+        expect(
+            query(el, "#account-installments").closest("zx-account-installments")?.classList.contains("zx-item-in"),
+        ).toBe(true);
         expect(text()).toContain("Próximas parcialidades: $1,500.00");
     });
 
@@ -297,8 +336,8 @@ describe("AccountDetailPageComponent: estados", () => {
 
 describe("AccountDetailPageComponent: acciones", () => {
     const actions = (el: HTMLElement) => ({
-        edit: [...el.querySelectorAll("a")].find((a) => a.textContent.includes("Editar")),
-        remove: [...el.querySelectorAll("button")].find((b) => b.textContent.includes("Eliminar")),
+        edit: el.querySelector<HTMLAnchorElement>("a[aria-label^='Editar ']") ?? undefined,
+        remove: el.querySelector<HTMLButtonElement>("button[aria-label^='Eliminar ']") ?? undefined,
     });
 
     const clickRemove = (el: HTMLElement) => {
@@ -312,8 +351,12 @@ describe("AccountDetailPageComponent: acciones", () => {
     it("Editar enlaza a /cuentas/:id/editar y Eliminar está disponible", async () => {
         const { el } = await open(summary());
         expect(actions(el).edit?.getAttribute("href")).toBe(`/cuentas/${ID}/editar`);
-        expect(actions(el).remove?.classList.contains("min-h-11")).toBe(true);
-        expect(actions(el).remove?.classList.contains("border-outline-variant")).toBe(true);
+        expect(actions(el).edit?.getAttribute("aria-label")).toBe("Editar Nómina BBVA");
+        expect(actions(el).remove?.getAttribute("aria-label")).toBe("Eliminar Nómina BBVA");
+        for (const control of [actions(el).edit, actions(el).remove]) {
+            expect(control?.classList.contains("h-11")).toBe(true);
+            expect(control?.classList.contains("w-11")).toBe(true);
+        }
     });
 
     it("un lector no ve Editar ni Eliminar", async () => {
@@ -381,6 +424,18 @@ describe("AccountDetailPageComponent: movimientos", () => {
         expect(text()).toContain("Súper");
         const sections = [...el.querySelectorAll("section")];
         expect(sections.at(-1)?.getAttribute("aria-labelledby")).toBe("movements-title");
+    });
+
+    it("«Registrar movimiento» vive en la cabecera y «Transferir» se queda en la sección de movimientos", async () => {
+        const { el } = await open(summary());
+        const register = el.querySelectorAll("[data-testid='register-movement']");
+        expect(register).toHaveLength(1);
+        expect(register[0].closest("zx-account-detail-header")).not.toBeNull();
+        expect(register[0].getAttribute("href")).toBe(`/movimientos/nuevo?cuenta=${ID}`);
+        expect(query(el, "zx-movements-section [data-testid='transfer-movement']").getAttribute("href")).toBe(
+            `/movimientos/nuevo?cuenta=${ID}&tipo=TRANSFERENCIA`,
+        );
+        expect(el.querySelector("zx-movements-section [data-testid='register-movement']")).toBeNull();
     });
 
     it("«Registrar movimiento» aparece para quien puede escribir y no para un lector", async () => {
@@ -514,7 +569,9 @@ describe("AccountDetailPageComponent: lo que te deben y tu parte", () => {
     it("crédito con por cobrar: «Te deben de esto», «Tu parte» con su nota y «Deuda total» intacta", async () => {
         const { el } = await open(CARD_OWED);
         expect(spaced(card(el, "Te deben de esto"))).toContain("$50.00");
-        expect(spaced(card(el, "Tu parte"))).toBe("Tu parte $150.00 Deuda total menos lo que te deben");
+        expect(spaced(query(el, "[data-testid='own-card']"))).toBe(
+            "Tu parte $150.00 Deuda total menos lo que te deben",
+        );
         expect(spaced(card(el, "Deuda total"))).toContain("$200.00");
         expect(el.querySelector("[data-testid='nobody-owes']")).toBeNull();
     });
@@ -532,11 +589,12 @@ describe("AccountDetailPageComponent: lo que te deben y tu parte", () => {
         expect(el.querySelector("[data-testid='owed-debts-link']")).not.toBeNull();
     });
 
-    it("crédito con 0 por cobrar: «Nadie te debe de esta tarjeta» y sin las dos tarjetas ni enlace", async () => {
+    it("crédito con 0 por cobrar: «Nadie te debe de esta tarjeta» en la tarjeta, sin «Tu parte» ni enlace", async () => {
         const { el, text } = await open(creditSummary({ owedToMeInCents: 0, ownShareInCents: 1_380_000 }));
+        expect(spaced(card(el, "Te deben de esto"))).toBe("Te deben de esto Nadie te debe de esta tarjeta");
         expect(text()).toContain("Nadie te debe de esta tarjeta");
-        expect(card(el, "Te deben de esto")).toBeUndefined();
-        expect(card(el, "Tu parte")).toBeUndefined();
+        expect(el.querySelector("[data-testid='own-card']")).toBeNull();
+        expect(text()).not.toContain("Tu parte");
         expect(el.querySelector("[data-testid='owed-debts-link']")).toBeNull();
     });
 
@@ -566,13 +624,121 @@ describe("AccountDetailPageComponent: lo que te deben y tu parte", () => {
         expect(text()).toContain("Deuda total");
         expect(text()).not.toContain("Te deben");
         expect(text()).not.toContain("Nadie te debe");
-        expect(card(el, "Tu parte")).toBeUndefined();
+        expect(el.querySelector("[data-testid='own-card']")).toBeNull();
+        expect(metrics(el)).toHaveLength(2);
     });
 
     it("resalta las cifras nuevas cuando cambiaron desde la última vez", async () => {
         const { el } = await open(CARD_OWED, "MEMBER", true, { [`${ID}:owed`]: 1_000, [`${ID}:own`]: 14_000 });
         expect(card(el, "Te deben de esto")?.querySelector("p")?.classList.contains("zx-value-flash")).toBe(true);
-        expect(card(el, "Tu parte")?.querySelector("p")?.classList.contains("zx-value-flash")).toBe(true);
+        expect(query(el, "[data-testid='own-card'] dd").classList.contains("zx-value-flash")).toBe(true);
         expect(card(el, "Te deben de esto")?.classList.contains("zx-content-in")).toBe(true);
+    });
+});
+
+describe("AccountDetailPageComponent: orden de secciones y parcialidades plegables", () => {
+    const installment = (id: string, description: string) => ({
+        purchaseId: id,
+        description,
+        totalInstallments: 12,
+        paidInstallments: 3,
+        advancedInstallments: 0,
+        remainingInstallments: 9,
+        monthlyPaymentInCents: 150_000,
+        partialPaidInCents: 0,
+        nextChargeAmountInCents: 150_000,
+        remainingDebtInCents: 1_350_000,
+        startDate: "2026-09-01T00:00:00.000Z",
+        nextChargeDate: "2027-01-18",
+    });
+    const withPurchases = (count: number) =>
+        creditSummary({
+            nextCutOffDate: "2027-01-18",
+            daysUntilCutOff: 43,
+            nextInstallmentsTotalInCents: 150_000 * count,
+            pendingInstallments: Array.from({ length: count }, (_value, index) =>
+                installment(`p${String(index)}`, `Compra ${String(index)}`),
+            ),
+        });
+    const toggle = (el: HTMLElement) => queryButton(el, "[data-testid='installments-toggle']");
+
+    it("el DOM sigue el orden cabecera, métricas, parcialidades y movimientos", async () => {
+        const { el } = await open(withPurchases(1));
+        const order = [
+            "zx-account-detail-header",
+            "zx-account-metrics",
+            "zx-account-installments",
+            "zx-movements-section",
+        ].map((selector) => query(el, selector));
+        for (let index = 1; index < order.length; index++) {
+            const previous = order[index - 1] as Element;
+            expect(
+                previous.compareDocumentPosition(order[index] as Element) & Node.DOCUMENT_POSITION_FOLLOWING,
+            ).toBeTruthy();
+        }
+    });
+
+    it.each([
+        [1, true],
+        [2, true],
+        [3, false],
+    ])("con %i compras el pliegue empieza abierto: %s", async (count, open_) => {
+        const { el } = await open(withPurchases(count));
+        expect(toggle(el).getAttribute("aria-expanded")).toBe(open_ ? "true" : "false");
+        expect(el.querySelector("zx-installments-list") !== null).toBe(open_);
+    });
+
+    it("sin compras no hay pliegue y se ve el texto vacío", async () => {
+        const { el, text } = await open(withPurchases(0));
+        expect(el.querySelector("[data-testid='installments-toggle']")).toBeNull();
+        expect(text()).toContain("No tienes compras a meses pendientes en esta tarjeta.");
+    });
+
+    it("la fila resumen muestra el total y el número de compras aunque esté plegado", async () => {
+        const { el } = await open(withPurchases(3));
+        expect(spacedText(toggle(el))).toBe("Próximas parcialidades: $4,500.00 · 3 compras Mostrar");
+        expect(toggle(el).getAttribute("aria-controls")).toBe("account-installments-panel");
+        expect(toggle(el).classList.contains("min-h-11")).toBe(true);
+    });
+
+    it("el botón alterna el pliegue, cambia aria-expanded y los enlaces aparecen al desplegar", async () => {
+        const env = await open(withPurchases(3));
+        expect(env.el.querySelector("[data-testid='view-installments']")).toBeNull();
+        toggle(env.el).click();
+        await settle(env.fixture);
+        expect(toggle(env.el).getAttribute("aria-expanded")).toBe("true");
+        expect(query(env.el, "#account-installments-panel .zx-pane").classList.contains("zx-pane-in-forward")).toBe(
+            true,
+        );
+        expect(env.el.querySelector("[data-testid='view-installments']")).not.toBeNull();
+        expect(spacedText(toggle(env.el))).toContain("Ocultar");
+        expect(env.text().match(/Próximas parcialidades: \$4,500\.00/g)).toHaveLength(1);
+        toggle(env.el).click();
+        await settle(env.fixture);
+        expect(toggle(env.el).getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("el botón nativo responde a Enter y Espacio mediante click y mantiene el foco", async () => {
+        const env = await open(withPurchases(3));
+        const button = toggle(env.el);
+        button.focus();
+        expect(button.tagName).toBe("BUTTON");
+        button.click();
+        await settle(env.fixture);
+        expect(document.activeElement).toBe(toggle(env.el));
+    });
+
+    it("recargar el resumen conserva el estado del pliegue", async () => {
+        const env = await open(withPurchases(3));
+        toggle(env.el).click();
+        await settle(env.fixture);
+        query(env.el, "[data-testid='delete-movement']").click();
+        await settle(env.fixture);
+        env.http.expectOne(`${MOVEMENTS_URL}/${movement().id}`).flush(null, { status: 204, statusText: "No Content" });
+        await settle(env.fixture);
+        env.http.expectOne(URL).flush(withPurchases(3));
+        env.http.expectOne((r) => r.url === MOVEMENTS_URL).flush(movementPage([]));
+        await settle(env.fixture);
+        expect(toggle(env.el).getAttribute("aria-expanded")).toBe("true");
     });
 });
