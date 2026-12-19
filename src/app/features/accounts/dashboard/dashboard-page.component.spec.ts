@@ -1,11 +1,9 @@
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
-import { BreakpointObserver } from "@angular/cdk/layout";
 import { signal } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
-import { of } from "rxjs";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { NOW, TIME_ZONE, setFormat } from "@app/shared";
@@ -28,7 +26,6 @@ async function open(
     url = "/",
     as: "MEMBER" | "READER" = "MEMBER",
     clock: { now: string; userZone: boolean } = { now: "2026-12-12T18:00:00Z", userZone: false },
-    threeColumns = false,
 ) {
     role.set(as);
     TestBed.configureTestingModule({
@@ -44,10 +41,6 @@ async function open(
                 useValue: { status: signal("authenticated"), role, user: signal({ name: "Ana López" }) },
             },
             { provide: NOW, useValue: () => new Date(clock.now) },
-            {
-                provide: BreakpointObserver,
-                useValue: { observe: () => of({ matches: threeColumns, breakpoints: {} }) },
-            },
             ...(clock.userZone ? [] : [{ provide: TIME_ZONE, useValue: "America/Mexico_City" }]),
         ],
     });
@@ -406,33 +399,20 @@ describe("DashboardPageComponent: layout", () => {
         [...container.children].map((child) => child.tagName.toLowerCase().replace("zx-dashboard-", ""));
     const columns = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>("[role='region'] > div.contents")];
 
-    it("de 768 a 1535 px: dos columnas apiladas (7 y 5) sin filas alineadas, con el orden de la lateral", async () => {
+    it("desde 768 px: dos columnas apiladas (7 y 5) sin filas alineadas, con los recientes justo debajo de los próximos pagos", async () => {
         const v = await open();
         await v.respond(v.one(), fullSummary());
         const [main, side] = columns(v.el);
         expect(columns(v.el)).toHaveLength(2);
         expect(main.className).toContain("md:col-span-7");
         expect(side.className).toContain("md:col-span-5");
-        expect(names(main)).toEqual(["accounts", "recent"]);
-        expect(names(side)).toEqual(["month-total", "upcoming", "people"]);
+        expect(names(main)).toEqual(["accounts", "month-total", "people"]);
+        expect(names(side)).toEqual(["upcoming", "recent"]);
         const region = query(v.el, "[role='region']");
         expect(region.className).toContain("md:grid-cols-12");
         expect(region.className).not.toContain("items-start");
         expect(region.className).not.toContain("lg:grid-cols-12");
         expect(v.el.querySelector(".h-full")?.closest("zx-dashboard-accounts, zx-dashboard-upcoming")).toBeNull();
-    });
-
-    it("desde 1536 px: tres columnas 5/4/3 con las alertas y los recientes en la tercera y el saldo a todo el ancho", async () => {
-        const v = await open("/", "MEMBER", { now: "2026-12-12T18:00:00Z", userZone: false }, true);
-        await v.respond(v.one(), fullSummary());
-        const [a, b, c] = columns(v.el);
-        expect(columns(v.el)).toHaveLength(3);
-        expect([a, b, c].map((col) => /md:col-span-(\d)/.exec(col.className)?.[1])).toEqual(["5", "4", "3"]);
-        expect(names(a)).toEqual(["accounts", "people"]);
-        expect(names(b)).toEqual(["month-total", "upcoming"]);
-        expect(names(c)).toEqual(["alerts", "recent"]);
-        expect(query(v.el, "zx-dashboard-balance").className).not.toContain("xl:col-span-7");
-        expect(query(v.el, "zx-dashboard-balance").className).toContain("md:col-span-12");
     });
 
     it("por debajo de 768 px el orden visual es saldo, alertas, cuentas, Debes, Próximos, Te deben y Recientes", async () => {

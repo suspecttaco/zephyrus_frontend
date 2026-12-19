@@ -198,26 +198,34 @@ test.describe("inicio: geometría del tablero", () => {
         console.log(`MEDIDAS ${report.join(" | ")}`);
     });
 
-    test("a 1536 px o más hay tres columnas (cuentas y deudas por cobrar, mes y próximos pagos, alertas y recientes) y por debajo hay dos", async ({
+    test("desde 768 px hay dos columnas (cuentas, mes y te deben; próximos pagos y recientes justo debajo) también a 1536 px o más", async ({
         page,
         request,
     }, info) => {
         test.skip(info.project.name !== "desktop", "Cada ancho se fija con setViewportSize en un solo proyecto");
         await seed(page, request);
-        await page.setViewportSize({ width: 1920, height: 900 });
-        await expect(board(page)).toBeVisible();
-        expect(analyse(await measure(page)).columnCount).toBe(3);
-        const x = async (name: string) => (await page.locator(name).boundingBox())?.x ?? -1;
-        const first = await x("zx-dashboard-accounts");
-        const second = await x("zx-dashboard-month-total");
-        const third = await x("zx-dashboard-alerts");
-        expect(second).toBeGreaterThan(first + 1);
-        expect(third).toBeGreaterThan(second + 1);
-        expect(Math.abs((await x("zx-dashboard-people")) - first)).toBeLessThanOrEqual(1);
-        expect(Math.abs((await x("zx-dashboard-upcoming")) - second)).toBeLessThanOrEqual(1);
-        expect(Math.abs((await x("zx-dashboard-recent")) - third)).toBeLessThanOrEqual(1);
-        await page.setViewportSize({ width: 1280, height: 900 });
-        await expect.poll(async () => analyse(await measure(page)).columnCount).toBe(2);
+        for (const width of [768, 1280, 1920]) {
+            await page.setViewportSize({ width, height: 900 });
+            await expect(board(page)).toBeVisible();
+            await expect.poll(async () => analyse(await measure(page)).columnCount).toBe(2);
+            const box = async (name: string) => {
+                const found = await page.locator(name).boundingBox();
+                return { x: found?.x ?? -1, top: found?.y ?? -1, bottom: (found?.y ?? 0) + (found?.height ?? 0) };
+            };
+            const accounts = await box("zx-dashboard-accounts");
+            const month = await box("zx-dashboard-month-total");
+            const people = await box("zx-dashboard-people");
+            const upcoming = await box("zx-dashboard-upcoming");
+            const recent = await box("zx-dashboard-recent");
+            expect(upcoming.x, `lateral a ${String(width)}`).toBeGreaterThan(accounts.x + 1);
+            for (const left of [month, people]) {
+                expect(Math.abs(left.x - accounts.x)).toBeLessThanOrEqual(1);
+            }
+            expect(Math.abs(recent.x - upcoming.x)).toBeLessThanOrEqual(1);
+            const gap = recent.top - upcoming.bottom;
+            expect(gap, `recientes bajo próximos a ${String(width)}`).toBeGreaterThanOrEqual(0);
+            expect(gap).toBeLessThanOrEqual(MAX_GAP);
+        }
     });
 
     test("en móvil el orden es saldo, alertas, cuentas, Debes este mes, Próximos pagos, Te deben y Recientes", async ({

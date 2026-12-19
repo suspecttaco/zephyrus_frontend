@@ -1,9 +1,7 @@
-import { BreakpointObserver } from "@angular/cdk/layout";
 import { NgTemplateOutlet } from "@angular/common";
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
-import { map } from "rxjs";
 import { AuthService } from "@app/core/auth";
 import {
     AlertComponent,
@@ -29,8 +27,6 @@ import { DashboardSkeletonComponent } from "./dashboard-skeleton.component";
 import { DashboardStore } from "./dashboard-store.service";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
-
-const THREE_COLUMNS = "(min-width: 1536px)";
 
 @Component({
     selector: "zx-dashboard-page",
@@ -121,35 +117,20 @@ const THREE_COLUMNS = "(min-width: 1536px)";
                 >
                     <zx-dashboard-balance
                         class="zx-item-in order-1 md:col-span-12"
-                        [class]="hasAlerts() && !threeColumns() ? 'xl:col-span-7' : ''"
+                        [class]="hasAlerts() ? 'xl:col-span-7' : ''"
                         style="--zx-index: 0"
                         [accounts]="data.accounts"
                     />
-                    @if (threeColumns()) {
-                        <div class="contents md:order-3 md:col-span-5 md:flex md:flex-col md:gap-gutter-md">
-                            <ng-container [ngTemplateOutlet]="accountsBlock" />
-                            <ng-container [ngTemplateOutlet]="owedBlock" />
-                        </div>
-                        <div class="contents md:order-3 md:col-span-4 md:flex md:flex-col md:gap-gutter-md">
-                            <ng-container [ngTemplateOutlet]="monthBlock" />
-                            <ng-container [ngTemplateOutlet]="upcomingBlock" />
-                        </div>
-                        <div class="contents md:order-3 md:col-span-3 md:flex md:flex-col md:gap-gutter-md">
-                            <ng-container [ngTemplateOutlet]="alertsBlock" />
-                            <ng-container [ngTemplateOutlet]="recentBlock" />
-                        </div>
-                    } @else {
-                        <ng-container [ngTemplateOutlet]="alertsBlock" />
-                        <div class="contents md:order-3 md:col-span-7 md:flex md:flex-col md:gap-gutter-md">
-                            <ng-container [ngTemplateOutlet]="accountsBlock" />
-                            <ng-container [ngTemplateOutlet]="recentBlock" />
-                        </div>
-                        <div class="contents md:order-3 md:col-span-5 md:flex md:flex-col md:gap-gutter-md">
-                            <ng-container [ngTemplateOutlet]="monthBlock" />
-                            <ng-container [ngTemplateOutlet]="upcomingBlock" />
-                            <ng-container [ngTemplateOutlet]="owedBlock" />
-                        </div>
-                    }
+                    <ng-container [ngTemplateOutlet]="alertsBlock" />
+                    <div class="contents md:order-3 md:col-span-7 md:flex md:flex-col md:gap-gutter-md">
+                        <ng-container [ngTemplateOutlet]="accountsBlock" />
+                        <ng-container [ngTemplateOutlet]="monthBlock" />
+                        <ng-container [ngTemplateOutlet]="owedBlock" />
+                    </div>
+                    <div class="contents md:order-3 md:col-span-5 md:flex md:flex-col md:gap-gutter-md">
+                        <ng-container [ngTemplateOutlet]="upcomingBlock" />
+                        <ng-container [ngTemplateOutlet]="recentBlock" />
+                    </div>
                 </div>
 
                 <ng-template #alertsBlock>
@@ -212,12 +193,6 @@ export class DashboardPageComponent {
     private readonly now = inject(NOW);
     private readonly timeZone = inject(TIME_ZONE);
     private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
-    protected readonly threeColumns = toSignal(
-        inject(BreakpointObserver)
-            .observe(THREE_COLUMNS)
-            .pipe(map((state) => state.matches)),
-        { initialValue: false },
-    );
 
     protected readonly texts = DASHBOARD_TEXTS;
     protected readonly retryLabel = SHARED_TEXTS.retry;
