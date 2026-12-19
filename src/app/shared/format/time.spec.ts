@@ -37,4 +37,11 @@ describe("formatTime", () => {
         setFormat({ locale: "en-GB", currency: "GBP" });
         expect(formatTime("2026-12-15T21:07:00Z", { timeZone: "UTC" })).toBe("21:07");
     });
+
+    it("sin zona explícita usa la del usuario y no la del dispositivo", () => {
+        const instant = "2026-12-18T06:30:00Z";
+        expect(formatTime(instant)).toBe("00:30");
+        setFormat({ locale: "es-MX", currency: "MXN", timeZone: "America/Mazatlan" });
+        expect(formatTime(instant)).toBe("23:30");
+    });
 });

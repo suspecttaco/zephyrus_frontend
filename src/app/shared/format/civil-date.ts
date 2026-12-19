@@ -1,3 +1,5 @@
+import { resolveTimeZone } from "./format-settings";
+
 const CIVIL = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;
@@ -37,22 +39,27 @@ export function addCivilDays(civil: string, days: number): string {
 }
 
 export function todayCivil(now: Date, timeZone: string | undefined): string {
-    const key = timeZone ?? "";
-    let format = dayFormatters.get(key);
+    const zone = resolveTimeZone(timeZone);
+    let format = dayFormatters.get(zone);
     if (!format) {
-        format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
-        dayFormatters.set(key, format);
+        format = new Intl.DateTimeFormat("en-CA", {
+            timeZone: zone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+        });
+        dayFormatters.set(zone, format);
     }
     const read = (type: string) => format.formatToParts(now).find((part) => part.type === type)?.value ?? "";
     return `${read("year")}-${read("month")}-${read("day")}`;
 }
 
-function offsetMinutes(instant: Date, timeZone: string | undefined): number {
-    const key = timeZone ?? "";
-    let format = offsetFormatters.get(key);
+export function zoneOffsetMinutes(instant: Date, timeZone: string | undefined): number {
+    const zone = resolveTimeZone(timeZone);
+    let format = offsetFormatters.get(zone);
     if (!format) {
-        format = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" });
-        offsetFormatters.set(key, format);
+        format = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" });
+        offsetFormatters.set(zone, format);
     }
     const name = format.formatToParts(instant).find((part) => part.type === "timeZoneName")?.value ?? "GMT";
     const match = /^GMT(?:([+-])(\d{2}):(\d{2}))?$/.exec(name);
@@ -73,8 +80,8 @@ function atHour(civil: string, hour: number, timeZone: string | undefined): stri
     const [y, m, d] = parts(civil);
     const wall = Date.UTC(y, m - 1, d, hour);
     // El desfase depende del instante; se resuelve en dos pasos para que un cambio de horario entre medianoche y la hora pedida no lo desvíe.
-    const first = offsetMinutes(new Date(wall), timeZone);
-    const offset = offsetMinutes(new Date(wall - first * MINUTE_MS), timeZone);
+    const first = zoneOffsetMinutes(new Date(wall), timeZone);
+    const offset = zoneOffsetMinutes(new Date(wall - first * MINUTE_MS), timeZone);
     return `${civil}T${pad(hour)}:00:00${formatOffset(offset)}`;
 }
 

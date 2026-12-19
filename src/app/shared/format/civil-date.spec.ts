@@ -1,4 +1,5 @@
-import { addCivilDays, civilNoonIso, civilStartIso, isCivilDate, todayCivil } from "./civil-date";
+import { addCivilDays, civilNoonIso, civilStartIso, isCivilDate, todayCivil, zoneOffsetMinutes } from "./civil-date";
+import { setFormat } from "./format-settings";
 
 const MEXICO = "America/Mexico_City";
 
@@ -60,5 +61,27 @@ describe("isCivilDate", () => {
         ["2026-12-06T00:00:00", false],
     ])("%j → %s", (value, expected) => {
         expect(isCivilDate(value)).toBe(expected);
+    });
+});
+
+describe("civil-date con la zona del usuario", () => {
+    const INSTANT = new Date("2026-12-18T06:30:00Z");
+
+    it.each([
+        ["America/Mexico_City", "2026-12-18", "2026-12-18T00:00:00-06:00"],
+        ["America/Mazatlan", "2026-12-17", "2026-12-18T00:00:00-07:00"],
+    ])("con %s: hoy %s y el inicio del 18 es %s", (zone, today, start) => {
+        setFormat({ locale: "es-MX", currency: "MXN", timeZone: zone });
+        expect(todayCivil(INSTANT, undefined)).toBe(today);
+        expect(civilStartIso("2026-12-18", undefined)).toBe(start);
+        expect(civilNoonIso("2026-12-18", undefined)).toBe(start.replace("T00:00", "T12:00"));
+    });
+
+    it("zoneOffsetMinutes: invierno y verano, media hora y UTC", () => {
+        expect(zoneOffsetMinutes(INSTANT, "America/Mazatlan")).toBe(-420);
+        expect(zoneOffsetMinutes(new Date("2026-01-15T12:00:00Z"), "Europe/Madrid")).toBe(60);
+        expect(zoneOffsetMinutes(new Date("2026-07-15T12:00:00Z"), "Europe/Madrid")).toBe(120);
+        expect(zoneOffsetMinutes(INSTANT, "Asia/Kolkata")).toBe(330);
+        expect(zoneOffsetMinutes(INSTANT, "UTC")).toBe(0);
     });
 });

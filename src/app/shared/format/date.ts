@@ -1,4 +1,4 @@
-import { formatLocale } from "./format-settings";
+import { formatLocale, resolveTimeZone } from "./format-settings";
 
 export type DateStyle = "short" | "medium" | "long";
 
@@ -36,11 +36,16 @@ function civilInZone(instant: Date, timeZone: string | undefined): CivilDay {
     if (Number.isNaN(instant.getTime())) {
         invalid(instant);
     }
-    const key = timeZone ?? "";
-    let format = zoneFormatters.get(key);
+    const zone = resolveTimeZone(timeZone);
+    let format = zoneFormatters.get(zone);
     if (!format) {
-        format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
-        zoneFormatters.set(key, format);
+        format = new Intl.DateTimeFormat("en-CA", {
+            timeZone: zone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+        });
+        zoneFormatters.set(zone, format);
     }
     const parts = format.formatToParts(instant);
     const read = (type: string) => Number(parts.find((part) => part.type === type)?.value);

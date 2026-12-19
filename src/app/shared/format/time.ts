@@ -1,13 +1,19 @@
-import { formatLocale } from "./format-settings";
+import { formatLocale, resolveTimeZone } from "./format-settings";
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
 function formatterFor(locale: string, timeZone: string | undefined): Intl.DateTimeFormat {
-    const key = `${locale}|${timeZone ?? ""}`;
+    const zone = resolveTimeZone(timeZone);
+    const key = `${locale}|${zone}`;
     let found = formatters.get(key);
     if (!found) {
         // 24 horas: evita el «a. m./p. m.» que cambia de forma entre versiones de ICU.
-        found = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
+        found = new Intl.DateTimeFormat(locale, {
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+            timeZone: zone,
+        });
         formatters.set(key, found);
     }
     return found;
