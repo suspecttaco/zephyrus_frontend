@@ -970,7 +970,7 @@ test.describe("listas, privacidad y enlaces", () => {
         const { user, efectivo, people } = await start(page, request);
         await contactDebt(request, user, efectivo.id, "Tía Marta", 30_000);
         await open(page, user, "/");
-        const link = page.locator("zx-dashboard-people[direction='owed']").getByTestId("person-link");
+        const link = page.locator("zx-dashboard-people").getByTestId("person-link");
         await expect(link).toHaveAttribute("aria-label", "Ver a Tía Marta");
         await link.click();
         await expect(page).toHaveURL(/\/personas\/[0-9a-f-]{36}$/);
@@ -991,7 +991,7 @@ test.describe("listas, privacidad y enlaces", () => {
         await householdDebt(request, user, member, 200_000);
         await contactDebt(request, user, efectivo.id, "Beto Casa", 30_000);
         await open(page, user, "/");
-        const entries = page.locator("zx-dashboard-people[direction='owed'] li.zx-item-in:has(zx-avatar)").filter({
+        const entries = page.locator("zx-dashboard-people li.zx-item-in:has(zx-avatar)").filter({
             hasText: "Beto Casa",
         });
         await expect(entries).toHaveCount(2);

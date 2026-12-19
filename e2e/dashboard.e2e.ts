@@ -58,9 +58,10 @@ test.describe("inicio: tablero", () => {
         await signIn(page, user);
         await expect(board(page)).toBeVisible();
         await expect(page.getByTestId("assets")).toContainText("$48,750.00");
-        await expect(page.locator("zx-dashboard-cards")).toContainText("Tarjeta Oro");
+        await expect(page.locator("zx-dashboard-accounts")).toContainText("Tarjeta Oro");
         await expect(page.locator("zx-dashboard-recent zx-movement-row")).toHaveCount(2);
         await expect(page.getByTestId("updated")).toContainText("Actualizado a las");
+        await expect(page.locator("zx-page-header").getByTestId("updated")).toBeVisible();
         const board_ = calls.filter((url) => url.startsWith("/api/v1/tablero"));
         expect(board_).toHaveLength(1);
         expect(board_[0]).toContain("recentLimit=10");
@@ -80,14 +81,23 @@ test.describe("inicio: tablero", () => {
         await page.getByRole("button", { name: "7 días" }).click();
         await expect(page).toHaveURL(/dias=7/);
         await expect(page.getByRole("button", { name: "7 días" })).toHaveAttribute("aria-pressed", "true");
+        await page.getByRole("button", { name: "30 días" }).click();
+        await page.getByRole("button", { name: "7 días" }).click();
+        expect(calls.filter((url) => url.startsWith("/api/v1/tablero"))).toHaveLength(0);
         await page.getByRole("button", { name: "Actualizar" }).click();
         await expect(page.getByTestId("updated")).toBeVisible();
-        await expect.poll(() => calls.filter((url) => url.includes("upcomingDays=7")).length).toBeGreaterThanOrEqual(2);
+        await expect
+            .poll(() => calls.filter((url) => url.startsWith("/api/v1/tablero")).length)
+            .toBeGreaterThanOrEqual(1);
+        expect(calls.filter((url) => url.includes("upcomingDays=7"))).toHaveLength(0);
         await page.reload();
         await expect(page.getByRole("button", { name: "7 días" })).toHaveAttribute("aria-pressed", "true");
     });
 
-    test("una deuda de hogar y una de contacto aparecen en «Lo que debes» y «Te deben»", async ({ page, request }) => {
+    test("una deuda de hogar y una de contacto aparecen en «Debes este mes» y «Te deben»", async ({
+        page,
+        request,
+    }) => {
         const { user, api } = await start(page, request);
         const creditor = await registerViaApi(request, newUser("Beto Casa"));
         const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
@@ -99,8 +109,10 @@ test.describe("inicio: tablero", () => {
             test.skip(true, `No se pudo preparar deudas por API: ${String(error)}`);
         }
         await signIn(page, user);
-        await expect(page.locator("zx-dashboard-people[direction='owes']")).toContainText("$1,000.00");
-        await expect(page.locator("zx-dashboard-people[direction='owed']")).toContainText("Tía Marta");
+        await expect(page.locator("zx-dashboard-month-total [data-testid='owes-households']")).toContainText(
+            "$1,000.00",
+        );
+        await expect(page.locator("zx-dashboard-people")).toContainText("Tía Marta");
         await expect(page.locator("zx-dashboard-upcoming")).toContainText("1 pago");
     });
 
@@ -166,7 +178,7 @@ test.describe("inicio: tablero", () => {
             await expect(board(page)).toBeVisible();
             expect(await overflow(page)).toBeLessThanOrEqual(0);
             const surface = await page
-                .locator("zx-dashboard-accounts section")
+                .locator("zx-dashboard-balance section")
                 .first()
                 .evaluate((el) => getComputedStyle(el).backgroundColor);
             const color = await page.getByTestId("assets").evaluate((el) => getComputedStyle(el).color);

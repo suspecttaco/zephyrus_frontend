@@ -498,7 +498,7 @@ test.describe("pagos recurrentes: calendario y vencidos aviso", () => {
 });
 
 test.describe("pagos recurrentes: enlaces desde el tablero y los cortes", () => {
-    test("el tablero ofrece «Confirmar» y lleva a la confirmación con origen inicio, y «Cancelar» vuelve al inicio", async ({
+    test("el tablero ofrece «Confirmar» en la alerta (sin repetirlo en la fila) y lleva a la confirmación con origen inicio, y «Cancelar» vuelve al inicio", async ({
         page,
         request,
     }) => {
@@ -507,7 +507,9 @@ test.describe("pagos recurrentes: enlaces desde el tablero y los cortes", () => 
         await signIn(page, user);
         const row = page.locator("zx-dashboard-upcoming").getByRole("listitem").filter({ hasText: "Internet" }).first();
         await expect(row).toBeVisible();
-        await row.getByRole("link", { name: /^Confirmar/ }).click();
+        await expect(row.getByRole("link", { name: /^Confirmar/ })).toHaveCount(0);
+        const alert = page.locator("zx-dashboard-alerts zx-alert").filter({ hasText: "Internet" }).first();
+        await alert.getByRole("link", { name: /^Confirmar/ }).click();
         await expect(page).toHaveURL(
             new RegExp(`/pagos-recurrentes/${payment.id}/confirmar\\?ocurrencia=\\d{4}-\\d{2}-\\d{2}&origen=inicio$`),
         );

@@ -213,10 +213,17 @@ test.describe("estructura del shell", () => {
         }
     });
 
-    test("main se limita a 1280 px y queda centrado en una ventana de 1920×1080", async ({ page, request }) => {
+    test("main se limita a 1280 px y queda centrado en una ventana de 1920×1080, salvo el tablero que llega a 1680 px", async ({
+        page,
+        request,
+    }) => {
         test.skip(!isDesktop(page), "solo escritorio");
         await loggedIn(page, request);
         await page.setViewportSize({ width: 1920, height: 1080 });
+        const home = await page.getByRole("main").boundingBox();
+        expect(home?.width ?? 0).toBeLessThanOrEqual(1680);
+        expect(home?.width ?? 0).toBeGreaterThan(1280);
+        await page.goto("/perfil");
         const box = await page.getByRole("main").boundingBox();
         expect(box?.width ?? 0).toBeLessThanOrEqual(1280);
         const right = 1920 - ((box?.x ?? 0) + (box?.width ?? 0));

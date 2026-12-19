@@ -1,0 +1,400 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mockUnreadCount, signIn } from "./support/access";
+import { accountsApi, civilNoon, civilToday, dayOfMonth, type AccountsApiSession } from "./support/accounts";
+import { contactDebt, householdDebt } from "./support/dashboard";
+import { expectTouchTarget } from "./support/geometry";
+import { newUser, registerViaApi } from "./support/users";
+
+type Request = Parameters<typeof registerViaApi>[0];
+
+const BLOCKS = [
+    "zx-dashboard-balance",
+    "zx-dashboard-alerts",
+    "zx-dashboard-accounts",
+    "zx-dashboard-month-total",
+    "zx-dashboard-upcoming",
+    "zx-dashboard-people",
+    "zx-dashboard-recent",
+];
+
+const MAX_HEIGHT: Record<number, number> = { 412: 3600, 768: 3200, 1280: 2300, 1440: 2200, 1536: 2200, 1920: 1900 };
+const MAX_BAND = 0.08;
+const MAX_GAP = 48;
+const MAX_COLUMN_DIFF = 300;
+
+const board = (page: Page) => page.getByRole("region", { name: "Resumen de tus finanzas" });
+const overflow = (page: Page) =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+// Semilla de la auditoría F32: 4 cuentas, 2 tarjetas, una compra a 6 meses, un recurrente a 2 días, deuda de hogar de 600, deuda de contacto y 10 movimientos.
+async function seed(page: Page, request: Request, api?: (session: AccountsApiSession) => Promise<void>) {
+    const user = await registerViaApi(request, newUser());
+    const session = await accountsApi(request, user);
+    await mockUnreadCount(page, 0);
+    const nomina = await session.create({ name: "Nómina", type: "DEBIT" });
+    const efectivo = await session.create({ name: "Efectivo", type: "CASH" });
+    const visa = await session.create({
+        name: "Visa Oro",
+        type: "CREDIT",
+        creditLimitInCents: 4_000_000,
+        cutOffDay: dayOfMonth(civilToday(1)),
+        paymentDueDays: 20,
+    });
+    const oro = await session.create({
+        name: "Mastercard",
+        type: "CREDIT",
+        creditLimitInCents: 2_000_000,
+        cutOffDay: dayOfMonth(civilToday(10)),
+        paymentDueDays: 15,
+    });
+    await session.move(nomina.id, "INCOME", 5_000_000);
+    await session.move(efectivo.id, "INCOME", 300_000);
+    await session.addMovement(visa.id, { type: "EXPENSE", amountInCents: 120_000, description: "Súper" });
+    await session.addMovement(oro.id, { type: "EXPENSE", amountInCents: 45_000, description: "Cena" });
+    for (let index = 0; index < 6; index += 1) {
+        await session.addMovement(nomina.id, {
+            type: "EXPENSE",
+            amountInCents: 10_000 + index * 500,
+            description: `Compra ${String(index + 1)}`,
+        });
+    }
+    await session.createInstallment({
+        accountId: visa.id,
+        description: "Laptop",
+        totalAmountInCents: 600_000,
+        totalInstallments: 6,
+    });
+    await session.createRecurring({
+        name: "Internet",
+        amountInCents: 59_900,
+        accountId: visa.id,
+        payDay: dayOfMonth(civilToday()),
+        category: "UTILITIES",
+        processingDays: 2,
+    });
+    const creditor = await registerViaApi(request, newUser("Beto Casa"));
+    await householdDebt(request, creditor, user, 120_000);
+    await contactDebt(request, user, efectivo.id, "Tía Marta", 30_000);
+    await api?.(session);
+    await signIn(page, user);
+    await expect(board(page)).toBeVisible();
+    return { user, session, visa, oro, nomina };
+}
+
+interface Rect {
+    name: string;
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+}
+
+async function measure(page: Page) {
+    return page.evaluate((selectors) => {
+        const sidebar = document.querySelector("zx-sidebar");
+        const sidebarBox = sidebar?.getBoundingClientRect();
+        const sidebarWidth = sidebarBox && sidebarBox.width > 0 && sidebarBox.right > 0 ? sidebarBox.right : 0;
+        const region = document.querySelector("[role='region'][aria-label='Resumen de tus finanzas']");
+        const regionBox = region?.getBoundingClientRect();
+        const rects = selectors.flatMap((name) => {
+            const el = document.querySelector(name);
+            const box = el?.getBoundingClientRect();
+            return box && box.height > 0
+                ? [
+                      {
+                          name,
+                          left: box.left,
+                          right: box.right,
+                          top: box.top + window.scrollY,
+                          bottom: box.bottom + window.scrollY,
+                      },
+                  ]
+                : [];
+        });
+        return {
+            docHeight: document.documentElement.scrollHeight,
+            viewport: window.innerWidth,
+            area: window.innerWidth - sidebarWidth,
+            boardWidth: regionBox?.width ?? 0,
+            rects,
+        };
+    }, BLOCKS);
+}
+
+function analyse(data: Awaited<ReturnType<typeof measure>>) {
+    const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0);
+    let widestGap = 0;
+    for (const rect of data.rects) {
+        const below = data.rects.filter(
+            (other) =>
+                other !== rect &&
+                other.top >= rect.bottom - 1 &&
+                overlap(rect.left, rect.right, other.left, other.right) > 2,
+        );
+        if (below.length > 0) {
+            widestGap = Math.max(widestGap, Math.min(...below.map((other) => other.top)) - rect.bottom);
+        }
+        const beside = data.rects.filter(
+            (other) =>
+                other !== rect &&
+                other.left >= rect.right - 1 &&
+                overlap(rect.top, rect.bottom, other.top, other.bottom) > 2,
+        );
+        if (beside.length > 0) {
+            widestGap = Math.max(widestGap, Math.min(...beside.map((other) => other.left)) - rect.right);
+        }
+    }
+    const columns: Rect[][] = [];
+    const partial = data.rects.filter((rect) => rect.right - rect.left < data.boardWidth - 2);
+    for (const rect of [...partial].sort((a, b) => a.left - b.left || a.top - b.top)) {
+        const column = columns.find((items) => Math.abs(items[0].left - rect.left) <= 2);
+        if (column) {
+            column.push(rect);
+        } else {
+            columns.push([rect]);
+        }
+    }
+    const bottoms = columns.map((column) => Math.max(...column.map((item) => item.bottom)));
+    return {
+        columnCount: columns.length,
+        widestGap,
+        columnDiff: bottoms.length > 1 ? Math.max(...bottoms) - Math.min(...bottoms) : 0,
+        blocks: data.rects.map(
+            (rect) =>
+                `${rect.name.replace("zx-dashboard-", "")}@${String(Math.round(rect.left))}:${String(Math.round(rect.top))}-${String(Math.round(rect.bottom))}`,
+        ),
+        band: (data.area - data.boardWidth) / data.area,
+    };
+}
+
+test.describe("inicio: geometría del tablero", () => {
+    test("la altura, la banda lateral, los huecos y el desnivel de columnas cumplen las metas en cada ancho", async ({
+        page,
+        request,
+    }, info) => {
+        test.skip(info.project.name !== "desktop", "Cada ancho se fija con setViewportSize en un solo proyecto");
+        test.setTimeout(120_000);
+        await seed(page, request);
+        const report: string[] = [];
+        for (const width of [412, 768, 1280, 1440, 1536, 1920]) {
+            await page.setViewportSize({ width, height: 900 });
+            await expect(board(page)).toBeVisible();
+            await page.waitForTimeout(700);
+            const data = await measure(page);
+            const result = analyse(data);
+            report.push(
+                `${String(width)}: alto ${String(data.docHeight)}, banda ${(result.band * 100).toFixed(1)} %, ` +
+                    `huecos ${result.widestGap.toFixed(0)}, columnas ${String(result.columnCount)}, ` +
+                    `desnivel ${result.columnDiff.toFixed(0)} [${result.blocks.join(" ")}]`,
+            );
+            console.log(`MEDIDA ${report[report.length - 1]}`);
+            expect(data.docHeight, `alto a ${String(width)}`).toBeLessThanOrEqual(MAX_HEIGHT[width]);
+            expect(result.band, `banda lateral a ${String(width)}`).toBeLessThanOrEqual(MAX_BAND);
+            expect(result.widestGap, `hueco a ${String(width)}`).toBeLessThanOrEqual(MAX_GAP);
+            expect(result.columnDiff, `desnivel a ${String(width)}`).toBeLessThanOrEqual(MAX_COLUMN_DIFF);
+            expect(await overflow(page), `desborde a ${String(width)}`).toBeLessThanOrEqual(0);
+        }
+        info.annotations.push({ type: "medidas", description: report.join(" | ") });
+        console.log(`MEDIDAS ${report.join(" | ")}`);
+    });
+
+    test("a 1536 px o más hay tres columnas (cuentas y deudas por cobrar, mes y próximos pagos, alertas y recientes) y por debajo hay dos", async ({
+        page,
+        request,
+    }, info) => {
+        test.skip(info.project.name !== "desktop", "Cada ancho se fija con setViewportSize en un solo proyecto");
+        await seed(page, request);
+        await page.setViewportSize({ width: 1920, height: 900 });
+        await expect(board(page)).toBeVisible();
+        expect(analyse(await measure(page)).columnCount).toBe(3);
+        const x = async (name: string) => (await page.locator(name).boundingBox())?.x ?? -1;
+        const first = await x("zx-dashboard-accounts");
+        const second = await x("zx-dashboard-month-total");
+        const third = await x("zx-dashboard-alerts");
+        expect(second).toBeGreaterThan(first + 1);
+        expect(third).toBeGreaterThan(second + 1);
+        expect(Math.abs((await x("zx-dashboard-people")) - first)).toBeLessThanOrEqual(1);
+        expect(Math.abs((await x("zx-dashboard-upcoming")) - second)).toBeLessThanOrEqual(1);
+        expect(Math.abs((await x("zx-dashboard-recent")) - third)).toBeLessThanOrEqual(1);
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await expect.poll(async () => analyse(await measure(page)).columnCount).toBe(2);
+    });
+
+    test("en móvil el orden es saldo, alertas, cuentas, Debes este mes, Próximos pagos, Te deben y Recientes", async ({
+        page,
+        request,
+    }, info) => {
+        test.skip(info.project.name !== "mobile", "El orden de una columna solo se comprueba en el proyecto móvil");
+        await seed(page, request);
+        const data = await measure(page);
+        const order = [...data.rects].sort((a, b) => a.top - b.top).map((rect) => rect.name);
+        expect(order).toEqual([
+            "zx-dashboard-balance",
+            "zx-dashboard-alerts",
+            "zx-dashboard-accounts",
+            "zx-dashboard-month-total",
+            "zx-dashboard-upcoming",
+            "zx-dashboard-people",
+            "zx-dashboard-recent",
+        ]);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        expect(data.docHeight).toBeLessThanOrEqual(MAX_HEIGHT[412]);
+    });
+
+    test("los enlaces, botones y resúmenes del tablero miden al menos 44 px de alto", async ({
+        page,
+        request,
+    }, info) => {
+        test.skip(info.project.name !== "mobile", "Los objetivos táctiles se miden en el proyecto móvil");
+        await seed(page, request);
+        const targets = board(page).locator("a:visible, button:visible, summary:visible");
+        const count = await targets.count();
+        expect(count).toBeGreaterThan(5);
+        for (let index = 0; index < count; index += 1) {
+            await expectTouchTarget(targets.nth(index), { axis: "height" });
+        }
+    });
+
+    test("/cuentas conserva su ancho de contenido a 1920 px y solo el tablero usa el ancho amplio", async ({
+        page,
+        request,
+    }, info) => {
+        test.skip(info.project.name !== "desktop", "Se fija el ancho con setViewportSize");
+        await seed(page, request);
+        await page.setViewportSize({ width: 1920, height: 900 });
+        await expect(page.locator("main")).toHaveAttribute("data-layout", "wide");
+        const wide = await page.locator("main").boundingBox();
+        await page.goto("/cuentas");
+        await expect(page.locator("main")).toHaveAttribute("data-layout", "default");
+        const narrow = await page.locator("main").boundingBox();
+        const content = await page.evaluate(() => {
+            const probe = document.createElement("div");
+            probe.style.width = "var(--container-content)";
+            document.body.append(probe);
+            const width = probe.getBoundingClientRect().width;
+            probe.remove();
+            return width;
+        });
+        expect(content).toBe(1280);
+        expect(narrow?.width ?? 0).toBeLessThanOrEqual(content + 1);
+        expect(wide?.width ?? 0).toBeGreaterThan(content + 100);
+    });
+});
+
+test.describe("inicio: desgloses y petición única", () => {
+    test("«Cómo se calcula» se abre con teclado, conserva el foco y movimiento reducido acorta el cuerpo a un fundido", async ({
+        page,
+        request,
+    }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await seed(page, request);
+        const summary = page.locator("summary").filter({ hasText: "Cómo se calcula" });
+        await summary.focus();
+        await expect(summary).toBeFocused();
+        await page.keyboard.press("Enter");
+        const details = page.locator("details").filter({ has: summary });
+        await expect(details).toHaveAttribute("open", "");
+        await expect(summary).toBeFocused();
+        const animation = await details
+            .locator(".zx-details-body")
+            .first()
+            .evaluate((el) => getComputedStyle(el).animationName);
+        expect(["none", "zx-fade-in"]).toContain(animation);
+        const duration = await details
+            .locator(".zx-details-body")
+            .first()
+            .evaluate((el) => getComputedStyle(el).animationDuration);
+        expect(Number.parseFloat(duration)).toBeLessThanOrEqual(0.2);
+        await page.keyboard.press("Space");
+        await expect(details).not.toHaveAttribute("open", "");
+    });
+
+    test("el tablero se pide una sola vez con upcomingDays=30 aunque se elija 7 y se alterne la ventana", async ({
+        page,
+        request,
+    }) => {
+        const calls: string[] = [];
+        page.on("request", (req) => {
+            const url = new URL(req.url());
+            if (url.pathname === "/api/v1/tablero") {
+                calls.push(url.search);
+            }
+        });
+        await seed(page, request);
+        await page.getByRole("button", { name: "7 días" }).click();
+        await page.getByRole("button", { name: "30 días" }).click();
+        await page.getByRole("button", { name: "7 días" }).click();
+        await expect(page).toHaveURL(/dias=7/);
+        expect(calls).toHaveLength(1);
+        expect(calls[0]).toContain("upcomingDays=30");
+        await page.getByRole("button", { name: "90 días" }).click();
+        await expect.poll(() => calls.filter((search) => search.includes("upcomingDays=90")).length).toBe(1);
+    });
+
+    test("el estado cerrado y el ciclo abierto de una tarjeta llevan cada fecha de pago con su propio corte", async ({
+        page,
+        request,
+    }) => {
+        const cutOffDay = dayOfMonth(civilToday(-1));
+        test.skip(cutOffDay > 28, "El día de corte máximo es 28");
+        const fmt = (iso: string) =>
+            new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "UTC" })
+                .format(new Date(`${iso}T12:00:00Z`))
+                .replace(/\./g, "");
+        const addDays = (iso: string, days: number) =>
+            new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+        const yesterday = civilToday(-1);
+        await seed(page, request, async (session) => {
+            const card = await session.create({
+                name: "Tarjeta Fechas",
+                type: "CREDIT",
+                creditLimitInCents: 3_000_000,
+                cutOffDay,
+                paymentDueDays: 10,
+            });
+            await session.addMovement(card.id, {
+                type: "EXPENSE",
+                amountInCents: 70_000,
+                description: "Antes del corte",
+                date: civilNoon(-3),
+            });
+        });
+        const text = (await board(page).textContent()) ?? "";
+        const flat = text.replace(/\s+/g, " ").replace(/\./g, "");
+        expect(flat).toContain(`Estado cerrado el ${fmt(yesterday)} · pago ${fmt(addDays(yesterday, 10))}`);
+        expect(flat).toMatch(/Corte \d{1,2} \p{L}{3,4} · pago \d{1,2} \p{L}{3,4}/u);
+        expect(flat).not.toContain(`Corte ${fmt(yesterday)} · pago ${fmt(addDays(yesterday, 10))}`);
+    });
+
+    test("con más de 50 pagos próximos las cuotas dicen «Al menos» y declaran hasta qué fecha se cuentan", async ({
+        page,
+        request,
+    }) => {
+        test.skip(civilToday(1).slice(0, 7) !== civilToday().slice(0, 7), "Mañana cae en el mes siguiente");
+        await page.route("**/api/v1/tablero*", async (route) => {
+            const response = await route.fetch();
+            const body = (await response.json()) as {
+                upcoming: { items: Record<string, unknown>[]; truncated: boolean };
+            };
+            const tomorrow = civilToday(1);
+            const template = body.upcoming.items.find((item) => item["kind"] === "RECURRING_PAYMENT") ?? {};
+            const extra = Array.from({ length: 50 }, (_, index) => ({
+                ...template,
+                kind: "RECURRING_PAYMENT",
+                sourceId: `extra-${String(index)}`,
+                description: `Relleno ${String(index)}`,
+            }));
+            body.upcoming.items = [...body.upcoming.items, ...extra].map((item) => ({
+                ...item,
+                dueDate: tomorrow,
+                daysUntilDue: 1,
+                overdue: false,
+            }));
+            body.upcoming.truncated = true;
+            await route.fulfill({ response, json: body });
+        });
+        await seed(page, request);
+        await expect(page.getByTestId("installments-total")).toContainText("Al menos");
+        await expect(page.getByTestId("installments-coverage")).toContainText("Hay más de 50 pagos próximos");
+    });
+});

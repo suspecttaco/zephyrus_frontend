@@ -91,8 +91,7 @@ test.describe("cortes y pagos: lista", () => {
         const row = rows(page).first();
         await expect(row).toContainText("Visa");
         await expect(row).toContainText("Mañana");
-        await expect(row).toContainText("Corte:");
-        await expect(row).toContainText("Pago límite:");
+        await expect(row).toContainText(/Corte \d{1,2} \p{L}+ · pago \d{1,2} \p{L}+/u);
         await expect(row).toContainText("$1,200.00");
         await expect(row).toContainText("Deuda cargada");
         await expect(row).toContainText("Mensualidades en el corte: $500.00");
@@ -543,7 +542,7 @@ test.describe("cortes y pagos: enlaces desde otras pantallas", () => {
         const { user, api, visa } = await start(page, request);
         await spend(api, visa.id, 88_000);
         await open(page, user, "/");
-        const cards = page.locator("zx-dashboard-cards");
+        const cards = page.locator("zx-dashboard-credit-card-row").filter({ hasText: "Visa" });
         await expect(cards.getByRole("link", { name: "Cortes y pagos de Visa" })).toHaveAttribute(
             "href",
             `/cortes/${visa.id}`,

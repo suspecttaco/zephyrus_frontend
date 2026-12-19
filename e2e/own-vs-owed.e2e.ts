@@ -136,7 +136,7 @@ test.describe("lo propio y lo que te deben: tablero", () => {
         request,
     }) => {
         await start(page, request);
-        const cards = page.locator("zx-dashboard-cards");
+        const cards = page.locator("zx-dashboard-credit-card-row");
         await expect(cards.getByTestId("card-owed")).toHaveText(money(TOTAL_OWED));
         await expect(cards.getByTestId("card-own")).toHaveText(money(OWN));
         const bar = cards.locator("zx-split-bar");
@@ -147,10 +147,8 @@ test.describe("lo propio y lo que te deben: tablero", () => {
         await expect(bar).toHaveAttribute("role", "img");
 
         const accounts = page.locator("zx-dashboard-accounts");
-        const visaRow = accounts.locator("li").filter({ hasText: "Visa Oro" });
-        await expect(visaRow.getByTestId("account-owed")).toHaveText(
-            `Te deben ${money(TOTAL_OWED)} · Tu parte ${money(OWN)}`,
-        );
+        const visaRow = accounts.locator("zx-dashboard-credit-card-row").filter({ hasText: "Visa Oro" });
+        await expect(visaRow.getByTestId("account-owed")).toHaveCount(0);
         const cashRow = accounts.locator("li").filter({ hasText: "Efectivo" });
         await expect(cashRow.getByTestId("account-owed")).toHaveText(`Te deben ${money(OWED.loan)}`);
         const debitRow = accounts.locator("li").filter({ hasText: "Nómina" });
@@ -169,7 +167,8 @@ test.describe("lo propio y lo que te deben: tablero", () => {
 
     test("sin deudas el tablero conserva la barra sencilla y no muestra «Tus tarjetas»", async ({ page, request }) => {
         await start(page, request, false);
-        const cards = page.locator("zx-dashboard-cards");
+        const cards = page.locator("zx-dashboard-credit-card-row");
+        await cards.getByText("Detalle", { exact: true }).first().click();
         await expect(cards.getByTestId("card-nobody-owes")).toHaveText("Nadie te debe de esta tarjeta");
         await expect(cards.locator("zx-progress-bar")).toBeVisible();
         await expect(cards.locator("zx-split-bar")).toHaveCount(0);
@@ -185,7 +184,7 @@ test.describe("lo propio y lo que te deben: tablero", () => {
             await page.emulateMedia({ reducedMotion: "reduce" });
             await useTheme(page, dark);
             await start(page, request);
-            const bar = page.locator("zx-dashboard-cards zx-split-bar");
+            const bar = page.locator("zx-dashboard-credit-card-row zx-split-bar");
             await expect(bar).toBeVisible();
             const track = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);
             const own = await bar
@@ -206,10 +205,10 @@ test.describe("lo propio y lo que te deben: tablero", () => {
                 "repeating-linear-gradient",
             );
             expect(await owed.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
-            const label = page.getByTestId("card-owed").locator("xpath=ancestor::div[1]/dt");
+            const label = page.getByTestId("card-owed").locator("xpath=ancestor::li[1]");
             const labelColor = await label.evaluate((el) => getComputedStyle(el).color);
             const surface = await page
-                .locator("zx-dashboard-cards li")
+                .locator("zx-dashboard-accounts section")
                 .first()
                 .evaluate((el) => getComputedStyle(el).backgroundColor);
             expect(contrast(labelColor, surface)).toBeGreaterThanOrEqual(4.5);
