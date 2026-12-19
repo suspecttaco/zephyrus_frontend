@@ -12,9 +12,12 @@ import {
     ErrorStateComponent,
     formatMoney,
     MoneyPipe,
+    NOW,
     PageHeaderComponent,
     ProgressBarComponent,
     SkeletonComponent,
+    TIME_ZONE,
+    todayCivil,
     ValueFlashDirective,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
@@ -25,7 +28,7 @@ import { InstallmentCalendarComponent } from "./installment-calendar.component";
 import {
     coveredCount,
     coveredPercent,
-    isCycleCharged,
+    cycleChargeConflict,
     statusMeta,
     type InstallmentPurchase,
 } from "./installment-model";
@@ -144,7 +147,7 @@ const LINK =
                     <zx-installment-actions
                         [purchase]="data"
                         [cardName]="cardName()"
-                        [cycleCharged]="cycleCharged()"
+                        [cycleConflict]="cycleConflict()"
                         [canWrite]="canWrite()"
                         (changed)="onChanged($event)"
                         (gone)="onGone()"
@@ -191,6 +194,8 @@ export class InstallmentDetailPageComponent {
     private readonly accounts = inject(AccountsApi);
     private readonly auth = inject(AuthService);
     private readonly router = inject(Router);
+    private readonly now = inject(NOW);
+    private readonly timeZone = inject(TIME_ZONE);
     private readonly params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
     private attempt = 0;
     private summaryAttempt = 0;
@@ -220,9 +225,14 @@ export class InstallmentDetailPageComponent {
     });
     protected readonly partial = computed(() => formatMoney(this.purchase()?.partialPaidInCents ?? 0));
     protected readonly nextAmount = computed(() => formatMoney(this.purchase()?.nextChargeAmountInCents ?? 0));
-    protected readonly cycleCharged = computed(() => {
+    protected readonly cycleConflict = computed(() => {
         const data = this.purchase();
-        return data !== null && isCycleCharged(data, this.summary()?.nextCutOffDate);
+        return data === null
+            ? null
+            : cycleChargeConflict(data, {
+                  cutOffDay: this.summary()?.cutOffDay,
+                  today: todayCivil(this.now(), this.timeZone),
+              });
     });
     protected readonly backPath = computed(() => ["/tarjetas"]);
     protected readonly backQuery = computed(() => {

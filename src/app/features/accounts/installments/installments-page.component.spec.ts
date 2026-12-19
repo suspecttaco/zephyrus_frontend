@@ -54,6 +54,8 @@ interface Options {
     accounts?: Account[];
     role?: GlobalRole;
     confirm?: boolean;
+    now?: string;
+    timeZone?: string;
 }
 
 async function open(url: string, options: Options = {}) {
@@ -74,8 +76,8 @@ async function open(url: string, options: Options = {}) {
                 useValue: { status: signal("authenticated"), role: signal(options.role ?? "MEMBER") },
             },
             { provide: ConfirmDialogService, useValue: { confirm } },
-            { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
-            { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+            { provide: NOW, useValue: () => new Date(options.now ?? "2026-12-06T18:00:00Z") },
+            { provide: TIME_ZONE, useValue: options.timeZone ?? "America/Mexico_City" },
         ],
     });
     const harness = await RouterTestingHarness.create();
@@ -362,6 +364,118 @@ describe("InstallmentsPageComponent: acciones y coherencia", () => {
         const pay = query(view.cards()[0], "[data-testid='pay']");
         expect(pay.getAttribute("aria-disabled")).toBe("true");
         expect(view.text()).toContain("La mensualidad de este ciclo ya está cargada. Próximo cargo: 15 ene 2027.");
+    });
+
+    const CLOSING_LEGEND = "Hoy es día de corte y ya se cargó una mensualidad del ciclo que cierra hoy.";
+    const CYCLE_LEGEND = "La mensualidad de este ciclo ya está cargada.";
+
+    it.each([
+        ["00:00 del corte en Mexico_City", "2026-12-18T06:00:00Z", "America/Mexico_City", 18, 0, "2027-01-18", null],
+        [
+            "23:59 del día anterior en Mexico_City",
+            "2026-12-18T05:59:00Z",
+            "America/Mexico_City",
+            18,
+            0,
+            "2027-01-18",
+            CYCLE_LEGEND,
+        ],
+        [
+            "23:59 del día anterior en Mazatlan",
+            "2026-12-18T06:59:00Z",
+            "America/Mazatlan",
+            18,
+            0,
+            "2027-01-18",
+            CYCLE_LEGEND,
+        ],
+        ["00:00 del corte en Mazatlan", "2026-12-18T07:00:00Z", "America/Mazatlan", 18, 0, "2027-01-18", null],
+        [
+            "día de corte con una mensualidad pagada",
+            "2026-12-18T18:00:00Z",
+            "America/Mexico_City",
+            18,
+            1,
+            "2027-02-18",
+            CLOSING_LEGEND,
+        ],
+        ["tarjeta sin día de corte", "2026-12-18T18:00:00Z", "America/Mexico_City", null, 1, "2027-02-18", null],
+    ])("%s: botón y leyenda", async (_name, now, timeZone, cutOffDay, paid, next, legend) => {
+        const view = await open("/tarjetas", { now, timeZone });
+        await view.flushBoth(
+            ORO.id,
+            [purchase({ paidInstallments: paid, nextChargeDate: next })],
+            summaryOf(ORO.id, { cutOffDay }),
+        );
+        const pay = query(view.cards()[0], "[data-testid='pay']");
+        expect(pay.getAttribute("aria-disabled")).toBe(legend === null ? null : "true");
+        const shown = view.cards()[0]?.querySelector("[data-testid='cycle-legend']");
+        if (legend === null) {
+            expect(shown).toBeNull();
+        } else {
+            expect(shown?.textContent).toContain(legend);
+        }
+    });
+
+    it("con el resumen aún sin cargar el pago no se bloquea", async () => {
+        const view = await open("/tarjetas", { now: "2026-12-06T18:00:00Z" });
+        view.summaryReq(ORO.id);
+        view.listReq().flush(page([advancedPurchase({ id: "p-1" })]));
+        await settle(view.fixture);
+        expect(query(view.cards()[0], "[data-testid='pay']").getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("pagar el día del corte bloquea el botón con la leyenda del día de corte", async () => {
+        const view = await open("/tarjetas", { now: "2026-12-18T18:00:00Z" });
+        await view.flushBoth(
+            ORO.id,
+            [purchase({ id: PURCHASE_ID, nextChargeDate: "2027-01-18" })],
+            summaryOf(ORO.id, { cutOffDay: 18 }),
+        );
+        query(view.cards()[0], "[data-testid='pay']").click();
+        await settle(view.fixture);
+        view.http
+            .expectOne(`${API}/compras-plazos/${PURCHASE_ID}/pagar`)
+            .flush(paymentResult(purchase({ paidInstallments: 1, nextChargeDate: "2027-02-18" })));
+        await settle(view.fixture);
+        view.summaryReq(ORO.id).flush(summaryOf(ORO.id, { cutOffDay: 18 }));
+        await settle(view.fixture);
+        expect(query(view.cards()[0], "[data-testid='pay']").getAttribute("aria-disabled")).toBe("true");
+        expect(query(view.cards()[0], "[data-testid='cycle-legend']").textContent).toContain(CLOSING_LEGEND);
+    });
+
+    it("un 409 con el motivo del día de corte avisa en español y la leyenda sigue la compra releída", async () => {
+        const view = await open("/tarjetas", { now: "2026-12-18T18:00:00Z" });
+        await view.flushBoth(
+            ORO.id,
+            [purchase({ id: PURCHASE_ID, nextChargeDate: "2027-01-18" })],
+            summaryOf(ORO.id, { cutOffDay: 18 }),
+        );
+        query(view.cards()[0], "[data-testid='pay']").click();
+        await settle(view.fixture);
+        view.http.expectOne(`${API}/compras-plazos/${PURCHASE_ID}/pagar`).flush(
+            {
+                error: {
+                    code: "conflict",
+                    message: "x",
+                    details: [
+                        {
+                            field: "installmentPurchase",
+                            message:
+                                "an installment of this purchase was already charged for the cycle that closes today",
+                        },
+                    ],
+                },
+            },
+            { status: 409, statusText: "e" },
+        );
+        await settle(view.fixture);
+        view.http
+            .expectOne({ method: "GET", url: `${API}/compras-plazos/${PURCHASE_ID}` })
+            .flush(purchase({ paidInstallments: 1, nextChargeDate: "2027-02-18" }));
+        await settle(view.fixture);
+        expect(view.toasts()).toContain(CLOSING_LEGEND);
+        expect(query(view.cards()[0], "[data-testid='cycle-legend']").textContent).toContain(CLOSING_LEGEND);
     });
 
     it("pagar actualiza la fila en su sitio y vuelve a pedir el resumen, que resalta lo que cambió", async () => {

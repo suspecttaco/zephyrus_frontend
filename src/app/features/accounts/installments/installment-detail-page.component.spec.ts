@@ -37,7 +37,7 @@ async function settle(fixture: ComponentFixture<unknown>) {
     }
 }
 
-async function open(role: GlobalRole = "MEMBER") {
+async function open(role: GlobalRole = "MEMBER", clock = { now: "2026-12-06T18:00:00Z", zone: "America/Mexico_City" }) {
     const confirm = vi.fn().mockResolvedValue(true);
     TestBed.configureTestingModule({
         providers: [
@@ -50,8 +50,8 @@ async function open(role: GlobalRole = "MEMBER") {
             provideHttpClientTesting(),
             { provide: AuthService, useValue: { status: signal("authenticated"), role: signal(role) } },
             { provide: ConfirmDialogService, useValue: { confirm } },
-            { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
-            { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+            { provide: NOW, useValue: () => new Date(clock.now) },
+            { provide: TIME_ZONE, useValue: clock.zone },
         ],
     });
     const harness = await RouterTestingHarness.create();
@@ -121,6 +121,47 @@ describe("InstallmentDetailPageComponent", () => {
         expect(view.rows()[1]?.textContent).toContain("15 ene 2027");
         expect(view.el.querySelector("[data-testid='pay']")).not.toBeNull();
         expect(query(view.el, "[data-testid='pay']").getAttribute("aria-disabled")).toBe("true");
+    });
+
+    it.each([
+        ["00:00 del corte", "2026-12-18T06:00:00Z", 0, "2027-01-18", null],
+        [
+            "23:59 del día anterior",
+            "2026-12-18T05:59:00Z",
+            0,
+            "2027-01-18",
+            "La mensualidad de este ciclo ya está cargada.",
+        ],
+        [
+            "día de corte con una mensualidad pagada",
+            "2026-12-18T18:00:00Z",
+            1,
+            "2027-02-18",
+            "Hoy es día de corte y ya se cargó una mensualidad del ciclo que cierra hoy.",
+        ],
+    ])("%s: botón y leyenda de pago", async (_name, now, paid, next, legend) => {
+        const view = await open("MEMBER", { now, zone: "America/Mexico_City" });
+        await view.load(
+            purchase({ paidInstallments: paid, nextChargeDate: next }),
+            creditSummary({ accountId: CARD_ID, name: "Oro", cutOffDay: 18 }),
+        );
+        const pay = query(view.el, "[data-testid='pay']");
+        expect(pay.getAttribute("aria-disabled")).toBe(legend === null ? null : "true");
+        const shown = view.el.querySelector("[data-testid='cycle-legend']");
+        if (legend === null) {
+            expect(shown).toBeNull();
+        } else {
+            expect(shown?.textContent).toContain(legend);
+        }
+    });
+
+    it("sin día de corte la tarjeta no bloquea el pago", async () => {
+        const view = await open("MEMBER", { now: "2026-12-18T18:00:00Z", zone: "America/Mexico_City" });
+        await view.load(
+            purchase({ paidInstallments: 1, nextChargeDate: "2027-02-18" }),
+            creditSummary({ accountId: CARD_ID, name: "Oro", cutOffDay: null }),
+        );
+        expect(query(view.el, "[data-testid='pay']").getAttribute("aria-disabled")).toBeNull();
     });
 
     it("una compra liquidada o cancelada muestra su leyenda y no tiene acciones", async () => {

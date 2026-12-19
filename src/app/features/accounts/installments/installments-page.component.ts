@@ -27,6 +27,9 @@ import {
     SkeletonComponent,
     type ChipOption,
     type SelectOption,
+    NOW,
+    TIME_ZONE,
+    todayCivil,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { isCredit, sortByName, type Account, type AccountSummary } from "../account-model";
@@ -41,7 +44,12 @@ import {
     type ListParams,
     type StatusFilter,
 } from "./installment-filters";
-import { isCycleCharged, type InstallmentPurchase, type InstallmentPurchasePage } from "./installment-model";
+import {
+    cycleChargeConflict,
+    type CycleConflict,
+    type InstallmentPurchase,
+    type InstallmentPurchasePage,
+} from "./installment-model";
 import { InstallmentsApi } from "./installments-api.service";
 import { INSTALLMENT_TEXTS } from "./installments-texts";
 
@@ -172,7 +180,7 @@ const STATUS_OPTIONS: ChipOption[] = [
                                             <zx-installment-card
                                                 [purchase]="purchase"
                                                 [cardName]="card()?.name ?? ''"
-                                                [cycleCharged]="isCharged(purchase)"
+                                                [cycleConflict]="conflictOf(purchase)"
                                                 [canWrite]="canWrite()"
                                                 (changed)="onChanged($event)"
                                                 (gone)="onGone(purchase.id)"
@@ -208,6 +216,8 @@ export class InstallmentsPageComponent {
     private readonly auth = inject(AuthService);
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
+    private readonly now = inject(NOW);
+    private readonly timeZone = inject(TIME_ZONE);
     private readonly heading = viewChild<ElementRef<HTMLElement>>("heading");
     private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
     private listAttempt = 0;
@@ -325,8 +335,11 @@ export class InstallmentsPageComponent {
         leaveItem(event);
     }
 
-    protected isCharged(purchase: InstallmentPurchase): boolean {
-        return isCycleCharged(purchase, this.summary()?.nextCutOffDate);
+    protected conflictOf(purchase: InstallmentPurchase): CycleConflict | null {
+        return cycleChargeConflict(purchase, {
+            cutOffDay: this.summary()?.cutOffDay,
+            today: todayCivil(this.now(), this.timeZone),
+        });
     }
 
     protected selectCard(id: string): void {
