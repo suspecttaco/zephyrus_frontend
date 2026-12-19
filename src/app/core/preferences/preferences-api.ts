@@ -27,4 +27,8 @@ export class PreferencesApi {
     locales() {
         return this.api.get("/locales");
     }
+
+    timeZones() {
+        return this.api.get("/zonas-horarias");
+    }
 }

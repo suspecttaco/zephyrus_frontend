@@ -35,14 +35,34 @@ describe("PreferencesCache", () => {
     it("guarda usuario, moneda y locale bajo zx.prefs y los lee de vuelta", () => {
         const storage = new FakeStorage();
         const cache = setup(storage);
-        cache.write("u1", { currency: "USD", locale: "en-US" });
+        cache.write("u1", { currency: "USD", locale: "en-US", timeZone: "America/Mazatlan" });
         expect(PREFERENCES_KEY).toBe("zx.prefs");
         expect(JSON.parse(storage.data.get("zx.prefs") ?? "")).toEqual({
             userId: "u1",
             currency: "USD",
             locale: "en-US",
+            timeZone: "America/Mazatlan",
         });
-        expect(cache.read("u1")).toEqual({ currency: "USD", locale: "en-US" });
+        expect(cache.read("u1")).toEqual({ currency: "USD", locale: "en-US", timeZone: "America/Mazatlan" });
+    });
+
+    it("un registro anterior sin zona sigue siendo válido y da la zona por defecto", () => {
+        const storage = new FakeStorage();
+        storage.data.set("zx.prefs", JSON.stringify({ userId: "u1", currency: "USD", locale: "en-US" }));
+        expect(setup(storage).read("u1")).toEqual({
+            currency: "USD",
+            locale: "en-US",
+            timeZone: "America/Mexico_City",
+        });
+    });
+
+    it("una zona inválida en el registro cae al defecto sin descartar moneda ni locale", () => {
+        const storage = new FakeStorage();
+        storage.data.set(
+            "zx.prefs",
+            JSON.stringify({ userId: "u1", currency: "USD", locale: "en-US", timeZone: "Marte/Olympus" }),
+        );
+        expect(setup(storage).read("u1")?.timeZone).toBe("America/Mexico_City");
     });
 
     it("no guarda el tema", () => {
@@ -54,7 +74,7 @@ describe("PreferencesCache", () => {
     it("ignora la caché de otro usuario", () => {
         const storage = new FakeStorage();
         const cache = setup(storage);
-        cache.write("u1", { currency: "USD", locale: "en-US" });
+        cache.write("u1", { currency: "USD", locale: "en-US", timeZone: "America/Mazatlan" });
         expect(cache.read("u2")).toBeNull();
     });
 
@@ -76,7 +96,7 @@ describe("PreferencesCache", () => {
     it("clear borra la clave", () => {
         const storage = new FakeStorage();
         const cache = setup(storage);
-        cache.write("u1", { currency: "USD", locale: "en-US" });
+        cache.write("u1", { currency: "USD", locale: "en-US", timeZone: "America/Mazatlan" });
         cache.clear();
         expect(storage.data.has("zx.prefs")).toBe(false);
     });
@@ -86,7 +106,7 @@ describe("PreferencesCache", () => {
             TestBed.resetTestingModule();
             const cache = setup(storage);
             expect(() => {
-                cache.write("u1", { currency: "USD", locale: "en-US" });
+                cache.write("u1", { currency: "USD", locale: "en-US", timeZone: "America/Mazatlan" });
                 cache.clear();
             }).not.toThrow();
             expect(cache.read("u1")).toBeNull();

@@ -1,5 +1,6 @@
 import { Injectable, InjectionToken, inject } from "@angular/core";
-import { isCurrencyCode, isLocaleCode, type FormatPreferences } from "./preferences.model";
+import { DEFAULT_TIME_ZONE } from "@app/shared/format/format-settings";
+import { isCurrencyCode, isLocaleCode, isTimeZoneCode, type FormatPreferences } from "./preferences.model";
 
 export const PREFERENCES_KEY = "zx.prefs";
 
@@ -28,7 +29,9 @@ export function parseCachedPreferences(raw: string | null | undefined, userId: s
             isCurrencyCode(value["currency"]) &&
             isLocaleCode(value["locale"])
         ) {
-            return { currency: value["currency"], locale: value["locale"] };
+            // Un registro anterior a la zona sigue siendo válido: cae al defecto del servidor.
+            const timeZone = isTimeZoneCode(value["timeZone"]) ? value["timeZone"] : DEFAULT_TIME_ZONE;
+            return { currency: value["currency"], locale: value["locale"], timeZone };
         }
     } catch {
         return null;
@@ -52,7 +55,7 @@ export class PreferencesCache {
         try {
             this.storage?.setItem(
                 PREFERENCES_KEY,
-                JSON.stringify({ userId, currency: value.currency, locale: value.locale }),
+                JSON.stringify({ userId, currency: value.currency, locale: value.locale, timeZone: value.timeZone }),
             );
         } catch {
             // Sin almacenamiento la caché simplemente no existe.

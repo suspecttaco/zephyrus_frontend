@@ -5,7 +5,7 @@ import { TestBed } from "@angular/core/testing";
 import { ApiError, errorInterceptor } from "@app/core/api";
 import { AuthService, type SessionUser } from "@app/core/auth";
 import { THEME_KEY, THEME_STORAGE, ThemeService } from "@app/core/theme";
-import { ToastService, formatCurrency, formatLocale, setFormat } from "@app/shared";
+import { ToastService, formatCurrency, formatLocale, formatTimeZone, setFormat } from "@app/shared";
 import { PREFERENCES_KEY, PREFERENCES_STORAGE } from "./preferences-cache";
 import { COLOR_SCHEME_QUERY, LOAD_TIMEOUT_MS, PreferencesService, THEME_SAVE_ERROR } from "./preferences.service";
 
@@ -58,6 +58,7 @@ function body(patch: Record<string, unknown> = {}) {
         currency: "MXN",
         locale: "es-MX",
         theme: "LIGHT",
+        timeZone: "America/Mexico_City",
         updatedAt: null,
         ...patch,
     };
@@ -137,12 +138,14 @@ describe("PreferencesService: carga (R1)", () => {
             currency: "USD",
             locale: "en-US",
             theme: "LIGHT",
+            timeZone: "America/Mexico_City",
             updatedAt: SAVED_AT,
         });
         expect(JSON.parse(env.prefsStorage.data.get(PREFERENCES_KEY) ?? "")).toEqual({
             userId: USER.id,
             currency: "USD",
             locale: "en-US",
+            timeZone: "America/Mexico_City",
         });
     });
 
@@ -539,6 +542,7 @@ describe("PreferencesService: restablecer (R8)", () => {
             currency: "MXN",
             locale: "es-MX",
             theme: "LIGHT",
+            timeZone: "America/Mexico_City",
             updatedAt: "2026-12-16T00:00:00.000Z",
         });
     });
@@ -552,6 +556,159 @@ describe("PreferencesService: restablecer (R8)", () => {
         expect(formatCurrency()).toBe("USD");
         expect(env.theme.isDark()).toBe(true);
         expect(env.toasts.toasts()).toHaveLength(0);
+    });
+});
+
+describe("PreferencesService: zona horaria (F31)", () => {
+    const MAZATLAN = "America/Mazatlan";
+
+    it("la carga adopta la zona del servidor y la fija en el estado de formato", async () => {
+        const env = setup();
+        await loaded(env, body({ timeZone: MAZATLAN, updatedAt: SAVED_AT }));
+        expect(env.service.confirmed().timeZone).toBe(MAZATLAN);
+        expect(formatTimeZone()).toBe(MAZATLAN);
+        expect((JSON.parse(env.prefsStorage.data.get(PREFERENCES_KEY) ?? "") as { timeZone: string }).timeZone).toBe(
+            MAZATLAN,
+        );
+    });
+
+    it("una zona inválida del servidor cae al defecto sin descartar la moneda", async () => {
+        const env = setup();
+        await loaded(env, body({ timeZone: "Marte/Olympus", currency: "USD", updatedAt: SAVED_AT }));
+        expect(formatTimeZone()).toBe("America/Mexico_City");
+        expect(formatCurrency()).toBe("USD");
+    });
+
+    it("el PATCH lleva solo { timeZone } y la zona cambia con la respuesta, no antes", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        const result = env.service.saveFormat({ timeZone: MAZATLAN });
+        const request = expectPatch(env);
+        expect(request.request.body).toEqual({ timeZone: MAZATLAN });
+        expect(formatTimeZone()).toBe("America/Mexico_City");
+        request.flush(body({ timeZone: MAZATLAN, updatedAt: "2026-12-16T00:00:00.000Z" }));
+        expect(await result).toEqual({ ok: true });
+        expect(formatTimeZone()).toBe(MAZATLAN);
+        expect(env.service.confirmed().timeZone).toBe(MAZATLAN);
+    });
+
+    it("el primer guardado de la cuenta con solo la zona añade el tema vigente", async () => {
+        const env = setup();
+        await loaded(env);
+        const result = env.service.saveFormat({ timeZone: MAZATLAN });
+        const request = expectPatch(env);
+        expect(request.request.body).toEqual({ timeZone: MAZATLAN, theme: "LIGHT" });
+        request.flush(body({ timeZone: MAZATLAN, updatedAt: SAVED_AT }));
+        await result;
+    });
+
+    it("{ timeZone: null } reinicia al defecto y siempre se envía", async () => {
+        const env = setup();
+        await loaded(env, body({ timeZone: MAZATLAN, updatedAt: SAVED_AT }));
+        const result = env.service.saveFormat({ timeZone: null });
+        const request = expectPatch(env);
+        expect(request.request.body).toEqual({ timeZone: null });
+        request.flush(body({ updatedAt: "2026-12-16T00:00:00.000Z" }));
+        await result;
+        expect(formatTimeZone()).toBe("America/Mexico_City");
+    });
+
+    it("la misma zona que la confirmada no envía nada", async () => {
+        const env = setup();
+        await loaded(env, body({ timeZone: MAZATLAN, updatedAt: SAVED_AT }));
+        expect(await env.service.saveFormat({ timeZone: MAZATLAN })).toEqual({ ok: true });
+        env.http.verify();
+    });
+
+    it("un 400 por timeZone devuelve el error y deja la zona confirmada y la de formato", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        const result = env.service.saveFormat({ timeZone: MAZATLAN });
+        fail(expectPatch(env), 400, "validation_error", [{ field: "timeZone", code: "invalid_value" }]);
+        const outcome = await result;
+        expect(outcome.ok).toBe(false);
+        expect((outcome as { error: unknown }).error).toBeInstanceOf(ApiError);
+        expect(env.service.confirmed().timeZone).toBe("America/Mexico_City");
+        expect(formatTimeZone()).toBe("America/Mexico_City");
+    });
+
+    it("un guardado en vuelo y otro pendiente salen en dos PATCH, cada uno con sus llaves", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        const first = env.service.saveFormat({ currency: "USD" });
+        const second = env.service.saveFormat({ timeZone: MAZATLAN });
+        const sent = patches(env);
+        expect(sent).toHaveLength(1);
+        sent[0]?.flush(body({ currency: "USD", updatedAt: SAVED_AT }));
+        await Promise.resolve();
+        await tick();
+        const rest = expectPatch(env);
+        expect(rest.request.body).toEqual({ timeZone: MAZATLAN });
+        rest.flush(body({ currency: "USD", timeZone: MAZATLAN, updatedAt: SAVED_AT }));
+        await Promise.all([first, second]);
+    });
+
+    it("Restablecer general no envía la zona", async () => {
+        const env = setup();
+        await loaded(env, body({ currency: "USD", timeZone: MAZATLAN, updatedAt: SAVED_AT }));
+        void env.service.reset();
+        expect(expectPatch(env).request.body).toEqual({ currency: null, locale: null, theme: null });
+    });
+
+    it("carga fallida sin caché usa el defecto del servidor", async () => {
+        const env = setup();
+        const promise = env.service.load();
+        fail(env.http.expectOne(URL), 500);
+        await promise;
+        expect(env.service.status()).toBe("failed");
+        expect(formatTimeZone()).toBe("America/Mexico_City");
+    });
+
+    it("carga fallida con caché usa la zona de la caché del mismo usuario", async () => {
+        const env = setup();
+        env.prefsStorage.data.set(
+            PREFERENCES_KEY,
+            JSON.stringify({ userId: USER.id, currency: "EUR", locale: "es-ES", timeZone: MAZATLAN }),
+        );
+        const promise = env.service.load();
+        fail(env.http.expectOne(URL), 500);
+        await promise;
+        expect(formatTimeZone()).toBe(MAZATLAN);
+        expect(env.service.confirmed().timeZone).toBe(MAZATLAN);
+    });
+
+    it("clear devuelve la zona al defecto y una sesión nueva no la hereda", async () => {
+        const env = setup();
+        await loaded(env, body({ timeZone: MAZATLAN, updatedAt: SAVED_AT }));
+        env.service.clear();
+        expect(formatTimeZone()).toBe("America/Mexico_City");
+        expect(env.service.confirmed().timeZone).toBe("America/Mexico_City");
+        expect(env.prefsStorage.data.has(PREFERENCES_KEY)).toBe(false);
+    });
+
+    it("el evento storage de otra pestaña actualiza la zona", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        window.dispatchEvent(
+            new StorageEvent("storage", {
+                key: PREFERENCES_KEY,
+                newValue: JSON.stringify({ userId: USER.id, currency: "MXN", locale: "es-MX", timeZone: MAZATLAN }),
+            }),
+        );
+        expect(formatTimeZone()).toBe(MAZATLAN);
+        expect(env.service.confirmed().timeZone).toBe(MAZATLAN);
+    });
+
+    it("el evento storage de otro usuario no cambia la zona", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        window.dispatchEvent(
+            new StorageEvent("storage", {
+                key: PREFERENCES_KEY,
+                newValue: JSON.stringify({ userId: "otro", currency: "MXN", locale: "es-MX", timeZone: MAZATLAN }),
+            }),
+        );
+        expect(formatTimeZone()).toBe("America/Mexico_City");
     });
 });
 

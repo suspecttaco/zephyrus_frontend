@@ -1,12 +1,17 @@
 import { Injectable, inject, signal } from "@angular/core";
 import { firstValueFrom } from "rxjs";
 import { PreferencesApi } from "./preferences-api";
+import { buildZoneOptions } from "./time-zone-model";
+import { NOW } from "@app/shared/format/clock";
 
 export type CatalogStatus = "idle" | "loading" | "ready" | "error";
 
 export interface CatalogOption {
     value: string;
     label: string;
+    // Solo las zonas horarias: rótulo de región y texto normalizado para la búsqueda.
+    group?: string;
+    search?: string;
 }
 
 export interface CatalogState {
@@ -14,7 +19,9 @@ export interface CatalogState {
     items: readonly CatalogOption[];
 }
 
-export type CatalogKind = "currencies" | "locales";
+export type CatalogKind = "currencies" | "locales" | "timeZones";
+
+const ALL_KINDS: readonly CatalogKind[] = ["currencies", "locales", "timeZones"];
 
 const EMPTY: CatalogState = { status: "idle", items: [] };
 
@@ -52,14 +59,18 @@ export class PreferenceCatalogs {
     private readonly api = inject(PreferencesApi);
     private readonly currenciesState = signal<CatalogState>(EMPTY);
     private readonly localesState = signal<CatalogState>(EMPTY);
+    private readonly timeZonesState = signal<CatalogState>(EMPTY);
+    private readonly now = inject(NOW);
     private epoch = 0;
 
     readonly currencies = this.currenciesState.asReadonly();
     readonly locales = this.localesState.asReadonly();
+    readonly timeZones = this.timeZonesState.asReadonly();
 
-    ensure(): void {
-        this.ensureOne("currencies");
-        this.ensureOne("locales");
+    ensure(kinds: readonly CatalogKind[] = ALL_KINDS): void {
+        for (const kind of kinds) {
+            this.ensureOne(kind);
+        }
     }
 
     retry(kind: CatalogKind): void {
@@ -70,10 +81,11 @@ export class PreferenceCatalogs {
         this.epoch++;
         this.currenciesState.set(EMPTY);
         this.localesState.set(EMPTY);
+        this.timeZonesState.set(EMPTY);
     }
 
     private ensureOne(kind: CatalogKind): void {
-        const state = kind === "currencies" ? this.currenciesState : this.localesState;
+        const state = this.stateOf(kind);
         if (state().status === "loading" || state().status === "ready") {
             return;
         }
@@ -93,6 +105,14 @@ export class PreferenceCatalogs {
         );
     }
 
+    private stateOf(kind: CatalogKind) {
+        return kind === "currencies"
+            ? this.currenciesState
+            : kind === "locales"
+              ? this.localesState
+              : this.timeZonesState;
+    }
+
     private async fetch(kind: CatalogKind): Promise<readonly CatalogOption[]> {
         if (kind === "currencies") {
             const { data } = await firstValueFrom(this.api.currencies());
@@ -100,6 +120,10 @@ export class PreferenceCatalogs {
             return data
                 .filter((currency) => (currency.minorUnits as number) === 2)
                 .map((currency) => ({ value: currency.code, label: currencyLabel(currency.code, currency.name) }));
+        }
+        if (kind === "timeZones") {
+            const { data } = await firstValueFrom(this.api.timeZones());
+            return buildZoneOptions(data, this.now());
         }
         const { data } = await firstValueFrom(this.api.locales());
         return data.map((locale) => ({ value: locale.code, label: localeLabel(locale.code, locale.name) }));

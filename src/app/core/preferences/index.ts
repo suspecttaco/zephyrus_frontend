@@ -27,3 +27,16 @@ export {
     type PreferencesChange,
     type ThemePreference,
 } from "./preferences.model";
+export {
+    browserZoneProposal,
+    buildZoneOptions,
+    cityOf,
+    filterZones,
+    matchingZones,
+    offsetLabel,
+    readDismissed,
+    serializeDismissed,
+    TIME_ZONE_PROMPT_KEY,
+    zoneOption,
+} from "./time-zone-model";
+export { BROWSER_TIME_ZONE, TimeZoneProposal } from "./time-zone-proposal.service";

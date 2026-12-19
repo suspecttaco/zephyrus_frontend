@@ -2,6 +2,7 @@ import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { errorInterceptor } from "@app/core/api";
+import { NOW } from "@app/shared";
 import { PreferenceCatalogs, currencyLabel, localeLabel, withCurrentOption } from "./preference-catalogs";
 
 const CURRENCIES = [
@@ -32,9 +33,22 @@ const LOCALES = [
     ["pt-BR", "Portuguese (Brazil)"],
 ].map(([code, name]) => ({ code, name }));
 
+const ZONES = [
+    ["America/Mazatlan", "Mazatlan"],
+    ["America/Mexico_City", "Mexico City"],
+    ["Asia/Kolkata", "Kolkata"],
+    ["UTC", "UTC"],
+].map(([code, name]) => ({ code, name }));
+
+const FIXED_NOW = new Date("2026-12-18T06:30:00Z");
+
 function setup() {
     TestBed.configureTestingModule({
-        providers: [provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting()],
+        providers: [
+            provideHttpClient(withInterceptors([errorInterceptor])),
+            provideHttpClientTesting(),
+            { provide: NOW, useValue: () => FIXED_NOW },
+        ],
     });
     return { catalogs: TestBed.inject(PreferenceCatalogs), http: TestBed.inject(HttpTestingController) };
 }
@@ -49,6 +63,7 @@ describe("PreferenceCatalogs", () => {
         expect(catalogs.currencies().status).toBe("loading");
         http.expectOne("/api/v1/monedas").flush({ data: CURRENCIES });
         http.expectOne("/api/v1/locales").flush({ data: LOCALES });
+        http.expectOne("/api/v1/zonas-horarias").flush({ data: ZONES });
         await tick();
         catalogs.ensure();
         http.verify();
@@ -61,6 +76,7 @@ describe("PreferenceCatalogs", () => {
         catalogs.ensure();
         http.expectOne("/api/v1/monedas").flush({ data: CURRENCIES });
         http.expectOne("/api/v1/locales").flush({ data: LOCALES });
+        http.expectOne("/api/v1/zonas-horarias").flush({ data: ZONES });
         await tick();
         const currencies = catalogs.currencies().items;
         const locales = catalogs.locales().items;
@@ -96,6 +112,7 @@ describe("PreferenceCatalogs", () => {
             { status: 500, statusText: "x" },
         );
         http.expectOne("/api/v1/locales").flush({ data: LOCALES });
+        http.expectOne("/api/v1/zonas-horarias").flush({ data: ZONES });
         await tick();
         expect(catalogs.currencies().status).toBe("error");
         expect(catalogs.locales().status).toBe("ready");
@@ -114,6 +131,7 @@ describe("PreferenceCatalogs", () => {
             data: [...CURRENCIES.slice(0, 2), { code: "KWD", name: "Kuwaiti Dinar", minorUnits: 3 }],
         });
         http.expectOne("/api/v1/locales").flush({ data: LOCALES });
+        http.expectOne("/api/v1/zonas-horarias").flush({ data: ZONES });
         await tick();
         expect(catalogs.currencies().items.map((option) => option.value)).toEqual(["ARS", "AUD"]);
     });
@@ -124,12 +142,65 @@ describe("PreferenceCatalogs", () => {
         catalogs.clear();
         http.expectOne("/api/v1/monedas").flush({ data: CURRENCIES });
         http.expectOne("/api/v1/locales").flush({ data: LOCALES });
+        http.expectOne("/api/v1/zonas-horarias").flush({ data: ZONES });
         await tick();
         expect(catalogs.currencies().status).toBe("idle");
         expect(catalogs.currencies().items).toEqual([]);
         catalogs.ensure();
         http.expectOne("/api/v1/monedas");
         http.expectOne("/api/v1/locales");
+        http.expectOne("/api/v1/zonas-horarias");
+    });
+
+    it("ensure con una lista de tipos pide solo esos", () => {
+        const { catalogs, http } = setup();
+        catalogs.ensure(["timeZones"]);
+        http.expectOne("/api/v1/zonas-horarias");
+        http.verify();
+        expect(catalogs.currencies().status).toBe("idle");
+        expect(catalogs.timeZones().status).toBe("loading");
+    });
+
+    it("zonas horarias: pasa de idle a loading a ready con ciudad, desfase y región", async () => {
+        const { catalogs, http } = setup();
+        expect(catalogs.timeZones().status).toBe("idle");
+        catalogs.ensure(["timeZones"]);
+        expect(catalogs.timeZones().status).toBe("loading");
+        http.expectOne("/api/v1/zonas-horarias").flush({ data: ZONES });
+        await tick();
+        expect(catalogs.timeZones().status).toBe("ready");
+        expect(catalogs.timeZones().items.map((option) => [option.value, option.label, option.group])).toEqual([
+            ["America/Mazatlan", "Mazatlan · UTC\u221207:00", "América"],
+            ["America/Mexico_City", "Mexico City · UTC\u221206:00", "América"],
+            ["Asia/Kolkata", "Kolkata · UTC+05:30", "Asia"],
+            ["UTC", "UTC", "UTC"],
+        ]);
+    });
+
+    it("zonas horarias: error, reintento y respuesta vacía lista sin ítems", async () => {
+        const { catalogs, http } = setup();
+        catalogs.ensure(["timeZones"]);
+        http.expectOne("/api/v1/zonas-horarias").flush(
+            { error: { code: "internal_server_error", message: "x" } },
+            { status: 500, statusText: "x" },
+        );
+        await tick();
+        expect(catalogs.timeZones().status).toBe("error");
+        catalogs.retry("timeZones");
+        expect(catalogs.timeZones().status).toBe("loading");
+        http.expectOne("/api/v1/zonas-horarias").flush({ data: [] });
+        await tick();
+        expect(catalogs.timeZones().status).toBe("ready");
+        expect(catalogs.timeZones().items).toEqual([]);
+    });
+
+    it("clear vacía también las zonas horarias", async () => {
+        const { catalogs, http } = setup();
+        catalogs.ensure(["timeZones"]);
+        http.expectOne("/api/v1/zonas-horarias").flush({ data: ZONES });
+        await tick();
+        catalogs.clear();
+        expect(catalogs.timeZones()).toEqual({ status: "idle", items: [] });
     });
 });
 

@@ -1,10 +1,11 @@
-import { DEFAULT_CURRENCY, DEFAULT_LOCALE } from "@app/shared/format/format-settings";
+import { DEFAULT_CURRENCY, DEFAULT_LOCALE, DEFAULT_TIME_ZONE } from "@app/shared/format/format-settings";
 
 export type ThemePreference = "LIGHT" | "DARK" | "SYSTEM";
 
 export interface FormatPreferences {
     currency: string;
     locale: string;
+    timeZone: string;
 }
 
 export interface Preferences extends FormatPreferences {
@@ -19,9 +20,15 @@ export interface PreferencesChange {
     currency?: string | null;
     locale?: string | null;
     theme?: ThemePreference | null;
+    timeZone?: string | null;
 }
 
-export const DEFAULT_PREFERENCES: Preferences = { currency: DEFAULT_CURRENCY, locale: DEFAULT_LOCALE, theme: "LIGHT" };
+export const DEFAULT_PREFERENCES: Preferences = {
+    currency: DEFAULT_CURRENCY,
+    locale: DEFAULT_LOCALE,
+    timeZone: DEFAULT_TIME_ZONE,
+    theme: "LIGHT",
+};
 
 export const FACTORY_PREFERENCES: ConfirmedPreferences = { ...DEFAULT_PREFERENCES, updatedAt: null };
 
@@ -46,6 +53,26 @@ export function isLocaleCode(value: unknown): value is string {
     }
 }
 
+const knownZones = new Map<string, boolean>();
+
+// Se valida contra Intl y no contra el catálogo: el catálogo se carga a demanda y una zona nueva del servidor no debe descartarse.
+export function isTimeZoneCode(value: unknown): value is string {
+    if (typeof value !== "string" || value === "") {
+        return false;
+    }
+    let known = knownZones.get(value);
+    if (known === undefined) {
+        try {
+            new Intl.DateTimeFormat("en-US", { timeZone: value });
+            known = true;
+        } catch {
+            known = false;
+        }
+        knownZones.set(value, known);
+    }
+    return known;
+}
+
 export function isTheme(value: unknown): value is ThemePreference {
     return value === "LIGHT" || value === "DARK" || value === "SYSTEM";
 }
@@ -57,6 +84,7 @@ export function normalizePreferences(raw: unknown): ConfirmedPreferences {
     return {
         currency: isCurrencyCode(source["currency"]) ? source["currency"] : DEFAULT_PREFERENCES.currency,
         locale: isLocaleCode(source["locale"]) ? source["locale"] : DEFAULT_PREFERENCES.locale,
+        timeZone: isTimeZoneCode(source["timeZone"]) ? source["timeZone"] : DEFAULT_PREFERENCES.timeZone,
         theme: isTheme(source["theme"]) ? source["theme"] : DEFAULT_PREFERENCES.theme,
         updatedAt: typeof updatedAt === "string" ? updatedAt : null,
     };

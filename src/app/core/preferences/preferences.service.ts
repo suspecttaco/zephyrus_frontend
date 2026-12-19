@@ -83,7 +83,8 @@ export class PreferencesService {
         return this.loading;
     }
 
-    saveFormat(changes: { currency?: string; locale?: string }): Promise<SaveResult> {
+    // `timeZone: null` reinicia la zona al defecto del servidor.
+    saveFormat(changes: { currency?: string; locale?: string; timeZone?: string | null }): Promise<SaveResult> {
         return this.request(changes, false);
     }
 
@@ -211,7 +212,7 @@ export class PreferencesService {
     private diff(change: PreferencesChange): PreferencesChange {
         const confirmed = this.confirmedState();
         const body: PreferencesChange = {};
-        for (const key of ["currency", "locale", "theme"] as const) {
+        for (const key of ["currency", "locale", "timeZone", "theme"] as const) {
             const value = change[key];
             if (value === undefined) {
                 continue;
@@ -225,7 +226,7 @@ export class PreferencesService {
 
     private adopt(userId: string, preferences: ConfirmedPreferences): void {
         this.confirmedState.set(preferences);
-        setFormat({ locale: preferences.locale, currency: preferences.currency });
+        setFormat({ locale: preferences.locale, currency: preferences.currency, timeZone: preferences.timeZone });
         this.cache.write(userId, preferences);
     }
 

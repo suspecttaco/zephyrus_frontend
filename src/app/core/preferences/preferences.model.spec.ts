@@ -1,10 +1,18 @@
-import { DEFAULT_PREFERENCES, isCurrencyCode, isLocaleCode, isTheme, normalizePreferences } from "./preferences.model";
+import {
+    DEFAULT_PREFERENCES,
+    isCurrencyCode,
+    isLocaleCode,
+    isTheme,
+    isTimeZoneCode,
+    normalizePreferences,
+} from "./preferences.model";
 
 const VALID = {
     userId: "u1",
     currency: "USD",
     locale: "en-US",
     theme: "DARK",
+    timeZone: "America/Mazatlan",
     updatedAt: "2026-12-15T18:00:00.000Z",
 };
 
@@ -14,13 +22,21 @@ describe("normalizePreferences", () => {
             currency: "USD",
             locale: "en-US",
             theme: "DARK",
+            timeZone: "America/Mazatlan",
             updatedAt: "2026-12-15T18:00:00.000Z",
         });
     });
 
     it("los valores de fábrica conservan updatedAt nulo", () => {
         expect(
-            normalizePreferences({ ...VALID, currency: "MXN", locale: "es-MX", theme: "LIGHT", updatedAt: null }),
+            normalizePreferences({
+                ...VALID,
+                currency: "MXN",
+                locale: "es-MX",
+                theme: "LIGHT",
+                timeZone: "America/Mexico_City",
+                updatedAt: null,
+            }),
         ).toEqual({
             ...DEFAULT_PREFERENCES,
             updatedAt: null,
@@ -38,6 +54,25 @@ describe("normalizePreferences", () => {
         [{ theme: "dark" }, { currency: "USD", locale: "en-US", theme: "LIGHT" }],
     ])("la clave inválida %j se sustituye sola", (patch, expected) => {
         expect(normalizePreferences({ ...VALID, ...patch })).toMatchObject(expected);
+    });
+
+    it.each([
+        [{ timeZone: "Marte/Olympus" }, "America/Mexico_City"],
+        [{ timeZone: "" }, "America/Mexico_City"],
+        [{ timeZone: 7 }, "America/Mexico_City"],
+        [{ timeZone: null }, "America/Mexico_City"],
+        [{ timeZone: "Asia/Kolkata" }, "Asia/Kolkata"],
+    ])("la zona %j se valida sola: da %s y no descarta moneda ni tema", (patch, zone) => {
+        expect(normalizePreferences({ ...VALID, ...patch })).toMatchObject({
+            timeZone: zone,
+            currency: "USD",
+            theme: "DARK",
+        });
+    });
+
+    it("una respuesta sin la llave de zona usa el defecto", () => {
+        const { timeZone: _omitted, ...legacy } = VALID;
+        expect(normalizePreferences(legacy).timeZone).toBe("America/Mexico_City");
     });
 
     it.each([null, undefined, 42, "texto", []])("una respuesta que no es un objeto (%j) da los defectos", (raw) => {
@@ -58,6 +93,13 @@ describe("validadores", () => {
     it("locale", () => {
         expect(["es-MX", "en-US", "pt-BR", "es-ES"].every((value) => isLocaleCode(value))).toBe(true);
         expect(["", "zz-ZZ", "###", 3].some((value) => isLocaleCode(value))).toBe(false);
+    });
+
+    it("zona horaria: valida con Intl y no contra el catálogo", () => {
+        expect(["America/Mazatlan", "UTC", "Asia/Kolkata", "Pacific/Kiritimati"].every((v) => isTimeZoneCode(v))).toBe(
+            true,
+        );
+        expect(["", "Marte/Olympus", "mexico city", 3, null].some((v) => isTimeZoneCode(v))).toBe(false);
     });
 
     it("tema", () => {

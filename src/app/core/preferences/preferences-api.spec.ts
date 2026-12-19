@@ -36,6 +36,28 @@ describe("PreferencesApi", () => {
         http.verify();
     });
 
+    it("PATCH de la zona: solo la llave que cambia, y null para reiniciar", () => {
+        const { api, http } = setup();
+        api.update(USER, { timeZone: "America/Mazatlan" }).subscribe();
+        const change = http.expectOne(`/api/v1/usuarios/${USER}/preferencias`);
+        expect(change.request.serializeBody()).toBe('{"timeZone":"America/Mazatlan"}');
+        change.flush({});
+        api.update(USER, { timeZone: null }).subscribe();
+        const reset = http.expectOne(`/api/v1/usuarios/${USER}/preferencias`);
+        expect(reset.request.serializeBody()).toBe('{"timeZone":null}');
+        reset.flush({});
+        http.verify();
+    });
+
+    it("GET /zonas-horarias sin parámetros", () => {
+        const { api, http } = setup();
+        api.timeZones().subscribe();
+        const request = http.expectOne("/api/v1/zonas-horarias");
+        expect(request.request.method).toBe("GET");
+        request.flush({ data: [] });
+        http.verify();
+    });
+
     it("el id viaja codificado en la ruta", () => {
         const { api, http } = setup();
         api.get("a/b").subscribe();
