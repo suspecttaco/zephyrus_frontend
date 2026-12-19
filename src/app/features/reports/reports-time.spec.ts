@@ -9,6 +9,7 @@ import {
     shiftMonth,
     windowFor,
 } from "./reports-time";
+import { setFormat } from "@app/shared";
 
 const at = (iso: string) => new Date(iso);
 
@@ -66,5 +67,22 @@ describe("reports-time", () => {
 
     it("shiftMonth cruza años", () => {
         expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+    });
+});
+
+describe("reports-time con la zona del usuario", () => {
+    const edge = at("2026-12-01T06:30:00Z");
+
+    it("el mes en curso del borde 2026-12-01T06:30Z es diciembre en Ciudad de México y noviembre en Mazatlán", () => {
+        expect(currentMonth(edge)).toBe("2026-12");
+        setFormat({ locale: "es-MX", currency: "MXN", timeZone: "America/Mazatlan" });
+        expect(currentMonth(edge)).toBe("2026-11");
+    });
+
+    it("los límites de mes y la ventana usan el desfase de la zona del usuario", () => {
+        setFormat({ locale: "es-MX", currency: "MXN", timeZone: "America/Mazatlan" });
+        expect(monthBounds("2026-12")).toEqual({ from: "2026-12-01T00:00:00-07:00", to: "2027-01-01T00:00:00-07:00" });
+        expect(windowFor("3m", edge)).toEqual({ from: "2026-09-01T00:00:00-07:00", to: "2026-12-01T00:00:00-07:00" });
+        expect(civilOf("2026-12-01T06:30:00Z")).toBe("2026-11-30");
     });
 });

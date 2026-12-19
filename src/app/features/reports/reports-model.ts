@@ -2,7 +2,6 @@ import type { components } from "@app/core/api";
 import { addCivilDays, civilStartIso, isCivilDate, parseMoney, todayCivil } from "@app/shared";
 import { REPORTS_TEXTS } from "./reports-texts";
 import {
-    BUSINESS_TIME_ZONE,
     civilDaysBetween,
     lastDayOfMonth,
     MAX_BUDGET_DAYS,
@@ -111,13 +110,13 @@ export function buildBudgetBody(draft: BudgetDraft, groupId: string): CreateBudg
         groupId,
         categoryId: draft.categoryId,
         limitAmountInCents: limit,
-        periodStart: civilStartIso(bounds.first, BUSINESS_TIME_ZONE),
-        periodEnd: civilStartIso(addCivilDays(bounds.last, 1), BUSINESS_TIME_ZONE),
+        periodStart: civilStartIso(bounds.first, undefined),
+        periodEnd: civilStartIso(addCivilDays(bounds.last, 1), undefined),
     };
 }
 
 export function monthOfBudget(budget: Pick<Budget, "periodStart">): string {
-    return todayCivil(new Date(budget.periodStart), BUSINESS_TIME_ZONE).slice(0, 7);
+    return todayCivil(new Date(budget.periodStart), undefined).slice(0, 7);
 }
 
 export type ExportFormat = "excel" | "csv" | "pdf";

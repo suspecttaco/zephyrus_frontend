@@ -1,8 +1,5 @@
 import { addCivilDays, civilStartIso, shiftMonth, todayCivil } from "@app/shared";
 
-// La del backend (`timeZone` del reporte mensual): el «mes» de la persona y el de los reportes deben coincidir al viajar.
-export const BUSINESS_TIME_ZONE = "America/Mexico_City";
-
 export const MONTHS_BACK = 60;
 export const MONTHS_FORWARD = 1;
 export const BUDGET_MONTHS_FORWARD = 12;
@@ -21,15 +18,15 @@ export interface PeriodQuery {
 }
 
 export function currentMonth(now: Date): string {
-    return todayCivil(now, BUSINESS_TIME_ZONE).slice(0, 7);
+    return todayCivil(now, undefined).slice(0, 7);
 }
 
 export { shiftMonth };
 
 export function monthBounds(month: string): { from: string; to: string } {
     return {
-        from: civilStartIso(`${month}-01`, BUSINESS_TIME_ZONE),
-        to: civilStartIso(`${shiftMonth(month, 1)}-01`, BUSINESS_TIME_ZONE),
+        from: civilStartIso(`${month}-01`, undefined),
+        to: civilStartIso(`${shiftMonth(month, 1)}-01`, undefined),
     };
 }
 
@@ -48,8 +45,8 @@ export function windowFor(period: Exclude<PeriodKey, "mes">, now: Date): { from:
     const current = currentMonth(now);
     const first = shiftMonth(current, -(WINDOW_MONTHS[period] - 1));
     return {
-        from: civilStartIso(`${first}-01`, BUSINESS_TIME_ZONE),
-        to: civilStartIso(`${shiftMonth(current, 1)}-01`, BUSINESS_TIME_ZONE),
+        from: civilStartIso(`${first}-01`, undefined),
+        to: civilStartIso(`${shiftMonth(current, 1)}-01`, undefined),
     };
 }
 
@@ -72,5 +69,5 @@ export function lastDayOfMonth(month: string): string {
 }
 
 export function civilOf(iso: string): string {
-    return todayCivil(new Date(iso), BUSINESS_TIME_ZONE);
+    return todayCivil(new Date(iso), undefined);
 }
