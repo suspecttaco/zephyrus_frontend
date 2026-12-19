@@ -124,13 +124,13 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
                     <ng-container [ngTemplateOutlet]="alertsBlock" />
                     <div class="contents md:order-3 md:col-span-7 md:flex md:flex-col md:gap-gutter-md">
                         <ng-container [ngTemplateOutlet]="accountsBlock" />
+                        <ng-container [ngTemplateOutlet]="upcomingBlock" />
+                    </div>
+                    <div class="contents md:order-3 md:col-span-5 md:flex md:flex-col md:gap-gutter-md">
                         <ng-container [ngTemplateOutlet]="monthBlock" />
                         <ng-container [ngTemplateOutlet]="owedBlock" />
                     </div>
-                    <div class="contents md:order-3 md:col-span-5 md:flex md:flex-col md:gap-gutter-md">
-                        <ng-container [ngTemplateOutlet]="upcomingBlock" />
-                        <ng-container [ngTemplateOutlet]="recentBlock" />
-                    </div>
+                    <ng-container [ngTemplateOutlet]="recentBlock" />
                 </div>
 
                 <ng-template #alertsBlock>
@@ -158,7 +158,7 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
                 </ng-template>
                 <ng-template #upcomingBlock>
                     <zx-dashboard-upcoming
-                        class="zx-item-in order-5"
+                        class="zx-item-in order-5 md:flex md:flex-1 md:flex-col md:[&>section]:flex-1"
                         style="--zx-index: 4"
                         [summary]="data"
                         [days]="days()"
@@ -168,11 +168,15 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
                     />
                 </ng-template>
                 <ng-template #owedBlock>
-                    <zx-dashboard-people class="zx-item-in order-6" style="--zx-index: 5" [summary]="data" />
+                    <zx-dashboard-people
+                        class="zx-item-in order-6 md:flex md:flex-1 md:flex-col md:[&>section]:flex-1"
+                        style="--zx-index: 5"
+                        [summary]="data"
+                    />
                 </ng-template>
                 <ng-template #recentBlock>
                     <zx-dashboard-recent
-                        class="zx-item-in order-7"
+                        class="zx-item-in order-7 md:order-4 md:col-span-12"
                         style="--zx-index: 6"
                         [movements]="data.recentMovements"
                         [totals]="data.monthMovements"

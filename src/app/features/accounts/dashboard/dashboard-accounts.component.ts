@@ -89,7 +89,7 @@ type AccountItem = DashboardAccounts["items"][number];
                         }
                         <ul
                             role="list"
-                            class="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-gutter-sm p-0"
+                            class="zx-up m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-gutter-sm p-0"
                         >
                             @for (item of group.accounts; track item.id; let i = $index) {
                                 <li

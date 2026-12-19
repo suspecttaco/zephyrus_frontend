@@ -17,7 +17,7 @@ const BLOCKS = [
     "zx-dashboard-recent",
 ];
 
-const MAX_HEIGHT: Record<number, number> = { 412: 3600, 768: 3200, 1280: 2300, 1440: 2200, 1536: 2200, 1920: 1900 };
+const MAX_HEIGHT: Record<number, number> = { 412: 3600, 768: 3200, 1280: 2300, 1440: 2200, 1536: 2200, 1920: 2000 };
 const MAX_BAND = 0.08;
 const MAX_GAP = 48;
 const MAX_COLUMN_DIFF = 300;
@@ -198,34 +198,74 @@ test.describe("inicio: geometría del tablero", () => {
         console.log(`MEDIDAS ${report.join(" | ")}`);
     });
 
-    test("desde 768 px hay dos columnas (cuentas, mes y te deben; próximos pagos y recientes justo debajo) también a 1536 px o más", async ({
+    test("desde 768 px el tablero es un sándwich: saldo arriba, dos columnas que terminan a la misma altura (cuentas y próximos; Debes y Te deben) y recientes abajo sin huecos", async ({
         page,
         request,
     }, info) => {
         test.skip(info.project.name !== "desktop", "Cada ancho se fija con setViewportSize en un solo proyecto");
+        test.setTimeout(120_000);
         await seed(page, request);
-        for (const width of [768, 1280, 1920]) {
+        const report: string[] = [];
+        for (const width of [768, 1280, 1440, 1920]) {
             await page.setViewportSize({ width, height: 900 });
             await expect(board(page)).toBeVisible();
             await expect.poll(async () => analyse(await measure(page)).columnCount).toBe(2);
+            await page.waitForTimeout(700);
             const box = async (name: string) => {
                 const found = await page.locator(name).boundingBox();
-                return { x: found?.x ?? -1, top: found?.y ?? -1, bottom: (found?.y ?? 0) + (found?.height ?? 0) };
+                return {
+                    x: found?.x ?? -1,
+                    width: found?.width ?? 0,
+                    top: found?.y ?? -1,
+                    bottom: (found?.y ?? 0) + (found?.height ?? 0),
+                };
             };
+            const balance = await box("zx-dashboard-balance");
             const accounts = await box("zx-dashboard-accounts");
+            const upcoming = await box("zx-dashboard-upcoming");
             const month = await box("zx-dashboard-month-total");
             const people = await box("zx-dashboard-people");
-            const upcoming = await box("zx-dashboard-upcoming");
             const recent = await box("zx-dashboard-recent");
-            expect(upcoming.x, `lateral a ${String(width)}`).toBeGreaterThan(accounts.x + 1);
-            for (const left of [month, people]) {
-                expect(Math.abs(left.x - accounts.x)).toBeLessThanOrEqual(1);
-            }
-            expect(Math.abs(recent.x - upcoming.x)).toBeLessThanOrEqual(1);
-            const gap = recent.top - upcoming.bottom;
-            expect(gap, `recientes bajo próximos a ${String(width)}`).toBeGreaterThanOrEqual(0);
-            expect(gap).toBeLessThanOrEqual(MAX_GAP);
+            expect(month.x, `derecha a ${String(width)}`).toBeGreaterThan(accounts.x + 1);
+            expect(Math.abs(upcoming.x - accounts.x)).toBeLessThanOrEqual(1);
+            expect(Math.abs(people.x - month.x)).toBeLessThanOrEqual(1);
+            expect(upcoming.top).toBeGreaterThanOrEqual(accounts.bottom);
+            expect(people.top).toBeGreaterThanOrEqual(month.bottom);
+            expect(accounts.top).toBeGreaterThanOrEqual(balance.bottom);
+            const leftBottom = upcoming.bottom;
+            const rightBottom = people.bottom;
+            const unevenness = Math.abs(leftBottom - rightBottom);
+            const gap = recent.top - Math.max(leftBottom, rightBottom);
+            report.push(
+                `${String(width)}: desnivel ${unevenness.toFixed(1)}, hueco a recientes ${gap.toFixed(1)}, ` +
+                    `recientes ${recent.width.toFixed(0)} px`,
+            );
+            expect(unevenness, `desnivel a ${String(width)}`).toBeLessThanOrEqual(2);
+            expect(gap, `hueco a recientes a ${String(width)}`).toBeGreaterThanOrEqual(0);
+            expect(gap).toBeLessThanOrEqual(16);
+            expect(
+                Math.abs(recent.x - balance.x),
+                `recientes alineados con saldo a ${String(width)}`,
+            ).toBeLessThanOrEqual(1);
+            expect(recent.width).toBeGreaterThan(upcoming.width + month.width);
         }
+        console.log(`SANDWICH ${report.join(" | ")}`);
+    });
+
+    test("el orden del DOM es saldo, alertas, cuentas, próximos pagos, Debes, Te deben y recientes", async ({
+        page,
+        request,
+    }, info) => {
+        test.skip(info.project.name !== "desktop", "El orden del DOM es el mismo en ambos proyectos");
+        await seed(page, request);
+        const order = await board(page).evaluate((region) =>
+            [
+                ...region.querySelectorAll(
+                    "zx-dashboard-balance, zx-dashboard-alerts, zx-dashboard-accounts, zx-dashboard-upcoming, zx-dashboard-month-total, zx-dashboard-people, zx-dashboard-recent",
+                ),
+            ].map((el) => el.tagName.toLowerCase().replace("zx-dashboard-", "")),
+        );
+        expect(order).toEqual(["balance", "alerts", "accounts", "upcoming", "month-total", "people", "recent"]);
     });
 
     test("en móvil el orden es saldo, alertas, cuentas, Debes este mes, Próximos pagos, Te deben y Recientes", async ({

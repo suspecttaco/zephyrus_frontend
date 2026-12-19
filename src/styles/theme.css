@@ -401,3 +401,73 @@
         scroll-behavior: auto !important;
     }
 }
+
+/* Ampliación del 5 % de las filas del tablero (Mis cuentas y Movimientos recientes) sin transform. */
+.zx-up.text-title-md,
+.zx-up .text-title-md {
+    font-size: 16.8px;
+    line-height: 23.1px;
+}
+
+.zx-up.text-mono-md,
+.zx-up .text-mono-md {
+    font-size: 14.7px;
+    line-height: 21px;
+}
+
+.zx-up.text-label-lg,
+.zx-up .text-label-lg {
+    font-size: 14.7px;
+    line-height: 21px;
+}
+
+.zx-up.text-label-md,
+.zx-up .text-label-md {
+    font-size: 12.6px;
+    line-height: 16.8px;
+}
+
+.zx-up.gap-gutter-xs,
+.zx-up .gap-gutter-xs {
+    gap: 4.2px;
+}
+
+.zx-up.gap-gutter-sm,
+.zx-up .gap-gutter-sm {
+    gap: 8.4px;
+}
+
+.zx-up.gap-x-gutter-sm,
+.zx-up .gap-x-gutter-sm {
+    column-gap: 8.4px;
+}
+
+.zx-up.gap-x-gutter-md,
+.zx-up .gap-x-gutter-md {
+    column-gap: 16.8px;
+}
+
+.zx-up.p-gutter-sm,
+.zx-up .p-gutter-sm {
+    padding: 8.4px;
+}
+
+.zx-up.px-gutter-sm,
+.zx-up .px-gutter-sm {
+    padding-inline: 8.4px;
+}
+
+.zx-up.py-gutter-xs,
+.zx-up .py-gutter-xs {
+    padding-block: 4.2px;
+}
+
+.zx-up.h-8,
+.zx-up .h-8 {
+    height: 33.6px;
+}
+
+.zx-up.w-8,
+.zx-up .w-8 {
+    width: 33.6px;
+}

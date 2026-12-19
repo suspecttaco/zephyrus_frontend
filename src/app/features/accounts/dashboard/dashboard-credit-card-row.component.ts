@@ -39,7 +39,7 @@ const LINK =
         SplitBarComponent,
         ValueFlashDirective,
     ],
-    host: { class: "flex flex-col gap-gutter-xs rounded border border-outline-variant p-gutter-sm" },
+    host: { class: "zx-up flex flex-col gap-gutter-xs rounded border border-outline-variant p-gutter-sm" },
     template: `
         <div class="flex items-start justify-between gap-gutter-sm">
             <div class="flex min-w-0 flex-wrap items-center gap-x-gutter-sm">

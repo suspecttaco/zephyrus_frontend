@@ -54,6 +54,7 @@ const ACCESSIBLE: Record<MovementKind, (amount: string) => string> = {
     host: {
         role: "listitem",
         class: "zx-item-in flex items-start",
+        "[class.zx-up]": "compact()",
         "[class.gap-gutter-md]": "!compact()",
         "[class.py-gutter-md]": "!compact()",
         "[class.gap-gutter-sm]": "compact()",
