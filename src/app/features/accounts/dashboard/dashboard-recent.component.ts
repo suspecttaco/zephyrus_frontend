@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { buttonClasses, CardDirective, DisclosureComponent, EmptyStateComponent } from "@app/shared";
-import type { GlobalMovement, MovementTotals } from "../movements/movement-model";
+import type { GlobalMovement } from "../movements/movement-model";
 import { MovementRowComponent } from "../movements/movement-row.component";
-import { MovementTotalsComponent } from "../movements/movement-totals.component";
 import { MOVEMENT_TEXTS } from "../movements/movements-texts";
 import { originParams } from "../movements/return-target";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
@@ -13,14 +12,7 @@ export const RECENT_VISIBLE = 5;
 @Component({
     selector: "zx-dashboard-recent",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
-        CardDirective,
-        DisclosureComponent,
-        EmptyStateComponent,
-        MovementRowComponent,
-        MovementTotalsComponent,
-        RouterLink,
-    ],
+    imports: [CardDirective, DisclosureComponent, EmptyStateComponent, MovementRowComponent, RouterLink],
     host: { class: "block" },
     template: `
         <section zxCard density="compact" class="flex flex-col gap-gutter-sm" aria-labelledby="dash-recent-title">
@@ -30,7 +22,6 @@ export const RECENT_VISIBLE = 5;
                 </h2>
                 <a [class]="linkClasses" routerLink="/movimientos">{{ texts.viewAll }}</a>
             </div>
-            <zx-movement-totals [totals]="totals()" period="month" density="compact" />
             @if (movements().length === 0) {
                 <zx-empty-state
                     icon="receipt_long"
@@ -74,7 +65,6 @@ export const RECENT_VISIBLE = 5;
 })
 export class DashboardRecentComponent {
     readonly movements = input.required<readonly GlobalMovement[]>();
-    readonly totals = input.required<MovementTotals>();
     readonly canWrite = input(false);
 
     protected readonly texts = DASHBOARD_TEXTS;

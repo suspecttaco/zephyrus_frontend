@@ -3,7 +3,7 @@ import { provideRouter } from "@angular/router";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import type { GlobalMovement } from "../movements/movement-model";
-import { emptySummary, globalMovement } from "./dashboard-fixtures";
+import { globalMovement } from "./dashboard-fixtures";
 import { DashboardRecentComponent } from "./dashboard-recent.component";
 
 function setup(movements: GlobalMovement[], canWrite = true) {
@@ -16,14 +16,6 @@ function setup(movements: GlobalMovement[], canWrite = true) {
     });
     const fixture = TestBed.createComponent(DashboardRecentComponent);
     fixture.componentRef.setInput("movements", movements);
-    fixture.componentRef.setInput("totals", {
-        ...emptySummary().monthMovements,
-        incomeInCents: 500_000,
-        expenseInCents: 125_000,
-        netInCents: 375_000,
-        incomeCount: 1,
-        expenseCount: 2,
-    });
     fixture.componentRef.setInput("canWrite", canWrite);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -53,13 +45,10 @@ describe("DashboardRecentComponent", () => {
         expect(v.el.querySelector("zx-disclosure")).toBeNull();
     });
 
-    it("los totales del mes van en una tira compacta, con las cuatro cifras y sus conteos", () => {
+    it("los totales del mes ya no se repiten aquí: viven en el saldo", () => {
         const v = setup([globalMovement()]);
-        const tiles = [...v.el.querySelectorAll("zx-movement-totals [data-testid^='total-']")];
-        expect(tiles).toHaveLength(4);
-        expect(tiles.every((tile) => tile.className.includes("py-gutter-xs"))).toBe(true);
-        expect(spacedText(tiles[0])).toContain("$5,000.00");
-        expect(spacedText(tiles[0])).toContain("1 movimiento");
+        expect(v.el.querySelector("zx-movement-totals")).toBeNull();
+        expect(v.el.querySelector("[data-testid^='total-']")).toBeNull();
     });
 
     it("lista diez movimientos de los tres tipos con filas globales", () => {
@@ -92,16 +81,6 @@ describe("DashboardRecentComponent", () => {
         expect(v.rows()[0].querySelector(".sr-only")?.textContent.trim()).toBe(
             "Transferencia de $500.00 de Nómina BBVA a Ahorro",
         );
-    });
-
-    it("muestra los totales del mes con sus etiquetas «del mes»", () => {
-        const v = setup([globalMovement()]);
-        const totals = spacedText(query(v.el, "zx-movement-totals"));
-        expect(totals).toContain("Ingresos del mes");
-        expect(totals).toContain("Egresos del mes");
-        expect(totals).toContain("Balance del mes");
-        expect(totals).toContain("Transferencias");
-        expect(query(v.el, "zx-movement-totals section").getAttribute("aria-label")).toBe("Totales del mes");
     });
 
     it("ofrece «Ver todos los movimientos» hacia /movimientos", () => {

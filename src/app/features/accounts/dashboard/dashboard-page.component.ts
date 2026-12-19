@@ -120,6 +120,8 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
                         [class]="hasAlerts() ? 'xl:col-span-7' : ''"
                         style="--zx-index: 0"
                         [accounts]="data.accounts"
+                        [month]="data.monthMovements"
+                        [dueInCents]="board.raw.owes.month.totalInCents"
                     />
                     <ng-container [ngTemplateOutlet]="alertsBlock" />
                     <div class="contents md:order-3 md:col-span-7 md:flex md:flex-col md:gap-gutter-md">
@@ -179,7 +181,6 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
                         class="zx-item-in order-7 md:order-4 md:col-span-12"
                         style="--zx-index: 6"
                         [movements]="data.recentMovements"
-                        [totals]="data.monthMovements"
                         [canWrite]="canWrite()"
                     />
                 </ng-template>

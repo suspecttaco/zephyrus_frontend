@@ -44,6 +44,8 @@ describe("las pantallas siguen la preferencia sin cambiar cifras ni peticiones (
     it("tablero: saldo total", () => {
         const fixture = TestBed.createComponent(DashboardBalanceComponent);
         fixture.componentRef.setInput("accounts", fullSummary().accounts);
+        fixture.componentRef.setInput("month", fullSummary().monthMovements);
+        fixture.componentRef.setInput("dueInCents", 0);
         fixture.detectChanges();
         const el = fixture.nativeElement as HTMLElement;
         const assets = () => (el.querySelector("[data-testid='assets']")?.textContent ?? "").trim();

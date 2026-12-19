@@ -17,7 +17,7 @@ const BLOCKS = [
     "zx-dashboard-recent",
 ];
 
-const MAX_HEIGHT: Record<number, number> = { 412: 3700, 768: 3200, 1280: 2300, 1440: 2200, 1536: 2200, 1920: 2100 };
+const MAX_HEIGHT: Record<number, number> = { 412: 3900, 768: 3200, 1280: 2400, 1440: 2300, 1536: 2300, 1920: 2200 };
 const MAX_BAND = 0.08;
 const MAX_GAP = 48;
 const MAX_COLUMN_DIFF = 300;

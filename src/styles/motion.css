@@ -63,6 +63,10 @@ details[open] > .zx-details-body {
     animation: zx-bar-in var(--zx-duration-slow) var(--zx-ease-standard) backwards;
 }
 
+.zx-ring-fill {
+    animation: zx-ring-in var(--zx-duration-slow) var(--zx-ease-standard) backwards;
+}
+
 .zx-chart-in {
     transform-origin: center;
     animation: zx-chart-in var(--zx-duration-slow) var(--zx-ease-enter) backwards;
@@ -166,6 +170,12 @@ details[open] > .zx-details-body {
     }
 }
 
+@keyframes zx-ring-in {
+    from {
+        stroke-dasharray: 0 100;
+    }
+}
+
 @keyframes zx-chart-in {
     from {
         opacity: 0;
@@ -240,6 +250,7 @@ details[open] > .zx-details-body {
     .zx-scrim,
     .zx-drawer-panel,
     .zx-chart-in,
+    .zx-ring-fill,
     .zx-chart-grow-y,
     .zx-chart-grow-x,
     .zx-error-msg {
