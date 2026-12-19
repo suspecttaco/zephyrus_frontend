@@ -6,7 +6,7 @@ import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { NOW, TIME_ZONE } from "@app/shared";
+import { NOW, TIME_ZONE, setFormat } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { DashboardPageComponent } from "./dashboard-page.component";
 import { card, emptySummary, fullSummary, upcoming } from "./dashboard-fixtures";
@@ -22,7 +22,11 @@ async function settle(fixture: ComponentFixture<unknown>) {
     }
 }
 
-async function open(url = "/", as: "MEMBER" | "READER" = "MEMBER") {
+async function open(
+    url = "/",
+    as: "MEMBER" | "READER" = "MEMBER",
+    clock: { now: string; userZone: boolean } = { now: "2026-12-12T18:00:00Z", userZone: false },
+) {
     role.set(as);
     TestBed.configureTestingModule({
         providers: [
@@ -36,8 +40,8 @@ async function open(url = "/", as: "MEMBER" | "READER" = "MEMBER") {
                 provide: AuthService,
                 useValue: { status: signal("authenticated"), role, user: signal({ name: "Ana López" }) },
             },
-            { provide: NOW, useValue: () => new Date("2026-12-12T18:00:00Z") },
-            { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+            { provide: NOW, useValue: () => new Date(clock.now) },
+            ...(clock.userZone ? [] : [{ provide: TIME_ZONE, useValue: "America/Mexico_City" }]),
         ],
     });
     const harness = await RouterTestingHarness.create();
@@ -308,5 +312,18 @@ describe("DashboardPageComponent: vacíos y roles", () => {
         await v.harness.navigateByUrl("/");
         await settle(v.fixture);
         expect(v.one().request.params.get("recentLimit")).toBe("10");
+    });
+
+    it("con la zona del usuario: al cambiarla y volver al Inicio se pide /tablero otra vez y la cabecera usa el día de la nueva zona", async () => {
+        const v = await open("/", "MEMBER", { now: "2026-12-18T06:30:00Z", userZone: true });
+        await v.respond(v.one(), fullSummary());
+        expect(query(v.el, "zx-page-header p").textContent.trim()).toBe("Viernes, 18 de diciembre");
+        await v.harness.navigateByUrl("/otra");
+        await settle(v.fixture);
+        setFormat({ locale: "es-MX", currency: "MXN", timeZone: "America/Mazatlan" });
+        await v.harness.navigateByUrl("/");
+        await settle(v.fixture);
+        expect(v.requests()).toHaveLength(1);
+        expect(query(v.el, "zx-page-header p").textContent.trim()).toBe("Jueves, 17 de diciembre");
     });
 });

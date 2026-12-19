@@ -30,6 +30,7 @@ test.describe("contrato de preferencias (sin interfaz)", () => {
             currency: "MXN",
             theme: "LIGHT",
             locale: "es-MX",
+            timeZone: "America/Mexico_City",
             updatedAt: null,
         });
     });
