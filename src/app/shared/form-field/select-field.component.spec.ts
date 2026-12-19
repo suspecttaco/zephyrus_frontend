@@ -65,6 +65,39 @@ function plain() {
     return { fixture, host: fixture.componentInstance, el, select: () => query(el, "select") as HTMLSelectElement };
 }
 
+@Component({
+    imports: [SelectFieldComponent],
+    template: `<zx-select-field label="Zona" [options]="options" [(value)]="value" />`,
+})
+class GroupedHostComponent {
+    readonly options: SelectOption[] = [
+        { value: "A/1", label: "Uno", group: "América" },
+        { value: "A/2", label: "Dos", group: "América" },
+        { value: "E/1", label: "Tres", group: "Europa" },
+        { value: "U", label: "UTC" },
+    ];
+    readonly value = signal("A/2");
+}
+
+describe("SelectFieldComponent: grupos", () => {
+    it("agrupa las opciones consecutivas en optgroup y deja sin grupo las demás", () => {
+        const fixture = TestBed.createComponent(GroupedHostComponent);
+        fixture.detectChanges();
+        const select = query(fixture.nativeElement as HTMLElement, "select") as HTMLSelectElement;
+        const groups = [...select.querySelectorAll("optgroup")];
+        expect(groups.map((group) => group.label)).toEqual(["América", "Europa"]);
+        expect([...groups[0].querySelectorAll("option")].map((option) => option.value)).toEqual(["A/1", "A/2"]);
+        expect(select.querySelector(":scope > option")?.textContent.trim()).toBe("UTC");
+        expect(select.value).toBe("A/2");
+    });
+
+    it("sin ningún grupo la lista es plana, como siempre", () => {
+        const { select } = plain();
+        expect(select().querySelectorAll("optgroup")).toHaveLength(0);
+        expect(select().querySelectorAll(":scope > option")).toHaveLength(3);
+    });
+});
+
 describe("SelectFieldComponent", () => {
     it("enlaza la etiqueta con el select, mide 44 px y lista las opciones", () => {
         const { el, select } = plain();
