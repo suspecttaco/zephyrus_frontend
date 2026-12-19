@@ -22,6 +22,7 @@ import { availableNavItems, listItems, SHELL_NAV_ITEMS, visibleNavItems } from "
 import { openNavDrawer } from "./nav-drawer.component";
 import { SHELL_TEXTS } from "./shell-texts";
 import { SidebarComponent } from "./sidebar.component";
+import { TimeZoneProposalComponent } from "./time-zone-proposal.component";
 
 function pathOf(url: string): string {
     return url.split(/[?#]/)[0] ?? url;
@@ -30,7 +31,13 @@ function pathOf(url: string): string {
 @Component({
     selector: "zx-shell",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AppHeaderComponent, HouseholdSwitcherComponent, RouterOutlet, SidebarComponent],
+    imports: [
+        AppHeaderComponent,
+        HouseholdSwitcherComponent,
+        RouterOutlet,
+        SidebarComponent,
+        TimeZoneProposalComponent,
+    ],
     host: { class: "zx-below-banner-pad block min-h-dvh bg-background text-on-background" },
     template: `
         <a
@@ -51,6 +58,7 @@ function pathOf(url: string): string {
                     tabindex="-1"
                     class="mx-auto w-full max-w-content flex-1 p-gutter-md pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] focus:outline-none lg:p-gutter-xl"
                 >
+                    <zx-time-zone-proposal />
                     <div #route [attr.data-route-key]="routeKey()">
                         <router-outlet />
                     </div>

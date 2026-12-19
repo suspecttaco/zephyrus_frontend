@@ -16,7 +16,16 @@ export const SHELL_TEXTS = {
     goHome: "Ir al inicio",
     householdLabel: "Hogar activo:",
     householdLoading: "Cargando hogares",
+    zoneProposalLabel: "Zona horaria",
+    zoneProposalAccept: "Usar esta zona",
+    zoneProposalLater: "Ahora no",
+    zoneProposalSaving: "Guardando…",
+    zoneProposalError: "No pudimos guardar la zona. Intenta de nuevo.",
 } as const;
+
+export function zoneProposalText(city: string, offset: string): string {
+    return `Tu dispositivo está en ${city} (${offset}). ¿Usar esta zona para tus cortes, pagos y reportes?`;
+}
 
 export function bellLabel(count: number | null): string {
     return count !== null && count > 0

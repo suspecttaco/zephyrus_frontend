@@ -54,7 +54,7 @@ async function setup(paths: string[] = ["", "perfil", "cuentas"], role = signal<
 }
 
 const main = (root: HTMLElement) => query(root, "main");
-const container = (root: HTMLElement) => main(root).firstElementChild as HTMLElement;
+const container = (root: HTMLElement) => query(main(root), ":scope > div");
 
 describe("ShellComponent", () => {
     afterEach(() => {
