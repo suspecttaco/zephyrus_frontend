@@ -7,7 +7,7 @@ import { expectTouchTarget } from "./support/geometry";
 
 type Request = Parameters<typeof registerViaApi>[0];
 
-// Una compra hecha el día de corte entra al ciclo siguiente y su mensualidad no se puede pagar aún (409).
+// El corte nunca cae hoy: estos casos prueban la ventana de pago de un día cualquiera; el día del corte tiene su propio archivo (pay-installment-on-cutoff-day.e2e.ts).
 const cutOffDay = () => (Number(civilToday().slice(-2)) === 10 ? 11 : 10);
 
 async function start(page: Page, request: Request) {
