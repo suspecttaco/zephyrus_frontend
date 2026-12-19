@@ -6,7 +6,7 @@ import { errorInterceptor } from "@app/core/api";
 import { AuthService, type SessionUser } from "@app/core/auth";
 import { PREFERENCES_STORAGE, PreferencesService } from "@app/core/preferences";
 import { THEME_STORAGE } from "@app/core/theme";
-import { NOW, TIME_ZONE, ToastService, formatCurrency, formatLocale } from "@app/shared";
+import { NOW, ToastService, formatCurrency, formatLocale, formatTimeZone } from "@app/shared";
 import { query, queryButton } from "@app/testing/dom";
 import { PreferencesSectionComponent } from "./preferences-section.component";
 
@@ -37,6 +37,13 @@ const CURRENCIES = [
     "USD",
     "UYU",
 ].map((code) => ({ code, name: code, minorUnits: 2 }));
+const ZONES = [
+    ["America/Argentina/Buenos_Aires", "Buenos Aires"],
+    ["America/Mazatlan", "Mazatlan"],
+    ["America/Mexico_City", "Mexico City"],
+    ["Asia/Kolkata", "Kolkata"],
+    ["UTC", "UTC"],
+].map(([code, name]) => ({ code, name }));
 const LOCALES = ["en-GB", "en-US", "es-AR", "es-CO", "es-ES", "es-MX", "pt-BR"].map((code) => ({ code, name: code }));
 
 class FakeStorage {
@@ -53,7 +60,15 @@ class FakeStorage {
 }
 
 function body(patch: Record<string, unknown> = {}) {
-    return { userId: USER.id, currency: "MXN", locale: "es-MX", theme: "LIGHT", updatedAt: null, ...patch };
+    return {
+        userId: USER.id,
+        currency: "MXN",
+        locale: "es-MX",
+        theme: "LIGHT",
+        timeZone: "America/Mexico_City",
+        updatedAt: null,
+        ...patch,
+    };
 }
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -61,9 +76,16 @@ const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 interface Options {
     preferences?: Record<string, unknown> | "failed";
     catalogs?: "ready" | "pending";
+    zones?: "ready" | "pending" | "error" | "empty";
+    now?: string;
 }
 
-async function setup({ preferences = body(), catalogs = "ready" }: Options = {}) {
+async function setup({
+    preferences = body(),
+    catalogs = "ready",
+    zones = catalogs,
+    now = "2026-12-06T18:00:00Z",
+}: Options = {}) {
     TestBed.configureTestingModule({
         providers: [
             provideHttpClient(withInterceptors([errorInterceptor])),
@@ -71,8 +93,7 @@ async function setup({ preferences = body(), catalogs = "ready" }: Options = {})
             { provide: AuthService, useValue: { user: signal<SessionUser | null>(USER) } },
             { provide: PREFERENCES_STORAGE, useValue: new FakeStorage() },
             { provide: THEME_STORAGE, useValue: new FakeStorage() },
-            { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
-            { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+            { provide: NOW, useValue: () => new Date(now) },
         ],
     });
     const http = TestBed.inject(HttpTestingController);
@@ -102,6 +123,16 @@ async function setup({ preferences = body(), catalogs = "ready" }: Options = {})
     if (catalogs === "ready") {
         http.expectOne("/api/v1/monedas").flush({ data: CURRENCIES });
         http.expectOne("/api/v1/locales").flush({ data: LOCALES });
+    }
+    if (zones === "ready" || zones === "empty") {
+        http.expectOne("/api/v1/zonas-horarias").flush({ data: zones === "ready" ? ZONES : [] });
+    } else if (zones === "error") {
+        http.expectOne("/api/v1/zonas-horarias").flush(
+            { error: { code: "internal_server_error", message: "x" } },
+            { status: 500, statusText: "x" },
+        );
+    }
+    if (catalogs === "ready" || zones !== "pending") {
         await tick();
         fixture.detectChanges();
     }
@@ -112,6 +143,31 @@ type Ctx = Awaited<ReturnType<typeof setup>>;
 
 function currencySelect(el: HTMLElement): HTMLSelectElement {
     return query(el, "[data-testid='preferences-currency'] select") as HTMLSelectElement;
+}
+
+function zoneSelect(el: HTMLElement): HTMLSelectElement {
+    return query(el, "[data-testid='preferences-time-zone'] select") as HTMLSelectElement;
+}
+
+function zoneSearch(el: HTMLElement): HTMLInputElement {
+    return query(el, "[data-testid='preferences-time-zone'] input") as HTMLInputElement;
+}
+
+function search(ctx: Ctx, text: string): void {
+    const input = zoneSearch(ctx.el);
+    input.value = text;
+    input.dispatchEvent(new Event("input"));
+    ctx.fixture.detectChanges();
+}
+
+function defaultZoneButton(el: HTMLElement): HTMLButtonElement {
+    const found = [...el.querySelectorAll("button")].find((button) =>
+        button.textContent.includes("Usar la zona por defecto"),
+    );
+    if (!found) {
+        throw new Error("Falta el botón de la zona por defecto");
+    }
+    return found;
 }
 
 function localeSelect(el: HTMLElement): HTMLSelectElement {
@@ -163,10 +219,10 @@ afterEach(() => {
 });
 
 describe("PreferencesSectionComponent: filas y textos (R5)", () => {
-    it("tiene tres filas: tema, moneda y formato regional con sus ayudas exactas", async () => {
+    it("tiene cuatro filas: tema, moneda, formato regional y zona horaria con sus ayudas exactas", async () => {
         const { el } = await setup();
         const rows = el.querySelectorAll("ul > li");
-        expect(rows).toHaveLength(3);
+        expect(rows).toHaveLength(4);
         expect(el.querySelector("ul")?.classList.contains("divide-y")).toBe(true);
         expect(rows[0].textContent).toContain("Modo oscuro");
         expect(rows[0].textContent).toContain("Se guarda en tu cuenta y se aplica en todos tus dispositivos.");
@@ -178,7 +234,13 @@ describe("PreferencesSectionComponent: filas y textos (R5)", () => {
         expect(rows[2].textContent).toContain(
             "Cambia cómo se escriben cifras y fechas. Los textos de la aplicación siguen en español.",
         );
-        expect(el.textContent).toContain("Valores por defecto: peso mexicano, español de México y tema claro.");
+        expect(rows[3].querySelector("label[for]")?.textContent.trim()).toBe("Buscar zona");
+        expect(rows[3].textContent).toContain(
+            "Cambia el día en que empiezan y terminan tus cortes, pagos y reportes. Tus movimientos y montos no cambian. Si no ves la tuya, busca la ciudad más cercana.",
+        );
+        expect(el.textContent).toContain(
+            "Valores por defecto: peso mexicano, español de México y tema claro. No cambia tu zona horaria.",
+        );
     });
 
     it("las etiquetas de las opciones salen en español y el valor es el código", async () => {
@@ -266,11 +328,12 @@ describe("PreferencesSectionComponent: botones y bloqueos (R5, R6)", () => {
 
     it("bloqueado con los catálogos pendientes y con esqueleto en su lugar", async () => {
         const { el, http } = await setup({ catalogs: "pending" });
-        expect(el.querySelectorAll("zx-skeleton")).toHaveLength(2);
+        expect(el.querySelectorAll("zx-skeleton")).toHaveLength(3);
         expect(el.querySelector("select")).toBeNull();
         expect(saveButton(el).getAttribute("aria-disabled")).toBe("true");
         http.expectOne("/api/v1/monedas");
         http.expectOne("/api/v1/locales");
+        http.expectOne("/api/v1/zonas-horarias");
     });
 
     it("«Restablecer» está bloqueado en el estado de fábrica y se habilita con otra moneda guardada", async () => {
@@ -455,6 +518,7 @@ describe("PreferencesSectionComponent: carga y catálogos (R1, R4)", () => {
             .expectOne("/api/v1/monedas")
             .flush({ error: { code: "internal_server_error", message: "x" } }, { status: 500, statusText: "x" });
         ctx.http.expectOne("/api/v1/locales").flush({ data: LOCALES });
+        ctx.http.expectOne("/api/v1/zonas-horarias").flush({ data: ZONES });
         await settle(ctx.fixture);
         const row = query(ctx.el, "[data-testid='preferences-currency']");
         expect(row.textContent).toContain("No pudimos cargar las monedas.");
@@ -550,5 +614,210 @@ describe("PreferencesSectionComponent: tema (R3)", () => {
         await settle(ctx.fixture);
         expect(toggle.getAttribute("aria-checked")).toBe("false");
         expect(ctx.toasts.toasts()[0]?.message).toContain("No se pudo guardar el tema en tu cuenta.");
+    });
+});
+
+describe("PreferencesSectionComponent: zona horaria (F31)", () => {
+    const FIXED = "2026-12-18T06:30:00Z";
+    const previewTime = (el: HTMLElement) => query(el, "[data-testid='preview-time']").textContent.trim();
+    const previewDate = (el: HTMLElement) => query(el, "[data-testid='preview-date']").textContent.trim();
+    const results = (el: HTMLElement) => query(el, "[data-testid='zone-results']").textContent.trim();
+
+    it("la fila muestra la zona actual con su desfase, agrupada por región, y la búsqueda con descripción en vivo", async () => {
+        const { el } = await setup();
+        const select = zoneSelect(el);
+        expect(select.value).toBe("America/Mexico_City");
+        expect(select.selectedOptions[0].textContent.trim()).toBe("Mexico City · UTC\u221206:00");
+        expect([...select.querySelectorAll("optgroup")].map((group) => group.label)).toEqual([
+            "América",
+            "Asia",
+            "UTC",
+        ]);
+        expect(select.querySelectorAll("option")).toHaveLength(5);
+        expect(select.getAttribute("aria-describedby")).not.toBe("");
+        expect(results(el)).toBe("5 zonas");
+        expect(query(el, "[data-testid='zone-results']").getAttribute("aria-live")).toBe("polite");
+        for (const control of [zoneSelect(el), zoneSearch(el), defaultZoneButton(el)]) {
+            expect(control.className).toContain("min-h-11");
+        }
+    });
+
+    it("muestra un esqueleto mientras carga y no hay select", async () => {
+        const { el, http } = await setup({ catalogs: "ready", zones: "pending" });
+        const row = query(el, "[data-testid='preferences-time-zone']");
+        expect(row.querySelector("zx-skeleton")).not.toBeNull();
+        expect(row.querySelector("select")).toBeNull();
+        http.expectOne("/api/v1/zonas-horarias");
+    });
+
+    it("con error muestra la alerta con «Reintentar», deja el campo bloqueado con la zona actual y no impide guardar la moneda", async () => {
+        const ctx = await setup({ zones: "error" });
+        const row = query(ctx.el, "[data-testid='preferences-time-zone']");
+        expect(row.textContent).toContain("No pudimos cargar las zonas horarias.");
+        expect(zoneSelect(ctx.el).disabled).toBe(true);
+        expect(zoneSelect(ctx.el).selectedOptions[0].textContent.trim()).toBe("Mexico City · UTC\u221206:00");
+        choose(ctx, currencySelect(ctx.el), "USD");
+        expect(saveButton(ctx.el).getAttribute("aria-disabled")).toBeNull();
+        queryButton(row, "button").click();
+        ctx.http.expectOne("/api/v1/zonas-horarias").flush({ data: ZONES });
+        await settle(ctx.fixture);
+        expect(zoneSelect(ctx.el).disabled).toBe(false);
+        expect(zoneSelect(ctx.el).options).toHaveLength(5);
+    });
+
+    it("una respuesta sin entradas dice «No hay zonas horarias disponibles.» y bloquea el campo", async () => {
+        const { el } = await setup({ zones: "empty" });
+        expect(query(el, "[data-testid='zones-empty']").textContent).toContain("No hay zonas horarias disponibles.");
+        expect(zoneSelect(el).disabled).toBe(true);
+        expect(el.querySelector("[data-testid='zone-results']")).toBeNull();
+    });
+
+    it("«mazat» deja Mazatlan más la opción actual y anuncia el número de resultados", async () => {
+        const ctx = await setup();
+        search(ctx, "mazat");
+        expect([...zoneSelect(ctx.el).options].map((option) => option.value)).toEqual([
+            "America/Mazatlan",
+            "America/Mexico_City",
+        ]);
+        expect(zoneSelect(ctx.el).value).toBe("America/Mexico_City");
+        expect(results(ctx.el)).toBe("1 zona coincide");
+    });
+
+    it("sin coincidencias dice «Ninguna zona coincide con “…”» y conserva la opción actual", async () => {
+        const ctx = await setup();
+        search(ctx, "zzzz");
+        expect(results(ctx.el)).toBe("Ninguna zona coincide con “zzzz”");
+        expect([...zoneSelect(ctx.el).options].map((option) => option.value)).toEqual(["America/Mexico_City"]);
+    });
+
+    it("la tecla Enter en la búsqueda no envía el formulario", async () => {
+        const ctx = await setup();
+        search(ctx, "mazat");
+        const event = new KeyboardEvent("keydown", { key: "Enter", cancelable: true, bubbles: true });
+        zoneSearch(ctx.el).dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+    });
+
+    it("elegir otra zona habilita Guardar y el PATCH es exactamente { timeZone }", async () => {
+        const ctx = await setup({ preferences: body({ updatedAt: SAVED_AT }) });
+        expect(saveButton(ctx.el).getAttribute("aria-disabled")).toBe("true");
+        choose(ctx, zoneSelect(ctx.el), "America/Mazatlan");
+        expect(saveButton(ctx.el).getAttribute("aria-disabled")).toBeNull();
+        expect(ctx.fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+        expect(formatTimeZone()).toBe("America/Mexico_City");
+        await save(ctx);
+        const request = patch(ctx.http);
+        expect(request.request.body).toEqual({ timeZone: "America/Mazatlan" });
+        request.flush(body({ timeZone: "America/Mazatlan", updatedAt: SAVED_AT }));
+        await settle(ctx.fixture);
+        expect(ctx.toasts.toasts().map((toast) => toast.message)).toContain("Preferencias guardadas.");
+        expect(formatTimeZone()).toBe("America/Mazatlan");
+        expect(ctx.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+    });
+
+    it("la zona viaja junto a la moneda cuando cambian las dos", async () => {
+        const ctx = await setup({ preferences: body({ updatedAt: SAVED_AT }) });
+        choose(ctx, currencySelect(ctx.el), "USD");
+        choose(ctx, zoneSelect(ctx.el), "Asia/Kolkata");
+        await save(ctx);
+        expect(patch(ctx.http).request.body).toEqual({ currency: "USD", timeZone: "Asia/Kolkata" });
+    });
+
+    it("«Usar la zona por defecto» envía { timeZone: null }, vuelve a Mexico City y queda deshabilitada", async () => {
+        const ctx = await setup({ preferences: body({ timeZone: "America/Mazatlan", updatedAt: SAVED_AT }) });
+        expect(zoneSelect(ctx.el).value).toBe("America/Mazatlan");
+        expect(defaultZoneButton(ctx.el).getAttribute("aria-disabled")).toBeNull();
+        defaultZoneButton(ctx.el).click();
+        ctx.fixture.detectChanges();
+        const request = patch(ctx.http);
+        expect(request.request.body).toEqual({ timeZone: null });
+        request.flush(body({ updatedAt: SAVED_AT }));
+        await settle(ctx.fixture);
+        expect(zoneSelect(ctx.el).value).toBe("America/Mexico_City");
+        expect(defaultZoneButton(ctx.el).getAttribute("aria-disabled")).toBe("true");
+        expect(ctx.toasts.toasts().map((toast) => toast.message)).toContain("Zona restablecida.");
+        expect(formatTimeZone()).toBe("America/Mexico_City");
+    });
+
+    it("«Usar la zona por defecto» está deshabilitada cuando la zona ya es la del defecto", async () => {
+        const { el } = await setup();
+        expect(defaultZoneButton(el).getAttribute("aria-disabled")).toBe("true");
+    });
+
+    it("«Restablecer» general no envía la zona y la deja como estaba", async () => {
+        const ctx = await setup({
+            preferences: body({ currency: "USD", timeZone: "America/Mazatlan", updatedAt: SAVED_AT }),
+        });
+        resetButton(ctx.el).click();
+        const request = patch(ctx.http);
+        expect(request.request.body).toEqual({ currency: null, locale: null, theme: null });
+        request.flush(body({ timeZone: "America/Mazatlan", updatedAt: SAVED_AT }));
+        await settle(ctx.fixture);
+        expect(zoneSelect(ctx.el).value).toBe("America/Mazatlan");
+    });
+
+    it("un 400 por timeZone se muestra ligado al campo y sin alerta general", async () => {
+        const ctx = await setup({ preferences: body({ updatedAt: SAVED_AT }) });
+        choose(ctx, zoneSelect(ctx.el), "America/Mazatlan");
+        await save(ctx);
+        patch(ctx.http).flush(
+            {
+                error: {
+                    code: "invalid_request",
+                    message: "x",
+                    details: [{ field: "timeZone", message: "Invalid value." }],
+                },
+            },
+            { status: 400, statusText: "err" },
+        );
+        await settle(ctx.fixture);
+        const row = query(ctx.el, "[data-testid='preferences-time-zone']");
+        expect(row.textContent).toContain("Elige una zona horaria de la lista.");
+        expect(row.querySelector(".zx-error-msg")).not.toBeNull();
+        expect(alerts(ctx.el)).toEqual([]);
+        expect(document.activeElement).toBe(zoneSelect(ctx.el));
+        saveButton(ctx.el).click();
+        ctx.http.expectNone((request) => request.method === "PATCH");
+    });
+
+    it("un error genérico da la alerta del formulario y deja la zona confirmada intacta", async () => {
+        const ctx = await setup({ preferences: body({ updatedAt: SAVED_AT }) });
+        choose(ctx, zoneSelect(ctx.el), "America/Mazatlan");
+        await save(ctx);
+        patch(ctx.http).flush(
+            { error: { code: "internal_server_error", message: "x" } },
+            { status: 500, statusText: "x" },
+        );
+        await settle(ctx.fixture);
+        expect(alerts(ctx.el)[0]).toContain("No pudimos guardar tus preferencias.");
+        expect(formatTimeZone()).toBe("America/Mexico_City");
+        expect(zoneSelect(ctx.el).value).toBe("America/Mazatlan");
+    });
+
+    it("una zona guardada que ya no está en el catálogo aparece como «(ya no disponible)»", async () => {
+        const { el } = await setup({ preferences: body({ timeZone: "America/Ojinaga", updatedAt: SAVED_AT }) });
+        const first = zoneSelect(el).options[0];
+        expect(first.value).toBe("America/Ojinaga");
+        expect(first.textContent.trim()).toBe("America/Ojinaga (ya no disponible)");
+    });
+
+    it("la vista previa muestra la hora y el día de la zona elegida con 2026-12-18T06:30:00Z", async () => {
+        const ctx = await setup({ now: FIXED });
+        expect(previewTime(ctx.el)).toBe("Hora en tu zona: 00:30");
+        expect(previewDate(ctx.el)).toBe("Viernes, 18 de diciembre");
+        choose(ctx, zoneSelect(ctx.el), "America/Mazatlan");
+        expect(previewTime(ctx.el)).toBe("Hora en tu zona: 23:30");
+        expect(previewDate(ctx.el)).toBe("Jueves, 17 de diciembre");
+        expect(formatTimeZone()).toBe("America/Mexico_City");
+    });
+
+    it("el cambio de zona anima la hora y el resumen con zx-value-flash", async () => {
+        const ctx = await setup({ now: FIXED });
+        choose(ctx, zoneSelect(ctx.el), "America/Mazatlan");
+        search(ctx, "mazat");
+        await settle(ctx.fixture);
+        expect(query(ctx.el, "[data-testid='preview-time']").classList.contains("zx-value-flash")).toBe(true);
+        expect(query(ctx.el, "[data-testid='zone-results']").classList.contains("zx-value-flash")).toBe(true);
+        expect(ctx.el.classList.contains("zx-content-in")).toBe(true);
     });
 });

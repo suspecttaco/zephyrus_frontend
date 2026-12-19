@@ -4,8 +4,11 @@ import { ApiError, describeApiError } from "@app/core/api";
 import {
     DEFAULT_PREFERENCES,
     PreferenceCatalogs,
+    filterZones,
+    matchingZones,
     PreferencesService,
     withCurrentOption,
+    zoneOption,
     type CatalogKind,
 } from "@app/core/preferences";
 import { ThemeService } from "@app/core/theme";
@@ -16,12 +19,14 @@ import {
     SelectFieldComponent,
     SkeletonComponent,
     SwitchComponent,
-    TIME_ZONE,
+    TextFieldComponent,
     ToastService,
     ValueFlashDirective,
     bindServerErrors,
+    DEFAULT_TIME_ZONE,
     formatDate,
     formatMoney,
+    formatTime,
 } from "@app/shared";
 import { PREFERENCES_MESSAGES, PREFERENCES_TEXTS } from "./preferences-texts";
 
@@ -41,6 +46,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
         SelectFieldComponent,
         SkeletonComponent,
         SwitchComponent,
+        TextFieldComponent,
         ValueFlashDirective,
     ],
     host: { class: "zx-content-in block" },
@@ -108,6 +114,59 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         }
                     }
                 </li>
+                <li class="flex flex-col gap-gutter-sm py-gutter-md last:pb-0" data-testid="preferences-time-zone">
+                    @if (pending("timeZones")) {
+                        <zx-skeleton kind="list" [rows]="1" />
+                    } @else {
+                        @if (zonesAvailable()) {
+                            <zx-text-field
+                                [label]="texts.zoneSearch"
+                                autocomplete="off"
+                                [(value)]="zoneQuery"
+                                (keydown.enter)="$event.preventDefault()"
+                            />
+                            <span
+                                class="font-label text-label-md text-on-surface-variant"
+                                role="status"
+                                aria-live="polite"
+                                [zxValueFlash]="zoneSummary()"
+                                data-testid="zone-results"
+                                >{{ zoneSummary() }}</span
+                            >
+                        }
+                        <zx-select-field
+                            [label]="texts.timeZone"
+                            [hint]="texts.timeZoneHint"
+                            [options]="zoneOptions()"
+                            [formField]="prefsForm.timeZone"
+                        />
+                        @if (catalogs.timeZones().status === "error") {
+                            <div class="flex flex-wrap items-center gap-gutter-sm">
+                                <zx-alert class="min-w-0 flex-1" variant="error">{{
+                                    texts.catalogError(texts.timeZones)
+                                }}</zx-alert>
+                                <button zxButton type="button" variant="secondary" (click)="retry('timeZones')">
+                                    {{ texts.retry }}
+                                </button>
+                            </div>
+                        } @else if (!zonesAvailable()) {
+                            <zx-alert variant="info" data-testid="zones-empty">{{ texts.zonesEmpty }}</zx-alert>
+                        }
+                        <div>
+                            <button
+                                zxButton
+                                type="button"
+                                variant="secondary"
+                                [blocked]="defaultZoneBlocked()"
+                                [loading]="resettingZone()"
+                                [loadingLabel]="texts.saving"
+                                (click)="onResetZone()"
+                            >
+                                {{ texts.useDefaultZone }}
+                            </button>
+                        </div>
+                    }
+                </li>
             </ul>
 
             <div
@@ -126,6 +185,12 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                 <span class="text-body-md text-on-surface" [zxValueFlash]="previewDate()" data-testid="preview-date">{{
                     previewDate()
                 }}</span>
+                <span
+                    class="text-body-md tabular-nums text-on-surface"
+                    [zxValueFlash]="previewTime()"
+                    data-testid="preview-time"
+                    >{{ texts.previewTime }}: {{ previewTime() }}</span
+                >
             </div>
 
             <div class="flex flex-col gap-gutter-xs">
@@ -165,28 +230,42 @@ export class PreferencesSectionComponent {
     protected readonly theme = inject(ThemeService);
     private readonly toasts = inject(ToastService);
     private readonly now = inject(NOW);
-    private readonly timeZone = inject(TIME_ZONE);
 
     protected readonly texts = PREFERENCES_TEXTS;
     protected readonly formError = signal<string | null>(null);
     protected readonly resetting = signal(false);
+    protected readonly resettingZone = signal(false);
+    protected readonly zoneQuery = signal("");
 
     private readonly model = signal({
         currency: this.preferences.confirmed().currency,
         locale: this.preferences.confirmed().locale,
+        timeZone: this.preferences.confirmed().timeZone,
     });
     private seeded = this.preferences.confirmed();
 
     protected readonly prefsForm = form(this.model, (path) => {
         disabled(path.currency, { when: () => this.locked("currencies") });
         disabled(path.locale, { when: () => this.locked("locales") });
+        disabled(path.timeZone, { when: () => this.locked("timeZones") || !this.zonesAvailable() });
     });
 
     protected readonly dirty = computed(() => {
         const confirmed = this.preferences.confirmed();
-        const { currency, locale } = this.model();
-        return currency !== confirmed.currency || locale !== confirmed.locale;
+        const { currency, locale, timeZone } = this.model();
+        return currency !== confirmed.currency || locale !== confirmed.locale || timeZone !== confirmed.timeZone;
     });
+    protected readonly zonesAvailable = computed(
+        () => this.catalogs.timeZones().status === "ready" && this.catalogs.timeZones().items.length > 0,
+    );
+    protected readonly defaultZoneBlocked = computed(
+        () =>
+            this.preferences.confirmed().timeZone === DEFAULT_TIME_ZONE ||
+            this.preferences.status() !== "ready" ||
+            this.preferences.saving() ||
+            this.resetting() ||
+            this.prefsForm().submitting(),
+    );
     protected readonly saveBlocked = computed(
         () =>
             !this.dirty() ||
@@ -194,7 +273,8 @@ export class PreferencesSectionComponent {
             this.catalogs.currencies().status !== "ready" ||
             this.catalogs.locales().status !== "ready" ||
             this.preferences.saving() ||
-            this.resetting(),
+            this.resetting() ||
+            this.resettingZone(),
     );
     protected readonly resetBlocked = computed(() => {
         const { currency, locale, theme } = this.preferences.confirmed();
@@ -213,6 +293,23 @@ export class PreferencesSectionComponent {
     protected readonly localeOptions = computed(() =>
         this.options("locales", this.model().locale, this.catalogs.locales().items),
     );
+    protected readonly zoneOptions = computed(() => {
+        const current = this.model().timeZone;
+        if (!this.zonesAvailable()) {
+            return [{ value: current, label: this.zoneLabel(current), disabled: true }];
+        }
+        const filtered = filterZones(this.catalogs.timeZones().items, this.zoneQuery(), current);
+        return withCurrentOption(filtered, current, PREFERENCES_TEXTS.unavailable);
+    });
+    protected readonly zoneSummary = computed(() => {
+        const query = this.zoneQuery().trim();
+        const items = this.catalogs.timeZones().items;
+        if (query === "") {
+            return PREFERENCES_TEXTS.zonesCount(items.length);
+        }
+        const matches = matchingZones(items, query).length;
+        return matches === 0 ? PREFERENCES_TEXTS.zonesNone(query) : PREFERENCES_TEXTS.zonesMatching(matches);
+    });
     protected readonly previewMoney = computed(() => {
         const { currency, locale } = this.model();
         try {
@@ -225,9 +322,17 @@ export class PreferencesSectionComponent {
         try {
             return formatDate(
                 this.now(),
-                { now: this.now(), timeZone: this.timeZone, locale: this.model().locale },
+                { now: this.now(), timeZone: this.model().timeZone, locale: this.model().locale },
                 "long",
             );
+        } catch {
+            return "—";
+        }
+    });
+    protected readonly previewTime = computed(() => {
+        const { timeZone, locale } = this.model();
+        try {
+            return formatTime(this.now(), { timeZone, locale });
         } catch {
             return "—";
         }
@@ -241,8 +346,11 @@ export class PreferencesSectionComponent {
         effect(() => {
             const confirmed = this.preferences.confirmed();
             untracked(() => {
-                const { currency, locale } = this.model();
-                const wasDirty = currency !== this.seeded.currency || locale !== this.seeded.locale;
+                const { currency, locale, timeZone } = this.model();
+                const wasDirty =
+                    currency !== this.seeded.currency ||
+                    locale !== this.seeded.locale ||
+                    timeZone !== this.seeded.timeZone;
                 this.seeded = confirmed;
                 if (!wasDirty) {
                     this.reseed();
@@ -306,15 +414,35 @@ export class PreferencesSectionComponent {
         }
     }
 
+    protected async onResetZone(): Promise<void> {
+        if (this.defaultZoneBlocked()) {
+            return;
+        }
+        this.formError.set(null);
+        this.resettingZone.set(true);
+        const result = await this.preferences.saveFormat({ timeZone: null });
+        this.resettingZone.set(false);
+        if (result.ok) {
+            const { timeZone } = this.preferences.confirmed();
+            this.model.update((current) => ({ ...current, timeZone }));
+            this.toasts.show({ variant: "success", message: PREFERENCES_TEXTS.zoneReset });
+        } else {
+            this.formError.set(this.describe(result.error));
+        }
+    }
+
     private async attempt() {
         const confirmed = this.preferences.confirmed();
-        const { currency, locale } = this.model();
-        const changes: { currency?: string; locale?: string } = {};
+        const { currency, locale, timeZone } = this.model();
+        const changes: { currency?: string; locale?: string; timeZone?: string } = {};
         if (currency !== confirmed.currency) {
             changes.currency = currency;
         }
         if (locale !== confirmed.locale) {
             changes.locale = locale;
+        }
+        if (timeZone !== confirmed.timeZone) {
+            changes.timeZone = timeZone;
         }
         const result = await this.preferences.saveFormat(changes);
         if (result.ok) {
@@ -342,8 +470,17 @@ export class PreferencesSectionComponent {
     }
 
     private reseed(): void {
-        const { currency, locale } = this.preferences.confirmed();
-        this.prefsForm().reset({ currency, locale });
+        const { currency, locale, timeZone } = this.preferences.confirmed();
+        this.prefsForm().reset({ currency, locale, timeZone });
+        this.zoneQuery.set("");
+    }
+
+    private zoneLabel(code: string): string {
+        try {
+            return zoneOption({ code, name: code }, this.now()).label;
+        } catch {
+            return code;
+        }
     }
 
     private locked(kind: CatalogKind): boolean {
