@@ -31,7 +31,11 @@ async function setup(paths: string[] = ["", "perfil", "cuentas"], role = signal<
                 {
                     path: "",
                     component: ShellComponent,
-                    children: [...children, { path: "**", component: PageComponent }],
+                    children: [
+                        ...children,
+                        { path: "ancho", component: PageComponent, data: { layout: "wide" } },
+                        { path: "**", component: PageComponent },
+                    ],
                 },
             ]),
             {
@@ -75,6 +79,26 @@ describe("ShellComponent", () => {
         expect(content.className).toContain("pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]");
         expect(content.className).toContain("env(safe-area-inset-bottom)");
         expect(content.querySelector("#page")).not.toBeNull();
+    });
+
+    it("una ruta con layout «wide» cambia el tope y el relleno lateral del main y las demás conservan los de siempre", async () => {
+        const { harness, root } = await setup();
+        expect(main(root).getAttribute("data-layout")).toBe("default");
+        await harness.navigateByUrl("/ancho");
+        harness.fixture.detectChanges();
+        const content = main(root);
+        expect(content.getAttribute("data-layout")).toBe("wide");
+        for (const name of ["max-w-wide", "px-3", "sm:px-gutter-md", "lg:px-gutter-lg", "lg:py-gutter-xl"]) {
+            expect(content.classList.contains(name)).toBe(true);
+        }
+        expect(content.classList.contains("max-w-content")).toBe(false);
+        expect(content.className).toContain("pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]");
+        expect(content.className).toContain("env(safe-area-inset-bottom)");
+        await harness.navigateByUrl("/perfil");
+        harness.fixture.detectChanges();
+        expect(main(root).getAttribute("data-layout")).toBe("default");
+        expect(main(root).classList.contains("max-w-content")).toBe(true);
+        expect(main(root).classList.contains("max-w-wide")).toBe(false);
     });
 
     it("el shell suma el aviso de conexión al relleno superior y descuenta su altura del alto mínimo", async () => {

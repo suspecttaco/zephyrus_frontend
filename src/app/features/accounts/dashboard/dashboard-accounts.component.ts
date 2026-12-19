@@ -1,225 +1,198 @@
-import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import {
-    BadgeComponent,
     buttonClasses,
     CardDirective,
     EmptyStateComponent,
+    formatMoney,
     MoneyPipe,
-    ProgressBarComponent,
     SplitBarComponent,
     ValueFlashDirective,
 } from "@app/shared";
-import { owedOf, splitDebt, splitFill, type SplitFill } from "../own-vs-owed";
-import { TYPE_ICONS, TYPE_LABELS, TYPE_TONES } from "../account-model";
-import type { DashboardAccounts } from "./dashboard-model";
-import { usagePercentOf } from "./dashboard-model";
+import { ACCOUNT_TEXTS } from "../accounts-texts";
+import { groupAccounts, TYPE_ICONS, TYPE_LABELS, type AccountType, type UrgencyInput } from "../account-model";
+import { owedOf, splitFill, sumCards } from "../own-vs-owed";
+import { DashboardCreditCardRowComponent } from "./dashboard-credit-card-row.component";
+import type { DashboardAccounts, DashboardCard } from "./dashboard-model";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
+import { OwnOwedLegendComponent } from "./own-owed-legend.component";
+
+type AccountItem = DashboardAccounts["items"][number];
 
 @Component({
     selector: "zx-dashboard-accounts",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        BadgeComponent,
         CardDirective,
+        DashboardCreditCardRowComponent,
         EmptyStateComponent,
         MoneyPipe,
-        ProgressBarComponent,
+        OwnOwedLegendComponent,
         RouterLink,
         SplitBarComponent,
         ValueFlashDirective,
     ],
     host: { class: "block" },
     template: `
-        <section zxCard class="flex flex-col gap-gutter-lg" aria-labelledby="dash-accounts-title">
-            <div class="flex flex-col gap-gutter-md md:flex-row md:items-start md:justify-between">
-                <div class="flex min-w-0 flex-col gap-gutter-sm">
-                    <h2 id="dash-accounts-title" class="font-label text-label-lg text-on-surface-variant">
-                        {{ texts.totalAvailable }}
-                    </h2>
-                    <p
-                        class="w-fit max-w-full rounded-sm font-headline text-display-lg tabular-nums break-words"
-                        [class]="accounts().assetsInCents < 0 ? 'text-error' : 'text-on-surface'"
-                        [zxValueFlash]="accounts().assetsInCents"
-                        data-testid="assets"
+        <section zxCard density="compact" class="flex flex-col gap-gutter-sm" aria-labelledby="dash-accounts-title">
+            <h2 id="dash-accounts-title" class="font-title text-title-lg text-on-surface">{{ texts.myAccounts }}</h2>
+            @if (accounts().items.length === 0) {
+                <zx-empty-state
+                    icon="account_balance_wallet"
+                    [title]="texts.noAccountsTitle"
+                    [message]="texts.noAccountsMessage"
+                >
+                    @if (canWrite()) {
+                        <a [class]="primaryClasses" routerLink="/cuentas/nueva">{{ texts.createAccount }}</a>
+                    }
+                </zx-empty-state>
+            } @else {
+                @for (group of groups(); track group.type) {
+                    <section
+                        class="flex flex-col gap-gutter-xs"
+                        [attr.aria-labelledby]="headingId(group.type)"
+                        [attr.data-testid]="'type-section-' + group.type"
                     >
-                        {{ accounts().assetsInCents | zxMoney }}
-                    </p>
-                    @if (accounts().byType.length > 0) {
-                        <ul class="m-0 flex list-none flex-wrap gap-gutter-sm p-0" data-testid="type-chips">
-                            @for (group of accounts().byType; track group.type) {
-                                <li>
-                                    <zx-badge [tone]="tones[group.type]" [icon]="icons[group.type]">
-                                        {{ group.type === "CREDIT" ? texts.typeCreditUsed : labels[group.type] }}
-                                        {{ group.balanceInCents | zxMoney }}
-                                    </zx-badge>
+                        <h3
+                            [id]="headingId(group.type)"
+                            class="flex flex-wrap items-baseline gap-x-gutter-sm font-label text-label-lg text-on-surface-variant"
+                        >
+                            {{ group.label }}
+                            <span class="font-label text-label-md">{{ group.countText }}</span>
+                        </h3>
+                        @if (group.type === "CREDIT" && yourCards(); as mine) {
+                            <div
+                                class="zx-content-in flex flex-col gap-gutter-xs rounded bg-surface-container-low p-gutter-sm"
+                                role="group"
+                                aria-labelledby="dash-your-cards-title"
+                                data-testid="your-cards"
+                            >
+                                <span
+                                    id="dash-your-cards-title"
+                                    class="font-label text-label-lg text-on-surface-variant"
+                                    >{{ texts.yourCardsTitle }}</span
+                                >
+                                <zx-split-bar
+                                    [label]="texts.yourCardsLabel(money(mine.ownInCents), money(mine.owedInCents))"
+                                    [ownPercent]="mine.fill.ownPercent"
+                                    [owedPercent]="mine.fill.owedPercent"
+                                />
+                                <zx-own-owed-legend
+                                    [own]="mine.ownInCents"
+                                    [owed]="mine.owedInCents"
+                                    ownTestId="your-cards-own"
+                                    owedTestId="your-cards-owed"
+                                    ownKey="your-cards:own"
+                                    owedKey="your-cards:owed"
+                                />
+                            </div>
+                        }
+                        <ul
+                            role="list"
+                            class="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-gutter-sm p-0"
+                        >
+                            @for (item of group.accounts; track item.id; let i = $index) {
+                                <li
+                                    class="zx-item-in min-w-0"
+                                    [class.col-span-full]="item.type === 'CREDIT'"
+                                    [style.--zx-index]="stagger(group.offset + i)"
+                                >
+                                    @if (item.type === "CREDIT") {
+                                        <zx-dashboard-credit-card-row
+                                            [account]="item"
+                                            [card]="cardOf(item.id)"
+                                            [today]="today()"
+                                            [canWrite]="canWrite()"
+                                        />
+                                    } @else {
+                                        <a
+                                            [routerLink]="['/cuentas', item.id]"
+                                            class="flex min-h-11 items-center gap-gutter-sm rounded border border-outline-variant px-gutter-sm py-gutter-xs transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                        >
+                                            <span
+                                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-surface-container text-on-surface"
+                                                aria-hidden="true"
+                                            >
+                                                <span class="material-symbols-outlined text-title-md">{{
+                                                    icons[item.type]
+                                                }}</span>
+                                            </span>
+                                            <span class="flex min-w-0 flex-1 flex-col">
+                                                <span class="font-title text-title-md text-on-surface break-words">{{
+                                                    item.name
+                                                }}</span>
+                                                @if (owed(item) > 0) {
+                                                    <span
+                                                        class="zx-content-in w-fit rounded-sm font-label text-label-md text-on-surface-variant"
+                                                        data-testid="account-owed"
+                                                        [zxValueFlash]="owed(item)"
+                                                        [zxValueFlashKey]="item.id + ':owed'"
+                                                    >
+                                                        {{ texts.accountOwed(money(owed(item))) }}
+                                                    </span>
+                                                }
+                                            </span>
+                                            <span
+                                                class="shrink-0 text-right font-mono text-mono-md tabular-nums"
+                                                [class]="item.balanceInCents < 0 ? 'text-error' : 'text-on-surface'"
+                                            >
+                                                {{ item.balanceInCents | zxMoney }}
+                                            </span>
+                                        </a>
+                                    }
                                 </li>
                             }
                         </ul>
-                    }
-                </div>
-                <a [class]="linkClasses" routerLink="/cuentas">
-                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
-                    {{ texts.manageAccounts }}
-                </a>
-            </div>
-
-            <dl class="m-0 grid grid-cols-1 gap-gutter-md sm:grid-cols-3">
-                <div class="flex min-w-0 flex-col gap-gutter-xs rounded bg-surface-container-low p-gutter-md">
-                    <dt class="font-label text-label-md text-on-surface-variant">{{ texts.availableCredit }}</dt>
-                    <dd
-                        class="m-0 w-fit rounded-sm font-headline text-title-lg tabular-nums text-success"
-                        [zxValueFlash]="accounts().availableCreditInCents"
-                    >
-                        {{ accounts().availableCreditInCents | zxMoney }}
-                    </dd>
-                </div>
-                <div class="flex min-w-0 flex-col gap-gutter-xs rounded bg-surface-container-low p-gutter-md">
-                    <dt class="font-label text-label-md text-on-surface-variant">{{ texts.installmentDebt }}</dt>
-                    <dd
-                        class="m-0 w-fit rounded-sm font-headline text-title-lg tabular-nums text-on-surface"
-                        [zxValueFlash]="accounts().installmentDebtInCents"
-                    >
-                        {{ accounts().installmentDebtInCents | zxMoney }}
-                    </dd>
-                </div>
-                <div class="flex min-w-0 flex-col gap-gutter-xs rounded bg-surface-container-low p-gutter-md">
-                    <dt class="font-label text-label-md text-on-surface-variant">{{ texts.netWorth }}</dt>
-                    <dd
-                        class="m-0 w-fit rounded-sm font-headline text-title-lg tabular-nums"
-                        [class]="accounts().netWorthInCents < 0 ? 'text-error' : 'text-on-surface'"
-                        [zxValueFlash]="accounts().netWorthInCents"
-                    >
-                        {{ accounts().netWorthInCents | zxMoney }}
-                    </dd>
-                </div>
-            </dl>
-
-            <div class="flex flex-col gap-gutter-sm">
-                <h3 id="dash-accounts-list" class="font-title text-title-md text-on-surface">{{ texts.myAccounts }}</h3>
-                @if (accounts().items.length === 0) {
-                    <zx-empty-state
-                        icon="account_balance_wallet"
-                        [title]="texts.noAccountsTitle"
-                        [message]="texts.noAccountsMessage"
-                    >
-                        @if (canWrite()) {
-                            <a [class]="primaryClasses" routerLink="/cuentas/nueva">{{ texts.createAccount }}</a>
-                        }
-                    </zx-empty-state>
-                } @else {
-                    <ul
-                        role="list"
-                        class="m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
-                        aria-labelledby="dash-accounts-list"
-                    >
-                        @for (item of accounts().items; track item.id; let i = $index) {
-                            <li class="zx-item-in" [style.--zx-index]="stagger(i)">
-                                <a
-                                    [routerLink]="['/cuentas', item.id]"
-                                    class="flex min-h-11 flex-col gap-gutter-xs rounded px-gutter-sm py-gutter-md transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                >
-                                    <span class="flex items-center justify-between gap-gutter-md">
-                                        <span class="flex min-w-0 flex-wrap items-center gap-gutter-sm">
-                                            <span class="font-title text-title-md text-on-surface break-words">{{
-                                                item.name
-                                            }}</span>
-                                            <zx-badge [tone]="tones[item.type]" [icon]="icons[item.type]">{{
-                                                labels[item.type]
-                                            }}</zx-badge>
-                                        </span>
-                                        <span
-                                            class="shrink-0 text-right font-mono text-mono-md tabular-nums"
-                                            [class]="shown(item) < 0 ? 'text-error' : 'text-on-surface'"
-                                        >
-                                            {{ shown(item) | zxMoney }}
-                                        </span>
-                                    </span>
-                                    @if (item.type === "CREDIT") {
-                                        <span class="font-label text-label-md text-on-surface-variant">
-                                            {{ texts.typeCreditUsed }} · {{ texts.accountAvailable }}
-                                            {{ item.availableCreditInCents | zxMoney }}
-                                        </span>
-                                        @if (item.creditLimitInCents) {
-                                            @if (fill(item); as split) {
-                                                <zx-split-bar
-                                                    [label]="
-                                                        texts.splitLabel(own(item) | zxMoney, owed(item) | zxMoney)
-                                                    "
-                                                    [ownPercent]="split.ownPercent"
-                                                    [owedPercent]="split.owedPercent"
-                                                />
-                                            } @else {
-                                                <zx-progress-bar
-                                                    [label]="texts.accountUsage(item.name)"
-                                                    [value]="percent(item.usedCreditInCents, item.creditLimitInCents)"
-                                                />
-                                            }
-                                        }
-                                        @if (owed(item) > 0) {
-                                            <span
-                                                class="zx-content-in font-label text-label-md text-on-surface-variant"
-                                                data-testid="account-owed"
-                                                [zxValueFlash]="owed(item)"
-                                                [zxValueFlashKey]="item.id + ':owed'"
-                                            >
-                                                {{ texts.accountOwedOwn(owed(item) | zxMoney, own(item) | zxMoney) }}
-                                            </span>
-                                        }
-                                    } @else if (owed(item) > 0) {
-                                        <span
-                                            class="zx-content-in w-fit rounded-sm font-label text-label-md text-on-surface-variant"
-                                            data-testid="account-owed"
-                                            [zxValueFlash]="owed(item)"
-                                            [zxValueFlashKey]="item.id + ':owed'"
-                                        >
-                                            {{ texts.accountOwed(owed(item) | zxMoney) }}
-                                        </span>
-                                    }
-                                </a>
-                            </li>
-                        }
-                    </ul>
+                    </section>
                 }
-            </div>
+            }
         </section>
     `,
 })
 export class DashboardAccountsComponent {
     readonly accounts = input.required<DashboardAccounts>();
+    readonly cards = input<readonly DashboardCard[]>([]);
+    readonly today = input("");
     readonly canWrite = input(false);
 
     protected readonly texts = DASHBOARD_TEXTS;
-    protected readonly labels = TYPE_LABELS;
     protected readonly icons = TYPE_ICONS;
-    protected readonly tones = TYPE_TONES;
     protected readonly primaryClasses = buttonClasses("primary");
-    protected readonly linkClasses = buttonClasses("secondary");
+    private readonly cardsById = computed(() => new Map(this.cards().map((card) => [card.accountId, card])));
+    protected readonly groups = computed(() => {
+        const urgency = new Map<string, UrgencyInput>(this.cardsById());
+        let offset = 0;
+        return groupAccounts<AccountItem>(this.accounts().items, urgency).map((group) => {
+            const view = {
+                type: group.type,
+                accounts: group.accounts,
+                label: TYPE_LABELS[group.type],
+                countText: ACCOUNT_TEXTS.typeCount(group.accounts.length),
+                offset,
+            };
+            offset += group.accounts.length;
+            return view;
+        });
+    });
+    protected readonly yourCards = computed(() => {
+        const sums = sumCards(this.cards());
+        return sums.owedInCents > 0 && sums.debtInCents > 0 ? { ...sums, fill: splitFill(100, sums) } : null;
+    });
 
-    protected shown(item: DashboardAccounts["items"][number]): number {
-        return item.type === "CREDIT" ? (item.usedCreditInCents ?? 0) : item.balanceInCents;
+    protected cardOf(id: string): DashboardCard | null {
+        return this.cardsById().get(id) ?? null;
     }
 
-    protected percent(used: number | null, limit: number | null): number {
-        return used === null ? 0 : (usagePercentOf(used, limit) ?? 0);
-    }
-
-    protected owed(item: DashboardAccounts["items"][number]): number {
+    protected owed(item: AccountItem): number {
         return owedOf(item.owedToMeInCents);
     }
 
-    protected own(item: DashboardAccounts["items"][number]): number {
-        return item.ownShareInCents ?? 0;
+    protected money(cents: number): string {
+        return formatMoney(cents);
     }
 
-    protected fill(item: DashboardAccounts["items"][number]): SplitFill | null {
-        const own = item.ownShareInCents;
-        const owed = this.owed(item);
-        const used =
-            item.usedCreditInCents === null ? null : usagePercentOf(item.usedCreditInCents, item.creditLimitInCents);
-        // La lista no trae la deuda total: con parte propia, total = propia + por cobrar; con parte propia 0 todo el relleno es por cobrar.
-        const split = item.type === "CREDIT" ? splitDebt((own ?? 0) + owed, own, owed) : null;
-        return used === null || split === null ? null : splitFill(used, split);
+    protected headingId(type: AccountType): string {
+        return `dash-accounts-${type.toLowerCase()}`;
     }
 
     protected stagger(index: number): number {

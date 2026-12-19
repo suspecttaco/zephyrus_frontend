@@ -10,7 +10,7 @@ import {
     signal,
     viewChild,
 } from "@angular/core";
-import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from "@angular/router";
+import { ActivatedRoute, NavigationEnd, Router, RouterOutlet, type ActivatedRouteSnapshot } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import { NoticeWatcher, UnreadCountService } from "@app/core/notifications";
@@ -24,8 +24,26 @@ import { SHELL_TEXTS } from "./shell-texts";
 import { SidebarComponent } from "./sidebar.component";
 import { TimeZoneProposalComponent } from "./time-zone-proposal.component";
 
+const MAIN_WIDTH = {
+    default: "max-w-content p-gutter-md lg:p-gutter-xl",
+    // Solo el relleno lateral cambia; el vertical de escritorio se conserva para que el contenido no suba al pasar de una vista a otra.
+    wide: "max-w-wide px-3 sm:px-gutter-md lg:px-gutter-lg lg:py-gutter-xl",
+} as const;
+
+export type ShellLayout = keyof typeof MAIN_WIDTH;
+
 function pathOf(url: string): string {
     return url.split(/[?#]/)[0] ?? url;
+}
+
+function layoutOf(root: ActivatedRouteSnapshot): ShellLayout {
+    let found: ShellLayout = "default";
+    for (let node: ActivatedRouteSnapshot | null = root; node !== null; node = node.firstChild) {
+        if (node.routeConfig?.data?.["layout"] === "wide") {
+            found = "wide";
+        }
+    }
+    return found;
 }
 
 @Component({
@@ -56,7 +74,9 @@ function pathOf(url: string): string {
                     #main
                     id="contenido"
                     tabindex="-1"
-                    class="mx-auto w-full max-w-content flex-1 p-gutter-md pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] focus:outline-none lg:p-gutter-xl"
+                    class="mx-auto w-full flex-1 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] focus:outline-none"
+                    [class]="mainClasses()"
+                    [attr.data-layout]="layout()"
                 >
                     <zx-time-zone-proposal />
                     <div #route [attr.data-route-key]="routeKey()">
@@ -84,6 +104,8 @@ export class ShellComponent {
     // El rol puede cambiar con la sesión abierta: la lista se recalcula y el panel móvil comparte la misma.
     protected readonly sidebarItems = computed(() => listItems(visibleNavItems(this.available, this.role())));
     protected readonly routeKey = signal<string | null>(null);
+    protected readonly layout = signal<ShellLayout>("default");
+    protected readonly mainClasses = computed(() => MAIN_WIDTH[this.layout()]);
 
     constructor() {
         const destroyed = inject(DestroyRef);
@@ -126,6 +148,7 @@ export class ShellComponent {
     private onNavigated(path: string): void {
         const previous = this.routeKey();
         this.routeKey.set(path);
+        this.layout.set(layoutOf(this.router.routerState.snapshot.root));
         if (previous === null || previous === path) {
             return;
         }

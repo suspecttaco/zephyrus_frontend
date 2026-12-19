@@ -1,6 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, type AnimationCallbackEvent } from "@angular/core";
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+    input,
+    type AnimationCallbackEvent,
+} from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { AlertComponent, leaveItem } from "@app/shared";
+import { AlertComponent, formatDate, leaveItem, NOW, TIME_ZONE } from "@app/shared";
 import { buildAlerts, type DashboardSummary } from "./dashboard-model";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 
@@ -11,9 +18,11 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
     host: { class: "block" },
     template: `
         @if (list().shown.length > 0) {
-            <section class="flex flex-col gap-gutter-sm" aria-labelledby="dash-alerts-title">
-                <h2 id="dash-alerts-title" class="font-title text-title-lg text-on-surface">{{ texts.alertsTitle }}</h2>
-                <div class="flex flex-col gap-gutter-sm">
+            <section class="flex flex-col gap-gutter-xs" aria-labelledby="dash-alerts-title">
+                <h2 id="dash-alerts-title" class="font-label text-label-lg text-on-surface-variant">
+                    {{ texts.alertsTitle }}
+                </h2>
+                <div class="flex flex-col gap-gutter-xs">
                     @for (alert of list().shown; track alert.id; let i = $index) {
                         <zx-alert
                             class="zx-item-in"
@@ -35,7 +44,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                     }
                 </div>
                 @if (list().hidden > 0) {
-                    <p class="font-label text-label-md text-on-surface-variant">
+                    <p class="m-0 font-label text-label-md text-on-surface-variant">
                         {{ texts.alertsMore(list().hidden) }}
                     </p>
                 }
@@ -47,8 +56,15 @@ export class DashboardAlertsComponent {
     readonly summary = input.required<DashboardSummary>();
     readonly canWrite = input(false);
 
+    private readonly now = inject(NOW);
+    private readonly timeZone = inject(TIME_ZONE);
+
     protected readonly texts = DASHBOARD_TEXTS;
-    protected readonly list = computed(() => buildAlerts(this.summary(), this.canWrite()));
+    protected readonly list = computed(() =>
+        buildAlerts(this.summary(), this.canWrite(), (iso) =>
+            formatDate(iso, { now: this.now(), timeZone: this.timeZone }, "day"),
+        ),
+    );
 
     protected leave(event: AnimationCallbackEvent): void {
         leaveItem(event);

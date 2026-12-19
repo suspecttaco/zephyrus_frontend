@@ -3,7 +3,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
-import { emptySummary, upcoming } from "./dashboard-fixtures";
+import { card, emptySummary, upcoming } from "./dashboard-fixtures";
 import type { DashboardSummary, DashboardUpcomingItem, WindowDays } from "./dashboard-model";
 import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
 
@@ -13,6 +13,7 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
         [summary]="summary()"
         [days]="days()"
         [canWrite]="canWrite()"
+        [coveredActions]="covered()"
         (daysChanged)="changes.push($event)"
     />`,
 })
@@ -20,12 +21,19 @@ class HostComponent {
     readonly summary = signal<DashboardSummary>(emptySummary());
     readonly days = signal<WindowDays>(30);
     readonly canWrite = signal(true);
+    readonly covered = signal<ReadonlySet<string>>(new Set());
     readonly changes: WindowDays[] = [];
 }
 
 function setup(
     items: DashboardUpcomingItem[],
-    patch: { truncated?: boolean; days?: WindowDays; canWrite?: boolean } = {},
+    patch: {
+        truncated?: boolean;
+        days?: WindowDays;
+        canWrite?: boolean;
+        cards?: DashboardSummary["owes"]["cards"];
+        covered?: ReadonlySet<string>;
+    } = {},
 ) {
     TestBed.configureTestingModule({
         providers: [
@@ -38,8 +46,13 @@ function setup(
     const host = fixture.componentInstance;
     host.days.set(patch.days ?? 30);
     host.canWrite.set(patch.canWrite ?? true);
+    host.covered.set(patch.covered ?? new Set());
+    const base = emptySummary();
     host.summary.set(
-        emptySummary({ upcoming: { windowDays: patch.days ?? 30, items, truncated: patch.truncated ?? false } }),
+        emptySummary({
+            owes: { ...base.owes, cards: patch.cards ?? [] },
+            upcoming: { windowDays: patch.days ?? 30, items, truncated: patch.truncated ?? false },
+        }),
     );
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -89,7 +102,7 @@ describe("DashboardUpcomingComponent", () => {
             "handshake",
         ]);
         expect(v.text(0)).toContain("Visa Clásica");
-        expect(v.text(0)).toContain("20 dic 2026");
+        expect(v.text(0)).toContain("20 dic");
         expect(v.text(0)).toContain("En 8 días");
         expect(v.text(0)).toContain("$2,500.00");
         expect(v.text(2)).toContain("Internet");
@@ -153,6 +166,54 @@ describe("DashboardUpcomingComponent", () => {
         TestBed.resetTestingModule();
         const normal = setup([upcoming()]);
         expect(normal.el.textContent).not.toContain("Se muestran los primeros 50");
+    });
+
+    it("la fecha límite del pago de tarjeta dice a qué estado pertenece", () => {
+        const dates = {
+            cutOffDay: 18,
+            paymentDueDays: 10,
+            currentPaymentDueDate: "2026-12-28",
+            daysUntilPaymentDue: 16,
+            nextCutOffDate: "2027-01-18",
+            nextPaymentDueDate: "2027-01-28",
+        };
+        const closed = setup([upcoming({ dueDate: "2026-12-28", daysUntilDue: 16 })], { cards: [card(dates)] });
+        expect(closed.text(0)).toContain("Estado cerrado el 18 dic");
+        TestBed.resetTestingModule();
+        const open = setup([upcoming({ dueDate: "2027-01-28", daysUntilDue: 47 })], { cards: [card(dates)] });
+        expect(open.text(0)).toContain("Ciclo que cierra el 18 ene");
+        TestBed.resetTestingModule();
+        const unknown = setup([upcoming({ dueDate: "2026-12-28" })], { cards: [] });
+        expect(unknown.text(0)).not.toContain("Estado cerrado");
+    });
+
+    it("muestra las primeras 6 filas y deja el resto en «Ver N más» sin perder ninguna", () => {
+        const items = Array.from({ length: 8 }, (_, index) =>
+            upcoming({
+                sourceId: `c${String(index)}`,
+                description: `Pago ${String(index)}`,
+                dueDate: `2026-12-${String(13 + index)}`,
+                daysUntilDue: index + 1,
+            }),
+        );
+        const v = setup(items);
+        const visible = [...v.el.querySelectorAll("[data-testid='upcoming-list'] > li")];
+        const rest = [...v.el.querySelectorAll("[data-testid='upcoming-rest'] > li")];
+        expect(visible).toHaveLength(6);
+        expect(rest).toHaveLength(2);
+        expect(spacedText(query(v.el, "zx-disclosure summary"))).toBe("Ver 2 más");
+        expect((query(v.el, "zx-disclosure details") as HTMLDetailsElement).open).toBe(false);
+        expect(spacedText(rest[1])).toContain("Pago 7");
+    });
+
+    it("con 6 filas o menos no hay «Ver N más»", () => {
+        const v = setup([upcoming(), upcoming({ sourceId: "b" })]);
+        expect(v.el.querySelector("zx-disclosure")).toBeNull();
+    });
+
+    it("el aviso de truncado desaparece si la ventana elegida ya quedó cubierta", () => {
+        const far = setup([upcoming({ dueDate: "2026-12-25", daysUntilDue: 13 })], { truncated: true, days: 7 });
+        expect(far.el.querySelector("[data-testid='upcoming-truncated']")).toBeNull();
     });
 
     it("vacío: «Sin pagos en los próximos {n} días»", () => {
@@ -248,6 +309,12 @@ describe("DashboardUpcomingComponent", () => {
             );
             expect(confirms[1]).toBeUndefined();
             expect(confirms[2]?.getAttribute("href")).toContain("ocurrencia=2026-12-25");
+        });
+
+        it("no repite «Confirmar» cuando una alerta visible ya lleva esa acción", () => {
+            const v = setup(items, { covered: new Set([`${RID}|2026-12-20`]) });
+            expect(v.rows()[0].textContent).not.toContain("Confirmar");
+            expect(v.rows()[2].textContent).toContain("Confirmar");
         });
 
         it("un lector no ve «Confirmar»", () => {

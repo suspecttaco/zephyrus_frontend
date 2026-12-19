@@ -53,13 +53,17 @@ const ACCESSIBLE: Record<MovementKind, (amount: string) => string> = {
     imports: [BadgeComponent, DatePipe, MoneyPipe, RouterLink],
     host: {
         role: "listitem",
-        class: "zx-item-in flex items-start gap-gutter-md py-gutter-md",
+        class: "zx-item-in flex items-start",
+        "[class.gap-gutter-md]": "!compact()",
+        "[class.py-gutter-md]": "!compact()",
+        "[class.gap-gutter-sm]": "compact()",
+        "[class.py-gutter-xs]": "compact()",
         "[style.--zx-index]": "index()",
     },
     template: `
         <span
-            class="flex h-10 w-10 shrink-0 items-center justify-center rounded transition-colors duration-state-change"
-            [class]="iconClasses()"
+            class="flex shrink-0 items-center justify-center rounded transition-colors duration-state-change"
+            [class]="iconClasses() + (compact() ? ' h-8 w-8' : ' h-10 w-10')"
             aria-hidden="true"
         >
             <span class="material-symbols-outlined text-title-md">{{ view().icon }}</span>
@@ -179,11 +183,13 @@ export class MovementRowComponent {
     readonly index = input(0);
     readonly extraBadges = input<readonly RowBadge[]>([]);
     readonly canWrite = input(false);
+    readonly density = input<"default" | "compact">("default");
     readonly editQuery = input<Readonly<Record<string, string>>>({});
     readonly removeRequested = output<Movement | GlobalMovement>();
 
     protected readonly texts = MOVEMENT_TEXTS;
     protected readonly actionClasses = ACTION;
+    protected readonly compact = computed(() => this.density() === "compact");
     protected readonly editPolicy = computed(() => movementEditPolicy(this.movement()));
     protected readonly deletePolicy = computed(() => movementDeletePolicy(this.movement()));
     protected readonly deleteReason = computed(() => {

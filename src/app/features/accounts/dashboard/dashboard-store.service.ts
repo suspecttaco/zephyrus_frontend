@@ -4,6 +4,7 @@ import type { Subscription } from "rxjs";
 import { LIVE_ANY, liveRefresh } from "@app/core/realtime";
 import { DashboardApi } from "./dashboard-api.service";
 import { DEFAULT_DAYS, type DashboardSummary, type WindowDays } from "./dashboard-model";
+import { requestDays } from "./owes-month";
 
 export type DashboardStatus = "loading" | "ready" | "refreshing" | "error";
 
@@ -36,7 +37,7 @@ export class DashboardStore implements OnDestroy {
         this.error.set(null);
         this.refreshError.set(null);
         this.status.set(this.summary() === null ? "loading" : "refreshing");
-        this.subscription = this.api.get(days).subscribe({
+        this.subscription = this.api.get(requestDays(days)).subscribe({
             next: (summary) => {
                 if (current !== this.generation) {
                     return;
@@ -66,7 +67,7 @@ export class DashboardStore implements OnDestroy {
         }
         this.subscription?.unsubscribe();
         const current = ++this.generation;
-        this.subscription = this.api.get(this.days()).subscribe({
+        this.subscription = this.api.get(requestDays(this.days())).subscribe({
             next: (summary) => {
                 if (current === this.generation) {
                     this.summary.set(summary);

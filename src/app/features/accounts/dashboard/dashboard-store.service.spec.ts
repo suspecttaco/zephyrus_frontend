@@ -41,11 +41,15 @@ describe("DashboardStore", () => {
         expect(store.days()).toBe(30);
     });
 
-    it("pide la ventana indicada", () => {
+    it.each([
+        [7, "30"],
+        [30, "30"],
+        [90, "90"],
+    ] as const)("con la ventana elegida de %i días pide upcomingDays=%s y conserva la elegida", (days, requested) => {
         const { store, one } = setup();
-        store.load(7);
-        expect(one().request.params.get("upcomingDays")).toBe("7");
-        expect(store.days()).toBe(7);
+        store.load(days);
+        expect(one().request.params.get("upcomingDays")).toBe(requested);
+        expect(store.days()).toBe(days);
     });
 
     it("con contenido previo recarga en refreshing y lo conserva hasta que llega la respuesta", () => {
@@ -131,11 +135,11 @@ describe("DashboardStore: recarga en vivo", () => {
         vi.useRealTimers();
     });
 
-    function liveSetup() {
+    function liveSetup(days: 7 | 30 | 90 = 30) {
         const realtime = fakeRealtime();
         TestBed.overrideProvider(RealtimeClient, { useValue: realtime.client });
         const env = setup();
-        env.store.load(30);
+        env.store.load(days);
         env.one().flush(emptySummary());
         return { ...env, realtime };
     }
@@ -153,6 +157,13 @@ describe("DashboardStore: recarga en vivo", () => {
         expect(store.summary()?.accounts.items).toHaveLength(3);
         vi.advanceTimersByTime(5000);
         expect(pending()).toHaveLength(0);
+    });
+
+    it("la recarga en vivo con la ventana de 7 días también pide 30", () => {
+        const { one, realtime } = liveSetup(7);
+        realtime.emit(REAL_MESSAGES.balanceChanged);
+        vi.advanceTimersByTime(500);
+        expect(one().request.params.get("upcomingDays")).toBe("30");
     });
 
     it("las mensualidades también recargan el tablero", () => {

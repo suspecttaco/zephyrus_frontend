@@ -4,10 +4,15 @@ import { totals } from "./movement-fixtures";
 import type { MovementTotals } from "./movement-model";
 import { MovementTotalsComponent } from "./movement-totals.component";
 
-function setup(data: MovementTotals | null | undefined, period: "filter" | "month" = "filter") {
+function setup(
+    data: MovementTotals | null | undefined,
+    period: "filter" | "month" = "filter",
+    density: "default" | "compact" = "default",
+) {
     const fixture = TestBed.createComponent(MovementTotalsComponent);
     fixture.componentRef.setInput("totals", data);
     fixture.componentRef.setInput("period", period);
+    fixture.componentRef.setInput("density", density);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const metric = (id: string) => query(el, `[data-testid='total-${id}']`);
@@ -31,6 +36,18 @@ describe("MovementTotalsComponent", () => {
         expect(v.text("net")).toBe("Balance +$3,750.00");
         expect(v.text("transfer")).toBe("Transferencias $10.00 1 movimiento");
         expect(query(v.el, "section").getAttribute("aria-label")).toBe("Totales del filtro");
+    });
+
+    it("la densidad predeterminada conserva los recuadros con borde y la compacta usa una tira sin recuadros altos", () => {
+        const regular = setup(totals());
+        expect(regular.metric("income").className).toContain("border");
+        expect(regular.metric("income").className).toContain("p-gutter-md");
+        TestBed.resetTestingModule();
+        const compact = setup(totals(), "month", "compact");
+        expect(compact.metric("income").className).toContain("py-gutter-xs");
+        expect(compact.metric("income").className).not.toContain("p-gutter-md");
+        expect(compact.text("income")).toBe("Ingresos del mes $5,000.00 1 movimiento");
+        expect(compact.text("net")).toContain("+$3,750.00");
     });
 
     it("el balance negativo lleva signo y no solo color", () => {

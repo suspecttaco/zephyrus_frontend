@@ -31,6 +31,37 @@ function setup(movements: GlobalMovement[], canWrite = true) {
 }
 
 describe("DashboardRecentComponent", () => {
+    it("muestra los 5 más recientes en filas compactas y los otros 5 en «Ver 5 más», sin perder ninguno", () => {
+        const movements = Array.from({ length: 10 }, (_, index) =>
+            globalMovement({ id: `m${String(index)}`, description: `Mov ${String(index)}` }),
+        );
+        const v = setup(movements);
+        const visible = [...v.el.querySelectorAll("[data-testid='recent-list'] > zx-movement-row")];
+        const rest = [...v.el.querySelectorAll("[data-testid='recent-rest'] > zx-movement-row")];
+        expect(visible).toHaveLength(5);
+        expect(rest).toHaveLength(5);
+        expect(spacedText(visible[0])).toContain("Mov 0");
+        expect(spacedText(rest[4])).toContain("Mov 9");
+        expect(spacedText(query(v.el, "zx-disclosure summary"))).toBe("Ver 5 más");
+        expect((query(v.el, "zx-disclosure details") as HTMLDetailsElement).open).toBe(false);
+        expect(visible.every((row) => row.classList.contains("py-gutter-xs"))).toBe(true);
+        expect(visible.every((row) => !row.classList.contains("py-gutter-md"))).toBe(true);
+    });
+
+    it("con 5 movimientos o menos no hay «Ver N más»", () => {
+        const v = setup([globalMovement({ id: "a" }), globalMovement({ id: "b" })]);
+        expect(v.el.querySelector("zx-disclosure")).toBeNull();
+    });
+
+    it("los totales del mes van en una tira compacta, con las cuatro cifras y sus conteos", () => {
+        const v = setup([globalMovement()]);
+        const tiles = [...v.el.querySelectorAll("zx-movement-totals [data-testid^='total-']")];
+        expect(tiles).toHaveLength(4);
+        expect(tiles.every((tile) => tile.className.includes("py-gutter-xs"))).toBe(true);
+        expect(spacedText(tiles[0])).toContain("$5,000.00");
+        expect(spacedText(tiles[0])).toContain("1 movimiento");
+    });
+
     it("lista diez movimientos de los tres tipos con filas globales", () => {
         const movements = Array.from({ length: 10 }, (_, index) =>
             globalMovement({

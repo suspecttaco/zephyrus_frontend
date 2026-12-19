@@ -1,6 +1,9 @@
+import { BreakpointObserver } from "@angular/cdk/layout";
+import { NgTemplateOutlet } from "@angular/common";
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { map } from "rxjs";
 import { AuthService } from "@app/core/auth";
 import {
     AlertComponent,
@@ -16,15 +19,18 @@ import {
 import { originParams } from "../movements/return-target";
 import { DashboardAccountsComponent } from "./dashboard-accounts.component";
 import { DashboardAlertsComponent } from "./dashboard-alerts.component";
-import { DashboardCardsComponent } from "./dashboard-cards.component";
+import { DashboardBalanceComponent } from "./dashboard-balance.component";
 import { DashboardMonthTotalComponent } from "./dashboard-month-total.component";
 import { buildAlerts, formatClock, isEmptyBoard, parseDays, type WindowDays } from "./dashboard-model";
+import { requestDays, windowedSummary } from "./owes-month";
 import { DashboardPeopleComponent } from "./dashboard-people.component";
 import { DashboardRecentComponent } from "./dashboard-recent.component";
 import { DashboardSkeletonComponent } from "./dashboard-skeleton.component";
 import { DashboardStore } from "./dashboard-store.service";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
+
+const THREE_COLUMNS = "(min-width: 1536px)";
 
 @Component({
     selector: "zx-dashboard-page",
@@ -33,7 +39,7 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
         AlertComponent,
         DashboardAccountsComponent,
         DashboardAlertsComponent,
-        DashboardCardsComponent,
+        DashboardBalanceComponent,
         DashboardMonthTotalComponent,
         DashboardPeopleComponent,
         DashboardRecentComponent,
@@ -41,13 +47,19 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
         DashboardUpcomingComponent,
         EmptyStateComponent,
         ErrorStateComponent,
+        NgTemplateOutlet,
         PageHeaderComponent,
         RouterLink,
     ],
     providers: [DashboardStore],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    host: { class: "flex flex-col gap-gutter-md" },
     template: `
         <zx-page-header [title]="title()" [subtitle]="subtitle()">
+            <span zxPageMeta aria-live="polite" data-testid="updated">
+                @if (updated(); as time) {
+                    · {{ texts.updatedAt(time) }}
+                }
+            </span>
             <button
                 zxPageActions
                 type="button"
@@ -78,15 +90,10 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
             }
         </zx-page-header>
 
-        <p class="font-label text-label-md text-on-surface-variant" aria-live="polite" data-testid="updated">
-            @if (updated(); as time) {
-                {{ texts.updatedAt(time) }}
-            }
-        </p>
-
         @if (store.status() === "error") {
             <zx-error-state [error]="store.error()" (retry)="refresh()" />
-        } @else if (store.summary(); as data) {
+        } @else if (board(); as board) {
+            @let data = board.view;
             @if (store.refreshError() !== null) {
                 <zx-alert variant="warning">
                     {{ texts.refreshFailed }}
@@ -106,61 +113,91 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
                 </zx-empty-state>
             } @else {
                 <div
-                    class="zx-content-in grid grid-cols-1 items-start gap-gutter-lg transition-opacity duration-base lg:grid-cols-12"
+                    class="zx-content-in flex flex-col gap-gutter-md transition-opacity duration-base md:grid md:grid-cols-12"
                     [class.opacity-60]="store.status() === 'refreshing'"
                     [attr.aria-busy]="store.status() === 'refreshing' ? 'true' : null"
                     role="region"
                     [attr.aria-label]="texts.boardRegion"
                 >
+                    <zx-dashboard-balance
+                        class="zx-item-in order-1 md:col-span-12"
+                        [class]="hasAlerts() && !threeColumns() ? 'xl:col-span-7' : ''"
+                        style="--zx-index: 0"
+                        [accounts]="data.accounts"
+                    />
+                    @if (threeColumns()) {
+                        <div class="contents md:order-3 md:col-span-5 md:flex md:flex-col md:gap-gutter-md">
+                            <ng-container [ngTemplateOutlet]="accountsBlock" />
+                            <ng-container [ngTemplateOutlet]="owedBlock" />
+                        </div>
+                        <div class="contents md:order-3 md:col-span-4 md:flex md:flex-col md:gap-gutter-md">
+                            <ng-container [ngTemplateOutlet]="monthBlock" />
+                            <ng-container [ngTemplateOutlet]="upcomingBlock" />
+                        </div>
+                        <div class="contents md:order-3 md:col-span-3 md:flex md:flex-col md:gap-gutter-md">
+                            <ng-container [ngTemplateOutlet]="alertsBlock" />
+                            <ng-container [ngTemplateOutlet]="recentBlock" />
+                        </div>
+                    } @else {
+                        <ng-container [ngTemplateOutlet]="alertsBlock" />
+                        <div class="contents md:order-3 md:col-span-7 md:flex md:flex-col md:gap-gutter-md">
+                            <ng-container [ngTemplateOutlet]="accountsBlock" />
+                            <ng-container [ngTemplateOutlet]="recentBlock" />
+                        </div>
+                        <div class="contents md:order-3 md:col-span-5 md:flex md:flex-col md:gap-gutter-md">
+                            <ng-container [ngTemplateOutlet]="monthBlock" />
+                            <ng-container [ngTemplateOutlet]="upcomingBlock" />
+                            <ng-container [ngTemplateOutlet]="owedBlock" />
+                        </div>
+                    }
+                </div>
+
+                <ng-template #alertsBlock>
                     @if (hasAlerts()) {
                         <zx-dashboard-alerts
-                            class="zx-item-in lg:col-span-12"
-                            style="--zx-index: 0"
+                            class="zx-item-in order-2 md:col-span-12 xl:col-span-5"
+                            style="--zx-index: 1"
                             [summary]="data"
                             [canWrite]="canWrite()"
                         />
                     }
+                </ng-template>
+                <ng-template #accountsBlock>
                     <zx-dashboard-accounts
-                        class="zx-item-in lg:col-span-12"
-                        style="--zx-index: 1"
+                        class="zx-item-in order-3"
+                        style="--zx-index: 2"
                         [accounts]="data.accounts"
-                        [canWrite]="canWrite()"
-                    />
-                    <zx-dashboard-month-total class="zx-item-in lg:col-span-5" style="--zx-index: 2" [summary]="data" />
-                    <zx-dashboard-cards
-                        class="zx-item-in lg:col-span-7"
-                        style="--zx-index: 3"
                         [cards]="data.owes.cards"
+                        [today]="data.today"
                         [canWrite]="canWrite()"
                     />
-                    <zx-dashboard-people
-                        class="zx-item-in lg:col-span-6"
-                        style="--zx-index: 4"
-                        direction="owes"
-                        [summary]="data"
-                    />
-                    <zx-dashboard-people
-                        class="zx-item-in lg:col-span-6"
-                        style="--zx-index: 5"
-                        direction="owed"
-                        [summary]="data"
-                    />
+                </ng-template>
+                <ng-template #monthBlock>
+                    <zx-dashboard-month-total class="zx-item-in order-4" style="--zx-index: 3" [summary]="board.raw" />
+                </ng-template>
+                <ng-template #upcomingBlock>
                     <zx-dashboard-upcoming
-                        class="zx-item-in lg:col-span-6"
-                        style="--zx-index: 6"
+                        class="zx-item-in order-5"
+                        style="--zx-index: 4"
                         [summary]="data"
                         [days]="days()"
                         [canWrite]="canWrite()"
+                        [coveredActions]="coveredActions()"
                         (daysChanged)="changeDays($event)"
                     />
+                </ng-template>
+                <ng-template #owedBlock>
+                    <zx-dashboard-people class="zx-item-in order-6" style="--zx-index: 5" [summary]="data" />
+                </ng-template>
+                <ng-template #recentBlock>
                     <zx-dashboard-recent
-                        class="zx-item-in lg:col-span-6"
+                        class="zx-item-in order-7"
                         style="--zx-index: 6"
                         [movements]="data.recentMovements"
                         [totals]="data.monthMovements"
                         [canWrite]="canWrite()"
                     />
-                </div>
+                </ng-template>
             }
         } @else {
             <zx-dashboard-skeleton />
@@ -175,6 +212,12 @@ export class DashboardPageComponent {
     private readonly now = inject(NOW);
     private readonly timeZone = inject(TIME_ZONE);
     private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
+    protected readonly threeColumns = toSignal(
+        inject(BreakpointObserver)
+            .observe(THREE_COLUMNS)
+            .pipe(map((state) => state.matches)),
+        { initialValue: false },
+    );
 
     protected readonly texts = DASHBOARD_TEXTS;
     protected readonly retryLabel = SHARED_TEXTS.retry;
@@ -183,6 +226,7 @@ export class DashboardPageComponent {
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly canWrite = computed(() => this.auth.role() !== "READER");
     protected readonly days = computed(() => parseDays(this.params().get("dias")));
+    private readonly requested = computed(() => requestDays(this.days()));
     protected readonly busy = computed(() => this.store.status() === "loading" || this.store.status() === "refreshing");
     protected readonly title = computed(() => DASHBOARD_TEXTS.greeting(this.auth.user()?.name ?? ""));
     protected readonly subtitle = computed(() => {
@@ -193,20 +237,36 @@ export class DashboardPageComponent {
         const summary = this.store.summary();
         return summary ? formatClock(summary.generatedAt, this.timeZone) : null;
     });
+    // El almacén pide al menos 30 días para cubrir el mes; los bloques que dependen de la ventana elegida ven solo lo que cae en ella.
+    protected readonly board = computed(() => {
+        const raw = this.store.summary();
+        return raw === null ? null : { raw, view: windowedSummary(raw, this.days()) };
+    });
     protected readonly isEmpty = computed(() => {
-        const summary = this.store.summary();
-        return summary !== null && isEmptyBoard(summary);
+        const board = this.board();
+        return board !== null && isEmptyBoard(board.view);
     });
-    protected readonly hasAlerts = computed(() => {
-        const summary = this.store.summary();
-        return summary !== null && buildAlerts(summary, this.canWrite()).shown.length > 0;
+    private readonly alerts = computed(() => {
+        const board = this.board();
+        return board === null
+            ? null
+            : buildAlerts(board.view, this.canWrite(), (iso) =>
+                  formatDate(iso, { now: this.now(), timeZone: this.timeZone }, "day"),
+              );
     });
+    protected readonly hasAlerts = computed(() => (this.alerts()?.shown.length ?? 0) > 0);
+    protected readonly coveredActions = computed(
+        () =>
+            new Set(
+                (this.alerts()?.shown ?? []).flatMap((alert) => (alert.covers === undefined ? [] : [alert.covers])),
+            ),
+    );
 
     constructor() {
         effect(() => {
-            const days = this.days();
+            this.requested();
             untracked(() => {
-                this.store.load(days);
+                this.store.load(this.days());
             });
         });
     }

@@ -1,5 +1,7 @@
 import type { components } from "@app/core/api";
 import { formatTime } from "@app/shared";
+import { cardDates } from "../card-dates";
+import { CARD_DATE_TEXTS } from "../card-dates-texts";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 
 export type DashboardSummary = components["schemas"]["DashboardSummary"];
@@ -173,6 +175,7 @@ export interface DashboardAlert {
     text: string;
     days: number;
     link?: AlertLink;
+    covers?: string;
 }
 
 export interface AlertList {
@@ -214,7 +217,33 @@ function paymentLink(item: DashboardUpcomingItem, canWrite: boolean): AlertLink 
         : { commands: ["/cortes", item.sourceId], label: DASHBOARD_TEXTS.alertViewCutoffs, context };
 }
 
-export function buildAlerts(summary: DashboardSummary, canWrite = false): AlertList {
+export type DayFormat = (iso: string) => string;
+
+function cardPaymentText(
+    item: DashboardUpcomingItem,
+    summary: DashboardSummary,
+    when: string,
+    formatDay: DayFormat | undefined,
+): string | null {
+    const card = summary.owes.cards.find((candidate) => candidate.accountId === item.sourceId);
+    if (card === undefined || formatDay === undefined || item.dueDate === null) {
+        return null;
+    }
+    const dates = cardDates(card, summary.today);
+    const name = item.accountName ?? item.description;
+    if (dates.pending?.dueDate === item.dueDate) {
+        return DASHBOARD_TEXTS.alertCardPayment(
+            name,
+            CARD_DATE_TEXTS.closedState(formatDay(dates.pending.statementCutOff)),
+            when,
+        );
+    }
+    return dates.open?.dueDate === item.dueDate
+        ? DASHBOARD_TEXTS.alertCardPayment(name, CARD_DATE_TEXTS.openState(formatDay(dates.open.cutOff)), when)
+        : null;
+}
+
+export function buildAlerts(summary: DashboardSummary, canWrite = false, formatDay?: DayFormat): AlertList {
     const alerts: DashboardAlert[] = [];
     const items = summary.upcoming.items;
     const overdue = items.filter((item) => item.overdue).length;
@@ -229,12 +258,18 @@ export function buildAlerts(summary: DashboardSummary, canWrite = false): AlertL
     for (const [index, item] of items.entries()) {
         const days = item.daysUntilDue;
         if (!item.overdue && days !== null && days >= 0 && days <= ALERT_DAYS) {
+            const when = dueWhen(days);
             alerts.push({
                 id: `due:${item.kind}:${item.sourceId}:${item.dueDate ?? ""}:${String(index)}`,
                 variant: "warning",
-                text: DASHBOARD_TEXTS.alertDue(item.description, dueWhen(days)),
+                text:
+                    (item.kind === "CARD_PAYMENT" ? cardPaymentText(item, summary, when, formatDay) : null) ??
+                    DASHBOARD_TEXTS.alertDue(item.description, when),
                 days,
                 link: paymentLink(item, canWrite),
+                ...(item.kind === "RECURRING_PAYMENT" && canWrite
+                    ? { covers: `${item.sourceId}|${item.dueDate ?? ""}` }
+                    : {}),
             });
         }
     }

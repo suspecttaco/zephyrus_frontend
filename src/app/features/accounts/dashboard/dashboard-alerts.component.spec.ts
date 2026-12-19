@@ -50,7 +50,7 @@ describe("DashboardAlertsComponent", () => {
         const alerts = v.alerts();
         expect(alerts.map((alert) => spacedText(alert))).toEqual([
             "Tienes 1 pago vencido",
-            "Luz vence mañana Ver cortes Visa Clásica",
+            "Pago de Visa Clásica, estado cerrado el 30 nov, vence mañana Ver cortes Visa Clásica",
             "Corte de Visa en 2 días Ver ciclo Visa",
             "Algunos saldos de hogares podrían no estar al día; actualiza.",
         ]);

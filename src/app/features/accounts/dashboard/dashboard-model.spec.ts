@@ -1,4 +1,4 @@
-import { setFormat } from "@app/shared";
+import { formatDate, setFormat } from "@app/shared";
 import { card, concepts, emptySummary, fullSummary, upcoming, VISA } from "./dashboard-fixtures";
 import {
     buildAlerts,
@@ -300,6 +300,111 @@ describe("buildAlerts", () => {
         const items = [upcoming({ daysUntilDue: 1 }), upcoming({ daysUntilDue: 1 })];
         const { shown } = buildAlerts(withUpcoming(...items));
         expect(new Set(shown.map((alert) => alert.id)).size).toBe(2);
+    });
+});
+
+describe("buildAlerts: pago de tarjeta con el estado al que pertenece la fecha", () => {
+    const day = (iso: string) =>
+        formatDate(iso, { now: new Date("2026-12-26T18:00:00Z"), timeZone: "America/Mexico_City" }, "day");
+
+    it("con pago pendiente del estado cerrado nombra su corte: «estado cerrado el 18 dic»", () => {
+        const summary = emptySummary({
+            today: "2026-12-26",
+            owes: {
+                ...emptySummary().owes,
+                cards: [
+                    card({
+                        name: "Visa Oro",
+                        cutOffDay: 18,
+                        paymentDueDays: 10,
+                        currentPaymentDueDate: "2026-12-28",
+                        daysUntilPaymentDue: 2,
+                        nextCutOffDate: "2027-01-18",
+                        nextPaymentDueDate: "2027-01-28",
+                        daysUntilCutOff: 23,
+                    }),
+                ],
+            },
+            upcoming: {
+                windowDays: 30,
+                truncated: false,
+                items: [
+                    upcoming({
+                        accountName: "Visa Oro",
+                        description: "Visa Oro",
+                        dueDate: "2026-12-28",
+                        daysUntilDue: 2,
+                    }),
+                ],
+            },
+        });
+        const { shown } = buildAlerts(summary, true, day);
+        expect(shown.map((alert) => alert.text)).toEqual([
+            "Pago de Visa Oro, estado cerrado el 18 dic, vence en 2 días",
+        ]);
+    });
+
+    it("sin pago pendiente nombra el ciclo abierto: «ciclo que cierra el 30 dic»", () => {
+        const summary = emptySummary({
+            today: "2026-12-29",
+            owes: {
+                ...emptySummary().owes,
+                cards: [
+                    card({
+                        name: "Visa Oro",
+                        cutOffDay: 30,
+                        paymentDueDays: 1,
+                        currentPaymentDueDate: null,
+                        daysUntilPaymentDue: null,
+                        nextCutOffDate: "2026-12-30",
+                        nextPaymentDueDate: "2026-12-31",
+                        daysUntilCutOff: 1,
+                    }),
+                ],
+            },
+            upcoming: {
+                windowDays: 30,
+                truncated: false,
+                items: [
+                    upcoming({
+                        accountName: "Visa Oro",
+                        description: "Visa Oro",
+                        dueDate: "2026-12-31",
+                        daysUntilDue: 2,
+                    }),
+                ],
+            },
+        });
+        const texts = buildAlerts(summary, true, day).shown.map((alert) => alert.text);
+        expect(texts).toContain("Pago de Visa Oro, ciclo que cierra el 30 dic, vence en 2 días");
+    });
+
+    it("sin formateador de fechas o sin la tarjeta conserva el texto anterior", () => {
+        const summary = emptySummary({
+            upcoming: { windowDays: 30, truncated: false, items: [upcoming({ description: "Visa", daysUntilDue: 2 })] },
+        });
+        expect(buildAlerts(summary, true).shown[0].text).toBe("Visa vence en 2 días");
+        expect(buildAlerts(summary, true, day).shown[0].text).toBe("Visa vence en 2 días");
+    });
+
+    it("la alerta de un pago recurrente confirmable declara la acción que cubre", () => {
+        const summary = emptySummary({
+            upcoming: {
+                windowDays: 30,
+                truncated: false,
+                items: [
+                    upcoming({
+                        kind: "RECURRING_PAYMENT",
+                        sourceId: "rec-1",
+                        description: "Internet",
+                        dueDate: "2026-12-14",
+                        daysUntilDue: 2,
+                    }),
+                ],
+            },
+        });
+        expect(buildAlerts(summary, true).shown[0].covers).toBe("rec-1|2026-12-14");
+        expect(buildAlerts(summary, false).shown[0].covers).toBeUndefined();
     });
 });
 

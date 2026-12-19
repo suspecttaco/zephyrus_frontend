@@ -10,15 +10,25 @@ import { MovementRowComponent } from "./movement-row.component";
 
 @Component({
     imports: [MovementRowComponent],
-    template: `<zx-movement-row [movement]="movement()" [accountId]="accountId()" [scope]="scope()" />`,
+    template: `<zx-movement-row
+        [movement]="movement()"
+        [accountId]="accountId()"
+        [scope]="scope()"
+        [density]="density()"
+    />`,
 })
 class HostComponent {
     readonly movement = input.required<Movement | GlobalMovement>();
     readonly scope = input<"account" | "global">("global");
     readonly accountId = input(ID);
+    readonly density = input<"default" | "compact">("default");
 }
 
-function render(data: Movement | GlobalMovement, scope: "account" | "global" = "global") {
+function render(
+    data: Movement | GlobalMovement,
+    scope: "account" | "global" = "global",
+    density: "default" | "compact" = "default",
+) {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([]),
@@ -29,6 +39,7 @@ function render(data: Movement | GlobalMovement, scope: "account" | "global" = "
     const fixture = TestBed.createComponent(HostComponent);
     fixture.componentRef.setInput("movement", data);
     fixture.componentRef.setInput("scope", scope);
+    fixture.componentRef.setInput("density", density);
     fixture.detectChanges();
     const row = query(fixture.nativeElement as HTMLElement, "zx-movement-row");
     const amount = query(row, "span.font-mono");
@@ -40,6 +51,21 @@ function render(data: Movement | GlobalMovement, scope: "account" | "global" = "
         icon: () => query(row, ".material-symbols-outlined").textContent.trim(),
     };
 }
+
+describe("MovementRowComponent: densidad", () => {
+    it("la predeterminada conserva el relleno y el icono de siempre y la compacta los reduce", () => {
+        const regular = render(globalMovement());
+        expect(regular.row.classList.contains("py-gutter-md")).toBe(true);
+        expect(query(regular.row, "span.flex").className).toContain("h-10");
+        const amount = regular.visible();
+        TestBed.resetTestingModule();
+        const compact = render(globalMovement(), "global", "compact");
+        expect(compact.row.classList.contains("py-gutter-xs")).toBe(true);
+        expect(compact.row.classList.contains("py-gutter-md")).toBe(false);
+        expect(query(compact.row, "span.flex").className).toContain("h-8");
+        expect(compact.visible()).toBe(amount);
+    });
+});
 
 describe("MovementRowComponent en modo global", () => {
     it("egreso: «−$…», nombre de la cuenta, fecha corta y tono de error", () => {
