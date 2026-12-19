@@ -4,7 +4,7 @@ import { ConfirmDialogService, formatMoney, ToastService } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import type { AdvanceInstallmentsBody, InstallmentPurchase } from "./installment-model";
 import { InstallmentsApi } from "./installments-api.service";
-import { INSTALLMENT_MESSAGES, INSTALLMENT_TEXTS } from "./installments-texts";
+import { conflictReasonOf, INSTALLMENT_MESSAGES, INSTALLMENT_TEXTS } from "./installments-texts";
 
 export type ActionOutcome =
     | { kind: "updated"; purchase: InstallmentPurchase }
@@ -160,7 +160,14 @@ export class InstallmentActions {
             if (current === null) {
                 return { kind: "kept" };
             }
-            this.toasts.show({ variant: "warning", message: current.active ? activeNotice : inactiveNotice });
+            const reason = conflictReasonOf(error);
+            const notice =
+                reason !== null
+                    ? INSTALLMENT_TEXTS.cycleConflictNotice(reason)
+                    : current.active
+                      ? activeNotice
+                      : inactiveNotice;
+            this.toasts.show({ variant: "warning", message: notice });
             return { kind: "refreshed", purchase: current };
         }
         this.toasts.show({ variant: "error", message: describeApiError(error) });

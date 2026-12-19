@@ -6,7 +6,7 @@ import { ConfirmDialogService, NOW, TIME_ZONE } from "@app/shared";
 import { query, queryButton } from "@app/testing/dom";
 import { InstallmentActionsComponent } from "./installment-actions.component";
 import { advancedPurchase, cancelledPurchase, paymentResult, purchase, PURCHASE_ID } from "./installment-fixtures";
-import type { InstallmentPurchase } from "./installment-model";
+import type { CycleConflict, InstallmentPurchase } from "./installment-model";
 
 const URL = `/api/v1/compras-plazos/${PURCHASE_ID}`;
 
@@ -18,7 +18,12 @@ async function settle(fixture: ComponentFixture<unknown>) {
 }
 
 function setup(
-    options: { canWrite?: boolean; cycleCharged?: boolean; purchase?: InstallmentPurchase; accepts?: boolean } = {},
+    options: {
+        canWrite?: boolean;
+        cycleConflict?: CycleConflict | null;
+        purchase?: InstallmentPurchase;
+        accepts?: boolean;
+    } = {},
 ) {
     const confirm = vi.fn().mockResolvedValue(options.accepts ?? true);
     TestBed.configureTestingModule({
@@ -34,7 +39,7 @@ function setup(
     fixture.componentRef.setInput("purchase", options.purchase ?? purchase());
     fixture.componentRef.setInput("cardName", "Oro");
     fixture.componentRef.setInput("canWrite", options.canWrite ?? true);
-    fixture.componentRef.setInput("cycleCharged", options.cycleCharged ?? false);
+    fixture.componentRef.setInput("cycleConflict", options.cycleConflict ?? null);
     const changed = vi.fn();
     const gone = vi.fn();
     fixture.componentInstance.changed.subscribe(changed);
@@ -76,7 +81,7 @@ describe("InstallmentActionsComponent", () => {
 
     it("con el ciclo ya cargado el pago queda aria-disabled, sin efecto y con la leyenda enlazada", async () => {
         const { fixture, pay, confirm, el } = setup({
-            cycleCharged: true,
+            cycleConflict: "CYCLE_CHARGED",
             purchase: purchase({ paidInstallments: 1, nextChargeDate: "2027-01-15" }),
         });
         expect(pay().getAttribute("aria-disabled")).toBe("true");
@@ -89,6 +94,46 @@ describe("InstallmentActionsComponent", () => {
         await settle(fixture);
         expect(confirm).not.toHaveBeenCalled();
     });
+
+    it("con el ciclo que cierra hoy ya cargado la leyenda es la del día de corte y no abre el diálogo", async () => {
+        const { fixture, pay, confirm, el } = setup({
+            cycleConflict: "CHARGED_FOR_CLOSING_CYCLE",
+            purchase: purchase({ paidInstallments: 1, nextChargeDate: "2027-02-18" }),
+        });
+        const legend = query(el, "[data-testid='cycle-legend']");
+        expect(legend.textContent.trim()).toBe(
+            "Hoy es día de corte y ya se cargó una mensualidad del ciclo que cierra hoy. Próximo cargo: 18 feb 2027.",
+        );
+        expect(legend.classList.contains("zx-content-in")).toBe(true);
+        expect(pay().getAttribute("aria-describedby")).toBe(legend.id);
+        pay().click();
+        await settle(fixture);
+        expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it("cambiar de motivo cambia la leyenda y vuelve a crear el elemento para animarla", () => {
+        const { fixture, el } = setup({
+            cycleConflict: "CYCLE_CHARGED",
+            purchase: purchase({ paidInstallments: 1, nextChargeDate: "2027-02-18" }),
+        });
+        const before = query(el, "[data-testid='cycle-legend']");
+        fixture.componentRef.setInput("cycleConflict", "CHARGED_FOR_CLOSING_CYCLE");
+        fixture.detectChanges();
+        const after = query(el, "[data-testid='cycle-legend']");
+        expect(after).not.toBe(before);
+        expect(after.textContent).toContain("Hoy es día de corte");
+        fixture.componentRef.setInput("cycleConflict", null);
+        fixture.detectChanges();
+        expect(el.querySelector("[data-testid='cycle-legend']")).toBeNull();
+    });
+
+    it.each(["CYCLE_CHARGED", "CHARGED_FOR_CLOSING_CYCLE"] as const)(
+        "con %s «Adelantar» sigue habilitado",
+        (reason) => {
+            const { advance } = setup({ cycleConflict: reason, purchase: purchase({ paidInstallments: 1 }) });
+            expect(advance().getAttribute("aria-disabled")).toBeNull();
+        },
+    );
 
     it("sin ciclo cargado el pago está disponible y no hay leyenda", () => {
         const { pay, el } = setup();

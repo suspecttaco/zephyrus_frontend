@@ -59,6 +59,18 @@ describe("InstallmentCardComponent", () => {
         expect(text()).not.toContain("Abono de");
     });
 
+    it.each([
+        ["CYCLE_CHARGED", "La mensualidad de este ciclo ya está cargada."],
+        ["CHARGED_FOR_CLOSING_CYCLE", "Hoy es día de corte y ya se cargó una mensualidad del ciclo que cierra hoy."],
+    ] as const)("reenvía el motivo %s a las acciones", (reason, legend) => {
+        const { fixture, el } = setup(purchase({ paidInstallments: 1, nextChargeDate: "2027-02-18" }));
+        expect(el.querySelector("[data-testid='cycle-legend']")).toBeNull();
+        fixture.componentRef.setInput("cycleConflict", reason);
+        fixture.detectChanges();
+        expect(query(el, "[data-testid='cycle-legend']").textContent).toContain(legend);
+        expect(query(el, "[data-testid='pay']").getAttribute("aria-disabled")).toBe("true");
+    });
+
     it("«Ver detalle» enlaza a /tarjetas/:id con el nombre de la compra en un sufijo oculto", () => {
         const { el } = setup(purchase());
         const link = query(el, "a[href]");

@@ -10,7 +10,13 @@ import {
     ValueFlashDirective,
 } from "@app/shared";
 import { InstallmentActionsComponent } from "./installment-actions.component";
-import { coveredCount, coveredPercent, statusMeta, type InstallmentPurchase } from "./installment-model";
+import {
+    coveredCount,
+    coveredPercent,
+    statusMeta,
+    type CycleConflict,
+    type InstallmentPurchase,
+} from "./installment-model";
 import { INSTALLMENT_TEXTS } from "./installments-texts";
 
 @Component({
@@ -87,7 +93,7 @@ import { INSTALLMENT_TEXTS } from "./installments-texts";
                     class="sm:ml-auto sm:flex-1"
                     [purchase]="purchase()"
                     [cardName]="cardName()"
-                    [cycleCharged]="cycleCharged()"
+                    [cycleConflict]="cycleConflict()"
                     [canWrite]="canWrite()"
                     (changed)="changed.emit($event)"
                     (gone)="gone.emit()"
@@ -99,7 +105,7 @@ import { INSTALLMENT_TEXTS } from "./installments-texts";
 export class InstallmentCardComponent {
     readonly purchase = input.required<InstallmentPurchase>();
     readonly cardName = input.required<string>();
-    readonly cycleCharged = input(false);
+    readonly cycleConflict = input<CycleConflict | null>(null);
     readonly canWrite = input(false);
     readonly changed = output<InstallmentPurchase>();
     readonly gone = output();

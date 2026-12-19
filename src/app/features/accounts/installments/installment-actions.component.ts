@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { ButtonComponent, DatePipe, leavePane, paneClass } from "@app/shared";
 import { AdvancePanelComponent } from "./advance-panel.component";
 import { InstallmentActions } from "./installment-actions.service";
-import type { InstallmentPurchase } from "./installment-model";
+import type { CycleConflict, InstallmentPurchase } from "./installment-model";
 import { INSTALLMENT_TEXTS } from "./installments-texts";
 
 type Pending = "pay" | "cancel";
@@ -22,10 +22,10 @@ type Pending = "pay" | "cancel";
                         type="button"
                         class="w-full sm:w-auto"
                         data-testid="pay"
-                        [blocked]="cycleCharged() || busy()"
+                        [blocked]="cycleConflict() !== null || busy()"
                         [loading]="pending() === 'pay'"
                         [loadingLabel]="texts.pay"
-                        [attr.aria-describedby]="cycleCharged() ? legendId() : null"
+                        [attr.aria-describedby]="cycleConflict() !== null ? legendId() : null"
                         (click)="pay()"
                     >
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">payments</span>
@@ -64,14 +64,18 @@ type Pending = "pay" | "cancel";
                         >
                     </button>
                 </div>
-                @if (cycleCharged() && purchase().nextChargeDate; as date) {
-                    <p
-                        class="zx-content-in text-body-md text-on-surface-variant sm:text-right"
-                        [id]="legendId()"
-                        data-testid="cycle-legend"
-                    >
-                        {{ texts.cycleCharged(date | zxDate: "short") }}
-                    </p>
+                @let conflict = cycleConflict();
+                @if (conflict !== null && purchase().nextChargeDate; as date) {
+                    @for (reason of [conflict]; track reason) {
+                        <p
+                            class="zx-content-in text-body-md text-on-surface-variant sm:text-right"
+                            [id]="legendId()"
+                            [attr.data-reason]="reason"
+                            data-testid="cycle-legend"
+                        >
+                            {{ texts.cycleConflictLegend(reason, date | zxDate: "short") }}
+                        </p>
+                    }
                 }
                 <div class="grid empty:hidden">
                     @if (panelOpen()) {
@@ -98,7 +102,7 @@ export class InstallmentActionsComponent {
 
     readonly purchase = input.required<InstallmentPurchase>();
     readonly cardName = input.required<string>();
-    readonly cycleCharged = input(false);
+    readonly cycleConflict = input<CycleConflict | null>(null);
     readonly canWrite = input(false);
     readonly changed = output<InstallmentPurchase>();
     readonly gone = output();
@@ -123,7 +127,7 @@ export class InstallmentActionsComponent {
     }
 
     protected async pay(): Promise<void> {
-        if (this.cycleCharged() || this.busy()) {
+        if (this.cycleConflict() !== null || this.busy()) {
             return;
         }
         this.pending.set("pay");

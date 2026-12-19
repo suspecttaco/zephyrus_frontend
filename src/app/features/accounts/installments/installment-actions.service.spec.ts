@@ -88,6 +88,44 @@ describe("InstallmentActions.pay", () => {
         expect(messages()).toEqual(["Esta compra ya no está activa."]);
     });
 
+    const CLOSING = "an installment of this purchase was already charged for the cycle that closes today";
+    const CYCLE = "the installment of the current cycle is already charged";
+    const NOTICE_CLOSING = "Hoy es día de corte y ya se cargó una mensualidad del ciclo que cierra hoy.";
+    const NOTICE_CYCLE = "La mensualidad de este ciclo ya está cargada.";
+
+    it.each([
+        ["motivo del día de corte", "installmentPurchase", CLOSING, true, NOTICE_CLOSING],
+        ["motivo de ciclo", "installmentPurchase", CYCLE, true, NOTICE_CYCLE],
+        ["mensaje desconocido en inglés", "installmentPurchase", "something new happened", true, NOTICE_CYCLE],
+        [
+            "mensaje desconocido con compra inactiva",
+            "installmentPurchase",
+            "something new",
+            false,
+            "Esta compra ya no está activa.",
+        ],
+        ["campo distinto", "other", CLOSING, true, NOTICE_CYCLE],
+    ])(
+        "409 con details (%s) muestra el aviso en español, relee una vez y devuelve refreshed",
+        async (_n, field, message, active, notice) => {
+            const { actions, http, messages } = setup();
+            const pending = actions.pay(purchase(), "Oro");
+            await flushAsync();
+            http.expectOne(`${URL}/pagar`).flush(
+                { error: { code: "conflict", message: "x", details: [{ field, message }] } },
+                { status: 409, statusText: "e" },
+            );
+            await flushAsync();
+            const fresh = active
+                ? purchase({ paidInstallments: 1, nextChargeDate: "2027-02-18" })
+                : cancelledPurchase();
+            http.expectOne({ method: "GET", url: URL }).flush(fresh);
+            expect(await pending).toEqual({ kind: "refreshed", purchase: fresh });
+            expect(messages()).toEqual([notice]);
+            expect(messages().join(" ")).not.toMatch(/installment|charged/);
+        },
+    );
+
     it("404 devuelve «gone» y avisa que la compra ya no existe", async () => {
         const { actions, http, messages } = setup();
         const pending = actions.pay(purchase(), "Oro");
