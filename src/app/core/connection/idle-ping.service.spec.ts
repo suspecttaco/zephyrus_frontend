@@ -59,8 +59,8 @@ describe("IdlePing", () => {
 
     afterEach(() => {
         TestBed.resetTestingModule();
-        vi.useRealTimers();
         vi.restoreAllMocks();
+        vi.useRealTimers();
         Reflect.deleteProperty(document, "visibilityState");
     });
 
