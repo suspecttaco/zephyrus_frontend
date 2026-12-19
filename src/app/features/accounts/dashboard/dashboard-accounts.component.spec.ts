@@ -184,10 +184,10 @@ describe("DashboardAccountsComponent: estados y entrada", () => {
         expect(rows.every((row) => row.classList.contains("zx-item-in"))).toBe(true);
     });
 
-    it("la rejilla de mosaicos se ajusta con columnas de 18rem y la tarjeta ya no ocupa todo el ancho", () => {
+    it("cada tarjeta de crédito ocupa una fila completa y la rejilla conserva columnas de 14rem", () => {
         const v = setup(fullSummary().accounts);
         const credit = query(v.el, "[data-testid='type-section-CREDIT'] li");
-        expect(credit.classList.contains("col-span-full")).toBe(false);
-        expect(query(v.el, "[data-testid='type-section-CREDIT'] ul").className).toContain("minmax(18rem,1fr)");
+        expect(credit.classList.contains("col-span-full")).toBe(true);
+        expect(query(v.el, "[data-testid='type-section-CREDIT'] ul").className).toContain("minmax(14rem,1fr)");
     });
 });

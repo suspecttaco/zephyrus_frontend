@@ -29,7 +29,12 @@ function setup(
     fixture.componentRef.setInput("canWrite", options.canWrite ?? true);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    return { fixture, el, text: () => spacedText(el), detail: () => spacedText(query(el, "details")) };
+    return {
+        fixture,
+        el,
+        text: () => spacedText(el),
+        detail: () => spacedText(query(el, "[data-testid='card-tiles']")),
+    };
 }
 
 const BASE_DATES = {
@@ -45,7 +50,9 @@ describe("DashboardCreditCardRowComponent: cifras y barra", () => {
     it("muestra el crédito usado, el disponible de límite y enlaza el nombre al detalle de la cuenta", () => {
         const v = setup();
         expect(query(v.el, "[data-testid='card-used']").textContent.trim()).toBe("$2,500.00");
-        expect(v.text()).toContain("Crédito usado · Disponible $7,500.00 de $10,000.00");
+        expect(v.text()).toContain("Crédito usado");
+        expect(spacedText(query(v.el, "[data-testid='card-available']"))).toBe("Disponible $7,500.00");
+        expect(spacedText(query(v.el, "[data-testid='card-limit']"))).toBe("Límite $10,000.00");
         expect(query(v.el, "a").getAttribute("href")).toBe(`/cuentas/${visa().id}`);
     });
 
@@ -130,11 +137,10 @@ describe("DashboardCreditCardRowComponent: estado y acciones", () => {
     });
 });
 
-describe("DashboardCreditCardRowComponent: detalle plegable", () => {
-    it("nace cerrado con el rótulo «Detalle» y muestra deuda total y a plazos", () => {
+describe("DashboardCreditCardRowComponent: mosaico de datos", () => {
+    it("muestra deuda total y a plazos como bloques visibles, sin detalle plegable", () => {
         const v = setup();
-        expect((query(v.el, "details") as HTMLDetailsElement).open).toBe(false);
-        expect(spacedText(query(v.el, "summary"))).toBe("Detalle");
+        expect(v.el.querySelector("details")).toBeNull();
         expect(v.detail()).toContain("Deuda total $3,700.00");
         expect(v.detail()).toContain("A plazos $1,200.00");
     });

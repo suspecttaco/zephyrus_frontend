@@ -17,7 +17,7 @@ const BLOCKS = [
     "zx-dashboard-recent",
 ];
 
-const MAX_HEIGHT: Record<number, number> = { 412: 3600, 768: 3200, 1280: 2300, 1440: 2200, 1536: 2200, 1920: 2100 };
+const MAX_HEIGHT: Record<number, number> = { 412: 3700, 768: 3200, 1280: 2300, 1440: 2200, 1536: 2200, 1920: 2100 };
 const MAX_BAND = 0.08;
 const MAX_GAP = 48;
 const MAX_COLUMN_DIFF = 300;
@@ -288,6 +288,42 @@ test.describe("inicio: geometría del tablero", () => {
         expect(await overflow(page)).toBeLessThanOrEqual(0);
         expect(data.docHeight).toBeLessThanOrEqual(MAX_HEIGHT[412]);
     });
+
+    for (const width of [360, 412, 1280]) {
+        test(`tarjeta con nombre largo e importe grande no desborda a ${String(width)} px`, async ({
+            page,
+            request,
+        }) => {
+            await page.setViewportSize({ width, height: 900 });
+            await seed(page, request, async (session) => {
+                const big = await session.create({
+                    name: "Tarjeta Platino Internacional Corporativa Extendida Premier",
+                    type: "CREDIT",
+                    creditLimitInCents: 99_999_999_900,
+                    cutOffDay: dayOfMonth(civilToday(3)),
+                    paymentDueDays: 20,
+                });
+                await session.addMovement(big.id, {
+                    type: "EXPENSE",
+                    amountInCents: 87_654_321_000,
+                    description: "Grande",
+                });
+            });
+            const card = page.locator("zx-dashboard-credit-card-row", { hasText: "Tarjeta Platino" });
+            await expect(card).toBeVisible();
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+            const escapes = await card.evaluate((host) => {
+                const box = host.getBoundingClientRect();
+                return [...host.querySelectorAll("*")].filter((el) => {
+                    const r = el.getBoundingClientRect();
+                    return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1);
+                }).length;
+            });
+            expect(escapes).toBe(0);
+            await expect(card.getByTestId("card-tiles")).toBeVisible();
+            await expectTouchTarget(card.getByTestId("card-cutoffs-link"));
+        });
+    }
 
     test("los enlaces, botones y resúmenes del tablero miden al menos 44 px de alto", async ({
         page,
