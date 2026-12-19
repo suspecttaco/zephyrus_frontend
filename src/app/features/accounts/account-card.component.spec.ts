@@ -3,24 +3,31 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { query } from "@app/testing/dom";
 import { account, creditAccount, ID } from "./account-fixtures";
-import type { Account } from "./account-model";
+import type { Account, DueBadge } from "./account-model";
 import { AccountCardComponent } from "./account-card.component";
 
 @Component({
     imports: [AccountCardComponent],
-    template: `<zx-account-card [account]="data()" [canWrite]="canWrite()" (remove)="removed.push($event)" />`,
+    template: `<zx-account-card
+        [account]="data()"
+        [canWrite]="canWrite()"
+        [due]="due()"
+        (remove)="removed.push($event)"
+    />`,
 })
 class HostComponent {
     readonly data = signal<Account>(account());
     readonly canWrite = signal(true);
+    readonly due = signal<DueBadge | null>(null);
     readonly removed: Account[] = [];
 }
 
-function setup(data: Account = account(), canWrite = true) {
+function setup(data: Account = account(), canWrite = true, due: DueBadge | null = null) {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(HostComponent);
     fixture.componentInstance.data.set(data);
     fixture.componentInstance.canWrite.set(canWrite);
+    fixture.componentInstance.due.set(due);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     return { fixture, host: fixture.componentInstance, el, text: () => el.textContent.replace(/\s+/g, " ") };
@@ -127,6 +134,60 @@ describe("AccountCardComponent", () => {
 
         it("un lector también ve el enlace", () => {
             expect(link(setup(creditAccount(), false).el)).not.toBeNull();
+        });
+    });
+
+    describe("insignia de vencimiento", () => {
+        const DUE: DueBadge = { text: "Pago vence en 2 días", tone: "warning", icon: "notifications_active" };
+
+        it("una tarjeta con vencimiento muestra la insignia con icono, texto y tono de aviso", () => {
+            const { el } = setup(creditAccount(), true, DUE);
+            const wrap = query(el, "[data-testid='due-badge']");
+            expect(wrap.classList.contains("zx-content-in")).toBe(true);
+            const badge = query(wrap, "zx-badge");
+            expect(badge.textContent).toContain("Pago vence en 2 días");
+            expect(badge.classList.contains("bg-warning-container")).toBe(true);
+            expect(badge.querySelector("[aria-hidden='true']")?.textContent).toBe("notifications_active");
+        });
+
+        it("sin vencimiento no hay insignia", () => {
+            expect(setup(creditAccount()).el.querySelector("[data-testid='due-badge']")).toBeNull();
+        });
+
+        it("la insignia no sustituye ninguna cifra ni acción de la tarjeta", () => {
+            const { el, text } = setup(creditAccount({ id: ID }), true, DUE);
+            for (const expected of [
+                "Tarjeta Oro",
+                "$12,300.00",
+                "Deuda cargada",
+                "Uso del límite (31 %)",
+                "$40,000.00",
+            ]) {
+                expect(text()).toContain(expected);
+            }
+            expect(text()).toContain("Corte día 18 · Disponible $27,700.00");
+            expect(text()).toContain("Cortes y pagos");
+            expect(text()).toContain("Ver detalle");
+            expect(el.querySelector("a[aria-label='Editar Tarjeta Oro']")).not.toBeNull();
+            expect(el.querySelector("button[aria-label='Eliminar Tarjeta Oro']")).not.toBeNull();
+        });
+    });
+
+    describe("tarjeta compacta de débito y efectivo", () => {
+        it.each([
+            ["débito", account()],
+            ["efectivo", account({ type: "CASH", name: "Cartera" })],
+        ])("%s: sin altura de relleno y el pie con una sola acción", (_name, data) => {
+            const { el } = setup(data);
+            const article = query(el, "article");
+            expect(article.classList.contains("justify-between")).toBe(false);
+            expect(article.classList.contains("h-full")).toBe(true);
+            const footer = query(el, "footer");
+            expect(footer.classList.contains("justify-end")).toBe(true);
+            expect(footer.classList.contains("mt-auto")).toBe(true);
+            expect(
+                [...footer.querySelectorAll("a")].map((link) => link.textContent.replace(/\s+/g, " ").trim()),
+            ).toEqual(["Ver detalle de " + data.name]);
         });
     });
 });

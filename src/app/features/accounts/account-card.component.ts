@@ -9,6 +9,7 @@ import {
     TYPE_TONES,
     usagePercent,
     type Account,
+    type DueBadge,
 } from "./account-model";
 import { ACCOUNT_TEXTS } from "./accounts-texts";
 
@@ -22,7 +23,7 @@ const ICON_ACTION =
     imports: [BadgeComponent, CardDirective, MoneyPipe, ProgressBarComponent, RouterLink],
     host: { class: "block" },
     template: `
-        <article zxCard class="flex h-full flex-col justify-between gap-gutter-md" [attr.aria-labelledby]="titleId()">
+        <article zxCard class="flex h-full flex-col gap-gutter-md" [attr.aria-labelledby]="titleId()">
             <div class="flex flex-col gap-gutter-sm">
                 <header class="flex items-center justify-between gap-gutter-sm">
                     <zx-badge [tone]="tone()" [icon]="icon()">{{ typeLabel() }}</zx-badge>
@@ -70,11 +71,16 @@ const ICON_ACTION =
                             [valueText]="texts.usage(percent())"
                         />
                         <span class="font-label text-label-md text-on-surface-variant">{{ cutOffLine() }}</span>
+                        @if (due(); as badge) {
+                            <div class="zx-content-in" data-testid="due-badge">
+                                <zx-badge [tone]="badge.tone" [icon]="badge.icon">{{ badge.text }}</zx-badge>
+                            </div>
+                        }
                     </div>
                 }
             </div>
             <footer
-                class="flex flex-wrap items-center gap-x-gutter-md border-t border-outline-variant pt-gutter-sm"
+                class="mt-auto flex flex-wrap items-center gap-x-gutter-md border-t border-outline-variant pt-gutter-sm"
                 [class]="credit() ? 'justify-between' : 'justify-end'"
             >
                 @if (credit()) {
@@ -97,6 +103,7 @@ const ICON_ACTION =
 export class AccountCardComponent {
     readonly account = input.required<Account>();
     readonly canWrite = input(false);
+    readonly due = input<DueBadge | null>(null);
     readonly remove = output<Account>();
 
     protected readonly texts = ACCOUNT_TEXTS;

@@ -6,8 +6,10 @@ import { provideRouter } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole } from "@app/core/auth";
 import { ConfirmDialogService, ToastService } from "@app/shared";
-import { query } from "@app/testing/dom";
+import { query, spacedText } from "@app/testing/dom";
 import { account, creditAccount } from "./account-fixtures";
+import { cutoff } from "./cutoffs/cutoff-fixtures";
+import type { CardCutoff } from "./cutoffs/cutoff-model";
 import type { Account } from "./account-model";
 import { AccountsPageComponent } from "./accounts-page.component";
 
@@ -36,6 +38,10 @@ function setup(role: GlobalRole = "MEMBER", answer = true) {
         http: TestBed.inject(HttpTestingController),
         toasts: TestBed.inject(ToastService),
         names: () => [...el.querySelectorAll("h3")].map((heading) => heading.textContent.trim()),
+        sections: () =>
+            [...el.querySelectorAll("section[data-testid^='type-section-'] h2")].map((heading) =>
+                heading.textContent.replace(/\s+/g, " ").trim(),
+            ),
         text: () => el.textContent.replace(/\s+/g, " "),
     };
 }
@@ -47,7 +53,16 @@ async function settle(fixture: ComponentFixture<unknown>) {
     }
 }
 
-async function load(env: ReturnType<typeof setup>, list: Account[]) {
+const CUTOFFS_URL = "/api/v1/cuentas/cortes";
+
+async function load(env: ReturnType<typeof setup>, list: Account[], cutoffs: CardCutoff[] | "error" = []) {
+    if (cutoffs === "error") {
+        env.http
+            .expectOne(CUTOFFS_URL)
+            .flush({ error: { code: "internal_server_error", message: "x" } }, { status: 500, statusText: "err" });
+    } else {
+        env.http.expectOne(CUTOFFS_URL).flush(cutoffs);
+    }
     env.http.expectOne("/api/v1/accounts").flush(list);
     await settle(env.fixture);
 }
@@ -58,10 +73,10 @@ afterEach(() => {
 });
 
 describe("AccountsPageComponent", () => {
-    it("muestra el título «Mis cuentas» con el subtítulo de privacidad", async () => {
+    it("muestra el título «Mis cuentas privadas» con el subtítulo de privacidad", async () => {
         const env = setup();
         await load(env, [A]);
-        expect(query(env.el, "h1").textContent.trim()).toBe("Mis cuentas");
+        expect(query(env.el, "h1").textContent.trim()).toBe("Mis cuentas privadas");
         expect(env.text()).toContain("Tus cuentas personales nunca aparecen en las vistas compartidas del grupo.");
     });
 
@@ -71,6 +86,7 @@ describe("AccountsPageComponent", () => {
             expect(el.querySelector("zx-skeleton")).not.toBeNull();
             expect(el.querySelector("zx-account-card")).toBeNull();
             http.expectOne("/api/v1/accounts");
+            http.expectOne(CUTOFFS_URL);
         });
 
         it("sin cuentas muestra «Todavía no tienes cuentas» con la acción «Nueva cuenta»", async () => {
@@ -86,21 +102,25 @@ describe("AccountsPageComponent", () => {
         it.each([
             ["500", { status: 500, statusText: "err" }, { error: { code: "internal_server_error", message: "x" } }],
             ["red", { status: 0, statusText: "" }, new ProgressEvent("error")],
-        ])("con error (%s) muestra zx-error-state y «Reintentar» repite GET /accounts", async (_n, init, body) => {
-            const env = setup();
-            env.http.expectOne("/api/v1/accounts").flush(body, init);
-            await settle(env.fixture);
-            const state = query(env.el, "zx-error-state");
-            expect(state).toBeTruthy();
-            const retry = [...state.querySelectorAll("button")].find((b) => b.textContent.trim() === "Reintentar");
-            expect(retry).toBeTruthy();
-            retry?.click();
-            env.fixture.detectChanges();
-            expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
-            await load(env, [A]);
-            expect(env.names()).toEqual(["Nómina BBVA"]);
-            expect(env.el.querySelector("zx-error-state")).toBeNull();
-        });
+        ])(
+            "con error (%s) muestra zx-error-state y «Reintentar» repite GET /accounts y /cuentas/cortes",
+            async (_n, init, body) => {
+                const env = setup();
+                env.http.expectOne(CUTOFFS_URL).flush([]);
+                env.http.expectOne("/api/v1/accounts").flush(body, init);
+                await settle(env.fixture);
+                const state = query(env.el, "zx-error-state");
+                expect(state).toBeTruthy();
+                const retry = [...state.querySelectorAll("button")].find((b) => b.textContent.trim() === "Reintentar");
+                expect(retry).toBeTruthy();
+                retry?.click();
+                env.fixture.detectChanges();
+                expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+                await load(env, [A]);
+                expect(env.names()).toEqual(["Nómina BBVA"]);
+                expect(env.el.querySelector("zx-error-state")).toBeNull();
+            },
+        );
     });
 
     it("las tarjetas entran escalonadas y salen con animación de elemento", async () => {
@@ -112,23 +132,157 @@ describe("AccountsPageComponent", () => {
         expect(query(env.el, ".zx-content-in").contains(cards[0] ?? null)).toBe(true);
     });
 
-    it("ordena por nombre con reglas es-MX (acentos y mayúsculas)", async () => {
-        const env = setup();
-        await load(env, [
-            account({ id: "1", name: "zeta" }),
-            account({ id: "2", name: "Ángel" }),
-            account({ id: "3", name: "Banco" }),
-            account({ id: "4", name: "ahorro" }),
-        ]);
-        expect(env.names()).toEqual(["ahorro", "Ángel", "Banco", "zeta"]);
-    });
-
     it("la cabecera ofrece «Nueva cuenta» hacia /cuentas/nueva", async () => {
         const env = setup();
         await load(env, [A]);
         const link = query(env.el, "zx-page-header a");
         expect(link.textContent).toContain("Nueva cuenta");
         expect(link.getAttribute("href")).toBe("/cuentas/nueva");
+    });
+
+    describe("secciones por tipo y orden", () => {
+        const VISA = creditAccount({ id: "visa", name: "Visa Oro" });
+        const AMEX = creditAccount({ id: "amex", name: "Amex Gold", balanceInCents: 0 });
+        const BANORTE = creditAccount({ id: "ban", name: "Banorte Platino" });
+        const CASH = account({ id: "cash", name: "Efectivo", type: "CASH" });
+        const AHORRO = account({ id: "aho", name: "Ahorro viaje" });
+        const NOMINA = account({ id: "nom", name: "Nómina BBVA" });
+        const ALTA = [CASH, VISA, NOMINA, BANORTE, AHORRO, AMEX];
+        const DUES = [
+            cutoff({
+                accountId: "visa",
+                name: "Visa Oro",
+                currentPaymentDueDate: null,
+                nextPaymentDueDate: "2027-01-09",
+                daysUntilCutOff: 30,
+            }),
+            cutoff({
+                accountId: "ban",
+                name: "Banorte Platino",
+                currentPaymentDueDate: "2026-12-27",
+                daysUntilPaymentDue: 9,
+                daysUntilCutOff: 30,
+            }),
+            cutoff({
+                accountId: "amex",
+                name: "Amex Gold",
+                currentPaymentDueDate: null,
+                nextPaymentDueDate: "2027-01-16",
+                daysUntilCutOff: 30,
+            }),
+        ];
+
+        it("divide la lista en secciones Débito, Crédito y Efectivo con su número de cuentas", async () => {
+            const env = setup();
+            await load(env, ALTA, DUES);
+            expect(env.sections()).toEqual(["Débito 2 cuentas", "Crédito 3 cuentas", "Efectivo 1 cuenta"]);
+        });
+
+        it("ordena las tarjetas por fecha límite y el resto por nombre aunque lleguen en otro orden", async () => {
+            const env = setup();
+            await load(env, ALTA, DUES);
+            expect(env.names()).toEqual([
+                "Ahorro viaje",
+                "Nómina BBVA",
+                "Banorte Platino",
+                "Visa Oro",
+                "Amex Gold",
+                "Efectivo",
+            ]);
+        });
+
+        it("los encabezados son h2 con el nombre accesible del tipo y cada sección apunta a su encabezado", async () => {
+            const env = setup();
+            await load(env, ALTA, DUES);
+            const sections = [...env.el.querySelectorAll("section[data-testid^='type-section-']")];
+            expect(sections.map((section) => section.getAttribute("data-testid"))).toEqual([
+                "type-section-DEBIT",
+                "type-section-CREDIT",
+                "type-section-CASH",
+            ]);
+            for (const section of sections) {
+                const heading = query(section, "h2");
+                expect(section.getAttribute("aria-labelledby")).toBe(heading.id);
+                expect(section.classList.contains("zx-content-in")).toBe(true);
+            }
+        });
+
+        it("un tipo sin cuentas no muestra sección", async () => {
+            const env = setup();
+            await load(env, [NOMINA, CASH]);
+            expect(env.sections()).toEqual(["Débito 1 cuenta", "Efectivo 1 cuenta"]);
+            expect(env.el.querySelector("[data-testid='type-section-CREDIT']")).toBeNull();
+        });
+
+        it("las secciones se apilan en una columna y las tarjetas entran escalonadas de corrido", async () => {
+            const env = setup();
+            await load(env, ALTA, DUES);
+            const cards = [...env.el.querySelectorAll<HTMLElement>("zx-account-card")];
+            expect(cards.map((card) => card.style.getPropertyValue("--zx-index"))).toEqual([
+                "0",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+            ]);
+            expect(query(env.el, "section[data-testid='type-section-DEBIT'] > div").className).toContain("grid-cols-1");
+        });
+
+        it("muestra la insignia de pago solo en la tarjeta con deuda y fecha límite", async () => {
+            const env = setup();
+            await load(env, ALTA, DUES);
+            const badges = (id: string) =>
+                [...env.el.querySelectorAll("zx-account-card")]
+                    .filter((card) => card.querySelector(`#zx-account-${id}`))
+                    .map((card) => {
+                        const badge = card.querySelector("[data-testid='due-badge']");
+                        return badge === null ? null : spacedText(badge);
+                    });
+            expect(badges("ban")).toEqual(["Pago vence en 9 días"]);
+            expect(badges("amex")).toEqual([null]);
+            expect(env.el.querySelector("[data-testid='due-unavailable']")).toBeNull();
+        });
+
+        it("con /cuentas/cortes fallido ordena las tarjetas por deuda, avisa con role status y sin insignias", async () => {
+            const env = setup();
+            const small = creditAccount({ id: "small", name: "Alfa", balanceInCents: 1000 });
+            const big = creditAccount({ id: "big", name: "Zeta", balanceInCents: 900_000 });
+            await load(env, [small, big, NOMINA], "error");
+            expect(env.names()).toEqual(["Nómina BBVA", "Zeta", "Alfa"]);
+            const notice = query(env.el, "[data-testid='due-unavailable']");
+            expect(notice.getAttribute("role")).toBe("status");
+            expect(notice.textContent).toContain(
+                "No pudimos cargar los vencimientos; las tarjetas se ordenan por deuda.",
+            );
+            expect(env.el.querySelector("[data-testid='due-badge']")).toBeNull();
+        });
+
+        it("el fallo de vencimientos sin tarjetas no muestra aviso", async () => {
+            const env = setup();
+            await load(env, [NOMINA, CASH], "error");
+            expect(env.el.querySelector("[data-testid='due-unavailable']")).toBeNull();
+            expect(env.sections()).toEqual(["Débito 1 cuenta", "Efectivo 1 cuenta"]);
+        });
+
+        it("una tarjeta sin corte configurado va al final de crédito", async () => {
+            const env = setup();
+            const sinCorte = creditAccount({ id: "sin", name: "Aaa sin corte", cutOffDay: null });
+            await load(env, [sinCorte, VISA, AMEX], [DUES[0], DUES[2]]);
+            expect(env.names()).toEqual(["Visa Oro", "Amex Gold", "Aaa sin corte"]);
+        });
+
+        it("eliminar conserva el orden de las demás y quita la sección que queda vacía", async () => {
+            const env = setup();
+            await load(env, ALTA, DUES);
+            query(env.el, "button[aria-label='Eliminar Efectivo']").click();
+            await settle(env.fixture);
+            env.http.expectOne("/api/v1/accounts/cash").flush(null, { status: 204, statusText: "No Content" });
+            await settle(env.fixture);
+            expect(env.names()).toEqual(["Ahorro viaje", "Nómina BBVA", "Banorte Platino", "Visa Oro", "Amex Gold"]);
+            expect(env.el.querySelector("[data-testid='type-section-CASH']")).toBeNull();
+            env.http.expectNone(CUTOFFS_URL);
+        });
     });
 
     describe("lector", () => {
