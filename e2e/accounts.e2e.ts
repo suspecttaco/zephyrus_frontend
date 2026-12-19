@@ -53,7 +53,7 @@ test.describe("cuentas", () => {
         await signIn(page, user);
         await goToAccounts(page);
         await expect(page).toHaveTitle("Cuentas · Zephyrus");
-        await expect(page.getByRole("heading", { name: "Mis cuentas", level: 1 })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Mis cuentas privadas", level: 1 })).toBeVisible();
         await expect(
             page.getByText("Tus cuentas personales nunca aparecen en las vistas compartidas del grupo."),
         ).toBeVisible();
@@ -75,7 +75,7 @@ test.describe("cuentas", () => {
         await expect(page).toHaveTitle("Nueva cuenta · Zephyrus");
     });
 
-    test("alta de débito, efectivo y crédito: aparecen en la lista ordenadas y con sus importes", async ({
+    test("alta de débito, efectivo y crédito: aparecen en la lista por tipo y con sus importes", async ({
         page,
         request,
     }) => {
@@ -119,7 +119,7 @@ test.describe("cuentas", () => {
             },
         ]);
         const cards = page.getByRole("article");
-        await expect(cards.getByRole("heading", { level: 3 })).toHaveText(["Cartera", "Nómina", "Tarjeta Oro"]);
+        await expect(cards.getByRole("heading", { level: 3 })).toHaveText(["Nómina", "Tarjeta Oro", "Cartera"]);
         await expect(cards.filter({ hasText: "Nómina" })).toContainText("$0.00");
         await expect(cards.filter({ hasText: "Nómina" })).toContainText("Saldo disponible");
         const credit = cards.filter({ hasText: "Tarjeta Oro" });
@@ -396,7 +396,7 @@ test.describe("cuentas", () => {
             }));
             expect(contrast(colors.fill, colors.track)).toBeGreaterThanOrEqual(3);
 
-            const badge = page.getByRole("article").filter({ hasText: "Tarjeta Oro" }).locator("zx-badge");
+            const badge = page.getByRole("article").filter({ hasText: "Tarjeta Oro" }).locator("zx-badge").first();
             const pill = await badge.evaluate((element) => ({
                 color: getComputedStyle(element).color,
                 background: getComputedStyle(element).backgroundColor,
