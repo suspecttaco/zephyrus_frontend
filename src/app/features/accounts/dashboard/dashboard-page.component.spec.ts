@@ -399,18 +399,20 @@ describe("DashboardPageComponent: layout", () => {
         [...container.children].map((child) => child.tagName.toLowerCase().replace("zx-dashboard-", ""));
     const columns = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>("[role='region'] > div.contents")];
 
-    it("desde 768 px: dos columnas estiradas (cuentas y próximos; Debes y Te deben) con los recientes a todo el ancho", async () => {
+    it("desde 768 px: dos columnas estiradas (cuentas; Debes, Te deben y próximos) con los recientes a todo el ancho", async () => {
         const v = await open();
         await v.respond(v.one(), fullSummary());
         const [main, side] = columns(v.el);
         expect(columns(v.el)).toHaveLength(2);
         expect(main.className).toContain("md:col-span-7");
         expect(side.className).toContain("md:col-span-5");
-        expect(names(main)).toEqual(["accounts", "upcoming"]);
-        expect(names(side)).toEqual(["month-total", "people"]);
+        expect(names(main)).toEqual(["accounts"]);
+        expect(names(side)).toEqual(["month-total", "people", "upcoming"]);
         expect(query(v.el, "[role='region'] > zx-dashboard-recent").className).toContain("md:col-span-12");
         expect(query(v.el, "zx-dashboard-upcoming").className).toContain("md:flex-1");
-        expect(query(v.el, "zx-dashboard-people").className).toContain("md:flex-1");
+        expect(query(v.el, "zx-dashboard-accounts").className).toContain("md:flex-1");
+        expect(query(v.el, "zx-dashboard-people").className).not.toContain("md:flex-1");
+        expect(query(v.el, "zx-dashboard-people").className).toContain("md:order-2");
         const region = query(v.el, "[role='region']");
         expect(region.className).toContain("md:grid-cols-12");
         expect(region.className).not.toContain("items-start");
