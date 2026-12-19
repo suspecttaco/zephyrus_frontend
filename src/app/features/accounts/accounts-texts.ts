@@ -13,9 +13,15 @@ export const ACCOUNT_TEXTS = {
         edit: "Editar cuenta · Zephyrus",
         detail: "Detalle de cuenta · Zephyrus",
     },
-    listTitle: "Mis cuentas",
+    listTitle: "Mis cuentas privadas",
     listSubtitle: "Tus cuentas personales nunca aparecen en las vistas compartidas del grupo.",
     listRegion: "Lista de cuentas",
+    typeCount: (count: number) => (count === 1 ? "1 cuenta" : `${String(count)} cuentas`),
+    paymentDueBadge: (days: number) =>
+        days === 0 ? "Pago vence hoy" : days === 1 ? "Pago vence en 1 día" : `Pago vence en ${String(days)} días`,
+    cutOffBadge: (days: number) =>
+        days === 0 ? "Corte hoy" : days === 1 ? "Corte en 1 día" : `Corte en ${String(days)} días`,
+    dueUnavailable: "No pudimos cargar los vencimientos; las tarjetas se ordenan por deuda.",
     newAccount: "Nueva cuenta",
     emptyTitle: "Todavía no tienes cuentas",
     emptyMessage: "Crea tu primera cuenta para empezar a registrar tu dinero.",
@@ -80,7 +86,6 @@ export const ACCOUNT_TEXTS = {
     backToList: "Volver a cuentas",
     notFoundTitle: "No encontramos lo que buscas",
     metricsRegion: "Resumen de la cuenta",
-    cutOffRegion: "Corte y pago",
     balance: "Saldo",
     availableCredit: "Crédito disponible",
     totalLimit: (amount: string) => `Límite total de ${amount}`,
@@ -107,6 +112,11 @@ export const ACCOUNT_TEXTS = {
     installmentProgress: (paid: number, total: number) => `${String(paid)} de ${String(total)} mensualidades`,
     installmentRemaining: (remaining: string, monthly: string) => `Restan ${remaining} · ${monthly} por mes`,
     installmentNext: (date: string, amount: string) => `Próximo cargo ${date} · ${amount}`,
+    registerMovement: "Registrar movimiento",
+    installmentsSummary: (total: string, count: number) =>
+        `${total} · ${count === 1 ? "1 compra" : `${String(count)} compras`}`,
+    showInstallments: "Mostrar",
+    hideInstallments: "Ocultar",
     installmentsTotal: (amount: string) => `Próximas parcialidades: ${amount}`,
 } as const;
 

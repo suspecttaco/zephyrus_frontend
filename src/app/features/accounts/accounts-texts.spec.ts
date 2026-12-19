@@ -59,4 +59,34 @@ describe("ACCOUNT_TEXTS", () => {
         expect(ACCOUNT_TEXTS.pendingPayment("1 ene", 0)).toBe("Pago pendiente de tu último corte: vence 1 ene (hoy)");
         expect(ACCOUNT_TEXTS.pendingPayment("5 ene", 4)).toContain("(en 4 días)");
     });
+
+    it("los textos de la lista y del detalle coinciden literalmente con el spec", () => {
+        expect(ACCOUNT_TEXTS.listTitle).toBe("Mis cuentas privadas");
+        expect(ACCOUNT_TEXTS.routeTitles.list).toBe("Cuentas · Zephyrus");
+        expect(ACCOUNT_TEXTS.dueUnavailable).toBe(
+            "No pudimos cargar los vencimientos; las tarjetas se ordenan por deuda.",
+        );
+        expect(ACCOUNT_TEXTS.registerMovement).toBe("Registrar movimiento");
+        expect(ACCOUNT_TEXTS.installmentsSummary("$1,500.00", 3)).toBe("$1,500.00 · 3 compras");
+        expect(ACCOUNT_TEXTS.installmentsSummary("$500.00", 1)).toBe("$500.00 · 1 compra");
+        expect(ACCOUNT_TEXTS.showInstallments).toBe("Mostrar");
+        expect(ACCOUNT_TEXTS.hideInstallments).toBe("Ocultar");
+    });
+
+    it.each([
+        [0, "Pago vence hoy", "Corte hoy"],
+        [1, "Pago vence en 1 día", "Corte en 1 día"],
+        [5, "Pago vence en 5 días", "Corte en 5 días"],
+    ])("las insignias de %i días distinguen hoy, singular y plural", (days, payment, cut) => {
+        expect(ACCOUNT_TEXTS.paymentDueBadge(days)).toBe(payment);
+        expect(ACCOUNT_TEXTS.cutOffBadge(days)).toBe(cut);
+    });
+
+    it.each([
+        [1, "1 cuenta"],
+        [2, "2 cuentas"],
+        [12, "12 cuentas"],
+    ])("el encabezado de sección cuenta %i como «%s»", (count, text) => {
+        expect(ACCOUNT_TEXTS.typeCount(count)).toBe(text);
+    });
 });

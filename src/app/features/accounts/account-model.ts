@@ -1,5 +1,6 @@
 import type { components } from "@app/core/api";
 import { centsToInput, parseMoney, type BadgeTone } from "@app/shared";
+import { ACCOUNT_TEXTS } from "./accounts-texts";
 
 export type Account = components["schemas"]["Account"];
 export type AccountSummary = components["schemas"]["AccountSummary"];
@@ -52,7 +53,120 @@ export function isCredit(type: AccountType): boolean {
 }
 
 export function sortByName<T extends { name: string }>(items: readonly T[]): T[] {
-    return [...items].sort((a, b) => a.name.localeCompare(b.name, "es-MX"));
+    return [...items].sort(compareByName);
+}
+
+export interface OrderableAccount {
+    id: string;
+    name: string;
+    type: AccountType;
+    debtInCents?: number;
+}
+
+export interface UrgencyInput {
+    currentPaymentDueDate?: string | null;
+    nextPaymentDueDate?: string | null;
+}
+
+export interface AccountGroup<T extends OrderableAccount = OrderableAccount> {
+    type: AccountType;
+    accounts: T[];
+}
+
+export function paymentDeadlineOf(input: UrgencyInput | undefined): string | null {
+    return input?.currentPaymentDueDate ?? input?.nextPaymentDueDate ?? null;
+}
+
+function compareByName(a: { name: string }, b: { name: string }): number {
+    return a.name.localeCompare(b.name, "es-MX");
+}
+
+function byNameThenId(a: OrderableAccount, b: OrderableAccount): number {
+    return compareByName(a, b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+export function compareAccounts(
+    urgency?: ReadonlyMap<string, UrgencyInput>,
+): (a: OrderableAccount, b: OrderableAccount) => number {
+    return (a, b) => {
+        const byType = ACCOUNT_TYPES.indexOf(a.type) - ACCOUNT_TYPES.indexOf(b.type);
+        if (byType !== 0 || !isCredit(a.type)) {
+            return byType || byNameThenId(a, b);
+        }
+        if (urgency === undefined) {
+            return (b.debtInCents ?? 0) - (a.debtInCents ?? 0) || byNameThenId(a, b);
+        }
+        const dueA = paymentDeadlineOf(urgency.get(a.id));
+        const dueB = paymentDeadlineOf(urgency.get(b.id));
+        if (dueA !== dueB) {
+            if (dueA === null) {
+                return 1;
+            }
+            if (dueB === null) {
+                return -1;
+            }
+            return dueA < dueB ? -1 : 1;
+        }
+        return byNameThenId(a, b);
+    };
+}
+
+export function groupAccounts<T extends OrderableAccount>(
+    items: readonly T[],
+    urgency?: ReadonlyMap<string, UrgencyInput>,
+): AccountGroup<T>[] {
+    const sorted = [...items].sort(compareAccounts(urgency));
+    return ACCOUNT_TYPES.map((type) => ({ type, accounts: sorted.filter((item) => item.type === type) })).filter(
+        (group) => group.accounts.length > 0,
+    );
+}
+
+export function orderAccounts<T extends OrderableAccount>(
+    items: readonly T[],
+    urgency?: ReadonlyMap<string, UrgencyInput>,
+): T[] {
+    return groupAccounts(items, urgency).flatMap((group) => group.accounts);
+}
+
+export interface DueInput extends UrgencyInput {
+    daysUntilCutOff?: number | null;
+    daysUntilPaymentDue?: number | null;
+    paymentDueDays?: number | null;
+}
+
+export interface DueBadge {
+    text: string;
+    tone: BadgeTone;
+    icon: string;
+}
+
+const WARNING_DAYS = 3;
+
+export function dueBadge(input: DueInput | undefined, debtInCents: number): DueBadge | null {
+    if (input === undefined) {
+        return null;
+    }
+    const deadline = paymentDeadlineOf(input);
+    if (debtInCents > 0 && deadline !== null) {
+        const days =
+            input.daysUntilPaymentDue ??
+            (input.daysUntilCutOff != null && input.paymentDueDays != null
+                ? input.daysUntilCutOff + input.paymentDueDays
+                : null);
+        if (days !== null && days >= 0) {
+            return badgeFor(ACCOUNT_TEXTS.paymentDueBadge(days), days);
+        }
+    }
+    const cutOff = input.daysUntilCutOff;
+    if (cutOff != null && cutOff >= 0 && cutOff <= WARNING_DAYS) {
+        return badgeFor(ACCOUNT_TEXTS.cutOffBadge(cutOff), cutOff);
+    }
+    return null;
+}
+
+function badgeFor(text: string, days: number): DueBadge {
+    const soon = days <= WARNING_DAYS;
+    return { text, tone: soon ? "warning" : "neutral", icon: soon ? "notifications_active" : "event" };
 }
 
 export function usagePercent(limitInCents: number | null, availableInCents: number | null): number {

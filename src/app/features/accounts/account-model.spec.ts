@@ -2,14 +2,21 @@ import {
     buildCreateBody,
     buildUpdateBody,
     chargedDebt,
+    compareAccounts,
+    dueBadge,
     EMPTY_FORM,
     formFromAccount,
+    groupAccounts,
     hasChanges,
+    orderAccounts,
     parseIntegerInRange,
+    paymentDeadlineOf,
     sortByName,
     usagePercent,
     type Account,
     type AccountFormValue,
+    type OrderableAccount,
+    type UrgencyInput,
 } from "./account-model";
 
 const CREDIT: Account = {
@@ -208,5 +215,257 @@ describe("hasChanges", () => {
         expect(hasChanges(credit({ name: "Otra" }), CREDIT)).toBe(true);
         expect(hasChanges(credit({ limit: "1" }), CREDIT)).toBe(true);
         expect(hasChanges(credit({ paymentDueDays: "" }), CREDIT)).toBe(true);
+    });
+});
+
+const acc = (id: string, name: string, type: OrderableAccount["type"], debtInCents?: number): OrderableAccount => ({
+    id,
+    name,
+    type,
+    ...(debtInCents === undefined ? {} : { debtInCents }),
+});
+const urgencyOf = (entries: Record<string, UrgencyInput>) => new Map(Object.entries(entries));
+const ids = (items: readonly OrderableAccount[]) => items.map((item) => item.id);
+
+describe("paymentDeadlineOf", () => {
+    it.each([
+        [
+            "vigente y próxima: gana la vigente",
+            { currentPaymentDueDate: "2027-01-05", nextPaymentDueDate: "2027-02-05" },
+            "2027-01-05",
+        ],
+        ["solo próxima", { currentPaymentDueDate: null, nextPaymentDueDate: "2027-02-05" }, "2027-02-05"],
+        ["ninguna", { currentPaymentDueDate: null, nextPaymentDueDate: null }, null],
+        ["sin entrada", undefined, null],
+    ])("%s", (_name, input, expected) => {
+        expect(paymentDeadlineOf(input)).toBe(expected);
+    });
+});
+
+describe("orderAccounts", () => {
+    const MIX = [
+        acc("e1", "Efectivo", "CASH"),
+        acc("c1", "Visa Oro", "CREDIT"),
+        acc("d1", "Nómina BBVA", "DEBIT"),
+        acc("c2", "Banorte Platino", "CREDIT"),
+        acc("d2", "Ahorro viaje", "DEBIT"),
+        acc("c3", "Amex Gold", "CREDIT"),
+    ];
+    const DUES = urgencyOf({
+        c1: { nextPaymentDueDate: "2027-01-09" },
+        c2: { currentPaymentDueDate: "2026-12-27", nextPaymentDueDate: "2027-01-27" },
+        c3: { nextPaymentDueDate: "2027-01-16" },
+    });
+
+    it("tipo en la secuencia Débito, Crédito, Efectivo; crédito por fecha límite; el resto por nombre", () => {
+        expect(ids(orderAccounts(MIX, DUES))).toEqual(["d2", "d1", "c2", "c1", "c3", "e1"]);
+    });
+
+    it("la fecha límite vigente manda sobre la próxima", () => {
+        const dues = urgencyOf({
+            c1: { currentPaymentDueDate: "2027-03-01", nextPaymentDueDate: "2027-01-01" },
+            c3: { nextPaymentDueDate: "2027-02-01" },
+        });
+        expect(ids(orderAccounts([acc("c1", "A", "CREDIT"), acc("c3", "B", "CREDIT")], dues))).toEqual(["c3", "c1"]);
+    });
+
+    it("las tarjetas sin fecha o sin entrada en el mapa van al final de crédito, por nombre", () => {
+        const dues = urgencyOf({ c1: { nextPaymentDueDate: "2027-01-09" }, c2: { nextPaymentDueDate: null } });
+        const cards = [acc("c3", "Zeta", "CREDIT"), acc("c2", "Beta", "CREDIT"), acc("c1", "Omega", "CREDIT")];
+        expect(ids(orderAccounts(cards, dues))).toEqual(["c1", "c2", "c3"]);
+    });
+
+    it("misma fecha: desempata por nombre y después por id", () => {
+        const dues = urgencyOf({
+            a: { nextPaymentDueDate: "2027-01-09" },
+            b: { nextPaymentDueDate: "2027-01-09" },
+            c: { nextPaymentDueDate: "2027-01-09" },
+        });
+        const cards = [acc("c", "Visa", "CREDIT"), acc("b", "Visa", "CREDIT"), acc("a", "Amex", "CREDIT")];
+        expect(ids(orderAccounts(cards, dues))).toEqual(["a", "b", "c"]);
+    });
+
+    it.each(["DEBIT", "CASH"] as const)("el nombre usa es-MX en %s: acentos y Ñ fijados por valor", (type) => {
+        const names = ["Zeta", "Ñandú", "Nómina", "Árbol", "ahorro", "Nube", "Ahorro"];
+        const items = names.map((name, index) => acc(String(index), name, type));
+        expect(orderAccounts(items).map((item) => item.name)).toEqual([
+            "ahorro",
+            "Ahorro",
+            "Árbol",
+            "Nómina",
+            "Nube",
+            "Ñandú",
+            "Zeta",
+        ]);
+    });
+
+    it("sin mapa y sin deuda el crédito se ordena por nombre", () => {
+        const cards = [acc("1", "Zeta", "CREDIT"), acc("2", "Alfa", "CREDIT")];
+        expect(ids(orderAccounts(cards))).toEqual(["2", "1"]);
+    });
+
+    it("sin mapa y con deuda el crédito va por deuda descendente y luego nombre", () => {
+        const cards = [
+            acc("1", "Zeta", "CREDIT", 100),
+            acc("2", "Alfa", "CREDIT", 100),
+            acc("3", "Medio", "CREDIT", 900),
+            acc("4", "Limpia", "CREDIT", 0),
+        ];
+        expect(ids(orderAccounts(cards))).toEqual(["3", "2", "1", "4"]);
+    });
+
+    it("con un mapa vacío ignora la deuda y ordena por nombre", () => {
+        const cards = [acc("1", "Zeta", "CREDIT", 900), acc("2", "Alfa", "CREDIT", 0)];
+        expect(ids(orderAccounts(cards, new Map()))).toEqual(["2", "1"]);
+    });
+
+    it("la misma entrada en cualquier orden da la misma salida", () => {
+        const expected = ids(orderAccounts(MIX, DUES));
+        expect(ids(orderAccounts([...MIX].reverse(), DUES))).toEqual(expected);
+        expect(ids(orderAccounts([...MIX.slice(3), ...MIX.slice(0, 3)], DUES))).toEqual(expected);
+    });
+
+    it("no muta el arreglo de entrada", () => {
+        const input = [...MIX];
+        orderAccounts(input, DUES);
+        expect(input).toEqual(MIX);
+    });
+
+    it.each([
+        ["vacía", [], []],
+        ["una cuenta", [acc("1", "Sola", "CASH")], ["1"]],
+    ])("lista %s", (_name, items, expected) => {
+        expect(ids(orderAccounts(items))).toEqual(expected);
+    });
+
+    it("compareAccounts es antisimétrico en un par de tipos distintos", () => {
+        const compare = compareAccounts(DUES);
+        const [credit, cash] = [acc("c1", "A", "CREDIT"), acc("e1", "A", "CASH")];
+        expect(compare(credit, cash)).toBeLessThan(0);
+        expect(compare(cash, credit)).toBeGreaterThan(0);
+    });
+});
+
+describe("groupAccounts", () => {
+    const sequence = (items: ReturnType<typeof groupAccounts>) => items.map((group) => group.type);
+
+    it("agrupa en la secuencia Débito, Crédito, Efectivo con el orden interno", () => {
+        const groups = groupAccounts(
+            [
+                acc("e1", "Efectivo", "CASH"),
+                acc("c1", "Visa", "CREDIT"),
+                acc("d1", "Zeta", "DEBIT"),
+                acc("c2", "Amex", "CREDIT"),
+                acc("d2", "Alfa", "DEBIT"),
+            ],
+            urgencyOf({ c1: { nextPaymentDueDate: "2027-01-01" }, c2: { nextPaymentDueDate: "2027-02-01" } }),
+        );
+        expect(sequence(groups)).toEqual(["DEBIT", "CREDIT", "CASH"]);
+        expect(groups.map((group) => ids(group.accounts))).toEqual([["d2", "d1"], ["c1", "c2"], ["e1"]]);
+    });
+
+    it("un tipo sin cuentas no genera grupo", () => {
+        expect(sequence(groupAccounts([acc("1", "A", "CASH"), acc("2", "B", "DEBIT")]))).toEqual(["DEBIT", "CASH"]);
+    });
+
+    it("un solo grupo con todas las cuentas", () => {
+        const groups = groupAccounts([acc("2", "B", "CREDIT"), acc("1", "A", "CREDIT")]);
+        expect(groups).toHaveLength(1);
+        expect(ids(groups[0]?.accounts ?? [])).toEqual(["1", "2"]);
+    });
+
+    it("sin cuentas no hay grupos", () => {
+        expect(groupAccounts([])).toEqual([]);
+    });
+
+    it("aplanar los grupos equivale a orderAccounts", () => {
+        const items = [acc("1", "B", "CASH"), acc("2", "A", "CREDIT"), acc("3", "C", "DEBIT"), acc("4", "A", "CASH")];
+        expect(groupAccounts(items).flatMap((group) => group.accounts)).toEqual(orderAccounts(items));
+    });
+
+    it("conserva los objetos originales y sus campos extra", () => {
+        const original = { ...acc("1", "A", "DEBIT"), extra: 7 };
+        expect(groupAccounts([original])[0]?.accounts[0]).toBe(original);
+    });
+});
+
+describe("dueBadge", () => {
+    it.each([
+        [
+            "pago vigente a 2 días",
+            { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 2, daysUntilCutOff: 20 },
+            500,
+            "Pago vence en 2 días",
+            "warning",
+        ],
+        [
+            "pago vence hoy",
+            { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 0, daysUntilCutOff: 20 },
+            500,
+            "Pago vence hoy",
+            "warning",
+        ],
+        [
+            "pago vigente a 10 días",
+            { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 10, daysUntilCutOff: 20 },
+            500,
+            "Pago vence en 10 días",
+            "neutral",
+        ],
+        [
+            "pago próximo calculado con el corte",
+            { nextPaymentDueDate: "2027-02-05", daysUntilCutOff: 5, paymentDueDays: 20 },
+            500,
+            "Pago vence en 25 días",
+            "neutral",
+        ],
+        [
+            "sin deuda y corte lejano",
+            { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 2, daysUntilCutOff: 20 },
+            0,
+            null,
+            null,
+        ],
+        [
+            "sin deuda y corte en 3 días",
+            { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 2, daysUntilCutOff: 3 },
+            0,
+            "Corte en 3 días",
+            "warning",
+        ],
+        ["corte hoy sin fecha límite", { daysUntilCutOff: 0 }, 500, "Corte hoy", "warning"],
+        ["corte en 1 día", { daysUntilCutOff: 1 }, 0, "Corte en 1 día", "warning"],
+        [
+            "pago y corte a 3 días o menos a la vez: solo la insignia de pago",
+            { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 2, daysUntilCutOff: 1 },
+            500,
+            "Pago vence en 2 días",
+            "warning",
+        ],
+        [
+            "pago a 3 días: aún aviso",
+            { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 3, daysUntilCutOff: 20 },
+            500,
+            "Pago vence en 3 días",
+            "warning",
+        ],
+        [
+            "pago a 4 días: ya neutro",
+            { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 4, daysUntilCutOff: 20 },
+            500,
+            "Pago vence en 4 días",
+            "neutral",
+        ],
+        ["corte en 4 días sin fecha límite", { daysUntilCutOff: 4 }, 500, null, null],
+        ["sin datos", {}, 500, null, null],
+    ])("%s", (_name, input, debt, text, tone) => {
+        const badge = dueBadge(input, debt);
+        expect(badge?.text ?? null).toBe(text);
+        expect(badge?.tone ?? null).toBe(tone);
+        expect(badge === null || badge.icon.length > 0).toBe(true);
+    });
+
+    it("sin entrada de cortes no hay insignia", () => {
+        expect(dueBadge(undefined, 1000)).toBeNull();
     });
 });
