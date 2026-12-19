@@ -1,10 +1,12 @@
+import { todayCivil } from "@app/shared";
 import { advancedPurchase, cancelledPurchase, purchase, settledPurchase } from "./installment-fixtures";
 import {
     advanceCost,
     buildCreateBody,
     coveredCount,
     coveredPercent,
-    isCycleCharged,
+    cycleChargeConflict,
+    type CycleConflict,
     maxPrepayable,
     monthlyFor,
     previewPrepay,
@@ -99,16 +101,113 @@ describe("adelantos", () => {
     });
 });
 
-describe("isCycleCharged", () => {
-    it("verdadero si el próximo cargo es posterior al próximo corte", () => {
-        expect(isCycleCharged({ nextChargeDate: "2027-01-15" }, "2026-12-15")).toBe(true);
+describe("cycleChargeConflict", () => {
+    type Row = [
+        row: string,
+        cutOffDay: number | null | undefined,
+        today: string,
+        paid: number,
+        nextCharge: string | null,
+        expected: CycleConflict | null,
+    ];
+    // Cada fila espeja la tabla de casos de N80 (design.md del backend) para que la regla no diverja en silencio.
+    const rows: Row[] = [
+        ["1 corte hoy, primer cargo el mes siguiente", 18, "2026-12-18", 0, "2027-01-18", null],
+        ["2 corte hoy con una mensualidad pagada", 18, "2026-12-18", 1, "2027-02-18", "CHARGED_FOR_CLOSING_CYCLE"],
+        ["3 un día después del corte", 18, "2026-12-19", 1, "2027-02-18", "CYCLE_CHARGED"],
+        ["4 un mes después, sigue la ventana", 18, "2027-01-18", 0, "2027-01-18", null],
+        ["5 fin de año con la compra del corte", 18, "2026-12-31", 0, "2027-01-18", null],
+        ["6 primer cargo hoy (CLOSING)", 18, "2026-12-18", 0, "2026-12-18", null],
+        [
+            "7 corte hoy, pagada y cargo en el corte siguiente",
+            18,
+            "2026-12-18",
+            1,
+            "2027-01-18",
+            "CHARGED_FOR_CLOSING_CYCLE",
+        ],
+        ["8 un día después de pagar en corte", 18, "2026-12-19", 1, "2027-01-18", null],
+        ["9 corte posterior a hoy", 13, "2026-12-18", 0, "2027-01-13", null],
+        ["10 corte 31 en enero", 31, "2027-01-31", 0, "2027-02-28", null],
+        ["11 corte 31 ajustado a febrero", 31, "2027-02-28", 0, "2027-03-31", null],
+        ["12 corte 31 en febrero bisiesto", 31, "2028-02-29", 0, "2028-03-31", null],
+        ["13 corte 30 ajustado a febrero", 30, "2027-02-28", 0, "2027-03-30", null],
+        ["14 cambio de año", 31, "2026-12-31", 0, "2027-01-31", null],
+        ["15 cargo más allá del corte siguiente", 18, "2026-12-18", 0, "2027-02-18", "CHARGED_FOR_CLOSING_CYCLE"],
+        ["16 corte cambiado de 18 a 25", 25, "2026-12-18", 0, "2027-01-18", "CYCLE_CHARGED"],
+        ["17 corte cambiado y hoy es el nuevo corte", 25, "2026-12-25", 0, "2027-01-18", null],
+        ["18 sin próximo cargo", 18, "2026-12-18", 0, null, null],
+        ["19 sin día de corte", null, "2026-12-18", 0, "2027-01-18", null],
+        ["20 una mensualidad pagada, corte posterior", 10, "2026-12-18", 1, "2027-02-10", "CYCLE_CHARGED"],
+        ["21 sin pagar, corte posterior", 10, "2026-12-18", 0, "2027-01-10", null],
+        ["22 dos mensualidades en el mismo corte", 18, "2027-01-18", 1, "2027-02-18", "CHARGED_FOR_CLOSING_CYCLE"],
+        ["23 última mensualidad de la ventana", 18, "2027-01-19", 1, "2027-02-18", null],
+    ];
+
+    it.each(rows)("%s", (_row, cutOffDay, today, paid, nextCharge, expected) => {
+        expect(cycleChargeConflict({ paidInstallments: paid, nextChargeDate: nextCharge }, { cutOffDay, today })).toBe(
+            expected,
+        );
     });
 
-    it("falso si coinciden, sin corte o sin próximo cargo", () => {
-        expect(isCycleCharged({ nextChargeDate: "2026-12-15" }, "2026-12-15")).toBe(false);
-        expect(isCycleCharged({ nextChargeDate: "2027-01-15" }, null)).toBe(false);
-        expect(isCycleCharged({ nextChargeDate: "2027-01-15" }, undefined)).toBe(false);
-        expect(isCycleCharged({ nextChargeDate: null }, "2026-12-15")).toBe(false);
+    it("24 el adelanto no entra en la regla", () => {
+        const base = purchase({ paidInstallments: 0, nextChargeDate: "2027-01-18" });
+        const context = { cutOffDay: 18, today: "2026-12-18" };
+        expect(cycleChargeConflict(base, context)).toBeNull();
+        const advanced = { ...base, advancedInstallments: 2 };
+        expect(cycleChargeConflict(advanced, context)).toBeNull();
+        const paidOnce = { ...base, paidInstallments: 1, advancedInstallments: 0 };
+        expect(cycleChargeConflict(paidOnce, context)).toBe("CHARGED_FOR_CLOSING_CYCLE");
+    });
+
+    it.each([undefined, null, 0])("sin día de corte (%s) decide el servidor", (cutOffDay) => {
+        expect(
+            cycleChargeConflict(
+                { paidInstallments: 1, nextChargeDate: "2027-02-18" },
+                { cutOffDay, today: "2026-12-18" },
+            ),
+        ).toBeNull();
+    });
+
+    type Clock = [
+        row: string,
+        instant: string,
+        zone: string,
+        paid: number,
+        nextCharge: string,
+        expected: CycleConflict | null,
+    ];
+    const clocks: Clock[] = [
+        [
+            "25 Mexico_City 23:59 del 17",
+            "2026-12-18T05:59:00Z",
+            "America/Mexico_City",
+            0,
+            "2027-01-18",
+            "CYCLE_CHARGED",
+        ],
+        ["26 Mexico_City 00:00 del 18", "2026-12-18T06:00:00Z", "America/Mexico_City", 0, "2027-01-18", null],
+        ["27 Mazatlan 23:59 del 17", "2026-12-18T06:59:00Z", "America/Mazatlan", 0, "2027-01-18", "CYCLE_CHARGED"],
+        ["28 Mazatlan 00:00 del 18", "2026-12-18T07:00:00Z", "America/Mazatlan", 0, "2027-01-18", null],
+        ["29a 06:30Z en Mexico_City", "2026-12-18T06:30:00Z", "America/Mexico_City", 0, "2027-01-18", null],
+        ["29b 06:30Z en Mazatlan", "2026-12-18T06:30:00Z", "America/Mazatlan", 0, "2027-01-18", "CYCLE_CHARGED"],
+        [
+            "30 tras pagar a las 00:00",
+            "2026-12-18T06:00:00Z",
+            "America/Mexico_City",
+            1,
+            "2027-02-18",
+            "CHARGED_FOR_CLOSING_CYCLE",
+        ],
+        ["31a último día de la ventana", "2027-01-19T05:59:00Z", "America/Mexico_City", 0, "2027-01-18", null],
+        ["31b día siguiente a la ventana", "2027-01-19T06:00:00Z", "America/Mexico_City", 0, "2027-01-18", null],
+    ];
+
+    it.each(clocks)("%s", (_row, instant, zone, paid, nextCharge, expected) => {
+        const today = todayCivil(new Date(instant), zone);
+        expect(
+            cycleChargeConflict({ paidInstallments: paid, nextChargeDate: nextCharge }, { cutOffDay: 18, today }),
+        ).toBe(expected);
     });
 });
 

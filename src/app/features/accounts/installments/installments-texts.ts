@@ -1,5 +1,28 @@
-import type { ValidationMessageSet } from "@app/core/api";
+import { ApiError, type ValidationMessageSet } from "@app/core/api";
 import { amountExample } from "@app/shared";
+import type { CycleConflict } from "./installment-model";
+
+// Mensajes fijos de details[0] del 409 de «pagar» (CONFLICT_MESSAGES del backend); api:messages vigila que coincidan.
+export const CYCLE_CONFLICT_MESSAGES: Readonly<Record<string, CycleConflict>> = {
+    "the installment of the current cycle is already charged": "CYCLE_CHARGED",
+    "an installment of this purchase was already charged for the cycle that closes today": "CHARGED_FOR_CLOSING_CYCLE",
+};
+
+export function conflictReasonOf(error: unknown): CycleConflict | null {
+    if (!(error instanceof ApiError) || error.status !== 409) {
+        return null;
+    }
+    const detail = error.details.at(0);
+    if (detail?.field !== "installmentPurchase") {
+        return null;
+    }
+    return CYCLE_CONFLICT_MESSAGES[detail.message] ?? null;
+}
+
+const conflictNotice = (reason: CycleConflict) =>
+    reason === "CHARGED_FOR_CLOSING_CYCLE"
+        ? "Hoy es día de corte y ya se cargó una mensualidad del ciclo que cierra hoy."
+        : "La mensualidad de este ciclo ya está cargada.";
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
@@ -82,7 +105,8 @@ export const INSTALLMENT_TEXTS = {
     pay: "Pagar mensualidad",
     advance: "Adelantar",
     cancelPlan: "Cancelar plan",
-    cycleCharged: (date: string) => `La mensualidad de este ciclo ya está cargada. Próximo cargo: ${date}.`,
+    cycleConflictNotice: conflictNotice,
+    cycleConflictLegend: (reason: CycleConflict, date: string) => `${conflictNotice(reason)} Próximo cargo: ${date}.`,
     payTitle: (number: number, total: number) => `Pagar la mensualidad ${String(number)} de ${String(total)}`,
     payMessage: (amount: string, card: string, description: string) =>
         `Se cargará ${amount} a «${card}» como un egreso por la mensualidad de este ciclo de «${description}». Esta acción no se puede deshacer.`,

@@ -1,5 +1,12 @@
 import { GENERIC_VALIDATION_MESSAGES, translateValidationMessage } from "@app/core/api";
-import { INSTALLMENT_MESSAGES, INSTALLMENT_TEXTS } from "./installments-texts";
+import { ApiError } from "@app/core/api";
+import { BACKEND_INSTALLMENT_CONFLICT_MESSAGES } from "@app/core/api/validation-messages.fixture";
+import {
+    conflictReasonOf,
+    CYCLE_CONFLICT_MESSAGES,
+    INSTALLMENT_MESSAGES,
+    INSTALLMENT_TEXTS,
+} from "./installments-texts";
 
 const t = (field: string, message: string) => translateValidationMessage(field, message, INSTALLMENT_MESSAGES);
 
@@ -67,5 +74,47 @@ describe("INSTALLMENT_MESSAGES", () => {
     it("lo no listado cae al texto genérico y las claves extra a «no se reconoce»", () => {
         expect(t("amountInCents", "Invalid format.")).toBe(GENERIC_VALIDATION_MESSAGES.invalid_format);
         expect(t("extra", "Unknown field.")).toBe(GENERIC_VALIDATION_MESSAGES.unknown_field);
+    });
+});
+
+describe("motivo del 409 de pagar", () => {
+    const conflict = (field: string, message: string, status = 409) =>
+        new ApiError(status, "conflict", "x", [{ field, message }]);
+
+    it("el catálogo del cliente cubre exactamente los mensajes vigilados del backend", () => {
+        expect(Object.keys(CYCLE_CONFLICT_MESSAGES).sort()).toEqual([...BACKEND_INSTALLMENT_CONFLICT_MESSAGES].sort());
+    });
+
+    it.each([
+        ["the installment of the current cycle is already charged", "CYCLE_CHARGED"],
+        [
+            "an installment of this purchase was already charged for the cycle that closes today",
+            "CHARGED_FOR_CLOSING_CYCLE",
+        ],
+    ])("%s → %s", (message, reason) => {
+        expect(conflictReasonOf(conflict("installmentPurchase", message))).toBe(reason);
+    });
+
+    it.each([
+        ["campo distinto", conflict("other", "the installment of the current cycle is already charged")],
+        ["mensaje desconocido", conflict("installmentPurchase", "new")],
+        [
+            "otro estado",
+            conflict("installmentPurchase", "the installment of the current cycle is already charged", 400),
+        ],
+        ["sin details", new ApiError(409, "conflict", "x")],
+        ["no es ApiError", new Error("x")],
+    ])("%s → null", (_name, error) => {
+        expect(conflictReasonOf(error)).toBeNull();
+    });
+
+    it("leyenda y aviso por motivo", () => {
+        expect(INSTALLMENT_TEXTS.cycleConflictLegend("CYCLE_CHARGED", "15 ene 2027")).toBe(
+            "La mensualidad de este ciclo ya está cargada. Próximo cargo: 15 ene 2027.",
+        );
+        expect(INSTALLMENT_TEXTS.cycleConflictLegend("CHARGED_FOR_CLOSING_CYCLE", "18 feb 2027")).toBe(
+            "Hoy es día de corte y ya se cargó una mensualidad del ciclo que cierra hoy. Próximo cargo: 18 feb 2027.",
+        );
+        expect(INSTALLMENT_TEXTS.cycleConflictNotice("CYCLE_CHARGED")).toBe(INSTALLMENT_TEXTS.cycleAlreadyCharged);
     });
 });
