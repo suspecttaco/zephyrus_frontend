@@ -164,7 +164,7 @@ describe("CyclePageComponent: carga y franja", () => {
             "Deuda cargada $880.00",
             "Mensualidades en el próximo corte $500.00",
             "Próximo corte 15 dic 2026 Mañana",
-            "Pago límite 4 ene 2027",
+            "Pago límite Corte 15 dic · pago 4 ene En 21 días",
         ]);
     });
 

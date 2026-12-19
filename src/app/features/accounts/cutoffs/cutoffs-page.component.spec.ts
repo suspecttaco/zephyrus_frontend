@@ -81,8 +81,8 @@ describe("CutoffsPageComponent: línea de tiempo", () => {
         const text = row.textContent.replace(/\s+/g, " ");
         expect(text).toContain("Visa");
         expect(text).toContain("Mañana");
-        expect(text).toContain("Corte: 15 dic 2026");
-        expect(text).toContain("Pago límite: 4 ene 2027");
+        expect(text).toContain("Corte 15 dic · pago 4 ene");
+        expect(text).toContain("En 21 días");
         expect(text).toContain("$880.00");
         expect(text).toContain("Deuda cargada");
         expect(text).toContain("Mensualidades en el corte: $500.00");
@@ -105,15 +105,17 @@ describe("CutoffsPageComponent: línea de tiempo", () => {
         expect(four.querySelector(".material-symbols-outlined")?.textContent).toBe("event");
     });
 
-    it("currentPaymentDueDate manda sobre nextPaymentDueDate y se muestran los días sin recalcular", async () => {
+    it("con pago pendiente muestra primero el estado cerrado y luego el ciclo abierto, cada pago con su corte", async () => {
         const view = await open();
         await view.load([
             cutoff({ currentPaymentDueDate: "2026-12-30", daysUntilPaymentDue: 16, nextPaymentDueDate: "2027-01-04" }),
         ]);
         const text = view.rows()[0].textContent.replace(/\s+/g, " ");
-        expect(text).toContain("Pago límite: 30 dic 2026");
+        expect(text).toContain("Estado cerrado el 10 dic · pago 30 dic");
         expect(text).toContain("En 16 días");
-        expect(text).not.toContain("4 ene 2027");
+        expect(text).toContain("Corte 15 dic · pago 4 ene");
+        expect(text.indexOf("Estado cerrado")).toBeLessThan(text.indexOf("Corte 15 dic"));
+        expect(text).not.toContain("Pago límite: 30 dic");
     });
 
     it("sin paymentDueDays dice «Sin fecha límite de pago» y enlaza a editar la tarjeta", async () => {

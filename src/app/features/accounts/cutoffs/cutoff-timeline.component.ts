@@ -1,22 +1,26 @@
-import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { ChangeDetectionStrategy, Component, inject, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import {
     BadgeComponent,
     buttonClasses,
     CardDirective,
     DatePipe,
+    formatDate,
     formatMoney,
     MoneyPipe,
+    NOW,
     ProgressBarComponent,
+    TIME_ZONE,
     ValueFlashDirective,
 } from "@app/shared";
+import { CARD_DATE_TEXTS } from "../card-dates-texts";
 import {
     canPayRow,
     cutOffBadge,
-    deadlineView,
+    datePairs,
     type CutoffRow,
     type CutoffRows,
-    type DeadlineView,
+    type DatePair,
     type NoCutRow,
 } from "./cutoff-model";
 import { CUTOFF_TEXTS } from "./cutoffs-texts";
@@ -65,21 +69,8 @@ const TEXT_LINK =
                                 <zx-badge [tone]="badge.tone" [icon]="badge.icon">{{ badge.text }}</zx-badge>
                             </div>
                             <div class="flex flex-col gap-gutter-xs font-label text-label-lg text-on-surface">
-                                <span>{{ texts.cutOffLine(row.nextCutOffDate | zxDate: "medium") }}</span>
-                                @if (deadlineOf(row); as deadline) {
-                                    <span>
-                                        {{ texts.paymentDeadline(deadline.date | zxDate: "medium") }}
-                                        @if (deadline.due; as due) {
-                                            <span
-                                                class="text-label-md"
-                                                [class]="
-                                                    due.tone === 'error' ? 'text-error' : 'text-on-surface-variant'
-                                                "
-                                                >· {{ due.text }}</span
-                                            >
-                                        }
-                                    </span>
-                                } @else {
+                                @if (row.paymentDueDays === null) {
+                                    <span>{{ texts.cutOffLine(row.nextCutOffDate | zxDate: "medium") }}</span>
                                     <span class="flex flex-wrap items-center gap-x-gutter-sm text-on-surface-variant">
                                         {{ texts.noDeadline }}
                                         @if (canWrite()) {
@@ -89,6 +80,21 @@ const TEXT_LINK =
                                             >
                                         }
                                     </span>
+                                } @else {
+                                    @for (pair of pairsOf(row); track pair.kind) {
+                                        <span [attr.data-testid]="'cutoff-pair-' + pair.kind">
+                                            {{ pairText(pair) }}
+                                            @if (pair.due; as due) {
+                                                <span
+                                                    class="text-label-md"
+                                                    [class]="
+                                                        due.tone === 'error' ? 'text-error' : 'text-on-surface-variant'
+                                                    "
+                                                    >· {{ due.text }}</span
+                                                >
+                                            }
+                                        </span>
+                                    }
                                 }
                             </div>
                             <div class="flex flex-col gap-gutter-xs">
@@ -173,6 +179,9 @@ export class CutoffTimelineComponent {
     readonly rows = input.required<CutoffRows>();
     readonly canWrite = input(false);
 
+    private readonly now = inject(NOW);
+    private readonly timeZone = inject(TIME_ZONE);
+
     protected readonly texts = CUTOFF_TEXTS;
     protected readonly secondary = buttonClasses("secondary");
     protected readonly textLink = TEXT_LINK;
@@ -181,8 +190,18 @@ export class CutoffTimelineComponent {
         return cutOffBadge(row.daysUntilCutOff);
     }
 
-    protected deadlineOf(row: CutoffRow): DeadlineView | null {
-        return deadlineView(row.deadline);
+    protected pairsOf(row: CutoffRow): DatePair[] {
+        return datePairs(row.dates);
+    }
+
+    protected pairText(pair: DatePair): string {
+        const cutOff = this.day(pair.cutOff);
+        const due = this.day(pair.dueDate);
+        return pair.kind === "closed" ? CARD_DATE_TEXTS.closedPair(cutOff, due) : CARD_DATE_TEXTS.openPair(cutOff, due);
+    }
+
+    private day(iso: string): string {
+        return formatDate(iso, { now: this.now(), timeZone: this.timeZone }, "day");
     }
 
     protected canPay(row: CutoffRow | NoCutRow): boolean {

@@ -6,7 +6,7 @@ import {
     cutOffBadge,
     cycleNav,
     cycleStatusMeta,
-    deadlineView,
+    datePairs,
     isUnknownResult,
     maxPayable,
     movementNames,
@@ -28,11 +28,12 @@ import {
 } from "./cutoff-fixtures";
 import { ApiError } from "@app/core/api";
 
+const TODAY = "2026-12-14";
 const CTX = { now: new Date("2026-12-14T18:00:00Z"), timeZone: "America/Mexico_City" };
 
 describe("buildCutoffRows", () => {
     it("con el sondeo arma la fila de la Visa con deuda, mensualidades, uso y fecha límite", () => {
-        const { timeline, noCut } = buildCutoffRows([cutoff()], [creditAccount({ id: VISA_ID })]);
+        const { timeline, noCut } = buildCutoffRows([cutoff()], [creditAccount({ id: VISA_ID })], TODAY);
         expect(noCut).toEqual([]);
         expect(timeline).toHaveLength(1);
         expect(timeline[0]).toMatchObject({
@@ -42,56 +43,76 @@ describe("buildCutoffRows", () => {
             favorInCents: 0,
             installmentsDueInCents: 50_000,
             usage: 22,
-            deadline: { date: "2027-01-04", days: null },
+        });
+        expect(timeline[0].dates).toEqual({
+            pending: null,
+            open: { cutOff: "2026-12-15", dueDate: "2027-01-04", days: 21 },
+            deadline: "2027-01-04",
         });
     });
 
     it("descarta las filas de débito con corte que devuelve la API", () => {
         const debit = cutoff({ accountId: NOMINA_ID, name: "Nomina", type: "DEBIT" });
-        expect(buildCutoffRows([debit, cutoff()], []).timeline.map((row) => row.name)).toEqual(["Visa"]);
+        expect(buildCutoffRows([debit, cutoff()], [], TODAY).timeline.map((row) => row.name)).toEqual(["Visa"]);
     });
 
     it("manda la tarjeta sin corte a noCut con su deuda cargada y conserva el orden de la API", () => {
         const a = cutoff({ accountId: "a", name: "Zeta" });
         const b = cutoff({ accountId: "b", name: "Alfa" });
         const sinCorte = creditAccount({ id: "c", name: "Oro", cutOffDay: null, balanceInCents: 31_000 });
-        const { timeline, noCut } = buildCutoffRows([a, b], [sinCorte, account({ id: "d" })]);
+        const { timeline, noCut } = buildCutoffRows([a, b], [sinCorte, account({ id: "d" })], TODAY);
         expect(timeline.map((row) => row.name)).toEqual(["Zeta", "Alfa"]);
         expect(noCut).toEqual([{ id: "c", name: "Oro", chargedInCents: 31_000 }]);
     });
 
     it("sin lista de cuentas no hay sección sin corte", () => {
-        expect(buildCutoffRows([cutoff()], null).noCut).toEqual([]);
+        expect(buildCutoffRows([cutoff()], null, TODAY).noCut).toEqual([]);
     });
 
     it("el saldo a favor se separa de la deuda", () => {
-        const [row] = buildCutoffRows([cutoff({ balanceInCents: -12_000 })], []).timeline;
+        const [row] = buildCutoffRows([cutoff({ balanceInCents: -12_000 })], [], TODAY).timeline;
         expect(row).toMatchObject({ chargedInCents: 0, favorInCents: 12_000 });
         expect(canPayRow(row)).toBe(false);
     });
 
-    it("la fecha límite sale de currentPaymentDueDate y, si es nula, de nextPaymentDueDate", () => {
-        const current = cutoff({
-            currentPaymentDueDate: "2026-12-30",
-            daysUntilPaymentDue: 16,
-            nextPaymentDueDate: "2027-01-04",
+    it("caso base: corte 18, pago a 10 días, hoy 19 dic: estado cerrado el 18 dic con pago 28 dic y ciclo abierto con corte 18 ene y pago 28 ene", () => {
+        const base = cutoff({
+            cutOffDay: 18,
+            paymentDueDays: 10,
+            nextCutOffDate: "2027-01-18",
+            currentPaymentDueDate: "2026-12-28",
+            daysUntilPaymentDue: 9,
+            nextPaymentDueDate: "2027-01-28",
         });
-        expect(buildCutoffRows([current], []).timeline[0]?.deadline).toEqual({ date: "2026-12-30", days: 16 });
-        const onlyNext = cutoff({ currentPaymentDueDate: null, nextPaymentDueDate: "2027-01-04" });
-        expect(buildCutoffRows([onlyNext], []).timeline[0]?.deadline).toEqual({ date: "2027-01-04", days: null });
+        const { dates } = buildCutoffRows([base], [], "2026-12-19").timeline[0];
+        expect(dates.pending).toEqual({ statementCutOff: "2026-12-18", dueDate: "2026-12-28", days: 9 });
+        expect(dates.open).toEqual({ cutOff: "2027-01-18", dueDate: "2027-01-28", days: 40 });
+        expect(dates.deadline).toBe("2026-12-28");
+        expect(datePairs(dates).map((pair) => [pair.kind, pair.cutOff, pair.dueDate])).toEqual([
+            ["closed", "2026-12-18", "2026-12-28"],
+            ["open", "2027-01-18", "2027-01-28"],
+        ]);
     });
 
-    it("sin paymentDueDays no hay fecha límite", () => {
+    it("sin pago pendiente solo queda el par del ciclo abierto", () => {
+        const dates = buildCutoffRows([cutoff()], [], TODAY).timeline[0].dates;
+        expect(datePairs(dates).map((pair) => pair.kind)).toEqual(["open"]);
+        expect(datePairs(dates)[0].due).toMatchObject({ tone: "neutral" });
+    });
+
+    it("sin paymentDueDays no hay fecha límite ni pares", () => {
         const row = buildCutoffRows(
             [cutoff({ paymentDueDays: null, nextPaymentDueDate: null, currentPaymentDueDate: null })],
             [],
+            TODAY,
         ).timeline[0];
-        expect(row.deadline).toBeNull();
+        expect(row.dates).toEqual({ pending: null, open: null, deadline: null });
+        expect(datePairs(row.dates)).toEqual([]);
         expect(row.paymentDueDays).toBeNull();
     });
 });
 
-describe("cutOffBadge y deadlineView", () => {
+describe("cutOffBadge", () => {
     it.each([
         [0, "Hoy", "warning", "notifications_active"],
         [1, "Mañana", "warning", "notifications_active"],
@@ -99,12 +120,6 @@ describe("cutOffBadge y deadlineView", () => {
         [4, "Faltan 4 días", "neutral", "event"],
     ])("a %i días: %s con tono %s", (days, text, tone, icon) => {
         expect(cutOffBadge(days)).toEqual({ text, tone, icon });
-    });
-
-    it("deadlineView reutiliza describeDue y sin días solo trae la fecha", () => {
-        expect(deadlineView(null)).toBeNull();
-        expect(deadlineView({ date: "2027-01-04", days: null })).toEqual({ date: "2027-01-04", due: null });
-        expect(deadlineView({ date: "2027-01-04", days: 2 })?.due).toMatchObject({ tone: "warning" });
     });
 });
 

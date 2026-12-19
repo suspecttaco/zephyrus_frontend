@@ -6,9 +6,12 @@ import {
     buttonClasses,
     EmptyStateComponent,
     ErrorStateComponent,
+    NOW,
     PageHeaderComponent,
     SHARED_TEXTS,
     SkeletonComponent,
+    TIME_ZONE,
+    todayCivil,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { isCredit, type Account } from "../account-model";
@@ -65,6 +68,8 @@ export class CutoffsPageComponent {
     private readonly api = inject(CutoffsApi);
     private readonly accountsApi = inject(AccountsApi);
     private readonly auth = inject(AuthService);
+    private readonly now = inject(NOW);
+    private readonly timeZone = inject(TIME_ZONE);
     private attempt = 0;
 
     protected readonly texts = CUTOFF_TEXTS;
@@ -76,7 +81,9 @@ export class CutoffsPageComponent {
     protected readonly accountsFailed = signal(false);
 
     protected readonly canWrite = computed(() => this.auth.role() !== "READER");
-    protected readonly rows = computed(() => buildCutoffRows(this.cutoffs() ?? [], this.accounts()));
+    protected readonly rows = computed(() =>
+        buildCutoffRows(this.cutoffs() ?? [], this.accounts(), todayCivil(this.now(), this.timeZone)),
+    );
     protected readonly isEmpty = computed(() => {
         if (this.accountsFailed()) {
             return false;

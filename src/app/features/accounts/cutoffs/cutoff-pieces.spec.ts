@@ -61,7 +61,7 @@ describe("CutoffStripComponent", () => {
             "Deuda cargada $880.00",
             "Mensualidades en el próximo corte $500.00",
             "Próximo corte 15 dic 2026 Mañana",
-            "Pago límite 4 ene 2027",
+            "Pago límite Corte 15 dic · pago 4 ene En 21 días",
         ]);
     });
 
@@ -79,7 +79,9 @@ describe("CutoffStripComponent", () => {
 
     it("la fecha límite usa currentPaymentDueDate con sus días y las tarjetas entran escalonadas", () => {
         const { el } = render({ currentPaymentDueDate: "2026-12-30", daysUntilPaymentDue: 16 });
-        expect(spacedText(el.querySelectorAll("article")[3])).toBe("Pago límite 30 dic 2026 En 16 días");
+        expect(spacedText(el.querySelectorAll("article")[3])).toBe(
+            "Pago límite Estado cerrado el 10 dic · pago 30 dic En 16 días Corte 15 dic · pago 4 ene En 21 días",
+        );
         expect([...el.querySelectorAll("article")].every((card) => card.classList.contains("zx-item-in"))).toBe(true);
     });
 

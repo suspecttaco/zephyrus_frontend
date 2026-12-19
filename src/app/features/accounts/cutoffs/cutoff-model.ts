@@ -1,6 +1,7 @@
 import type { ApiError, components } from "@app/core/api";
 import { civilNoonIso, formatDate, parseMoney, todayCivil, type BadgeTone } from "@app/shared";
 import { chargedDebt, isCredit, sortByName, usagePercent, type Account, type AccountSummary } from "../account-model";
+import { cardDates, type CardDates } from "../card-dates";
 import { ALERT_DAYS, describeDue, type DueView } from "../dashboard/dashboard-model";
 import { CUTOFF_TEXTS } from "./cutoffs-texts";
 
@@ -24,11 +25,6 @@ export interface RowBadge {
     icon?: string;
 }
 
-export interface Deadline {
-    date: string;
-    days: number | null;
-}
-
 export interface CutoffRow {
     id: string;
     name: string;
@@ -40,7 +36,7 @@ export interface CutoffRow {
     installmentsDueInCents: number;
     usage: number;
     paymentDueDays: number | null;
-    deadline: Deadline | null;
+    dates: CardDates;
 }
 
 export interface NoCutRow {
@@ -54,11 +50,14 @@ export interface CutoffRows {
     noCut: NoCutRow[];
 }
 
-export function buildCutoffRows(cutoffs: readonly CardCutoff[], accounts: readonly Account[] | null): CutoffRows {
+export function buildCutoffRows(
+    cutoffs: readonly CardCutoff[],
+    accounts: readonly Account[] | null,
+    today: string,
+): CutoffRows {
     const timeline = cutoffs
         .filter((cutoff) => isCredit(cutoff.type))
         .map((cutoff): CutoffRow => {
-            const date = cutoff.currentPaymentDueDate ?? cutoff.nextPaymentDueDate;
             return {
                 id: cutoff.accountId,
                 name: cutoff.name,
@@ -70,7 +69,7 @@ export function buildCutoffRows(cutoffs: readonly CardCutoff[], accounts: readon
                 installmentsDueInCents: cutoff.installmentsDueAtCutOffInCents,
                 usage: usagePercent(cutoff.creditLimitInCents, cutoff.availableCreditInCents),
                 paymentDueDays: cutoff.paymentDueDays,
-                deadline: date === null ? null : { date, days: cutoff.daysUntilPaymentDue },
+                dates: cardDates(cutoff, today),
             };
         });
     const withCutoff = new Set(cutoffs.map((cutoff) => cutoff.accountId));
@@ -102,13 +101,33 @@ export function cutOffBadge(days: number): DaysBadge {
         : { text, tone: "neutral", icon: "event" };
 }
 
-export interface DeadlineView {
-    date: string;
+export interface DatePair {
+    kind: "closed" | "open";
+    cutOff: string;
+    dueDate: string;
     due: DueView | null;
 }
 
-export function deadlineView(deadline: Deadline | null): DeadlineView | null {
-    return deadline === null ? null : { date: deadline.date, due: describeDue(deadline.days) };
+// El pago pendiente del estado cerrado va primero: es lo que se debe pagar ya; el ciclo abierto le sigue.
+export function datePairs(dates: CardDates): DatePair[] {
+    const pairs: DatePair[] = [];
+    if (dates.pending) {
+        pairs.push({
+            kind: "closed",
+            cutOff: dates.pending.statementCutOff,
+            dueDate: dates.pending.dueDate,
+            due: describeDue(dates.pending.days),
+        });
+    }
+    if (dates.open) {
+        pairs.push({
+            kind: "open",
+            cutOff: dates.open.cutOff,
+            dueDate: dates.open.dueDate,
+            due: describeDue(dates.open.days),
+        });
+    }
+    return pairs;
 }
 
 export function canPayRow(row: { chargedInCents: number }): boolean {
