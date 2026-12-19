@@ -32,7 +32,6 @@ import {
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import {
-    ACCOUNT_TYPES,
     buildCreateBody,
     buildUpdateBody,
     CUT_OFF_RANGE,
@@ -52,7 +51,10 @@ import { ACCOUNT_MESSAGES, ACCOUNT_TEXTS } from "./accounts-texts";
 
 type Origin = "lista" | "detalle";
 
-const TYPE_OPTIONS: SegmentedOption[] = ACCOUNT_TYPES.map((value) => ({ value, label: TYPE_LABELS[value] }));
+const TYPE_OPTIONS: SegmentedOption[] = (["DEBIT", "CREDIT", "CASH"] as const).map((value) => ({
+    value,
+    label: TYPE_LABELS[value],
+}));
 
 function focusFirstInvalid(root: FieldTree<unknown>): void {
     root().errorSummary().at(0)?.fieldTree().focusBoundControl();

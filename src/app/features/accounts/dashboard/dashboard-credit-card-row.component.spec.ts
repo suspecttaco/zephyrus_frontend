@@ -113,6 +113,7 @@ describe("DashboardCreditCardRowComponent: estado y acciones", () => {
         const cutoffs = query(v.el, "[data-testid='card-cutoffs-link']");
         expect(cutoffs.getAttribute("href")).toBe(`/cortes/${visa().id}`);
         expect(cutoffs.className).toContain("min-h-11");
+        expect(cutoffs.className).toContain("border");
         expect(pay.className).toContain("min-h-11");
     });
 
@@ -152,7 +153,7 @@ describe("DashboardCreditCardRowComponent: detalle plegable", () => {
     it("si la tarjeta está en «Debes este mes» el pago pendiente no se repite aquí", () => {
         const v = setup(visa(), card({ ...BASE_DATES, dueThisMonthInCents: 250_000 }));
         expect(v.el.querySelector("[data-testid='card-pending-dates']")).toBeNull();
-        expect(v.detail()).toContain("Corte 18 ene · pago 28 ene");
+        expect(v.text()).toContain("Corte 18 ene · pago 28 ene");
     });
 
     it("sin pago pendiente solo queda el ciclo abierto y sin corte lo dice", () => {
@@ -161,7 +162,7 @@ describe("DashboardCreditCardRowComponent: detalle plegable", () => {
             card({ ...BASE_DATES, currentPaymentDueDate: null, daysUntilPaymentDue: null, dueThisMonthInCents: 0 }),
         );
         expect(only.el.querySelector("[data-testid='card-pending-dates']")).toBeNull();
-        expect(only.detail()).toContain("Corte 18 ene · pago 28 ene");
+        expect(only.text()).toContain("Corte 18 ene · pago 28 ene");
         TestBed.resetTestingModule();
         const none = setup(
             visa(),
@@ -174,7 +175,7 @@ describe("DashboardCreditCardRowComponent: detalle plegable", () => {
                 nextPaymentDueDate: null,
             }),
         );
-        expect(none.detail()).toContain("Sin corte configurado");
+        expect(none.text()).toContain("Sin corte configurado");
     });
 
     it("«Nadie te debe» solo cuando la cifra se conoce y es cero", () => {

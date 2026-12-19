@@ -119,7 +119,7 @@ test.describe("cuentas", () => {
             },
         ]);
         const cards = page.getByRole("article");
-        await expect(cards.getByRole("heading", { level: 3 })).toHaveText(["Nómina", "Tarjeta Oro", "Cartera"]);
+        await expect(cards.getByRole("heading", { level: 3 })).toHaveText(["Tarjeta Oro", "Nómina", "Cartera"]);
         await expect(cards.filter({ hasText: "Nómina" })).toContainText("$0.00");
         await expect(cards.filter({ hasText: "Nómina" })).toContainText("Saldo disponible");
         const credit = cards.filter({ hasText: "Tarjeta Oro" });

@@ -257,8 +257,8 @@ describe("orderAccounts", () => {
         c3: { nextPaymentDueDate: "2027-01-16" },
     });
 
-    it("tipo en la secuencia Débito, Crédito, Efectivo; crédito por fecha límite; el resto por nombre", () => {
-        expect(ids(orderAccounts(MIX, DUES))).toEqual(["d2", "d1", "c2", "c1", "c3", "e1"]);
+    it("tipo en la secuencia Crédito, Débito, Efectivo; crédito por fecha límite; el resto por nombre", () => {
+        expect(ids(orderAccounts(MIX, DUES))).toEqual(["c2", "c1", "c3", "d2", "d1", "e1"]);
     });
 
     it("la fecha límite vigente manda sobre la próxima", () => {
@@ -349,7 +349,7 @@ describe("orderAccounts", () => {
 describe("groupAccounts", () => {
     const sequence = (items: ReturnType<typeof groupAccounts>) => items.map((group) => group.type);
 
-    it("agrupa en la secuencia Débito, Crédito, Efectivo con el orden interno", () => {
+    it("agrupa en la secuencia Crédito, Débito, Efectivo con el orden interno", () => {
         const groups = groupAccounts(
             [
                 acc("e1", "Efectivo", "CASH"),
@@ -360,8 +360,8 @@ describe("groupAccounts", () => {
             ],
             urgencyOf({ c1: { nextPaymentDueDate: "2027-01-01" }, c2: { nextPaymentDueDate: "2027-02-01" } }),
         );
-        expect(sequence(groups)).toEqual(["DEBIT", "CREDIT", "CASH"]);
-        expect(groups.map((group) => ids(group.accounts))).toEqual([["d2", "d1"], ["c1", "c2"], ["e1"]]);
+        expect(sequence(groups)).toEqual(["CREDIT", "DEBIT", "CASH"]);
+        expect(groups.map((group) => ids(group.accounts))).toEqual([["c1", "c2"], ["d2", "d1"], ["e1"]]);
     });
 
     it("un tipo sin cuentas no genera grupo", () => {

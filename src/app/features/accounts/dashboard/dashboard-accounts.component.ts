@@ -89,14 +89,10 @@ type AccountItem = DashboardAccounts["items"][number];
                         }
                         <ul
                             role="list"
-                            class="zx-up m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-gutter-sm p-0"
+                            class="zx-up m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-gutter-sm p-0"
                         >
                             @for (item of group.accounts; track item.id; let i = $index) {
-                                <li
-                                    class="zx-item-in min-w-0"
-                                    [class.col-span-full]="item.type === 'CREDIT'"
-                                    [style.--zx-index]="stagger(group.offset + i)"
-                                >
+                                <li class="zx-item-in min-w-0" [style.--zx-index]="stagger(group.offset + i)">
                                     @if (item.type === "CREDIT") {
                                         <zx-dashboard-credit-card-row
                                             [account]="item"

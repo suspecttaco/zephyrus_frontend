@@ -37,13 +37,13 @@ const second = (): DashboardAccounts["items"][number] => ({
 });
 
 describe("DashboardAccountsComponent: secciones por tipo", () => {
-    it("encabezado «Mis cuentas» y una sección por tipo en la secuencia Débito, Crédito, Efectivo", () => {
+    it("encabezado «Mis cuentas» y una sección por tipo en la secuencia Crédito, Débito, Efectivo", () => {
         const v = setup(fullSummary().accounts);
         expect(query(v.el, "h2").textContent.trim()).toBe("Mis cuentas");
         expect(v.el.querySelector("section")?.getAttribute("aria-labelledby")).toBe("dash-accounts-title");
-        expect(v.sections()).toEqual(["DEBIT", "CREDIT", "CASH"]);
+        expect(v.sections()).toEqual(["CREDIT", "DEBIT", "CASH"]);
         const headings = [...v.el.querySelectorAll("h3")].map((h) => spacedText(h));
-        expect(headings).toEqual(["Débito 1 cuenta", "Crédito 1 cuenta", "Efectivo 1 cuenta"]);
+        expect(headings).toEqual(["Crédito 1 cuenta", "Débito 1 cuenta", "Efectivo 1 cuenta"]);
     });
 
     it("un tipo sin cuentas no muestra sección y el conteo se pluraliza", () => {
@@ -184,9 +184,10 @@ describe("DashboardAccountsComponent: estados y entrada", () => {
         expect(rows.every((row) => row.classList.contains("zx-item-in"))).toBe(true);
     });
 
-    it("la fila de crédito ocupa todo el ancho de la rejilla", () => {
+    it("la rejilla de mosaicos se ajusta con columnas de 18rem y la tarjeta ya no ocupa todo el ancho", () => {
         const v = setup(fullSummary().accounts);
         const credit = query(v.el, "[data-testid='type-section-CREDIT'] li");
-        expect(credit.classList.contains("col-span-full")).toBe(true);
+        expect(credit.classList.contains("col-span-full")).toBe(false);
+        expect(query(v.el, "[data-testid='type-section-CREDIT'] ul").className).toContain("minmax(18rem,1fr)");
     });
 });

@@ -172,21 +172,21 @@ describe("AccountsPageComponent", () => {
             }),
         ];
 
-        it("divide la lista en secciones Débito, Crédito y Efectivo con su número de cuentas", async () => {
+        it("divide la lista en secciones Crédito, Débito y Efectivo con su número de cuentas", async () => {
             const env = setup();
             await load(env, ALTA, DUES);
-            expect(env.sections()).toEqual(["Débito 2 cuentas", "Crédito 3 cuentas", "Efectivo 1 cuenta"]);
+            expect(env.sections()).toEqual(["Crédito 3 cuentas", "Débito 2 cuentas", "Efectivo 1 cuenta"]);
         });
 
         it("ordena las tarjetas por fecha límite y el resto por nombre aunque lleguen en otro orden", async () => {
             const env = setup();
             await load(env, ALTA, DUES);
             expect(env.names()).toEqual([
-                "Ahorro viaje",
-                "Nómina BBVA",
                 "Banorte Platino",
                 "Visa Oro",
                 "Amex Gold",
+                "Ahorro viaje",
+                "Nómina BBVA",
                 "Efectivo",
             ]);
         });
@@ -196,8 +196,8 @@ describe("AccountsPageComponent", () => {
             await load(env, ALTA, DUES);
             const sections = [...env.el.querySelectorAll("section[data-testid^='type-section-']")];
             expect(sections.map((section) => section.getAttribute("data-testid"))).toEqual([
-                "type-section-DEBIT",
                 "type-section-CREDIT",
+                "type-section-DEBIT",
                 "type-section-CASH",
             ]);
             for (const section of sections) {
@@ -249,7 +249,7 @@ describe("AccountsPageComponent", () => {
             const small = creditAccount({ id: "small", name: "Alfa", balanceInCents: 1000 });
             const big = creditAccount({ id: "big", name: "Zeta", balanceInCents: 900_000 });
             await load(env, [small, big, NOMINA], "error");
-            expect(env.names()).toEqual(["Nómina BBVA", "Zeta", "Alfa"]);
+            expect(env.names()).toEqual(["Zeta", "Alfa", "Nómina BBVA"]);
             const notice = query(env.el, "[data-testid='due-unavailable']");
             expect(notice.getAttribute("role")).toBe("status");
             expect(notice.textContent).toContain(
@@ -279,7 +279,7 @@ describe("AccountsPageComponent", () => {
             await settle(env.fixture);
             env.http.expectOne("/api/v1/accounts/cash").flush(null, { status: 204, statusText: "No Content" });
             await settle(env.fixture);
-            expect(env.names()).toEqual(["Ahorro viaje", "Nómina BBVA", "Banorte Platino", "Visa Oro", "Amex Gold"]);
+            expect(env.names()).toEqual(["Banorte Platino", "Visa Oro", "Amex Gold", "Ahorro viaje", "Nómina BBVA"]);
             expect(env.el.querySelector("[data-testid='type-section-CASH']")).toBeNull();
             env.http.expectNone(CUTOFFS_URL);
         });

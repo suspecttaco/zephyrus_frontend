@@ -10,7 +10,7 @@ export type UpdateAccountBody = components["schemas"]["UpdateAccountRequest"];
 export type AccountType = Account["type"];
 export type PurchaseCycle = "NEXT" | "CLOSING";
 
-export const ACCOUNT_TYPES: readonly AccountType[] = ["DEBIT", "CREDIT", "CASH"];
+export const ACCOUNT_TYPES: readonly AccountType[] = ["CREDIT", "DEBIT", "CASH"];
 
 export const TYPE_LABELS: Record<AccountType, string> = {
     DEBIT: "Débito",

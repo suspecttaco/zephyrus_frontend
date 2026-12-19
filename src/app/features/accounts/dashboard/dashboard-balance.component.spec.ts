@@ -27,8 +27,8 @@ describe("DashboardBalanceComponent", () => {
     it("un recuadro por tipo presente, en la secuencia de las secciones, con el crédito disponible y su apoyo", () => {
         const v = setup(fullSummary().accounts);
         expect(v.boxes()).toEqual([
-            "Débito $18,450.00",
             "Crédito disponible $7,500.00 Usado $2,500.00 de $10,000.00",
+            "Débito $18,450.00",
             "Efectivo $1,550.00",
         ]);
     });

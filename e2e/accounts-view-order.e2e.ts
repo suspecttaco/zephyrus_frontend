@@ -68,20 +68,20 @@ async function readerSession(page: Page) {
 }
 
 test.describe("lista de cuentas: secciones por tipo y orden", () => {
-    test("las cuentas se separan en Débito, Crédito y Efectivo con su número y orden interno", async ({
+    test("las cuentas se separan en Crédito, Débito y Efectivo con su número y orden interno", async ({
         page,
         request,
     }) => {
         const { user } = await seed(request);
         await open(page, user);
-        await expect(sectionHeadings(page)).toHaveText(["Débito 2 cuentas", "Crédito 4 cuentas", "Efectivo 1 cuenta"]);
+        await expect(sectionHeadings(page)).toHaveText(["Crédito 4 cuentas", "Débito 2 cuentas", "Efectivo 1 cuenta"]);
         await expect(cardNames(page)).toHaveText([
-            "Ahorro viaje",
-            "Nómina BBVA",
             "Visa Oro",
             "Banorte Platino",
             "Amex Gold",
             "Cobre",
+            "Ahorro viaje",
+            "Nómina BBVA",
             "Efectivo",
         ]);
         await expect(page.getByRole("heading", { name: "Mis cuentas privadas", level: 1 })).toBeVisible();
@@ -129,12 +129,12 @@ test.describe("lista de cuentas: secciones por tipo y orden", () => {
         });
         await expect(notice).toBeVisible();
         await expect(cardNames(page)).toHaveText([
-            "Ahorro viaje",
-            "Nómina BBVA",
             "Visa Oro",
             "Banorte Platino",
             "Amex Gold",
             "Cobre",
+            "Ahorro viaje",
+            "Nómina BBVA",
             "Efectivo",
         ]);
         await expect(page.getByTestId("due-badge")).toHaveCount(0);
@@ -146,25 +146,25 @@ test.describe("lista de cuentas: secciones por tipo y orden", () => {
         await page.getByRole("button", { name: "Eliminar Efectivo" }).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar cuenta" }).click();
         await expect(page.getByRole("heading", { name: "Efectivo", level: 3 })).toHaveCount(0);
-        await expect(sectionHeadings(page)).toHaveText(["Débito 2 cuentas", "Crédito 4 cuentas"]);
+        await expect(sectionHeadings(page)).toHaveText(["Crédito 4 cuentas", "Débito 2 cuentas"]);
         await expect(cardNames(page)).toHaveText([
-            "Ahorro viaje",
-            "Nómina BBVA",
             "Visa Oro",
             "Banorte Platino",
             "Amex Gold",
             "Cobre",
+            "Ahorro viaje",
+            "Nómina BBVA",
         ]);
         await page.getByRole("button", { name: "Eliminar Ahorro viaje" }).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar cuenta" }).click();
-        await expect(sectionHeadings(page)).toHaveText(["Débito 1 cuenta", "Crédito 4 cuentas"]);
+        await expect(sectionHeadings(page)).toHaveText(["Crédito 4 cuentas", "Débito 1 cuenta"]);
     });
 
     test("un lector ve el mismo orden y secciones sin acciones", async ({ page, request }) => {
         const { user } = await seed(request);
         await readerSession(page);
         await open(page, user);
-        await expect(sectionHeadings(page)).toHaveText(["Débito 2 cuentas", "Crédito 4 cuentas", "Efectivo 1 cuenta"]);
+        await expect(sectionHeadings(page)).toHaveText(["Crédito 4 cuentas", "Débito 2 cuentas", "Efectivo 1 cuenta"]);
         await expect(page.getByRole("link", { name: "Nueva cuenta" })).toHaveCount(0);
         await expect(page.getByRole("link", { name: /^Editar / })).toHaveCount(0);
         await expect(page.getByRole("button", { name: /^Eliminar / })).toHaveCount(0);
