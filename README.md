@@ -146,6 +146,15 @@ Reglas: `core/` y `shared/` no importan de `features/`; una feature no importa d
 - Plus Jakarta Sans, Instrument Sans y Source Code Pro (`font-display`, `font-headline`, `font-title`, `font-body`, `font-label`, `font-mono`) y Material Symbols Outlined se sirven desde `node_modules` con `@fontsource-variable/*`; no se piden a ningún CDN. Los iconos se usan con `<span class="material-symbols-outlined">nombre</span>` (`material-symbols-outlined--filled` para el relleno).
 - `prefers-reduced-motion: reduce` desactiva transiciones y animaciones.
 
+## Pruebas unitarias
+
+`npm test` corre Vitest (jsdom) con el builder de Angular, que deja `isolate: false`: con pocas CPU, como en el CI, un solo worker ejecuta todos los archivos en secuencia y comparten el mismo `globalThis`. Lo que una prueba deje instalado en un global lo ven todas las siguientes.
+
+- **Orden de restauración.** En un `afterEach`, `vi.restoreAllMocks()` va antes de `vi.useRealTimers()`. Si se invierte con un espía sobre `setTimeout` o `setInterval` creado con los temporizadores falsos activos, el global queda apuntando al falso y los archivos posteriores se cuelgan.
+- **Guardia.** `src/test-setup.ts` registra `assertTimersRestored` (`src/app/testing/timer-guard.ts`): al terminar cada prueba, si los temporizadores globales no son los reales y no hay temporizadores falsos activos, los restaura y hace fallar esa prueba con un mensaje que nombra la causa.
+- **Reproducir con pocas CPU.** `taskset -c 0,1 npm test`. Con CPU libre hay varios workers y una fuga no se nota, así que una corrida verde sin `taskset` no la descarta. Para repetir el orden natural, borra antes `node_modules/.vite/vitest/*/results.json`: la caché de resultados de Vitest ejecuta primero los archivos que fallaron.
+- **Leer un timeout.** Un `Test timed out in 5000ms` en un archivo que no usa temporizadores falsos apunta a una fuga de otro archivo, no a lentitud (la prueba más lenta dura menos de 1 s). No se sube `testTimeout` ni se reintenta.
+
 ## Pruebas end to end
 
 `npm run e2e` usa Playwright con dos proyectos de Chromium (móvil 412×915 y escritorio 1280×800). `playwright.config.ts` arranca el backend en memoria (`../backend`, puerto 3000) y `npm start` (puerto 4200), o reutiliza los que ya estén en marcha. Las pruebas viven en `e2e/*.e2e.ts`; `e2e/tokens.ts` es la copia verificable de los tokens del sistema de diseño.
