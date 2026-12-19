@@ -38,6 +38,12 @@ export function addCivilDays(civil: string, days: number): string {
     return formatCivil(new Date(Date.UTC(y, m - 1, d) + days * DAY_MS));
 }
 
+export function civilDaysBetween(from: string, to: string): number {
+    const [fy, fm, fd] = parts(from);
+    const [ty, tm, td] = parts(to);
+    return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / DAY_MS);
+}
+
 export function todayCivil(now: Date, timeZone: string | undefined): string {
     const zone = resolveTimeZone(timeZone);
     let format = dayFormatters.get(zone);

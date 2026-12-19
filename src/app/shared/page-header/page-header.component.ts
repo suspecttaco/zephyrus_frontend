@@ -13,7 +13,9 @@ import { ChangeDetectionStrategy, Component, input } from "@angular/core";
                     {{ title() }}
                 </h1>
                 @if (subtitle(); as text) {
-                    <p class="text-body-md text-on-surface-variant [overflow-wrap:anywhere]">{{ text }}</p>
+                    <p class="text-body-md text-on-surface-variant [overflow-wrap:anywhere]">
+                        {{ text }}<ng-content select="[zxPageMeta]" />
+                    </p>
                 }
             </div>
             <div class="flex flex-wrap items-center gap-gutter-sm empty:hidden">

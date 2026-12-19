@@ -1,4 +1,12 @@
-import { addCivilDays, civilNoonIso, civilStartIso, isCivilDate, todayCivil, zoneOffsetMinutes } from "./civil-date";
+import {
+    addCivilDays,
+    civilDaysBetween,
+    civilNoonIso,
+    civilStartIso,
+    isCivilDate,
+    todayCivil,
+    zoneOffsetMinutes,
+} from "./civil-date";
 import { setFormat } from "./format-settings";
 
 const MEXICO = "America/Mexico_City";
@@ -83,5 +91,22 @@ describe("civil-date con la zona del usuario", () => {
         expect(zoneOffsetMinutes(new Date("2026-07-15T12:00:00Z"), "Europe/Madrid")).toBe(120);
         expect(zoneOffsetMinutes(INSTANT, "Asia/Kolkata")).toBe(330);
         expect(zoneOffsetMinutes(INSTANT, "UTC")).toBe(0);
+    });
+});
+
+describe("civilDaysBetween", () => {
+    it.each([
+        ["2026-12-19", "2026-12-28", 9],
+        ["2026-12-19", "2027-01-28", 40],
+        ["2026-12-28", "2026-12-19", -9],
+        ["2028-02-28", "2028-03-01", 2],
+        ["2027-02-28", "2027-03-01", 1],
+        ["2026-12-19", "2026-12-19", 0],
+    ])("de %s a %s hay %i días", (from, to, days) => {
+        expect(civilDaysBetween(from, to)).toBe(days);
+    });
+
+    it("rechaza una fecha civil no válida", () => {
+        expect(() => civilDaysBetween("hoy", "2026-12-19")).toThrow(RangeError);
     });
 });

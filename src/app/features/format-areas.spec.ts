@@ -6,7 +6,7 @@ import { ConfirmDialogService, NOW, TIME_ZONE, formatMoney, setFormat } from "@a
 import { spacedText } from "@app/testing/dom";
 import { AccountCardComponent } from "./accounts/account-card.component";
 import { account, creditAccount } from "./accounts/account-fixtures";
-import { DashboardAccountsComponent } from "./accounts/dashboard/dashboard-accounts.component";
+import { DashboardBalanceComponent } from "./accounts/dashboard/dashboard-balance.component";
 import { fullSummary } from "./accounts/dashboard/dashboard-fixtures";
 import { InstallmentCardComponent } from "./accounts/installments/installment-card.component";
 import { advancedPurchase } from "./accounts/installments/installment-fixtures";
@@ -42,9 +42,8 @@ describe("las pantallas siguen la preferencia sin cambiar cifras ni peticiones (
     });
 
     it("tablero: saldo total", () => {
-        const fixture = TestBed.createComponent(DashboardAccountsComponent);
+        const fixture = TestBed.createComponent(DashboardBalanceComponent);
         fixture.componentRef.setInput("accounts", fullSummary().accounts);
-        fixture.componentRef.setInput("canWrite", true);
         fixture.detectChanges();
         const el = fixture.nativeElement as HTMLElement;
         const assets = () => (el.querySelector("[data-testid='assets']")?.textContent ?? "").trim();

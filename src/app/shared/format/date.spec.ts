@@ -83,6 +83,13 @@ describe("formatDate: estilos", () => {
         expect(formatDate("2026-12-04", ctx, "medium")).toBe("4 dic 2026");
     });
 
+    it("day nunca es relativo ni lleva año, aunque el año difiera", () => {
+        expect(formatDate("2026-12-04", ctx, "day")).toBe("4 dic");
+        expect(formatDate("2026-12-05", ctx, "day")).toBe("5 dic");
+        expect(formatDate("2027-01-28", ctx, "day")).toBe("28 ene");
+        expect(formatDate("2025-03-01", ctx, "day")).toBe("1 mar");
+    });
+
     it("long: día de la semana, y año solo si difiere", () => {
         expect(formatDate("2026-12-05", ctx, "long")).toBe("Sábado, 5 de diciembre");
         expect(formatDate("2025-03-01", ctx, "long")).toBe("Sábado, 1 de marzo de 2025");

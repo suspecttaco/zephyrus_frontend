@@ -234,6 +234,7 @@
     --text-mono-md--font-weight: 500;
 
     --container-content: 1280px;
+    --container-wide: 1680px;
 
     --duration-state-change: 100ms;
     --duration-surface-enter: 200ms;

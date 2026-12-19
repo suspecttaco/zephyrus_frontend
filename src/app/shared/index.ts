@@ -4,6 +4,7 @@ export { BadgeComponent, type BadgeTone } from "./badge/badge.component";
 export { ButtonComponent, buttonClasses, type ButtonVariant } from "./button/button.component";
 export { IconButtonComponent } from "./button/icon-button.component";
 export { CardDirective } from "./card/card.directive";
+export { DisclosureComponent } from "./disclosure/disclosure.component";
 export { ConfirmDialogService } from "./dialog/confirm-dialog.service";
 export type { ConfirmDialogOptions } from "./dialog/confirm-dialog.component";
 export { CheckboxComponent } from "./checkbox/checkbox.component";
@@ -21,6 +22,7 @@ export { PasswordFieldComponent } from "./form-field/password-field.component";
 export { TextFieldComponent } from "./form-field/text-field.component";
 export {
     addCivilDays,
+    civilDaysBetween,
     civilNoonIso,
     civilStartIso,
     isCivilDate,

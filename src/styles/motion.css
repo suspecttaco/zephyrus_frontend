@@ -54,6 +54,10 @@
     animation: zx-fade-in var(--zx-duration-base) var(--zx-ease-enter) backwards;
 }
 
+details[open] > .zx-details-body {
+    animation: zx-fade-in var(--zx-duration-base) var(--zx-ease-enter) backwards;
+}
+
 .zx-bar-fill {
     transform-origin: left center;
     animation: zx-bar-in var(--zx-duration-slow) var(--zx-ease-standard) backwards;
@@ -230,6 +234,7 @@
     .zx-route-enter,
     .zx-item-in,
     .zx-content-in,
+    details[open] > .zx-details-body,
     .zx-surface-in,
     .zx-toast-in,
     .zx-scrim,

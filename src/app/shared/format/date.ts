@@ -1,6 +1,6 @@
 import { formatLocale, resolveTimeZone } from "./format-settings";
 
-export type DateStyle = "short" | "medium" | "long";
+export type DateStyle = "short" | "medium" | "long" | "day";
 
 export interface DateContext {
     now: Date;
@@ -111,6 +111,8 @@ export function formatDate(value: string | Date, ctx: DateContext, style: DateSt
         return capitalize(relativeFormatter(locale).format(diff, "day"), locale);
     }
     const instant = new Date(Date.UTC(day.y, day.m - 1, day.d));
-    const text = dayFormatter(locale, style, style === "medium" || day.y !== today.y).format(instant);
+    const text = dayFormatter(locale, style, style === "medium" || (style !== "day" && day.y !== today.y)).format(
+        instant,
+    );
     return style === "long" ? capitalize(text, locale) : text;
 }

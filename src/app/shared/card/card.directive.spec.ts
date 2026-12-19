@@ -5,10 +5,11 @@ import { CardDirective } from "./card.directive";
 
 @Component({
     imports: [CardDirective],
-    template: `<article zxCard [interactive]="interactive()">Contenido</article>`,
+    template: `<article zxCard [interactive]="interactive()" [density]="density()">Contenido</article>`,
 })
 class HostComponent {
     readonly interactive = signal(false);
+    readonly density = signal<"default" | "compact">("default");
 }
 
 describe("CardDirective", () => {
@@ -20,6 +21,16 @@ describe("CardDirective", () => {
             expect(card.classList.contains(name)).toBe(true);
         }
         expect(card.classList.contains("hover:border-primary")).toBe(false);
+    });
+
+    it("la densidad compacta cambia solo el relleno", () => {
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.density.set("compact");
+        fixture.detectChanges();
+        const card = query(fixture.nativeElement as HTMLElement, "article");
+        expect(card.classList.contains("p-gutter-md")).toBe(true);
+        expect(card.classList.contains("p-gutter-lg")).toBe(false);
+        expect(card.classList.contains("border-outline-variant")).toBe(true);
     });
 
     it("interactive añade hover, foco visible y transición de estado", () => {
