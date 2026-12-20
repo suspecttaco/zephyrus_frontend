@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isDesktop, mockUnreadCount, signIn } from "./support/access";
+import { expectNavCurrent, mockUnreadCount, signIn } from "./support/access";
 import { seedBalancesScenario, type Scenario } from "./support/balances";
 import { createDebtViaApi, transitionDebtViaApi } from "./support/household-debts";
 import { createInvestmentViaApi, createLoanViaApi } from "./support/loans";
@@ -346,11 +346,7 @@ test.describe("actividad", () => {
         const s = await scenario(page, request);
         await open(page, s.rea, "/actividad");
         await expect(page.getByRole("heading", { name: /^Actividad de / })).toBeVisible();
-        if (isDesktop(page)) {
-            await expect(
-                page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Actividad" }),
-            ).toHaveAttribute("aria-current", "page");
-        }
+        await expectNavCurrent(page, "Actividad");
     });
 });
 

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { TestUser } from "./users";
 
 export const SESSION_KEY = "zx.session";
@@ -62,27 +62,116 @@ export async function openUserMenu(page: Page, user: TestUser): Promise<void> {
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
 }
 
-export async function goToProfile(page: Page): Promise<void> {
+const DESKTOP_LINKS = ["Inicio", "Cuentas", "Movimientos", "Contactos"];
+const PAYMENTS_MENU = ["Tarjetas y plazos", "Cortes y pagos", "Pagos recurrentes"];
+const HOUSEHOLD_MENU = [
+    "Grupo familiar",
+    "Gastos del grupo",
+    "Balances",
+    "Liquidaciones",
+    "Deudas del hogar",
+    "Listas compartidas",
+    "Préstamos",
+    "Inversiones",
+    "Presupuestos",
+    "Reportes",
+    "Categorías",
+    "Actividad",
+];
+const MOBILE_TABS: Record<string, string> = {
+    Inicio: "Inicio",
+    Cuentas: "Cuentas",
+    Movimientos: "Movimientos",
+    "Grupo familiar": "Hogar",
+};
+
+export const mainNav = (page: Page) => page.getByRole("navigation", { name: "Navegación principal" });
+export const mobileNav = (page: Page) => page.getByRole("navigation", { name: "Navegación móvil" });
+
+export async function openMoreSheet(page: Page): Promise<Locator> {
+    const more = mobileNav(page).getByRole("button", { name: "Más" });
+    await more.click();
+    const sheet = page.getByRole("dialog", { name: "Más secciones" });
+    await expect(sheet).toBeVisible();
+    return sheet;
+}
+
+// El enlace de un destino por la navegación real: cabecera y menús en escritorio, barra y hoja «Más» en móvil.
+// Abre el menú o la hoja que lo contiene (quedan abiertos hasta que el caso navegue o los cierre).
+export async function navLink(page: Page, label: string): Promise<Locator> {
     if (isDesktop(page)) {
-        await page.locator("zx-user-block button").click();
-        await page.getByRole("dialog", { name: "Menú de cuenta" }).getByRole("link", { name: "Perfil" }).click();
-    } else {
-        await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-        await page
-            .getByRole("dialog", { name: "Menú de navegación" })
-            .getByRole("link", { name: /^Perfil de / })
-            .click();
+        if (DESKTOP_LINKS.includes(label)) {
+            return mainNav(page).getByRole("link", { name: label, exact: true });
+        }
+        const menu = PAYMENTS_MENU.includes(label) ? "Pagos" : HOUSEHOLD_MENU.includes(label) ? "Hogar" : null;
+        if (menu !== null) {
+            await mainNav(page).getByRole("button", { name: menu }).click();
+            return page.getByRole("dialog", { name: `Menú ${menu}` }).getByRole("link", { name: label, exact: true });
+        }
+        if (label === "Perfil" || label === "Administración") {
+            await page.getByRole("button", { name: /^Menú de cuenta de / }).click();
+            return page.getByRole("dialog", { name: "Menú de cuenta" }).getByRole("link", { name: label });
+        }
+        if (label === "Notificaciones") {
+            await page.getByRole("button", { name: /^Notificaciones/ }).click();
+            return page.getByTestId("bell-view-all");
+        }
+        throw new Error(`Destino sin ruta de escritorio: ${label}`);
     }
+    if (label in MOBILE_TABS) {
+        return mobileNav(page).getByRole("link", { name: MOBILE_TABS[label], exact: true });
+    }
+    const sheet = await openMoreSheet(page);
+    return label === "Notificaciones"
+        ? sheet.getByRole("link", { name: /^Notificaciones/ })
+        : sheet.getByRole("link", { name: label, exact: true });
+}
+
+// Comprueba el destino activo por la navegación real y cierra el menú u hoja que hubo que abrir.
+export async function expectNavCurrent(page: Page, label: string): Promise<void> {
+    const link = await navLink(page, label);
+    await expect(link).toHaveAttribute("aria-current", "page");
+    if (await link.evaluate((element) => element.closest("[role='dialog']") !== null)) {
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+}
+
+export const HOUSEHOLD_SELECT = "Hogar activo:";
+
+// El selector de hogar vive en la cabecera (escritorio) o en la hoja «Más» (móvil): en móvil se abre la hoja y se cierra al terminar.
+export async function withHouseholdSwitcher<T>(page: Page, action: (select: Locator) => Promise<T>): Promise<T> {
+    if (isDesktop(page)) {
+        return action(page.getByRole("combobox", { name: HOUSEHOLD_SELECT }));
+    }
+    const sheet = await openMoreSheet(page);
+    try {
+        return await action(sheet.getByRole("combobox", { name: HOUSEHOLD_SELECT }));
+    } finally {
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+}
+
+export async function selectHousehold(page: Page, option: string | { label: string }): Promise<void> {
+    await withHouseholdSwitcher(page, (select) => select.selectOption(option));
+}
+
+export async function expectHousehold(page: Page, name: string): Promise<void> {
+    await withHouseholdSwitcher(page, (select) => expect(select.locator("option:checked")).toHaveText(name));
+}
+
+export async function goToNav(page: Page, label: string): Promise<void> {
+    await (await navLink(page, label)).click();
+}
+
+export async function goToProfile(page: Page): Promise<void> {
+    await goToNav(page, "Perfil");
     await expect(page).toHaveURL("/perfil");
 }
 
 export async function goHome(page: Page): Promise<void> {
-    if (!isDesktop(page)) {
-        await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-        await page.getByRole("dialog", { name: "Menú de navegación" }).getByRole("link", { name: "Inicio" }).click();
-        return;
-    }
-    await page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", { name: "Inicio" }).click();
+    await goToNav(page, "Inicio");
 }
 
 export async function signOut(page: Page, user: TestUser): Promise<void> {
@@ -93,8 +182,8 @@ export async function signOut(page: Page, user: TestUser): Promise<void> {
             .getByRole("button", { name: "Cerrar sesión" })
             .click();
     } else {
-        await goToProfile(page);
-        await page.getByRole("button", { name: "Cerrar sesión" }).click();
+        const sheet = await openMoreSheet(page);
+        await sheet.getByRole("button", { name: "Cerrar sesión" }).click();
     }
 }
 
@@ -109,14 +198,6 @@ export async function mockUnreadCount(page: Page, unreadCount: number): Promise<
 }
 
 export async function goToAccounts(page: Page): Promise<void> {
-    if (isDesktop(page)) {
-        await page
-            .getByRole("navigation", { name: "Navegación principal" })
-            .getByRole("link", { name: "Cuentas" })
-            .click();
-    } else {
-        await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-        await page.getByRole("dialog", { name: "Menú de navegación" }).getByRole("link", { name: "Cuentas" }).click();
-    }
+    await goToNav(page, "Cuentas");
     await expect(page).toHaveURL("/cuentas");
 }

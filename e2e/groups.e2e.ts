@@ -1,6 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { goToProfile, isDesktop, mockUnreadCount, signIn, signOut } from "./support/access";
+import {
+    HOUSEHOLD_SELECT,
+    expectHousehold,
+    goToNav,
+    goToProfile,
+    isDesktop,
+    mockUnreadCount,
+    openMoreSheet,
+    selectHousehold,
+    signIn,
+    signOut,
+    withHouseholdSwitcher,
+} from "./support/access";
 import { contrast } from "./support/contrast";
 import { expectTouchTarget } from "./support/geometry";
 import { groupsApi, idOf } from "./support/groups";
@@ -29,7 +41,7 @@ const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 const toast = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
-const switcher = (page: Page) => page.getByRole("combobox", { name: "Hogar activo:" });
+const switcher = (page: Page) => page.getByRole("combobox", { name: HOUSEHOLD_SELECT });
 const dialog = (page: Page) => page.getByRole("alertdialog");
 const suffix = (id: string) => id.slice(-4).toLowerCase();
 const anonymous = (id: string) => `Miembro ·${suffix(id)}`;
@@ -47,23 +59,12 @@ test.describe("grupo familiar: lista y alta", () => {
     test("«Grupo familiar» aparece en el menú, abre la lista y queda activo", async ({ page, request }) => {
         const { ana } = await start(page, request);
         await signIn(page, ana);
-        if (isDesktop(page)) {
-            await page
-                .getByRole("navigation", { name: "Navegación principal" })
-                .getByRole("link", { name: "Grupo familiar" })
-                .click();
-        } else {
-            await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-            await page
-                .getByRole("dialog", { name: "Menú de navegación" })
-                .getByRole("link", { name: "Grupo familiar" })
-                .click();
-        }
+        await goToNav(page, "Grupo familiar");
         await expect(page).toHaveURL("/grupo");
         await expect(page).toHaveTitle("Grupo familiar · Zephyrus");
         await expect(page.getByRole("heading", { name: "Grupo familiar", level: 1 })).toBeVisible();
         await expect(page.getByText("Todavía no perteneces a ningún grupo")).toBeVisible();
-        await expect(switcher(page)).toHaveCount(0);
+        await withHouseholdSwitcher(page, (select) => expect(select).toHaveCount(0));
     });
 
     test("crear un grupo lo muestra en el detalle, en la lista y en el selector, y lo deja activo", async ({
@@ -82,8 +83,8 @@ test.describe("grupo familiar: lista y alta", () => {
         await expect(page.getByRole("heading", { name: "Familia Gómez", level: 1 })).toBeVisible();
         await expect(page.getByText("1 miembro", { exact: true })).toBeVisible();
         await expect(page.getByRole("article", { name: "Ana Gómez" })).toContainText("Tú");
-        await expect(switcher(page)).toBeVisible();
-        await expect(switcher(page).locator("option:checked")).toHaveText("Familia Gómez");
+        await withHouseholdSwitcher(page, (select) => expect(select).toBeVisible());
+        await expectHousehold(page, "Familia Gómez");
         await page.goto("/grupo");
         const card = page.getByRole("article", { name: "Familia Gómez" });
         await expect(card).toContainText("Activo");
@@ -144,7 +145,7 @@ test.describe("grupo familiar: edición y baja", () => {
         await expect(toast(page, "Grupo actualizado.")).toBeVisible();
         await expect(page.getByRole("heading", { name: "Hogar", level: 1 })).toBeVisible();
         expect(patches).toEqual([{ name: "Hogar", description: null }]);
-        await expect(switcher(page).locator("option:checked")).toHaveText("Hogar");
+        await expectHousehold(page, "Hogar");
 
         await page.getByRole("button", { name: "Eliminar grupo" }).click();
         await expect(dialog(page).getByText("¿Eliminar Hogar?")).toBeVisible();
@@ -152,7 +153,7 @@ test.describe("grupo familiar: edición y baja", () => {
         await expect(toast(page, "Grupo eliminado.")).toBeVisible();
         await expect(page).toHaveURL("/grupo");
         await expect(page.getByText("Todavía no perteneces a ningún grupo")).toBeVisible();
-        await expect(switcher(page)).toHaveCount(0);
+        await withHouseholdSwitcher(page, (select) => expect(select).toHaveCount(0));
         expect(await api.status(group.id)).toBe(404);
     });
 });
@@ -260,7 +261,7 @@ test.describe("grupo familiar: miembros", () => {
         const group = await api.create("Familia Gómez");
         await api.addMember(group.id, luis.id);
         await open(page, luis, `/grupo/${group.id}`);
-        await expect(switcher(page)).toBeVisible();
+        await withHouseholdSwitcher(page, (select) => expect(select).toBeVisible());
         await expect(page.getByRole("button", { name: /^Quitar/ })).toHaveCount(0);
         await page.getByRole("button", { name: "Abandonar grupo" }).click();
         await expect(dialog(page).getByText("¿Abandonar Familia Gómez?")).toBeVisible();
@@ -268,7 +269,7 @@ test.describe("grupo familiar: miembros", () => {
         await expect(toast(page, "Saliste del grupo.")).toBeVisible();
         await expect(page).toHaveURL("/grupo");
         await expect(page.getByText("Todavía no perteneces a ningún grupo")).toBeVisible();
-        await expect(switcher(page)).toHaveCount(0);
+        await withHouseholdSwitcher(page, (select) => expect(select).toHaveCount(0));
         expect(await api.members(group.id)).toHaveLength(1);
     });
 });
@@ -323,57 +324,65 @@ test.describe("grupo familiar: hogar activo", () => {
         const first = await api.create("Alfa");
         const second = await api.create("Beta");
         await open(page, ana, "/grupo");
-        await expect(switcher(page).locator("option:checked")).toHaveText("Alfa");
-        await switcher(page).selectOption(second.id);
-        await expect(switcher(page).locator("option:checked")).toHaveText("Beta");
+        await expectHousehold(page, "Alfa");
+        await selectHousehold(page, second.id);
+        await expectHousehold(page, "Beta");
         await page.reload();
-        await expect(switcher(page).locator("option:checked")).toHaveText("Beta");
+        await expectHousehold(page, "Beta");
         await expect(page.getByRole("article", { name: "Beta" })).toContainText("Activo");
         await expect(page.getByRole("article", { name: "Alfa" })).not.toContainText("Activo");
         await page
             .getByRole("article", { name: "Alfa" })
             .getByRole("button", { name: /^Hacer activo/ })
             .click();
-        await expect(switcher(page).locator("option:checked")).toHaveText("Alfa");
+        await expectHousehold(page, "Alfa");
         expect(first.id).not.toBe(second.id);
     });
 
-    test("en móvil el selector recibe el toque y no tapa el menú ni la campana a 360 px", async ({ page, request }) => {
+    test("en móvil el selector está en la hoja «Más» con etiqueta visible, recibe el toque y mide 44 px a 360 px", async ({
+        page,
+        request,
+    }) => {
         test.skip(isDesktop(page), "solo móvil");
         const { ana, api } = await start(page, request);
         await api.create("Alfa");
         const second = await api.create("Beta");
         await page.setViewportSize({ width: 360, height: 740 });
         await open(page, ana, "/grupo");
-        const control = switcher(page);
+        await expect(switcher(page)).toHaveCount(0);
+        const sheet = await openMoreSheet(page);
+        const control = sheet.getByRole("combobox", { name: "Hogar activo:" });
         await expect(control).toBeVisible();
-        const box = await control.boundingBox();
-        expect(box).not.toBeNull();
-        const hit = await page.evaluate(
-            ({ x, y }) => {
-                const element = document.elementFromPoint(x, y);
-                return element?.tagName ?? null;
-            },
-            { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 },
-        );
-        expect(hit).toBe("SELECT");
+        await expect(sheet.locator("label", { hasText: "Hogar activo:" })).toBeVisible();
+        await expect
+            .poll(async () => {
+                const box = await control.boundingBox();
+                return page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName ?? null, {
+                    x: (box?.x ?? 0) + (box?.width ?? 0) / 2,
+                    y: (box?.y ?? 0) + (box?.height ?? 0) / 2,
+                });
+            })
+            .toBe("SELECT");
         await expectTouchTarget(control, { axis: "height" });
-        const menu = await page.getByRole("button", { name: "Abrir menú de navegación" }).boundingBox();
-        const bell = await page.getByRole("button", { name: /^Notificaciones/ }).boundingBox();
-        expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(box?.x ?? 0);
-        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(bell?.x ?? 0);
         await control.selectOption(second.id);
         await expect(control.locator("option:checked")).toHaveText("Beta");
+        await page.keyboard.press("Escape");
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test("en escritorio muestra la etiqueta «Hogar activo:» junto al selector", async ({ page, request }) => {
+    test("en escritorio el selector está en la cabecera, compacto (hasta 12 rem) y de 44 px, con la etiqueta solo para lectores de pantalla", async ({
+        page,
+        request,
+    }) => {
         test.skip(!isDesktop(page), "solo escritorio");
         const { ana, api } = await start(page, request);
         await api.create("Alfa");
         await open(page, ana, "/grupo");
-        await expect(page.locator("label", { hasText: "Hogar activo:" })).toBeVisible();
-        await expectTouchTarget(switcher(page), { axis: "height" });
+        const control = switcher(page);
+        await expect(page.locator("header").getByRole("combobox", { name: "Hogar activo:" })).toBeVisible();
+        await expectTouchTarget(control, { axis: "height" });
+        expect((await control.boundingBox())?.width ?? 0).toBeLessThanOrEqual(12 * 16);
+        await expect(page.locator("label", { hasText: "Hogar activo:" })).toHaveClass(/sr-only/);
     });
 });
 

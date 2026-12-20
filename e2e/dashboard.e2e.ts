@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isDesktop, mockUnreadCount, signIn } from "./support/access";
+import { goToNav, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { contactDebt, householdDebt } from "./support/dashboard";
@@ -151,10 +151,7 @@ test.describe("inicio: tablero", () => {
     test("el destino «Movimientos» aparece en la navegación y abre /movimientos", async ({ page, request }) => {
         const { user } = await start(page, request);
         await signIn(page, user);
-        if (!isDesktop(page)) {
-            await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-        }
-        await page.getByRole("link", { name: "Movimientos", exact: true }).click();
+        await goToNav(page, "Movimientos");
         await expect(page).toHaveURL("/movimientos");
         await expect(page.getByRole("heading", { name: "Movimientos", level: 1 })).toBeVisible();
     });

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { isDesktop, mockUnreadCount, signIn } from "./support/access";
+import { isDesktop, mockUnreadCount, navLink, openMoreSheet, signIn } from "./support/access";
 import {
     TARGET_ID,
     actAsGlobalAdmin,
@@ -78,15 +78,17 @@ test.describe("R1, R7: sin ser administrador (backend real)", () => {
         const user = await registerViaApi(request);
         await mockUnreadCount(page, 0);
         await signIn(page, user);
+        await expect(await navLink(page, "Inicio")).toBeVisible();
         if (isDesktop(page)) {
-            const menu = page.getByRole("navigation", { name: "Navegación principal" });
-            await expect(menu.getByRole("link", { name: "Inicio" })).toBeVisible();
-            await expect(menu.getByRole("link", { name: "Administración" })).toHaveCount(0);
+            await page.getByRole("button", { name: /^Menú de cuenta de / }).click();
+            await expect(
+                page.getByRole("dialog", { name: "Menú de cuenta" }).getByRole("link", { name: "Perfil" }),
+            ).toBeVisible();
+            await expect(page.getByRole("link", { name: "Administración" })).toHaveCount(0);
         } else {
-            await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-            const drawer = page.getByRole("dialog", { name: "Menú de navegación" });
-            await expect(drawer.getByRole("link", { name: "Inicio" })).toBeVisible();
-            await expect(drawer.getByRole("link", { name: "Administración" })).toHaveCount(0);
+            const sheet = await openMoreSheet(page);
+            await expect(sheet.getByRole("link", { name: "Perfil", exact: true })).toBeVisible();
+            await expect(sheet.getByRole("link", { name: "Administración" })).toHaveCount(0);
         }
     });
 
@@ -106,16 +108,12 @@ test.describe("R1, R2: marco y menú (administrador simulado)", () => {
         };
         await page.goto("/administracion");
         await expect(page).toHaveURL(/\/administracion\/usuarios$/);
+        await check(await navLink(page, "Administración"));
         if (isDesktop(page)) {
-            const menu = page.getByRole("navigation", { name: "Navegación principal" });
-            await check(menu.getByRole("link", { name: "Administración" }));
+            await page.keyboard.press("Escape");
             await page.getByRole("tab", { name: "Bitácora" }).click();
             await expect(page).toHaveURL(/\/administracion\/auditoria$/);
-            await check(menu.getByRole("link", { name: "Administración" }));
-        } else {
-            await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-            const drawer = page.getByRole("dialog", { name: "Menú de navegación" });
-            await check(drawer.getByRole("link", { name: "Administración" }));
+            await check(await navLink(page, "Administración"));
         }
     });
 
@@ -242,11 +240,8 @@ test.describe("R7: degradación a mitad de sesión", () => {
         await expect(page.getByText("Tu rol cambió y ya no tienes acceso a esta sección.")).toBeVisible();
         await expect(page).toHaveURL(/\/$/);
         if (isDesktop(page)) {
-            await expect(
-                page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", {
-                    name: "Administración",
-                }),
-            ).toHaveCount(0);
+            await page.getByRole("button", { name: /^Menú de cuenta de / }).click();
+            await expect(page.getByRole("link", { name: "Administración" })).toHaveCount(0);
         }
     });
 });

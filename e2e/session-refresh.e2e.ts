@@ -1,9 +1,9 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import {
+    SESSION_KEY,
     fillRegister,
     goToProfile,
     openRegister,
-    SESSION_KEY,
     signIn,
     signOut,
     storedSession,

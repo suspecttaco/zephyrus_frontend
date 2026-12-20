@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goHome, goToProfile, mockUnreadCount, signIn, signOut, fillLogin } from "./support/access";
+import { fillLogin, goHome, goToProfile, mockUnreadCount, signIn, signOut } from "./support/access";
 import { expectTouchTarget } from "./support/geometry";
 import { preferencesApi, setPreferencesViaApi, watchPreferences } from "./support/preferences";
 import {

@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-const TEXT_FAMILIES = ["Plus Jakarta Sans Variable", "Instrument Sans Variable", "Source Code Pro Variable"];
+const TEXT_FAMILIES = ["Plus Jakarta Sans Variable", "Fraunces Variable", "JetBrains Mono Variable"];
 const ICON_FAMILY = "Material Symbols Outlined Variable";
 
 test.describe("fuentes e iconos alojados", () => {
-    test("las cuatro familias se cargan desde el proyecto", async ({ page }) => {
+    test("las cuatro familias (Fraunces, Plus Jakarta Sans, JetBrains Mono e iconos) se cargan desde el proyecto", async ({
+        page,
+    }) => {
         await page.goto("/acceso");
         const loaded = await page.evaluate(
             async ({ text, icon }) => {

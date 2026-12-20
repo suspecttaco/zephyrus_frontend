@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { mockUnreadCount, signIn } from "./support/access";
+import { mockUnreadCount, selectHousehold, signIn } from "./support/access";
 import { contrast } from "./support/contrast";
 import { categoryIds, expensesApi, mexicoToday, noonMexico, previousMonthDay } from "./support/expenses";
 import { expectTouchTarget } from "./support/geometry";
@@ -386,7 +386,7 @@ test.describe("gastos del grupo: filtros, total y paginación", () => {
         await open(page, ana, "/gastos-grupo");
         await expect(page.getByRole("heading", { name: "Gastos del grupo · Familia Gómez", level: 1 })).toBeVisible();
         await expect(page.getByText("No hay gastos en")).toBeVisible();
-        await page.getByRole("combobox", { name: "Hogar activo:" }).selectOption(beta.id);
+        await selectHousehold(page, beta.id);
         await expect(page.getByRole("heading", { name: "Gastos del grupo · Zeta", level: 1 })).toBeVisible();
         await expect(rowOf(page, "Solo en Zeta")).toBeVisible();
     });

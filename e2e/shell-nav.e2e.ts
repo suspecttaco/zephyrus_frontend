@@ -1,0 +1,387 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+    expectNavCurrent,
+    goToNav,
+    goToProfile,
+    isDesktop,
+    mainNav,
+    mobileNav,
+    mockUnreadCount,
+    openMoreSheet,
+    signIn,
+} from "./support/access";
+import { expectTouchTarget } from "./support/geometry";
+import { registerViaApi } from "./support/users";
+
+type Request = Parameters<typeof registerViaApi>[0];
+
+async function loggedIn(page: Page, request: Request) {
+    const user = await registerViaApi(request);
+    await mockUnreadCount(page, 2);
+    await signIn(page, user);
+    return user;
+}
+
+const overflow = (page: Page) =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+// Cada destino de la tabla de R17 con su ruta, alcanzable en ambos tamaños por la navegación real.
+const DESTINATIONS: [string, string][] = [
+    ["Inicio", "/"],
+    ["Cuentas", "/cuentas"],
+    ["Movimientos", "/movimientos"],
+    ["Tarjetas y plazos", "/tarjetas"],
+    ["Cortes y pagos", "/cortes"],
+    ["Pagos recurrentes", "/pagos-recurrentes"],
+    ["Grupo familiar", "/grupo"],
+    ["Gastos del grupo", "/gastos-grupo"],
+    ["Balances", "/balances"],
+    ["Liquidaciones", "/liquidaciones"],
+    ["Deudas del hogar", "/deudas"],
+    ["Listas compartidas", "/listas"],
+    ["Préstamos", "/prestamos"],
+    ["Inversiones", "/inversiones"],
+    ["Presupuestos", "/presupuestos"],
+    ["Reportes", "/reportes"],
+    ["Categorías", "/categorias"],
+    ["Actividad", "/actividad"],
+    ["Contactos", "/personas"],
+    ["Notificaciones", "/notificaciones"],
+    ["Perfil", "/perfil"],
+];
+
+test.describe("shell: navegación", () => {
+    test("un solo nav visible por tamaño: «Navegación principal» en escritorio y «Navegación móvil» en móvil", async ({
+        page,
+        request,
+    }) => {
+        await loggedIn(page, request);
+        await expect(page.getByRole("navigation")).toHaveCount(1);
+        await expect(isDesktop(page) ? mainNav(page) : mobileNav(page)).toBeVisible();
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+
+    test("los 21 destinos se alcanzan por la navegación real y la 404 sigue dentro del shell", async ({
+        page,
+        request,
+    }) => {
+        test.setTimeout(180_000);
+        await loggedIn(page, request);
+        for (const [label, url] of DESTINATIONS) {
+            await goToNav(page, label);
+            await expect(page, label).toHaveURL(url);
+            await expect(page.getByRole("main"), label).toBeVisible();
+            await expect(page.getByRole("heading", { name: "No encontramos esta página" }), label).toHaveCount(0);
+        }
+        await page.goto("/no-existe");
+        await expect(page.getByRole("heading", { name: "No encontramos esta página" })).toBeVisible();
+        await expect(isDesktop(page) ? mainNav(page) : mobileNav(page)).toBeVisible();
+    });
+
+    test("«Contactos» abre /personas y la ruta no cambia", async ({ page, request }) => {
+        await loggedIn(page, request);
+        await goToNav(page, "Contactos");
+        await expect(page).toHaveURL("/personas");
+        await expect(page).toHaveTitle("Personas · Zephyrus");
+    });
+
+    test("el destino activo lleva aria-current en la cabecera o la barra y /movimientos/nuevo no activa Movimientos", async ({
+        page,
+        request,
+    }) => {
+        await loggedIn(page, request);
+        await expectNavCurrent(page, "Inicio");
+        await goToNav(page, "Movimientos");
+        await expectNavCurrent(page, "Movimientos");
+        await page.goto("/movimientos/nuevo");
+        const bar = isDesktop(page) ? mainNav(page) : mobileNav(page);
+        await expect(bar.getByRole("link", { name: "Movimientos", exact: true })).not.toHaveAttribute(
+            "aria-current",
+            "page",
+        );
+    });
+
+    test("«Actualizar» solo aparece en Inicio, de 44 px, y vuelve a pedir el tablero", async ({ page, request }) => {
+        await loggedIn(page, request);
+        const refresh = page.getByRole("button", { name: "Actualizar" });
+        await expect(refresh).toBeVisible();
+        await expectTouchTarget(refresh);
+        const calls: string[] = [];
+        page.on("request", (req) => {
+            const url = new URL(req.url());
+            if (url.pathname === "/api/v1/tablero") {
+                calls.push(url.search);
+            }
+        });
+        await refresh.click();
+        await expect.poll(() => calls.length).toBeGreaterThanOrEqual(1);
+        await goToNav(page, "Cuentas");
+        await expect(page.getByRole("button", { name: "Actualizar" })).toHaveCount(0);
+    });
+
+    test("el tema oscuro del menú cambia el tema, persiste y se refleja en el perfil", async ({ page, request }) => {
+        const user = await loggedIn(page, request);
+        const saved = page.waitForResponse((response) => response.request().method() === "PATCH");
+        if (isDesktop(page)) {
+            await page.getByRole("button", { name: `Menú de cuenta de ${user.name}` }).click();
+            await page
+                .getByRole("dialog", { name: "Menú de cuenta" })
+                .getByRole("switch", { name: "Tema oscuro" })
+                .click();
+            await page.keyboard.press("Escape");
+        } else {
+            const sheet = await openMoreSheet(page);
+            await sheet.getByRole("switch", { name: "Tema oscuro" }).click();
+            await page.keyboard.press("Escape");
+        }
+        expect((await saved).status()).toBe(200);
+        expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme"))).toBe("dark");
+        expect(await page.evaluate(() => localStorage.getItem("zx.theme"))).toBe("dark");
+        await goToProfile(page);
+        await expect(page.getByRole("switch", { name: "Modo oscuro" })).toHaveAttribute("aria-checked", "true");
+    });
+
+    test("«Cerrar sesión» del menú de cuenta o de la hoja avisa y vuelve al acceso", async ({ page, request }) => {
+        const user = await loggedIn(page, request);
+        if (isDesktop(page)) {
+            await page.getByRole("button", { name: `Menú de cuenta de ${user.name}` }).click();
+            await page
+                .getByRole("dialog", { name: "Menú de cuenta" })
+                .getByRole("button", { name: "Cerrar sesión" })
+                .click();
+        } else {
+            const sheet = await openMoreSheet(page);
+            await sheet.getByRole("button", { name: "Cerrar sesión" }).click();
+        }
+        await expect(page).toHaveURL(/\/acceso/);
+    });
+});
+
+test.describe("shell: menús de escritorio", () => {
+    test.beforeEach(({ page }) => {
+        test.skip(!isDesktop(page), "solo escritorio");
+    });
+
+    test("Pagos: Enter abre, enfoca la primera entrada, las flechas recorren y Escape devuelve el foco", async ({
+        page,
+        request,
+    }) => {
+        await loggedIn(page, request);
+        const trigger = mainNav(page).getByRole("button", { name: "Pagos" });
+        await trigger.focus();
+        await page.keyboard.press("Enter");
+        const menu = page.getByRole("dialog", { name: "Menú Pagos" });
+        await expect(menu).toBeVisible();
+        await expect(trigger).toHaveAttribute("aria-expanded", "true");
+        await expect(menu.getByRole("link")).toHaveText([/Tarjetas y plazos/, /Cortes y pagos/, /Pagos recurrentes/]);
+        await expect(menu.getByRole("link", { name: "Tarjetas y plazos" })).toBeFocused();
+        await page.keyboard.press("ArrowDown");
+        await expect(menu.getByRole("link", { name: "Cortes y pagos" })).toBeFocused();
+        await page.keyboard.press("ArrowUp");
+        await page.keyboard.press("ArrowUp");
+        await expect(menu.getByRole("link", { name: "Pagos recurrentes" })).toBeFocused();
+        for (const link of await menu.getByRole("link").all()) {
+            await expectTouchTarget(link, { axis: "height" });
+        }
+        await page.keyboard.press("Escape");
+        await expect(menu).toBeHidden();
+        await expect(trigger).toBeFocused();
+        await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    });
+
+    test("Hogar lista seis entradas más el grupo «Seguimiento»; abrir uno cierra el otro y un clic fuera cierra", async ({
+        page,
+        request,
+    }) => {
+        await loggedIn(page, request);
+        const pagos = mainNav(page).getByRole("button", { name: "Pagos" });
+        const hogar = mainNav(page).getByRole("button", { name: "Hogar" });
+        await pagos.click();
+        await hogar.click();
+        await expect(pagos).toHaveAttribute("aria-expanded", "false");
+        await expect(hogar).toHaveAttribute("aria-expanded", "true");
+        const menu = page.getByRole("dialog", { name: "Menú Hogar" });
+        await expect(menu.getByRole("link")).toHaveCount(12);
+        await expect(menu.getByText("Seguimiento", { exact: true })).toBeVisible();
+        await page.getByRole("main").click({ position: { x: 5, y: 300 } });
+        await expect(menu).toBeHidden();
+        await expect(hogar).toHaveAttribute("aria-expanded", "false");
+    });
+
+    test("activar una entrada navega, cierra el menú y marca el menú y la entrada hija como activos", async ({
+        page,
+        request,
+    }) => {
+        await loggedIn(page, request);
+        const hogar = mainNav(page).getByRole("button", { name: "Hogar" });
+        await hogar.click();
+        await page.getByRole("dialog", { name: "Menú Hogar" }).getByRole("link", { name: "Inversiones" }).click();
+        await expect(page).toHaveURL("/inversiones");
+        await expect(hogar).toHaveAttribute("aria-expanded", "false");
+        await expect(hogar).toHaveAttribute("aria-current", "true");
+        await expect(mainNav(page).getByRole("button", { name: "Pagos" })).not.toHaveAttribute("aria-current", "true");
+        await hogar.click();
+        await expect(
+            page.getByRole("dialog", { name: "Menú Hogar" }).getByRole("link", { name: "Inversiones" }),
+        ).toHaveAttribute("aria-current", "page");
+    });
+
+    test("a 1024, 1280 y 1920 px los seis destinos y las acciones caben sin desbordar ni partir línea", async ({
+        page,
+        request,
+    }) => {
+        await loggedIn(page, request);
+        for (const width of [1024, 1280, 1920]) {
+            await page.setViewportSize({ width, height: 800 });
+            const nav = mainNav(page);
+            await expect(nav).toBeVisible();
+            for (const item of await nav.locator(":scope > ul > li").all()) {
+                const box = await item.boundingBox();
+                expect(box?.height ?? 0, `alto a ${String(width)}`).toBeLessThanOrEqual(46);
+            }
+            const right = page.getByRole("button", { name: /^Menú de cuenta de / });
+            const box = await right.boundingBox();
+            expect((box?.x ?? 0) + (box?.width ?? 0), `avatar dentro a ${String(width)}`).toBeLessThanOrEqual(width);
+            const header = await page.locator("zx-app-header header").boundingBox();
+            expect(Math.abs((header?.height ?? 0) - 65), `cabecera a ${String(width)}`).toBeLessThanOrEqual(1);
+            expect(await overflow(page), `desborde a ${String(width)}`).toBeLessThanOrEqual(0);
+        }
+    });
+
+    test("con el aviso de conexión la cabecera baja bajo su desplazamiento", async ({ page, request }) => {
+        await loggedIn(page, request);
+        await page.evaluate(() => {
+            document.documentElement.style.setProperty("--zx-connection-offset", "40px");
+        });
+        await expect
+            .poll(async () => (await page.locator("zx-app-header header").boundingBox())?.y ?? 0)
+            .toBeGreaterThanOrEqual(39);
+    });
+
+    test("con movimiento reducido el menú aparece con un fundido", async ({ page, request }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await loggedIn(page, request);
+        await mainNav(page).getByRole("button", { name: "Pagos" }).click();
+        const panel = page.getByRole("dialog", { name: "Menú Pagos" });
+        const name = await panel.evaluate((el) => getComputedStyle(el).animationName);
+        expect(["zx-fade-in", "none"]).toContain(name);
+        const duration = await panel.evaluate((el) => getComputedStyle(el).animationDuration);
+        expect(Number.parseFloat(duration)).toBeLessThanOrEqual(0.2);
+    });
+
+    test("el menú de cuenta muestra nombre, rol y hogar y el miembro no ve «Administración»", async ({
+        page,
+        request,
+    }) => {
+        const user = await loggedIn(page, request);
+        await page.getByRole("button", { name: `Menú de cuenta de ${user.name}` }).click();
+        const panel = page.getByRole("dialog", { name: "Menú de cuenta" });
+        await expect(panel).toContainText(user.name);
+        await expect(panel).toContainText("Miembro");
+        await expect(panel.getByRole("link", { name: "Administración" })).toHaveCount(0);
+        await expect(panel.getByRole("switch", { name: "Tema oscuro" })).toBeVisible();
+    });
+});
+
+test.describe("shell: móvil", () => {
+    test.beforeEach(({ page }) => {
+        test.skip(isDesktop(page), "solo móvil");
+    });
+
+    test("la barra inferior tiene cinco destinos de 44 px, no tapa el último elemento y la hoja se cierra al ensanchar", async ({
+        page,
+        request,
+    }) => {
+        await loggedIn(page, request);
+        await goToProfile(page);
+        const tabs = mobileNav(page).locator("a, button");
+        await expect(tabs).toHaveCount(5);
+        for (const tab of await tabs.all()) {
+            await expectTouchTarget(tab, { axis: "height" });
+        }
+        await page.evaluate(() => {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+        });
+        const barTop = (await page.locator("zx-bottom-nav").boundingBox())?.y ?? 0;
+        const last = await page.locator("main").evaluate((el) => {
+            const nodes = [...el.querySelectorAll("*")].filter((node) => node.getBoundingClientRect().height > 0);
+            return Math.max(...nodes.map((node) => node.getBoundingClientRect().bottom));
+        });
+        expect(last).toBeLessThanOrEqual(barTop + 0.5);
+        await mobileNav(page).getByRole("button", { name: "Más" }).click();
+        await expect(page.getByRole("dialog", { name: "Más secciones" })).toBeVisible();
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await expect(page.getByRole("dialog", { name: "Más secciones" })).toBeHidden();
+    });
+
+    test("«Más» queda activo con un destino que solo vive en la hoja y Hogar con la sección Hogar", async ({
+        page,
+        request,
+    }) => {
+        await loggedIn(page, request);
+        await goToNav(page, "Inversiones");
+        await expect(mobileNav(page).getByRole("button", { name: "Más" })).toHaveAttribute("aria-current", "page");
+        await goToNav(page, "Liquidaciones");
+        await expect(mobileNav(page).getByRole("link", { name: "Hogar" })).toHaveAttribute("aria-current", "page");
+        await expect(mobileNav(page).getByRole("button", { name: "Más" })).not.toHaveAttribute("aria-current", "page");
+    });
+
+    test("la barra sigue visible en las rutas de formulario y un aviso queda por encima de ella", async ({
+        page,
+        request,
+    }) => {
+        await loggedIn(page, request);
+        await page.goto("/movimientos/nuevo");
+        await expect(mobileNav(page)).toBeVisible();
+        await goToProfile(page);
+        await page.getByLabel("Nombre completo").fill("Nombre con aviso");
+        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        const toast = page.getByRole("status").filter({ hasText: "Perfil actualizado." });
+        await expect(toast).toBeVisible();
+        const toastBox = await toast.boundingBox();
+        const barBox = await page.locator("zx-bottom-nav").boundingBox();
+        expect((toastBox?.y ?? 0) + (toastBox?.height ?? 0)).toBeLessThanOrEqual((barBox?.y ?? 0) + 0.5);
+    });
+
+    test("con el aviso de conexión la barra inferior no se mueve y la cabecera baja", async ({ page, request }) => {
+        await loggedIn(page, request);
+        const before = await page.locator("zx-bottom-nav").boundingBox();
+        await page.evaluate(() => {
+            document.documentElement.style.setProperty("--zx-connection-offset", "40px");
+        });
+        await expect
+            .poll(async () => (await page.locator("zx-app-header header").boundingBox())?.y ?? 0)
+            .toBeGreaterThanOrEqual(39);
+        const after = await page.locator("zx-bottom-nav").boundingBox();
+        expect(after?.y).toBe(before?.y);
+    });
+
+    test("la hoja entra desde abajo y con movimiento reducido es un fundido; el velo es el del sistema de diseño", async ({
+        page,
+        request,
+    }) => {
+        await loggedIn(page, request);
+        await mobileNav(page).getByRole("button", { name: "Más" }).click();
+        const sheet = page.locator("zx-more-sheet");
+        await expect(sheet).toBeVisible();
+        expect(await sheet.evaluate((el) => getComputedStyle(el).animationName)).toBe("zx-sheet-in");
+        const scrim = await page
+            .locator(".cdk-overlay-backdrop")
+            .evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(scrim).toBe("rgba(24, 24, 27, 0.5)");
+        await page.keyboard.press("Escape");
+        await expect(sheet).toBeHidden();
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await mobileNav(page).getByRole("button", { name: "Más" }).click();
+        const reduced = await page.locator("zx-more-sheet").evaluate((el) => getComputedStyle(el).animationName);
+        expect(["zx-fade-in", "none"]).toContain(reduced);
+    });
+
+    test("el indicador de la barra inferior se desliza hacia la pestaña activa", async ({ page, request }) => {
+        await loggedIn(page, request);
+        const indicator = page.getByTestId("bottom-nav-indicator");
+        const first = await indicator.boundingBox();
+        await goToNav(page, "Cuentas");
+        await expect.poll(async () => (await indicator.boundingBox())?.x ?? 0).toBeGreaterThan((first?.x ?? 0) + 10);
+    });
+});

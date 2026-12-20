@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isDesktop, mockUnreadCount, signIn } from "./support/access";
+import { goToNav, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, civilToday, dayOfMonth, type AccountsApiSession } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { newUser, registerViaApi } from "./support/users";
@@ -76,18 +76,7 @@ test.describe("pagos recurrentes: lista y alta", () => {
     }) => {
         const { user } = await start(page, request);
         await signIn(page, user);
-        if (isDesktop(page)) {
-            await page
-                .getByRole("navigation", { name: "Navegación principal" })
-                .getByRole("link", { name: "Pagos recurrentes" })
-                .click();
-        } else {
-            await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-            await page
-                .getByRole("dialog", { name: "Menú de navegación" })
-                .getByRole("link", { name: "Pagos recurrentes" })
-                .click();
-        }
+        await goToNav(page, "Pagos recurrentes");
         await expect(page).toHaveURL("/pagos-recurrentes");
         await expect(page).toHaveTitle("Pagos recurrentes · Zephyrus");
         await expect(page.getByRole("heading", { name: "Pagos recurrentes", level: 1 })).toBeVisible();

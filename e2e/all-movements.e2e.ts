@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isDesktop, mockUnreadCount, signIn } from "./support/access";
+import { expectNavCurrent, goToNav, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, type AccountsApiSession, type SeededAccount } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { newUser, registerViaApi } from "./support/users";
@@ -168,18 +168,9 @@ test.describe("movimientos globales", () => {
     test("«Movimientos» aparece en la navegación y queda activo; «Nuevo» no lo activa", async ({ page, request }) => {
         const { user } = await start(page, request);
         await signIn(page, user);
-        if (!isDesktop(page)) {
-            await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-        }
-        await page.getByRole("link", { name: "Movimientos", exact: true }).click();
+        await goToNav(page, "Movimientos");
         await expect(page).toHaveURL("/movimientos");
-        if (!isDesktop(page)) {
-            await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-        }
-        await expect(page.getByRole("link", { name: "Movimientos", exact: true })).toHaveAttribute(
-            "aria-current",
-            "page",
-        );
+        await expectNavCurrent(page, "Movimientos");
     });
 
     for (const dark of [false, true]) {

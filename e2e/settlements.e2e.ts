@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isDesktop, signIn } from "./support/access";
+import { expectNavCurrent, isDesktop, selectHousehold, signIn } from "./support/access";
 import {
     anonymous,
     balancesViaApi,
@@ -69,12 +69,7 @@ test.describe("saldos, plan y lista", () => {
         await expect(page.getByRole("link", { name: "Saldar $25.00" })).toBeVisible();
         await expect(page.getByRole("link", { name: /^Saldar \$55\.00$/ })).toHaveCount(0);
         await expect(page.getByText("No hay liquidaciones pendientes")).toBeVisible();
-        if (isDesktop(page)) {
-            const link = page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", {
-                name: "Liquidaciones",
-            });
-            await expect(link).toHaveAttribute("aria-current", "page");
-        }
+        await expectNavCurrent(page, "Liquidaciones");
     });
 
     test("Luis salda $25.00 desde el plan: confirma, queda verificado y sus saldos cambian", async ({
@@ -372,14 +367,13 @@ test.describe("filtros y paginación", () => {
         await s.groups.create("Zona norte");
         await createViaApi(request, s.mariana, debt(s, "mariana", "ana", 1000));
         await open(page, s.ana, "/liquidaciones");
-        const switcher = page.getByRole("combobox", { name: "Hogar activo:" });
         await expect(pairRows(page)).toHaveCount(3);
         await expect(rows(page)).toHaveCount(1);
-        await switcher.selectOption({ label: "Zona norte" });
+        await selectHousehold(page, { label: "Zona norte" });
         await expect(page.getByText("Hogar: Zona norte")).toBeVisible();
         await expect(page.getByText("No hay saldos pendientes entre personas")).toBeVisible();
         await expect(page.getByText("No hay liquidaciones pendientes")).toBeVisible();
-        await switcher.selectOption({ label: "Familia Gómez" });
+        await selectHousehold(page, { label: "Familia Gómez" });
         await expect(pairRows(page)).toHaveCount(3);
         await expect(rows(page)).toHaveCount(1);
     });

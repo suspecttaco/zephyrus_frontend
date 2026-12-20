@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { expectTouchTarget } from "./support/geometry";
 import {
+    SESSION_KEY,
     fillLogin,
     fillRegister,
     openLogin,
     openRegister,
-    SESSION_KEY,
     signIn,
     signOut,
     storedSession,
@@ -160,14 +160,14 @@ test.describe("accesibilidad y maquetación", () => {
         await expectTouchTarget(page.getByRole("button", { name: "Mostrar contraseña" }), { axis: "width" });
         await page.getByLabel("Correo electrónico").focus();
         const ring = await page.getByLabel("Correo electrónico").evaluate((el) => getComputedStyle(el).boxShadow);
-        expect(ring).toContain("rgb(0, 55, 176)");
+        expect(ring).toContain("rgb(20, 61, 43)");
         await page.keyboard.press("Tab");
         await expect(page.getByLabel("Contraseña", { exact: true })).toBeFocused();
         await page.keyboard.press("Tab");
         const toggleRing = await page
             .getByRole("button", { name: "Mostrar contraseña" })
             .evaluate((el) => getComputedStyle(el).boxShadow);
-        expect(toggleRing).toContain("rgb(0, 55, 176)");
+        expect(toggleRing).toContain("rgb(20, 61, 43)");
     });
 
     test("el botón de mostrar contraseña alterna el tipo con aria-pressed sin perder el valor", async ({ page }) => {

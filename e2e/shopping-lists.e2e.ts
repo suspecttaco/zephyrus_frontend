@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isDesktop, signIn } from "./support/access";
+import { expectNavCurrent, signIn } from "./support/access";
 import { anonymous, register, seedBalancesScenario, type Scenario } from "./support/balances";
 import { contrast } from "./support/contrast";
 import { expectTouchTarget } from "./support/geometry";
@@ -56,12 +56,7 @@ test.describe("índice de listas", () => {
         await expect(byName("En curso").getByTestId("status")).toContainText("Abierta");
         await expect(byName("En curso")).toHaveAttribute("href", `/listas/${middle.id}`);
         await expect(byName("En curso").getByTestId("created")).toContainText(`Creada por ${anonymous(s.ana.id)}`);
-        if (isDesktop(page)) {
-            const link = page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", {
-                name: "Listas compartidas",
-            });
-            await expect(link).toHaveAttribute("aria-current", "page");
-        }
+        await expectNavCurrent(page, "Listas compartidas");
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 

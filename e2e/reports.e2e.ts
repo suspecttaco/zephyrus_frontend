@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { isDesktop, signIn } from "./support/access";
+import { expectNavCurrent, signIn } from "./support/access";
 import { seedBalancesScenario } from "./support/balances";
 import { actAsGlobalAdmin, seedBudgetScenario, currentMonthRange } from "./support/budgets";
 import { contrast } from "./support/contrast";
@@ -24,7 +24,7 @@ function previousMonth(): string {
 }
 
 test.describe("navegación y presupuestos del mes", () => {
-    test("R1: «Presupuestos y reportes» queda activo en las tres rutas y los destinos siguen siendo 18", async ({
+    test("R1: Presupuestos, Reportes y Categorías quedan activos en su ruta y llevan al menú Hogar", async ({
         page,
         request,
     }) => {
@@ -33,13 +33,10 @@ test.describe("navegación y presupuestos del mes", () => {
         for (const url of ["/presupuestos", "/reportes", "/categorias"]) {
             await page.goto(url);
             await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-            if (isDesktop(page)) {
-                const nav = page.getByRole("navigation", { name: "Navegación principal" });
-                await expect(nav.getByRole("link", { name: "Presupuestos y reportes" })).toHaveAttribute(
-                    "aria-current",
-                    "page",
-                );
-            }
+            await expectNavCurrent(
+                page,
+                { "/presupuestos": "Presupuestos", "/reportes": "Reportes", "/categorias": "Categorías" }[url] ?? "",
+            );
         }
         await expect(page).toHaveTitle(/Categorías · Zephyrus/);
     });

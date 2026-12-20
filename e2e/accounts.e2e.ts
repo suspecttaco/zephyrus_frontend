@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { goToAccounts, isDesktop, mockUnreadCount, signIn } from "./support/access";
+import { expectNavCurrent, goToAccounts, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi } from "./support/accounts";
 import { newUser, registerViaApi } from "./support/users";
 import { expectTouchTarget } from "./support/geometry";
@@ -57,13 +57,7 @@ test.describe("cuentas", () => {
         await expect(
             page.getByText("Tus cuentas personales nunca aparecen en las vistas compartidas del grupo."),
         ).toBeVisible();
-        if (!isDesktop(page)) {
-            await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-        }
-        const scope = isDesktop(page)
-            ? page.getByRole("navigation", { name: "Navegación principal" })
-            : page.getByRole("dialog", { name: "Menú de navegación" });
-        await expect(scope.getByRole("link", { name: "Cuentas" })).toHaveAttribute("aria-current", "page");
+        await expectNavCurrent(page, "Cuentas");
     });
 
     test("sin cuentas muestra el estado vacío con «Nueva cuenta»", async ({ page, request }) => {

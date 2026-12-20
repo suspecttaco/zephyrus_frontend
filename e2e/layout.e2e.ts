@@ -1,11 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
     goHome,
+    goToNav,
     goToProfile,
     isDesktop,
+    mainNav,
+    mobileNav,
     mockUnreadCount,
-    openUserMenu,
+    navLink,
     openBell,
+    openMoreSheet,
+    openUserMenu,
     signIn,
     trackConsole,
 } from "./support/access";
@@ -24,76 +29,92 @@ const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test.describe("estructura del shell", () => {
-    test("barra lateral de 240 px en escritorio; en móvil no hay barra inferior ni lateral fija", async ({
+    test("escritorio: cabecera fija de 64 px y ninguna barra lateral; móvil: cabecera de 64 px y barra inferior de 64 px", async ({
         page,
         request,
     }) => {
         await loggedIn(page, request);
-        const main = page.getByRole("navigation", { name: "Navegación principal" });
-        await expect(page.locator("zx-bottom-nav")).toHaveCount(0);
+        await expect(page.locator("zx-sidebar")).toHaveCount(0);
+        const header = page.locator("zx-app-header header");
+        expect(await header.evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
+        const box = await header.boundingBox();
+        expect(Math.abs((box?.height ?? 0) - 65)).toBeLessThanOrEqual(1);
+        expect(await header.evaluate((el) => getComputedStyle(el).borderBottomWidth)).toBe("1px");
         if (isDesktop(page)) {
-            const box = await page.locator("zx-sidebar").boundingBox();
-            expect(Math.abs((box?.width ?? 0) - 240)).toBeLessThanOrEqual(1);
-            await expect(main).toBeVisible();
+            await expect(mainNav(page)).toBeVisible();
+            await expect(mobileNav(page)).toBeHidden();
             await expect(page.getByRole("navigation")).toHaveCount(1);
+            await expect(page.locator("zx-bottom-nav")).toBeHidden();
         } else {
-            await expect(page.locator("zx-sidebar")).toBeHidden();
-            await expect(main).toBeHidden();
-            await expect(page.getByRole("navigation")).toHaveCount(0);
-            const last = await page.getByRole("main").boundingBox();
-            expect((last?.y ?? 0) + (last?.height ?? 0)).toBeGreaterThan(0);
+            await expect(mainNav(page)).toBeHidden();
+            await expect(mobileNav(page)).toBeVisible();
+            await expect(page.getByRole("navigation")).toHaveCount(1);
+            const bar = await page.locator("zx-bottom-nav").boundingBox();
+            expect(Math.abs((bar?.height ?? 0) - 65)).toBeLessThanOrEqual(1);
+            expect(
+                Math.abs((bar?.y ?? 0) + (bar?.height ?? 0) - (page.viewportSize()?.height ?? 0)),
+            ).toBeLessThanOrEqual(1);
             const gap = await page.evaluate(() => {
                 const el = document.querySelector("main");
                 return el ? getComputedStyle(el).paddingBottom : "";
             });
-            expect(Number.parseFloat(gap)).toBeLessThanOrEqual(16);
+            expect(Number.parseFloat(gap)).toBeGreaterThanOrEqual(64);
         }
     });
 
-    test("la lista contiene Inicio y Cuentas y no Perfil; en escritorio el bloque del pie abre el menú de cuenta", async ({
+    test("la cabecera queda pegada al desplazar la página", async ({ page, request }) => {
+        await loggedIn(page, request);
+        await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height: 300 });
+        await page.goto("/perfil");
+        await page.evaluate(() => {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+        });
+        const box = await page.locator("zx-app-header header").boundingBox();
+        expect(box?.y ?? 99).toBeLessThanOrEqual(0.5);
+    });
+
+    test("escritorio: marca, los seis destinos de la cabecera y las acciones de la derecha en orden, con objetivos de 44 px", async ({
         page,
         request,
     }) => {
+        test.skip(!isDesktop(page), "solo escritorio");
         const user = await loggedIn(page, request);
-        const current = page.getByRole("navigation", { name: "Navegación principal" });
-        if (isDesktop(page)) {
-            await expect(current.getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
-            await expect(current.getByRole("link")).toHaveText([
-                /Inicio$/,
-                /Cuentas$/,
-                /Movimientos$/,
-                /Tarjetas y plazos$/,
-                /Cortes y pagos$/,
-                /Pagos recurrentes$/,
-                /Grupo familiar$/,
-                /Gastos del grupo$/,
-                /Balances$/,
-                /Liquidaciones$/,
-                /Deudas del hogar$/,
-                /Listas compartidas$/,
-                /Personas$/,
-                /Préstamos e inversiones$/,
-                /Presupuestos y reportes$/,
-                /Actividad$/,
-                /Notificaciones$/,
-            ]);
-            await expect(current.getByRole("link", { name: "Perfil" })).toHaveCount(0);
-            const block = page.getByRole("button", { name: `Menú de cuenta de ${user.name}` });
-            await expect(block).toHaveAttribute("aria-haspopup", "dialog");
-            await expect(block).toHaveAttribute("aria-expanded", "false");
-            await expectTouchTarget(block, { axis: "height" });
-            await expect(block).toContainText("Miembro");
-            for (let i = 0; i < 20 && !(await block.evaluate((el) => el === document.activeElement)); i++) {
-                await page.keyboard.press("Tab");
-            }
-            expect(await block.evaluate((el) => getComputedStyle(el).boxShadow)).toContain("rgb(0, 55, 176)");
-        } else {
-            await goToProfile(page);
-            await expect(page).toHaveURL("/perfil");
+        await expect(mainNav(page).getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
+        await expect(mainNav(page).locator(":scope > ul > li")).toHaveText([
+            /Inicio$/,
+            /Cuentas$/,
+            /Movimientos$/,
+            /Pagos/,
+            /Hogar/,
+            /Contactos$/,
+        ]);
+        await expect(page.getByRole("link", { name: "Zephyrus, ir al inicio" })).toBeVisible();
+        for (const name of ["Pagos", "Hogar"]) {
+            const trigger = mainNav(page).getByRole("button", { name });
+            await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+            await expect(trigger).toHaveAttribute("aria-expanded", "false");
+            await expectTouchTarget(trigger, { axis: "height" });
         }
+        for (const link of await mainNav(page).getByRole("link").all()) {
+            await expectTouchTarget(link, { axis: "height" });
+        }
+        const bell = page.getByRole("button", { name: /^Notificaciones/ });
+        const register = page.getByRole("button", { name: "Registrar", exact: true });
+        const avatar = page.getByRole("button", { name: `Menú de cuenta de ${user.name}` });
+        await expect(avatar).toHaveAttribute("aria-haspopup", "dialog");
+        await expect(avatar).toHaveAttribute("aria-expanded", "false");
+        for (const control of [bell, register, avatar]) {
+            await expectTouchTarget(control, { axis: "height" });
+        }
+        const xs = await Promise.all([bell, register, avatar].map(async (el) => (await el.boundingBox())?.x ?? 0));
+        expect(xs).toEqual([...xs].sort((a, b) => a - b));
+        for (let i = 0; i < 40 && !(await avatar.evaluate((el) => el === document.activeElement)); i++) {
+            await page.keyboard.press("Tab");
+        }
+        expect(await avatar.evaluate((el) => getComputedStyle(el).boxShadow)).toContain("rgb(20, 61, 43)");
     });
 
-    test("el administrador simulado ve «Administración» al final del menú y el miembro real no", async ({
+    test("el administrador simulado ve «Administración» en el menú de cuenta (escritorio) o en la hoja (móvil) y el miembro real no", async ({
         page,
         request,
     }) => {
@@ -101,21 +122,12 @@ test.describe("estructura del shell", () => {
         await mockUnreadCount(page, 0);
         await actAsGlobalAdmin(page);
         await signIn(page, user);
-        const links = isDesktop(page)
-            ? page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link")
-            : await (async () => {
-                  await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-                  return page
-                      .getByRole("dialog", { name: "Menú de navegación" })
-                      .getByRole("navigation")
-                      .getByRole("link");
-              })();
-        await expect(links).toHaveCount(18);
-        await expect(links.last()).toHaveText(/Administración$/);
-        await expect(links.nth(16)).toHaveText(/Notificaciones$/);
+        const link = await navLink(page, "Administración");
+        await expect(link).toBeVisible();
+        await expect(link).toHaveText(/Administración\s*$/);
     });
 
-    test("accesos a la cuenta: escritorio solo el menú del pie; móvil solo el bloque del panel lateral", async ({
+    test("accesos a la cuenta: escritorio solo el menú de la cabecera; móvil solo la hoja «Más»", async ({
         page,
         request,
     }) => {
@@ -123,85 +135,72 @@ test.describe("estructura del shell", () => {
         const visibleProfileLinks = page.locator("a[href='/perfil']:visible");
         const accountMenus = page.getByRole("button", { name: `Menú de cuenta de ${user.name}` });
         if (isDesktop(page)) {
-            await expect(page.locator("header zx-avatar:visible")).toHaveCount(0);
-            await expect(page.locator("header a[href='/perfil']:visible")).toHaveCount(0);
             await expect(visibleProfileLinks).toHaveCount(0);
             await expect(accountMenus).toHaveCount(1);
             await expect(page.getByRole("button", { name: "Notificaciones" })).toBeVisible();
         } else {
             await expect(accountMenus).toHaveCount(0);
             await expect(visibleProfileLinks).toHaveCount(0);
-            await expect(page.locator("zx-app-header zx-avatar")).toHaveCount(0);
-            await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-            const drawer = page.getByRole("dialog", { name: "Menú de navegación" });
-            await expect(drawer.locator("a[href='/perfil']")).toHaveCount(1);
-            await expect(visibleProfileLinks).toHaveCount(1);
-            await expect(drawer.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
-            await expect(drawer.getByText("Zephyrus")).toBeVisible();
-            await expect(drawer.getByRole("navigation").getByRole("link")).toHaveText([
-                /Inicio$/,
-                /Cuentas$/,
-                /Movimientos$/,
-                /Tarjetas y plazos$/,
-                /Cortes y pagos$/,
-                /Pagos recurrentes$/,
-                /Grupo familiar$/,
-                /Gastos del grupo$/,
-                /Balances$/,
-                /Liquidaciones$/,
-                /Deudas del hogar$/,
-                /Listas compartidas$/,
-                /Personas$/,
-                /Préstamos e inversiones$/,
-                /Presupuestos y reportes$/,
-                /Actividad$/,
-                /Notificaciones$/,
-            ]);
+            const sheet = await openMoreSheet(page);
+            await expect(sheet.locator("a[href='/perfil']")).toHaveCount(1);
+            await expect(sheet.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
+            await expect(sheet.getByText(`${user.name} · `)).toBeVisible();
+            await expect(sheet.locator("section h3")).toHaveText(["Pagos", "Hogar", "Seguimiento", "Cuenta"]);
         }
     });
 
-    test("en móvil no hay cabecera ni barra inferior: dos botones flotantes de 44 px dentro del viewport y sin tapar el título", async ({
+    test("móvil: cabecera compacta con «Z», título del destino, «Registrar» y campana de 44 px dentro del viewport, y el título de la vista queda debajo", async ({
         page,
         request,
     }) => {
         test.skip(isDesktop(page), "solo móvil");
-        const user = await loggedIn(page, request);
-        await expect(page.locator("zx-bottom-nav")).toHaveCount(0);
-        expect(await page.locator("zx-app-header header").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
-            "rgba(0, 0, 0, 0)",
-        );
-        expect(
-            await page.locator("zx-app-header header").evaluate((el) => getComputedStyle(el).borderBottomWidth),
-        ).toBe("0px");
-        const menu = page.getByRole("button", { name: "Abrir menú de navegación" });
+        await loggedIn(page, request);
+        const header = page.locator("zx-app-header header");
+        expect(await header.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 255, 255)");
+        await expect(page.locator("[data-testid='header-title']")).toHaveText("Inicio");
+        expect(await page.getByRole("banner").getByRole("heading", { level: 1 }).count()).toBe(0);
+        const register = page.getByRole("button", { name: "Registrar", exact: true });
         const bell = page.getByRole("button", { name: /^Notificaciones/ });
         const viewport = page.viewportSize();
-        const menuBox = await menu.boundingBox();
-        const bellBox = await bell.boundingBox();
-        await expectTouchTarget(menu);
+        await expectTouchTarget(register, { axis: "height" });
         await expectTouchTarget(bell);
-        for (const box of [menuBox, bellBox]) {
+        const boxes = [await register.boundingBox(), await bell.boundingBox()];
+        for (const box of boxes) {
             expect(box?.y ?? 0).toBeGreaterThanOrEqual(8);
             expect(box?.x ?? 0).toBeGreaterThanOrEqual(8);
             expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((viewport?.width ?? 0) - 8);
         }
-        expect(menuBox?.x ?? 0).toBeLessThan(60);
-        expect((bellBox?.x ?? 0) + (bellBox?.width ?? 0)).toBeGreaterThan((viewport?.width ?? 0) - 60);
-        expect(await menu.evaluate((el) => getComputedStyle(el).position)).not.toBe("static");
-        expect(await page.locator("zx-app-header header").evaluate((el) => getComputedStyle(el).position)).toBe(
-            "fixed",
-        );
+        const bottoms = Math.max(...boxes.map((box) => (box?.y ?? 0) + (box?.height ?? 0)));
         for (const url of ["/", "/perfil", "/no-existe"]) {
             await page.goto(url);
             await page.waitForTimeout(400);
             const title = await page.getByRole("main").getByRole("heading").first().boundingBox();
-            const bottoms = Math.max(
-                (menuBox?.y ?? 0) + (menuBox?.height ?? 0),
-                (bellBox?.y ?? 0) + (bellBox?.height ?? 0),
-            );
             expect(title?.y ?? 0, url).toBeGreaterThanOrEqual(bottoms);
         }
-        expect(user.name).toBeTruthy();
+    });
+
+    test("«Registrar» abre un menú con las cuatro acciones y la primera lleva a /movimientos/nuevo", async ({
+        page,
+        request,
+    }) => {
+        await loggedIn(page, request);
+        const trigger = page.getByRole("button", { name: "Registrar", exact: true });
+        await trigger.click();
+        await expect(trigger).toHaveAttribute("aria-expanded", "true");
+        const menu = page.getByRole("dialog", { name: "Registrar nuevo" });
+        await expect(menu.getByRole("link")).toHaveText([
+            /Movimiento\s*$/,
+            /Compra a plazos\s*$/,
+            /Pago recurrente\s*$/,
+            /Gasto del grupo\s*$/,
+        ]);
+        await expect(menu.getByRole("link").first()).toBeFocused();
+        await page.keyboard.press("Escape");
+        await expect(menu).toBeHidden();
+        await expect(trigger).toBeFocused();
+        await trigger.click();
+        await menu.getByRole("link", { name: "Movimiento" }).click();
+        await expect(page).toHaveURL("/movimientos/nuevo");
     });
 
     test("sin desbordamiento horizontal en inicio, perfil y 404", async ({ page, request }) => {
@@ -227,7 +226,7 @@ test.describe("estructura del shell", () => {
         const box = await page.getByRole("main").boundingBox();
         expect(box?.width ?? 0).toBeLessThanOrEqual(1280);
         const right = 1920 - ((box?.x ?? 0) + (box?.width ?? 0));
-        const left = (box?.x ?? 0) - 240;
+        const left = box?.x ?? 0;
         expect(Math.abs(left - right)).toBeLessThanOrEqual(2);
     });
 
@@ -246,12 +245,8 @@ test.describe("estructura del shell", () => {
         await page.goto("/no-existe");
         await expect(page.getByRole("heading", { name: "No encontramos esta página" })).toBeVisible();
         await expect(page.getByRole("main")).toContainText("La dirección no existe o ya no está disponible.");
-        await expect(
-            isDesktop(page)
-                ? page.locator("zx-sidebar")
-                : page.getByRole("button", { name: "Abrir menú de navegación" }),
-        ).toBeVisible();
-        await page.getByRole("link", { name: "Ir al inicio" }).click();
+        await expect(isDesktop(page) ? mainNav(page) : mobileNav(page)).toBeVisible();
+        await page.getByRole("main").getByRole("link", { name: "Ir al inicio" }).click();
         await expect(page).toHaveURL("/");
     });
 
@@ -278,53 +273,60 @@ test.describe("estructura del shell", () => {
     });
 });
 
-test.describe("panel de navegación móvil", () => {
+test.describe("hoja «Más» (móvil)", () => {
     test.beforeEach(({ page }) => {
         test.skip(isDesktop(page), "solo móvil");
     });
 
-    test("abre con foco atrapado, Escape devuelve el foco, el velo y los ítems cierran", async ({ page, request }) => {
+    test("abre con foco atrapado, Escape devuelve el foco, el velo, la «x» y las entradas cierran", async ({
+        page,
+        request,
+    }) => {
         await loggedIn(page, request);
-        const menu = page.getByRole("button", { name: "Abrir menú de navegación" });
-        await expectTouchTarget(menu, { axis: "height" });
-        await menu.click();
-        const drawer = page.getByRole("dialog", { name: "Menú de navegación" });
-        await expect(drawer).toBeVisible();
-        await expect(drawer.getByRole("navigation", { name: "Navegación principal" })).toBeVisible();
-        const width = (await drawer.boundingBox())?.width ?? 0;
-        expect(width).toBeLessThanOrEqual(280);
-        await expect(drawer.getByRole("link", { name: "Inicio" })).toBeFocused();
-        for (let i = 0; i < 6; i++) {
+        const more = page.locator("zx-bottom-nav button", { hasText: "Más" });
+        await expectTouchTarget(more, { axis: "height" });
+        await expect(more).toHaveAttribute("aria-expanded", "false");
+        await more.click();
+        const sheet = page.getByRole("dialog", { name: "Más secciones" });
+        await expect(sheet).toBeVisible();
+        await expect(more).toHaveAttribute("aria-expanded", "true");
+        await expect(sheet.getByRole("heading", { name: "Más secciones", level: 2 })).toBeVisible();
+        const box = await sheet.boundingBox();
+        expect(box?.width ?? 0).toBeGreaterThanOrEqual((page.viewportSize()?.width ?? 0) - 1);
+        expect(box?.height ?? 0).toBeLessThanOrEqual((page.viewportSize()?.height ?? 0) * 0.78 + 1);
+        await expect(sheet.getByRole("link", { name: "Tarjetas y plazos" })).toBeFocused();
+        for (let i = 0; i < 8; i++) {
             await page.keyboard.press("Tab");
-            expect(await drawer.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+            expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
         }
         expect(await page.locator("body > zx-root").getAttribute("aria-hidden")).toBe("true");
         await page.keyboard.press("Escape");
-        await expect(drawer).toBeHidden();
-        await expect(menu).toBeFocused();
+        await expect(sheet).toBeHidden();
+        await expect(more).toBeFocused();
 
-        await menu.click();
-        await page.locator(".cdk-overlay-backdrop").click({ position: { x: 380, y: 400 } });
-        await expect(drawer).toBeHidden();
+        await more.click();
+        await page.locator(".cdk-overlay-backdrop").click({ position: { x: 200, y: 20 } });
+        await expect(sheet).toBeHidden();
 
-        await menu.click();
-        await drawer.getByRole("link", { name: /^Perfil de / }).click();
+        await more.click();
+        await sheet.getByRole("link", { name: "Perfil", exact: true }).click();
         await expect(page).toHaveURL("/perfil");
-        await expect(drawer).toBeHidden();
+        await expect(sheet).toBeHidden();
 
-        await menu.click();
-        await drawer.getByRole("button", { name: "Cerrar menú" }).click();
-        await expect(drawer).toBeHidden();
+        await more.click();
+        const close = sheet.getByRole("button", { name: "Cerrar menú Más" });
+        await expectTouchTarget(close);
+        await close.click();
+        await expect(sheet).toBeHidden();
     });
 
-    test("al activar Inicio navega y cierra el panel", async ({ page, request }) => {
+    test("al activar Inicio en la barra navega y la pestaña activa queda marcada", async ({ page, request }) => {
         await loggedIn(page, request);
         await goToProfile(page);
-        await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-        const drawer = page.getByRole("dialog", { name: "Menú de navegación" });
-        await drawer.getByRole("link", { name: "Inicio" }).click();
+        await expect(mobileNav(page).getByRole("button", { name: "Más" })).toHaveAttribute("aria-current", "page");
+        await goToNav(page, "Inicio");
         await expect(page).toHaveURL("/");
-        await expect(drawer).toBeHidden();
+        await expect(mobileNav(page).getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
     });
 });
 
@@ -414,7 +416,7 @@ test.describe("cabecera: campana y menú de usuario", () => {
 });
 
 test.describe("foco y desplazamiento", () => {
-    test("con la página desplazada, Mayús+Tab deja el foco bajo los botones flotantes en móvil y sin cambio en escritorio", async ({
+    test("con la página desplazada, Mayús+Tab deja el foco bajo la cabecera fija en móvil y en escritorio", async ({
         page,
         request,
     }) => {
@@ -424,11 +426,7 @@ test.describe("foco y desplazamiento", () => {
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await page.setViewportSize({ width: isDesktop(page) ? 1280 : 412, height: 500 });
         const readPadding = () => page.evaluate(() => getComputedStyle(document.documentElement).scrollPaddingTop);
-        if (isDesktop(page)) {
-            await expect.poll(readPadding).toBe("auto");
-        } else {
-            await expect.poll(async () => Number.parseFloat(await readPadding())).toBeGreaterThanOrEqual(72);
-        }
+        await expect.poll(async () => Number.parseFloat(await readPadding())).toBeGreaterThanOrEqual(72);
         const signOut = page.getByRole("main").getByRole("button", { name: "Cerrar sesión" }).last();
         await signOut.focus();
         await expect(signOut).toBeFocused();
@@ -448,19 +446,17 @@ test.describe("foco y desplazamiento", () => {
                 { timeout: 10_000, intervals: [50] },
             )
             .toBe(true);
-        if (!isDesktop(page)) {
-            let previous = Number.NaN;
-            await expect
-                .poll(
-                    async () => {
-                        const y = (await field.boundingBox())?.y ?? 0;
-                        const settled = y === previous;
-                        previous = y;
-                        return settled ? y : -1;
-                    },
-                    { intervals: [100] },
-                )
-                .toBeGreaterThanOrEqual(56);
-        }
+        let previous = Number.NaN;
+        await expect
+            .poll(
+                async () => {
+                    const y = (await field.boundingBox())?.y ?? 0;
+                    const settled = y === previous;
+                    previous = y;
+                    return settled ? y : -1;
+                },
+                { intervals: [100] },
+            )
+            .toBeGreaterThanOrEqual(56);
     });
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isDesktop, mockUnreadCount, signIn } from "./support/access";
+import { goToNav, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, civilToday } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { contactDebt, householdDebt } from "./support/dashboard";
@@ -47,18 +47,7 @@ test.describe("personas: marco, lista y menú", () => {
     test("el menú lleva a Personas, con título, ayuda y nota de que no son usuarios", async ({ page, request }) => {
         const { user } = await start(page, request);
         await signIn(page, user);
-        if (isDesktop(page)) {
-            await page
-                .getByRole("navigation", { name: "Navegación principal" })
-                .getByRole("link", { name: "Personas" })
-                .click();
-        } else {
-            await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-            await page
-                .getByRole("dialog", { name: "Menú de navegación" })
-                .getByRole("link", { name: "Personas" })
-                .click();
-        }
+        await goToNav(page, "Contactos");
         await expect(page).toHaveURL("/personas");
         await expect(page).toHaveTitle("Personas · Zephyrus");
         await expect(page.getByRole("heading", { name: "Personas", level: 1 })).toBeVisible();

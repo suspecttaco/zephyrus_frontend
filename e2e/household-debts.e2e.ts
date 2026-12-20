@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isDesktop, signIn } from "./support/access";
+import { expectNavCurrent, signIn } from "./support/access";
 import { seedBalancesScenario, type Scenario } from "./support/balances";
 import { contrast } from "./support/contrast";
 import { expectTouchTarget } from "./support/geometry";
@@ -69,12 +69,7 @@ test.describe("lista y resumen", () => {
         await expect(page.getByText("Ninguna deuda coincide con estos filtros")).toBeVisible();
         await page.getByRole("button", { name: "Quitar filtros" }).click();
         await expect(rows(page)).toHaveCount(1);
-        if (isDesktop(page)) {
-            const link = page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", {
-                name: "Deudas del hogar",
-            });
-            await expect(link).toHaveAttribute("aria-current", "page");
-        }
+        await expectNavCurrent(page, "Deudas del hogar");
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 

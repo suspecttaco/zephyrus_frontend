@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isDesktop, signIn } from "./support/access";
+import { expectHousehold, expectNavCurrent, selectHousehold, signIn } from "./support/access";
 import { accountsApi } from "./support/accounts";
 import {
     anonymous,
@@ -87,12 +87,7 @@ test.describe("balances y plan", () => {
         await expect(payers.nth(1)).toContainText("$30.00");
         await expect(page.getByTestId("summary-pending")).toContainText(/pago(s)? pendiente(s)?|Sin pagos pendientes/);
 
-        if (isDesktop(page)) {
-            const link = page.getByRole("navigation", { name: "Navegación principal" }).getByRole("link", {
-                name: "Balances",
-            });
-            await expect(link).toHaveAttribute("aria-current", "page");
-        }
+        await expectNavCurrent(page, "Balances");
     });
 
     test("un hogar sin gastos muestra el estado vacío y todos al corriente", async ({ page, request }) => {
@@ -329,16 +324,15 @@ test.describe("privacidad y hogar activo", () => {
         const s = await seedBalancesScenario(request, page);
         await s.groups.create("Zona norte");
         await open(page, s.ana, "/balances");
-        const switcher = page.getByRole("combobox", { name: "Hogar activo:" });
-        await expect(switcher.locator("option:checked")).toHaveText("Familia Gómez");
+        await expectHousehold(page, "Familia Gómez");
         await expect(cards(page)).toHaveCount(4);
-        await switcher.selectOption({ label: "Zona norte" });
+        await selectHousehold(page, { label: "Zona norte" });
         await expect(page.getByTestId("help")).toContainText("Zona norte");
         await expect(cards(page)).toHaveCount(1);
         await expect(cards(page).nth(0)).toContainText("Al corriente");
         await tab(page, "Mi parte").click();
         await expect(page.getByTestId("my-share-headline")).toHaveText("Estás al corriente");
-        await switcher.selectOption({ label: "Familia Gómez" });
+        await selectHousehold(page, { label: "Familia Gómez" });
         await expect(page.getByTestId("my-share-headline")).toHaveText("Te deben $80.00");
         await tab(page, "Balances y plan").click();
         await expect(cards(page)).toHaveCount(4);
@@ -351,12 +345,11 @@ test.describe("privacidad y hogar activo", () => {
         const s = await seedBalancesScenario(request, page, { groupName: "Zeta familia" });
         await s.groups.create("Alfa casa");
         await open(page, s.ana, `/grupo/${s.group.id}`);
-        const switcher = page.getByRole("combobox", { name: "Hogar activo:" });
-        await expect(switcher.locator("option:checked")).toHaveText("Alfa casa");
+        await expectHousehold(page, "Alfa casa");
         await page.getByRole("link", { name: "Ver balances y plan" }).click();
         await expect(page).toHaveURL("/balances");
         await expect(page.getByTestId("help")).toContainText("Zeta familia");
-        await expect(switcher.locator("option:checked")).toHaveText("Zeta familia");
+        await expectHousehold(page, "Zeta familia");
         await expect(cards(page)).toHaveCount(4);
     });
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isDesktop, signIn } from "./support/access";
+import { expectNavCurrent, goToNav, selectHousehold, signIn } from "./support/access";
 import { balancesViaApi, anonymous } from "./support/balances";
 import { contrast } from "./support/contrast";
 import { expectTouchTarget } from "./support/geometry";
@@ -38,7 +38,6 @@ const dialogOf = (page: Page) => page.getByRole("dialog").or(page.getByRole("ale
 const rows = (page: Page) => page.getByTestId("loan-link");
 const cards = (page: Page) => page.getByTestId("investment-link");
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
-const mainNav = (page: Page) => page.getByRole("navigation", { name: "Navegación principal" });
 
 async function open(page: Page, user: TestUser, url: string) {
     await signIn(page, user);
@@ -93,16 +92,9 @@ test.describe("E1 menú y marco", () => {
     }) => {
         const s = await scenario(page, request);
         await signIn(page, s.luis);
-        if (isDesktop(page)) {
-            await mainNav(page).getByRole("link", { name: "Préstamos e inversiones" }).click();
-            await expect(page).toHaveURL("/prestamos");
-            await expect(mainNav(page).getByRole("link", { name: "Préstamos e inversiones" })).toHaveAttribute(
-                "aria-current",
-                "page",
-            );
-        } else {
-            await page.goto("/prestamos");
-        }
+        await goToNav(page, "Préstamos");
+        await expect(page).toHaveURL("/prestamos");
+        await expectNavCurrent(page, "Préstamos");
         await expect(page.getByRole("heading", { name: "Préstamos", level: 1 })).toBeVisible();
         await expect(page).toHaveTitle("Préstamos · Zephyrus");
         await expect(page.getByText("Hogar: Familia Gómez")).toBeVisible();
@@ -111,12 +103,7 @@ test.describe("E1 menú y marco", () => {
         await expect(page).toHaveTitle("Inversiones · Zephyrus");
         await expect(page.getByRole("heading", { name: "Inversiones", level: 1 })).toBeVisible();
         await expect(page.getByText("Hogar: Familia Gómez")).toBeVisible();
-        if (isDesktop(page)) {
-            await expect(mainNav(page).getByRole("link", { name: "Préstamos e inversiones" })).toHaveAttribute(
-                "aria-current",
-                "page",
-            );
-        }
+        await expectNavCurrent(page, "Inversiones");
         const asked: string[] = [];
         page.on("request", (req) => asked.push(new URL(req.url()).pathname));
         await page.goto("/prestamos/abc");
@@ -1489,10 +1476,9 @@ test.describe("cierre de la tabla R → aserción", () => {
         });
         expect(second.status).toBe(201);
         await open(page, s.ana, "/prestamos");
-        const switcher = page.getByRole("combobox", { name: "Hogar activo:" });
-        await switcher.selectOption(s.group.id);
+        await selectHousehold(page, s.group.id);
         await expect(page.getByTestId("loan-title")).toContainText("Del hogar A");
-        await switcher.selectOption(other.id);
+        await selectHousehold(page, other.id);
         await expect(page.getByTestId("loan-title")).toContainText("Del hogar B");
         await expect(page.getByText("Del hogar A")).toHaveCount(0);
     });

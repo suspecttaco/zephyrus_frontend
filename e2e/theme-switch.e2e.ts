@@ -25,7 +25,7 @@ test.describe("interruptor de tema", () => {
     test("abre en claro sin data-theme y con el theme-color del tema claro", async ({ page, request }) => {
         await toProfile(page, request);
         expect(await theme(page)).toBeNull();
-        expect(await themeColor(page)).toBe("#f7f8fa");
+        expect(await themeColor(page)).toBe("#F8F6F1");
         const toggle = page.getByRole("switch", { name: "Modo oscuro" });
         await expect(toggle).toHaveAttribute("aria-checked", "false");
         await expectTouchTarget(toggle, { axis: "height" });
@@ -38,10 +38,10 @@ test.describe("interruptor de tema", () => {
         await toggle.click();
         await expect(toggle).toHaveAttribute("aria-checked", "true");
         expect(await theme(page)).toBe("dark");
-        expect(await themeColor(page)).toBe("#11131b");
+        expect(await themeColor(page)).toBe("#121412");
         expect((await saved).status()).toBe(200);
         expect(await page.evaluate(() => localStorage.getItem("zx.theme"))).toBe("dark");
-        expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(17, 19, 27)");
+        expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(18, 20, 18)");
 
         await page.reload();
         await expect(page.getByRole("switch", { name: "Modo oscuro" })).toHaveAttribute("aria-checked", "true");
@@ -50,7 +50,7 @@ test.describe("interruptor de tema", () => {
         await page.getByRole("switch", { name: "Modo oscuro" }).click();
         expect(await theme(page)).toBeNull();
         expect(await page.evaluate(() => localStorage.getItem("zx.theme"))).toBe("light");
-        expect(await themeColor(page)).toBe("#f7f8fa");
+        expect(await themeColor(page)).toBe("#F8F6F1");
     });
 
     test("con el tema oscuro guardado el atributo y el fondo oscuro están antes del primer pintado", async ({
@@ -90,7 +90,7 @@ test.describe("interruptor de tema", () => {
         expect(result.darkAt).not.toBeNull();
         expect(result.paintAt).not.toBeNull();
         expect(result.darkAt ?? Infinity).toBeLessThanOrEqual(result.paintAt ?? 0);
-        expect(result.background).toBe("rgb(17, 19, 27)");
+        expect(result.background).toBe("rgb(18, 20, 18)");
     });
 
     test("otra pestaña que cambia zx.theme se refleja sin recargar; claves ajenas o valores inválidos se ignoran", async ({
@@ -124,6 +124,6 @@ test.describe("interruptor de tema", () => {
         });
         await page.goto("/acceso");
         expect(await theme(page)).toBeNull();
-        expect(await themeColor(page)).toBe("#f7f8fa");
+        expect(await themeColor(page)).toBe("#F8F6F1");
     });
 });

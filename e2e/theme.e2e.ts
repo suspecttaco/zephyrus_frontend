@@ -14,7 +14,7 @@ test.describe("tokens de tema", () => {
         expect(await page.evaluate(() => document.documentElement.dataset["theme"])).toBeUndefined();
         expect(await readTokens(page, Object.keys(LIGHT_TOKENS))).toEqual(LIGHT_TOKENS);
         expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("light");
-        expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(247, 248, 250)");
+        expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(248, 246, 241)");
     });
 
     test("con data-theme=dark los tokens cambian a los del oscuro", async ({ page }) => {
@@ -24,7 +24,7 @@ test.describe("tokens de tema", () => {
         });
         expect(await readTokens(page, Object.keys(DARK_TOKENS))).toEqual(DARK_TOKENS);
         expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
-        expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(17, 19, 27)");
+        expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(18, 20, 18)");
     });
 
     test("la pantalla de acceso usa utilidades de Tailwind sobre los tokens", async ({ page, viewport }) => {
@@ -50,8 +50,8 @@ test.describe("tokens de tema", () => {
             background: await root.evaluate((el) => getComputedStyle(el).backgroundColor),
             card: await card.evaluate((el) => getComputedStyle(el).backgroundColor),
         };
-        expect(light).toEqual({ background: "rgb(247, 248, 250)", card: "rgb(255, 255, 255)" });
-        expect(dark).toEqual({ background: "rgb(17, 19, 27)", card: "rgb(26, 27, 35)" });
+        expect(light).toEqual({ background: "rgb(248, 246, 241)", card: "rgb(255, 255, 255)" });
+        expect(dark).toEqual({ background: "rgb(18, 20, 18)", card: "rgb(26, 29, 26)" });
     });
 
     test("sin desbordamiento horizontal y con el marcado igual en oscuro", async ({ page }) => {

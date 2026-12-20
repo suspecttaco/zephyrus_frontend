@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isDesktop, mockUnreadCount, signIn } from "./support/access";
+import { goToNav, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, civilNoon, civilToday, dayOfMonth, type AccountsApiSession } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { newUser, registerViaApi } from "./support/users";
@@ -53,18 +53,7 @@ test.describe("cortes y pagos: lista", () => {
         const user = await registerViaApi(request, newUser());
         await mockUnreadCount(page, 0);
         await signIn(page, user);
-        if (isDesktop(page)) {
-            await page
-                .getByRole("navigation", { name: "Navegación principal" })
-                .getByRole("link", { name: "Cortes y pagos" })
-                .click();
-        } else {
-            await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-            await page
-                .getByRole("dialog", { name: "Menú de navegación" })
-                .getByRole("link", { name: "Cortes y pagos" })
-                .click();
-        }
+        await goToNav(page, "Cortes y pagos");
         await expect(page).toHaveURL("/cortes");
         await expect(page).toHaveTitle("Cortes y pagos de tarjeta · Zephyrus");
         await expect(page.getByRole("heading", { name: "Cortes y pagos de tarjeta", level: 1 })).toBeVisible();

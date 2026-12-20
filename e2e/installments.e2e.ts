@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isDesktop, mockUnreadCount, signIn } from "./support/access";
+import { goToNav, isDesktop, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, civilToday, type SeededAccount } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { newUser, registerViaApi } from "./support/users";
@@ -72,18 +72,7 @@ test.describe("compras a plazos: lista y navegación", () => {
     }) => {
         const { user } = await start(page, request);
         await signIn(page, user);
-        if (isDesktop(page)) {
-            await page
-                .getByRole("navigation", { name: "Navegación principal" })
-                .getByRole("link", { name: "Tarjetas y plazos" })
-                .click();
-        } else {
-            await page.getByRole("button", { name: "Abrir menú de navegación" }).click();
-            await page
-                .getByRole("dialog", { name: "Menú de navegación" })
-                .getByRole("link", { name: "Tarjetas y plazos" })
-                .click();
-        }
+        await goToNav(page, "Tarjetas y plazos");
         await expect(page).toHaveURL("/tarjetas");
         await expect(page).toHaveTitle("Tarjetas y compras a plazos · Zephyrus");
         await expect(page.getByRole("heading", { name: "Tarjetas y compras a plazos", level: 1 })).toBeVisible();
