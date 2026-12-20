@@ -98,7 +98,7 @@ describe("AppHeaderComponent", () => {
         expect(desktop.classList.contains("xl:px-gutter-xl")).toBe(true);
     });
 
-    it("móvil (< lg): 64 px con «Z», el título del destino como párrafo (no h1), refrescar, Registrar y campana", () => {
+    it("móvil (< lg): 64 px con «Z», el título del destino como párrafo (no h1), Registrar y campana, sin botón de refrescar (el gesto del navegador ya recarga)", () => {
         const { fixture, host, root } = setup();
         const mobile = query(root, "[data-testid='header-mobile']");
         expect(mobile.classList.contains("lg:hidden")).toBe(true);
@@ -112,7 +112,7 @@ describe("AppHeaderComponent", () => {
         expect(title.textContent.trim()).toBe("Zephyrus");
         expect(root.querySelectorAll("h1")).toHaveLength(0);
         const right = [...mobile.querySelectorAll(":scope > div:last-child > *")].map((child) => child.tagName);
-        expect(right).toEqual(["ZX-HEADER-REFRESH", "ZX-REGISTER-MENU", "ZX-NOTIFICATION-BELL"]);
+        expect(right).toEqual(["ZX-REGISTER-MENU", "ZX-NOTIFICATION-BELL"]);
         expect(mobile.querySelector("zx-household-switcher")).toBeNull();
     });
 
@@ -128,7 +128,7 @@ describe("AppHeaderComponent", () => {
         expect(query(root, "zx-notification-bell").className).toContain("[&>button]:rounded-full");
     });
 
-    it("el botón de refrescar solo existe mientras una vista se conecta a la cabecera", () => {
+    it("el botón de refrescar solo existe en la cabecera de escritorio y mientras una vista se conecta", () => {
         const { fixture, root } = setup();
         expect(root.querySelector("[data-testid='header-refresh']")).toBeNull();
         const disconnect = TestBed.inject(HeaderRefresh).connect({
@@ -137,7 +137,9 @@ describe("AppHeaderComponent", () => {
             label: signal("Actualizar"),
         });
         fixture.detectChanges();
-        expect(root.querySelectorAll("[data-testid='header-refresh']")).toHaveLength(2);
+        expect(root.querySelectorAll("[data-testid='header-refresh']")).toHaveLength(1);
+        expect(query(root, "[data-testid='header-desktop'] [data-testid='header-refresh']")).not.toBeNull();
+        expect(root.querySelector("[data-testid='header-mobile'] [data-testid='header-refresh']")).toBeNull();
         disconnect();
         fixture.detectChanges();
         expect(root.querySelector("[data-testid='header-refresh']")).toBeNull();

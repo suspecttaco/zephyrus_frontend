@@ -13,6 +13,7 @@ async function setup(role: GlobalRole = "MEMBER") {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([
+                { path: "cuentas", children: [] },
                 { path: "movimientos/nuevo", children: [] },
                 { path: "tarjetas/nueva", children: [] },
                 { path: "pagos-recurrentes/nuevo", children: [] },
@@ -56,12 +57,12 @@ describe("RegisterMenuComponent", () => {
         await flush();
         expect(button?.getAttribute("aria-expanded")).toBe("true");
         expect([...(panel()?.querySelectorAll("a") ?? [])].map((a) => a.getAttribute("href"))).toEqual([
-            "/movimientos/nuevo",
+            "/movimientos/nuevo?origen=inicio",
             "/tarjetas/nueva",
             "/pagos-recurrentes/nuevo",
             "/gastos-grupo/nuevo",
         ]);
-        expect(document.activeElement?.getAttribute("href")).toBe("/movimientos/nuevo");
+        expect(document.activeElement?.getAttribute("href")).toBe("/movimientos/nuevo?origen=inicio");
     });
 
     it("activar una acción navega y cierra el menú", async () => {
@@ -73,6 +74,15 @@ describe("RegisterMenuComponent", () => {
         await wait(20);
         expect(TestBed.inject(Router).url).toBe("/pagos-recurrentes/nuevo");
         expect(root.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("fuera de Inicio el movimiento no lleva origen", async () => {
+        const { root, flush } = await setup();
+        await TestBed.inject(Router).navigateByUrl("/cuentas");
+        await flush();
+        root.querySelector("button")?.click();
+        await flush();
+        expect(panel()?.querySelector("a")?.getAttribute("href")).toBe("/movimientos/nuevo");
     });
 
     it("un lector no ve el botón (no puede registrar)", async () => {

@@ -72,7 +72,6 @@ import { TopNavComponent } from "./top-nav.component";
                     </p>
                 </div>
                 <div class="flex shrink-0 items-center gap-gutter-sm">
-                    <zx-header-refresh />
                     <zx-register-menu />
                     <zx-notification-bell class="[&>button]:rounded-full" />
                 </div>
