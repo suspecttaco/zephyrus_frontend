@@ -65,8 +65,9 @@ test.describe("cuentas", () => {
         await open(page, user);
         await expect(page.getByText("Todavía no tienes cuentas")).toBeVisible();
         await page.getByRole("main").getByRole("link", { name: "Nueva cuenta" }).last().click();
-        await expect(page).toHaveURL("/cuentas/nueva");
-        await expect(page).toHaveTitle("Nueva cuenta · Zephyrus");
+        await expect(page).toHaveURL("/cuentas(modal:cuenta/nueva)");
+        await expect(page.getByRole("dialog", { name: "Agregar nueva cuenta" })).toBeVisible();
+        await expect(page).toHaveTitle("Cuentas · Zephyrus");
     });
 
     test("alta de débito, efectivo y crédito: aparecen en la lista por tipo y con sus importes", async ({
@@ -74,7 +75,7 @@ test.describe("cuentas", () => {
         request,
     }) => {
         const { user } = await start(page, request);
-        await open(page, user, "/cuentas/nueva");
+        await open(page, user, "/cuentas(modal:cuenta/nueva)");
         const bodies: unknown[] = [];
         page.on("request", (req) => {
             if (req.method() === "POST" && req.url().endsWith("/api/v1/accounts")) {
@@ -87,13 +88,13 @@ test.describe("cuentas", () => {
         await expect(toast(page, "Cuenta creada.")).toBeVisible();
         await expect(page).toHaveURL("/cuentas");
 
-        await page.goto("/cuentas/nueva");
+        await page.goto("/cuentas(modal:cuenta/nueva)");
         await page.getByRole("radio", { name: "Efectivo" }).click();
         await page.getByLabel("Nombre de la cuenta").fill("Cartera");
         await page.getByRole("button", { name: "Crear cuenta" }).click();
         await expect(page).toHaveURL("/cuentas");
 
-        await page.goto("/cuentas/nueva");
+        await page.goto("/cuentas(modal:cuenta/nueva)");
         await page.getByRole("radio", { name: "Crédito" }).click();
         await page.getByLabel("Nombre de la cuenta").fill("Tarjeta Oro");
         await page.getByLabel("Límite de crédito").fill("40,000");
@@ -126,7 +127,7 @@ test.describe("cuentas", () => {
 
     test("la validación del cliente no llama a la API y enfoca el primer campo inválido", async ({ page, request }) => {
         const { user } = await start(page, request);
-        await open(page, user, "/cuentas/nueva");
+        await open(page, user, "/cuentas(modal:cuenta/nueva)");
         let posts = 0;
         page.on("request", (req) => {
             if (req.method() === "POST" && req.url().endsWith("/api/v1/accounts")) {
@@ -162,8 +163,9 @@ test.describe("cuentas", () => {
         });
         await open(page, user);
         await page.getByRole("link", { name: "Editar Tarjeta Oro" }).click();
-        await expect(page).toHaveURL(`/cuentas/${card.id}/editar`);
-        await expect(page).toHaveTitle("Editar cuenta · Zephyrus");
+        await expect(page).toHaveURL(`/cuentas(modal:cuenta/${card.id}/editar)`);
+        await expect(page.getByRole("dialog", { name: "Editar cuenta" })).toBeVisible();
+        await expect(page).toHaveTitle("Cuentas · Zephyrus");
         await expect(page.getByLabel("Nombre de la cuenta")).toHaveValue("Tarjeta Oro");
         await expect(page.getByLabel("Límite de crédito")).toHaveValue("40000.00");
         await expect(page.getByText("El tipo no se puede cambiar")).toBeVisible();
@@ -194,14 +196,14 @@ test.describe("cuentas", () => {
     test("salir de la edición con cambios pide confirmación", async ({ page, request }) => {
         const { user, api } = await start(page, request);
         const card = await api.create({ name: "Nómina", type: "DEBIT" });
-        await open(page, user, `/cuentas/${card.id}/editar`);
+        await open(page, user, `/cuentas/${card.id}(modal:cuenta/${card.id}/editar)`);
         await page.getByLabel("Nombre de la cuenta").fill("Otro nombre");
-        await page.getByRole("link", { name: "Cancelar" }).click();
+        await page.getByRole("button", { name: "Cancelar" }).click();
         const dialog = page.getByRole("alertdialog", { name: "¿Descartar los cambios?" });
         await expect(dialog).toBeVisible();
         await dialog.getByRole("button", { name: "Seguir editando" }).click();
-        await expect(page).toHaveURL(`/cuentas/${card.id}/editar`);
-        await page.getByRole("link", { name: "Cancelar" }).click();
+        await expect(page).toHaveURL(`/cuentas/${card.id}(modal:cuenta/${card.id}/editar)`);
+        await page.getByRole("button", { name: "Cancelar" }).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "Descartar" }).click();
         await expect(page).toHaveURL(`/cuentas/${card.id}`);
     });
@@ -210,7 +212,7 @@ test.describe("cuentas", () => {
         const { user, api } = await start(page, request);
         const card = await api.create({ name: "Oro", type: "CREDIT", creditLimitInCents: 1_000_000, cutOffDay: 18 });
         await api.move(card.id, "EXPENSE", 500_000);
-        await open(page, user, `/cuentas/${card.id}/editar`);
+        await open(page, user, `/cuentas/${card.id}(modal:cuenta/${card.id}/editar)`);
         await page.getByLabel("Límite de crédito").fill("100");
         await page.getByRole("button", { name: "Guardar cambios" }).click();
         await expect(
@@ -314,7 +316,9 @@ test.describe("cuentas", () => {
         await expect(page.getByRole("button", { name: "Reintentar" })).toHaveCount(0);
         await expect(page.getByRole("link", { name: "Volver a cuentas" }).last()).toHaveAttribute("href", "/cuentas");
         await page.goto(`/cuentas/${randomUUID()}/editar`);
-        await expect(page.getByText("No encontramos lo que buscas.", { exact: true })).toBeVisible();
+        await expect(
+            page.getByRole("dialog").getByText("No encontramos lo que buscas.", { exact: true }),
+        ).toBeVisible();
         await expect(page.getByLabel("Nombre de la cuenta")).toHaveCount(0);
     });
 
@@ -390,14 +394,17 @@ test.describe("cuentas", () => {
             }));
             expect(contrast(colors.fill, colors.track)).toBeGreaterThanOrEqual(3);
 
-            const badge = page.getByRole("article").filter({ hasText: "Tarjeta Oro" }).locator("zx-badge").first();
-            const pill = await badge.evaluate((element) => ({
-                color: getComputedStyle(element).color,
-                background: getComputedStyle(element).backgroundColor,
-            }));
+            const pill = await page
+                .getByTestId("type-section-CREDIT")
+                .locator("span.rounded-full")
+                .first()
+                .evaluate((element) => ({
+                    color: getComputedStyle(element).color,
+                    background: getComputedStyle(element).backgroundColor,
+                }));
             expect(contrast(pill.color, pill.background)).toBeGreaterThanOrEqual(4.5);
 
-            await page.goto("/cuentas/nueva");
+            await page.goto("/cuentas(modal:cuenta/nueva)");
             await page.getByRole("radio", { name: "Crédito" }).click();
             expect(await overflow(page)).toBeLessThanOrEqual(0);
             const field = page.getByLabel("Límite de crédito");
@@ -415,7 +422,7 @@ test.describe("cuentas", () => {
         for (const name of ["Editar Nómina", "Eliminar Nómina"]) {
             await expectTouchTarget(page.getByLabel(name));
         }
-        await page.goto("/cuentas/nueva");
+        await page.goto("/cuentas(modal:cuenta/nueva)");
         for (const radio of ["Débito", "Crédito", "Efectivo"]) {
             await expectTouchTarget(page.getByRole("radio", { name: radio }), { axis: "height" });
         }

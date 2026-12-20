@@ -955,13 +955,19 @@ test.describe("listas, privacidad y enlaces", () => {
         await expect(page.getByText("Todavía no registras personas")).toBeVisible();
     });
 
-    test("el tablero enlaza a la persona y el detalle muestra sus cuentas y conceptos", async ({ page, request }) => {
+    test("el tablero lista a la persona sin enlaces y el detalle muestra sus cuentas y conceptos", async ({
+        page,
+        request,
+    }) => {
         const { user, efectivo, people } = await start(page, request);
         await contactDebt(request, user, efectivo.id, "Tía Marta", 30_000);
         await open(page, user, "/");
-        const link = page.locator("zx-dashboard-people").getByTestId("person-link");
-        await expect(link).toHaveAttribute("aria-label", "Ver a Tía Marta");
-        await link.click();
+        const entry = page.locator("zx-dashboard-people li").filter({ hasText: "Tía Marta" });
+        await expect(entry).toContainText("Contacto");
+        await expect(entry).toContainText("$300.00");
+        await expect(entry.getByRole("link")).toHaveCount(0);
+        await page.goto("/personas");
+        await personRows(page).filter({ hasText: "Tía Marta" }).first().getByRole("link").first().click();
         await expect(page).toHaveURL(/\/personas\/[0-9a-f-]{36}$/);
         await expect(page.getByRole("heading", { name: "Tía Marta", level: 1 })).toBeVisible();
         await expect(page.getByTestId("owes-total")).toContainText("$300.00");
@@ -980,18 +986,16 @@ test.describe("listas, privacidad y enlaces", () => {
         await householdDebt(request, user, member, 200_000);
         await contactDebt(request, user, efectivo.id, "Beto Casa", 30_000);
         await open(page, user, "/");
-        const entries = page.locator("zx-dashboard-people li.zx-item-in:has(zx-avatar)").filter({
+        const entries = page.locator("zx-dashboard-people li.zx-item-in").filter({
             hasText: "Beto Casa",
         });
         await expect(entries).toHaveCount(2);
         const contactEntry = entries.filter({ hasText: "Contacto" });
         await expect(contactEntry).toHaveCount(1);
         await expect(contactEntry).toContainText("$300.00");
-        await expect(contactEntry.getByTestId("person-link")).toHaveAttribute("href", /\/personas\/[0-9a-f-]{36}$/);
         const memberEntry = entries.filter({ hasNotText: "Contacto" });
         await expect(memberEntry).toHaveCount(1);
         await expect(memberEntry).toContainText("$1,000.00");
-        await expect(memberEntry.getByTestId("person-link")).toHaveCount(0);
 
         await page.goto("/personas");
         await expect(personRows(page)).toHaveCount(1);

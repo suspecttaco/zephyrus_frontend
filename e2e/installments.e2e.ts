@@ -90,7 +90,7 @@ test.describe("compras a plazos: lista y navegación", () => {
         await open(page, user, "/tarjetas");
         await expect(page.getByText("Primero crea una tarjeta de crédito")).toBeVisible();
         await page.locator("zx-empty-state").getByRole("link", { name: "Crear tarjeta de crédito" }).click();
-        await expect(page).toHaveURL("/cuentas/nueva");
+        await expect(page).toHaveURL("/cuentas(modal:cuenta/nueva)");
     });
 
     test("la lista muestra progreso, deuda restante y el resumen de la tarjeta", async ({ page, request }) => {

@@ -210,7 +210,7 @@ test.describe("movimientos", () => {
         await open(page, user, "/movimientos/nuevo");
         await expect(page.getByText("Primero crea una cuenta")).toBeVisible();
         await page.getByRole("link", { name: "Crear cuenta" }).click();
-        await expect(page).toHaveURL("/cuentas/nueva");
+        await expect(page).toHaveURL("/cuentas(modal:cuenta/nueva)");
     });
 
     test("con una sola cuenta «Transferencia» no está disponible", async ({ page, request }) => {

@@ -50,8 +50,9 @@ test.describe("inicio rediseñado: apertura", () => {
         await expect(title).toContainText("Tu liquidez disponible hoy es");
         await expect(page.getByTestId("hero-total-label")).toHaveText("Saldo Total Disponible");
         await expect(page.getByTestId("assets")).toContainText("$48,750.00");
-        await expect(page.getByTestId("type-box-CREDIT")).toContainText("10 %");
-        await expect(page.getByTestId("credit-used")).toContainText("$4,000.00");
+        await expect(page.getByTestId("type-box-CREDIT")).toContainText("Crédito disponible");
+        await expect(page.getByTestId("credit-available")).toContainText("$36,000.00");
+        await expect(page.getByTestId("credit-support")).toHaveCount(0);
         await expect(page.getByTestId("spent-bar")).toHaveAttribute("role", "img");
         await expect(page.getByTestId("total-expense")).toContainText("-$5,250.00");
         await expect(page.getByTestId("hero-kicker")).toContainText("Actualizado a las");
@@ -141,7 +142,7 @@ test.describe("inicio rediseñado: agenda y movimientos", () => {
         const { user } = await seed(page, request);
         await signIn(page, user);
         const recent = page.locator("zx-dashboard-recent");
-        const rows = recent.locator("zx-movement-row");
+        const rows = recent.locator("zx-dashboard-movement-row");
         await expect(rows.first()).toBeVisible();
         const all = await rows.count();
         await recent.getByRole("button", { name: "Ingresos" }).click();

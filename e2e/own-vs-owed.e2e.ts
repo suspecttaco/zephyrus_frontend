@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockUnreadCount, signIn } from "./support/access";
-import { contrast } from "./support/contrast";
 import { OWED, money, seedOwed } from "./support/own-vs-owed";
 import { newUser, registerViaApi } from "./support/users";
 
@@ -22,15 +21,6 @@ const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const metric = (page: Page, label: string) =>
     page.locator("section[aria-labelledby='account-metrics'] article").filter({ hasText: label });
-
-async function useTheme(page: Page, dark: boolean) {
-    await page.addInitScript(
-        (theme) => {
-            localStorage.setItem("zx.theme", theme);
-        },
-        dark ? "dark" : "light",
-    );
-}
 
 test.describe("lo propio y lo que te deben: detalle de cuenta", () => {
     test("la tarjeta muestra lo que te deben y tu parte, y el enlace abre las deudas de esa cuenta con su chip", async ({
@@ -131,86 +121,17 @@ test.describe("lo propio y lo que te deben: ciclo", () => {
 });
 
 test.describe("lo propio y lo que te deben: tablero", () => {
-    test("tarjeta, «Mis cuentas» y «Tus tarjetas» muestran las cifras y la barra segmentada", async ({
+    test("el tablero muestra la tarjeta con una sola barra de uso y sin «Te deben» por cuenta ni «Tus tarjetas»", async ({
         page,
         request,
     }) => {
         await start(page, request);
         const cards = page.locator("zx-dashboard-credit-card-row");
-        await expect(cards.getByTestId("card-owed")).toHaveText(money(TOTAL_OWED));
-        await expect(cards.getByTestId("card-own")).toHaveText(money(OWN));
-        const bar = cards.locator("zx-split-bar");
-        await expect(bar).toHaveAttribute(
-            "aria-label",
-            `Uso del límite: tu parte ${money(OWN)}, te deben ${money(TOTAL_OWED)}`,
-        );
-        await expect(bar).toHaveAttribute("role", "img");
-
-        const accounts = page.locator("zx-dashboard-accounts");
-        const visaRow = accounts.locator("zx-dashboard-credit-card-row").filter({ hasText: "Visa Oro" });
-        await expect(visaRow.getByTestId("account-owed")).toHaveCount(0);
-        const cashRow = accounts.locator("li").filter({ hasText: "Efectivo" });
-        await expect(cashRow.getByTestId("account-owed")).toHaveText(`Te deben ${money(OWED.loan)}`);
-        const debitRow = accounts.locator("li").filter({ hasText: "Nómina" });
-        await expect(debitRow.getByTestId("account-owed")).toHaveCount(0);
-
-        const mine = page.getByTestId("your-cards");
-        await expect(mine).toContainText("Tus tarjetas");
-        await expect(page.getByTestId("your-cards-own")).toHaveText(money(OWN));
-        await expect(page.getByTestId("your-cards-owed")).toHaveText(money(TOTAL_OWED));
-        await expect(mine.locator("zx-split-bar")).toHaveAttribute(
-            "aria-label",
-            `Deuda de tus tarjetas: tu parte ${money(OWN)}, te deben ${money(TOTAL_OWED)}`,
-        );
-        expect(await overflow(page)).toBeLessThanOrEqual(0);
-    });
-
-    test("sin deudas el tablero conserva la barra sencilla y no muestra «Tus tarjetas»", async ({ page, request }) => {
-        await start(page, request, false);
-        const cards = page.locator("zx-dashboard-credit-card-row");
-        await expect(cards.getByTestId("card-nobody-owes")).toHaveCount(0);
         await expect(cards.locator("zx-progress-bar")).toBeVisible();
         await expect(cards.locator("zx-split-bar")).toHaveCount(0);
+        await expect(cards.getByTestId("card-owed")).toHaveCount(0);
         await expect(page.getByTestId("your-cards")).toHaveCount(0);
         await expect(page.getByTestId("account-owed")).toHaveCount(0);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
-
-    for (const dark of [false, true]) {
-        test(`${dark ? "oscuro" : "claro"}: los dos tramos contrastan con la pista y movimiento reducido no anima`, async ({
-            page,
-            request,
-        }) => {
-            await page.emulateMedia({ reducedMotion: "reduce" });
-            await useTheme(page, dark);
-            await start(page, request);
-            const bar = page.locator("zx-dashboard-credit-card-row zx-split-bar");
-            await expect(bar).toBeVisible();
-            const track = await bar.evaluate((el) => getComputedStyle(el).backgroundColor);
-            const own = await bar
-                .locator("[data-segment='own']")
-                .evaluate((el) => getComputedStyle(el).backgroundColor);
-            const stripe = await page.evaluate(() => {
-                const probe = document.createElement("span");
-                probe.style.color = "var(--color-outline)";
-                document.body.append(probe);
-                const color = getComputedStyle(probe).color;
-                probe.remove();
-                return color;
-            });
-            expect(contrast(own, track)).toBeGreaterThanOrEqual(3);
-            expect(contrast(stripe, track)).toBeGreaterThanOrEqual(3);
-            const owed = bar.locator("[data-segment='owed']");
-            expect(await owed.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain(
-                "repeating-linear-gradient",
-            );
-            expect(await owed.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
-            const label = page.getByTestId("card-owed").locator("xpath=ancestor::li[1]");
-            const labelColor = await label.evaluate((el) => getComputedStyle(el).color);
-            const surface = await page
-                .locator("zx-dashboard-accounts section")
-                .first()
-                .evaluate((el) => getComputedStyle(el).backgroundColor);
-            expect(contrast(labelColor, surface)).toBeGreaterThanOrEqual(4.5);
-        });
-    }
 });

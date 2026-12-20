@@ -16,8 +16,8 @@ const BLOCKS = [
     "zx-dashboard-accounts",
 ];
 
-// Medido tras el rediseño (cabecera superior, contenedor de 1152 px): 3879, 2315, 1921 (x4); tope = medida x 1,05 redondeada a decenas.
-const MAX_HEIGHT: Record<number, number> = { 412: 4080, 768: 2440, 1280: 2020, 1440: 2020, 1536: 2020, 1920: 2020 };
+// Medido tras el rediseño (cabecera superior, contenedor de 1152 px): 3721, 2289, 1887 (x4); tope = medida x 1,05 redondeada a decenas.
+const MAX_HEIGHT: Record<number, number> = { 412: 3910, 768: 2410, 1280: 1990, 1440: 1990, 1536: 1990, 1920: 1990 };
 const CONTENT_WIDTH = 1152;
 const SIDE_PADDING = 32;
 const MAX_GAP = 48;

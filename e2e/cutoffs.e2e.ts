@@ -59,7 +59,7 @@ test.describe("cortes y pagos: lista", () => {
         await expect(page.getByRole("heading", { name: "Cortes y pagos de tarjeta", level: 1 })).toBeVisible();
         await expect(page.getByText("Primero crea una tarjeta de crédito")).toBeVisible();
         await page.locator("zx-empty-state").getByRole("link", { name: "Crear tarjeta de crédito" }).click();
-        await expect(page).toHaveURL("/cuentas/nueva");
+        await expect(page).toHaveURL("/cuentas(modal:cuenta/nueva)");
     });
 
     test("muestra la tarjeta con su corte mañana, su deuda y sus mensualidades, y la tarjeta sin corte aparte", async ({
@@ -553,8 +553,10 @@ test.describe("cortes y pagos: enlaces desde otras pantallas", () => {
         const { user, api, visa } = await start(page, request);
         await spend(api, visa.id, 88_000);
         await open(page, user, "/cuentas");
-        await page.getByRole("link", { name: /^Cortes y pagos de Visa/ }).click();
-        await expect(page).toHaveURL(new RegExp(`/cortes/${visa.id}$`));
+        await expect(page.getByRole("link", { name: /^Pagar Visa/ })).toHaveAttribute(
+            "href",
+            `/cortes/${visa.id}/pagar?origen=cuenta`,
+        );
         await page.goto(`/cuentas/${visa.id}`);
         await expect(page.getByRole("link", { name: "Ver ciclo" })).toHaveAttribute("href", `/cortes/${visa.id}`);
         await page.getByRole("link", { name: "Pagar tarjeta" }).click();

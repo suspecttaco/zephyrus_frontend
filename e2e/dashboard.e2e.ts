@@ -36,7 +36,7 @@ test.describe("inicio: tablero", () => {
         await signIn(page, user);
         await expect(page.getByRole("heading", { name: "Empieza creando una cuenta" })).toBeVisible();
         await page.locator("zx-dashboard-state-card").getByRole("link", { name: "Crear cuenta" }).click();
-        await expect(page).toHaveURL("/cuentas/nueva");
+        await expect(page).toHaveURL("/(modal:cuenta/nueva)");
     });
 
     test("con datos muestra cuentas, mes, tarjeta, próximos pagos y recientes con una sola llamada de datos", async ({
@@ -59,7 +59,7 @@ test.describe("inicio: tablero", () => {
         await expect(board(page)).toBeVisible();
         await expect(page.getByTestId("assets")).toContainText("$48,750.00");
         await expect(page.locator("zx-dashboard-accounts")).toContainText("Tarjeta Oro");
-        await expect(page.locator("zx-dashboard-recent zx-movement-row")).toHaveCount(2);
+        await expect(page.locator("zx-dashboard-recent zx-dashboard-movement-row")).toHaveCount(2);
         await expect(page.getByTestId("updated")).toContainText("Actualizado a las");
         await expect(page.locator("zx-dashboard-balance").getByTestId("updated")).toBeVisible();
         const board_ = calls.filter((url) => url.startsWith("/api/v1/tablero"));
@@ -157,7 +157,7 @@ test.describe("inicio: tablero", () => {
         await page.getByRole("radio", { name: /Nómina/ }).click();
         await page.getByRole("button", { name: "Registrar egreso" }).click();
         await expect(page).toHaveURL("/");
-        await expect(page.locator("zx-dashboard-recent zx-movement-row")).toHaveCount(2);
+        await expect(page.locator("zx-dashboard-recent zx-dashboard-movement-row")).toHaveCount(2);
     });
 
     test("el destino «Movimientos» aparece en la navegación y abre /movimientos", async ({ page, request }) => {

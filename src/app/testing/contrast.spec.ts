@@ -37,6 +37,10 @@ const PAIRS: [string, string, string][] = [
     ["total de «Te deben»", "--zx-primary", "--zx-surface"],
     ["texto de las filas de agenda", "--zx-on-surface-variant", "--zx-surface"],
     ["acción primaria de la agenda", "--zx-on-primary", "--zx-primary"],
+    ["uso del límite en aviso", "--zx-warning", "--zx-surface"],
+    ["saldo a favor", "--zx-success", "--zx-surface"],
+    ["deuda cargada sobre la tarjeta", "--zx-error", "--zx-surface-container-low"],
+    ["subtotal de sección", "--zx-success", "--zx-surface-container-low"],
 ];
 
 describe.each([
