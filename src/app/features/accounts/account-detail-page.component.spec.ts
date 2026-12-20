@@ -5,7 +5,7 @@ import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole } from "@app/core/auth";
-import { ConfirmDialogService, NOW, SeenValues, TIME_ZONE, ToastService } from "@app/shared";
+import { ConfirmDialogService, ModalOutcome, NOW, SeenValues, TIME_ZONE, ToastService } from "@app/shared";
 import { of } from "rxjs";
 import { query, queryButton, spacedText } from "@app/testing/dom";
 import { creditSummary, ID, summary } from "./account-fixtures";
@@ -334,6 +334,24 @@ describe("AccountDetailPageComponent: estados", () => {
     });
 });
 
+describe("AccountDetailPageComponent: resultado del modal", () => {
+    it("al guardar la edición de esta cuenta vuelve a pedir el resumen sin pasar por el esqueleto", async () => {
+        const env = await open(summary());
+        TestBed.inject(ModalOutcome).emit({ type: "account-saved", id: ID });
+        const request = env.http.expectOne(URL);
+        request.flush(summary({ name: "Renombrada" }));
+        await settle(env.fixture);
+        expect(env.el.querySelector("zx-skeleton")).toBeNull();
+        expect(query(env.el, "h1").textContent).toContain("Renombrada");
+    });
+
+    it("el guardado de otra cuenta no recarga", async () => {
+        const env = await open(summary());
+        TestBed.inject(ModalOutcome).emit({ type: "account-saved", id: "otra" });
+        env.http.expectNone(URL);
+    });
+});
+
 describe("AccountDetailPageComponent: acciones", () => {
     const actions = (el: HTMLElement) => ({
         edit: el.querySelector<HTMLAnchorElement>("a[aria-label^='Editar ']") ?? undefined,
@@ -348,9 +366,9 @@ describe("AccountDetailPageComponent: acciones", () => {
         button.click();
     };
 
-    it("Editar enlaza a /cuentas/:id/editar y Eliminar está disponible", async () => {
+    it("Editar abre el modal sobre el detalle y Eliminar está disponible", async () => {
         const { el } = await open(summary());
-        expect(actions(el).edit?.getAttribute("href")).toBe(`/cuentas/${ID}/editar`);
+        expect(actions(el).edit?.getAttribute("href")).toBe(`/(modal:cuenta/${ID}/editar)`);
         expect(actions(el).edit?.getAttribute("aria-label")).toBe("Editar Nómina BBVA");
         expect(actions(el).remove?.getAttribute("aria-label")).toBe("Eliminar Nómina BBVA");
         for (const control of [actions(el).edit, actions(el).remove]) {

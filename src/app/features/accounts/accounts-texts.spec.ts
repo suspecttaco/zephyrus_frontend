@@ -90,3 +90,34 @@ describe("ACCOUNT_TEXTS", () => {
         expect(ACCOUNT_TEXTS.typeCount(count)).toBe(text);
     });
 });
+
+describe("ACCOUNT_TEXTS de la lista", () => {
+    it("la línea superior distingue una cuenta de varias", () => {
+        expect(ACCOUNT_TEXTS.listKicker(1)).toBe("1 cuenta privada · Solo visible para ti");
+        expect(ACCOUNT_TEXTS.listKicker(6)).toBe("6 cuentas privadas · Solo visibles para ti");
+    });
+
+    it("las etiquetas de la franja y los títulos de sección coinciden con el diseño", () => {
+        expect(ACCOUNT_TEXTS.liquidity).toBe("Liquidez disponible (débito + efectivo)");
+        expect(ACCOUNT_TEXTS.chargedDebtTotal).toBe("Deuda cargada en tarjetas");
+        expect(ACCOUNT_TEXTS.availableCreditTotal).toBe("Crédito disponible total");
+        expect(ACCOUNT_TEXTS.sectionTitles).toEqual({
+            CREDIT: "Tarjetas de crédito",
+            DEBIT: "Cuentas de débito",
+            CASH: "Efectivo en mano",
+        });
+        expect(ACCOUNT_TEXTS.creditLimitTotal("$70,000.00")).toBe("Límite total $70,000.00");
+    });
+
+    it("los textos de la edición y del modal siguen el diseño", () => {
+        expect(ACCOUNT_TEXTS.formCreateTitle).toBe("Agregar nueva cuenta");
+        expect(ACCOUNT_TEXTS.formSubtitle).toBe(
+            "Toda cuenta nueva empieza con saldo cero; el saldo cambia con tus movimientos.",
+        );
+        expect(ACCOUNT_TEXTS.formEditSubtitle).toBe(
+            "Ajusta el nombre, límite de crédito y las reglas de corte de tu tarjeta.",
+        );
+        expect(ACCOUNT_TEXTS.detailOf("Oro")).toBe("Ver detalle de Oro");
+        expect(ACCOUNT_TEXTS.addCash).toBe("+ Agregar efectivo");
+    });
+});

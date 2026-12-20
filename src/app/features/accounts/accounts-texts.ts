@@ -9,11 +9,29 @@ const CYCLE_INVALID = "Elige una de las dos opciones.";
 export const ACCOUNT_TEXTS = {
     routeTitles: {
         list: "Cuentas · Zephyrus",
-        create: "Nueva cuenta · Zephyrus",
-        edit: "Editar cuenta · Zephyrus",
         detail: "Detalle de cuenta · Zephyrus",
     },
     listTitle: "Mis cuentas privadas",
+    listKicker: (count: number) =>
+        count === 1
+            ? "1 cuenta privada · Solo visible para ti"
+            : `${String(count)} cuentas privadas · Solo visibles para ti`,
+    figuresRegion: "Resumen de tus cuentas",
+    liquidity: "Liquidez disponible (débito + efectivo)",
+    chargedDebtTotal: "Deuda cargada en tarjetas",
+    chargedDebtTotalShort: "Deuda en tarjetas",
+    availableCreditTotal: "Crédito disponible total",
+    availableCreditTotalShort: "Crédito disponible",
+    sectionTitles: { CREDIT: "Tarjetas de crédito", DEBIT: "Cuentas de débito", CASH: "Efectivo en mano" },
+    creditLimitTotal: (amount: string) => `Límite total ${amount}`,
+    addCashPrompt: "¿Quieres registrar otra cartera o caja chica?",
+    addCash: "+ Agregar efectivo",
+    detail: "Detalle",
+    detailOf: (name: string) => `Ver detalle de ${name}`,
+    payShort: "Pagar",
+    payOf: (name: string) => `Pagar ${name}`,
+    cutoffsShort: "Cortes",
+    cutoffsOf: (name: string) => `Ver cortes de ${name}`,
     listSubtitle: "Tus cuentas personales nunca aparecen en las vistas compartidas del grupo.",
     listRegion: "Lista de cuentas",
     typeCount: (count: number) => (count === 1 ? "1 cuenta" : `${String(count)} cuentas`),
@@ -44,6 +62,7 @@ export const ACCOUNT_TEXTS = {
 
     formCreateTitle: "Agregar nueva cuenta",
     formEditTitle: "Editar cuenta",
+    formEditSubtitle: "Ajusta el nombre, límite de crédito y las reglas de corte de tu tarjeta.",
     formSubtitle: "Toda cuenta nueva empieza con saldo cero; el saldo cambia con tus movimientos.",
     name: "Nombre de la cuenta",
     type: "Tipo de cuenta",

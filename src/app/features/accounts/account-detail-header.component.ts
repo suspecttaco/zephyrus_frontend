@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from "@angular/common";
 import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { BadgeComponent, buttonClasses, DatePipe, type BadgeTone } from "@app/shared";
+import { BadgeComponent, buttonClasses, DatePipe, modalLink, type BadgeTone } from "@app/shared";
 import { chargedDebt, isCredit, TYPE_ICONS, TYPE_LABELS, TYPE_TONES, type AccountSummary } from "./account-model";
 import { ACCOUNT_TEXTS } from "./accounts-texts";
 
@@ -91,8 +91,9 @@ interface DaysBadge {
                     }
                     <a
                         [class]="editClasses"
-                        [routerLink]="['/cuentas', data().accountId, 'editar']"
-                        [state]="{ from: 'detalle' }"
+                        [routerLink]="editLink()"
+                        [relativeTo]="null"
+                        queryParamsHandling="preserve"
                         [attr.aria-label]="texts.editAccount(data().name)"
                     >
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">edit</span>
@@ -130,6 +131,7 @@ export class AccountDetailHeaderComponent {
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly editClasses = `${ICON_ACTION} text-on-surface-variant hover:bg-surface-container-low`;
     protected readonly removeClasses = `${ICON_ACTION} text-error hover:bg-error-container`;
+    protected readonly editLink = computed(() => modalLink("cuenta", this.data().accountId, "editar"));
     protected readonly credit = computed(() => isCredit(this.data().type));
     protected readonly charged = computed(() => chargedDebt(this.data().balanceInCents));
     protected readonly typeLabel = computed(() => TYPE_LABELS[this.data().type]);

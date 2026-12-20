@@ -1,32 +1,45 @@
-import type { AnimationCallbackEvent, ElementRef } from "@angular/core";
-import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from "@angular/core";
+import type { AnimationCallbackEvent } from "@angular/core";
+import {
+    ChangeDetectionStrategy,
+    Component,
+    ElementRef,
+    Injector,
+    afterNextRender,
+    computed,
+    inject,
+    signal,
+    viewChild,
+} from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import {
     AlertComponent,
     buttonClasses,
-    EmptyStateComponent,
     ErrorStateComponent,
     leaveItem,
-    PageHeaderComponent,
+    modalLink,
+    onModalOutcome,
     SkeletonComponent,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
-import { AccountRemoval } from "./account-removal.service";
 import { AccountCardComponent } from "./account-card.component";
+import { AccountRemoval } from "./account-removal.service";
+import { AccountSectionHeaderComponent } from "./account-section-header.component";
+import { AccountSummaryStripComponent } from "./account-summary-strip.component";
 import {
+    accountTotals,
     chargedDebt,
     dueBadge,
     groupAccounts,
-    TYPE_LABELS,
+    sectionFigure,
     type Account,
     type AccountType,
     type DueBadge,
 } from "./account-model";
 import { AccountsApi } from "./accounts-api.service";
+import { ACCOUNT_TEXTS } from "./accounts-texts";
 import { CutoffsApi } from "./cutoffs/cutoffs-api.service";
 import type { CardCutoff } from "./cutoffs/cutoff-model";
-import { ACCOUNT_TEXTS } from "./accounts-texts";
 
 const MAX_STAGGER = 8;
 
@@ -35,25 +48,57 @@ const MAX_STAGGER = 8;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AccountCardComponent,
+        AccountSectionHeaderComponent,
+        AccountSummaryStripComponent,
         AlertComponent,
-        EmptyStateComponent,
         ErrorStateComponent,
-        PageHeaderComponent,
         RouterLink,
         SkeletonComponent,
     ],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    host: { class: "mx-auto flex w-full max-w-6xl flex-col gap-gutter-lg" },
     template: `
-        <zx-page-header [title]="texts.listTitle" [subtitle]="texts.listSubtitle">
-            @if (canWrite()) {
-                <a zxPageActions [class]="newClasses" routerLink="/cuentas/nueva">
-                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
-                    {{ texts.newAccount }}
-                </a>
+        <section [class]="introClasses()" aria-labelledby="accounts-title">
+            <div class="flex flex-col gap-gutter-md lg:flex-row lg:items-end lg:justify-between">
+                <div class="flex min-w-0 flex-col gap-gutter-xs">
+                    @if (accounts(); as list) {
+                        @if (list.length > 0) {
+                            <p
+                                class="m-0 font-label text-label-md uppercase tracking-wider text-on-surface-variant"
+                                data-testid="accounts-kicker"
+                            >
+                                {{ texts.listKicker(list.length) }}
+                            </p>
+                        }
+                    }
+                    <h1
+                        id="accounts-title"
+                        class="font-headline text-headline-md text-on-surface text-balance lg:text-headline-lg [overflow-wrap:anywhere]"
+                    >
+                        {{ texts.listTitle }}
+                    </h1>
+                    <p class="m-0 text-body-md text-on-surface-variant text-pretty">{{ texts.listSubtitle }}</p>
+                </div>
+                @if (canWrite()) {
+                    <a
+                        [class]="newClasses"
+                        [routerLink]="newLink"
+                        [relativeTo]="null"
+                        queryParamsHandling="preserve"
+                        data-testid="new-account"
+                    >
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+                        {{ texts.newAccount }}
+                    </a>
+                }
+            </div>
+            @if (accounts(); as list) {
+                @if (list.length > 0) {
+                    <zx-account-summary-strip [totals]="totals()" />
+                }
             }
-        </zx-page-header>
+        </section>
 
-        <section aria-labelledby="accounts-list-heading">
+        <section aria-labelledby="accounts-list-heading" class="flex flex-col gap-gutter-lg">
             <p #heading id="accounts-list-heading" tabindex="-1" class="sr-only focus:outline-none">
                 {{ texts.listRegion }}
             </p>
@@ -61,42 +106,62 @@ const MAX_STAGGER = 8;
                 <zx-error-state [error]="error()" (retry)="load()" />
             } @else if (accounts(); as list) {
                 @if (list.length === 0) {
-                    <zx-empty-state
-                        icon="account_balance_wallet"
-                        [title]="texts.emptyTitle"
-                        [message]="canWrite() ? texts.emptyMessage : texts.emptyReaderMessage"
+                    <section
+                        aria-labelledby="accounts-empty-title"
+                        class="zx-content-in mx-auto flex w-full max-w-lg flex-col items-center gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg text-center sm:p-gutter-xl"
+                        data-testid="accounts-empty"
                     >
+                        <span
+                            class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-container text-on-primary-container"
+                            aria-hidden="true"
+                        >
+                            <span class="material-symbols-outlined text-title-lg">credit_card</span>
+                        </span>
+                        <div class="flex flex-col gap-gutter-xs">
+                            <h2
+                                id="accounts-empty-title"
+                                class="font-headline text-headline-md text-on-surface text-balance"
+                            >
+                                {{ texts.emptyTitle }}
+                            </h2>
+                            <p class="m-0 text-body-md text-on-surface-variant text-pretty">
+                                {{ canWrite() ? texts.emptyMessage : texts.emptyReaderMessage }}
+                            </p>
+                        </div>
                         @if (canWrite()) {
-                            <a [class]="newClasses" routerLink="/cuentas/nueva">
+                            <a
+                                [class]="newClasses"
+                                [routerLink]="newLink"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
+                            >
                                 <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
                                 {{ texts.newAccount }}
                             </a>
                         }
-                    </zx-empty-state>
+                    </section>
                 } @else {
                     @if (dueUnavailable()) {
-                        <zx-alert class="mb-gutter-md" variant="info" icon="info" data-testid="due-unavailable">{{
+                        <zx-alert variant="info" icon="info" data-testid="due-unavailable">{{
                             texts.dueUnavailable
                         }}</zx-alert>
                     }
-                    <div class="flex flex-col gap-gutter-lg">
+                    <div class="grid grid-cols-1 items-stretch gap-gutter-lg lg:grid-cols-2">
                         @for (group of groups(); track group.type) {
                             <section
-                                class="zx-content-in flex flex-col gap-gutter-sm"
+                                class="zx-content-in flex flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface"
+                                [class]="group.wide ? 'lg:col-span-2' : ''"
                                 [attr.aria-labelledby]="headingId(group.type)"
                                 [attr.data-testid]="'type-section-' + group.type"
                                 (animate.leave)="leaveCard($event)"
                             >
-                                <h2
-                                    [id]="headingId(group.type)"
-                                    class="flex flex-wrap items-baseline gap-x-gutter-sm font-headline text-title-lg text-on-surface"
-                                >
-                                    {{ group.label }}
-                                    <span class="font-label text-label-md text-on-surface-variant">{{
-                                        group.countText
-                                    }}</span>
-                                </h2>
-                                <div class="grid grid-cols-1 items-stretch gap-gutter-md sm:grid-cols-2 xl:grid-cols-3">
+                                <zx-account-section-header
+                                    [type]="group.type"
+                                    [count]="group.accounts.length"
+                                    [figure]="group.figure"
+                                    [headingId]="headingId(group.type)"
+                                />
+                                <div class="flex flex-1 flex-col divide-y divide-outline-variant">
                                     @for (account of group.accounts; track account.id; let index = $index) {
                                         <zx-account-card
                                             class="zx-item-in"
@@ -109,12 +174,29 @@ const MAX_STAGGER = 8;
                                         />
                                     }
                                 </div>
+                                @if (group.type === "CASH" && canWrite()) {
+                                    <div
+                                        class="flex flex-wrap items-center justify-between gap-x-gutter-sm border-t border-outline-variant bg-surface-container-low px-gutter-md py-gutter-xs sm:px-gutter-lg"
+                                    >
+                                        <span class="text-body-md text-on-surface-variant">{{
+                                            texts.addCashPrompt
+                                        }}</span>
+                                        <a
+                                            class="inline-flex min-h-11 items-center rounded font-label text-label-md text-primary whitespace-nowrap hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                            [routerLink]="cashLink"
+                                            [relativeTo]="null"
+                                            queryParamsHandling="preserve"
+                                            data-testid="add-cash"
+                                            >{{ texts.addCash }}</a
+                                        >
+                                    </div>
+                                }
                             </section>
                         }
                     </div>
                 }
             } @else {
-                <zx-skeleton kind="card" [rows]="3" />
+                <zx-skeleton kind="card" [rows]="6" />
             }
         </section>
     `,
@@ -124,14 +206,24 @@ export class AccountsPageComponent {
     private readonly auth = inject(AuthService);
     private readonly cutoffsApi = inject(CutoffsApi);
     private readonly removal = inject(AccountRemoval);
+    private readonly injector = inject(Injector);
     private readonly heading = viewChild.required<ElementRef<HTMLElement>>("heading");
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     protected readonly texts = ACCOUNT_TEXTS;
-    protected readonly newClasses = buttonClasses("primary");
+    protected readonly newClasses = `${buttonClasses("primary")} shrink-0 self-start lg:self-auto`;
+    protected readonly newLink = modalLink("cuenta", "nueva");
+    protected readonly cashLink = modalLink("cuenta", "nueva", { tipo: "CASH" });
     protected readonly accounts = signal<Account[] | null>(null);
     protected readonly cutoffs = signal<ReadonlyMap<string, CardCutoff> | null>(null);
     protected readonly error = signal<unknown>(null);
     protected readonly canWrite = computed(() => this.auth.role() !== "READER");
+    protected readonly totals = computed(() => accountTotals(this.accounts() ?? []));
+    protected readonly introClasses = computed(() =>
+        (this.accounts()?.length ?? 0) > 0
+            ? "flex flex-col gap-gutter-lg rounded-lg border border-outline-variant bg-surface p-gutter-md sm:p-gutter-lg"
+            : "flex flex-col gap-gutter-md",
+    );
     protected readonly dueUnavailable = computed(
         () => this.cutoffs() === null && (this.accounts() ?? []).some((account) => account.type === "CREDIT"),
     );
@@ -144,12 +236,13 @@ export class AccountsPageComponent {
                       list.map((account) => ({ ...account, debtInCents: chargedDebt(account.balanceInCents) })),
                   )
                 : groupAccounts(list, cutoffs);
+        const plain = grouped.filter((group) => group.type !== "CREDIT").length;
         let offset = 0;
         return grouped.map((group) => {
             const view = {
                 ...group,
-                label: TYPE_LABELS[group.type],
-                countText: ACCOUNT_TEXTS.typeCount(group.accounts.length),
+                figure: sectionFigure(group),
+                wide: group.type === "CREDIT" || plain === 1,
                 offset,
             };
             offset += group.accounts.length;
@@ -173,6 +266,9 @@ export class AccountsPageComponent {
 
     constructor() {
         void this.load();
+        onModalOutcome(["account-saved"], (event) => {
+            void this.reload(event.id);
+        });
     }
 
     protected stagger(index: number): number {
@@ -192,21 +288,39 @@ export class AccountsPageComponent {
         this.error.set(null);
         this.accounts.set(null);
         this.cutoffs.set(null);
+        await this.fetch(current);
+    }
+
+    // Tras guardar en el modal la lista no vuelve al esqueleto: se actualiza en su sitio y la cuenta guardada recibe el foco.
+    private async reload(focusId: string): Promise<void> {
+        const current = ++this.attempt;
+        if (await this.fetch(current, true)) {
+            afterNextRender(
+                () => {
+                    this.host.nativeElement.querySelector<HTMLElement>(`#zx-account-${focusId}`)?.focus();
+                },
+                { injector: this.injector },
+            );
+        }
+    }
+
+    private async fetch(current: number, keepOnError = false): Promise<boolean> {
         try {
             const [list, cutoffs] = await Promise.all([
                 firstValueFrom(this.api.list()),
                 firstValueFrom(this.cutoffsApi.list()).catch(() => null),
             ]);
-            if (current === this.attempt) {
-                this.cutoffs.set(
-                    cutoffs === null ? null : new Map(cutoffs.map((cutoff) => [cutoff.accountId, cutoff])),
-                );
-                this.accounts.set(list);
+            if (current !== this.attempt) {
+                return false;
             }
+            this.cutoffs.set(cutoffs === null ? null : new Map(cutoffs.map((cutoff) => [cutoff.accountId, cutoff])));
+            this.accounts.set(list);
+            return true;
         } catch (error) {
-            if (current === this.attempt) {
+            if (current === this.attempt && !keepOnError) {
                 this.error.set(error);
             }
+            return false;
         }
     }
 

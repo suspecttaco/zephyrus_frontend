@@ -5,7 +5,7 @@ import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole } from "@app/core/auth";
-import { ConfirmDialogService, ToastService } from "@app/shared";
+import { ConfirmDialogService, ModalOutcome, ToastService } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { account, creditAccount } from "./account-fixtures";
 import { cutoff } from "./cutoffs/cutoff-fixtures";
@@ -39,8 +39,9 @@ function setup(role: GlobalRole = "MEMBER", answer = true) {
         toasts: TestBed.inject(ToastService),
         names: () => [...el.querySelectorAll("h3")].map((heading) => heading.textContent.trim()),
         sections: () =>
-            [...el.querySelectorAll("section[data-testid^='type-section-'] h2")].map((heading) =>
-                heading.textContent.replace(/\s+/g, " ").trim(),
+            [...el.querySelectorAll("section[data-testid^='type-section-']")].map(
+                (section) =>
+                    `${query(section, "h2").textContent.trim()} ${query(section, "[data-testid='section-count']").textContent.trim()}`,
             ),
         text: () => el.textContent.replace(/\s+/g, " "),
     };
@@ -93,10 +94,14 @@ describe("AccountsPageComponent", () => {
             const env = setup();
             await load(env, []);
             expect(env.el.querySelector("zx-skeleton")).toBeNull();
-            const empty = query(env.el, "zx-empty-state");
-            expect(empty.textContent).toContain("Todavía no tienes cuentas");
-            expect(query(empty, "a").getAttribute("href")).toBe("/cuentas/nueva");
+            const empty = query(env.el, "[data-testid='accounts-empty']");
+            expect(query(empty, "h2").textContent).toContain("Todavía no tienes cuentas");
+            expect(empty.textContent).toContain("Crea tu primera cuenta para empezar a registrar tu dinero.");
+            expect(query(empty, "a").getAttribute("href")).toBe("/(modal:cuenta/nueva)");
             expect(query(empty, "a").textContent).toContain("Nueva cuenta");
+            expect(env.el.querySelector("zx-account-summary-strip")).toBeNull();
+            expect(env.el.querySelector("[data-testid^='type-section-']")).toBeNull();
+            expect(env.el.querySelector("[data-testid='accounts-kicker']")).toBeNull();
         });
 
         it.each([
@@ -132,12 +137,114 @@ describe("AccountsPageComponent", () => {
         expect(query(env.el, ".zx-content-in").contains(cards[0] ?? null)).toBe(true);
     });
 
-    it("la cabecera ofrece «Nueva cuenta» hacia /cuentas/nueva", async () => {
+    it("la cabecera ofrece «Nueva cuenta» como modal sobre la lista, con objetivo de 44 px", async () => {
         const env = setup();
         await load(env, [A]);
-        const link = query(env.el, "zx-page-header a");
+        const link = query(env.el, "[data-testid='new-account']");
         expect(link.textContent).toContain("Nueva cuenta");
-        expect(link.getAttribute("href")).toBe("/cuentas/nueva");
+        expect(link.getAttribute("href")).toBe("/(modal:cuenta/nueva)");
+        expect(link.className).toContain("min-h-11");
+    });
+
+    it("la línea superior cuenta las cuentas y el único h1 es «Mis cuentas privadas»", async () => {
+        const env = setup();
+        await load(env, [A, B]);
+        expect(query(env.el, "[data-testid='accounts-kicker']").textContent.trim()).toBe(
+            "2 cuentas privadas · Solo visibles para ti",
+        );
+        expect(env.el.querySelectorAll("h1")).toHaveLength(1);
+    });
+
+    describe("franja y subtotales", () => {
+        it("calcula liquidez, deuda y crédito disponible sobre la lista y los repite en la franja", async () => {
+            const env = setup();
+            const debit = account({ id: "d", balanceInCents: 1_200_000 });
+            const cash = account({ id: "c", type: "CASH", name: "Efectivo", balanceInCents: 80_000 });
+            const card = creditAccount({ id: "t", balanceInCents: 200_000, availableCreditInCents: 3_800_000 });
+            await load(env, [debit, cash, card]);
+            const strip = query(env.el, "zx-account-summary-strip");
+            expect(spacedText(query(strip, "[data-testid='strip-liquidity']"))).toContain("$12,800.00");
+            expect(spacedText(query(strip, "[data-testid='strip-debt']"))).toContain("$2,000.00");
+            expect(spacedText(query(strip, "[data-testid='strip-available']"))).toContain("$38,000.00");
+        });
+
+        it("sin tarjetas la franja solo trae la liquidez", async () => {
+            const env = setup();
+            await load(env, [A]);
+            expect(env.el.querySelector("[data-testid='strip-debt']")).toBeNull();
+            expect(env.el.querySelector("[data-testid='strip-available']")).toBeNull();
+            expect(env.el.querySelector("[data-testid='strip-liquidity']")).not.toBeNull();
+        });
+
+        it("cada sección trae su dato de cabecera: límite total en crédito y subtotal en débito y efectivo", async () => {
+            const env = setup();
+            const cash = account({ id: "c", type: "CASH", name: "Efectivo", balanceInCents: 80_000 });
+            await load(env, [A, B, cash]);
+            const figure = (type: string) =>
+                query(env.el, `[data-testid='type-section-${type}'] [data-testid='section-figure']`).textContent.trim();
+            expect(figure("CREDIT")).toBe("Límite total $40,000.00");
+            expect(figure("DEBIT")).toBe("$18,450.00");
+            expect(figure("CASH")).toBe("$800.00");
+        });
+    });
+
+    describe("agregar efectivo", () => {
+        it("la sección de efectivo ofrece «+ Agregar efectivo» que abre el alta con el tipo preseleccionado", async () => {
+            const env = setup();
+            await load(env, [A, account({ id: "c", type: "CASH", name: "Efectivo" })]);
+            const section = query(env.el, "[data-testid='type-section-CASH']");
+            expect(section.textContent).toContain("¿Quieres registrar otra cartera o caja chica?");
+            const add = query(section, "[data-testid='add-cash']");
+            expect(add.textContent.trim()).toBe("+ Agregar efectivo");
+            expect(add.getAttribute("href")).toBe("/(modal:cuenta/nueva;tipo=CASH)");
+            expect(add.className).toContain("min-h-11");
+        });
+
+        it("un lector no ve la invitación y sin sección de efectivo tampoco aparece", async () => {
+            const reader = setup("READER");
+            await load(reader, [A, account({ id: "c", type: "CASH", name: "Efectivo" })]);
+            expect(reader.el.querySelector("[data-testid='add-cash']")).toBeNull();
+            TestBed.resetTestingModule();
+            const env = setup();
+            await load(env, [A]);
+            expect(env.el.querySelector("[data-testid='add-cash']")).toBeNull();
+        });
+    });
+
+    describe("resultado del modal", () => {
+        it("tras guardar se actualiza en su sitio sin volver al esqueleto y la cuenta guardada recibe el foco", async () => {
+            const env = setup();
+            await load(env, [A]);
+            const saved = account({ id: "nueva", name: "Cartera nueva", type: "CASH" });
+            TestBed.inject(ModalOutcome).emit({ type: "account-saved", id: "nueva" });
+            env.fixture.detectChanges();
+            expect(env.el.querySelector("zx-skeleton")).toBeNull();
+            expect(env.names()).toEqual(["Nómina BBVA"]);
+            await load(env, [A, saved]);
+            await settle(env.fixture);
+            expect(env.names()).toEqual(["Nómina BBVA", "Cartera nueva"]);
+            expect(document.activeElement).toBe(query(env.el, "#zx-account-nueva"));
+        });
+
+        it("si la recarga falla se queda la lista que había", async () => {
+            const env = setup();
+            await load(env, [A]);
+            TestBed.inject(ModalOutcome).emit({ type: "account-saved", id: "a" });
+            env.http.expectOne(CUTOFFS_URL).flush([]);
+            env.http
+                .expectOne("/api/v1/accounts")
+                .flush({ error: { code: "internal_server_error", message: "x" } }, { status: 500, statusText: "err" });
+            await settle(env.fixture);
+            expect(env.names()).toEqual(["Nómina BBVA"]);
+            expect(env.el.querySelector("zx-error-state")).toBeNull();
+        });
+
+        it("otros eventos del modal no recargan la lista", async () => {
+            const env = setup();
+            await load(env, [A]);
+            TestBed.inject(ModalOutcome).emit({ type: "card-paid", id: "x" });
+            env.http.expectNone("/api/v1/accounts");
+        });
     });
 
     describe("secciones por tipo y orden", () => {
@@ -175,7 +282,11 @@ describe("AccountsPageComponent", () => {
         it("divide la lista en secciones Crédito, Débito y Efectivo con su número de cuentas", async () => {
             const env = setup();
             await load(env, ALTA, DUES);
-            expect(env.sections()).toEqual(["Crédito 3 cuentas", "Débito 2 cuentas", "Efectivo 1 cuenta"]);
+            expect(env.sections()).toEqual([
+                "Tarjetas de crédito 3 cuentas",
+                "Cuentas de débito 2 cuentas",
+                "Efectivo en mano 1 cuenta",
+            ]);
         });
 
         it("ordena las tarjetas por fecha límite y el resto por nombre aunque lleguen en otro orden", async () => {
@@ -210,11 +321,25 @@ describe("AccountsPageComponent", () => {
         it("un tipo sin cuentas no muestra sección", async () => {
             const env = setup();
             await load(env, [NOMINA, CASH]);
-            expect(env.sections()).toEqual(["Débito 1 cuenta", "Efectivo 1 cuenta"]);
+            expect(env.sections()).toEqual(["Cuentas de débito 1 cuenta", "Efectivo en mano 1 cuenta"]);
             expect(env.el.querySelector("[data-testid='type-section-CREDIT']")).toBeNull();
         });
 
-        it("las secciones se apilan en una columna y las tarjetas entran escalonadas de corrido", async () => {
+        it("crédito ocupa todo el ancho y débito y efectivo van en dos columnas; si falta uno, el otro ocupa todo", async () => {
+            const env = setup();
+            await load(env, ALTA, DUES);
+            const section = (type: string) => query(env.el, `[data-testid='type-section-${type}']`);
+            expect(section("CREDIT").className).toContain("lg:col-span-2");
+            expect(section("DEBIT").className).not.toContain("lg:col-span-2");
+            expect(section("CASH").className).not.toContain("lg:col-span-2");
+            expect(section("DEBIT").parentElement?.className).toContain("lg:grid-cols-2");
+            TestBed.resetTestingModule();
+            const alone = setup();
+            await load(alone, [NOMINA]);
+            expect(query(alone.el, "[data-testid='type-section-DEBIT']").className).toContain("lg:col-span-2");
+        });
+
+        it("las filas entran escalonadas de corrido", async () => {
             const env = setup();
             await load(env, ALTA, DUES);
             const cards = [...env.el.querySelectorAll<HTMLElement>("zx-account-card")];
@@ -226,7 +351,6 @@ describe("AccountsPageComponent", () => {
                 "4",
                 "5",
             ]);
-            expect(query(env.el, "section[data-testid='type-section-DEBIT'] > div").className).toContain("grid-cols-1");
         });
 
         it("muestra la insignia de pago solo en la tarjeta con deuda y fecha límite", async () => {
@@ -262,7 +386,7 @@ describe("AccountsPageComponent", () => {
             const env = setup();
             await load(env, [NOMINA, CASH], "error");
             expect(env.el.querySelector("[data-testid='due-unavailable']")).toBeNull();
-            expect(env.sections()).toEqual(["Débito 1 cuenta", "Efectivo 1 cuenta"]);
+            expect(env.sections()).toEqual(["Cuentas de débito 1 cuenta", "Efectivo en mano 1 cuenta"]);
         });
 
         it("una tarjeta sin corte configurado va al final de crédito", async () => {
@@ -286,10 +410,12 @@ describe("AccountsPageComponent", () => {
     });
 
     describe("lector", () => {
-        it("no ve «Nueva cuenta», «Editar» ni «Eliminar»", async () => {
+        it("no ve «Nueva cuenta», «Editar», «Eliminar» ni «Pagar»", async () => {
             const env = setup("READER");
             await load(env, [A, B]);
             expect(env.text()).not.toContain("Nueva cuenta");
+            expect(env.el.querySelector("[data-testid='account-pay-link']")).toBeNull();
+            expect(env.el.querySelector("[data-testid='account-cutoffs-link']")).not.toBeNull();
             expect(env.el.querySelector("[aria-label^='Editar']")).toBeNull();
             expect(env.el.querySelector("[aria-label^='Eliminar']")).toBeNull();
             expect(env.names()).toHaveLength(2);
@@ -298,9 +424,11 @@ describe("AccountsPageComponent", () => {
         it("con lista vacía ve el texto sin acción", async () => {
             const env = setup("READER");
             await load(env, []);
-            const empty = query(env.el, "zx-empty-state");
+            const empty = query(env.el, "[data-testid='accounts-empty']");
             expect(empty.textContent).toContain("Todavía no tienes cuentas");
+            expect(empty.textContent).toContain("Cuando haya cuentas, aparecerán aquí.");
             expect(empty.querySelector("a")).toBeNull();
+            expect(env.el.querySelector("[data-testid='new-account']")).toBeNull();
         });
     });
 
@@ -347,7 +475,7 @@ describe("AccountsPageComponent", () => {
             await settle(env.fixture);
             env.http.expectOne("/api/v1/accounts/a").flush(null, { status: 204, statusText: "No Content" });
             await settle(env.fixture);
-            expect(env.el.querySelector("zx-empty-state")).not.toBeNull();
+            expect(env.el.querySelector("[data-testid='accounts-empty']")).not.toBeNull();
         });
 
         it("409 muestra el aviso literal y la tarjeta sigue", async () => {

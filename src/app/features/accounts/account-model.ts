@@ -169,6 +169,49 @@ function badgeFor(text: string, days: number): DueBadge {
     return { text, tone: soon ? "warning" : "neutral", icon: soon ? "notifications_active" : "event" };
 }
 
+export interface AccountTotals {
+    liquidityInCents: number;
+    chargedDebtInCents: number;
+    availableCreditInCents: number;
+    creditLimitInCents: number;
+    hasCredit: boolean;
+}
+
+type TotalsSource = Pick<Account, "type" | "balanceInCents" | "availableCreditInCents" | "creditLimitInCents">;
+
+export function accountTotals(items: readonly TotalsSource[]): AccountTotals {
+    const totals: AccountTotals = {
+        liquidityInCents: 0,
+        chargedDebtInCents: 0,
+        availableCreditInCents: 0,
+        creditLimitInCents: 0,
+        hasCredit: false,
+    };
+    for (const item of items) {
+        if (isCredit(item.type)) {
+            totals.hasCredit = true;
+            totals.chargedDebtInCents += chargedDebt(item.balanceInCents);
+            totals.availableCreditInCents += item.availableCreditInCents ?? 0;
+            totals.creditLimitInCents += item.creditLimitInCents ?? 0;
+        } else {
+            totals.liquidityInCents += item.balanceInCents;
+        }
+    }
+    return totals;
+}
+
+export interface SectionFigure {
+    kind: "limit" | "balance";
+    cents: number;
+}
+
+export function sectionFigure(group: AccountGroup<TotalsSource & OrderableAccount>): SectionFigure {
+    const totals = accountTotals(group.accounts);
+    return group.type === "CREDIT"
+        ? { kind: "limit", cents: totals.creditLimitInCents }
+        : { kind: "balance", cents: totals.liquidityInCents };
+}
+
 export function usagePercent(limitInCents: number | null, availableInCents: number | null): number {
     if (!limitInCents || limitInCents <= 0 || availableInCents === null) {
         return 0;

@@ -1,51 +1,48 @@
+import { DIALOG_DATA } from "@angular/cdk/dialog";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
-import { provideRouter, Router, withRouterConfig } from "@angular/router";
-import { RouterTestingHarness } from "@angular/router/testing";
+import { convertToParamMap, provideRouter } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { ConfirmDialogService, ToastService } from "@app/shared";
+import { ModalSession, ToastService } from "@app/shared";
 import { query, queryButton, queryInput } from "@app/testing/dom";
 import { account, creditAccount, ID } from "./account-fixtures";
 import type { Account } from "./account-model";
-import { AccountFormPageComponent } from "./account-form-page.component";
-import { unsavedAccountChangesGuard } from "./accounts.guards";
+import { AccountFormDialogComponent } from "./account-form-dialog.component";
 
-async function setup(mode: "create" | "edit", state?: { from: string }) {
-    const confirm = vi.fn().mockResolvedValue(true);
+function setup(mode: "create" | "edit", params: Record<string, string> = {}) {
+    const requestClose = vi.fn().mockResolvedValue(undefined);
+    const complete = vi.fn().mockResolvedValue(undefined);
+    const session = new ModalSession(
+        convertToParamMap(mode === "edit" ? { id: ID, ...params } : params),
+        "xl",
+        mode === "create",
+        "t",
+        "d",
+        { requestClose, complete },
+    );
     TestBed.configureTestingModule({
         providers: [
-            provideRouter(
-                [
-                    { path: "cuentas", children: [] },
-                    {
-                        path: "cuentas/nueva",
-                        component: AccountFormPageComponent,
-                        canDeactivate: [unsavedAccountChangesGuard],
-                    },
-                    {
-                        path: "cuentas/:id/editar",
-                        component: AccountFormPageComponent,
-                        canDeactivate: [unsavedAccountChangesGuard],
-                    },
-                    { path: "cuentas/:id", children: [] },
-                ],
-                withRouterConfig({}),
-            ),
+            provideRouter([]),
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
             { provide: AuthService, useValue: { status: signal("authenticated"), role: signal("MEMBER") } },
-            { provide: ConfirmDialogService, useValue: { confirm } },
+            { provide: DIALOG_DATA, useValue: { session } },
         ],
     });
-    const harness = await RouterTestingHarness.create();
-    const http = TestBed.inject(HttpTestingController);
-    const url = mode === "create" ? "/cuentas/nueva" : `/cuentas/${ID}/editar`;
-    const navigation = TestBed.inject(Router).navigateByUrl(url, state ? { state } : undefined);
-    document.body.append(harness.fixture.nativeElement as HTMLElement);
-    return { harness, http, confirm, navigation, router: TestBed.inject(Router), toasts: TestBed.inject(ToastService) };
+    const fixture = TestBed.createComponent(AccountFormDialogComponent);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    return {
+        fixture,
+        session,
+        requestClose,
+        complete,
+        http: TestBed.inject(HttpTestingController),
+        toasts: TestBed.inject(ToastService),
+    };
 }
 
 async function settle(fixture: ComponentFixture<unknown>) {
@@ -55,24 +52,22 @@ async function settle(fixture: ComponentFixture<unknown>) {
     }
 }
 
-async function openCreate() {
-    const env = await setup("create");
-    await env.navigation;
-    await settle(env.harness.fixture);
+async function openCreate(params: Record<string, string> = {}) {
+    const env = setup("create", params);
+    await settle(env.fixture);
     return view(env);
 }
 
-async function openEdit(data: Account, state?: { from: string }) {
-    const env = await setup("edit", state);
-    await env.navigation;
-    await settle(env.harness.fixture);
+async function openEdit(data: Account) {
+    const env = setup("edit");
+    await settle(env.fixture);
     env.http.expectOne(`/api/v1/accounts/${ID}`).flush(data);
-    await settle(env.harness.fixture);
+    await settle(env.fixture);
     return view(env);
 }
 
-function view(env: Awaited<ReturnType<typeof setup>>) {
-    const { fixture } = env.harness;
+function view(env: ReturnType<typeof setup>) {
+    const { fixture } = env;
     const el = fixture.nativeElement as HTMLElement;
     const field = (label: string) => {
         const found = [...el.querySelectorAll("label")].find((l) => l.textContent.trim() === label);
@@ -134,14 +129,15 @@ afterEach(() => {
     TestBed.inject(ToastService).clear();
 });
 
-describe("AccountFormPageComponent: alta", () => {
+describe("AccountFormDialogComponent: alta", () => {
     it("muestra nombre, tipo con Débito preseleccionado y sin campos de crédito", async () => {
         const v = await openCreate();
-        expect(query(v.el, "h1").textContent.trim()).toBe("Agregar nueva cuenta");
+        expect(query(v.el, "h2").textContent.trim()).toBe("Agregar nueva cuenta");
         expect(v.has("Nombre de la cuenta")).toBe(true);
         expect(v.radio("Tipo de cuenta", "Débito").getAttribute("aria-checked")).toBe("true");
         expect(v.has("Límite de crédito")).toBe(false);
         expect(v.el.textContent).toContain("Toda cuenta nueva empieza con saldo cero");
+        expect(query(v.el, "h2").id).toBe("t");
         expect(v.el.textContent).not.toMatch(/saldo inicial/i);
     });
 
@@ -287,16 +283,54 @@ describe("AccountFormPageComponent: alta", () => {
         req.flush(account(), { status: 201, statusText: "Created" });
     });
 
-    it("201 vuelve a /cuentas con «Cuenta creada.» y no pregunta por cambios sin guardar", async () => {
+    it("201 avisa «Cuenta creada.», cierra con el resultado y no pregunta por cambios sin guardar", async () => {
         const v = await openCreate();
         v.type("Nombre de la cuenta", "Nómina");
         await v.submit();
-        v.http.expectOne("/api/v1/accounts").flush(account(), { status: 201, statusText: "Created" });
+        v.http.expectOne("/api/v1/accounts").flush(account({ id: "nueva" }), { status: 201, statusText: "Created" });
         await settle(v.fixture);
-        await v.harness.fixture.whenStable();
-        expect(v.router.url).toBe("/cuentas");
-        expect(v.confirm).not.toHaveBeenCalled();
+        expect(v.complete).toHaveBeenCalledExactlyOnceWith({ type: "account-saved", id: "nueva" });
+        expect(v.requestClose).not.toHaveBeenCalled();
         expect(v.toasts.toasts().map((t) => [t.variant, t.message])).toEqual([["success", "Cuenta creada."]]);
+    });
+
+    it("el tipo llega precargado desde el parámetro de la ruta y uno desconocido cae en Débito", async () => {
+        const cash = await openCreate({ tipo: "CASH" });
+        expect(cash.radio("Tipo de cuenta", "Efectivo").getAttribute("aria-checked")).toBe("true");
+        TestBed.resetTestingModule();
+        const unknown = await openCreate({ tipo: "OTRO" });
+        expect(unknown.radio("Tipo de cuenta", "Débito").getAttribute("aria-checked")).toBe("true");
+    });
+
+    it("el nombre es el campo con foco inicial y el pie lleva «Cancelar» y «Crear cuenta» ligado al formulario", async () => {
+        const v = await openCreate();
+        expect(v.el.querySelector("[data-autofocus]")).not.toBeNull();
+        const footer = query(v.el, "footer");
+        expect(footer.textContent).toContain("Cancelar");
+        expect(v.submitButton().getAttribute("form")).toBe(query(v.el, "form").id);
+        expect(v.submitButton().textContent.trim()).toBe("Crear cuenta");
+    });
+
+    it("«Cancelar» y «x» piden cerrar al modal, que decide si pregunta", async () => {
+        const v = await openCreate();
+        queryButton(v.el, "footer button[type='button']").click();
+        queryButton(v.el, "header button").click();
+        expect(v.requestClose).toHaveBeenCalledTimes(2);
+    });
+
+    it("hasUnsavedChanges refleja lo escrito y vuelve a falso al revertirlo", async () => {
+        const v = await openCreate();
+        const component = v.fixture.componentInstance;
+        expect(component.hasUnsavedChanges()).toBe(false);
+        v.type("Nombre de la cuenta", "Nómina");
+        expect(component.hasUnsavedChanges()).toBe(true);
+        v.type("Nombre de la cuenta", "");
+        expect(component.hasUnsavedChanges()).toBe(false);
+    });
+
+    it("el alta precargada con tipo no cuenta el tipo como cambio", async () => {
+        const v = await openCreate({ tipo: "CASH" });
+        expect(v.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
     });
 
     describe("errores del servidor", () => {
@@ -380,28 +414,15 @@ describe("AccountFormPageComponent: alta", () => {
             expect(v.submitButton().hasAttribute("aria-busy")).toBe(false);
         });
     });
-
-    it("cancelar con datos escritos pide confirmación y al aceptar sale", async () => {
-        const v = await openCreate();
-        v.type("Nombre de la cuenta", "Nómina");
-        await v.harness.navigateByUrl("/cuentas");
-        expect(v.confirm).toHaveBeenCalledOnce();
-        expect(v.router.url).toBe("/cuentas");
-    });
-
-    it("sin datos escritos se sale sin preguntar", async () => {
-        const v = await openCreate();
-        await v.harness.navigateByUrl("/cuentas");
-        expect(v.confirm).not.toHaveBeenCalled();
-    });
 });
 
-describe("AccountFormPageComponent: edición", () => {
+describe("AccountFormDialogComponent: edición", () => {
     const CREDIT = creditAccount({ id: ID });
 
     it("precarga nombre, tipo bloqueado con su nota y el límite en pesos", async () => {
         const v = await openEdit(CREDIT);
-        expect(query(v.el, "h1").textContent.trim()).toBe("Editar cuenta");
+        expect(query(v.el, "h2").textContent.trim()).toBe("Editar cuenta");
+        expect(v.el.textContent).toContain("Ajusta el nombre, límite de crédito y las reglas de corte de tu tarjeta.");
         expect(v.field("Nombre de la cuenta").value).toBe("Tarjeta Oro");
         expect(v.radio("Tipo de cuenta", "Crédito").getAttribute("aria-checked")).toBe("true");
         expect(v.radio("Tipo de cuenta", "Débito").disabled).toBe(true);
@@ -460,26 +481,19 @@ describe("AccountFormPageComponent: edición", () => {
         req.flush(CREDIT);
     });
 
-    it("200 desde la lista vuelve a /cuentas con «Cuenta actualizada.»", async () => {
-        const v = await openEdit(CREDIT, { from: "lista" });
-        v.type("Nombre de la cuenta", "Oro Plus");
-        await v.submit();
-        v.http.expectOne(`/api/v1/accounts/${ID}`).flush({ ...CREDIT, name: "Oro Plus" });
-        await settle(v.fixture);
-        await v.harness.fixture.whenStable();
-        expect(v.router.url).toBe("/cuentas");
-        expect(v.confirm).not.toHaveBeenCalled();
-        expect(v.toasts.toasts().map((t) => [t.variant, t.message])).toEqual([["success", "Cuenta actualizada."]]);
-    });
-
-    it("200 sin origen conocido o desde el detalle vuelve al detalle de la cuenta", async () => {
+    it("200 avisa «Cuenta actualizada.» y cierra con el resultado de esa cuenta", async () => {
         const v = await openEdit(CREDIT);
         v.type("Nombre de la cuenta", "Oro Plus");
         await v.submit();
         v.http.expectOne(`/api/v1/accounts/${ID}`).flush({ ...CREDIT, name: "Oro Plus" });
         await settle(v.fixture);
-        await v.harness.fixture.whenStable();
-        expect(v.router.url).toBe(`/cuentas/${ID}`);
+        expect(v.complete).toHaveBeenCalledExactlyOnceWith({ type: "account-saved", id: ID });
+        expect(v.toasts.toasts().map((t) => [t.variant, t.message])).toEqual([["success", "Cuenta actualizada."]]);
+    });
+
+    it("al cargar la cuenta el foco pasa al nombre", async () => {
+        const v = await openEdit(CREDIT);
+        expect(document.activeElement).toBe(v.field("Nombre de la cuenta"));
     });
 
     it("409 con límite: el texto literal aparece en el campo «Límite de crédito» y el botón queda disponible", async () => {
@@ -515,47 +529,40 @@ describe("AccountFormPageComponent: edición", () => {
         expect(document.activeElement).toBe(v.field("Día de corte"));
     });
 
-    it("con cambios sin guardar pregunta antes de salir; si se rechaza, sigue en la pantalla", async () => {
+    it("sin cambios no hay nada sin guardar; con cambios sí, y revertir lo escrito deja de contar", async () => {
         const v = await openEdit(CREDIT);
-        v.confirm.mockResolvedValueOnce(false);
+        const component = v.fixture.componentInstance;
+        expect(component.hasUnsavedChanges()).toBe(false);
         v.type("Nombre de la cuenta", "Cambiado");
-        await v.harness.navigateByUrl("/cuentas");
-        expect(v.confirm).toHaveBeenCalledOnce();
-        expect(v.router.url).toBe(`/cuentas/${ID}/editar`);
-    });
-
-    it("sin cambios se sale sin preguntar y revertir lo escrito deja de contar como cambio", async () => {
-        const v = await openEdit(CREDIT);
-        v.type("Nombre de la cuenta", "Cambiado");
+        expect(component.hasUnsavedChanges()).toBe(true);
         v.type("Nombre de la cuenta", "Tarjeta Oro");
-        await v.harness.navigateByUrl("/cuentas");
-        expect(v.confirm).not.toHaveBeenCalled();
+        expect(component.hasUnsavedChanges()).toBe(false);
     });
 
     it.each([
         [404, "not_found", "No encontramos lo que buscas"],
         [500, "internal_server_error", "No pudimos cargar la información"],
     ])("GET %i muestra zx-error-state sin formulario", async (status, code, title) => {
-        const env = await setup("edit");
-        await env.navigation;
-        await settle(env.harness.fixture);
+        const env = setup("edit");
+        await settle(env.fixture);
         env.http
             .expectOne(`/api/v1/accounts/${ID}`)
             .flush({ error: { code, message: "x" } }, { status, statusText: "err" });
-        await settle(env.harness.fixture);
-        const el = env.harness.fixture.nativeElement as HTMLElement;
+        await settle(env.fixture);
+        const el = env.fixture.nativeElement as HTMLElement;
         expect(query(el, "zx-error-state").textContent).toContain(title);
         expect(el.querySelector("form")).toBeNull();
         expect(el.textContent).toContain(status === 404 ? "No encontramos lo que buscas." : "Algo salió mal");
-        expect(el.querySelector("zx-error-state button")).toBeNull();
-        expect(query(el, "zx-error-state a").getAttribute("href")).toBe("/cuentas");
+        const close = query(el, "zx-error-state button");
+        expect(close.textContent.trim()).toBe("Cerrar");
+        close.click();
+        expect(env.requestClose).toHaveBeenCalledOnce();
     });
 
     it("mientras carga la cuenta muestra el esqueleto y no el formulario", async () => {
-        const env = await setup("edit");
-        await env.navigation;
-        await settle(env.harness.fixture);
-        const el = env.harness.fixture.nativeElement as HTMLElement;
+        const env = setup("edit");
+        await settle(env.fixture);
+        const el = env.fixture.nativeElement as HTMLElement;
         expect(el.querySelector("zx-skeleton")).not.toBeNull();
         expect(el.querySelector("form")).toBeNull();
         env.http.expectOne(`/api/v1/accounts/${ID}`);

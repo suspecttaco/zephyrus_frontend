@@ -1,6 +1,6 @@
 import { provideHttpClient } from "@angular/common/http";
 import { provideHttpClientTesting } from "@angular/common/http/testing";
-import { signal } from "@angular/core";
+import { ApplicationRef, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
@@ -8,6 +8,7 @@ import type { Routes } from "@angular/router";
 import { routes } from "@app/app.routes";
 import { anonymousGuard, authGuard, AuthService, type AuthStatus, type GlobalRole } from "@app/core/auth";
 import { writeAccessGuard } from "@app/features/accounts/accounts.guards";
+import { modalLeaveGuard, ModalRouteHostComponent } from "@app/shared";
 import { AllMovementsPageComponent } from "@app/features/accounts/movements/all-movements-page.component";
 import { InstallmentFormPageComponent } from "@app/features/accounts/installments/installment-form-page.component";
 import { unsavedInstallmentChangesGuard } from "@app/features/accounts/installments/installments.guards";
@@ -48,6 +49,13 @@ function navEntry(
     };
 }
 
+const settleModal = async () => {
+    for (let index = 0; index < 4; index += 1) {
+        TestBed.inject(ApplicationRef).tick();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+};
+
 function setup(status: AuthStatus, role: GlobalRole = "MEMBER") {
     const auth = {
         status: signal<AuthStatus>(status).asReadonly(),
@@ -75,7 +83,9 @@ function setup(status: AuthStatus, role: GlobalRole = "MEMBER") {
 
 describe("app.routes", () => {
     it("cada ruta hija del shell con vista tiene entrada en el catálogo de navegación (sin huérfanas) y viceversa", () => {
-        const children = routes.find((route) => route.path === "")?.children ?? [];
+        const children = (routes.find((route) => route.path === "")?.children ?? []).filter(
+            (route) => route.outlet === undefined,
+        );
         const paths = children
             .map((child) => child.path)
             .filter((path): path is string => path !== undefined && path !== "**");
@@ -98,7 +108,7 @@ describe("app.routes", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
-        const children = shell?.children ?? [];
+        const children = (shell?.children ?? []).filter((route) => route.outlet === undefined);
         expect(children.map((child) => child.path)).toEqual([
             "",
             "perfil",
@@ -220,33 +230,84 @@ describe("app.routes", () => {
             expect(navEntry(harness, "/cuentas")).not.toBeNull();
         });
 
-        it("/cuentas/nueva carga el formulario de alta, no el detalle de una cuenta «nueva»", async () => {
-            setup("authenticated");
+        it("el enlace anterior /cuentas/nueva abre el alta como modal sobre la lista, no el detalle de una cuenta «nueva»", async () => {
+            const router = setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/cuentas/nueva", ShellComponent);
-            expect(dom(harness).querySelector("zx-account-form-page")).not.toBeNull();
+            expect(router.url).toBe("/cuentas(modal:cuenta/nueva)");
+            expect(dom(harness).querySelector("zx-accounts-page")).not.toBeNull();
             expect(dom(harness).querySelector("zx-account-detail-page")).toBeNull();
-            expect(document.title).toBe("Nueva cuenta · Zephyrus");
+            expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
+            expect(document.title).toBe("Cuentas · Zephyrus");
+            await vi.waitFor(async () => {
+                await settleModal();
+                expect(document.querySelector("zx-account-form-dialog")).not.toBeNull();
+            });
         });
 
-        it("/cuentas/:id carga el detalle y /cuentas/:id/editar el formulario, cada uno con su título", async () => {
-            setup("authenticated");
+        it("/cuentas/:id carga el detalle y el enlace anterior /cuentas/:id/editar abre el modal sobre el detalle", async () => {
+            const router = setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/cuentas/abc", ShellComponent);
             expect(dom(harness).querySelector("zx-account-detail-page")).not.toBeNull();
             expect(document.title).toBe("Detalle de cuenta · Zephyrus");
             await harness.navigateByUrl("/cuentas/abc/editar", ShellComponent);
-            expect(dom(harness).querySelector("zx-account-form-page")).not.toBeNull();
-            expect(document.title).toBe("Editar cuenta · Zephyrus");
+            expect(router.url).toBe("/cuentas/abc(modal:cuenta/abc/editar)");
+            expect(dom(harness).querySelector("zx-account-detail-page")).not.toBeNull();
+            expect(document.title).toBe("Detalle de cuenta · Zephyrus");
         });
 
-        it.each(["/cuentas/nueva", "/cuentas/abc/editar"])("un lector que abre %s vuelve a /cuentas", async (url) => {
-            const router = setup("authenticated", "READER");
+        it("el enlace anterior conserva la query al abrir el modal", async () => {
+            const router = setup("authenticated");
             const harness = await RouterTestingHarness.create();
-            await harness.navigateByUrl(url, ShellComponent);
-            expect(router.url).toBe("/cuentas");
-            expect(dom(harness).querySelector("zx-accounts-page")).not.toBeNull();
+            await harness.navigateByUrl("/cuentas/nueva?x=1", ShellComponent);
+            expect(router.url).toBe("/cuentas(modal:cuenta/nueva)?x=1");
         });
+
+        it("las rutas auxiliares del modal llevan writeAccessGuard y la guarda de salida con el tamaño y la altura de cada formulario", async () => {
+            const aux = (routes.find((route) => route.path === "")?.children ?? []).filter(
+                (route) => route.outlet === "modal",
+            );
+            expect(aux.map((route) => route.path)).toEqual(["cuenta/nueva", "cuenta/:id/editar"]);
+            for (const route of aux) {
+                expect(route.canActivate).toEqual([writeAccessGuard]);
+                expect(route.canDeactivate).toEqual([modalLeaveGuard]);
+                expect(route.component).toBeUndefined();
+                expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(ModalRouteHostComponent);
+            }
+            expect(aux[0]?.data?.["modal"]).toMatchObject({ size: "xl", tall: true });
+            expect(aux[1]?.data?.["modal"]).toMatchObject({ size: "xl" });
+            expect((aux[1]?.data?.["modal"] as { tall?: boolean }).tall).toBeUndefined();
+        });
+
+        it("sin origen (enlace directo) el modal abre sobre Inicio", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/(modal:cuenta/nueva)", ShellComponent);
+            expect(router.url).toBe("/(modal:cuenta/nueva)");
+            expect(dom(harness).querySelector("zx-dashboard-page")).not.toBeNull();
+            expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
+        });
+
+        it("un modal abierto no cambia la sección activa de la cabecera", async () => {
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/cuentas(modal:cuenta/nueva)", ShellComponent);
+            const link = dom(harness).querySelector('zx-top-nav a[href^="/cuentas"]');
+            expect(link?.getAttribute("aria-current")).toBe("page");
+            expect(link?.textContent).toContain("Cuentas");
+        });
+
+        it.each(["/cuentas/nueva", "/cuentas/abc/editar", "/cuentas(modal:cuenta/nueva)"])(
+            "un lector que abre %s vuelve a /cuentas sin modal",
+            async (url) => {
+                const router = setup("authenticated", "READER");
+                const harness = await RouterTestingHarness.create();
+                await harness.navigateByUrl(url, ShellComponent);
+                expect(router.url).toBe("/cuentas");
+                expect(dom(harness).querySelector("zx-accounts-page")).not.toBeNull();
+            },
+        );
 
         it("sin sesión, /cuentas lleva a /acceso conservando el retorno", async () => {
             const router = setup("anonymous");

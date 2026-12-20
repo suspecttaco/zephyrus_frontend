@@ -1,4 +1,5 @@
 import {
+    accountTotals,
     buildCreateBody,
     buildUpdateBody,
     chargedDebt,
@@ -11,6 +12,7 @@ import {
     orderAccounts,
     parseIntegerInRange,
     paymentDeadlineOf,
+    sectionFigure,
     sortByName,
     usagePercent,
     type Account,
@@ -467,5 +469,112 @@ describe("dueBadge", () => {
 
     it("sin entrada de cortes no hay insignia", () => {
         expect(dueBadge(undefined, 1000)).toBeNull();
+    });
+});
+
+describe("accountTotals", () => {
+    const debit = (id: string, balanceInCents: number) => ({
+        id,
+        name: id,
+        type: "DEBIT" as const,
+        balanceInCents,
+        creditLimitInCents: null,
+        availableCreditInCents: null,
+    });
+    const cash = (id: string, balanceInCents: number) => ({ ...debit(id, balanceInCents), type: "CASH" as const });
+    const card = (id: string, balanceInCents: number, limit: number | null, available: number | null) => ({
+        id,
+        name: id,
+        type: "CREDIT" as const,
+        balanceInCents,
+        creditLimitInCents: limit,
+        availableCreditInCents: available,
+    });
+
+    it("suma la liquidez de débito y efectivo, la deuda cargada y el crédito disponible", () => {
+        const totals = accountTotals([
+            debit("d1", 1_200_000),
+            debit("d2", 2_055_000),
+            cash("c1", 80_000),
+            card("t1", 200_000, 4_000_000, 3_800_000),
+            card("t2", 45_000, 2_000_000, 1_955_000),
+        ]);
+        expect(totals).toEqual({
+            liquidityInCents: 3_335_000,
+            chargedDebtInCents: 245_000,
+            availableCreditInCents: 5_755_000,
+            creditLimitInCents: 6_000_000,
+            hasCredit: true,
+        });
+    });
+
+    it("sin tarjetas no hay crédito y las cifras de tarjeta valen cero", () => {
+        const totals = accountTotals([debit("d1", 500), cash("c1", 250)]);
+        expect(totals.hasCredit).toBe(false);
+        expect(totals.liquidityInCents).toBe(750);
+        expect(totals.chargedDebtInCents).toBe(0);
+        expect(totals.availableCreditInCents).toBe(0);
+    });
+
+    it("un saldo a favor de la tarjeta no resta deuda y un saldo negativo de débito sí resta liquidez", () => {
+        const totals = accountTotals([debit("d1", -300), card("t1", -25_000, 4_000_000, 4_025_000)]);
+        expect(totals.chargedDebtInCents).toBe(0);
+        expect(totals.liquidityInCents).toBe(-300);
+    });
+
+    it("los límites y disponibles nulos cuentan como cero", () => {
+        const totals = accountTotals([card("t1", 0, null, null)]);
+        expect(totals.creditLimitInCents).toBe(0);
+        expect(totals.availableCreditInCents).toBe(0);
+        expect(totals.hasCredit).toBe(true);
+    });
+
+    it("lista vacía: todo en cero", () => {
+        expect(accountTotals([])).toEqual({
+            liquidityInCents: 0,
+            chargedDebtInCents: 0,
+            availableCreditInCents: 0,
+            creditLimitInCents: 0,
+            hasCredit: false,
+        });
+    });
+});
+
+describe("sectionFigure", () => {
+    const base = { id: "x", name: "x", availableCreditInCents: null };
+
+    it("crédito: el límite total de la sección", () => {
+        const group = {
+            type: "CREDIT" as const,
+            accounts: [
+                { ...base, type: "CREDIT" as const, balanceInCents: 0, creditLimitInCents: 4_000_000 },
+                { ...base, id: "y", type: "CREDIT" as const, balanceInCents: 0, creditLimitInCents: 3_000_000 },
+            ],
+        };
+        expect(sectionFigure(group)).toEqual({ kind: "limit", cents: 7_000_000 });
+    });
+
+    it("débito y efectivo: el subtotal del saldo, que puede ser negativo", () => {
+        const debit = {
+            type: "DEBIT" as const,
+            accounts: [
+                { ...base, type: "DEBIT" as const, balanceInCents: 1_000, creditLimitInCents: null },
+                { ...base, id: "y", type: "DEBIT" as const, balanceInCents: -4_000, creditLimitInCents: null },
+            ],
+        };
+        expect(sectionFigure(debit)).toEqual({ kind: "balance", cents: -3_000 });
+        const cash = {
+            type: "CASH" as const,
+            accounts: [{ ...base, type: "CASH" as const, balanceInCents: 80_000, creditLimitInCents: null }],
+        };
+        expect(sectionFigure(cash)).toEqual({ kind: "balance", cents: 80_000 });
+    });
+
+    it("una sección de crédito sin límites declarados suma cero", () => {
+        const group = {
+            type: "CREDIT" as const,
+            accounts: [{ ...base, type: "CREDIT" as const, balanceInCents: 0, creditLimitInCents: null }],
+        };
+        expect(sectionFigure(group)).toEqual({ kind: "limit", cents: 0 });
     });
 });

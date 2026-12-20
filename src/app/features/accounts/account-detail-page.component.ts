@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@a
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { buttonClasses, ErrorStateComponent, SkeletonComponent } from "@app/shared";
+import { buttonClasses, ErrorStateComponent, onModalOutcome, SkeletonComponent } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { AccountDetailHeaderComponent } from "./account-detail-header.component";
 import { AccountInstallmentsComponent } from "./account-installments.component";
@@ -100,6 +100,11 @@ export class AccountDetailPageComponent {
 
     constructor() {
         void this.load();
+        onModalOutcome(["account-saved"], (event) => {
+            if (event.id === this.accountId) {
+                void this.refreshSummary();
+            }
+        });
     }
 
     protected async load(): Promise<void> {

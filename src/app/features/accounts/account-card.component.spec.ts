@@ -34,25 +34,32 @@ function setup(data: Account = account(), canWrite = true, due: DueBadge | null 
 }
 
 describe("AccountCardComponent", () => {
-    it("débito: etiqueta, nombre, saldo en pesos y leyenda «Saldo disponible»", () => {
+    it("débito: nombre, «Saldo disponible» y el saldo en pesos, sin barra ni etiqueta de tipo", () => {
         const { el, text } = setup();
-        expect(text()).toContain("Débito");
         expect(query(el, "h3").textContent.trim()).toBe("Nómina BBVA");
         expect(text()).toContain("$18,450.00");
         expect(text()).toContain("Saldo disponible");
         expect(el.querySelector("zx-progress-bar")).toBeNull();
+        expect(el.querySelector("zx-badge")).toBeNull();
     });
 
-    it("efectivo: etiqueta «Efectivo» con su saldo", () => {
+    it("efectivo con su saldo", () => {
         const { text } = setup(account({ type: "CASH", name: "Cartera", balanceInCents: 50_000 }));
-        expect(text()).toContain("Efectivo");
+        expect(text()).toContain("Cartera");
         expect(text()).toContain("$500.00");
         expect(text()).toContain("Saldo disponible");
     });
 
+    it("débito negativo se pinta de error y positivo de éxito", () => {
+        expect(query(setup().el, "[data-testid='account-amount']").className).toContain("text-success");
+        TestBed.resetTestingModule();
+        expect(
+            query(setup(account({ balanceInCents: -500 })).el, "[data-testid='account-amount']").className,
+        ).toContain("text-error");
+    });
+
     it("crédito: deuda cargada, barra con 31 %, límite y «Corte día 18 · Disponible $27,700.00»", () => {
         const { el, text } = setup(creditAccount());
-        expect(text()).toContain("Crédito");
         expect(text()).toContain("$12,300.00");
         expect(text()).toContain("Deuda cargada");
         expect(text()).toContain("Uso del límite (31 %)");
@@ -61,14 +68,36 @@ describe("AccountCardComponent", () => {
         const bar = query(el, "[role='progressbar']");
         expect(bar.getAttribute("aria-valuenow")).toBe("31");
         expect(bar.getAttribute("aria-label")).toBe("Uso del límite");
+        expect(query(el, "[data-testid='account-amount']").className).toContain("text-error");
+    });
+
+    it("crédito al 92 % del límite avisa con el color de aviso en el texto y en la barra", () => {
+        const { el } = setup(
+            creditAccount({
+                balanceInCents: 1_840_000,
+                availableCreditInCents: 160_000,
+                creditLimitInCents: 2_000_000,
+            }),
+        );
+        const label = [...el.querySelectorAll("span")].find((span) =>
+            span.textContent.includes("Uso del límite (92 %)"),
+        );
+        expect(label?.className).toContain("text-warning");
+        expect(query(el, "[role='progressbar'] > div").className).toContain("bg-warning");
+    });
+
+    it("crédito al 100 % marca la barra como excedida", () => {
+        const { el } = setup(creditAccount({ balanceInCents: 4_000_000, availableCreditInCents: 0 }));
+        expect(query(el, "[role='progressbar']").className).toContain("bg-error-container");
     });
 
     it("crédito con saldo negativo muestra «Saldo a favor» con el importe positivo", () => {
-        const { text } = setup(creditAccount({ balanceInCents: -25_000, availableCreditInCents: 4_025_000 }));
+        const { text, el } = setup(creditAccount({ balanceInCents: -25_000, availableCreditInCents: 4_025_000 }));
         expect(text()).toContain("Saldo a favor");
         expect(text()).toContain("$250.00");
         expect(text()).not.toContain("-$250.00");
         expect(text()).not.toContain("Deuda cargada");
+        expect(query(el, "[data-testid='account-amount']").className).toContain("text-success");
     });
 
     it("crédito sin día de corte omite «Corte día»", () => {
@@ -81,59 +110,100 @@ describe("AccountCardComponent", () => {
         const { el, text } = setup(creditAccount({ balanceInCents: 0, availableCreditInCents: 4_000_000 }));
         expect(text()).toContain("$0.00");
         expect(query(el, "[role='progressbar']").getAttribute("aria-valuenow")).toBe("0");
+        expect(query(el, "[data-testid='account-amount']").className).toContain("text-on-surface");
     });
 
-    it("las acciones llevan el nombre de la cuenta y el detalle enlaza a /cuentas/:id", () => {
+    it("el título lleva id estable y tabindex -1 para recibir el foco tras guardar", () => {
         const { el } = setup();
-        const edit = query(el, "a[aria-label='Editar Nómina BBVA']");
-        expect(edit.getAttribute("href")).toBe(`/cuentas/${ID}/editar`);
-        expect(query(el, "button[aria-label='Eliminar Nómina BBVA']")).toBeTruthy();
-        const detail = [...el.querySelectorAll("a")].find((link) => link.textContent.includes("Ver detalle"));
-        expect(detail?.getAttribute("href")).toBe(`/cuentas/${ID}`);
+        const title = query(el, "h3");
+        expect(title.id).toBe(`zx-account-${ID}`);
+        expect(title.getAttribute("tabindex")).toBe("-1");
+        expect(query(el, "article").getAttribute("aria-labelledby")).toBe(title.id);
     });
 
-    it("«Eliminar» emite la cuenta", () => {
-        const { el, host } = setup();
-        query(el, "button[aria-label='Eliminar Nómina BBVA']").click();
-        expect(host.removed.map((item) => item.id)).toEqual([ID]);
+    describe("acciones", () => {
+        it("«Detalle» enlaza a /cuentas/:id con nombre accesible «Ver detalle de {nombre}»", () => {
+            const { el } = setup();
+            const detail = query(el, "a[aria-label='Ver detalle de Nómina BBVA']");
+            expect(detail.getAttribute("href")).toBe(`/cuentas/${ID}`);
+            expect(detail.textContent.trim()).toBe("Detalle");
+        });
+
+        it("«Editar» abre el modal auxiliar sobre la vista actual y conserva la query", () => {
+            const { el } = setup();
+            const edit = query(el, "a[aria-label='Editar Nómina BBVA']");
+            expect(edit.getAttribute("href")).toBe(`/(modal:cuenta/${ID}/editar)`);
+        });
+
+        it("«Eliminar» emite la cuenta", () => {
+            const { el, host } = setup();
+            query(el, "button[aria-label='Eliminar Nómina BBVA']").click();
+            expect(host.removed.map((item) => item.id)).toEqual([ID]);
+        });
+
+        it("sin permiso de escritura no hay «Editar» ni «Eliminar» pero sí «Detalle»", () => {
+            const { el } = setup(account(), false);
+            expect(el.querySelector("[aria-label^='Editar']")).toBeNull();
+            expect(el.querySelector("[aria-label^='Eliminar']")).toBeNull();
+            expect(query(el, "a[aria-label^='Ver detalle']")).toBeTruthy();
+        });
+
+        it("los iconos de editar y eliminar miden 44 px (h-11 w-11) y el enlace de texto al menos 44 px de alto", () => {
+            const { el } = setup();
+            for (const selector of ["a[aria-label^='Editar']", "button[aria-label^='Eliminar']"]) {
+                const control = query(el, selector);
+                expect(control.classList.contains("h-11")).toBe(true);
+                expect(control.classList.contains("w-11")).toBe(true);
+            }
+            expect(query(el, "a[aria-label^='Ver detalle']").classList.contains("min-h-11")).toBe(true);
+        });
     });
 
-    it("sin permiso de escritura no hay «Editar» ni «Eliminar» pero sí «Ver detalle»", () => {
-        const { el, text } = setup(account(), false);
-        expect(el.querySelector("[aria-label^='Editar']")).toBeNull();
-        expect(el.querySelector("[aria-label^='Eliminar']")).toBeNull();
-        expect(text()).toContain("Ver detalle");
-    });
+    describe("un solo botón de pago o de cortes (D7)", () => {
+        const cutoffs = (el: HTMLElement) =>
+            el.querySelector<HTMLAnchorElement>("[data-testid='account-cutoffs-link']");
+        const pay = (el: HTMLElement) => el.querySelector<HTMLAnchorElement>("[data-testid='account-pay-link']");
 
-    it("los botones de icono miden 44 px (h-11 w-11)", () => {
-        const { el } = setup();
-        const button = query(el, "button[aria-label^='Eliminar']");
-        expect(button.classList.contains("h-11")).toBe(true);
-        expect(button.classList.contains("w-11")).toBe(true);
-    });
-
-    describe("enlace a cortes y pagos", () => {
-        const link = (el: HTMLElement) => el.querySelector<HTMLAnchorElement>("[data-testid='account-cutoffs-link']");
-
-        it("una tarjeta con día de corte enlaza «Cortes y pagos» al ciclo con nombre accesible", () => {
+        it("crédito con deuda y permiso de escritura: «Pagar» y nada de «Cortes»", () => {
             const { el } = setup(creditAccount({ id: ID }));
-            expect(link(el)?.getAttribute("href")).toBe(`/cortes/${ID}`);
-            expect(link(el)?.textContent.replace(/\s+/g, " ").trim()).toBe("Cortes y pagos de Tarjeta Oro");
+            expect(pay(el)?.getAttribute("href")).toBe(`/cortes/${ID}/pagar?origen=cuenta`);
+            expect(pay(el)?.getAttribute("aria-label")).toBe("Pagar Tarjeta Oro");
+            expect(pay(el)?.textContent.trim()).toBe("Pagar");
+            expect(cutoffs(el)).toBeNull();
+        });
+
+        it("crédito sin deuda: «Cortes» al ciclo con nombre accesible", () => {
+            const { el } = setup(creditAccount({ id: ID, balanceInCents: 0, availableCreditInCents: 4_000_000 }));
+            expect(pay(el)).toBeNull();
+            expect(cutoffs(el)?.getAttribute("href")).toBe(`/cortes/${ID}`);
+            expect(cutoffs(el)?.textContent.trim()).toBe("Cortes");
+            expect(cutoffs(el)?.getAttribute("aria-label")).toBe("Ver cortes de Tarjeta Oro");
+        });
+
+        it("un lector con deuda ve «Cortes», no «Pagar»", () => {
+            const { el } = setup(creditAccount(), false);
+            expect(pay(el)).toBeNull();
+            expect(cutoffs(el)).not.toBeNull();
         });
 
         it("una tarjeta sin día de corte enlaza a la lista /cortes", () => {
-            const { el } = setup(creditAccount({ cutOffDay: null }));
-            expect(link(el)?.getAttribute("href")).toBe("/cortes");
+            const { el } = setup(creditAccount({ cutOffDay: null, balanceInCents: 0 }));
+            expect(cutoffs(el)?.getAttribute("href")).toBe("/cortes");
         });
 
-        it("débito y efectivo no ofrecen el enlace", () => {
-            expect(link(setup(account()).el)).toBeNull();
+        it("débito y efectivo no ofrecen ninguno de los dos", () => {
+            const { el } = setup(account());
+            expect(pay(el)).toBeNull();
+            expect(cutoffs(el)).toBeNull();
             TestBed.resetTestingModule();
-            expect(link(setup(account({ type: "CASH" })).el)).toBeNull();
+            const cash = setup(account({ type: "CASH" }));
+            expect(pay(cash.el)).toBeNull();
+            expect(cutoffs(cash.el)).toBeNull();
         });
 
-        it("un lector también ve el enlace", () => {
-            expect(link(setup(creditAccount(), false).el)).not.toBeNull();
+        it("«Pagar» mide al menos 44 px de alto", () => {
+            const { el } = setup(creditAccount());
+            expect(pay(el)?.classList.contains("min-h-11")).toBe(true);
         });
     });
 
@@ -166,28 +236,27 @@ describe("AccountCardComponent", () => {
                 expect(text()).toContain(expected);
             }
             expect(text()).toContain("Corte día 18 · Disponible $27,700.00");
-            expect(text()).toContain("Cortes y pagos");
-            expect(text()).toContain("Ver detalle");
+            expect(text()).toContain("Pagar");
+            expect(text()).toContain("Detalle");
             expect(el.querySelector("a[aria-label='Editar Tarjeta Oro']")).not.toBeNull();
             expect(el.querySelector("button[aria-label='Eliminar Tarjeta Oro']")).not.toBeNull();
         });
     });
 
-    describe("tarjeta compacta de débito y efectivo", () => {
+    describe("fila de débito y efectivo", () => {
         it.each([
             ["débito", account()],
             ["efectivo", account({ type: "CASH", name: "Cartera" })],
-        ])("%s: sin altura de relleno y el pie con una sola acción", (_name, data) => {
+        ])("%s: fila compacta con nombre, leyenda, importe y las tres acciones", (_name, data) => {
             const { el } = setup(data);
             const article = query(el, "article");
-            expect(article.classList.contains("justify-between")).toBe(false);
-            expect(article.classList.contains("h-full")).toBe(true);
-            const footer = query(el, "footer");
-            expect(footer.classList.contains("justify-end")).toBe(true);
-            expect(footer.classList.contains("mt-auto")).toBe(true);
-            expect(
-                [...footer.querySelectorAll("a")].map((link) => link.textContent.replace(/\s+/g, " ").trim()),
-            ).toEqual(["Ver detalle de " + data.name]);
+            expect(article.className).toContain("justify-between");
+            expect(article.className).not.toContain("lg:grid");
+            expect([...el.querySelectorAll("a, button")].map((control) => control.getAttribute("aria-label"))).toEqual([
+                `Ver detalle de ${data.name}`,
+                `Editar ${data.name}`,
+                `Eliminar ${data.name}`,
+            ]);
         });
     });
 });
