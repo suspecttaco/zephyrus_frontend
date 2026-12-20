@@ -37,13 +37,27 @@ const second = (): DashboardAccounts["items"][number] => ({
 });
 
 describe("DashboardAccountsComponent: secciones por tipo", () => {
-    it("encabezado «Mis cuentas» y una sección por tipo en la secuencia Crédito, Débito, Efectivo", () => {
+    it("encabezado «Cuentas y tarjetas» con «Administrar» a /cuentas y una sección por tipo en la secuencia Crédito, Débito, Efectivo", () => {
         const v = setup(fullSummary().accounts);
-        expect(query(v.el, "h2").textContent.trim()).toBe("Mis cuentas");
+        expect(query(v.el, "h2").textContent.trim()).toBe("Cuentas y tarjetas");
+        expect(query(v.el, "[data-testid='manage-accounts']").getAttribute("href")).toBe("/cuentas");
+        expect(query(v.el, "[data-testid='manage-accounts']").textContent.trim()).toBe("Administrar");
         expect(v.el.querySelector("section")?.getAttribute("aria-labelledby")).toBe("dash-accounts-title");
         expect(v.sections()).toEqual(["CREDIT", "DEBIT", "CASH"]);
         const headings = [...v.el.querySelectorAll("h3")].map((h) => spacedText(h));
-        expect(headings).toEqual(["Crédito 1 cuenta", "Débito 1 cuenta", "Efectivo 1 cuenta"]);
+        expect(headings).toEqual([
+            "Crédito 1 cuenta · 25 % usado ($2,500.00 este mes)",
+            "Débito 1 cuenta",
+            "Efectivo 1 cuenta",
+        ]);
+    });
+
+    it("la cabecera de Crédito dice solo lo que vence si no hay porcentaje y suma todas las tarjetas", () => {
+        const base = fullSummary().accounts;
+        const accounts = { ...base, creditUtilizationPercent: null, items: [...base.items, second()] };
+        const cards = [card(), card({ accountId: ORO, name: "Oro", dueThisMonthInCents: 5_000 })];
+        const v = setup(accounts, cards);
+        expect(spacedText(query(v.el, "[data-testid='credit-heading']"))).toBe("· $2,550.00 este mes");
     });
 
     it("un tipo sin cuentas no muestra sección y el conteo se pluraliza", () => {
@@ -184,10 +198,9 @@ describe("DashboardAccountsComponent: estados y entrada", () => {
         expect(rows.every((row) => row.classList.contains("zx-item-in"))).toBe(true);
     });
 
-    it("cada tarjeta de crédito ocupa una fila completa y la rejilla conserva columnas de 14rem", () => {
+    it("las tarjetas de crédito van en una columna y las demás cuentas en una lista con divisores", () => {
         const v = setup(fullSummary().accounts);
-        const credit = query(v.el, "[data-testid='type-section-CREDIT'] li");
-        expect(credit.classList.contains("col-span-full")).toBe(true);
-        expect(query(v.el, "[data-testid='type-section-CREDIT'] ul").className).toContain("minmax(14rem,1fr)");
+        expect(query(v.el, "[data-testid='type-section-CREDIT'] ul").className).toContain("flex-col");
+        expect(query(v.el, "[data-testid='type-section-DEBIT'] ul").className).toContain("divide-y");
     });
 });

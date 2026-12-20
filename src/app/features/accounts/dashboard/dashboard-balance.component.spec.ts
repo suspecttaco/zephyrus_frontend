@@ -1,155 +1,166 @@
 import { TestBed } from "@angular/core/testing";
-import { provideRouter } from "@angular/router";
 import { query, spacedText } from "@app/testing/dom";
 import { DashboardBalanceComponent } from "./dashboard-balance.component";
 import { emptySummary, fullSummary } from "./dashboard-fixtures";
 import type { DashboardAccounts } from "./dashboard-model";
 
-function setup(accounts: DashboardAccounts, month = fullSummary().monthMovements, due = 300_000) {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+function setup(
+    accounts: DashboardAccounts = fullSummary().accounts,
+    month = fullSummary().monthMovements,
+    extra: { due?: number; updated?: string | null; userName?: string } = {},
+) {
     const fixture = TestBed.createComponent(DashboardBalanceComponent);
     fixture.componentRef.setInput("accounts", accounts);
     fixture.componentRef.setInput("month", month);
-    fixture.componentRef.setInput("dueInCents", due);
+    fixture.componentRef.setInput("dueInCents", extra.due ?? 300_000);
+    fixture.componentRef.setInput("date", "sábado, 19 de diciembre");
+    fixture.componentRef.setInput("updated", extra.updated === undefined ? "13:36" : extra.updated);
+    fixture.componentRef.setInput("userName", extra.userName ?? "Ana Gómez");
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    return { el, boxes: () => [...el.querySelectorAll("[data-testid='type-boxes'] > li")].map((li) => spacedText(li)) };
+    const text = (testId: string) => spacedText(query(el, `[data-testid='${testId}']`));
+    return { el, text };
 }
 
-describe("DashboardBalanceComponent", () => {
-    it("muestra el saldo total con su encabezado y el enlace «Administrar cuentas»", () => {
-        const v = setup(fullSummary().accounts);
-        expect(query(v.el, "h2").textContent.trim()).toBe("Saldo total disponible");
-        expect(query(v.el, "[data-testid='assets']").textContent.trim()).toBe("$20,000.00");
-        expect(v.el.querySelector("section")?.getAttribute("aria-labelledby")).toBe("dash-balance-title");
-        const link = [...v.el.querySelectorAll("a")].find((a) => a.textContent.includes("Administrar cuentas"));
-        expect(link?.getAttribute("href")).toBe("/cuentas");
+describe("DashboardBalanceComponent: apertura", () => {
+    it("el único h1 dice «Tu liquidez disponible hoy es» con el saldo de débito y efectivo", () => {
+        const v = setup();
+        const headings = v.el.querySelectorAll("h1");
+        expect(headings).toHaveLength(1);
+        expect(spacedText(headings[0])).toBe("Tu liquidez disponible hoy es $20,000.00");
+        expect(v.text("assets")).toBe("$20,000.00");
+        expect(spacedText(query(v.el, "[data-testid='hero-total-label']"))).toBe("Saldo Total Disponible");
+        expect(v.el.querySelector("section")?.getAttribute("aria-labelledby")).toBe(headings[0].id);
     });
 
-    it("un recuadro por tipo presente, en la secuencia de las secciones, con el crédito disponible y su apoyo", () => {
-        const v = setup(fullSummary().accounts);
-        expect(v.boxes()).toEqual(["Crédito disponible $7,500.00", "Débito $18,450.00", "Efectivo $1,550.00"]);
+    it("la línea superior lleva la fecha, «Actualizado a las» con aria-live y el nombre", () => {
+        const v = setup();
+        expect(spacedText(query(v.el, "[data-testid='hero-kicker']"))).toBe(
+            "sábado, 19 de diciembre · Actualizado a las 13:36 · Ana Gómez",
+        );
+        const updated = query(v.el, "[data-testid='updated']");
+        expect(updated.getAttribute("aria-live")).toBe("polite");
+        expect(updated.textContent.trim()).toBe("Actualizado a las 13:36");
     });
 
-    it("sin tarjetas no hay recuadro de crédito y una sola cuenta deja un solo recuadro", () => {
+    it("sin hora ni nombre la línea superior solo trae la fecha", () => {
+        const v = setup(undefined, undefined, { updated: null, userName: "" });
+        expect(spacedText(query(v.el, "[data-testid='hero-kicker']"))).toBe("sábado, 19 de diciembre");
+        expect(v.el.querySelector("[data-testid='updated']")).toBeNull();
+    });
+
+    it("la frase reparte el saldo en débito y efectivo y dice cuánto queda tras pagar el mes", () => {
+        const v = setup();
+        expect(v.text("type-box-DEBIT")).toBe("$18,450.00");
+        expect(v.text("type-box-CASH")).toBe("$1,550.00");
+        expect(v.text("after-month")).toBe("$17,000.00");
+        const sentence = spacedText(query(v.el, "[data-testid='after-month']").closest("p, div") ?? v.el);
+        expect(sentence).toBe(
+            "Repartida en $18,450.00 de débito y $1,550.00 en efectivo. Tras pagar este mes (orientativo): $17,000.00 .",
+        );
+    });
+
+    it("sin cuentas el reparto y el saldo son cero y no hay línea de apoyo de crédito", () => {
+        const v = setup(emptySummary().accounts, emptySummary().monthMovements, { due: 0 });
+        expect(v.text("assets")).toBe("$0.00");
+        expect(v.text("type-box-DEBIT")).toBe("$0.00");
+        expect(v.text("type-box-CASH")).toBe("$0.00");
+        expect(v.el.querySelector("[data-testid='credit-support']")).toBeNull();
+    });
+
+    it("un saldo y un patrimonio negativos llevan signo y color de error", () => {
         const base = fullSummary().accounts;
-        const noCredit = setup({ ...base, byType: base.byType.filter((group) => group.type !== "CREDIT") });
-        expect(noCredit.boxes()).toEqual(["Débito $18,450.00", "Efectivo $1,550.00"]);
-        TestBed.resetTestingModule();
-        const single = setup({ ...base, byType: [{ type: "DEBIT", count: 1, balanceInCents: 500 }] });
-        expect(single.boxes()).toEqual(["Débito $5.00"]);
-    });
-
-    it("sin cuentas no pinta recuadros y los chips por tipo ya no existen", () => {
-        const v = setup(emptySummary().accounts);
-        expect(v.el.querySelector("[data-testid='type-boxes']")).toBeNull();
-        expect(v.el.querySelector("[data-testid='type-chips']")).toBeNull();
-    });
-
-    it("el patrimonio neto y la deuda a plazos son líneas de definición, no recuadros", () => {
-        const v = setup(fullSummary().accounts);
-        const lines = [...v.el.querySelectorAll("dl > div")].map((item) => spacedText(item));
-        expect(lines).toEqual(["Patrimonio neto $16,300.00", "Deuda a plazos $1,200.00"]);
-        expect(v.el.querySelectorAll("dl > div.bg-surface-container-low")).toHaveLength(0);
-    });
-
-    it("un saldo y un patrimonio negativos llevan signo y tono de error, no solo color", () => {
-        const base = fullSummary().accounts;
-        const v = setup({
-            ...base,
-            assetsInCents: -12_300,
-            netWorthInCents: -50_000,
-            byType: [{ type: "DEBIT", count: 1, balanceInCents: -12_300 }],
-        });
-        const assets = query(v.el, "[data-testid='assets']");
-        expect(assets.textContent.trim()).toContain("-");
-        expect(assets.className).toContain("text-error");
+        const v = setup({ ...base, assetsInCents: -12_300, netWorthInCents: -50_000 }, undefined, { due: 0 });
+        expect(v.text("assets")).toBe("-$123.00");
+        expect(query(v.el, "[data-testid='assets']").className).toContain("text-error");
+        expect(v.text("net-worth")).toBe("-$500.00");
         expect(query(v.el, "[data-testid='net-worth']").className).toContain("text-error");
-        expect(v.boxes()[0]).toContain("-$123.00");
+        expect(query(v.el, "[data-testid='after-month']").className).toContain("text-error");
+    });
+});
+
+describe("DashboardBalanceComponent: recuadros, barra y cifras", () => {
+    it("«Flujo neto del mes» lleva signo y «Crédito disponible» su línea de apoyo con porcentaje", () => {
+        const v = setup();
+        expect(v.text("total-net")).toBe("+$3,750.00");
+        expect(spacedText(query(v.el, "[data-testid='type-box-CREDIT']"))).toBe(
+            "Crédito disponible $7,500.00 Usado $2,500.00 de $10,000.00 · 25 %",
+        );
+        expect(v.text("credit-used")).toBe("$2,500.00");
+        expect(v.text("credit-limit")).toBe("$10,000.00");
+        expect(v.text("credit-percent")).toBe("25 %");
     });
 
-    it("los recuadros entran con la animación escalonada del sistema", () => {
-        const v = setup(fullSummary().accounts);
-        const items = [...v.el.querySelectorAll("[data-testid='type-boxes'] > li")];
-        expect(items.every((li) => li.classList.contains("zx-item-in"))).toBe(true);
+    it("un flujo neto negativo cambia el recuadro a tono de error", () => {
+        const month = { ...fullSummary().monthMovements, netInCents: -80_000 };
+        const v = setup(undefined, month);
+        const box = query(v.el, "[data-testid='total-net']").closest("div") ?? v.el;
+        expect(box.className).toContain("bg-error-container");
+        expect(v.text("total-net")).toBe("-$800.00");
     });
 
-    it("sin porcentaje de uso el recuadro de crédito conserva su apoyo y no hay anillo de crédito", () => {
-        const base = fullSummary().accounts;
-        const v = setup({ ...base, creditUtilizationPercent: null });
-        expect(v.boxes()[0]).toBe("Crédito disponible $7,500.00 Usado $2,500.00 de $10,000.00");
-        expect(v.el.querySelector("[data-testid=credit-panel]")).toBeNull();
+    it("la barra de egresos sobre ingresos dice el porcentaje y mide lo gastado", () => {
+        const v = setup();
+        expect(v.text("flow-percent")).toBe("25 % gastado");
+        expect(v.text("total-transfer")).toBe("Transferencias (1): $10.00");
+        const bar = query(v.el, "[data-testid='spent-bar']");
+        expect(bar.getAttribute("role")).toBe("img");
+        expect(bar.getAttribute("aria-label")).toContain("gastaste 25 % de tus ingresos");
+        const [kept, spent] = [...bar.children] as HTMLElement[];
+        expect(spent.style.width).toBe("25%");
+        expect(kept.style.width).toBe("75%");
     });
 
-    it("el flujo del mes lleva las cuatro cifras con sus conteos y el porcentaje gastado al centro", () => {
-        const v = setup(fullSummary().accounts);
-        const panel = spacedText(query(v.el, "[data-testid=flow-panel]"));
-        expect(spacedText(query(v.el, "[data-testid=total-income]"))).toBe("$5,000.00 · 1");
-        expect(spacedText(query(v.el, "[data-testid=total-expense]"))).toBe("$1,250.00 · 2");
-        expect(spacedText(query(v.el, "[data-testid=total-net]"))).toBe("+$3,750.00");
-        expect(spacedText(query(v.el, "[data-testid=total-transfer]"))).toBe("$10.00 · 1");
-        expect(panel).toContain("Ingresos del mes");
-        expect(spacedText(query(v.el, "[data-testid=flow-percent]"))).toBe("25 %");
-        const ring = query(v.el, "[data-testid=flow-panel] zx-ring-gauge");
-        expect(ring.getAttribute("aria-label")).toBe(
+    it("sin ingresos no hay porcentaje: dice «—» y con egresos la barra queda toda de gasto", () => {
+        const month = { ...fullSummary().monthMovements, incomeInCents: 0, incomeCount: 0 };
+        const v = setup(undefined, month);
+        expect(v.text("flow-percent")).toBe("— gastado");
+        expect(
+            [...query(v.el, "[data-testid='spent-bar']").children].map((el) => (el as HTMLElement).style.width),
+        ).toEqual(["0%", "100%"]);
+    });
+
+    it("las cuatro cifras del mes llevan su recuento y su signo", () => {
+        const v = setup();
+        expect(v.text("total-income")).toBe("+$5,000.00");
+        expect(v.text("total-expense")).toBe("-$1,250.00");
+        expect(v.text("net-worth")).toBe("$16,300.00");
+        expect(v.text("installment-debt")).toBe("$1,200.00");
+        const labels = [...v.el.querySelectorAll("dl dt")].map((dt) => spacedText(dt));
+        expect(labels).toEqual(["Ingresos del mes (1)", "Egresos del mes (2)", "Patrimonio neto", "Deuda a plazos"]);
+        expect(query(v.el, "[data-testid='total-expense']").className).toContain("text-error");
+    });
+
+    it("sin egresos la cifra de egresos queda en cero sin signo", () => {
+        const month = { ...fullSummary().monthMovements, expenseInCents: 0, expenseCount: 0 };
+        expect(setup(undefined, month).text("total-expense")).toBe("$0.00");
+    });
+});
+
+describe("DashboardBalanceComponent: anillos del móvil", () => {
+    it("son dos, se ocultan desde 768 px y llevan el crédito usado, no lo que vence en el mes", () => {
+        const v = setup(undefined, undefined, { due: 999_900 });
+        const rings = query(v.el, "[data-testid='balance-rings']");
+        expect(rings.classList.contains("md:hidden")).toBe(true);
+        expect(rings.querySelectorAll("zx-ring-gauge")).toHaveLength(2);
+        expect(v.text("credit-ring-amount")).toBe("$2,500.00");
+        expect(v.text("flow-ring-amount")).toBe("$1,250.00");
+        expect(spacedText(query(v.el, "[data-testid='credit-ring']"))).toContain("25 %");
+        expect(spacedText(query(v.el, "[data-testid='flow-ring']"))).toContain("25 %");
+    });
+
+    it("cada anillo tiene su aria-label con las cifras", () => {
+        const v = setup();
+        const labels = [...v.el.querySelectorAll("zx-ring-gauge")].map((ring) => ring.getAttribute("aria-label"));
+        expect(labels[0]).toBe("Uso del crédito: 25 % usado. Usado $2,500.00, disponible $7,500.00, límite $10,000.00");
+        expect(labels[1]).toBe(
             "Flujo del mes: gastaste 25 % de tus ingresos. Ingresos $5,000.00, gastos $1,250.00, neto $3,750.00",
         );
-        expect(query(ring, "[data-testid=ring-segment]").getAttribute("stroke-dasharray")).toBe("25 75");
     });
 
-    it("sin ingresos el flujo muestra un guion y con gastos mayores limita el anillo a una vuelta con tono de error", () => {
-        const none = setup(fullSummary().accounts, emptySummary().monthMovements);
-        expect(spacedText(query(none.el, "[data-testid=flow-percent]"))).toBe("—");
-        expect(none.el.querySelectorAll("[data-testid=flow-panel] [data-testid=ring-segment]")).toHaveLength(0);
-        TestBed.resetTestingModule();
-        const over = setup(fullSummary().accounts, {
-            ...emptySummary().monthMovements,
-            incomeInCents: 100_000,
-            expenseInCents: 125_000,
-            netInCents: -25_000,
-        });
-        expect(spacedText(query(over.el, "[data-testid=flow-percent]"))).toBe("125 %");
-        const segment = query(over.el, "[data-testid=flow-panel] [data-testid=ring-segment]");
-        expect(segment.getAttribute("stroke-dasharray")).toBe("100 0");
-        expect(segment.getAttribute("style")).toContain("--zx-error");
-    });
-
-    it("«Tras pagar lo de este mes» resta lo que vence al saldo, rotulado orientativo, y es error si queda negativo", () => {
-        const v = setup(fullSummary().accounts);
-        expect(spacedText(query(v.el, "[data-testid=after-month-box]"))).toContain(
-            "Tras pagar lo de este mes · orientativo $17,000.00",
-        );
-        expect(query(v.el, "[data-testid=after-month]").className).toContain("text-on-surface");
-        TestBed.resetTestingModule();
-        const negative = setup(fullSummary().accounts, fullSummary().monthMovements, 2_500_000);
-        const after = query(negative.el, "[data-testid=after-month]");
-        expect(after.textContent).toContain("-");
-        expect(after.className).toContain("text-error");
-    });
-
-    it("el uso del crédito es un anillo con el porcentaje al centro y usado, disponible y límite al lado", () => {
-        const v = setup(fullSummary().accounts);
-        expect(spacedText(query(v.el, "[data-testid=credit-percent]"))).toBe("25 %");
-        expect(spacedText(query(v.el, "[data-testid=credit-used]"))).toBe("$2,500.00");
-        expect(spacedText(query(v.el, "[data-testid=credit-available]"))).toBe("$7,500.00");
-        expect(spacedText(query(v.el, "[data-testid=credit-limit]"))).toBe("$10,000.00");
-        const ring = query(v.el, "[data-testid=credit-panel] zx-ring-gauge");
-        expect(ring.getAttribute("aria-label")).toBe(
-            "Uso del crédito: 25 % usado. Usado $2,500.00, disponible $7,500.00, límite $10,000.00",
-        );
-        expect(query(ring, "[data-testid=ring-segment]").getAttribute("stroke-dasharray")).toBe("25 75");
-    });
-
-    it("un uso del crédito de 125 % muestra el número real con el anillo en una vuelta y tono de error", () => {
-        const v = setup({ ...fullSummary().accounts, creditUtilizationPercent: 125 });
-        expect(spacedText(query(v.el, "[data-testid=credit-percent]"))).toBe("125 %");
-        const segment = query(v.el, "[data-testid=credit-panel] [data-testid=ring-segment]");
-        expect(segment.getAttribute("stroke-dasharray")).toBe("100 0");
-        expect(segment.getAttribute("style")).toContain("--zx-error");
-    });
-
-    it("sin tarjetas no hay anillo de crédito", () => {
-        const v = setup(emptySummary().accounts);
-        expect(v.el.querySelector("[data-testid=credit-panel]")).toBeNull();
+    it("sin porcentaje de uso el anillo de crédito dice «—»", () => {
+        const v = setup({ ...fullSummary().accounts, creditUtilizationPercent: null });
+        expect(spacedText(query(v.el, "[data-testid='credit-ring'] zx-ring-gauge"))).toBe("—");
+        expect(v.el.querySelector("[data-testid='credit-percent']")).toBeNull();
     });
 });

@@ -1,16 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { CardDirective, DisclosureComponent, MoneyPipe, ValueFlashDirective } from "@app/shared";
+import { DisclosureComponent, MoneyPipe, ValueFlashDirective } from "@app/shared";
 import { DashboardBreakdownComponent } from "./dashboard-breakdown.component";
 import { conceptsToShow, type DashboardHousehold, type DashboardSummary } from "./dashboard-model";
 import { DashboardPersonRowComponent } from "./dashboard-person-row.component";
+import { BLOCK, BLOCK_TITLE, DIVIDED_LIST, TEXT_LINK } from "./dashboard-styles";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 
 @Component({
     selector: "zx-dashboard-people",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        CardDirective,
         DashboardBreakdownComponent,
         DashboardPersonRowComponent,
         DisclosureComponent,
@@ -20,11 +20,11 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
     ],
     host: { class: "block" },
     template: `
-        <section zxCard density="compact" class="flex flex-col gap-gutter-sm" aria-labelledby="dash-owed-title">
+        <section [class]="block" aria-labelledby="dash-owed-title">
             <div class="flex items-baseline justify-between gap-gutter-md">
-                <h2 id="dash-owed-title" class="font-title text-title-lg text-on-surface">{{ texts.owedTitle }}</h2>
+                <h2 id="dash-owed-title" [class]="title">{{ texts.owedTitle }}</h2>
                 <p
-                    class="w-fit max-w-full rounded-sm font-headline text-headline-md tabular-nums break-words text-on-surface"
+                    class="m-0 w-fit max-w-full rounded-sm font-mono text-title-lg tabular-nums break-words text-primary"
                     [zxValueFlash]="owed().totalInCents"
                     data-testid="owed-total"
                 >
@@ -59,7 +59,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                     {{ texts.owedEmpty }}
                 </p>
             } @else {
-                <ul role="list" class="m-0 flex list-none flex-col divide-y divide-outline-variant p-0">
+                <ul role="list" [class]="list">
                     @for (house of owed().households; track house.groupId; let i = $index) {
                         <li class="zx-item-in flex flex-col py-gutter-xs" [style.--zx-index]="stagger(i)">
                             <div class="flex items-start justify-between gap-gutter-sm">
@@ -95,6 +95,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                     <p class="m-0 font-label text-label-md text-on-surface-variant">{{ texts.owesTruncated }}</p>
                 }
             }
+            <a [class]="link" routerLink="/balances" data-testid="balances-link">{{ texts.viewBalances }}</a>
         </section>
     `,
 })
@@ -102,6 +103,10 @@ export class DashboardPeopleComponent {
     readonly summary = input.required<DashboardSummary>();
 
     protected readonly texts = DASHBOARD_TEXTS;
+    protected readonly block = BLOCK;
+    protected readonly title = BLOCK_TITLE;
+    protected readonly list = DIVIDED_LIST;
+    protected readonly link = TEXT_LINK;
     protected readonly owed = computed(() => this.summary().owed);
     protected readonly empty = computed(() => this.owed().households.length === 0 && this.owed().persons.length === 0);
 

@@ -19,7 +19,7 @@ function setup(movements: GlobalMovement[], canWrite = true) {
     fixture.componentRef.setInput("canWrite", canWrite);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    return { el, rows: () => [...el.querySelectorAll("zx-movement-row")] };
+    return { fixture, el, rows: () => [...el.querySelectorAll("zx-movement-row")] };
 }
 
 describe("DashboardRecentComponent", () => {
@@ -101,5 +101,90 @@ describe("DashboardRecentComponent", () => {
         const v = setup([], false);
         expect(v.el.querySelector("zx-empty-state a")).toBeNull();
         expect(v.el.textContent).toContain("Cuando haya movimientos, aparecerán aquí.");
+    });
+});
+
+describe("DashboardRecentComponent: filtro local", () => {
+    const debt = {
+        debtId: "d1000000-0000-4000-8000-000000000001",
+        contactName: "Carlos",
+        amountInCents: 10_000,
+        remainingInCents: 10_000,
+        status: "ACTIVE" as const,
+    };
+    const mixed = () => [
+        globalMovement({ id: "e1", type: "EXPENSE", description: "Súper" }),
+        globalMovement({ id: "e2", type: "EXPENSE", description: "Cena", receivable: [debt] }),
+        globalMovement({ id: "i1", type: "INCOME", description: "Quincena" }),
+        globalMovement({ id: "t1", type: "TRANSFER", destinationAccountName: "Ahorro", description: "Pago parcial" }),
+    ];
+    const press = (v: ReturnType<typeof setup>, label: string) => {
+        const button = [...v.el.querySelectorAll("zx-dashboard-segmented button")].find(
+            (b) => b.textContent.trim() === label,
+        );
+        (button as HTMLElement).click();
+        v.fixture.detectChanges();
+    };
+
+    it("ofrece Todos, Egresos, Ingresos y Por cobrar con «Todos» activo y aria-pressed", () => {
+        const v = setup(mixed());
+        const group = query(v.el, "zx-dashboard-segmented [role='group']");
+        expect(group.getAttribute("aria-label")).toBe("Filtrar movimientos");
+        const buttons = [...group.querySelectorAll("button")];
+        expect(buttons.map((b) => b.textContent.trim())).toEqual(["Todos", "Egresos", "Ingresos", "Por cobrar"]);
+        expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false"]);
+        expect(buttons.every((b) => b.classList.contains("min-h-11"))).toBe(true);
+        expect(group.className).toContain("rounded-full");
+        expect(v.rows()).toHaveLength(4);
+    });
+
+    it.each([
+        ["Egresos", ["Súper", "Cena"]],
+        ["Ingresos", ["Quincena"]],
+        ["Por cobrar", ["Cena"]],
+    ])("«%s» deja solo %j sin pedir nada al backend", (label, expected) => {
+        const v = setup(mixed());
+        press(v, label);
+        const texts = v.rows().map((row) => spacedText(row));
+        expect(texts).toHaveLength(expected.length);
+        expected.forEach((description, index) => {
+            expect(texts[index]).toContain(description);
+        });
+        expect(query(v.el, `zx-dashboard-segmented button[aria-pressed='true']`).textContent.trim()).toBe(label);
+    });
+
+    it("sin coincidencias dice «Ningún movimiento reciente coincide» y volver a «Todos» restaura la lista", () => {
+        const v = setup([globalMovement({ id: "e1", type: "EXPENSE" })]);
+        press(v, "Ingresos");
+        expect(v.rows()).toHaveLength(0);
+        expect(query(v.el, "[data-testid='recent-no-match']").textContent.trim()).toBe(
+            "Ningún movimiento reciente coincide",
+        );
+        press(v, "Todos");
+        expect(v.rows()).toHaveLength(1);
+        expect(v.el.querySelector("[data-testid='recent-no-match']")).toBeNull();
+    });
+
+    it("el recuento de «Ver N más» se calcula sobre lo filtrado", () => {
+        const many = Array.from({ length: 12 }, (_, index) =>
+            globalMovement({ id: `m${String(index)}`, type: index % 2 === 0 ? "EXPENSE" : "INCOME" }),
+        );
+        const v = setup(many);
+        expect(spacedText(query(v.el, "zx-disclosure summary"))).toBe("Ver 7 más");
+        press(v, "Egresos");
+        expect(spacedText(query(v.el, "zx-disclosure summary"))).toBe("Ver 1 más");
+        expect(v.rows()).toHaveLength(6);
+        press(v, "Ingresos");
+        expect(spacedText(query(v.el, "zx-disclosure summary"))).toBe("Ver 1 más");
+    });
+
+    it("el filtro cambia el contenido con la entrada del sistema (zx-content-in)", () => {
+        const v = setup(mixed());
+        expect(v.el.querySelector("zx-dashboard-segmented + .zx-content-in")).not.toBeNull();
+    });
+
+    it("sin movimientos no hay filtro, solo el estado vacío", () => {
+        const v = setup([]);
+        expect(v.el.querySelector("zx-dashboard-segmented")).toBeNull();
     });
 });

@@ -9,6 +9,7 @@ import {
     isEmptyBoard,
     monthLabel,
     parseDays,
+    paymentLink,
     usagePercentOf,
 } from "./dashboard-model";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
@@ -293,7 +294,6 @@ describe("buildAlerts", () => {
         const { shown, hidden } = buildAlerts(withUpcoming(...items));
         expect(shown).toHaveLength(5);
         expect(hidden).toBe(3);
-        expect(DASHBOARD_TEXTS.alertsMore(hidden)).toBe("y 3 más");
     });
 
     it("cada alerta tiene un id distinto para animar su salida", () => {
@@ -387,24 +387,23 @@ describe("buildAlerts: pago de tarjeta con el estado al que pertenece la fecha",
         expect(buildAlerts(summary, true, day).shown[0].text).toBe("Visa vence en 2 días");
     });
 
-    it("la alerta de un pago recurrente confirmable declara la acción que cubre", () => {
-        const summary = emptySummary({
-            upcoming: {
-                windowDays: 30,
-                truncated: false,
-                items: [
-                    upcoming({
-                        kind: "RECURRING_PAYMENT",
-                        sourceId: "rec-1",
-                        description: "Internet",
-                        dueDate: "2026-12-14",
-                        daysUntilDue: 2,
-                    }),
-                ],
-            },
+    it("paymentLink: confirmar con ocurrencia, pagar la tarjeta o solo ver cuando no se puede escribir", () => {
+        const recurring = upcoming({
+            kind: "RECURRING_PAYMENT",
+            sourceId: "rec-1",
+            description: "Internet",
+            dueDate: "2026-12-14",
         });
-        expect(buildAlerts(summary, true).shown[0].covers).toBe("rec-1|2026-12-14");
-        expect(buildAlerts(summary, false).shown[0].covers).toBeUndefined();
+        expect(paymentLink(recurring, true)).toMatchObject({
+            commands: ["/pagos-recurrentes", "rec-1", "confirmar"],
+            label: "Confirmar",
+            queryParams: { ocurrencia: "2026-12-14", origen: "inicio" },
+        });
+        expect(paymentLink(recurring, false)?.label).toBe("Ver pago");
+        const card = upcoming({ kind: "CARD_PAYMENT", sourceId: "card-1", accountName: "Visa" });
+        expect(paymentLink(card, true)).toMatchObject({ commands: ["/cortes", "card-1", "pagar"], label: "Pagar" });
+        expect(paymentLink(card, false)).toMatchObject({ commands: ["/cortes", "card-1"], label: "Ver cortes" });
+        expect(paymentLink(upcoming({ kind: "INSTALLMENT" }), true)).toBeUndefined();
     });
 });
 

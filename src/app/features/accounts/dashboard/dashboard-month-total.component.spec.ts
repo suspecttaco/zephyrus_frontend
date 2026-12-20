@@ -69,6 +69,30 @@ describe("DashboardMonthTotalComponent", () => {
             "Lo que te deben hoy menos lo que vence este mes; es una cifra orientativa.",
         );
         expect(spacedText(notes)).toContain("Lo que vence este mes: tarjetas con fecha límite en el mes o sin fecha");
+        expect(query(notes, "[data-testid='after-month-note']").textContent.trim()).toBe(
+            "Saldo disponible menos lo que vence este mes; es una cifra orientativa.",
+        );
+    });
+
+    it("el título usa la tipografía editorial y el total va en mono", () => {
+        const v = setup(fullSummary());
+        expect(query(v.el, "h2").className).toContain("font-headline");
+        expect(query(v.el, "[data-testid='month-total']").className).toContain("font-mono");
+    });
+
+    it("el orden es total, desglose, cuotas, balance y «Cómo se calcula»", () => {
+        const v = setup(withInstallments(fullSummary()));
+        const order = ["month-total", "owes-cards", "owes-households", "owes-installments", "net"].map((id) => {
+            const el = query(v.el, `[data-testid='${id}']`);
+            return [id, v.el.textContent.indexOf(el.textContent.trim())] as const;
+        });
+        const positions = order.map(([, at]) => at);
+        expect(positions).toEqual([...positions].sort((a, b) => a - b));
+        expect(
+            [...v.el.querySelectorAll("zx-disclosure")]
+                .reverse()[0]
+                .compareDocumentPosition(query(v.el, "[data-testid='net']")),
+        ).toBe(Node.DOCUMENT_POSITION_PRECEDING);
     });
 
     it("el balance positivo y el cero cambian icono y tono", () => {
@@ -85,6 +109,9 @@ describe("DashboardMonthTotalComponent", () => {
         expect(query(v.el, "[data-testid='month-total']").textContent.trim()).toBe("$0.00");
         expect(v.text()).toContain("No tienes pagos pendientes este mes");
         expect(v.text()).toContain("Mes de diciembre de 2026");
+        expect(query(v.el, "[data-testid='month-total']").parentElement?.nextElementSibling?.className).toContain(
+            "bg-primary-container",
+        );
         expect(v.el.querySelector("[data-testid='owes-cards']")).toBeNull();
         expect(v.el.querySelector("[data-testid='owes-households']")).toBeNull();
         expect(v.el.querySelector("[data-testid='owes-installments']")).toBeNull();

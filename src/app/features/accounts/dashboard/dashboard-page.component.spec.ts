@@ -9,7 +9,8 @@ import { AuthService } from "@app/core/auth";
 import { HeaderRefresh, NOW, TIME_ZONE, setFormat } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { DashboardPageComponent } from "./dashboard-page.component";
-import { card, emptySummary, fullSummary, upcoming } from "./dashboard-fixtures";
+import { card, emptySummary, fullSummary, ORO, upcoming, VISA } from "./dashboard-fixtures";
+import { cycleView, totals } from "../cutoffs/cutoff-fixtures";
 import type { DashboardSummary } from "./dashboard-model";
 
 const URL = "/api/v1/tablero";
@@ -58,6 +59,7 @@ async function open(
         router,
         fixture: harness.fixture,
         requests: () => http.match((r) => r.url === URL),
+        cycles: () => http.match((r) => r.url.endsWith("/ciclos")),
         one: (): TestRequest => http.expectOne((r) => r.url === URL),
         async respond(request: TestRequest, body: DashboardSummary | null, status = 200) {
             if (status === 200) {
@@ -91,15 +93,18 @@ afterEach(() => {
     document.body.replaceChildren();
 });
 
+const buttons = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>("button, a")];
+
 describe("DashboardPageComponent: carga", () => {
-    it("pide una sola vez GET /tablero con recentLimit=10 y upcomingDays=30 y ninguna otra ruta", async () => {
+    it("pide una sola vez GET /tablero con recentLimit=10 y upcomingDays=30 y ninguna otra ruta antes de pintar", async () => {
         const v = await open();
         const request = v.one();
         expect(request.request.method).toBe("GET");
         expect(request.request.params.get("recentLimit")).toBe("10");
         expect(request.request.params.get("upcomingDays")).toBe("30");
+        expect(v.cycles()).toHaveLength(0);
         await v.respond(request, fullSummary());
-        v.http.verify();
+        expect(v.requests()).toHaveLength(0);
     });
 
     it.each([
@@ -112,36 +117,49 @@ describe("DashboardPageComponent: carga", () => {
         expect(v.one().request.params.get("upcomingDays")).toBe(requested);
     });
 
-    it("saluda con el nombre, muestra la fecha larga y un esqueleto con aria-busy mientras carga", async () => {
+    it("mientras carga: un solo h1 con el saludo y la fecha larga, esqueleto con aria-busy y sin botones de cuerpo", async () => {
         const v = await open();
+        expect(v.el.querySelectorAll("h1")).toHaveLength(1);
         expect(query(v.el, "h1").textContent.trim()).toBe("Hola, Ana López");
-        expect(query(v.el, "zx-page-header p").textContent.trim()).toBe("Sábado, 12 de diciembre");
+        expect(query(v.el, "zx-page-header p").textContent).toContain("Sábado, 12 de diciembre");
         const skeleton = query(v.el, "zx-dashboard-skeleton");
         expect(skeleton.getAttribute("aria-busy")).toBe("true");
-        expect(skeleton.querySelectorAll("zx-skeleton").length).toBeGreaterThan(3);
+        expect(skeleton.querySelectorAll("zx-skeleton").length).toBeGreaterThan(5);
+        expect(v.el.querySelector("[data-testid='body-refresh']")).toBeNull();
         await v.respond(v.one(), fullSummary());
         expect(v.el.querySelector("zx-dashboard-skeleton")).toBeNull();
     });
 
-    it("al terminar muestra los bloques con zx-content-in y «Actualizado a las 12:05»", async () => {
+    it("con datos no hay cabecera de página: el único h1 es la apertura y el saludo pasa a la línea superior", async () => {
+        const v = await open();
+        await v.respond(v.one(), fullSummary());
+        expect(v.el.querySelector("zx-page-header")).toBeNull();
+        const headings = v.el.querySelectorAll("h1");
+        expect(headings).toHaveLength(1);
+        expect(spacedText(headings[0])).toBe("Tu liquidez disponible hoy es $20,000.00");
+        const kicker = spacedText(query(v.el, "[data-testid='hero-kicker']"));
+        expect(kicker).toBe("Sábado, 12 de diciembre · Actualizado a las 12:05 · Ana López");
+        expect(v.el.querySelectorAll("[data-testid='updated']")).toHaveLength(1);
+        expect(query(v.el, "[data-testid='updated']").getAttribute("aria-live")).toBe("polite");
+    });
+
+    it("al terminar muestra los seis bloques con zx-content-in y ya no existen las alertas ni los próximos pagos", async () => {
         const v = await open();
         await v.respond(v.one(), fullSummary());
         const board = query(v.el, "[role='region'][aria-label='Resumen de tus finanzas']");
         expect(board.classList.contains("zx-content-in")).toBe(true);
         for (const selector of [
             "zx-dashboard-balance",
-            "zx-dashboard-alerts",
-            "zx-dashboard-accounts",
-            "zx-dashboard-month-total",
-            "zx-dashboard-people",
-            "zx-dashboard-upcoming",
+            "zx-dashboard-agenda",
             "zx-dashboard-recent",
+            "zx-dashboard-month-total",
+            "zx-dashboard-accounts",
+            "zx-dashboard-people",
         ]) {
             expect(board.querySelector(selector), selector).not.toBeNull();
         }
-        expect(board.querySelector("zx-dashboard-cards")).toBeNull();
-        expect(query(v.el, "[data-testid='updated']").textContent.trim()).toBe("· Actualizado a las 12:05");
-        expect(query(v.el, "[data-testid='updated']").getAttribute("aria-live")).toBe("polite");
+        expect(board.querySelector("zx-dashboard-alerts")).toBeNull();
+        expect(board.querySelector("zx-dashboard-upcoming")).toBeNull();
     });
 
     it("los bloques entran escalonados con --zx-index, uno por bloque y sin repetir", async () => {
@@ -152,7 +170,7 @@ describe("DashboardPageComponent: carga", () => {
                 "[role='region'] > .zx-item-in, [role='region'] .contents > .zx-item-in",
             ),
         ];
-        expect(blocks).toHaveLength(7);
+        expect(blocks).toHaveLength(6);
         expect(blocks.map((block) => block.style.getPropertyValue("--zx-index")).sort()).toEqual([
             "0",
             "1",
@@ -160,31 +178,64 @@ describe("DashboardPageComponent: carga", () => {
             "3",
             "4",
             "5",
-            "6",
         ]);
     });
 
-    it("«Actualizado a las» va en el subtítulo de la cabecera, junto a la fecha larga, y no en una línea suelta", async () => {
+    it("el contenedor mide como el diseño: 1152 px (max-w-6xl) centrado", async () => {
         const v = await open();
-        await v.respond(v.one(), fullSummary());
-        const subtitle = query(v.el, "zx-page-header p");
-        expect(spacedText(subtitle)).toContain("Sábado, 12 de diciembre");
-        expect(query(subtitle, "[data-testid='updated']").textContent).toContain("Actualizado a las 12:05");
-        expect(v.el.querySelectorAll("[data-testid='updated']")).toHaveLength(1);
-        expect(v.el.querySelector("host > p, :scope > p")).toBeNull();
+        expect(v.el.querySelector("zx-dashboard-page")?.className).toContain("max-w-6xl");
+        expect(v.el.querySelector("zx-dashboard-page")?.className).toContain("mx-auto");
     });
+});
 
-    it("un error muestra el estado de error en español y «Reintentar» pide de nuevo", async () => {
+describe("DashboardPageComponent: error", () => {
+    it("la tarjeta de error dice el título y el mensaje por código, un solo h1 y botones «Actualizar», «Registrar movimiento» y «Reintentar»", async () => {
         const v = await open();
         await v.respond(v.one(), null, 500);
-        expect(v.el.querySelector("zx-error-state")).not.toBeNull();
+        expect(v.el.querySelectorAll("h1")).toHaveLength(1);
+        expect(query(v.el, "h1").textContent.trim()).toBe("Hola, Ana López");
+        const card_ = query(v.el, "zx-dashboard-state-card");
+        expect(query(card_, "h2").textContent.trim()).toBe("No pudimos cargar la información");
+        expect(card_.className).toContain("flex-1");
+        expect(query(card_, "section").className).toContain("max-w-lg");
         expect(v.text()).not.toContain("Internal failure");
         expect(v.el.querySelector("zx-dashboard-skeleton")).toBeNull();
+        const labels = buttons(v.el).map((b) => spacedText(b));
+        expect(labels).toContain("Actualizar");
+        expect(labels).toContain("Registrar movimiento");
+        expect(labels).toContain("Reintentar");
+        expect(query(v.el, "[data-testid='error-retry']").className).toContain("bg-primary");
+        expect(query(v.el, "[data-testid='body-refresh']").className).not.toContain("bg-primary");
+        expect(query(v.el, "[data-testid='register-movement']").getAttribute("href")).toBe(
+            "/movimientos/nuevo?origen=inicio",
+        );
+    });
+
+    it("sin conexión el título y el icono son los de «No hay conexión»", async () => {
+        const v = await open();
+        v.one().error(new ProgressEvent("error"));
+        await settle(v.fixture);
+        expect(query(v.el, "zx-dashboard-state-card h2").textContent.trim()).toBe("No hay conexión");
+        expect(query(v.el, "zx-dashboard-state-card .material-symbols-outlined").textContent.trim()).toBe("cloud_off");
+    });
+
+    it("«Reintentar» pide de nuevo con la ventana elegida y recupera el tablero", async () => {
+        const v = await open("/?dias=90");
+        await v.respond(v.one(), null, 500);
         await v.press("Reintentar");
         const retry = v.one();
+        expect(retry.request.params.get("upcomingDays")).toBe("90");
         await v.respond(retry, fullSummary());
-        expect(v.el.querySelector("zx-error-state")).toBeNull();
+        expect(v.el.querySelector("zx-dashboard-state-card")).toBeNull();
         expect(v.el.querySelector("zx-dashboard-accounts")).not.toBeNull();
+    });
+
+    it("el botón «Actualizar» del cuerpo también reintenta y un lector no ve «Registrar movimiento»", async () => {
+        const v = await open("/", "READER");
+        await v.respond(v.one(), null, 500);
+        expect(v.el.querySelector("[data-testid='register-movement']")).toBeNull();
+        await v.press("Actualizar");
+        expect(v.requests()).toHaveLength(1);
     });
 });
 
@@ -199,7 +250,6 @@ describe("DashboardPageComponent: actualizar y ventana", () => {
         const header = TestBed.inject(HeaderRefresh);
         expect(header.busy()).toBe(true);
         expect(header.label()).toBe("Actualizando…");
-        expect(v.button("Actualizando")).toBeUndefined();
         await settle(v.fixture);
         const pending = v.requests();
         expect(pending).toHaveLength(1);
@@ -210,11 +260,12 @@ describe("DashboardPageComponent: actualizar y ventana", () => {
         expect(header.label()).toBe("Actualizar");
     });
 
-    it("«Actualizar» sale de la página y se conecta a la cabecera mientras el Inicio está en pantalla", async () => {
+    it("el botón de la cabecera se conecta mientras el Inicio está en pantalla y no hay otro botón en el cuerpo con datos", async () => {
         const v = await open();
         await v.respond(v.one(), fullSummary());
         const header = TestBed.inject(HeaderRefresh);
         expect(v.button("Actualizar")).toBeUndefined();
+        expect(v.el.querySelector("[data-testid='body-refresh']")).toBeNull();
         expect(header.available()).toBe(true);
         expect(header.label()).toBe("Actualizar");
         await v.harness.navigateByUrl("/otra");
@@ -243,13 +294,13 @@ describe("DashboardPageComponent: actualizar y ventana", () => {
         expect(assets.classList.contains("zx-value-flash")).toBe(true);
     });
 
-    it("«Actualizar» sin conexión conserva el contenido y avisa «No se pudo actualizar» con «Reintentar»", async () => {
+    it("una recarga fallida conserva los datos y avisa «No se pudo actualizar» con «Reintentar»", async () => {
         const v = await open();
         await v.respond(v.one(), fullSummary());
         await v.refresh();
         await v.respond(v.one(), null, 500);
         expect(v.el.querySelector("zx-dashboard-accounts")).not.toBeNull();
-        expect(v.el.querySelector("zx-error-state")).toBeNull();
+        expect(v.el.querySelector("zx-dashboard-state-card")).toBeNull();
         const alert = query(v.el, "zx-alert");
         expect(spacedText(alert)).toContain("No se pudo actualizar");
         await v.press("Reintentar");
@@ -257,7 +308,7 @@ describe("DashboardPageComponent: actualizar y ventana", () => {
         expect(v.text()).not.toContain("No se pudo actualizar");
     });
 
-    it("elegir 7 días la refleja en la URL, filtra «Próximos pagos» y no repite la llamada de 30 días", async () => {
+    it("elegir 7 días la refleja en la URL, filtra la agenda y no repite la llamada de 30 días", async () => {
         const v = await open();
         const base = fullSummary();
         await v.respond(v.one(), {
@@ -270,16 +321,18 @@ describe("DashboardPageComponent: actualizar y ventana", () => {
                 ],
             },
         });
-        expect(query(v.el, "zx-dashboard-upcoming").textContent).toContain("Lejano");
+        expect(query(v.el, "zx-dashboard-agenda").textContent).toContain("Lejano");
         await v.press("7 días");
         expect(v.query()["dias"]).toBe("7");
         expect(v.requests()).toHaveLength(0);
-        const pressed = [...v.el.querySelectorAll("zx-chip-group button")].map((b) => b.getAttribute("aria-pressed"));
+        const pressed = [...v.el.querySelectorAll("zx-dashboard-agenda zx-dashboard-segmented button")].map((b) =>
+            b.getAttribute("aria-pressed"),
+        );
         expect(pressed).toEqual(["true", "false", "false"]);
-        expect(query(v.el, "zx-dashboard-upcoming").textContent).toContain("Cercano");
-        expect(query(v.el, "zx-dashboard-upcoming").textContent).not.toContain("Lejano");
+        expect(query(v.el, "zx-dashboard-agenda").textContent).toContain("Cercano");
+        expect(query(v.el, "zx-dashboard-agenda").textContent).not.toContain("Lejano");
         await v.press("30 días");
-        expect(query(v.el, "zx-dashboard-upcoming").textContent).toContain("Lejano");
+        expect(query(v.el, "zx-dashboard-agenda").textContent).toContain("Lejano");
         expect(v.requests()).toHaveLength(0);
     });
 
@@ -304,7 +357,7 @@ describe("DashboardPageComponent: actualizar y ventana", () => {
         expect(query(v.el, "zx-dashboard-month-total [data-testid='installments-total']").textContent.trim()).toBe(
             "$400.00",
         );
-        expect(query(v.el, "zx-dashboard-upcoming").textContent).not.toContain("Mensualidad");
+        expect(query(v.el, "zx-dashboard-agenda").textContent).not.toContain("Mensualidad");
     });
 
     it("pasar de 90 a 7 días vuelve a pedir el tablero con 30", async () => {
@@ -317,161 +370,165 @@ describe("DashboardPageComponent: actualizar y ventana", () => {
     it("recargar la URL con `dias=90` reproduce la ventana", async () => {
         const v = await open("/?dias=90");
         await v.respond(v.one(), fullSummary());
-        const pressed = [...v.el.querySelectorAll("zx-chip-group button")].map((b) => b.getAttribute("aria-pressed"));
+        const pressed = [...v.el.querySelectorAll("zx-dashboard-agenda zx-dashboard-segmented button")].map((b) =>
+            b.getAttribute("aria-pressed"),
+        );
         expect(pressed).toEqual(["false", "false", "true"]);
     });
 });
 
-describe("DashboardPageComponent: vacíos y roles", () => {
-    it("un usuario sin nada ve una sola bienvenida con «Crear cuenta» y ningún bloque", async () => {
+describe("DashboardPageComponent: importe de los cortes", () => {
+    const withCards = (cards: ReturnType<typeof card>[]) => {
+        const base = fullSummary();
+        return { ...base, owes: { ...base.owes, cards } };
+    };
+    const cycle = (cents: number, status: "CURRENT" | "CLOSED" = "CURRENT") =>
+        cycleView({
+            cycle: {
+                cutOffDate: "2026-12-15",
+                startDate: "2026-11-15",
+                endDate: "2026-12-14",
+                paymentDueDate: null,
+                status,
+            },
+            totals: totals({ cycleTotalInCents: cents }),
+        });
+
+    it("tras pintar el tablero pide el ciclo de la tarjeta con corte en la ventana y pone el importe estimado en su fila", async () => {
         const v = await open();
-        await v.respond(v.one(), emptySummary());
-        const empty = query(v.el, "zx-empty-state");
-        expect(query(empty, "h2").textContent.trim()).toBe("Empieza creando una cuenta");
-        expect(query(empty, "a").getAttribute("href")).toBe("/cuentas/nueva");
-        expect(v.el.querySelectorAll("zx-empty-state")).toHaveLength(1);
-        expect(v.el.querySelector("zx-dashboard-accounts")).toBeNull();
+        await v.respond(v.one(), withCards([card()]));
+        const [request] = v.cycles();
+        expect(request.request.url).toBe(`/api/v1/cuentas/${VISA}/ciclos`);
+        expect(request.request.params.get("limit")).toBe("1");
+        request.flush(cycle(150_000));
+        await settle(v.fixture);
+        const row = query(v.el, "zx-dashboard-agenda [data-kind='CUTOFF']");
+        expect(query(row, "[data-testid='agenda-amount']").textContent.trim()).toBe("$1,500.00");
+        expect(query(row, "[data-testid='agenda-estimated']").textContent.trim()).toBe("estimado");
     });
 
-    it("un lector sin nada ve la bienvenida sin «Crear cuenta»", async () => {
+    it("pide solo las cuatro tarjetas con el corte más cercano y un fallo deja esa fila sin importe", async () => {
+        const v = await open();
+        const many = ["a", "b", "c", "d", "e"].map((id, index) =>
+            card({ accountId: id, name: id.toUpperCase(), nextCutOffDate: "2026-12-20", daysUntilCutOff: index + 1 }),
+        );
+        await v.respond(v.one(), withCards(many));
+        const requests = v.cycles();
+        expect(requests.map((r) => r.request.url.split("/")[4])).toEqual(["a", "b", "c", "d"]);
+        requests[0].flush(
+            { error: { code: "internal_server_error", message: "x" } },
+            { status: 500, statusText: "err" },
+        );
+        requests.slice(1).forEach((r) => {
+            r.flush(cycle(1_000));
+        });
+        await settle(v.fixture);
+        const rows = [...v.el.querySelectorAll("zx-dashboard-agenda [data-kind='CUTOFF']")];
+        expect(rows).toHaveLength(5);
+        expect(rows[0].querySelector("[data-testid='agenda-amount']")).toBeNull();
+        expect(rows[1].querySelector("[data-testid='agenda-amount']")).not.toBeNull();
+        expect(rows[4].querySelector("[data-testid='agenda-amount']")).toBeNull();
+    });
+
+    it("cambiar el horizonte con las mismas tarjetas no vuelve a pedir los ciclos", async () => {
+        const v = await open();
+        await v.respond(v.one(), withCards([card()]));
+        expect(v.cycles()).toHaveLength(1);
+        await v.press("7 días");
+        await settle(v.fixture);
+        expect(v.cycles()).toHaveLength(0);
+    });
+
+    it("un ciclo cerrado se muestra sin «estimado» y sin tarjetas en la ventana no se pide nada", async () => {
+        const v = await open();
+        await v.respond(v.one(), withCards([card({ accountId: ORO })]));
+        v.cycles()[0].flush(cycle(90_000, "CLOSED"));
+        await settle(v.fixture);
+        expect(v.el.querySelector("[data-testid='agenda-estimated']")).toBeNull();
+        TestBed.resetTestingModule();
+        document.body.replaceChildren();
+        const none = await open("/?dias=7");
+        await none.respond(none.one(), withCards([card({ nextCutOffDate: "2027-01-20", daysUntilCutOff: 39 })]));
+        expect(none.cycles()).toHaveLength(0);
+    });
+});
+
+describe("DashboardPageComponent: vacíos y roles", () => {
+    it("un usuario sin nada ve la cabecera, una sola tarjeta de bienvenida y «Actualizar», «Registrar movimiento» y «Crear cuenta»", async () => {
+        const v = await open();
+        await v.respond(v.one(), emptySummary());
+        expect(v.el.querySelectorAll("h1")).toHaveLength(1);
+        expect(query(v.el, "h1").textContent.trim()).toBe("Hola, Ana López");
+        const empty = query(v.el, "zx-dashboard-state-card");
+        expect(query(empty, "h2").textContent.trim()).toBe("Empieza creando una cuenta");
+        expect(query(empty, "section").className).toContain("max-w-lg");
+        expect(query(empty, "a").getAttribute("href")).toBe("/cuentas/nueva");
+        expect(v.el.querySelectorAll("zx-dashboard-state-card")).toHaveLength(1);
+        expect(v.el.querySelector("zx-dashboard-accounts")).toBeNull();
+        expect(spacedText(query(v.el, "[data-testid='body-refresh']"))).toBe("Actualizar");
+        expect(query(v.el, "[data-testid='register-movement']").getAttribute("href")).toBe(
+            "/movimientos/nuevo?origen=inicio",
+        );
+        expect(query(v.el, "zx-page-header").textContent).toContain("Actualizado a las 12:05");
+    });
+
+    it("un lector sin nada ve la bienvenida sin «Crear cuenta» ni «Registrar movimiento»", async () => {
         const v = await open("/", "READER");
         await v.respond(v.one(), emptySummary());
         expect(v.text()).toContain("Empieza creando una cuenta");
-        expect(v.el.querySelector("zx-empty-state a")).toBeNull();
+        expect(v.text()).toContain("Cuando haya cuentas y movimientos");
+        expect(query(v.el, "zx-dashboard-state-card").querySelector("a")).toBeNull();
+        expect(v.el.querySelector("[data-testid='register-movement']")).toBeNull();
+    });
+
+    it("«Actualizar» del cuerpo vacío vuelve a pedir el tablero", async () => {
+        const v = await open();
+        await v.respond(v.one(), emptySummary());
+        await v.press("Actualizar");
+        const request = v.one();
+        await v.respond(request, fullSummary());
+        expect(v.el.querySelector("zx-dashboard-accounts")).not.toBeNull();
     });
 
     it("con solo cuentas muestra los bloques y cada uno con su vacío", async () => {
         const v = await open();
         const base = emptySummary();
-        await v.respond(v.one(), {
-            ...base,
-            accounts: { ...fullSummary().accounts },
-        });
+        await v.respond(v.one(), { ...base, accounts: { ...fullSummary().accounts } });
         expect(v.el.querySelector("zx-dashboard-accounts")).not.toBeNull();
         expect(v.text()).toContain("No tienes pagos pendientes este mes");
         expect(v.text()).toContain("Nadie te debe por ahora");
         expect(v.text()).toContain("Sin pagos en los próximos 30 días");
         expect(v.text()).toContain("Aún no tienes movimientos");
         expect(v.text()).not.toContain("Empieza creando una cuenta");
-        expect(v.el.querySelector("zx-dashboard-alerts")).toBeNull();
     });
 
-    it("«Registrar movimiento» apunta al formulario con origen=inicio y no existe para un lector", async () => {
-        const writer = await open();
-        await writer.respond(writer.one(), fullSummary());
-        expect(writer.el.querySelector("zx-page-header [data-testid='register-movement']")?.getAttribute("href")).toBe(
-            "/movimientos/nuevo?origen=inicio",
-        );
-        TestBed.resetTestingModule();
-        document.body.replaceChildren();
-        const reader = await open("/", "READER");
-        await reader.respond(reader.one(), fullSummary());
-        expect(reader.el.querySelector("[data-testid='register-movement']")).toBeNull();
-        expect(reader.el.querySelector("zx-dashboard-accounts")).not.toBeNull();
-        expect(reader.el.querySelector("zx-dashboard-recent")).not.toBeNull();
-    });
-
-    it("el bloque de alertas aparece solo con alertas", async () => {
-        const v = await open();
+    it("un lector con datos no ve acciones de escritura: ni «Confirmar», «Pagar» ni «Registrar movimiento»", async () => {
+        const v = await open("/", "READER");
         const base = fullSummary();
         await v.respond(v.one(), {
             ...base,
-            owes: { ...base.owes, cards: [card({ daysUntilCutOff: 40 })] },
-            upcoming: { ...base.upcoming, items: [upcoming({ daysUntilDue: 20 })] },
+            upcoming: {
+                ...base.upcoming,
+                items: [
+                    upcoming({
+                        kind: "RECURRING_PAYMENT",
+                        sourceId: "rec-1",
+                        description: "Internet",
+                        dueDate: "2026-12-14",
+                        daysUntilDue: 2,
+                    }),
+                    upcoming({ dueDate: "2026-12-20" }),
+                ],
+            },
         });
-        expect(v.el.querySelector("zx-dashboard-alerts")).toBeNull();
-        await v.refresh();
-        await v.respond(v.one(), { ...base, reconciled: false });
-        expect(v.el.querySelector("zx-dashboard-alerts zx-alert")).not.toBeNull();
+        const labels = buttons(v.el).map((b) => b.textContent.trim());
+        expect(labels.filter((label) => /^(Confirmar|Pagar)/.test(label))).toEqual([]);
+        expect(v.el.querySelector("[data-testid='register-movement']")).toBeNull();
+        expect(v.text()).toContain("Ver pago");
+        expect(v.el.querySelector("zx-dashboard-recent")).not.toBeNull();
     });
 
-    it("al volver al Inicio (p. ej. tras registrar un movimiento) el tablero se pide de nuevo", async () => {
-        const v = await open();
-        await v.respond(v.one(), fullSummary());
-        await v.harness.navigateByUrl("/otra");
-        await settle(v.fixture);
-        expect(v.el.querySelector("zx-dashboard-page")).toBeNull();
-        await v.harness.navigateByUrl("/");
-        await settle(v.fixture);
-        expect(v.one().request.params.get("recentLimit")).toBe("10");
-    });
-
-    it("con la zona del usuario: al cambiarla y volver al Inicio se pide /tablero otra vez y la cabecera usa el día de la nueva zona", async () => {
-        const v = await open("/", "MEMBER", { now: "2026-12-18T06:30:00Z", userZone: true });
-        await v.respond(v.one(), fullSummary());
-        expect(query(v.el, "zx-page-header p").textContent).toContain("Viernes, 18 de diciembre");
-        await v.harness.navigateByUrl("/otra");
-        await settle(v.fixture);
-        setFormat({ locale: "es-MX", currency: "MXN", timeZone: "America/Mazatlan" });
-        await v.harness.navigateByUrl("/");
-        await settle(v.fixture);
-        expect(v.requests()).toHaveLength(1);
-        expect(query(v.el, "zx-page-header p").textContent).toContain("Jueves, 17 de diciembre");
-    });
-});
-
-describe("DashboardPageComponent: layout", () => {
-    const names = (container: Element) =>
-        [...container.children].map((child) => child.tagName.toLowerCase().replace("zx-dashboard-", ""));
-    const columns = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>("[role='region'] > div.contents")];
-
-    it("desde 768 px: dos columnas estiradas (cuentas; Debes, Te deben y próximos) con los recientes a todo el ancho", async () => {
-        const v = await open();
-        await v.respond(v.one(), fullSummary());
-        const [main, side] = columns(v.el);
-        expect(columns(v.el)).toHaveLength(2);
-        expect(main.className).toContain("md:col-span-7");
-        expect(side.className).toContain("md:col-span-5");
-        expect(names(main)).toEqual(["accounts"]);
-        expect(names(side)).toEqual(["month-total", "people", "upcoming"]);
-        expect(query(v.el, "[role='region'] > zx-dashboard-recent").className).toContain("md:col-span-12");
-        expect(query(v.el, "zx-dashboard-upcoming").className).toContain("md:flex-1");
-        expect(query(v.el, "zx-dashboard-accounts").className).toContain("md:flex-1");
-        expect(query(v.el, "zx-dashboard-people").className).not.toContain("md:flex-1");
-        expect(query(v.el, "zx-dashboard-people").className).toContain("md:order-2");
-        const region = query(v.el, "[role='region']");
-        expect(region.className).toContain("md:grid-cols-12");
-        expect(region.className).not.toContain("items-start");
-        expect(region.className).not.toContain("lg:grid-cols-12");
-    });
-
-    it("por debajo de 768 px el orden visual es saldo, alertas, cuentas, Debes, Próximos, Te deben y Recientes", async () => {
-        const v = await open();
-        await v.respond(v.one(), fullSummary());
-        const ordered = [
-            ...v.el.querySelectorAll<HTMLElement>(
-                "[role='region'] > .zx-item-in, [role='region'] > .contents > .zx-item-in",
-            ),
-        ]
-            .map((block) => ({
-                name: block.tagName.toLowerCase().replace("zx-dashboard-", ""),
-                order: Number(/order-(\d)/.exec(block.className)?.[1]),
-            }))
-            .sort((x, y) => x.order - y.order)
-            .map((item) => item.name);
-        expect(ordered).toEqual(["balance", "alerts", "accounts", "month-total", "upcoming", "people", "recent"]);
-    });
-
-    it("el saldo comparte la primera fila con las alertas desde 1280 px y sin alertas ocupa todo el ancho", async () => {
-        const withAlerts = await open();
-        await withAlerts.respond(withAlerts.one(), fullSummary());
-        expect(query(withAlerts.el, "zx-dashboard-balance").className).toContain("xl:col-span-7");
-        expect(query(withAlerts.el, "zx-dashboard-alerts").className).toContain("xl:col-span-5");
-        TestBed.resetTestingModule();
-        document.body.replaceChildren();
-        const quiet = await open();
-        const calm = fullSummary();
-        await quiet.respond(quiet.one(), {
-            ...calm,
-            owes: { ...calm.owes, cards: [] },
-            upcoming: { windowDays: 30, truncated: false, items: [] },
-        });
-        expect(quiet.el.querySelector("zx-dashboard-alerts")).toBeNull();
-        expect(query(quiet.el, "zx-dashboard-balance").className).not.toContain("xl:col-span-7");
-        expect(query(quiet.el, "zx-dashboard-balance").className).toContain("md:col-span-12");
-    });
-
-    it("una alerta visible con «Confirmar» quita esa acción de la fila de «Próximos pagos»", async () => {
+    it("quien escribe ve «Confirmar» una sola vez por pago y sin alerta duplicada", async () => {
         const v = await open();
         const base = fullSummary();
         await v.respond(v.one(), {
@@ -489,8 +546,87 @@ describe("DashboardPageComponent: layout", () => {
                 ],
             },
         });
-        const alerts = spacedText(query(v.el, "zx-dashboard-alerts"));
-        expect(alerts).toContain("Confirmar");
-        expect(spacedText(query(v.el, "zx-dashboard-upcoming"))).not.toContain("Confirmar");
+        const confirmations = [...v.el.querySelectorAll("a")].filter((a) =>
+            a.textContent.trim().startsWith("Confirmar"),
+        );
+        expect(confirmations).toHaveLength(1);
+    });
+
+    it("al volver al Inicio (p. ej. tras registrar un movimiento) el tablero se pide de nuevo", async () => {
+        const v = await open();
+        await v.respond(v.one(), fullSummary());
+        await v.harness.navigateByUrl("/otra");
+        await settle(v.fixture);
+        expect(v.el.querySelector("zx-dashboard-page")).toBeNull();
+        await v.harness.navigateByUrl("/");
+        await settle(v.fixture);
+        expect(v.one().request.params.get("recentLimit")).toBe("10");
+    });
+
+    it("con la zona del usuario: al cambiarla y volver al Inicio se pide /tablero otra vez y la línea superior usa el día de la nueva zona", async () => {
+        const v = await open("/", "MEMBER", { now: "2026-12-18T06:30:00Z", userZone: true });
+        await v.respond(v.one(), fullSummary());
+        expect(query(v.el, "[data-testid='hero-kicker']").textContent).toContain("Viernes, 18 de diciembre");
+        await v.harness.navigateByUrl("/otra");
+        await settle(v.fixture);
+        setFormat({ locale: "es-MX", currency: "MXN", timeZone: "America/Mazatlan" });
+        await v.harness.navigateByUrl("/");
+        await settle(v.fixture);
+        const pending = v.requests();
+        expect(pending).toHaveLength(1);
+        await v.respond(pending[0], fullSummary());
+        expect(query(v.el, "[data-testid='hero-kicker']").textContent).toContain("Jueves, 17 de diciembre");
+    });
+});
+
+describe("DashboardPageComponent: layout", () => {
+    const names = (container: Element) =>
+        [...container.children].map((child) => child.tagName.toLowerCase().replace("zx-dashboard-", ""));
+    const columns = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>("[role='region'] > div.contents")];
+
+    it("desde 768 px: apertura a todo el ancho y dos columnas 7/5 (agenda, recientes y Te deben; Debes y cuentas)", async () => {
+        const v = await open();
+        await v.respond(v.one(), fullSummary());
+        const [main, side] = columns(v.el);
+        expect(columns(v.el)).toHaveLength(2);
+        expect(main.className).toContain("md:col-span-7");
+        expect(side.className).toContain("md:col-span-5");
+        expect(names(main)).toEqual(["agenda", "recent", "people"]);
+        expect(names(side)).toEqual(["month-total", "accounts"]);
+        expect(query(v.el, "[role='region'] > zx-dashboard-balance").className).toContain("md:col-span-12");
+        const region = query(v.el, "[role='region']");
+        expect(region.className).toContain("md:grid-cols-12");
+        expect(region.className).toContain("md:items-start");
+        expect(region.className).not.toContain("lg:grid-cols-12");
+    });
+
+    it("por debajo de 768 px el orden visual es apertura, Debes, Agenda, Recientes, Cuentas y Te deben", async () => {
+        const v = await open();
+        await v.respond(v.one(), fullSummary());
+        const ordered = [
+            ...v.el.querySelectorAll<HTMLElement>(
+                "[role='region'] > .zx-item-in, [role='region'] > .contents > .zx-item-in",
+            ),
+        ]
+            .map((block) => ({
+                name: block.tagName.toLowerCase().replace("zx-dashboard-", ""),
+                order: Number(/order-(\d)/.exec(block.className)?.[1]),
+            }))
+            .sort((x, y) => x.order - y.order)
+            .map((item) => item.name);
+        expect(ordered).toEqual(["balance", "month-total", "agenda", "recent", "accounts", "people"]);
+    });
+
+    it("el orden del DOM sigue al de escritorio: apertura, agenda, recientes, Te deben, Debes, cuentas", async () => {
+        const v = await open();
+        await v.respond(v.one(), fullSummary());
+        const dom = [
+            ...v.el.querySelectorAll(
+                "zx-dashboard-balance, zx-dashboard-agenda, zx-dashboard-recent, zx-dashboard-month-total, zx-dashboard-accounts, zx-dashboard-people",
+            ),
+        ]
+            .map((el) => el.tagName.toLowerCase().replace("zx-dashboard-", ""))
+            .filter((name, index, all) => all.indexOf(name) === index);
+        expect(dom).toEqual(["balance", "agenda", "recent", "people", "month-total", "accounts"]);
     });
 });

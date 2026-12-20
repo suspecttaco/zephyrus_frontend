@@ -33,7 +33,6 @@ function setup(
         fixture,
         el,
         text: () => spacedText(el),
-        detail: () => spacedText(query(el, "[data-testid='card-tiles']")),
     };
 }
 
@@ -50,9 +49,9 @@ describe("DashboardCreditCardRowComponent: cifras y barra", () => {
     it("muestra el crédito usado, el disponible de límite y enlaza el nombre al detalle de la cuenta", () => {
         const v = setup();
         expect(query(v.el, "[data-testid='card-used']").textContent.trim()).toBe("$2,500.00");
-        expect(v.text()).toContain("Crédito usado");
-        expect(spacedText(query(v.el, "[data-testid='card-available']"))).toBe("Disponible $7,500.00");
-        expect(spacedText(query(v.el, "[data-testid='card-limit']"))).toBe("Límite $10,000.00");
+        expect(v.text()).toContain("Crédito usado $2,500.00 de $10,000.00 · 25 %");
+        expect(spacedText(query(v.el, "[data-testid='card-available']"))).toBe("$7,500.00 disp.");
+        expect(spacedText(query(v.el, "[data-testid='card-limit']"))).toBe("$10,000.00");
         expect(query(v.el, "a").getAttribute("href")).toBe(`/cuentas/${visa().id}`);
     });
 
@@ -86,7 +85,8 @@ describe("DashboardCreditCardRowComponent: cifras y barra", () => {
             card({ creditLimitInCents: null }),
         );
         expect(v.text()).toContain("Crédito usado");
-        expect(v.text()).not.toContain("Disponible");
+        expect(v.text()).not.toContain("disp.");
+        expect(v.el.querySelector("[data-testid='card-limit']")).toBeNull();
         expect(v.el.querySelector("zx-progress-bar")).toBeNull();
         expect(v.el.querySelector("zx-split-bar")).toBeNull();
     });
@@ -111,55 +111,68 @@ describe("DashboardCreditCardRowComponent: estado y acciones", () => {
         expect(spacedText(query(v.el, "zx-badge"))).toBe(text);
     });
 
-    it("«Pagar» y «Cortes y pagos» enlazan a la tarjeta con regreso a inicio", () => {
+    it("con deuda y permiso hay un solo botón: «Pagar» relleno a la tarjeta con regreso a inicio, sin «Cortes»", () => {
         const v = setup();
         const pay = query(v.el, "[data-testid='card-pay-link']");
         expect(pay.getAttribute("href")).toBe(`/cortes/${visa().id}/pagar?origen=inicio`);
         expect(pay.textContent).toContain("Pagar");
         expect(pay.querySelector(".sr-only")?.textContent).toContain("Visa Clásica");
-        const cutoffs = query(v.el, "[data-testid='card-cutoffs-link']");
-        expect(cutoffs.getAttribute("href")).toBe(`/cortes/${visa().id}`);
-        expect(cutoffs.className).toContain("min-h-11");
-        expect(cutoffs.className).toContain("border");
         expect(pay.className).toContain("min-h-11");
+        expect(pay.className).toContain("bg-primary");
+        expect(v.el.querySelector("[data-testid='card-cutoffs-link']")).toBeNull();
     });
 
-    it("un lector o una tarjeta sin deuda no ve «Pagar»", () => {
-        expect(setup(visa(), card(), { canWrite: false }).el.querySelector("[data-testid='card-pay-link']")).toBeNull();
+    it("un lector o una tarjeta sin deuda ve solo «Cortes» con borde y nunca «Pagar»", () => {
+        const reader = setup(visa(), card(), { canWrite: false });
+        expect(reader.el.querySelector("[data-testid='card-pay-link']")).toBeNull();
+        const cutoffs = query(reader.el, "[data-testid='card-cutoffs-link']");
+        expect(cutoffs.getAttribute("href")).toBe(`/cortes/${visa().id}`);
+        expect(cutoffs.textContent).toContain("Cortes");
+        expect(cutoffs.className).toContain("border");
+        expect(cutoffs.className).toContain("min-h-11");
         TestBed.resetTestingModule();
         const empty = setup(visa({ usedCreditInCents: 0 }), card({ usedCreditInCents: 0 }));
         expect(empty.el.querySelector("[data-testid='card-pay-link']")).toBeNull();
+        expect(empty.el.querySelectorAll("[data-testid='card-cutoffs-link']")).toHaveLength(1);
     });
 
-    it("sin día de corte «Cortes y pagos» va a la lista", () => {
-        const v = setup(visa(), card({ cutOffDay: null, nextCutOffDate: null }));
+    it("sin día de corte «Cortes» va a la lista", () => {
+        const v = setup(
+            visa({ usedCreditInCents: 0 }),
+            card({ usedCreditInCents: 0, cutOffDay: null, nextCutOffDate: null }),
+        );
         expect(query(v.el, "[data-testid='card-cutoffs-link']").getAttribute("href")).toBe("/cortes");
     });
 });
 
-describe("DashboardCreditCardRowComponent: mosaico de datos", () => {
-    it("muestra deuda total y a plazos como bloques visibles, sin detalle plegable", () => {
+describe("DashboardCreditCardRowComponent: detalle y fechas", () => {
+    it("la tarjeta no lleva detalle plegable ni líneas de deuda total, a plazos o «nadie te debe»", () => {
         const v = setup();
-        expect(v.el.querySelector("details")).toBeNull();
-        expect(v.detail()).toContain("Deuda total $3,700.00");
-        expect(v.detail()).toContain("A plazos $1,200.00");
+        expect(v.el.querySelector("zx-disclosure")).toBeNull();
+        expect(v.text()).not.toContain("Deuda total");
+        expect(v.text()).not.toContain("A plazos");
+        expect(v.text()).not.toContain("Nadie te debe");
+    });
+
+    it("con tarjeta en el mes la línea de fechas empieza con «Mes: $X»", () => {
+        const v = setup(visa(), card({ ...BASE_DATES, dueThisMonthInCents: 250_000 }));
+        expect(spacedText(query(v.el, "[data-testid='card-open-dates']"))).toBe(
+            "Mes: $2,500.00 · Corte 18 ene · pago 28 ene",
+        );
     });
 
     it("caso base: fuera del mes lleva el par del estado cerrado y el del ciclo abierto, sin mezclarlos", () => {
         const v = setup(visa(), card({ ...BASE_DATES, dueThisMonthInCents: 0 }));
         expect(spacedText(query(v.el, "[data-testid='card-pending-dates']"))).toBe(
-            "Pago pendiente Estado cerrado el 18 dic · pago 28 dic",
+            "Estado cerrado el 18 dic · pago 28 dic",
         );
-        expect(spacedText(query(v.el, "[data-testid='card-open-dates']"))).toBe(
-            "Ciclo abierto Corte 18 ene · pago 28 ene",
-        );
-        expect(v.detail()).not.toContain("corte 18 ene · pago 28 dic");
+        expect(spacedText(query(v.el, "[data-testid='card-open-dates']"))).toBe("Corte 18 ene · pago 28 ene");
     });
 
     it("si la tarjeta está en «Debes este mes» el pago pendiente no se repite aquí", () => {
         const v = setup(visa(), card({ ...BASE_DATES, dueThisMonthInCents: 250_000 }));
         expect(v.el.querySelector("[data-testid='card-pending-dates']")).toBeNull();
-        expect(v.text()).toContain("Corte 18 ene · pago 28 ene");
+        expect(v.text()).toContain("Mes: $2,500.00 · Corte 18 ene · pago 28 ene");
     });
 
     it("sin pago pendiente solo queda el ciclo abierto y sin corte lo dice", () => {
@@ -182,21 +195,5 @@ describe("DashboardCreditCardRowComponent: mosaico de datos", () => {
             }),
         );
         expect(none.text()).toContain("Sin corte configurado");
-    });
-
-    it("«Nadie te debe» solo cuando la cifra se conoce y es cero", () => {
-        expect(setup().detail()).toContain("Nadie te debe de esta tarjeta");
-        TestBed.resetTestingModule();
-        const unknown = setup(
-            visa({ owedToMeInCents: undefined as unknown as number }),
-            card({ owedToMeInCents: undefined as unknown as number }),
-        );
-        expect(unknown.el.querySelector("[data-testid='card-nobody-owes']")).toBeNull();
-        TestBed.resetTestingModule();
-        const owed = setup(
-            visa({ owedToMeInCents: 100_000 }),
-            card({ owedToMeInCents: 100_000, ownShareInCents: 270_000 }),
-        );
-        expect(owed.el.querySelector("[data-testid='card-nobody-owes']")).toBeNull();
     });
 });

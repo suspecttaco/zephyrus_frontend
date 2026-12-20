@@ -15,18 +15,14 @@ import {
 } from "@app/shared";
 import { CARD_DATE_TEXTS } from "../card-dates-texts";
 import { cardDates } from "../card-dates";
-import { isKnown, owedOf, splitDebt, splitFill, type SplitFill } from "../own-vs-owed";
+import { owedOf, splitDebt, splitFill, type SplitFill } from "../own-vs-owed";
 import { usagePercentOf, type DashboardAccounts, type DashboardCard } from "./dashboard-model";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 import { OwnOwedLegendComponent } from "./own-owed-legend.component";
 
 type AccountItem = DashboardAccounts["items"][number];
 
-const TILE = "min-w-0 rounded border border-outline-variant bg-surface-container-low px-gutter-sm py-gutter-xs";
-const LABEL = "m-0 font-label text-label-md text-on-surface-variant";
-const VALUE = "m-0 font-mono text-mono-md tabular-nums text-on-surface break-words";
-const TEXT = "m-0 font-label text-label-md text-on-surface break-words";
-const ACTION = " flex-1 whitespace-nowrap";
+const ACTION = " whitespace-nowrap";
 
 @Component({
     selector: "zx-dashboard-credit-card-row",
@@ -41,35 +37,57 @@ const ACTION = " flex-1 whitespace-nowrap";
         ValueFlashDirective,
     ],
     host: {
-        class: "zx-up flex h-full flex-col gap-gutter-xs rounded border border-outline-variant p-gutter-sm",
+        class: "flex flex-col gap-gutter-sm rounded-md border border-outline-variant bg-background p-gutter-md",
     },
     template: `
-        <div class="flex items-start gap-gutter-sm">
-            <span
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-surface-container text-on-surface"
-                aria-hidden="true"
-            >
-                <span class="material-symbols-outlined text-title-md">credit_card</span>
-            </span>
-            <div class="flex min-w-0 flex-1 flex-col">
-                <a
-                    class="inline-flex min-h-11 min-w-0 items-center rounded font-title text-title-md text-on-surface break-words hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    [routerLink]="['/cuentas', account().id]"
-                    >{{ account().name }}</a
-                >
-                @if (status(); as badge) {
-                    <zx-badge class="w-fit" [tone]="badge.tone" [icon]="badge.icon">{{ badge.text }}</zx-badge>
+        <div class="flex flex-wrap items-start justify-between gap-x-gutter-md gap-y-gutter-xs">
+            <div class="flex min-w-0 flex-1 basis-44 flex-col">
+                <div class="flex flex-wrap items-center gap-x-gutter-sm">
+                    <a
+                        class="inline-flex min-h-11 min-w-0 items-center rounded font-title text-title-md text-on-surface break-words hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        [routerLink]="['/cuentas', account().id]"
+                        >{{ account().name }}</a
+                    >
+                    @if (status(); as badge) {
+                        <zx-badge class="w-fit" [tone]="badge.tone" [icon]="badge.icon">{{ badge.text }}</zx-badge>
+                    }
+                </div>
+                @if (!inMonth() && pendingLine(); as line) {
+                    <span
+                        class="font-label text-label-md text-on-surface-variant tabular-nums"
+                        data-testid="card-pending-dates"
+                        >{{ line }}</span
+                    >
                 }
+                <span
+                    class="font-label text-label-md text-on-surface-variant tabular-nums"
+                    data-testid="card-open-dates"
+                >
+                    @if (monthLine(); as month) {
+                        {{ month }} ·
+                    }
+                    {{ openLine() }}</span
+                >
             </div>
-            <span
-                class="w-fit max-w-[45%] shrink-0 rounded-sm py-gutter-xs text-right font-mono text-mono-md tabular-nums text-on-surface break-words"
-                [zxValueFlash]="used()"
-                [zxValueFlashKey]="account().id + ':used'"
-                data-testid="card-used"
-                >{{ used() | zxMoney }}</span
-            >
+            @if (canPay()) {
+                <a
+                    class="shrink-0"
+                    [class]="payClasses"
+                    [routerLink]="['/cortes', account().id, 'pagar']"
+                    [queryParams]="{ origen: 'inicio' }"
+                    data-testid="card-pay-link"
+                    >{{ texts.cardPayLink }}<span class="sr-only"> {{ account().name }}</span></a
+                >
+            } @else {
+                <a
+                    class="shrink-0"
+                    [class]="cutoffsClasses"
+                    [routerLink]="cutoffsLink()"
+                    data-testid="card-cutoffs-link"
+                    >{{ texts.cardCutoffsLink }}<span class="sr-only"> de {{ account().name }}</span></a
+                >
+            }
         </div>
-        <span class="font-label text-label-md text-on-surface-variant">{{ texts.cardCreditUsed }}</span>
         @if (percent() !== null) {
             @if (fill(); as split) {
                 <zx-split-bar
@@ -89,56 +107,30 @@ const ACTION = " flex-1 whitespace-nowrap";
                 <zx-progress-bar [label]="texts.cardUsage(percent() ?? 0)" [value]="percent() ?? 0" />
             }
         }
-        <dl class="m-0 grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-gutter-xs" data-testid="card-tiles">
-            @if (account().creditLimitInCents; as limit) {
-                <div [class]="tile" data-testid="card-available">
-                    <dt [class]="label">{{ texts.cardAvailable }}</dt>
-                    <dd [class]="value">{{ account().availableCreditInCents ?? 0 | zxMoney }}</dd>
-                </div>
-                <div [class]="tile" data-testid="card-limit">
-                    <dt [class]="label">{{ texts.cardLimit }}</dt>
-                    <dd [class]="value">{{ limit | zxMoney }}</dd>
-                </div>
-            }
-            @if (card(); as data) {
-                <div [class]="tile">
-                    <dt [class]="label">{{ texts.cardTotalDebt }}</dt>
-                    <dd [class]="value">{{ data.totalDebtInCents | zxMoney }}</dd>
-                </div>
-                <div [class]="tile">
-                    <dt [class]="label">{{ texts.cardInstallments }}</dt>
-                    <dd [class]="value">{{ data.installmentDebtInCents | zxMoney }}</dd>
-                </div>
-            }
-            @if (!inMonth() && pendingLine(); as line) {
-                <div [class]="tile + ' col-span-2'" data-testid="card-pending-dates">
-                    <dt [class]="label">{{ texts.cardPendingPayment }}</dt>
-                    <dd [class]="text">{{ line }}</dd>
-                </div>
-            }
-            <div [class]="tile + ' col-span-2'" data-testid="card-open-dates">
-                <dt [class]="label">{{ texts.cardOpenCycle }}</dt>
-                <dd [class]="text">{{ openLine() }}</dd>
-            </div>
-            @if (nobodyOwes()) {
-                <div [class]="tile + ' col-span-2'" data-testid="card-nobody-owes">
-                    <dd [class]="text">{{ texts.cardNobodyOwes }}</dd>
-                </div>
-            }
-        </dl>
-        <div class="mt-auto flex flex-wrap gap-gutter-xs pt-gutter-xs">
-            @if (canPay()) {
-                <a
-                    [class]="payClasses"
-                    [routerLink]="['/cortes', account().id, 'pagar']"
-                    [queryParams]="{ origen: 'inicio' }"
-                    data-testid="card-pay-link"
-                    >{{ texts.cardPayLink }}<span class="sr-only"> {{ account().name }}</span></a
+        <div
+            class="flex flex-wrap items-baseline justify-between gap-x-gutter-md gap-y-gutter-xs font-mono text-label-md tabular-nums"
+        >
+            <span class="min-w-0 break-words text-on-surface-variant">
+                {{ texts.cardCreditUsed }}
+                <span
+                    class="rounded-sm text-on-surface"
+                    [zxValueFlash]="used()"
+                    [zxValueFlashKey]="account().id + ':used'"
+                    data-testid="card-used"
+                    >{{ used() | zxMoney }}</span
                 >
+                @if (account().creditLimitInCents; as limit) {
+                    {{ texts.creditOf }} <span data-testid="card-limit">{{ limit | zxMoney }}</span>
+                }
+                @if (percent() !== null) {
+                    · {{ percent() }} %
+                }
+            </span>
+            @if (account().creditLimitInCents !== null) {
+                <span class="whitespace-nowrap text-primary" data-testid="card-available">{{
+                    texts.cardAvailableShort(money(account().availableCreditInCents))
+                }}</span>
             }
-            <a [class]="cutoffsClasses" [routerLink]="cutoffsLink()" data-testid="card-cutoffs-link"
-                >{{ texts.cardCutoffsLink }}<span class="sr-only"> de {{ account().name }}</span></a
-            >
         </div>
     `,
 })
@@ -152,22 +144,18 @@ export class DashboardCreditCardRowComponent {
     private readonly timeZone = inject(TIME_ZONE);
 
     protected readonly texts = DASHBOARD_TEXTS;
-    protected readonly tile = TILE;
-    protected readonly label = LABEL;
-    protected readonly value = VALUE;
-    protected readonly text = TEXT;
     protected readonly payClasses = buttonClasses("primary") + ACTION;
     protected readonly cutoffsClasses = buttonClasses("secondary") + ACTION;
+    protected readonly monthLine = computed(() => {
+        const due = this.card()?.dueThisMonthInCents ?? 0;
+        return due > 0 ? DASHBOARD_TEXTS.cardMonthLine(formatMoney(due)) : null;
+    });
     protected readonly used = computed(() => this.account().usedCreditInCents ?? 0);
     protected readonly percent = computed(() => usagePercentOf(this.used(), this.account().creditLimitInCents));
     protected readonly owed = computed(() => owedOf(this.account().owedToMeInCents));
     protected readonly own = computed(() => this.card()?.ownShareInCents ?? this.account().ownShareInCents ?? 0);
     protected readonly canPay = computed(() => this.canWrite() && this.used() > 0);
     protected readonly inMonth = computed(() => (this.card()?.dueThisMonthInCents ?? 0) > 0);
-    protected readonly nobodyOwes = computed(() => {
-        const owedToMe = this.card()?.owedToMeInCents ?? this.account().owedToMeInCents;
-        return isKnown(owedToMe) && owedToMe <= 0;
-    });
     protected readonly dates = computed(() => {
         const data = this.card();
         return data === null ? null : cardDates(data, this.today());

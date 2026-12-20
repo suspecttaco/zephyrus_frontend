@@ -135,3 +135,23 @@ describe("DashboardPeopleComponent: te deben", () => {
         expect(total.classList.contains("zx-value-flash")).toBe(true);
     });
 });
+
+describe("DashboardPeopleComponent: «Ver balances»", () => {
+    it("enlaza a /balances aunque no haya nadie en la lista", () => {
+        for (const summary of [fullSummary(), emptySummary()]) {
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({ providers: [provideRouter([])] });
+            const v = setup(summary);
+            const link = query(v.el, "[data-testid='balances-link']");
+            expect(link.getAttribute("href")).toBe("/balances");
+            expect(link.textContent.trim()).toBe("Ver balances");
+            expect(link.classList.contains("min-h-11")).toBe(true);
+        }
+    });
+
+    it("el título y el total usan la tipografía del diseño: editorial y mono en color primario", () => {
+        const v = setup(fullSummary());
+        expect(query(v.el, "h2").className).toContain("font-headline");
+        expect(query(v.el, "[data-testid='owed-total']").className).toContain("text-primary");
+    });
+});

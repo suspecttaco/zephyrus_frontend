@@ -32,6 +32,11 @@ const PAIRS: [string, string, string][] = [
     ["píldora de aviso", "--zx-on-warning-container", "--zx-warning-container"],
     ["píldora de error", "--zx-on-error-container", "--zx-error-container"],
     ["píldora secundaria", "--zx-on-secondary-container", "--zx-secondary-container"],
+    ["aviso verde del mes", "--zx-on-primary-container", "--zx-primary-container"],
+    ["texto secundario sobre la superficie", "--zx-secondary", "--zx-surface"],
+    ["total de «Te deben»", "--zx-primary", "--zx-surface"],
+    ["texto de las filas de agenda", "--zx-on-surface-variant", "--zx-surface"],
+    ["acción primaria de la agenda", "--zx-on-primary", "--zx-primary"],
 ];
 
 describe.each([

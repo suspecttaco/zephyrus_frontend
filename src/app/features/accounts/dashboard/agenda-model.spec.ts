@@ -1,0 +1,244 @@
+import { buildAgenda, cutoffTargets, type CutoffAmount } from "./agenda-model";
+import { card, emptySummary, ORO, upcoming, VISA } from "./dashboard-fixtures";
+import type { DashboardCard, DashboardUpcomingItem } from "./dashboard-model";
+
+const day = (iso: string) => `d:${iso}`;
+
+function summaryWith(items: DashboardUpcomingItem[], cards: DashboardCard[] = [], reconciled = true) {
+    return emptySummary({
+        upcoming: { windowDays: 30, truncated: false, items },
+        owes: { ...emptySummary().owes, cards },
+        reconciled,
+    });
+}
+
+const recurring = (id: string, date: string, days: number, patch: Partial<DashboardUpcomingItem> = {}) =>
+    upcoming({
+        kind: "RECURRING_PAYMENT",
+        sourceId: id,
+        accountId: VISA,
+        accountName: "Visa",
+        description: `Pago ${id}`,
+        dueDate: date,
+        daysUntilDue: days,
+        amountInCents: 59_900,
+        ...patch,
+    });
+
+describe("buildAgenda: orden", () => {
+    it("ordena por fecha con los vencidos primero y desempata por tipo (tarjeta, recurrente, mensualidad, corte)", () => {
+        const items = [
+            upcoming({
+                kind: "INSTALLMENT",
+                sourceId: "p1",
+                description: "Laptop",
+                dueDate: "2026-12-15",
+                daysUntilDue: 3,
+            }),
+            recurring("r1", "2026-12-15", 3),
+            upcoming({ kind: "CARD_PAYMENT", dueDate: "2026-12-15", daysUntilDue: 3 }),
+            recurring("late", "2026-12-10", -2, { overdue: true }),
+        ];
+        const agenda = buildAgenda(
+            summaryWith(items, [card({ nextCutOffDate: "2026-12-15", daysUntilCutOff: 3 })]),
+            30,
+            true,
+            day,
+        );
+        expect(agenda.rows.map((row) => row.kind)).toEqual([
+            "RECURRING_PAYMENT",
+            "CARD_PAYMENT",
+            "RECURRING_PAYMENT",
+            "INSTALLMENT",
+            "CUTOFF",
+        ]);
+        expect(agenda.rows[0]).toMatchObject({ overdue: true, urgent: true });
+    });
+
+    it("la deuda de hogar agrupada no tiene fecha y queda al final con su conteo de pagos", () => {
+        const debts = [
+            upcoming({
+                kind: "DEBT",
+                sourceId: "h1",
+                description: "Casa",
+                dueDate: null,
+                daysUntilDue: null,
+                amountInCents: 10_000,
+            }),
+            upcoming({
+                kind: "DEBT",
+                sourceId: "h1",
+                description: "Casa",
+                dueDate: null,
+                daysUntilDue: null,
+                amountInCents: 5_000,
+            }),
+        ];
+        const agenda = buildAgenda(summaryWith([...debts, recurring("r1", "2026-12-20", 8)]), 30, true, day);
+        expect(agenda.rows.map((row) => row.kind)).toEqual(["RECURRING_PAYMENT", "DEBT"]);
+        expect(agenda.rows[1]).toMatchObject({
+            title: "Pagos pendientes en Casa",
+            amountInCents: 15_000,
+            support: "2 pagos",
+            due: null,
+            link: null,
+            action: null,
+        });
+    });
+});
+
+describe("buildAgenda: cortes", () => {
+    const cards = [
+        card({ accountId: VISA, name: "Visa", nextCutOffDate: "2026-12-15", daysUntilCutOff: 3 }),
+        card({ accountId: ORO, name: "Oro", nextCutOffDate: "2027-01-20", daysUntilCutOff: 39 }),
+        card({
+            accountId: "sin-corte",
+            name: "Sin corte",
+            cutOffDay: null,
+            nextCutOffDate: null,
+            daysUntilCutOff: null,
+        }),
+    ];
+
+    it("solo entran los cortes dentro de la ventana elegida, con título, uso y «Ver ciclo»", () => {
+        const week = buildAgenda(summaryWith([], cards), 7, true, day);
+        expect(week.rows).toHaveLength(1);
+        expect(week.rows[0]).toMatchObject({
+            kind: "CUTOFF",
+            title: "Corte de tarjeta Visa",
+            support: "d:2026-12-15 · 25 % de uso",
+            link: ["/cortes", VISA],
+            action: { label: "Ver ciclo", commands: ["/cortes", VISA], emphasis: "link" },
+            amountInCents: null,
+        });
+        expect(buildAgenda(summaryWith([], cards), 90, true, day).rows).toHaveLength(2);
+    });
+
+    it("el corte en el borde de la ventana entra y uno un día después no", () => {
+        const edge = [
+            card({ nextCutOffDate: "2026-12-19", daysUntilCutOff: 7 }),
+            card({ accountId: ORO, nextCutOffDate: "2026-12-20", daysUntilCutOff: 8 }),
+        ];
+        expect(buildAgenda(summaryWith([], edge), 7, true, day).rows.map((row) => row.link?.[1])).toEqual([VISA]);
+    });
+
+    it("el importe del ciclo se pega a su fila y el estimado se marca; sin importe la fila queda sin él", () => {
+        const amounts = new Map<string, CutoffAmount>([[VISA, { amountInCents: 150_000, estimated: true }]]);
+        const rows = buildAgenda(summaryWith([], cards), 90, true, day, amounts).rows;
+        expect(rows[0]).toMatchObject({ amountInCents: 150_000, estimated: true });
+        expect(rows[1]).toMatchObject({ amountInCents: null, estimated: false });
+    });
+
+    it("las tarjetas que piden su importe son las cuatro con el corte más cercano de la ventana", () => {
+        const many = ["a", "b", "c", "d", "e", "f"].map((id, index) =>
+            card({ accountId: id, name: id, nextCutOffDate: "2026-12-20", daysUntilCutOff: 6 - index }),
+        );
+        expect(cutoffTargets(summaryWith([], many), 30)).toEqual(["f", "e", "d", "c"]);
+        expect(cutoffTargets(summaryWith([], many), 2)).toEqual(["f", "e"]);
+        expect(cutoffTargets(summaryWith([], []), 30)).toEqual([]);
+    });
+});
+
+describe("buildAgenda: acciones y roles", () => {
+    const items = [
+        recurring("r1", "2026-12-13", 1),
+        recurring("r1", "2026-12-20", 8),
+        upcoming({ kind: "CARD_PAYMENT", dueDate: "2026-12-30", daysUntilDue: 18 }),
+    ];
+
+    it("solo la ocurrencia más antigua del pago recurrente es confirmable y lleva el énfasis primario si urge", () => {
+        const rows = buildAgenda(summaryWith(items), 30, true, day).rows;
+        expect(rows[0].action).toMatchObject({
+            label: "Confirmar",
+            commands: ["/pagos-recurrentes", "r1", "confirmar"],
+            queryParams: { ocurrencia: "2026-12-13", origen: "inicio" },
+            emphasis: "primary",
+        });
+        expect(rows[1].action).toBeNull();
+        expect(rows[2].action).toMatchObject({
+            label: "Pagar",
+            commands: ["/cortes", VISA, "pagar"],
+            emphasis: "secondary",
+        });
+    });
+
+    it("el lector no recibe «Confirmar» ni «Pagar»: ve «Ver pago» y «Ver cortes» como enlaces", () => {
+        const rows = buildAgenda(summaryWith(items), 30, false, day).rows;
+        expect(rows.flatMap((row) => (row.action ? [row.action.label] : []))).toEqual(["Ver pago", "Ver cortes"]);
+        expect(rows.every((row) => row.action === null || row.action.emphasis === "link")).toBe(true);
+    });
+
+    it("la mensualidad no tiene acción y dice su número en el apoyo", () => {
+        const rows = buildAgenda(
+            summaryWith([
+                upcoming({
+                    kind: "INSTALLMENT",
+                    sourceId: "p1",
+                    accountName: "Visa",
+                    description: "Laptop",
+                    installmentNumber: 2,
+                    totalInstallments: 6,
+                }),
+            ]),
+            30,
+            true,
+            day,
+        ).rows;
+        expect(rows[0].action).toBeNull();
+        expect(rows[0].support).toBe("Visa · Mensualidad 2 de 6");
+    });
+
+    it("el pago de tarjeta dice si es de un estado cerrado o de un ciclo abierto", () => {
+        const closed = card({ currentPaymentDueDate: "2026-12-20", paymentDueDays: 20 });
+        const rows = buildAgenda(
+            summaryWith([upcoming({ kind: "CARD_PAYMENT", dueDate: "2026-12-20" })], [closed]),
+            30,
+            true,
+            day,
+        ).rows;
+        const payment = rows.find((row) => row.kind === "CARD_PAYMENT");
+        expect(payment?.support).toBe("Estado cerrado el d:2026-11-30");
+    });
+});
+
+describe("buildAgenda: avisos", () => {
+    it("cuenta todas las alertas (mostradas y ocultas) y deja como avisos solo vencidos y saldos sin cuadrar", () => {
+        const items = [
+            recurring("late", "2026-12-10", -2, { overdue: true }),
+            recurring("a", "2026-12-12", 0),
+            recurring("b", "2026-12-13", 1),
+            recurring("c", "2026-12-14", 2),
+            recurring("d", "2026-12-15", 3),
+        ];
+        const agenda = buildAgenda(
+            summaryWith(items, [card({ nextCutOffDate: "2026-12-14", daysUntilCutOff: 2 })], false),
+            30,
+            true,
+            day,
+        );
+        expect(agenda.notices.map((notice) => notice.id)).toEqual(["overdue", "stale"]);
+        expect(agenda.noticeCount).toBe(7);
+    });
+
+    it("sin pagos ni alertas no hay avisos", () => {
+        const agenda = buildAgenda(summaryWith([]), 30, true, day);
+        expect(agenda).toMatchObject({ rows: [], notices: [], noticeCount: 0, incomplete: false });
+    });
+
+    it("con 50 pagos y truncado marca la lista como incompleta cuando la ventana llega más lejos", () => {
+        const items = Array.from({ length: 50 }, (_, index) => recurring(`r${String(index)}`, "2026-12-30", 18));
+        const summary = emptySummary({ upcoming: { windowDays: 30, truncated: true, items } });
+        expect(buildAgenda(summary, 30, true, day).incomplete).toBe(true);
+        expect(buildAgenda(summary, 7, true, day).incomplete).toBe(false);
+    });
+
+    it("los importes y fechas negativos o nulos no rompen: un pago sin fecha no es urgente", () => {
+        const agenda = buildAgenda(
+            summaryWith([recurring("x", "2026-12-14", 2, { dueDate: null, daysUntilDue: null, amountInCents: -500 })]),
+            30,
+            true,
+            day,
+        );
+        expect(agenda.rows[0]).toMatchObject({ urgent: false, amountInCents: -500, due: null });
+    });
+});

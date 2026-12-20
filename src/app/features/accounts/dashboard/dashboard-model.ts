@@ -175,7 +175,6 @@ export interface DashboardAlert {
     text: string;
     days: number;
     link?: AlertLink;
-    covers?: string;
 }
 
 export interface AlertList {
@@ -186,7 +185,9 @@ export interface AlertList {
 const WITHOUT_DAYS = Number.MAX_SAFE_INTEGER;
 const PRIORITY: Record<AlertVariant, number> = { error: 0, warning: 1, info: 2 };
 
-function recurringLink(item: DashboardUpcomingItem, canWrite: boolean): AlertLink {
+type LinkSource = Pick<DashboardUpcomingItem, "kind" | "sourceId" | "description" | "dueDate" | "accountName">;
+
+function recurringLink(item: LinkSource, canWrite: boolean): AlertLink {
     const context = item.description;
     return canWrite
         ? {
@@ -199,7 +200,7 @@ function recurringLink(item: DashboardUpcomingItem, canWrite: boolean): AlertLin
         : { commands: ["/pagos-recurrentes", item.sourceId], label: DASHBOARD_TEXTS.alertViewPayment, context };
 }
 
-function paymentLink(item: DashboardUpcomingItem, canWrite: boolean): AlertLink | undefined {
+export function paymentLink(item: LinkSource, canWrite: boolean): AlertLink | undefined {
     if (item.kind === "RECURRING_PAYMENT") {
         return recurringLink(item, canWrite);
     }
@@ -243,7 +244,7 @@ function cardPaymentText(
         : null;
 }
 
-export function buildAlerts(summary: DashboardSummary, canWrite = false, formatDay?: DayFormat): AlertList {
+export function allAlerts(summary: DashboardSummary, canWrite = false, formatDay?: DayFormat): DashboardAlert[] {
     const alerts: DashboardAlert[] = [];
     const items = summary.upcoming.items;
     const overdue = items.filter((item) => item.overdue).length;
@@ -267,9 +268,6 @@ export function buildAlerts(summary: DashboardSummary, canWrite = false, formatD
                     DASHBOARD_TEXTS.alertDue(item.description, when),
                 days,
                 link: paymentLink(item, canWrite),
-                ...(item.kind === "RECURRING_PAYMENT" && canWrite
-                    ? { covers: `${item.sourceId}|${item.dueDate ?? ""}` }
-                    : {}),
             });
         }
     }
@@ -292,7 +290,7 @@ export function buildAlerts(summary: DashboardSummary, canWrite = false, formatD
     if (!summary.reconciled) {
         alerts.push({ id: "stale", variant: "warning", text: DASHBOARD_TEXTS.alertStale, days: WITHOUT_DAYS });
     }
-    const ordered = alerts
+    return alerts
         .map((alert, index) => ({ alert, index }))
         .sort(
             (a, b) =>
@@ -301,6 +299,10 @@ export function buildAlerts(summary: DashboardSummary, canWrite = false, formatD
                 a.index - b.index,
         )
         .map(({ alert }) => alert);
+}
+
+export function buildAlerts(summary: DashboardSummary, canWrite = false, formatDay?: DayFormat): AlertList {
+    const ordered = allAlerts(summary, canWrite, formatDay);
     return { shown: ordered.slice(0, MAX_ALERTS), hidden: Math.max(0, ordered.length - MAX_ALERTS) };
 }
 

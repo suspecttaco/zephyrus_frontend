@@ -1,0 +1,264 @@
+import { NgTemplateOutlet } from "@angular/common";
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+    input,
+    output,
+    type AnimationCallbackEvent,
+} from "@angular/core";
+import { RouterLink } from "@angular/router";
+import {
+    AlertComponent,
+    BadgeComponent,
+    buttonClasses,
+    DatePipe,
+    DisclosureComponent,
+    formatDate,
+    leaveItem,
+    MoneyPipe,
+    NOW,
+    TIME_ZONE,
+    type ChipOption,
+} from "@app/shared";
+import { buildAgenda, type AgendaRow, type CutoffAmount } from "./agenda-model";
+import { DashboardSegmentedComponent } from "./dashboard-segmented.component";
+import { WINDOW_DAYS, type DashboardSummary, type WindowDays } from "./dashboard-model";
+import { BLOCK, BLOCK_TITLE, DIVIDED_LIST, NOTICE_BADGE, TEXT_LINK } from "./dashboard-styles";
+import { DASHBOARD_TEXTS } from "./dashboard-texts";
+import { splitUpcoming } from "./owes-month";
+
+const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
+    value: String(days),
+    label: DASHBOARD_TEXTS.upcomingDays(days),
+}));
+
+@Component({
+    selector: "zx-dashboard-agenda",
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        AlertComponent,
+        BadgeComponent,
+        DatePipe,
+        DashboardSegmentedComponent,
+        DisclosureComponent,
+        MoneyPipe,
+        NgTemplateOutlet,
+        RouterLink,
+    ],
+    host: { class: "block" },
+    template: `
+        <section [class]="block" aria-labelledby="dash-agenda-title">
+            <div class="flex flex-col gap-gutter-sm md:flex-row md:flex-wrap md:items-center md:justify-between">
+                <div class="flex min-w-0 flex-col gap-gutter-xs">
+                    <div class="flex flex-wrap items-center gap-gutter-sm">
+                        <h2 id="dash-agenda-title" [class]="title">{{ texts.agendaTitle }}</h2>
+                        @if (agenda().noticeCount > 0) {
+                            <span [class]="noticeBadge" data-testid="agenda-notices">{{
+                                texts.agendaNotices(agenda().noticeCount)
+                            }}</span>
+                        }
+                    </div>
+                    <p class="m-0 hidden font-label text-label-md text-on-surface-variant md:block">
+                        {{ texts.agendaSubtitle }}
+                    </p>
+                </div>
+                <zx-dashboard-segmented
+                    [label]="texts.agendaWindow"
+                    [options]="options"
+                    [value]="selected()"
+                    (valueChange)="daysChanged.emit(toDays($event))"
+                />
+            </div>
+            @for (notice of agenda().notices; track notice.id) {
+                <zx-alert
+                    class="zx-item-in"
+                    [variant]="notice.variant"
+                    (animate.leave)="leave($event)"
+                    [attr.data-testid]="'agenda-notice-' + notice.id"
+                >
+                    {{ notice.text }}
+                </zx-alert>
+            }
+            @for (key of [days()]; track key) {
+                <div class="zx-content-in flex flex-col gap-gutter-xs">
+                    @if (agenda().rows.length === 0) {
+                        <p class="m-0 font-label text-label-md text-on-surface-variant" data-testid="agenda-empty">
+                            {{ texts.upcomingEmpty(days()) }}
+                        </p>
+                    } @else {
+                        <ul role="list" [class]="list" data-testid="upcoming-list">
+                            @for (row of split().shown; track row.key; let i = $index) {
+                                <ng-container [ngTemplateOutlet]="line" [ngTemplateOutletContext]="{ row, i }" />
+                            }
+                        </ul>
+                        @if (split().rest.length > 0) {
+                            <zx-disclosure [label]="texts.seeMore(split().rest.length)">
+                                <ul role="list" [class]="list" data-testid="upcoming-rest">
+                                    @for (row of split().rest; track row.key) {
+                                        <ng-container
+                                            [ngTemplateOutlet]="line"
+                                            [ngTemplateOutletContext]="{ row, i: 0 }"
+                                        />
+                                    }
+                                </ul>
+                            </zx-disclosure>
+                        }
+                    }
+                    @if (agenda().incomplete) {
+                        <p
+                            class="m-0 font-label text-label-md text-on-surface-variant"
+                            data-testid="upcoming-truncated"
+                        >
+                            {{ texts.upcomingTruncated }}
+                        </p>
+                    }
+                </div>
+            }
+        </section>
+
+        <ng-template #line let-row="row" let-i="i">
+            <li
+                class="zx-item-in flex items-center justify-between gap-gutter-sm py-gutter-sm md:gap-gutter-md"
+                [style.--zx-index]="stagger(i)"
+                [attr.data-kind]="row.kind"
+            >
+                <div class="flex min-w-0 flex-col md:flex-row md:items-center md:gap-gutter-md">
+                    <span
+                        class="font-label text-label-md uppercase md:w-16 md:shrink-0"
+                        [class]="row.urgent ? 'text-secondary' : 'text-on-surface-variant'"
+                        data-testid="agenda-when"
+                        >{{ when(row) }}
+                        @if (whenIsDate(row)) {
+                            {{ row.dueDate | zxDate: "short" }}
+                        }
+                    </span>
+                    <div class="flex min-w-0 flex-col">
+                        <span class="font-title text-title-md text-on-surface break-words">
+                            <span class="sr-only">{{ kindLabel(row) }}: </span>
+                            @if (row.link; as link) {
+                                <a
+                                    class="rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary max-md:inline-flex max-md:min-h-11 max-md:items-center"
+                                    [routerLink]="link"
+                                    >{{ row.title }}</a
+                                >
+                            } @else {
+                                {{ row.title }}
+                            }
+                        </span>
+                        <span
+                            class="flex flex-wrap items-center gap-x-gutter-sm gap-y-gutter-xs font-label text-label-md text-on-surface-variant"
+                        >
+                            @if (row.support; as text) {
+                                <span class="break-words">{{ text }}</span>
+                            }
+                            @if (row.due; as due) {
+                                @if (due.tone !== "neutral" && !isNear(row)) {
+                                    <zx-badge [tone]="due.tone">{{ due.text }}</zx-badge>
+                                } @else if (due.tone === "neutral") {
+                                    <span>{{ due.text }}</span>
+                                }
+                            } @else if (row.kind !== "CUTOFF") {
+                                <zx-badge icon="all_inclusive">{{ texts.noDeadline }}</zx-badge>
+                            }
+                        </span>
+                    </div>
+                </div>
+                <div class="flex shrink-0 flex-col items-end md:flex-row md:items-center md:gap-gutter-md">
+                    @if (row.amountInCents !== null) {
+                        <span class="flex flex-col items-end">
+                            <span
+                                class="font-mono text-mono-md tabular-nums whitespace-nowrap"
+                                data-testid="agenda-amount"
+                                >{{ row.amountInCents | zxMoney }}</span
+                            >
+                            @if (row.estimated) {
+                                <span class="font-label text-label-sm text-on-surface-variant">
+                                    <span data-testid="agenda-estimated">{{ texts.agendaEstimated }}</span>
+                                    <span class="sr-only">{{ texts.agendaEstimatedAria }}</span>
+                                </span>
+                            }
+                        </span>
+                    }
+                    @if (row.action; as action) {
+                        <a
+                            [class]="actionClass(action.emphasis)"
+                            [routerLink]="action.commands"
+                            [queryParams]="action.queryParams"
+                            data-testid="agenda-action"
+                            >{{ action.label }}<span class="sr-only"> {{ action.context }}</span></a
+                        >
+                    }
+                </div>
+            </li>
+        </ng-template>
+    `,
+})
+export class DashboardAgendaComponent {
+    readonly summary = input.required<DashboardSummary>();
+    readonly days = input.required<WindowDays>();
+    readonly canWrite = input(false);
+    readonly amounts = input<ReadonlyMap<string, CutoffAmount>>(new Map());
+    readonly daysChanged = output<WindowDays>();
+
+    private readonly now = inject(NOW);
+    private readonly timeZone = inject(TIME_ZONE);
+
+    protected readonly texts = DASHBOARD_TEXTS;
+    protected readonly options = OPTIONS;
+    protected readonly block = BLOCK;
+    protected readonly title = BLOCK_TITLE;
+    protected readonly list = DIVIDED_LIST;
+    protected readonly noticeBadge = NOTICE_BADGE;
+    protected readonly selected = computed(() => String(this.days()));
+    protected readonly agenda = computed(() =>
+        buildAgenda(
+            this.summary(),
+            this.days(),
+            this.canWrite(),
+            (iso) => formatDate(iso, { now: this.now(), timeZone: this.timeZone }, "day"),
+            this.amounts(),
+        ),
+    );
+    protected readonly split = computed(() => splitUpcoming(this.agenda().rows));
+
+    protected when(row: AgendaRow): string {
+        if (row.dueDate === null) {
+            return "";
+        }
+        if (row.days === 0) {
+            return DASHBOARD_TEXTS.dueToday;
+        }
+        return row.days === 1 ? DASHBOARD_TEXTS.dueTomorrow : "";
+    }
+
+    protected whenIsDate(row: AgendaRow): boolean {
+        return row.dueDate !== null && row.days !== 0 && row.days !== 1;
+    }
+
+    // «Hoy» y «Mañana» ya van en la columna de la fecha; repetirlos en una insignia no suma.
+    protected isNear(row: AgendaRow): boolean {
+        return row.days === 0 || row.days === 1;
+    }
+
+    protected kindLabel(row: AgendaRow): string {
+        return row.kind === "CUTOFF" ? DASHBOARD_TEXTS.agendaCutoffKind : DASHBOARD_TEXTS.kinds[row.kind];
+    }
+
+    protected actionClass(emphasis: "primary" | "secondary" | "link"): string {
+        return emphasis === "link" ? TEXT_LINK : buttonClasses(emphasis);
+    }
+
+    protected toDays(value: string): WindowDays {
+        return WINDOW_DAYS.find((days) => String(days) === value) ?? this.days();
+    }
+
+    protected stagger(index: number): number {
+        return Math.min(index, 6);
+    }
+
+    protected leave(event: AnimationCallbackEvent): void {
+        leaveItem(event);
+    }
+}

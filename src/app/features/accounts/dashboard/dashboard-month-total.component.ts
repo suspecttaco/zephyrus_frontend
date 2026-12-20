@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
-import { CardDirective, DisclosureComponent, MoneyPipe, ValueFlashDirective } from "@app/shared";
+import { DisclosureComponent, MoneyPipe, ValueFlashDirective } from "@app/shared";
 import { DashboardOwesCardsComponent } from "./dashboard-owes-cards.component";
 import { DashboardOwesHouseholdsComponent } from "./dashboard-owes-households.component";
 import { DashboardOwesInstallmentsComponent } from "./dashboard-owes-installments.component";
 import { monthLabel, type DashboardSummary } from "./dashboard-model";
+import { BLOCK, BLOCK_TITLE } from "./dashboard-styles";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 import { buildOwesMonth } from "./owes-month";
 
@@ -11,7 +12,6 @@ import { buildOwesMonth } from "./owes-month";
     selector: "zx-dashboard-month-total",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        CardDirective,
         DashboardOwesCardsComponent,
         DashboardOwesHouseholdsComponent,
         DashboardOwesInstallmentsComponent,
@@ -21,11 +21,11 @@ import { buildOwesMonth } from "./owes-month";
     ],
     host: { class: "block" },
     template: `
-        <section zxCard density="compact" class="flex flex-col gap-gutter-sm" aria-labelledby="dash-month-title">
+        <section [class]="block" aria-labelledby="dash-month-title">
             <div class="flex items-baseline justify-between gap-gutter-md">
-                <h2 id="dash-month-title" class="font-title text-title-lg text-on-surface">{{ texts.owesMonth }}</h2>
+                <h2 id="dash-month-title" [class]="title">{{ texts.owesMonth }}</h2>
                 <p
-                    class="w-fit max-w-full rounded-sm font-headline text-headline-md tabular-nums break-words text-on-surface"
+                    class="m-0 w-fit max-w-full rounded-sm font-mono text-title-lg tabular-nums break-words text-on-surface"
                     [zxValueFlash]="month().totalInCents"
                     data-testid="month-total"
                 >
@@ -34,7 +34,7 @@ import { buildOwesMonth } from "./owes-month";
             </div>
             @if (month().totalInCents === 0) {
                 <div
-                    class="zx-content-in flex items-start gap-gutter-sm rounded bg-success-container p-gutter-sm text-on-success-container"
+                    class="zx-content-in flex items-start gap-gutter-sm rounded-md bg-primary-container px-gutter-md py-gutter-sm text-on-primary-container"
                 >
                     <span class="material-symbols-outlined text-title-md" aria-hidden="true">check_circle</span>
                     <div class="flex flex-col">
@@ -58,10 +58,10 @@ import { buildOwesMonth } from "./owes-month";
             @if (month().installments; as installments) {
                 <zx-dashboard-owes-installments [view]="installments" />
             }
-            <div class="flex items-center justify-between gap-gutter-sm border-t border-outline-variant pt-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-sm border-t border-outline-variant pt-gutter-md">
                 <h3 class="font-label text-label-lg text-on-surface-variant">{{ texts.balanceTitle }}</h3>
                 <p
-                    class="flex w-fit items-center gap-gutter-xs rounded-sm font-headline text-title-md tabular-nums"
+                    class="m-0 flex w-fit items-center gap-gutter-xs rounded-sm font-mono text-mono-md tabular-nums"
                     [class]="tone()"
                     [zxValueFlash]="net()"
                     data-testid="net"
@@ -75,6 +75,7 @@ import { buildOwesMonth } from "./owes-month";
                     <p class="m-0">{{ texts.owesMonthNote }}</p>
                     <p class="m-0">{{ texts.balanceNote }}</p>
                     <p class="m-0">{{ texts.owesNote }}</p>
+                    <p class="m-0" data-testid="after-month-note">{{ texts.afterMonthNote }}</p>
                 </div>
             </zx-disclosure>
         </section>
@@ -84,6 +85,8 @@ export class DashboardMonthTotalComponent {
     readonly summary = input.required<DashboardSummary>();
 
     protected readonly texts = DASHBOARD_TEXTS;
+    protected readonly block = BLOCK;
+    protected readonly title = BLOCK_TITLE;
     protected readonly month = computed(() => buildOwesMonth(this.summary()));
     protected readonly net = computed(() => this.summary().netInCents);
     protected readonly label = computed(() => monthLabel(this.summary().month));

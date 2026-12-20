@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, input } from "@angular/co
 import { RouterLink } from "@angular/router";
 import {
     buttonClasses,
-    CardDirective,
     EmptyStateComponent,
     formatMoney,
     MoneyPipe,
@@ -10,10 +9,12 @@ import {
     ValueFlashDirective,
 } from "@app/shared";
 import { ACCOUNT_TEXTS } from "../accounts-texts";
-import { groupAccounts, TYPE_ICONS, TYPE_LABELS, type AccountType, type UrgencyInput } from "../account-model";
+import { groupAccounts, TYPE_LABELS, type AccountType, type UrgencyInput } from "../account-model";
 import { owedOf, splitFill, sumCards } from "../own-vs-owed";
 import { DashboardCreditCardRowComponent } from "./dashboard-credit-card-row.component";
 import type { DashboardAccounts, DashboardCard } from "./dashboard-model";
+import { BLOCK, BLOCK_TITLE, DIVIDED_LIST, TEXT_LINK } from "./dashboard-styles";
+import { creditPercentOf } from "./hero-model";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 import { OwnOwedLegendComponent } from "./own-owed-legend.component";
 
@@ -23,7 +24,6 @@ type AccountItem = DashboardAccounts["items"][number];
     selector: "zx-dashboard-accounts",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        CardDirective,
         DashboardCreditCardRowComponent,
         EmptyStateComponent,
         MoneyPipe,
@@ -34,8 +34,11 @@ type AccountItem = DashboardAccounts["items"][number];
     ],
     host: { class: "block" },
     template: `
-        <section zxCard density="compact" class="flex flex-col gap-gutter-sm" aria-labelledby="dash-accounts-title">
-            <h2 id="dash-accounts-title" class="font-title text-title-lg text-on-surface">{{ texts.myAccounts }}</h2>
+        <section [class]="block" aria-labelledby="dash-accounts-title">
+            <div class="flex items-center justify-between gap-gutter-sm">
+                <h2 id="dash-accounts-title" [class]="title">{{ texts.accountsTitle }}</h2>
+                <a [class]="link" routerLink="/cuentas" data-testid="manage-accounts">{{ texts.manage }}</a>
+            </div>
             @if (accounts().items.length === 0) {
                 <zx-empty-state
                     icon="account_balance_wallet"
@@ -49,20 +52,23 @@ type AccountItem = DashboardAccounts["items"][number];
             } @else {
                 @for (group of groups(); track group.type) {
                     <section
-                        class="flex flex-col gap-gutter-xs"
+                        class="flex flex-col gap-gutter-sm border-outline-variant [&:not(:first-of-type)]:border-t [&:not(:first-of-type)]:pt-gutter-md"
                         [attr.aria-labelledby]="headingId(group.type)"
                         [attr.data-testid]="'type-section-' + group.type"
                     >
                         <h3
                             [id]="headingId(group.type)"
-                            class="flex flex-wrap items-baseline gap-x-gutter-sm font-label text-label-lg text-on-surface-variant"
+                            class="m-0 flex flex-wrap items-baseline gap-x-gutter-sm font-label text-label-md uppercase tracking-wider text-on-surface-variant"
                         >
                             {{ group.label }}
-                            <span class="font-label text-label-md">{{ group.countText }}</span>
+                            <span>{{ group.countText }}</span>
+                            @if (group.type === "CREDIT" && creditHeading(); as heading) {
+                                <span data-testid="credit-heading">· {{ heading }}</span>
+                            }
                         </h3>
                         @if (group.type === "CREDIT" && yourCards(); as mine) {
                             <div
-                                class="zx-content-in flex flex-col gap-gutter-xs rounded bg-surface-container-low p-gutter-sm"
+                                class="zx-content-in flex flex-col gap-gutter-xs rounded-md bg-surface-container-low p-gutter-sm"
                                 role="group"
                                 aria-labelledby="dash-your-cards-title"
                                 data-testid="your-cards"
@@ -89,14 +95,10 @@ type AccountItem = DashboardAccounts["items"][number];
                         }
                         <ul
                             role="list"
-                            class="zx-up m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-gutter-sm p-0"
+                            [class]="group.type === 'CREDIT' ? 'm-0 flex list-none flex-col gap-gutter-sm p-0' : list"
                         >
                             @for (item of group.accounts; track item.id; let i = $index) {
-                                <li
-                                    class="zx-item-in min-w-0"
-                                    [class.col-span-full]="item.type === 'CREDIT'"
-                                    [style.--zx-index]="stagger(group.offset + i)"
-                                >
+                                <li class="zx-item-in min-w-0" [style.--zx-index]="stagger(group.offset + i)">
                                     @if (item.type === "CREDIT") {
                                         <zx-dashboard-credit-card-row
                                             [account]="item"
@@ -107,17 +109,9 @@ type AccountItem = DashboardAccounts["items"][number];
                                     } @else {
                                         <a
                                             [routerLink]="['/cuentas', item.id]"
-                                            class="flex min-h-11 items-center gap-gutter-sm rounded border border-outline-variant px-gutter-sm py-gutter-xs transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                            class="-mx-gutter-sm flex min-h-11 items-center justify-between gap-gutter-sm rounded-md px-gutter-sm py-gutter-xs transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                         >
-                                            <span
-                                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-surface-container text-on-surface"
-                                                aria-hidden="true"
-                                            >
-                                                <span class="material-symbols-outlined text-title-md">{{
-                                                    icons[item.type]
-                                                }}</span>
-                                            </span>
-                                            <span class="flex min-w-0 flex-1 flex-col">
+                                            <span class="flex min-w-0 flex-col">
                                                 <span class="font-title text-title-md text-on-surface break-words">{{
                                                     item.name
                                                 }}</span>
@@ -133,7 +127,7 @@ type AccountItem = DashboardAccounts["items"][number];
                                                 }
                                             </span>
                                             <span
-                                                class="shrink-0 text-right font-mono text-mono-md tabular-nums"
+                                                class="shrink-0 text-right font-mono text-title-md tabular-nums"
                                                 [class]="item.balanceInCents < 0 ? 'text-error' : 'text-on-surface'"
                                             >
                                                 {{ item.balanceInCents | zxMoney }}
@@ -156,7 +150,10 @@ export class DashboardAccountsComponent {
     readonly canWrite = input(false);
 
     protected readonly texts = DASHBOARD_TEXTS;
-    protected readonly icons = TYPE_ICONS;
+    protected readonly block = BLOCK;
+    protected readonly title = BLOCK_TITLE;
+    protected readonly list = DIVIDED_LIST;
+    protected readonly link = TEXT_LINK;
     protected readonly primaryClasses = buttonClasses("primary");
     private readonly cardsById = computed(() => new Map(this.cards().map((card) => [card.accountId, card])));
     protected readonly groups = computed(() => {
@@ -173,6 +170,14 @@ export class DashboardAccountsComponent {
             offset += group.accounts.length;
             return view;
         });
+    });
+    protected readonly creditHeading = computed(() => {
+        const cards = this.cards();
+        if (cards.length === 0) {
+            return null;
+        }
+        const due = cards.reduce((sum, card) => sum + card.dueThisMonthInCents, 0);
+        return DASHBOARD_TEXTS.creditHeading(creditPercentOf(this.accounts()), formatMoney(due));
     });
     protected readonly yourCards = computed(() => {
         const sums = sumCards(this.cards());
