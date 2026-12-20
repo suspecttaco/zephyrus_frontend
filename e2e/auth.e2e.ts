@@ -10,6 +10,7 @@ import {
     signOut,
     storedSession,
     trackConsole,
+    greeting,
 } from "./support/access";
 import { newUser, registerViaApi } from "./support/users";
 
@@ -24,13 +25,13 @@ test.describe("registro", () => {
         await page.getByRole("button", { name: "Crear cuenta" }).click();
         await expect(page).toHaveURL("/");
         await expect(page).toHaveTitle("Inicio · Zephyrus");
-        await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(page, user)).toBeVisible();
         const session = await storedSession(page);
         expect(session?.accessToken.split(".")).toHaveLength(3);
         expect(session?.expiresAt).toBeGreaterThan(Date.now());
         expect(page.url()).not.toContain(session?.accessToken ?? "x");
         await page.reload();
-        await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(page, user)).toBeVisible();
         expect(await page.evaluate((key) => localStorage.getItem(key), SESSION_KEY)).toBeNull();
         expect(messages.join("\n")).not.toContain(session?.accessToken ?? "x");
     });

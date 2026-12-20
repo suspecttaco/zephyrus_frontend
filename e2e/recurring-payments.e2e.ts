@@ -487,38 +487,23 @@ test.describe("pagos recurrentes: calendario y vencidos aviso", () => {
 });
 
 test.describe("pagos recurrentes: enlaces desde el tablero y los cortes", () => {
-    test("el tablero ofrece «Confirmar» en la alerta (sin repetirlo en la fila) y lleva a la confirmación con origen inicio, y «Cancelar» vuelve al inicio", async ({
+    test("la agenda del tablero ofrece «Confirmar» en la fila del pago, lleva a la confirmación con origen inicio y «Cancelar» vuelve al inicio", async ({
         page,
         request,
     }) => {
         const { user, api, visa } = await setup(page, request);
         const payment = await seedInternet(api, visa.id);
         await signIn(page, user);
-        const row = page.locator("zx-dashboard-upcoming").getByRole("listitem").filter({ hasText: "Internet" }).first();
+        const row = page.locator("zx-dashboard-agenda").getByRole("listitem").filter({ hasText: "Internet" }).first();
         await expect(row).toBeVisible();
-        await expect(row.getByRole("link", { name: /^Confirmar/ })).toHaveCount(0);
-        const alert = page.locator("zx-dashboard-alerts zx-alert").filter({ hasText: "Internet" }).first();
-        await alert.getByRole("link", { name: /^Confirmar/ }).click();
+        await expect(row.getByRole("link", { name: /^Confirmar/ })).toHaveCount(1);
+        await expect(page.locator("zx-dashboard-agenda").getByRole("link", { name: /^Confirmar/ })).toHaveCount(1);
+        await row.getByRole("link", { name: /^Confirmar/ }).click();
         await expect(page).toHaveURL(
             new RegExp(`/pagos-recurrentes/${payment.id}/confirmar\\?ocurrencia=\\d{4}-\\d{2}-\\d{2}&origen=inicio$`),
         );
         await page.getByRole("link", { name: "Cancelar" }).click();
         await expect(page).toHaveURL("/");
-    });
-
-    test("la alerta del tablero para un pago próximo lleva a «Confirmar» con la ocurrencia", async ({
-        page,
-        request,
-    }) => {
-        const { user, api, visa } = await setup(page, request);
-        const payment = await seedInternet(api, visa.id);
-        await signIn(page, user);
-        const alert = page.locator("zx-dashboard-alerts zx-alert").filter({ hasText: "Internet" }).first();
-        await expect(alert).toBeVisible();
-        await alert.getByRole("link", { name: /^Confirmar/ }).click();
-        await expect(page).toHaveURL(
-            new RegExp(`/pagos-recurrentes/${payment.id}/confirmar\\?ocurrencia=\\d{4}-\\d{2}-\\d{2}&origen=inicio$`),
-        );
     });
 
     test("el ciclo de la tarjeta enlaza el pago recurrente proyectado con «Ver pago»", async ({ page, request }) => {

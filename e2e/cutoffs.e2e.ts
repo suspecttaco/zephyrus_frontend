@@ -199,7 +199,7 @@ test.describe("cortes y pagos: ciclo", () => {
         await spend(api, visa.id, 10_000, "Reciente");
         const cycles: string[] = [];
         page.on("request", (req) => {
-            if (req.url().includes("/ciclos")) {
+            if (req.url().includes("/ciclos") && !req.url().endsWith("limit=1")) {
                 cycles.push(req.url());
             }
         });
@@ -524,7 +524,7 @@ test.describe("cortes y pagos: pagar", () => {
 });
 
 test.describe("cortes y pagos: enlaces desde otras pantallas", () => {
-    test("el tablero enlaza el pie de la tarjeta, la alerta de corte y «Pagar» con regreso a inicio", async ({
+    test("el tablero enlaza la fila de corte de la agenda y «Pagar» con regreso a inicio", async ({
         page,
         request,
     }) => {
@@ -532,13 +532,12 @@ test.describe("cortes y pagos: enlaces desde otras pantallas", () => {
         await spend(api, visa.id, 88_000);
         await open(page, user, "/");
         const cards = page.locator("zx-dashboard-credit-card-row").filter({ hasText: "Visa" });
-        await expect(cards.getByRole("link", { name: "Cortes y pagos de Visa" })).toHaveAttribute(
-            "href",
-            `/cortes/${visa.id}`,
-        );
-        const alert = page.locator("zx-dashboard-alerts zx-alert").filter({ hasText: "Corte de Visa" });
-        await expect(alert).toBeVisible();
-        await expect(alert.getByRole("link", { name: /^Ver ciclo/ })).toHaveAttribute("href", `/cortes/${visa.id}`);
+        await expect(cards.getByRole("link", { name: /^Cortes/ })).toHaveCount(0);
+        const cutoff = page
+            .locator("zx-dashboard-agenda [data-kind='CUTOFF']")
+            .filter({ hasText: "Corte de tarjeta Visa" });
+        await expect(cutoff).toBeVisible();
+        await expect(cutoff.getByRole("link", { name: /^Ver ciclo/ })).toHaveAttribute("href", `/cortes/${visa.id}`);
         await cards.getByRole("link", { name: /^Pagar/ }).click();
         await expect(page).toHaveURL(new RegExp(`/cortes/${visa.id}/pagar\\?origen=inicio$`));
         await page.getByLabel("Monto").fill("100");

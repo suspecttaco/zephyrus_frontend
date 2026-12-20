@@ -35,7 +35,7 @@ test.describe("inicio: tablero", () => {
         const { user } = await start(page, request);
         await signIn(page, user);
         await expect(page.getByRole("heading", { name: "Empieza creando una cuenta" })).toBeVisible();
-        await page.locator("zx-empty-state").getByRole("link", { name: "Crear cuenta" }).click();
+        await page.locator("zx-dashboard-state-card").getByRole("link", { name: "Crear cuenta" }).click();
         await expect(page).toHaveURL("/cuentas/nueva");
     });
 
@@ -61,7 +61,7 @@ test.describe("inicio: tablero", () => {
         await expect(page.locator("zx-dashboard-accounts")).toContainText("Tarjeta Oro");
         await expect(page.locator("zx-dashboard-recent zx-movement-row")).toHaveCount(2);
         await expect(page.getByTestId("updated")).toContainText("Actualizado a las");
-        await expect(page.locator("zx-page-header").getByTestId("updated")).toBeVisible();
+        await expect(page.locator("zx-dashboard-balance").getByTestId("updated")).toBeVisible();
         const board_ = calls.filter((url) => url.startsWith("/api/v1/tablero"));
         expect(board_).toHaveLength(1);
         expect(board_[0]).toContain("recentLimit=10");
@@ -70,10 +70,10 @@ test.describe("inicio: tablero", () => {
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test("«Actualizar» vuelve a pedir el tablero y la ventana de próximos pagos queda en la URL", async ({
+    test("«Actualizar» vuelve a pedir el tablero (solo escritorio) y la ventana de la agenda queda en la URL", async ({
         page,
         request,
-    }) => {
+    }, info) => {
         const { user, api } = await start(page, request);
         await api.create({ name: "Nómina", type: "DEBIT" });
         await signIn(page, user);
@@ -84,11 +84,15 @@ test.describe("inicio: tablero", () => {
         await page.getByRole("button", { name: "30 días" }).click();
         await page.getByRole("button", { name: "7 días" }).click();
         expect(calls.filter((url) => url.startsWith("/api/v1/tablero"))).toHaveLength(0);
-        await page.getByRole("button", { name: "Actualizar" }).click();
+        if (info.project.name === "desktop") {
+            await page.getByTestId("header-refresh").click();
+            await expect
+                .poll(() => calls.filter((url) => url.startsWith("/api/v1/tablero")).length)
+                .toBeGreaterThanOrEqual(1);
+        } else {
+            await expect(page.getByTestId("header-refresh").filter({ visible: true })).toHaveCount(0);
+        }
         await expect(page.getByTestId("updated")).toBeVisible();
-        await expect
-            .poll(() => calls.filter((url) => url.startsWith("/api/v1/tablero")).length)
-            .toBeGreaterThanOrEqual(1);
         expect(calls.filter((url) => url.includes("upcomingDays=7"))).toHaveLength(0);
         await page.reload();
         await expect(page.getByRole("button", { name: "7 días" })).toHaveAttribute("aria-pressed", "true");
@@ -113,10 +117,17 @@ test.describe("inicio: tablero", () => {
             "$1,000.00",
         );
         await expect(page.locator("zx-dashboard-people")).toContainText("Tía Marta");
-        await expect(page.locator("zx-dashboard-upcoming")).toContainText("1 pago");
+        await expect(page.locator("zx-dashboard-agenda")).toContainText("1 pago");
     });
 
-    test("un error 500 muestra «Reintentar» y recupera el tablero", async ({ page, request }) => {
+    test("un error 500 al actualizar conserva los datos y «Reintentar» recupera el tablero", async ({
+        page,
+        request,
+    }, info) => {
+        test.skip(
+            info.project.name !== "desktop",
+            "En móvil no hay botón de actualizar: el gesto del navegador recarga",
+        );
         const { user, api } = await start(page, request);
         await api.create({ name: "Nómina", type: "DEBIT" });
         await signIn(page, user);
@@ -126,7 +137,7 @@ test.describe("inicio: tablero", () => {
                 ? route.fulfill({ status: 500, json: { error: { code: "internal_server_error", message: "boom" } } })
                 : route.continue(),
         );
-        await page.getByRole("button", { name: "Actualizar" }).click();
+        await page.getByTestId("header-refresh").click();
         await expect(page.getByText("No se pudo actualizar")).toBeVisible();
         fail = false;
         await page.getByRole("button", { name: "Reintentar" }).click();
@@ -139,7 +150,8 @@ test.describe("inicio: tablero", () => {
         const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
         await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 100_000, description: "Fondeo" });
         await signIn(page, user);
-        await page.getByTestId("register-movement").click();
+        await page.getByTestId("register-menu").filter({ visible: true }).click();
+        await page.getByRole("link", { name: "Movimiento", exact: true }).click();
         await expect(page).toHaveURL("/movimientos/nuevo?origen=inicio");
         await page.getByLabel("Monto").fill("100");
         await page.getByRole("radio", { name: /Nómina/ }).click();
@@ -160,7 +172,7 @@ test.describe("inicio: tablero", () => {
         test(`${dark ? "oscuro" : "claro"}: sin desbordes, contraste AA y sin animación con movimiento reducido`, async ({
             page,
             request,
-        }) => {
+        }, info) => {
             const { user, api } = await start(page, request);
             const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
             await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 5_000_000, description: "Quincena" });
@@ -180,8 +192,9 @@ test.describe("inicio: tablero", () => {
                 .evaluate((el) => getComputedStyle(el).backgroundColor);
             const color = await page.getByTestId("assets").evaluate((el) => getComputedStyle(el).color);
             expect(contrast(color, surface)).toBeGreaterThanOrEqual(4.5);
-            const refresh = page.getByRole("button", { name: "Actualizar" });
-            await expectTouchTarget(refresh, { axis: "height" });
+            if (info.project.name === "desktop") {
+                await expectTouchTarget(page.getByTestId("header-refresh"), { axis: "height" });
+            }
             const animation = await board(page)
                 .locator(".zx-item-in")
                 .first()

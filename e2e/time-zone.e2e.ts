@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fillLogin, goHome, goToProfile, mockUnreadCount, signIn, signOut } from "./support/access";
+import { fillLogin, goHome, goToProfile, mockUnreadCount, signIn, signOut, greeting } from "./support/access";
 import { expectTouchTarget } from "./support/geometry";
 import { preferencesApi, setPreferencesViaApi, watchPreferences } from "./support/preferences";
 import {
@@ -176,7 +176,7 @@ test.describe("zona horaria: propuesta del navegador", () => {
             expect(traffic.patches()).toEqual([{ timeZone: MAZATLAN }]);
             expect((await (await preferencesApi(request, user)).get()).timeZone).toBe(MAZATLAN);
             await page.reload();
-            await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+            await expect(greeting(page, user)).toBeVisible();
             await expect(proposal(page)).toHaveCount(0);
         });
 
@@ -190,7 +190,7 @@ test.describe("zona horaria: propuesta del navegador", () => {
             const stored = await page.evaluate(() => localStorage.getItem("zx.tz-prompt"));
             expect(JSON.parse(stored ?? "null")).toMatchObject({ zones: [MAZATLAN] });
             await page.reload();
-            await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+            await expect(greeting(page, user)).toBeVisible();
             await expect(proposal(page)).toHaveCount(0);
             expect((await (await preferencesApi(request, user)).get()).timeZone).toBe(DEFAULT_ZONE);
         });

@@ -9,19 +9,17 @@ type Request = Parameters<typeof registerViaApi>[0];
 
 const BLOCKS = [
     "zx-dashboard-balance",
-    "zx-dashboard-alerts",
-    "zx-dashboard-accounts",
-    "zx-dashboard-month-total",
-    "zx-dashboard-upcoming",
-    "zx-dashboard-people",
+    "zx-dashboard-agenda",
     "zx-dashboard-recent",
+    "zx-dashboard-people",
+    "zx-dashboard-month-total",
+    "zx-dashboard-accounts",
 ];
 
-// Medido con la cabecera superior, sin barra lateral): 3921, 2620, 2186 (x4); tope = medida + margen.
-const MAX_HEIGHT: Record<number, number> = { 412: 3950, 768: 2700, 1280: 2250, 1440: 2250, 1536: 2250, 1920: 2250 };
-// A 1920 el contenedor `wide` (1680 px) deja una banda de 15 %: provisional hasta que el tablero se rediseñe (Fase 2).
-const MAX_BAND_AT: Record<number, number> = { 1920: 0.16 };
-const MAX_BAND = 0.08;
+// Medido tras el rediseño (cabecera superior, contenedor de 1152 px): 3879, 2315, 1921 (x4); tope = medida x 1,05 redondeada a decenas.
+const MAX_HEIGHT: Record<number, number> = { 412: 4080, 768: 2440, 1280: 2020, 1440: 2020, 1536: 2020, 1920: 2020 };
+const CONTENT_WIDTH = 1152;
+const SIDE_PADDING = 32;
 const MAX_GAP = 48;
 const MAX_COLUMN_DIFF = 300;
 
@@ -113,8 +111,8 @@ async function measure(page: Page) {
         });
         return {
             docHeight: document.documentElement.scrollHeight,
-            viewport: window.innerWidth,
-            area: window.innerWidth,
+            viewport: document.documentElement.clientWidth,
+            area: document.documentElement.clientWidth,
             boardWidth: regionBox?.width ?? 0,
             rects,
         };
@@ -168,7 +166,7 @@ function analyse(data: Awaited<ReturnType<typeof measure>>) {
 }
 
 test.describe("inicio: geometría del tablero", () => {
-    test("la altura, la banda lateral, los huecos y el desnivel de columnas cumplen las metas en cada ancho", async ({
+    test("la altura, el ancho del tablero, los huecos y el desnivel de columnas cumplen las metas en cada ancho", async ({
         page,
         request,
     }, info) => {
@@ -189,7 +187,10 @@ test.describe("inicio: geometría del tablero", () => {
             );
             console.log(`MEDIDA ${report[report.length - 1]}`);
             expect(data.docHeight, `alto a ${String(width)}`).toBeLessThanOrEqual(MAX_HEIGHT[width]);
-            expect(result.band, `banda lateral a ${String(width)}`).toBeLessThanOrEqual(MAX_BAND_AT[width] ?? MAX_BAND);
+            expect(data.boardWidth, `ancho del tablero a ${String(width)}`).toBeGreaterThanOrEqual(
+                Math.min(CONTENT_WIDTH, data.viewport - SIDE_PADDING) - 1,
+            );
+            expect(data.boardWidth, `ancho del tablero a ${String(width)}`).toBeLessThanOrEqual(CONTENT_WIDTH + 1);
             expect(result.widestGap, `hueco a ${String(width)}`).toBeLessThanOrEqual(MAX_GAP);
             expect(result.columnDiff, `desnivel a ${String(width)}`).toBeLessThanOrEqual(MAX_COLUMN_DIFF);
             expect(await overflow(page), `desborde a ${String(width)}`).toBeLessThanOrEqual(0);
@@ -198,7 +199,7 @@ test.describe("inicio: geometría del tablero", () => {
         console.log(`MEDIDAS ${report.join(" | ")}`);
     });
 
-    test("desde 768 px el tablero es un sándwich: saldo arriba, dos columnas que terminan a la misma altura (cuentas; Debes, Te deben y próximos) y recientes abajo sin huecos", async ({
+    test("desde 768 px el tablero es apertura arriba y dos columnas 7/5 (agenda, recientes y Te deben; Debes y cuentas) sin huecos grandes", async ({
         page,
         request,
     }, info) => {
@@ -221,38 +222,30 @@ test.describe("inicio: geometría del tablero", () => {
                 };
             };
             const balance = await box("zx-dashboard-balance");
-            const accounts = await box("zx-dashboard-accounts");
-            const upcoming = await box("zx-dashboard-upcoming");
-            const month = await box("zx-dashboard-month-total");
-            const people = await box("zx-dashboard-people");
+            const agenda = await box("zx-dashboard-agenda");
             const recent = await box("zx-dashboard-recent");
-            expect(month.x, `derecha a ${String(width)}`).toBeGreaterThan(accounts.x + 1);
-            expect(Math.abs(upcoming.x - month.x)).toBeLessThanOrEqual(1);
-            expect(Math.abs(people.x - month.x)).toBeLessThanOrEqual(1);
-            expect(people.top).toBeGreaterThanOrEqual(month.bottom);
-            expect(upcoming.top).toBeGreaterThanOrEqual(people.bottom);
-            expect(accounts.top).toBeGreaterThanOrEqual(balance.bottom);
-            const leftBottom = accounts.bottom;
-            const rightBottom = upcoming.bottom;
-            const unevenness = Math.abs(leftBottom - rightBottom);
-            const gap = recent.top - Math.max(leftBottom, rightBottom);
+            const month = await box("zx-dashboard-month-total");
+            const accounts = await box("zx-dashboard-accounts");
+            const people = await box("zx-dashboard-people");
+            expect(month.x, `derecha a ${String(width)}`).toBeGreaterThan(agenda.x + 1);
+            expect(Math.abs(recent.x - agenda.x)).toBeLessThanOrEqual(1);
+            expect(Math.abs(accounts.x - month.x)).toBeLessThanOrEqual(1);
+            expect(Math.abs(people.x - agenda.x)).toBeLessThanOrEqual(1);
+            expect(agenda.top).toBeGreaterThanOrEqual(balance.bottom);
+            expect(recent.top).toBeGreaterThanOrEqual(agenda.bottom);
+            expect(accounts.top).toBeGreaterThanOrEqual(month.bottom);
+            expect(people.top).toBeGreaterThanOrEqual(recent.bottom);
+            expect(agenda.width).toBeGreaterThan(month.width);
+            const unevenness = Math.abs(people.bottom - accounts.bottom);
             report.push(
-                `${String(width)}: desnivel ${unevenness.toFixed(1)}, hueco a recientes ${gap.toFixed(1)}, ` +
-                    `recientes ${recent.width.toFixed(0)} px`,
+                `${String(width)}: desnivel ${unevenness.toFixed(1)}, principal ${agenda.width.toFixed(0)} px, lateral ${month.width.toFixed(0)} px`,
             );
-            expect(unevenness, `desnivel a ${String(width)}`).toBeLessThanOrEqual(2);
-            expect(gap, `hueco a recientes a ${String(width)}`).toBeGreaterThanOrEqual(0);
-            expect(gap).toBeLessThanOrEqual(16);
-            expect(
-                Math.abs(recent.x - balance.x),
-                `recientes alineados con saldo a ${String(width)}`,
-            ).toBeLessThanOrEqual(1);
-            expect(recent.width).toBeGreaterThan(accounts.width + month.width);
+            expect(unevenness, `desnivel a ${String(width)}`).toBeLessThanOrEqual(MAX_COLUMN_DIFF);
         }
-        console.log(`SANDWICH ${report.join(" | ")}`);
+        console.log(`COLUMNAS ${report.join(" | ")}`);
     });
 
-    test("el orden del DOM es saldo, alertas, cuentas, Debes, Te deben, próximos pagos y recientes", async ({
+    test("el orden del DOM es apertura, agenda, recientes, Te deben, Debes y cuentas", async ({
         page,
         request,
     }, info) => {
@@ -261,14 +254,14 @@ test.describe("inicio: geometría del tablero", () => {
         const order = await board(page).evaluate((region) =>
             [
                 ...region.querySelectorAll(
-                    "zx-dashboard-balance, zx-dashboard-alerts, zx-dashboard-accounts, zx-dashboard-month-total, zx-dashboard-people, zx-dashboard-upcoming, zx-dashboard-recent",
+                    "zx-dashboard-balance, zx-dashboard-agenda, zx-dashboard-recent, zx-dashboard-people, zx-dashboard-month-total, zx-dashboard-accounts",
                 ),
             ].map((el) => el.tagName.toLowerCase().replace("zx-dashboard-", "")),
         );
-        expect(order).toEqual(["balance", "alerts", "accounts", "month-total", "people", "upcoming", "recent"]);
+        expect(order).toEqual(["balance", "agenda", "recent", "people", "month-total", "accounts"]);
     });
 
-    test("en móvil el orden es saldo, alertas, cuentas, Debes este mes, Próximos pagos, Te deben y Recientes", async ({
+    test("en móvil el orden es apertura, Debes este mes, Agenda, Recientes, Cuentas y Te deben", async ({
         page,
         request,
     }, info) => {
@@ -278,12 +271,11 @@ test.describe("inicio: geometría del tablero", () => {
         const order = [...data.rects].sort((a, b) => a.top - b.top).map((rect) => rect.name);
         expect(order).toEqual([
             "zx-dashboard-balance",
-            "zx-dashboard-alerts",
-            "zx-dashboard-accounts",
             "zx-dashboard-month-total",
-            "zx-dashboard-upcoming",
-            "zx-dashboard-people",
+            "zx-dashboard-agenda",
             "zx-dashboard-recent",
+            "zx-dashboard-accounts",
+            "zx-dashboard-people",
         ]);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
         expect(data.docHeight).toBeLessThanOrEqual(MAX_HEIGHT[412]);
@@ -320,8 +312,7 @@ test.describe("inicio: geometría del tablero", () => {
                 }).length;
             });
             expect(escapes).toBe(0);
-            await expect(card.getByTestId("card-tiles")).toBeVisible();
-            await expectTouchTarget(card.getByTestId("card-cutoffs-link"));
+            await expectTouchTarget(card.getByTestId("card-pay-link"));
         });
     }
 
@@ -339,29 +330,20 @@ test.describe("inicio: geometría del tablero", () => {
         }
     });
 
-    test("/cuentas conserva su ancho de contenido a 1920 px y solo el tablero usa el ancho amplio", async ({
+    test("el tablero mide 1152 px (max-w-6xl) a 1920 px y /cuentas conserva su ancho de contenido", async ({
         page,
         request,
     }, info) => {
         test.skip(info.project.name !== "desktop", "Se fija el ancho con setViewportSize");
         await seed(page, request);
         await page.setViewportSize({ width: 1920, height: 900 });
-        await expect(page.locator("main")).toHaveAttribute("data-layout", "wide");
-        const wide = await page.locator("main").boundingBox();
-        await page.goto("/cuentas");
+        await expect(board(page)).toBeVisible();
         await expect(page.locator("main")).toHaveAttribute("data-layout", "default");
+        const dashboard = await page.locator("zx-dashboard-page").boundingBox();
+        expect(Math.round(dashboard?.width ?? 0)).toBe(1152);
+        await page.goto("/cuentas");
         const narrow = await page.locator("main").boundingBox();
-        const content = await page.evaluate(() => {
-            const probe = document.createElement("div");
-            probe.style.width = "var(--container-content)";
-            document.body.append(probe);
-            const width = probe.getBoundingClientRect().width;
-            probe.remove();
-            return width;
-        });
-        expect(content).toBe(1280);
-        expect(narrow?.width ?? 0).toBeLessThanOrEqual(content + 1);
-        expect(wide?.width ?? 0).toBeGreaterThan(content + 100);
+        expect(narrow?.width ?? 0).toBeLessThanOrEqual(1281);
     });
 });
 

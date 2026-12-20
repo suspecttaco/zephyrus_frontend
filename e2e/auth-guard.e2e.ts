@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { SESSION_KEY, fillLogin, openBell, openLogin, signIn, storedSession } from "./support/access";
+import { SESSION_KEY, fillLogin, openBell, openLogin, signIn, storedSession, greeting } from "./support/access";
 import { advanceToRenewal, REFRESH_COOKIE, renewalCalls } from "./support/session";
 import { registerViaApi } from "./support/users";
 
@@ -34,7 +34,7 @@ test.describe("guardas y URL de retorno", () => {
         await fillLogin(page, user.email, user.password);
         await page.getByRole("button", { name: "Entrar", exact: true }).click();
         await expect(page).toHaveURL("/?seccion=prueba");
-        await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(page, user)).toBeVisible();
     });
 
     for (const retorno of ["//evil.com", "https://evil.com", "/\\evil.com", "javascript:alert(1)"]) {
@@ -53,7 +53,7 @@ test.describe("guardas y URL de retorno", () => {
         await signIn(page, user);
         await page.goto("/acceso");
         await expect(page).toHaveURL("/");
-        await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(page, user)).toBeVisible();
     });
 });
 
@@ -103,7 +103,7 @@ test.describe("expiración simulada", () => {
         });
         const renewals = renewalCalls(page);
         await page.reload();
-        await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(page, user)).toBeVisible();
         await expect(page).toHaveURL("/");
         expect(meCalls).toEqual([]);
         expect(renewals.count()).toBe(1);
@@ -145,7 +145,7 @@ test.describe("expiración simulada", () => {
         await advanceToRenewal(page);
         await expect.poll(() => renewals.count()).toBe(1);
         await expect(page).toHaveURL("/");
-        await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(page, user)).toBeVisible();
         expect((await storedSession(page))?.accessToken).toBeTruthy();
     });
 
@@ -162,6 +162,6 @@ test.describe("expiración simulada", () => {
         await fillLogin(page, user.email, user.password);
         await page.getByRole("button", { name: "Entrar", exact: true }).click();
         await expect(page).toHaveURL("/");
-        await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(page, user)).toBeVisible();
     });
 });

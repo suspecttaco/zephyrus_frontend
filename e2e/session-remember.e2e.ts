@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { expectTouchTarget } from "./support/geometry";
 import { contrast } from "./support/contrast";
-import { signIn, storedSession } from "./support/access";
+import { signIn, storedSession, greeting } from "./support/access";
 import { LIVE_COOKIE, REFRESH_URL, REVOKE_URL, refreshCookie, renewalCalls, countRequests } from "./support/session";
 import { registerViaApi } from "./support/users";
 
@@ -72,7 +72,7 @@ test.describe("mantener sesión", () => {
         const renewals = renewalCalls(fresh);
         const revokes = countRequests(fresh, "POST", REVOKE_URL);
         await fresh.goto("/");
-        await expect(fresh.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(fresh, user)).toBeVisible();
         expect(renewals.count()).toBe(1);
         expect(revokes.count()).toBe(0);
     });

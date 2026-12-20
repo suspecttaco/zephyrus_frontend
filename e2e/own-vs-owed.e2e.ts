@@ -168,7 +168,7 @@ test.describe("lo propio y lo que te deben: tablero", () => {
     test("sin deudas el tablero conserva la barra sencilla y no muestra «Tus tarjetas»", async ({ page, request }) => {
         await start(page, request, false);
         const cards = page.locator("zx-dashboard-credit-card-row");
-        await expect(cards.getByTestId("card-nobody-owes")).toHaveText("Nadie te debe de esta tarjeta");
+        await expect(cards.getByTestId("card-nobody-owes")).toHaveCount(0);
         await expect(cards.locator("zx-progress-bar")).toBeVisible();
         await expect(cards.locator("zx-split-bar")).toHaveCount(0);
         await expect(page.getByTestId("your-cards")).toHaveCount(0);

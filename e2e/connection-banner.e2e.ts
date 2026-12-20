@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openLogin, signIn } from "./support/access";
+import { openLogin, signIn, greeting } from "./support/access";
 import {
     banner,
     breakLogin,
@@ -259,7 +259,7 @@ test.describe("aviso de conexión", () => {
         await page.clock.fastForward(61_000);
         const region = banner(page);
         await expect(region).toContainText("Reconectando con el servidor");
-        await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(page, user)).toBeVisible();
         const bell = page.getByRole("button", { name: /^Notificaciones/ });
         await expect(bell).toBeVisible();
         await expect

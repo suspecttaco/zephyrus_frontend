@@ -13,6 +13,7 @@ import {
     openUserMenu,
     signIn,
     trackConsole,
+    greeting,
 } from "./support/access";
 import { actAsGlobalAdmin } from "./support/admin";
 import { registerViaApi, type TestUser } from "./support/users";
@@ -173,9 +174,18 @@ test.describe("estructura del shell", () => {
         const bottoms = Math.max(...boxes.map((box) => (box?.y ?? 0) + (box?.height ?? 0)));
         for (const url of ["/", "/perfil", "/no-existe"]) {
             await page.goto(url);
-            await page.waitForTimeout(400);
-            const title = await page.getByRole("main").getByRole("heading").first().boundingBox();
-            expect(title?.y ?? 0, url).toBeGreaterThanOrEqual(bottoms);
+            await expect(page.getByRole("main").getByRole("heading").first()).toBeVisible();
+            await expect
+                .poll(
+                    () =>
+                        page
+                            .getByRole("main")
+                            .getByRole("heading")
+                            .first()
+                            .evaluate((el) => el.getBoundingClientRect().top),
+                    { message: url },
+                )
+                .toBeGreaterThanOrEqual(bottoms);
         }
     });
 
@@ -200,7 +210,7 @@ test.describe("estructura del shell", () => {
         await expect(trigger).toBeFocused();
         await trigger.click();
         await menu.getByRole("link", { name: "Movimiento" }).click();
-        await expect(page).toHaveURL("/movimientos/nuevo");
+        await expect(page).toHaveURL("/movimientos/nuevo?origen=inicio");
     });
 
     test("sin desbordamiento horizontal en inicio, perfil y 404", async ({ page, request }) => {
@@ -212,7 +222,7 @@ test.describe("estructura del shell", () => {
         }
     });
 
-    test("main se limita a 1280 px y queda centrado en una ventana de 1920×1080, salvo el tablero que llega a 1680 px", async ({
+    test("main se limita a 1280 px y queda centrado en una ventana de 1920×1080, y el tablero mide 1152 px", async ({
         page,
         request,
     }) => {
@@ -220,20 +230,29 @@ test.describe("estructura del shell", () => {
         await loggedIn(page, request);
         await page.setViewportSize({ width: 1920, height: 1080 });
         const home = await page.getByRole("main").boundingBox();
-        expect(home?.width ?? 0).toBeLessThanOrEqual(1680);
-        expect(home?.width ?? 0).toBeGreaterThan(1280);
+        expect(home?.width ?? 0).toBeLessThanOrEqual(1280);
+        const dashboard = await page.locator("zx-dashboard-page").boundingBox();
+        expect(Math.round(dashboard?.width ?? 0)).toBe(1152);
         await page.goto("/perfil");
+        await expect(page.getByRole("main")).toBeVisible();
+        // Con la barra de desplazamiento clásica el shell mide menos que el viewport (scrollbar-gutter: stable), así que se compara contra el shell y no contra 1920.
+        await expect
+            .poll(async () =>
+                page.evaluate(() => {
+                    const main = document.querySelector("main")?.getBoundingClientRect();
+                    const shell = document.querySelector("zx-shell")?.getBoundingClientRect();
+                    return main && shell ? Math.abs(main.left - shell.left - (shell.right - main.right)) : 999;
+                }),
+            )
+            .toBeLessThanOrEqual(2);
         const box = await page.getByRole("main").boundingBox();
         expect(box?.width ?? 0).toBeLessThanOrEqual(1280);
-        const right = 1920 - ((box?.x ?? 0) + (box?.width ?? 0));
-        const left = box?.x ?? 0;
-        expect(Math.abs(left - right)).toBeLessThanOrEqual(2);
     });
 
     test("el título cambia con la ruta y un usuario nuevo ve la bienvenida sin cifras", async ({ page, request }) => {
         const user = await loggedIn(page, request);
         await expect(page).toHaveTitle("Inicio · Zephyrus");
-        await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(page, user)).toBeVisible();
         await expect(page.getByRole("heading", { name: "Empieza creando una cuenta" })).toBeVisible();
         expect(await page.getByRole("main").innerText()).not.toMatch(/\$|\d{1,3}(,\d{3})+\.\d{2}/);
         await goToProfile(page);

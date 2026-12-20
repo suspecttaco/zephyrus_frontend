@@ -101,10 +101,19 @@ test.describe("shell: navegación", () => {
         );
     });
 
-    test("«Actualizar» solo aparece en Inicio, de 44 px, y vuelve a pedir el tablero", async ({ page, request }) => {
+    test("el botón de la cabecera solo aparece en Inicio de escritorio, de 44 px, y vuelve a pedir el tablero; en móvil no hay", async ({
+        page,
+        request,
+    }) => {
         await loggedIn(page, request);
-        const refresh = page.getByRole("button", { name: "Actualizar" });
+        const refresh = page.getByTestId("header-refresh");
+        if (!isDesktop(page)) {
+            await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+            await expect(refresh.filter({ visible: true })).toHaveCount(0);
+            return;
+        }
         await expect(refresh).toBeVisible();
+        await expect(refresh).toHaveAccessibleName("Actualizar");
         await expectTouchTarget(refresh);
         const calls: string[] = [];
         page.on("request", (req) => {
@@ -116,7 +125,7 @@ test.describe("shell: navegación", () => {
         await refresh.click();
         await expect.poll(() => calls.length).toBeGreaterThanOrEqual(1);
         await goToNav(page, "Cuentas");
-        await expect(page.getByRole("button", { name: "Actualizar" })).toHaveCount(0);
+        await expect(page.getByTestId("header-refresh").filter({ visible: true })).toHaveCount(0);
     });
 
     test("el tema oscuro del menú cambia el tema, persiste y se refleja en el perfil", async ({ page, request }) => {

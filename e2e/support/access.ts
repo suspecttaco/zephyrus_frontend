@@ -33,7 +33,7 @@ export async function signIn(page: Page, user: TestUser, options: { remember?: b
         await page.getByLabel(REMEMBER_LABEL).check();
     }
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
-    await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+    await expect(greeting(page, user)).toBeVisible();
 }
 
 export function storedSession(page: Page): Promise<{ accessToken: string; expiresAt: number } | null> {
@@ -200,4 +200,8 @@ export async function mockUnreadCount(page: Page, unreadCount: number): Promise<
 export async function goToAccounts(page: Page): Promise<void> {
     await goToNav(page, "Cuentas");
     await expect(page).toHaveURL("/cuentas");
+}
+
+export function greeting(page: Page, user: TestUser) {
+    return page.getByRole("heading", { level: 1 }).or(page.getByTestId("hero-kicker")).filter({ hasText: user.name });
 }

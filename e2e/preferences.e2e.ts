@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { goToProfile, mockUnreadCount, signIn, signOut } from "./support/access";
+import { goToProfile, mockUnreadCount, signIn, signOut, greeting } from "./support/access";
 import { accountsApi } from "./support/accounts";
 import { seedBudgetScenario } from "./support/budgets";
 import { createLoanViaApi, getLoanViaApi, seedLoansScenario } from "./support/loans";
@@ -74,7 +74,7 @@ test.describe("preferencias: carga y guardado", () => {
         });
         const before = traffic.gets();
         await page.goto("/");
-        await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(page, user)).toBeVisible();
         expect(traffic.gets() - before).toBe(1);
     });
 

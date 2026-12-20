@@ -8,6 +8,7 @@ import {
     signOut,
     storedSession,
     trackConsole,
+    greeting,
 } from "./support/access";
 import {
     advanceToRenewal,
@@ -83,7 +84,7 @@ test.describe("cookie de renovación", () => {
         const response = await registerResponse;
         expect(response.request().postDataJSON()).toMatchObject({ refreshTransport: "cookie" });
         expect("refreshToken" in ((await response.json()) as Record<string, unknown>)).toBe(false);
-        await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(page, user)).toBeVisible();
         const cookie = (await context.cookies()).find((item) => item.name === REFRESH_COOKIE);
         expect(cookie?.httpOnly).toBe(true);
         expect(cookie?.sameSite).toBe("Strict");
@@ -115,7 +116,7 @@ test.describe("renovación", () => {
         expect(me.status()).toBe(200);
         await expect(page).toHaveURL("/");
         await expect(page.getByRole("status")).toHaveCount(0);
-        await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(page, user)).toBeVisible();
     });
 
     test("un 401 simulado renueva una vez y repite la petición con el Bearer nuevo sin navegar", async ({
@@ -203,15 +204,15 @@ test.describe("renovación", () => {
         const me = countRequests(other, "GET", "/api/v1/auth/me");
         const renewals = renewalCalls(other);
         await other.goto("/");
-        await expect(other.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(other, user)).toBeVisible();
         expect(renewals.count()).toBe(1);
         expect(me.count()).toBe(0);
         await other.reload();
-        await expect(other.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(other, user)).toBeVisible();
         expect(renewals.count()).toBe(1);
         expect(me.count()).toBe(1);
         await expect(page).toHaveURL("/");
-        await expect(page.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(page, user)).toBeVisible();
     });
 
     test("sin cookie, la renovación proactiva recibe 400 y termina en /acceso?motivo=expirada", async ({
@@ -325,7 +326,7 @@ test.describe("cierre de sesión", () => {
         await signIn(page, user);
         const other = await context.newPage();
         await other.goto("/");
-        await expect(other.getByRole("heading", { name: `Hola, ${user.name}` })).toBeVisible();
+        await expect(greeting(other, user)).toBeVisible();
         await signOut(page, user);
         await expect(page).toHaveURL("/acceso");
         await expect(other).toHaveURL("/acceso");
