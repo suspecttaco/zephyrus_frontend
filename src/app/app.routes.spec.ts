@@ -15,11 +15,38 @@ import { unsavedPaymentChangesGuard } from "@app/features/accounts/cutoffs/cutof
 import { PaymentFormPageComponent } from "@app/features/accounts/cutoffs/payment-form-page.component";
 import { MovementFormPageComponent } from "@app/features/accounts/movements/movement-form-page.component";
 import { unsavedMovementChangesGuard } from "@app/features/accounts/movements/movements.guards";
-import { availableNavItems, listItems, NAV_ITEMS } from "@app/features/shell/nav-items";
+import { ADMIN_NAV_ITEM, availableNavItems, NAV_ITEMS } from "@app/features/shell/nav-items";
 import { AccessPageComponent } from "@app/features/auth/access-page.component";
 import { ShellComponent } from "@app/features/shell/shell.component";
 
 const dom = (harness: RouterTestingHarness) => harness.fixture.nativeElement as HTMLElement;
+
+const MENU_TITLES = { pagos: "Pagos", hogar: "Hogar", seguimiento: "Hogar" } as const;
+
+// Destino de la cabecera: enlace directo o, si vive en un menú (cerrado), su disparador con el estado activo del menú.
+function navEntry(
+    harness: RouterTestingHarness,
+    href: string,
+): Pick<HTMLElement, "textContent" | "getAttribute"> | null {
+    const root = dom(harness);
+    const direct = root.querySelector<HTMLElement>(`zx-top-nav a[href='${href}']`);
+    if (direct) {
+        return direct;
+    }
+    const item = NAV_ITEMS.find((entry) => `/${entry.path}` === href);
+    const title = item && item.zone in MENU_TITLES ? MENU_TITLES[item.zone as keyof typeof MENU_TITLES] : null;
+    const trigger = [...root.querySelectorAll<HTMLElement>("zx-top-nav button")].find((button) =>
+        button.textContent.includes(title ?? "\0"),
+    );
+    if (!item || !trigger) {
+        return null;
+    }
+    return {
+        textContent: item.label,
+        getAttribute: (name: string) =>
+            name === "aria-current" && trigger.getAttribute("aria-current") === "true" ? "page" : null,
+    };
+}
 
 function setup(status: AuthStatus, role: GlobalRole = "MEMBER") {
     const auth = {
@@ -47,6 +74,19 @@ function setup(status: AuthStatus, role: GlobalRole = "MEMBER") {
 }
 
 describe("app.routes", () => {
+    it("cada ruta hija del shell con vista tiene entrada en el catálogo de navegación (sin huérfanas) y viceversa", () => {
+        const children = routes.find((route) => route.path === "")?.children ?? [];
+        const paths = children
+            .map((child) => child.path)
+            .filter((path): path is string => path !== undefined && path !== "**");
+        const cataloged = [...NAV_ITEMS, ADMIN_NAV_ITEM].map((item) => item.path);
+        expect(paths.filter((path) => !cataloged.includes(path))).toEqual([]);
+        expect(cataloged.filter((path) => !paths.includes(path))).toEqual([]);
+        for (const item of [...NAV_ITEMS, ADMIN_NAV_ITEM]) {
+            expect(item.sheet !== undefined || item.tab === true, item.id).toBe(true);
+        }
+    });
+
     it("declara /acceso con carga diferida, guarda y título", () => {
         const access = routes.find((route) => route.path === "acceso");
         expect(access?.loadChildren).toBeTypeOf("function");
@@ -162,13 +202,13 @@ describe("app.routes", () => {
     });
 
     describe("cuentas", () => {
-        it("con sesión /cuentas carga la lista dentro del shell con su título y «Cuentas» activo en la barra lateral", async () => {
+        it("con sesión /cuentas carga la lista dentro del shell con su título y «Cuentas» activo en la cabecera", async () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/cuentas", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-accounts-page")).not.toBeNull();
             expect(document.title).toBe("Cuentas · Zephyrus");
-            const link = dom(harness).querySelector("zx-sidebar a[href='/cuentas']");
+            const link = navEntry(harness, "/cuentas");
             expect(link?.textContent).toContain("Cuentas");
             expect(link?.getAttribute("aria-current")).toBe("page");
         });
@@ -177,7 +217,7 @@ describe("app.routes", () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
-            expect(dom(harness).querySelector("zx-sidebar a[href='/cuentas']")).not.toBeNull();
+            expect(navEntry(harness, "/cuentas")).not.toBeNull();
         });
 
         it("/cuentas/nueva carga el formulario de alta, no el detalle de una cuenta «nueva»", async () => {
@@ -253,8 +293,8 @@ describe("app.routes", () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/movimientos/nuevo", ShellComponent);
-            expect(dom(harness).querySelector("zx-sidebar a[href='/movimientos/nuevo']")).toBeNull();
-            const link = dom(harness).querySelector("zx-sidebar a[href='/movimientos']");
+            expect(navEntry(harness, "/movimientos/nuevo")).toBeNull();
+            const link = navEntry(harness, "/movimientos");
             expect(link).not.toBeNull();
             expect(link?.getAttribute("aria-current")).toBeNull();
         });
@@ -277,7 +317,7 @@ describe("app.routes", () => {
                 await harness.navigateByUrl("/movimientos", ShellComponent);
                 expect(dom(harness).querySelector("zx-shell main#contenido zx-all-movements-page")).not.toBeNull();
                 expect(document.title).toBe("Movimientos · Zephyrus");
-                const link = dom(harness).querySelector("zx-sidebar a[href='/movimientos']");
+                const link = navEntry(harness, "/movimientos");
                 expect(link?.getAttribute("aria-current")).toBe("page");
             },
         );
@@ -318,18 +358,16 @@ describe("app.routes", () => {
 
         it("el catálogo no cambia y «Tarjetas y plazos» aparece con la ruta, activo también en /tarjetas/abc", async () => {
             expect(NAV_ITEMS.filter((item) => item.path === "tarjetas")).toHaveLength(1);
-            expect(NAV_ITEMS).toHaveLength(18);
+            expect(NAV_ITEMS).toHaveLength(21);
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
-            const link = dom(harness).querySelector("zx-sidebar a[href='/tarjetas']");
+            const link = navEntry(harness, "/tarjetas");
             expect(link?.textContent).toContain("Tarjetas y plazos");
             await harness.navigateByUrl("/tarjetas/abc", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-installment-detail-page")).not.toBeNull();
             expect(document.title).toBe("Compra a plazos · Zephyrus");
-            expect(dom(harness).querySelector("zx-sidebar a[href='/tarjetas']")?.getAttribute("aria-current")).toBe(
-                "page",
-            );
+            expect(navEntry(harness, "/tarjetas")?.getAttribute("aria-current")).toBe("page");
         });
 
         it.each([
@@ -341,9 +379,7 @@ describe("app.routes", () => {
             await harness.navigateByUrl(url, ShellComponent);
             expect(dom(harness).querySelector(`zx-shell main#contenido ${selector}`)).not.toBeNull();
             expect(document.title).toBe(title);
-            expect(dom(harness).querySelector("zx-sidebar a[href='/tarjetas']")?.getAttribute("aria-current")).toBe(
-                "page",
-            );
+            expect(navEntry(harness, "/tarjetas")?.getAttribute("aria-current")).toBe("page");
         });
 
         it("un lector que abre /tarjetas/nueva vuelve a /cuentas", async () => {
@@ -385,17 +421,15 @@ describe("app.routes", () => {
 
         it("el catálogo tiene 18 y «Cortes y pagos» aparece con la ruta y activo en /cortes/abc/pagar", async () => {
             expect(NAV_ITEMS.filter((item) => item.path === "cortes")).toHaveLength(1);
-            expect(NAV_ITEMS).toHaveLength(18);
+            expect(NAV_ITEMS).toHaveLength(21);
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
-            expect(dom(harness).querySelector("zx-sidebar a[href='/cortes']")?.textContent).toContain("Cortes y pagos");
+            expect(navEntry(harness, "/cortes")?.textContent).toContain("Cortes y pagos");
             await harness.navigateByUrl("/cortes/abc/pagar", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-payment-form-page")).not.toBeNull();
             expect(document.title).toBe("Pagar tarjeta · Zephyrus");
-            expect(dom(harness).querySelector("zx-sidebar a[href='/cortes']")?.getAttribute("aria-current")).toBe(
-                "page",
-            );
+            expect(navEntry(harness, "/cortes")?.getAttribute("aria-current")).toBe("page");
         });
 
         it.each([
@@ -407,9 +441,7 @@ describe("app.routes", () => {
             await harness.navigateByUrl(url, ShellComponent);
             expect(dom(harness).querySelector(`zx-shell main#contenido ${selector}`)).not.toBeNull();
             expect(document.title).toBe(title);
-            expect(dom(harness).querySelector("zx-sidebar a[href='/cortes']")?.getAttribute("aria-current")).toBe(
-                "page",
-            );
+            expect(navEntry(harness, "/cortes")?.getAttribute("aria-current")).toBe("page");
         });
 
         it("un lector que abre /cortes/abc/pagar vuelve a /cuentas", async () => {
@@ -453,13 +485,11 @@ describe("app.routes", () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
-            expect(dom(harness).querySelector("zx-sidebar a[href='/grupo']")?.textContent).toContain("Grupo familiar");
+            expect(navEntry(harness, "/grupo")?.textContent).toContain("Grupo familiar");
             await harness.navigateByUrl("/grupo/abc/miembros/nuevo", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-member-form-page")).not.toBeNull();
             expect(document.title).toBe("Agregar miembro · Zephyrus");
-            expect(dom(harness).querySelector("zx-sidebar a[href='/grupo']")?.getAttribute("aria-current")).toBe(
-                "page",
-            );
+            expect(navEntry(harness, "/grupo")?.getAttribute("aria-current")).toBe("page");
         });
 
         it("un lector global que abre /grupo/nuevo vuelve a /grupo", async () => {
@@ -503,15 +533,11 @@ describe("app.routes", () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
-            expect(dom(harness).querySelector("zx-sidebar a[href='/gastos-grupo']")?.textContent).toContain(
-                "Gastos del grupo",
-            );
+            expect(navEntry(harness, "/gastos-grupo")?.textContent).toContain("Gastos del grupo");
             await harness.navigateByUrl("/gastos-grupo/abc", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-expense-detail-page")).not.toBeNull();
             expect(document.title).toBe("Detalle del gasto · Zephyrus");
-            expect(dom(harness).querySelector("zx-sidebar a[href='/gastos-grupo']")?.getAttribute("aria-current")).toBe(
-                "page",
-            );
+            expect(navEntry(harness, "/gastos-grupo")?.getAttribute("aria-current")).toBe("page");
         });
 
         it("un lector global que abre /gastos-grupo/nuevo vuelve a /gastos-grupo", async () => {
@@ -546,13 +572,11 @@ describe("app.routes", () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
-            expect(dom(harness).querySelector("zx-sidebar a[href='/balances']")?.textContent).toContain("Balances");
+            expect(navEntry(harness, "/balances")?.textContent).toContain("Balances");
             await harness.navigateByUrl("/balances/mi-parte", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-balances-layout")).not.toBeNull();
             expect(document.title).toBe("Mi parte · Zephyrus");
-            expect(dom(harness).querySelector("zx-sidebar a[href='/balances']")?.getAttribute("aria-current")).toBe(
-                "page",
-            );
+            expect(navEntry(harness, "/balances")?.getAttribute("aria-current")).toBe("page");
             await harness.navigateByUrl("/balances", ShellComponent);
             expect(document.title).toBe("Balances y plan · Zephyrus");
         });
@@ -592,15 +616,11 @@ describe("app.routes", () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
-            expect(dom(harness).querySelector("zx-sidebar a[href='/pagos-recurrentes']")?.textContent).toContain(
-                "Pagos recurrentes",
-            );
+            expect(navEntry(harness, "/pagos-recurrentes")?.textContent).toContain("Pagos recurrentes");
             await harness.navigateByUrl("/pagos-recurrentes/abc/confirmar", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-confirm-form-page")).not.toBeNull();
             expect(document.title).toBe("Confirmar pago · Zephyrus");
-            expect(
-                dom(harness).querySelector("zx-sidebar a[href='/pagos-recurrentes']")?.getAttribute("aria-current"),
-            ).toBe("page");
+            expect(navEntry(harness, "/pagos-recurrentes")?.getAttribute("aria-current")).toBe("page");
         });
 
         it("un lector que abre /pagos-recurrentes/nuevo vuelve a /pagos-recurrentes", async () => {
@@ -648,13 +668,14 @@ describe("app.routes", () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/notificaciones", ShellComponent);
-            const side = dom(harness).querySelector("zx-sidebar");
-            expect(side?.querySelector("a[href='/notificaciones']")?.getAttribute("aria-current")).toBe("page");
-            expect(side?.querySelector("a[href='/actividad']")?.textContent).toContain("Actividad");
-            await harness.navigateByUrl("/actividad", ShellComponent);
-            expect(dom(harness).querySelector("zx-sidebar a[href='/actividad']")?.getAttribute("aria-current")).toBe(
-                "page",
+            const sheetEntries = NAV_ITEMS.filter((item) => item.sheet !== undefined).map((item) => item.path);
+            expect(sheetEntries).toEqual(expect.arrayContaining(["notificaciones", "actividad"]));
+            expect(dom(harness).querySelector("[data-testid='header-title']")?.textContent.trim()).toBe(
+                "Notificaciones",
             );
+            expect(navEntry(harness, "/actividad")?.textContent).toContain("Actividad");
+            await harness.navigateByUrl("/actividad", ShellComponent);
+            expect(navEntry(harness, "/actividad")?.getAttribute("aria-current")).toBe("page");
         });
 
         it("una ruta desconocida bajo cada pantalla vuelve a su raíz", async () => {
@@ -685,17 +706,15 @@ describe("app.routes", () => {
             expect(children[index + 1]?.path).toBe("prestamos");
         });
 
-        it("con el hijo el menú ofrece «Personas» sin cambiar el catálogo y sin él no", () => {
+        it("con el hijo el menú ofrece «Contactos» (ruta /personas) sin cambiar el catálogo y sin él no", () => {
             const children = routes.find((route) => route.path === "")?.children ?? [];
-            const withChild = listItems(
-                availableNavItems(
-                    NAV_ITEMS,
-                    children.map((child) => child.path),
-                ),
+            const withChild = availableNavItems(
+                NAV_ITEMS,
+                children.map((child) => child.path),
             ).map((item) => item.label);
-            expect(withChild).toContain("Personas");
-            expect(availableNavItems(NAV_ITEMS, ["", "perfil"]).map((item) => item.label)).not.toContain("Personas");
-            expect(NAV_ITEMS).toHaveLength(18);
+            expect(withChild).toContain("Contactos");
+            expect(availableNavItems(NAV_ITEMS, ["", "perfil"]).map((item) => item.label)).not.toContain("Contactos");
+            expect(NAV_ITEMS).toHaveLength(21);
         });
     });
 

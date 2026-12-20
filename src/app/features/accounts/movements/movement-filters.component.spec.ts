@@ -157,7 +157,7 @@ describe("MovementFiltersComponent", () => {
     it("chips y botones transicionan color y fondo con el token de cambio de estado", () => {
         const { chip, toggle } = setup();
         for (const button of [chip("Todos"), toggle()]) {
-            expect(button.className).toContain("transition-colors");
+            expect(button.className).toMatch(/transition-(colors|\[color,background-color,border-color,opacity\])/);
             expect(button.className).toContain("duration-state-change");
         }
     });

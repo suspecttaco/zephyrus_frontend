@@ -1,10 +1,9 @@
-import { Dialog } from "@angular/cdk/dialog";
 import type { ElementRef } from "@angular/core";
 import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
-    Injector,
+    DOCUMENT,
     computed,
     inject,
     signal,
@@ -17,17 +16,17 @@ import { NoticeWatcher, UnreadCountService } from "@app/core/notifications";
 import { LiveNotices, RealtimeClient } from "@app/core/realtime";
 import { filter } from "rxjs";
 import { AppHeaderComponent } from "./app-header.component";
-import { HouseholdSwitcherComponent } from "./household-switcher.component";
-import { availableNavItems, listItems, SHELL_NAV_ITEMS, visibleNavItems } from "./nav-items";
-import { openNavDrawer } from "./nav-drawer.component";
+import { BottomNavComponent } from "./bottom-nav.component";
+import { currentUrl } from "./current-url";
+import { headerTitle } from "./header-title";
+import { availableNavItems, SHELL_NAV_ITEMS, visibleNavItems } from "./nav-items";
 import { SHELL_TEXTS } from "./shell-texts";
-import { SidebarComponent } from "./sidebar.component";
 import { TimeZoneProposalComponent } from "./time-zone-proposal.component";
 
 const MAIN_WIDTH = {
     default: "max-w-content p-gutter-md lg:p-gutter-xl",
     // Solo el relleno lateral cambia; el vertical de escritorio se conserva para que el contenido no suba al pasar de una vista a otra.
-    wide: "max-w-wide px-3 sm:px-gutter-md lg:px-gutter-lg lg:py-gutter-xl",
+    wide: "max-w-wide px-3 pt-gutter-md sm:px-gutter-md lg:px-gutter-lg lg:py-gutter-xl",
 } as const;
 
 export type ShellLayout = keyof typeof MAIN_WIDTH;
@@ -49,14 +48,8 @@ function layoutOf(root: ActivatedRouteSnapshot): ShellLayout {
 @Component({
     selector: "zx-shell",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
-        AppHeaderComponent,
-        HouseholdSwitcherComponent,
-        RouterOutlet,
-        SidebarComponent,
-        TimeZoneProposalComponent,
-    ],
-    host: { class: "zx-below-banner-pad block min-h-dvh bg-background text-on-background" },
+    imports: [AppHeaderComponent, BottomNavComponent, RouterOutlet, TimeZoneProposalComponent],
+    host: { class: "zx-below-banner-pad flex min-h-dvh flex-col bg-background text-on-background" },
     template: `
         <a
             href="#contenido"
@@ -64,33 +57,26 @@ function layoutOf(root: ActivatedRouteSnapshot): ShellLayout {
             (click)="skip($event)"
             >{{ texts.skipToContent }}</a
         >
-        <div class="lg:flex">
-            <zx-sidebar [items]="sidebarItems()" />
-            <div class="zx-below-banner-min-h flex min-h-dvh min-w-0 flex-1 flex-col">
-                <zx-app-header (menuRequested)="openMenu()">
-                    <zx-household-switcher zxHouseholdSlot />
-                </zx-app-header>
-                <main
-                    #main
-                    id="contenido"
-                    tabindex="-1"
-                    class="mx-auto w-full flex-1 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] focus:outline-none"
-                    [class]="mainClasses()"
-                    [attr.data-layout]="layout()"
-                >
-                    <zx-time-zone-proposal />
-                    <div #route [attr.data-route-key]="routeKey()">
-                        <router-outlet />
-                    </div>
-                </main>
+        <zx-app-header [items]="items()" [title]="title()" [layout]="layout()" />
+        <main
+            #main
+            id="contenido"
+            tabindex="-1"
+            class="mx-auto w-full flex-1 pb-[calc(env(safe-area-inset-bottom)+1rem)] focus:outline-none max-lg:pb-[calc(4rem+env(safe-area-inset-bottom)+1rem)]"
+            [class]="mainClasses()"
+            [attr.data-layout]="layout()"
+        >
+            <zx-time-zone-proposal />
+            <div #route [attr.data-route-key]="routeKey()">
+                <router-outlet />
             </div>
-        </div>
+        </main>
+        <zx-bottom-nav [items]="items()" />
     `,
 })
 export class ShellComponent {
     private readonly router = inject(Router);
-    private readonly dialog = inject(Dialog);
-    private readonly injector = inject(Injector);
+    private readonly url = currentUrl();
     private readonly unread = inject(UnreadCountService);
     private readonly main = viewChild.required<ElementRef<HTMLElement>>("main");
     private readonly route = viewChild.required<ElementRef<HTMLElement>>("route");
@@ -101,14 +87,21 @@ export class ShellComponent {
         inject(ActivatedRoute).routeConfig?.children?.map((child) => child.path) ?? [],
     );
     private readonly role = inject(AuthService).role;
-    // El rol puede cambiar con la sesión abierta: la lista se recalcula y el panel móvil comparte la misma.
-    protected readonly sidebarItems = computed(() => listItems(visibleNavItems(this.available, this.role())));
+    // El rol puede cambiar con la sesión abierta: la lista se recalcula y cabecera, barra y hoja comparten la misma.
+    protected readonly items = computed(() => visibleNavItems(this.available, this.role()));
+    protected readonly title = computed(() => headerTitle(this.items(), this.url()));
     protected readonly routeKey = signal<string | null>(null);
     protected readonly layout = signal<ShellLayout>("default");
     protected readonly mainClasses = computed(() => MAIN_WIDTH[this.layout()]);
 
     constructor() {
         const destroyed = inject(DestroyRef);
+        // La barra inferior reserva espacio a los toasts mientras el shell está montado (ver styles.css).
+        const root = inject(DOCUMENT).documentElement;
+        root.classList.add("zx-bottom-bar");
+        destroyed.onDestroy(() => {
+            root.classList.remove("zx-bottom-bar");
+        });
         const navigation = this.router.events
             .pipe(filter((event) => event instanceof NavigationEnd))
             .subscribe((event) => {
@@ -139,10 +132,6 @@ export class ShellComponent {
     protected skip(event: Event): void {
         event.preventDefault();
         this.focusMain();
-    }
-
-    protected openMenu(): void {
-        openNavDrawer(this.dialog, this.injector, this.sidebarItems());
     }
 
     private onNavigated(path: string): void {

@@ -1,57 +1,144 @@
 import type { GlobalRole } from "@app/core/auth";
 
+export type NavZone = "top" | "pagos" | "hogar" | "seguimiento" | "cuenta";
+export type SheetSection = "pagos" | "hogar" | "seguimiento" | "cuenta";
+
 export interface NavItem {
     id: string;
     path: string;
     label: string;
     icon: string;
-    list?: boolean;
+    zone: NavZone;
+    // Sección de la hoja «Más»; ausente = el destino ya está en la barra inferior.
+    sheet?: SheetSection;
+    // Pestaña de la barra inferior móvil.
+    tab?: boolean;
     exact?: boolean;
-    also?: readonly string[];
     roles?: readonly GlobalRole[];
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
-    { id: "home", path: "", label: "Inicio", icon: "dashboard" },
+    { id: "home", path: "", label: "Inicio", icon: "grid_view", zone: "top", tab: true },
+    { id: "accounts", path: "cuentas", label: "Cuentas", icon: "account_balance_wallet", zone: "top", tab: true },
     {
-        id: "accounts",
-        path: "cuentas",
-        label: "Cuentas",
-        icon: "receipt_long",
+        id: "movements",
+        path: "movimientos",
+        label: "Movimientos",
+        icon: "swap_vert",
+        zone: "top",
+        tab: true,
+        exact: true,
     },
-    { id: "movements", path: "movimientos", label: "Movimientos", icon: "swap_vert", exact: true },
-    { id: "cards", path: "tarjetas", label: "Tarjetas y plazos", icon: "credit_card" },
-    { id: "cutoffs", path: "cortes", label: "Cortes y pagos", icon: "event_available" },
-    { id: "recurring", path: "pagos-recurrentes", label: "Pagos recurrentes", icon: "autorenew" },
+    { id: "cards", path: "tarjetas", label: "Tarjetas y plazos", icon: "credit_card", zone: "pagos", sheet: "pagos" },
     {
-        id: "household",
-        path: "grupo",
-        label: "Grupo familiar",
-        icon: "family_restroom",
+        id: "cutoffs",
+        path: "cortes",
+        label: "Cortes y pagos",
+        icon: "event_available",
+        zone: "pagos",
+        sheet: "pagos",
     },
-    { id: "group-expenses", path: "gastos-grupo", label: "Gastos del grupo", icon: "payments" },
-    { id: "balances", path: "balances", label: "Balances", icon: "balance" },
-    { id: "settlements", path: "liquidaciones", label: "Liquidaciones", icon: "handshake" },
-    { id: "debts", path: "deudas", label: "Deudas del hogar", icon: "account_balance" },
-    { id: "lists", path: "listas", label: "Listas compartidas", icon: "shopping_cart" },
-    { id: "people", path: "personas", label: "Personas", icon: "group" },
-    { id: "loans", path: "prestamos", label: "Préstamos e inversiones", icon: "trending_up", also: ["inversiones"] },
+    {
+        id: "recurring",
+        path: "pagos-recurrentes",
+        label: "Pagos recurrentes",
+        icon: "autorenew",
+        zone: "pagos",
+        sheet: "pagos",
+    },
+    { id: "household", path: "grupo", label: "Grupo familiar", icon: "groups", zone: "hogar", tab: true },
+    {
+        id: "group-expenses",
+        path: "gastos-grupo",
+        label: "Gastos del grupo",
+        icon: "payments",
+        zone: "hogar",
+        sheet: "hogar",
+    },
+    { id: "balances", path: "balances", label: "Balances", icon: "balance", zone: "hogar", sheet: "hogar" },
+    {
+        id: "settlements",
+        path: "liquidaciones",
+        label: "Liquidaciones",
+        icon: "handshake",
+        zone: "hogar",
+        sheet: "hogar",
+    },
+    {
+        id: "debts",
+        path: "deudas",
+        label: "Deudas del hogar",
+        icon: "account_balance",
+        zone: "hogar",
+        sheet: "hogar",
+    },
+    {
+        id: "lists",
+        path: "listas",
+        label: "Listas compartidas",
+        icon: "shopping_cart",
+        zone: "hogar",
+        sheet: "hogar",
+    },
+    {
+        id: "loans",
+        path: "prestamos",
+        label: "Préstamos",
+        icon: "request_quote",
+        zone: "seguimiento",
+        sheet: "seguimiento",
+    },
+    {
+        id: "investments",
+        path: "inversiones",
+        label: "Inversiones",
+        icon: "trending_up",
+        zone: "seguimiento",
+        sheet: "seguimiento",
+    },
+    {
+        id: "budgets",
+        path: "presupuestos",
+        label: "Presupuestos",
+        icon: "pie_chart",
+        zone: "seguimiento",
+        sheet: "seguimiento",
+    },
     {
         id: "reports",
         path: "reportes",
-        label: "Presupuestos y reportes",
+        label: "Reportes",
         icon: "bar_chart",
-        also: ["presupuestos", "categorias"],
+        zone: "seguimiento",
+        sheet: "seguimiento",
     },
-    { id: "activity", path: "actividad", label: "Actividad", icon: "history" },
-    { id: "notifications", path: "notificaciones", label: "Notificaciones", icon: "notifications" },
     {
-        id: "profile",
-        path: "perfil",
-        label: "Perfil",
-        icon: "person",
-        list: false,
+        id: "categories",
+        path: "categorias",
+        label: "Categorías",
+        icon: "category",
+        zone: "seguimiento",
+        sheet: "seguimiento",
     },
+    {
+        id: "activity",
+        path: "actividad",
+        label: "Actividad",
+        icon: "history",
+        zone: "seguimiento",
+        sheet: "seguimiento",
+    },
+    // La ruta sigue siendo /personas hasta la fase que rediseña la vista.
+    { id: "people", path: "personas", label: "Contactos", icon: "group", zone: "top", sheet: "cuenta" },
+    {
+        id: "notifications",
+        path: "notificaciones",
+        label: "Notificaciones",
+        icon: "notifications",
+        zone: "cuenta",
+        sheet: "cuenta",
+    },
+    { id: "profile", path: "perfil", label: "Perfil", icon: "person_outline", zone: "cuenta", sheet: "cuenta" },
 ];
 
 export const ADMIN_NAV_ITEM: NavItem = {
@@ -59,20 +146,50 @@ export const ADMIN_NAV_ITEM: NavItem = {
     path: "administracion",
     label: "Administración",
     icon: "admin_panel_settings",
+    zone: "cuenta",
+    sheet: "cuenta",
     roles: ["HOUSEHOLD_ADMIN"],
 };
 
 export const SHELL_NAV_ITEMS: readonly NavItem[] = [...NAV_ITEMS, ADMIN_NAV_ITEM];
+
+export const SECTION_LABELS: Record<SheetSection, string> = {
+    pagos: "Pagos",
+    hogar: "Hogar",
+    seguimiento: "Seguimiento",
+    cuenta: "Cuenta",
+};
 
 export function availableNavItems(items: readonly NavItem[], childPaths: readonly (string | undefined)[]): NavItem[] {
     const existing = new Set(childPaths.filter((path): path is string => path !== undefined));
     return items.filter((item) => existing.has(item.path));
 }
 
-export function listItems(items: readonly NavItem[]): NavItem[] {
-    return items.filter((item) => item.list !== false);
-}
-
 export function visibleNavItems(items: readonly NavItem[], role: GlobalRole | null): NavItem[] {
     return items.filter((item) => item.roles === undefined || (role !== null && item.roles.includes(role)));
+}
+
+// Cabecera: los destinos de la barra inferior van antes de los menús y «Contactos» después.
+export function topLinks(items: readonly NavItem[]): { leading: NavItem[]; trailing: NavItem[] } {
+    const top = items.filter((item) => item.zone === "top");
+    return { leading: top.filter((item) => item.tab === true), trailing: top.filter((item) => item.tab !== true) };
+}
+
+export function bottomTabs(items: readonly NavItem[]): NavItem[] {
+    return items.filter((item) => item.tab === true);
+}
+
+export function menuOf(items: readonly NavItem[], zone: "pagos" | "hogar" | "seguimiento"): NavItem[] {
+    return items.filter((item) => item.zone === zone);
+}
+
+export function sheetSections(items: readonly NavItem[]): { section: SheetSection; label: string; items: NavItem[] }[] {
+    const order: SheetSection[] = ["pagos", "hogar", "seguimiento", "cuenta"];
+    return order
+        .map((section) => ({
+            section,
+            label: SECTION_LABELS[section],
+            items: items.filter((item) => item.sheet === section),
+        }))
+        .filter((group) => group.items.length > 0);
 }

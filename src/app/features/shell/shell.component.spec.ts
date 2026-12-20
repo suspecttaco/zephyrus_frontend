@@ -1,6 +1,6 @@
 import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
-import { Component, signal } from "@angular/core";
+import { ApplicationRef, Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
@@ -10,7 +10,7 @@ import { LiveNotices, RealtimeClient, WEBSOCKET_FACTORY } from "@app/core/realti
 import { HOUSEHOLD_STORAGE } from "@app/core/groups";
 import { group, groupPage } from "@app/core/groups/group-fixtures";
 import { ShellComponent } from "./shell.component";
-import { query } from "@app/testing/dom";
+import { query, spacedText } from "@app/testing/dom";
 
 @Component({ template: "<p id='page'>Página</p>" })
 class PageComponent {}
@@ -65,19 +65,20 @@ describe("ShellComponent", () => {
         vi.useRealTimers();
     });
 
-    it("compone barra lateral, cabecera, main#contenido y el contenido de la ruta", async () => {
+    it("compone cabecera, main#contenido, barra inferior y el contenido de la ruta, sin barra lateral", async () => {
         const { root } = await setup();
-        expect(root.querySelector("zx-sidebar")).not.toBeNull();
+        expect(root.querySelector("zx-sidebar")).toBeNull();
         expect(root.querySelector("zx-app-header")).not.toBeNull();
-        expect(root.querySelector("zx-bottom-nav")).toBeNull();
+        expect(root.querySelector("zx-bottom-nav")).not.toBeNull();
         const content = main(root);
         expect(content.id).toBe("contenido");
         expect(content.getAttribute("tabindex")).toBe("-1");
         expect(content.classList.contains("max-w-content")).toBe(true);
         expect(content.className).toContain("p-gutter-md");
         expect(content.className).toContain("lg:p-gutter-xl");
-        expect(content.className).toContain("pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]");
+        expect(content.className).not.toContain("3.75rem");
         expect(content.className).toContain("env(safe-area-inset-bottom)");
+        expect(content.className).toContain("max-lg:pb-[calc(4rem+env(safe-area-inset-bottom)+1rem)]");
         expect(content.querySelector("#page")).not.toBeNull();
     });
 
@@ -88,11 +89,17 @@ describe("ShellComponent", () => {
         harness.fixture.detectChanges();
         const content = main(root);
         expect(content.getAttribute("data-layout")).toBe("wide");
-        for (const name of ["max-w-wide", "px-3", "sm:px-gutter-md", "lg:px-gutter-lg", "lg:py-gutter-xl"]) {
+        for (const name of [
+            "max-w-wide",
+            "px-3",
+            "pt-gutter-md",
+            "sm:px-gutter-md",
+            "lg:px-gutter-lg",
+            "lg:py-gutter-xl",
+        ]) {
             expect(content.classList.contains(name)).toBe(true);
         }
         expect(content.classList.contains("max-w-content")).toBe(false);
-        expect(content.className).toContain("pt-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]");
         expect(content.className).toContain("env(safe-area-inset-bottom)");
         await harness.navigateByUrl("/perfil");
         harness.fixture.detectChanges();
@@ -104,7 +111,7 @@ describe("ShellComponent", () => {
     it("el shell suma el aviso de conexión al relleno superior y descuenta su altura del alto mínimo", async () => {
         const { root } = await setup();
         expect(query(root, "zx-shell").classList.contains("zx-below-banner-pad")).toBe(true);
-        expect(root.querySelector(".zx-below-banner-min-h")).not.toBeNull();
+        expect(root.querySelector("header")?.classList.contains("zx-below-banner-top")).toBe(true);
     });
 
     it("el primer elemento enfocable es «Saltar al contenido» y lleva el foco a main", async () => {
@@ -115,35 +122,67 @@ describe("ShellComponent", () => {
         expect(document.activeElement).toBe(main(root));
     });
 
-    it("el menú lateral lista solo Inicio y Cuentas y no hay barra inferior", async () => {
-        const { root } = await setup();
-        const side = [...(root.querySelector("zx-sidebar nav")?.querySelectorAll("a") ?? [])].map((a) =>
+    const topHrefs = (root: HTMLElement) =>
+        [...root.querySelectorAll("nav[aria-label='Navegación principal'] > ul > li > a")].map((a) =>
             a.getAttribute("href"),
         );
-        expect(side).toEqual(["/", "/cuentas"]);
-        expect(root.querySelector("zx-bottom-nav")).toBeNull();
+
+    it("la cabecera lista solo Inicio y Cuentas y la barra inferior lleva sus cinco destinos", async () => {
+        const { root } = await setup();
+        expect(topHrefs(root)).toEqual(["/", "/cuentas"]);
+        const tabs = [...root.querySelectorAll("zx-bottom-nav nav a, zx-bottom-nav nav button")].map((el) =>
+            spacedText(el),
+        );
+        expect(tabs).toEqual(["Inicio", "Cuentas", "Más"]);
+        expect(root.querySelectorAll("nav[aria-label='Navegación principal']")).toHaveLength(1);
+        expect(root.querySelectorAll("nav[aria-label='Navegación móvil']")).toHaveLength(1);
     });
 
-    it("«Administración» aparece y desaparece en el menú al cambiar el rol de la sesión", async () => {
+    it("«Administración» aparece y desaparece en el menú de cuenta al cambiar el rol de la sesión", async () => {
         const role = signal<string>("MEMBER");
         const { harness, root } = await setup(["", "perfil", "cuentas", "administracion"], role);
-        const hrefs = () =>
-            [...(root.querySelector("zx-sidebar nav")?.querySelectorAll("a") ?? [])].map((a) => a.getAttribute("href"));
-        expect(hrefs()).toEqual(["/", "/cuentas"]);
+        const app = TestBed.inject(ApplicationRef);
+        const flush = async () => {
+            app.tick();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            app.tick();
+        };
+        const adminLinks = () => document.querySelectorAll("[data-popover-panel] a[href='/administracion']").length;
+        document.body.append(root);
+        query(root, "zx-account-menu button").click();
+        await flush();
+        expect(adminLinks()).toBe(0);
         role.set("HOUSEHOLD_ADMIN");
         harness.fixture.detectChanges();
-        expect(hrefs()).toEqual(["/", "/cuentas", "/administracion"]);
+        await flush();
+        expect(adminLinks()).toBe(1);
         role.set("READER");
         harness.fixture.detectChanges();
-        expect(hrefs()).toEqual(["/", "/cuentas"]);
+        await flush();
+        expect(adminLinks()).toBe(0);
+        document.querySelectorAll(".cdk-overlay-container").forEach((node) => {
+            node.replaceChildren();
+        });
+        root.remove();
     });
 
-    it("sin la ruta de administración ni el administrador ve el ítem", async () => {
-        const { root } = await setup(["", "perfil", "cuentas"], signal<string>("HOUSEHOLD_ADMIN"));
-        const hrefs = [...(root.querySelector("zx-sidebar nav")?.querySelectorAll("a") ?? [])].map((a) =>
-            a.getAttribute("href"),
-        );
-        expect(hrefs).toEqual(["/", "/cuentas"]);
+    it("el título móvil toma la etiqueta del destino actual y no es un h1", async () => {
+        const { harness, root } = await setup();
+        expect(query(root, "[data-testid='header-title']").textContent.trim()).toBe("Inicio");
+        expect(query(root, "[data-testid='header-title']").tagName).toBe("P");
+        await harness.navigateByUrl("/cuentas");
+        harness.fixture.detectChanges();
+        expect(query(root, "[data-testid='header-title']").textContent.trim()).toBe("Cuentas");
+        await harness.navigateByUrl("/no-existe");
+        harness.fixture.detectChanges();
+        expect(query(root, "[data-testid='header-title']").textContent.trim()).toBe("Zephyrus");
+    });
+
+    it("mientras el shell está montado la raíz lleva zx-bottom-bar y al destruirse la quita", async () => {
+        const { harness } = await setup();
+        expect(document.documentElement.classList.contains("zx-bottom-bar")).toBe(true);
+        harness.fixture.destroy();
+        expect(document.documentElement.classList.contains("zx-bottom-bar")).toBe(false);
     });
 
     it("la primera activación no anima ni mueve el foco", async () => {
@@ -227,27 +266,23 @@ describe("ShellComponent: hogar activo", () => {
         return { root: harness.fixture.nativeElement as HTMLElement, request };
     }
 
-    it("pide los grupos del usuario al montar (100 por nombre) y proyecta el selector en el hueco", async () => {
+    it("pide los grupos del usuario al montar (100 por nombre) y pone el selector en la cabecera", async () => {
         const { root, request } = await setupHousehold([group({ name: "Familia Gómez" })]);
         expect(request.request.params.get("limit")).toBe("100");
         expect(request.request.params.get("sortBy")).toBe("name");
-        const slot = query(root, "[data-testid='household-slot']");
-        expect(slot.querySelector("zx-household-switcher select")).not.toBeNull();
-        expect(slot.textContent).toContain("Familia Gómez");
+        const desktop = query(root, "[data-testid='header-desktop']");
+        expect(desktop.querySelector("zx-household-switcher select")).not.toBeNull();
+        expect(desktop.textContent).toContain("Familia Gómez");
     });
 
-    it("sin grupos el hueco queda vacío", async () => {
+    it("sin grupos la cabecera no muestra selector", async () => {
         const { root } = await setupHousehold([]);
-        const slot = query(root, "[data-testid='household-slot']");
-        expect(slot.querySelector("select")).toBeNull();
-        expect(slot.textContent.trim()).toBe("");
+        expect(root.querySelector("select")).toBeNull();
     });
 
-    it("la cabecera móvil conserva pointer-events-none y el selector reactiva el puntero", async () => {
+    it("la cabecera móvil no lleva selector: vive en la hoja «Más»", async () => {
         const { root } = await setupHousehold([group()]);
-        expect(query(root, "zx-app-header header").classList.contains("pointer-events-none")).toBe(true);
-        const select = query(root, "[data-testid='household-slot'] select");
-        expect(select.closest(".pointer-events-auto")).not.toBeNull();
+        expect(query(root, "[data-testid='header-mobile']").querySelector("select")).toBeNull();
     });
 });
 

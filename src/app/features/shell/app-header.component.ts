@@ -1,38 +1,96 @@
-import { ChangeDetectionStrategy, Component, output } from "@angular/core";
-import { IconButtonComponent } from "@app/shared";
+import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
+import { RouterLink } from "@angular/router";
+import { AccountMenuComponent } from "./account-menu.component";
+import { HeaderRefreshComponent } from "./header-refresh.component";
+import { HouseholdSwitcherComponent } from "./household-switcher.component";
+import type { NavItem } from "./nav-items";
 import { NotificationBellComponent } from "./notification-bell.component";
+import { RegisterMenuComponent } from "./register-menu.component";
 import { SHELL_TEXTS } from "./shell-texts";
+import { TopNavComponent } from "./top-nav.component";
 
-// En móvil no hay barra: el botón de menú y la campana flotan sobre el contenido. En escritorio es la barra de siempre.
+const INNER = {
+    default: "max-w-content lg:px-gutter-md xl:px-gutter-xl",
+    wide: "max-w-wide lg:px-gutter-md xl:px-gutter-lg",
+} as const;
+
+// El contenido de la cabecera de escritorio comparte el ancho de `main`; en móvil es una barra compacta con el título del destino.
 @Component({
     selector: "zx-app-header",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [IconButtonComponent, NotificationBellComponent],
-    host: { class: "block" },
+    imports: [
+        AccountMenuComponent,
+        HeaderRefreshComponent,
+        HouseholdSwitcherComponent,
+        NotificationBellComponent,
+        RegisterMenuComponent,
+        RouterLink,
+        TopNavComponent,
+    ],
+    host: { class: "contents" },
     template: `
         <header
-            class="zx-below-banner-top pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-gutter-md pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] lg:pointer-events-auto lg:static lg:z-auto lg:border-b lg:border-outline-variant lg:bg-surface lg:px-gutter-xl lg:py-gutter-sm lg:pt-gutter-sm"
+            class="zx-below-banner-top sticky top-0 z-30 border-b border-outline-variant bg-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]"
         >
-            <button
-                zxIconButton
-                type="button"
-                aria-haspopup="dialog"
-                class="pointer-events-auto max-lg:rounded-full lg:hidden"
-                [label]="texts.openMenu"
-                (click)="menuRequested.emit()"
+            <div
+                data-testid="header-desktop"
+                class="mx-auto hidden h-16 w-full items-center justify-between gap-gutter-md lg:flex"
+                [class]="inner()"
             >
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
-            </button>
-            <!-- La cabecera móvil ignora el puntero: lo que se proyecte aquí necesita pointer-events-auto. -->
-            <div data-testid="household-slot" class="flex min-w-0 flex-1 items-center">
-                <ng-content select="[zxHouseholdSlot]" />
+                <div class="flex min-w-0 items-center gap-gutter-md">
+                    <a
+                        routerLink="/"
+                        class="flex shrink-0 items-center gap-gutter-sm rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        [attr.aria-label]="texts.homeLink"
+                    >
+                        <span
+                            class="flex h-8 w-8 items-center justify-center rounded-full bg-primary font-headline text-title-lg text-on-primary"
+                            aria-hidden="true"
+                            >Z</span
+                        >
+                        <span class="hidden font-headline text-headline-md text-on-surface xl:inline">{{
+                            texts.brand
+                        }}</span>
+                    </a>
+                    <zx-top-nav [items]="items()" />
+                </div>
+                <div class="flex shrink-0 items-center gap-gutter-sm">
+                    <zx-household-switcher class="max-w-[8rem] xl:max-w-[12rem]" />
+                    <zx-header-refresh />
+                    <zx-notification-bell class="[&>button]:rounded-full" />
+                    <zx-register-menu />
+                    <zx-account-menu />
+                </div>
             </div>
-            <zx-notification-bell class="pointer-events-auto max-lg:[&>button]:rounded-full" />
+            <div
+                data-testid="header-mobile"
+                class="flex h-16 items-center justify-between gap-gutter-sm px-gutter-md lg:hidden"
+            >
+                <div class="flex min-w-0 items-center gap-gutter-sm">
+                    <a
+                        routerLink="/"
+                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary font-headline text-title-lg text-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        [attr.aria-label]="texts.homeLink"
+                        >Z</a
+                    >
+                    <p class="truncate font-headline text-headline-md text-on-surface" data-testid="header-title">
+                        {{ title() }}
+                    </p>
+                </div>
+                <div class="flex shrink-0 items-center gap-gutter-sm">
+                    <zx-header-refresh />
+                    <zx-register-menu />
+                    <zx-notification-bell class="[&>button]:rounded-full" />
+                </div>
+            </div>
         </header>
     `,
 })
 export class AppHeaderComponent {
-    readonly menuRequested = output();
+    readonly items = input.required<readonly NavItem[]>();
+    readonly title = input.required<string>();
+    readonly layout = input<"default" | "wide">("default");
 
     protected readonly texts = SHELL_TEXTS;
+    protected readonly inner = computed(() => INNER[this.layout()]);
 }

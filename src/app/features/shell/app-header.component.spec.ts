@@ -1,23 +1,24 @@
 import { Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
-import { AppHeaderComponent } from "./app-header.component";
+import { AuthService } from "@app/core/auth";
+import { ActiveGroup } from "@app/core/groups";
 import { UnreadCountService } from "@app/core/notifications";
+import { PreferencesService } from "@app/core/preferences";
+import { ThemeService } from "@app/core/theme";
+import { HeaderRefresh } from "@app/shared";
 import { query } from "@app/testing/dom";
+import { AppHeaderComponent } from "./app-header.component";
+import { SHELL_NAV_ITEMS, visibleNavItems } from "./nav-items";
 
 @Component({
     imports: [AppHeaderComponent],
-    template: `
-        <zx-app-header (menuRequested)="opened.set(opened() + 1)">
-            @if (withSlot()) {
-                <div zxHouseholdSlot id="selector" class="w-48">Hogar</div>
-            }
-        </zx-app-header>
-    `,
+    template: `<zx-app-header [items]="items" [title]="title()" [layout]="layout()" />`,
 })
 class HostComponent {
-    readonly opened = signal(0);
-    readonly withSlot = signal(false);
+    readonly items = visibleNavItems(SHELL_NAV_ITEMS, "MEMBER");
+    readonly title = signal("Cuentas");
+    readonly layout = signal<"default" | "wide">("default");
 }
 
 function setup() {
@@ -26,8 +27,20 @@ function setup() {
             provideRouter([]),
             {
                 provide: UnreadCountService,
-                useValue: { count: signal(null), status: signal("idle"), error: signal(null), refresh: vi.fn() },
+                useValue: { count: signal(3), status: signal("ready"), error: signal(null), refresh: vi.fn() },
             },
+            { provide: AuthService, useValue: { user: signal({ name: "Ana Gómez" }), role: signal("MEMBER") } },
+            {
+                provide: ActiveGroup,
+                useValue: {
+                    active: signal({ name: "Familia" }),
+                    groups: signal([]),
+                    status: signal("ready"),
+                    activeId: signal(null),
+                },
+            },
+            { provide: ThemeService, useValue: { isDark: signal(false) } },
+            { provide: PreferencesService, useValue: { setDark: vi.fn() } },
         ],
     });
     const fixture = TestBed.createComponent(HostComponent);
@@ -36,72 +49,100 @@ function setup() {
 }
 
 describe("AppHeaderComponent", () => {
-    it("el contenedor reservado del selector de hogar está vacío, es flexible y sin controles falsos", () => {
-        const { root } = setup();
-        const slot = query(root, "[data-testid='household-slot']");
-        expect(slot.textContent.trim()).toBe("");
-        expect(slot.children.length).toBe(0);
-        expect(slot.classList.contains("flex-1")).toBe(true);
-        expect(slot.classList.contains("min-w-0")).toBe(true);
-        expect(slot.classList.contains("border")).toBe(false);
-    });
-
-    it("al proyectar un control, la campana sigue después del contenedor y no se encogen", () => {
-        const { fixture, host, root } = setup();
-        host.withSlot.set(true);
-        fixture.detectChanges();
-        const slot = query(root, "[data-testid='household-slot']");
-        expect(slot.querySelector("#selector")).not.toBeNull();
-        const children = [...(root.querySelector("header")?.children ?? [])];
-        const slotIndex = children.indexOf(slot);
-        const bell = children.findIndex((child) => child.tagName === "ZX-NOTIFICATION-BELL");
-        expect(bell).toBeGreaterThan(slotIndex);
-        expect(children[bell]?.classList.contains("shrink-0")).toBe(true);
-    });
-
-    it("el botón de menú (solo móvil) tiene el nombre «Abrir menú de navegación», 44 px y emite menuRequested", () => {
-        const { fixture, host, root } = setup();
-        const button = query(root, "button[aria-label='Abrir menú de navegación']");
-        expect(button.classList.contains("lg:hidden")).toBe(true);
-        expect(button.classList.contains("h-11")).toBe(true);
-        button.click();
-        fixture.detectChanges();
-        expect(host.opened()).toBe(1);
-    });
-
-    it("en móvil flota sin fondo ni barra (fixed, sin pointer-events salvo los botones); en escritorio es una barra", () => {
+    it("una cabecera sticky bajo el aviso de conexión, con borde inferior, fondo surface y zonas seguras", () => {
         const { root } = setup();
         const header = query(root, "header");
-        for (const name of ["fixed", "top-0", "pointer-events-none", "lg:static", "lg:bg-surface", "lg:border-b"]) {
+        for (const name of [
+            "sticky",
+            "top-0",
+            "z-30",
+            "border-b",
+            "border-outline-variant",
+            "bg-surface",
+            "zx-below-banner-top",
+        ]) {
             expect(header.classList.contains(name), name).toBe(true);
         }
-        expect(header.classList.contains("bg-surface")).toBe(false);
-        expect(header.className).toContain("env(safe-area-inset-top)");
-        expect(header.className).toContain("env(safe-area-inset-left)");
-        expect(header.className).toContain("env(safe-area-inset-right)");
-    });
-
-    it("la cabecera fija se corre bajo el aviso de conexión sin perder top-0", () => {
-        const { root } = setup();
-        const header = query(root, "header");
-        expect(header.classList.contains("zx-below-banner-top")).toBe(true);
-        expect(header.classList.contains("top-0")).toBe(true);
-    });
-
-    it("los dos botones flotantes son circulares, de 44 px y con borde; no hay marca, avatar ni enlace a /perfil", () => {
-        const { root } = setup();
-        const menu = query(root, "button[aria-label='Abrir menú de navegación']");
-        const bell = query(root, "zx-notification-bell button");
-        for (const button of [menu, bell]) {
-            expect(button.classList.contains("h-11")).toBe(true);
-            expect(button.classList.contains("w-11")).toBe(true);
-            expect(button.classList.contains("border")).toBe(true);
-            expect(button.classList.contains("bg-surface")).toBe(true);
+        for (const side of ["top", "left", "right"]) {
+            expect(header.className).toContain(`env(safe-area-inset-${side})`);
         }
-        expect(menu.classList.contains("max-lg:rounded-full")).toBe(true);
-        expect(query(root, "zx-notification-bell").className).toContain("max-lg:[&>button]:rounded-full");
-        expect(menu.getAttribute("aria-haspopup")).toBe("dialog");
-        expect(root.textContent).not.toContain("Zephyrus");
-        expect(root.querySelector("zx-avatar, a[href='/perfil'], zx-user-menu, zx-user-block")).toBeNull();
+        expect(header.classList.contains("fixed")).toBe(false);
+        expect(header.classList.contains("pointer-events-none")).toBe(false);
+    });
+
+    it("escritorio (lg): 64 px, marca «Z» y «Zephyrus» a /, navegación y acciones de la derecha en orden", () => {
+        const { root } = setup();
+        const desktop = query(root, "[data-testid='header-desktop']");
+        expect(desktop.classList.contains("hidden")).toBe(true);
+        expect(desktop.classList.contains("lg:flex")).toBe(true);
+        expect(desktop.classList.contains("h-16")).toBe(true);
+        const brand = query(desktop, "a[href='/']");
+        expect(brand.textContent).toContain("Z");
+        expect(brand.textContent).toContain("Zephyrus");
+        expect(desktop.querySelector("nav[aria-label='Navegación principal']")).not.toBeNull();
+        const right = [...query(desktop, ":scope > div:last-child").children].map((child) => child.tagName);
+        expect(right).toEqual([
+            "ZX-HOUSEHOLD-SWITCHER",
+            "ZX-HEADER-REFRESH",
+            "ZX-NOTIFICATION-BELL",
+            "ZX-REGISTER-MENU",
+            "ZX-ACCOUNT-MENU",
+        ]);
+    });
+
+    it("el contenido de escritorio se alinea con main: max-w-content o max-w-wide según el layout", () => {
+        const { fixture, host, root } = setup();
+        const desktop = query(root, "[data-testid='header-desktop']");
+        expect(desktop.classList.contains("max-w-content")).toBe(true);
+        expect(desktop.classList.contains("max-w-wide")).toBe(false);
+        host.layout.set("wide");
+        fixture.detectChanges();
+        expect(desktop.classList.contains("max-w-wide")).toBe(true);
+        expect(desktop.classList.contains("max-w-content")).toBe(false);
+    });
+
+    it("móvil (< lg): 64 px con «Z», el título del destino como párrafo (no h1), refrescar, Registrar y campana", () => {
+        const { fixture, host, root } = setup();
+        const mobile = query(root, "[data-testid='header-mobile']");
+        expect(mobile.classList.contains("lg:hidden")).toBe(true);
+        expect(mobile.classList.contains("h-16")).toBe(true);
+        const title = query(mobile, "[data-testid='header-title']");
+        expect(title.tagName).toBe("P");
+        expect(title.textContent.trim()).toBe("Cuentas");
+        expect(title.classList.contains("font-headline")).toBe(true);
+        host.title.set("Zephyrus");
+        fixture.detectChanges();
+        expect(title.textContent.trim()).toBe("Zephyrus");
+        expect(root.querySelectorAll("h1")).toHaveLength(0);
+        const right = [...mobile.querySelectorAll(":scope > div:last-child > *")].map((child) => child.tagName);
+        expect(right).toEqual(["ZX-HEADER-REFRESH", "ZX-REGISTER-MENU", "ZX-NOTIFICATION-BELL"]);
+        expect(mobile.querySelector("zx-household-switcher")).toBeNull();
+    });
+
+    it("la campana conserva su nombre con el recuento y su insignia en ambas cabeceras", () => {
+        const { root } = setup();
+        const bells = root.querySelectorAll("zx-notification-bell button");
+        expect(bells).toHaveLength(2);
+        for (const bell of bells) {
+            expect(bell.getAttribute("aria-label")).toBe("Notificaciones, 3 sin leer");
+            expect(bell.classList.contains("h-11")).toBe(true);
+            expect(bell.textContent).toContain("3");
+        }
+        expect(query(root, "zx-notification-bell").className).toContain("[&>button]:rounded-full");
+    });
+
+    it("el botón de refrescar solo existe mientras una vista se conecta a la cabecera", () => {
+        const { fixture, root } = setup();
+        expect(root.querySelector("[data-testid='header-refresh']")).toBeNull();
+        const disconnect = TestBed.inject(HeaderRefresh).connect({
+            run: vi.fn(),
+            busy: signal(false),
+            label: signal("Actualizar"),
+        });
+        fixture.detectChanges();
+        expect(root.querySelectorAll("[data-testid='header-refresh']")).toHaveLength(2);
+        disconnect();
+        fixture.detectChanges();
+        expect(root.querySelector("[data-testid='header-refresh']")).toBeNull();
     });
 });

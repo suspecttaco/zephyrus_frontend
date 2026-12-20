@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from "@angular/common";
-import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from "@angular/core";
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, untracked } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
@@ -9,6 +9,7 @@ import {
     EmptyStateComponent,
     ErrorStateComponent,
     formatDate,
+    HeaderRefresh,
     NOW,
     PageHeaderComponent,
     SHARED_TEXTS,
@@ -56,22 +57,6 @@ import { DashboardUpcomingComponent } from "./dashboard-upcoming.component";
                     · {{ texts.updatedAt(time) }}
                 }
             </span>
-            <button
-                zxPageActions
-                type="button"
-                [class]="secondaryClasses"
-                [attr.aria-disabled]="busy() ? 'true' : null"
-                [attr.aria-busy]="busy() ? 'true' : null"
-                (click)="refresh()"
-            >
-                <span
-                    class="material-symbols-outlined text-title-md"
-                    [class]="busy() ? 'animate-spin motion-reduce:animate-none' : ''"
-                    aria-hidden="true"
-                    >refresh</span
-                >
-                {{ busy() ? texts.refreshing : texts.refresh }}
-            </button>
             @if (canWrite()) {
                 <a
                     zxPageActions
@@ -203,7 +188,6 @@ export class DashboardPageComponent {
     protected readonly retryLabel = SHARED_TEXTS.retry;
     protected readonly origin = originParams("inicio");
     protected readonly primaryClasses = buttonClasses("primary");
-    protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly canWrite = computed(() => this.auth.role() !== "READER");
     protected readonly days = computed(() => parseDays(this.params().get("dias")));
     private readonly requested = computed(() => requestDays(this.days()));
@@ -243,6 +227,14 @@ export class DashboardPageComponent {
     );
 
     constructor() {
+        const disconnect = inject(HeaderRefresh).connect({
+            run: () => {
+                this.refresh();
+            },
+            busy: this.busy,
+            label: computed(() => (this.busy() ? DASHBOARD_TEXTS.refreshing : DASHBOARD_TEXTS.refresh)),
+        });
+        inject(DestroyRef).onDestroy(disconnect);
         effect(() => {
             this.requested();
             untracked(() => {

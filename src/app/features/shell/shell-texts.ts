@@ -1,10 +1,25 @@
 export const SHELL_TEXTS = {
     skipToContent: "Saltar al contenido",
     brand: "Zephyrus",
-    openMenu: "Abrir menú de navegación",
-    menuDialog: "Menú de navegación",
-    closeMenu: "Cerrar menú",
+    homeLink: "Zephyrus, ir al inicio",
     mainNavigation: "Navegación principal",
+    mobileNavigation: "Navegación móvil",
+    more: "Más",
+    moreSections: "Más secciones",
+    closeMoreSheet: "Cerrar menú Más",
+    menuPayments: "Menú Pagos",
+    menuHousehold: "Menú Hogar",
+    payments: "Pagos",
+    household: "Hogar",
+    tracking: "Seguimiento",
+    register: "Registrar",
+    registerMenu: "Registrar nuevo",
+    registerMovement: "Movimiento",
+    registerInstallment: "Compra a plazos",
+    registerRecurring: "Pago recurrente",
+    registerGroupExpense: "Gasto del grupo",
+    administration: "Administración",
+    darkTheme: "Tema oscuro",
     notifications: "Notificaciones",
     profile: "Perfil",
     userMenu: "Menú de cuenta",
@@ -39,6 +54,10 @@ export function unreadMessage(count: number): string {
         : count === 1
           ? "Tienes 1 aviso sin leer."
           : `Tienes ${String(count)} avisos sin leer.`;
+}
+
+export function sheetSubtitle(name: string | undefined, household: string | null): string {
+    return [name, household].filter((part): part is string => part !== undefined && part !== "").join(" · ");
 }
 
 export function accountMenuLabel(name: string | undefined): string {

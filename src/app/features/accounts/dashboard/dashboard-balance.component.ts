@@ -157,7 +157,7 @@ interface TypeBox {
                             </span>
                         </zx-ring-gauge>
                         <dl
-                            class="m-0 grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-gutter-sm gap-y-0 font-label text-label-md"
+                            class="m-0 grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-gutter-sm gap-y-0 font-label text-label-md"
                         >
                             <dt class="col-span-2 text-label-lg text-on-surface">{{ texts.flowTitle }}</dt>
                             @for (metric of flowMetrics(); track metric.id) {
@@ -199,26 +199,26 @@ interface TypeBox {
                                 </span>
                             </zx-ring-gauge>
                             <dl
-                                class="m-0 grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-gutter-sm gap-y-0 font-label text-label-md"
+                                class="m-0 grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] gap-x-gutter-sm gap-y-0 font-label text-label-md"
                             >
                                 <dt class="col-span-2 text-label-lg text-on-surface">{{ texts.creditUsage }}</dt>
                                 <dt class="text-on-surface-variant">{{ texts.creditUsedFigure }}</dt>
                                 <dd
-                                    class="m-0 text-right font-mono text-mono-md tabular-nums break-words"
+                                    class="m-0 min-w-0 text-right font-mono text-mono-md tabular-nums break-words"
                                     data-testid="credit-used"
                                 >
                                     {{ accounts().creditUsedInCents | zxMoney }}
                                 </dd>
                                 <dt class="text-on-surface-variant">{{ texts.creditAvailableFigure }}</dt>
                                 <dd
-                                    class="m-0 text-right font-mono text-mono-md tabular-nums break-words text-success"
+                                    class="m-0 min-w-0 text-right font-mono text-mono-md tabular-nums break-words text-success"
                                     data-testid="credit-available"
                                 >
                                     {{ accounts().availableCreditInCents | zxMoney }}
                                 </dd>
                                 <dt class="text-on-surface-variant">{{ texts.creditLimitFigure }}</dt>
                                 <dd
-                                    class="m-0 text-right font-mono text-mono-md tabular-nums break-words"
+                                    class="m-0 min-w-0 text-right font-mono text-mono-md tabular-nums break-words"
                                     data-testid="credit-limit"
                                 >
                                     {{ accounts().creditLimitInCents | zxMoney }}

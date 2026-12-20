@@ -1,0 +1,78 @@
+import { required } from "@app/testing/dom";
+import { activeIds, itemMatches } from "./nav-active";
+import { NAV_ITEMS, SHELL_NAV_ITEMS } from "./nav-items";
+
+const ids = (url: string) => [...activeIds(SHELL_NAV_ITEMS, url).ids].sort();
+
+describe("activeIds", () => {
+    it.each([
+        ["/", ["home"]],
+        ["/?dias=7", ["home"]],
+        ["/cuentas", ["accounts"]],
+        ["/cuentas/abc/editar", ["accounts"]],
+        ["/movimientos", ["movements"]],
+        ["/movimientos?tipo=EGRESO", ["movements"]],
+        ["/movimientos/nuevo", []],
+        ["/tarjetas/abc", ["cards"]],
+        ["/cortes/abc/pagar", ["cutoffs"]],
+        ["/grupo/abc/miembros/nuevo", ["household"]],
+        ["/gastos-grupo?mes=2026-11", ["group-expenses"]],
+        ["/inversiones", ["investments"]],
+        ["/prestamos/nuevo", ["loans"]],
+        ["/categorias", ["categories"]],
+        ["/personas", ["people"]],
+        ["/administracion", ["admin"]],
+        ["/no-existe", []],
+    ])("%s activa %j", (url, expected) => {
+        expect(ids(url)).toEqual([...expected].sort());
+    });
+
+    it("los menús Pagos y Hogar se marcan con cualquiera de sus entradas, incluidas las de Seguimiento", () => {
+        const menus = (url: string) => [...activeIds(SHELL_NAV_ITEMS, url).menus].sort();
+        expect(menus("/cortes")).toEqual(["pagos"]);
+        expect(menus("/tarjetas?estado=todas")).toEqual(["pagos"]);
+        expect(menus("/balances/mi-parte")).toEqual(["hogar"]);
+        for (const path of ["prestamos", "inversiones", "presupuestos", "reportes", "categorias", "actividad"]) {
+            expect(menus(`/${path}`), path).toEqual(["hogar"]);
+        }
+        expect(menus("/cuentas")).toEqual([]);
+        expect(menus("/personas")).toEqual([]);
+    });
+
+    it("la pestaña activa de la barra es el destino, Hogar para su sección y Más para lo que solo vive en la hoja", () => {
+        const tab = (url: string) => activeIds(SHELL_NAV_ITEMS, url).tab;
+        expect(tab("/")).toBe("home");
+        expect(tab("/cuentas/nueva")).toBe("accounts");
+        expect(tab("/movimientos?x=1")).toBe("movements");
+        expect(tab("/grupo")).toBe("household");
+        expect(tab("/liquidaciones")).toBe("household");
+        for (const url of [
+            "/tarjetas",
+            "/pagos-recurrentes",
+            "/inversiones",
+            "/actividad",
+            "/personas",
+            "/perfil",
+            "/notificaciones",
+            "/administracion",
+        ]) {
+            expect(tab(url), url).toBe("more");
+        }
+        expect(tab("/movimientos/nuevo")).toBeNull();
+        expect(tab("/no-existe")).toBeNull();
+    });
+});
+
+describe("itemMatches", () => {
+    it("Inicio y Movimientos son exactos y el resto cubre sus subrutas sin confundir prefijos", () => {
+        const byId = (id: string) =>
+            required(
+                NAV_ITEMS.find((item) => item.id === id),
+                id,
+            );
+        expect(itemMatches(byId("home"), "/cuentas")).toBe(false);
+        expect(itemMatches(byId("movements"), "/movimientos/")).toBe(true);
+        expect(itemMatches(byId("household"), "/gastos-grupo")).toBe(false);
+        expect(itemMatches(byId("household"), "/grupo#x")).toBe(true);
+    });
+});

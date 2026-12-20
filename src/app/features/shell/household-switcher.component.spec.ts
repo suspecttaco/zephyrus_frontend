@@ -109,20 +109,29 @@ describe("HouseholdSwitcherComponent", () => {
         expect((query(env.el, "select") as HTMLSelectElement).value).toBe(FAMILIA.id);
     });
 
-    it("el contenedor reactiva los eventos de puntero que la cabecera móvil desactiva", async () => {
-        const env = setup();
-        await load(env);
-        const container = query(env.el, "select").closest("div.pointer-events-auto");
-        expect(container).not.toBeNull();
-    });
-
-    it("la etiqueta «Hogar activo:» es visible en escritorio y solo para lectores de pantalla en móvil", async () => {
+    it("en la cabecera la etiqueta es solo para lectores de pantalla y el control es compacto (máx. 12 rem)", async () => {
         const env = setup();
         await load(env);
         const label = query(env.el, "label");
         expect(label.textContent.trim()).toBe("Hogar activo:");
-        expect(label.className).toContain("max-lg:sr-only");
+        expect(label.classList.contains("sr-only")).toBe(true);
         expect(label.getAttribute("for")).toBe(query(env.el, "select").id);
+        expect(query(env.el, "select").closest("div.max-w-\\[12rem\\]")).not.toBeNull();
+    });
+
+    it("en la hoja la etiqueta es visible y el control ocupa el ancho", async () => {
+        const env = setup();
+        env.fixture.componentRef.setInput("variant", "sheet");
+        await load(env);
+        const label = query(env.el, "label");
+        expect(label.classList.contains("sr-only")).toBe(false);
+        expect(query(env.el, "select").closest("div.max-w-\\[12rem\\]")).toBeNull();
+    });
+
+    it("dos selectores en pantalla no repiten el id del control", () => {
+        const first = TestBed.createComponent(HouseholdSwitcherComponent);
+        const second = TestBed.createComponent(HouseholdSwitcherComponent);
+        expect(first.componentInstance["id" as keyof object]).not.toBe(second.componentInstance["id" as keyof object]);
     });
 
     it("el selector mide al menos 44 px y puede truncar nombres largos", async () => {

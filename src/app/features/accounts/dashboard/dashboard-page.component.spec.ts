@@ -6,7 +6,7 @@ import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { NOW, TIME_ZONE, setFormat } from "@app/shared";
+import { HeaderRefresh, NOW, TIME_ZONE, setFormat } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { DashboardPageComponent } from "./dashboard-page.component";
 import { card, emptySummary, fullSummary, upcoming } from "./dashboard-fixtures";
@@ -76,6 +76,11 @@ async function open(
             [...el.querySelectorAll<HTMLElement>("button, a")].find((b) => spacedText(b).includes(label)),
         async press(label: string) {
             view.button(label)?.click();
+            await settle(harness.fixture);
+        },
+        // «Actualizar» vive en la cabecera del shell: la vista se conecta a HeaderRefresh.
+        async refresh() {
+            TestBed.inject(HeaderRefresh).run();
             await settle(harness.fixture);
         },
     };
@@ -187,30 +192,41 @@ describe("DashboardPageComponent: actualizar y ventana", () => {
     it("«Actualizar» atenúa el contenido con aria-busy, gira el icono y bloquea la doble pulsación", async () => {
         const v = await open();
         await v.respond(v.one(), fullSummary());
-        await v.press("Actualizar");
+        await v.refresh();
         const board = query(v.el, "[role='region']");
         expect(board.classList.contains("opacity-60")).toBe(true);
         expect(board.getAttribute("aria-busy")).toBe("true");
-        const refresh = v.button("Actualizando");
-        if (!refresh) {
-            throw new Error("Sin botón Actualizando");
-        }
-        expect(refresh.getAttribute("aria-disabled")).toBe("true");
-        expect(refresh.querySelector(".animate-spin")).not.toBeNull();
-        refresh.click();
+        const header = TestBed.inject(HeaderRefresh);
+        expect(header.busy()).toBe(true);
+        expect(header.label()).toBe("Actualizando…");
+        expect(v.button("Actualizando")).toBeUndefined();
         await settle(v.fixture);
         const pending = v.requests();
         expect(pending).toHaveLength(1);
         await v.respond(pending[0], fullSummary());
         expect(board.classList.contains("opacity-60")).toBe(false);
         expect(board.getAttribute("aria-busy")).toBeNull();
-        expect(v.button("Actualizar")?.getAttribute("aria-disabled")).toBeNull();
+        expect(header.busy()).toBe(false);
+        expect(header.label()).toBe("Actualizar");
     });
 
-    it("el botón «Actualizar» mide al menos 44 px de alto (min-h-11)", async () => {
+    it("«Actualizar» sale de la página y se conecta a la cabecera mientras el Inicio está en pantalla", async () => {
         const v = await open();
         await v.respond(v.one(), fullSummary());
-        expect(v.button("Actualizar")?.classList.contains("min-h-11")).toBe(true);
+        const header = TestBed.inject(HeaderRefresh);
+        expect(v.button("Actualizar")).toBeUndefined();
+        expect(header.available()).toBe(true);
+        expect(header.label()).toBe("Actualizar");
+        await v.harness.navigateByUrl("/otra");
+        expect(header.available()).toBe(false);
+    });
+
+    it("pulsar «Actualizar» dos veces seguidas con el tablero ocupado no repite el pedido", async () => {
+        const v = await open();
+        await v.respond(v.one(), fullSummary());
+        await v.refresh();
+        await v.refresh();
+        expect(v.requests()).toHaveLength(1);
     });
 
     it("las cifras que cambian entre cargas resaltan y no en la primera", async () => {
@@ -219,7 +235,7 @@ describe("DashboardPageComponent: actualizar y ventana", () => {
         await v.respond(v.one(), first);
         const assets = query(v.el, "[data-testid='assets']");
         expect(assets.classList.contains("zx-value-flash")).toBe(false);
-        await v.press("Actualizar");
+        await v.refresh();
         await v.respond(v.one(), {
             ...first,
             accounts: { ...first.accounts, assetsInCents: first.accounts.assetsInCents + 1_000 },
@@ -230,7 +246,7 @@ describe("DashboardPageComponent: actualizar y ventana", () => {
     it("«Actualizar» sin conexión conserva el contenido y avisa «No se pudo actualizar» con «Reintentar»", async () => {
         const v = await open();
         await v.respond(v.one(), fullSummary());
-        await v.press("Actualizar");
+        await v.refresh();
         await v.respond(v.one(), null, 500);
         expect(v.el.querySelector("zx-dashboard-accounts")).not.toBeNull();
         expect(v.el.querySelector("zx-error-state")).toBeNull();
@@ -364,7 +380,7 @@ describe("DashboardPageComponent: vacíos y roles", () => {
             upcoming: { ...base.upcoming, items: [upcoming({ daysUntilDue: 20 })] },
         });
         expect(v.el.querySelector("zx-dashboard-alerts")).toBeNull();
-        await v.press("Actualizar");
+        await v.refresh();
         await v.respond(v.one(), { ...base, reconciled: false });
         expect(v.el.querySelector("zx-dashboard-alerts zx-alert")).not.toBeNull();
     });
