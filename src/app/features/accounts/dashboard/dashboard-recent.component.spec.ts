@@ -19,7 +19,7 @@ function setup(movements: GlobalMovement[], canWrite = true) {
     fixture.componentRef.setInput("canWrite", canWrite);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    return { fixture, el, rows: () => [...el.querySelectorAll("zx-movement-row")] };
+    return { fixture, el, rows: () => [...el.querySelectorAll("zx-dashboard-movement-row")] };
 }
 
 describe("DashboardRecentComponent", () => {
@@ -28,16 +28,15 @@ describe("DashboardRecentComponent", () => {
             globalMovement({ id: `m${String(index)}`, description: `Mov ${String(index)}` }),
         );
         const v = setup(movements);
-        const visible = [...v.el.querySelectorAll("[data-testid='recent-list'] > zx-movement-row")];
-        const rest = [...v.el.querySelectorAll("[data-testid='recent-rest'] > zx-movement-row")];
+        const visible = [...v.el.querySelectorAll("[data-testid='recent-list'] > zx-dashboard-movement-row")];
+        const rest = [...v.el.querySelectorAll("[data-testid='recent-rest'] > zx-dashboard-movement-row")];
         expect(visible).toHaveLength(5);
         expect(rest).toHaveLength(5);
         expect(spacedText(visible[0])).toContain("Mov 0");
         expect(spacedText(rest[4])).toContain("Mov 9");
         expect(spacedText(query(v.el, "zx-disclosure summary"))).toBe("Ver 5 más");
         expect((query(v.el, "zx-disclosure details") as HTMLDetailsElement).open).toBe(false);
-        expect(visible.every((row) => row.classList.contains("py-gutter-xs"))).toBe(true);
-        expect(visible.every((row) => !row.classList.contains("py-gutter-md"))).toBe(true);
+        expect(v.el.querySelectorAll("zx-dashboard-movement-row button, zx-dashboard-movement-row a")).toHaveLength(0);
     });
 
     it("con 5 movimientos o menos no hay «Ver N más»", () => {
@@ -83,9 +82,9 @@ describe("DashboardRecentComponent", () => {
         );
     });
 
-    it("ofrece «Ver todos los movimientos» hacia /movimientos", () => {
+    it("ofrece «Ver todos» hacia /movimientos", () => {
         const v = setup([globalMovement()]);
-        const link = [...v.el.querySelectorAll("a")].find((a) => a.textContent.trim() === "Ver todos los movimientos");
+        const link = [...v.el.querySelectorAll("a")].find((a) => a.textContent.trim() === "Ver todos");
         expect(link?.getAttribute("href")).toBe("/movimientos");
     });
 

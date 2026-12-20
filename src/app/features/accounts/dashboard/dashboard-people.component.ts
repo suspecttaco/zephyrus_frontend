@@ -1,30 +1,22 @@
+import { NgTemplateOutlet } from "@angular/common";
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { DisclosureComponent, MoneyPipe, ValueFlashDirective } from "@app/shared";
-import { DashboardBreakdownComponent } from "./dashboard-breakdown.component";
-import { conceptsToShow, type DashboardHousehold, type DashboardSummary } from "./dashboard-model";
-import { DashboardPersonRowComponent } from "./dashboard-person-row.component";
-import { BLOCK, BLOCK_TITLE, DIVIDED_LIST, TEXT_LINK } from "./dashboard-styles";
+import { MoneyPipe, ValueFlashDirective } from "@app/shared";
+import type { DashboardSummary } from "./dashboard-model";
+import { BLOCK, BLOCK_TITLE, DIVIDED_LIST, TEXT_LINK, TEXT_LINK_LARGE } from "./dashboard-styles";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 
 @Component({
     selector: "zx-dashboard-people",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
-        DashboardBreakdownComponent,
-        DashboardPersonRowComponent,
-        DisclosureComponent,
-        MoneyPipe,
-        RouterLink,
-        ValueFlashDirective,
-    ],
+    imports: [MoneyPipe, NgTemplateOutlet, RouterLink, ValueFlashDirective],
     host: { class: "block" },
     template: `
         <section [class]="block" aria-labelledby="dash-owed-title">
-            <div class="flex items-baseline justify-between gap-gutter-md">
+            <div class="flex items-baseline justify-between gap-gutter-md md:gap-2">
                 <h2 id="dash-owed-title" [class]="title">{{ texts.owedTitle }}</h2>
                 <p
-                    class="m-0 w-fit max-w-full rounded-sm font-mono text-title-lg tabular-nums break-words text-primary"
+                    class="m-0 w-fit max-w-full rounded-sm font-mono text-title-lg tabular-nums text-primary md:text-lg md:font-medium"
                     [zxValueFlash]="owed().totalInCents"
                     data-testid="owed-total"
                 >
@@ -32,12 +24,12 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                 </p>
             </div>
             <dl
-                class="m-0 flex flex-wrap items-baseline gap-x-gutter-lg gap-y-gutter-xs font-label text-label-md text-on-surface-variant"
+                class="m-0 flex flex-wrap items-baseline gap-x-gutter-lg gap-y-gutter-xs font-label text-label-md font-normal text-on-surface-variant md:text-xs"
             >
                 <div class="flex items-baseline gap-gutter-xs">
                     <dt>{{ texts.owedTotalHouseholds }}</dt>
                     <dd
-                        class="m-0 w-fit rounded-sm font-mono text-mono-md tabular-nums text-on-surface"
+                        class="m-0 w-fit rounded-sm font-mono text-mono-md font-normal tabular-nums text-on-surface md:text-xs"
                         [zxValueFlash]="owed().householdsInCents"
                     >
                         {{ owed().householdsInCents | zxMoney }}
@@ -46,7 +38,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                 <div class="flex items-baseline gap-gutter-xs">
                     <dt>{{ texts.owedTotalPersonal }}</dt>
                     <dd
-                        class="m-0 w-fit rounded-sm font-mono text-mono-md tabular-nums text-on-surface"
+                        class="m-0 w-fit rounded-sm font-mono text-mono-md font-normal tabular-nums text-on-surface md:text-xs"
                         [zxValueFlash]="owed().personalDebtsInCents"
                     >
                         {{ owed().personalDebtsInCents | zxMoney }}
@@ -61,33 +53,45 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
             } @else {
                 <ul role="list" [class]="list">
                     @for (house of owed().households; track house.groupId; let i = $index) {
-                        <li class="zx-item-in flex flex-col py-gutter-xs" [style.--zx-index]="stagger(i)">
-                            <div class="flex items-start justify-between gap-gutter-sm">
-                                <span class="min-w-0 break-words font-title text-title-md text-on-surface">{{
-                                    house.name
-                                }}</span>
-                                <span class="shrink-0 font-mono text-mono-md tabular-nums">{{
-                                    house.owedToMeInCents | zxMoney
-                                }}</span>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-x-gutter-md">
+                        <li
+                            class="zx-item-in flex items-center justify-between gap-gutter-sm py-gutter-sm md:py-2.5"
+                            [style.--zx-index]="stagger(i)"
+                        >
+                            <span class="flex min-w-0 flex-col">
+                                <span
+                                    class="break-words font-title text-title-md text-on-surface md:text-sm md:font-medium"
+                                    >{{ house.name }}</span
+                                >
                                 <a
-                                    class="inline-flex min-h-11 items-center rounded font-label text-label-md text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                    [class]="link"
                                     routerLink="/deudas"
                                     [queryParams]="{ hogar: house.groupId }"
                                     [attr.aria-label]="texts.viewDebtsOf(house.name)"
                                     data-testid="house-debts-link"
-                                    >{{ texts.viewDebts }}</a
+                                    >{{ texts.houseViewDebts }}</a
                                 >
-                                <zx-disclosure [label]="texts.viewBreakdown">
-                                    <zx-dashboard-breakdown [members]="house.members" [concepts]="concepts(house)" />
-                                </zx-disclosure>
-                            </div>
+                            </span>
+                            <span class="shrink-0 font-mono text-mono-md tabular-nums whitespace-nowrap md:text-sm">{{
+                                house.owedToMeInCents | zxMoney
+                            }}</span>
                         </li>
                     }
                     @for (who of owed().persons; track who.kind + who.id; let i = $index) {
-                        <li class="zx-item-in py-gutter-xs" [style.--zx-index]="stagger(owed().households.length + i)">
-                            <zx-dashboard-person-row [person]="who" direction="owed" />
+                        <li class="zx-item-in" [style.--zx-index]="stagger(owed().households.length + i)">
+                            @if (who.kind === "CONTACT") {
+                                <a
+                                    class="-mx-gutter-sm flex min-h-11 items-center justify-between gap-gutter-sm rounded-md px-gutter-sm py-gutter-sm transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:py-2.5"
+                                    [routerLink]="['/personas', who.id]"
+                                    [attr.aria-label]="texts.viewPersonOf(who.name ?? texts.exMember)"
+                                    data-testid="person-link"
+                                >
+                                    <ng-container [ngTemplateOutlet]="personBody" [ngTemplateOutletContext]="{ who }" />
+                                </a>
+                            } @else {
+                                <div class="flex items-center justify-between gap-gutter-sm py-gutter-sm md:py-2.5">
+                                    <ng-container [ngTemplateOutlet]="personBody" [ngTemplateOutletContext]="{ who }" />
+                                </div>
+                            }
                         </li>
                     }
                 </ul>
@@ -95,8 +99,22 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                     <p class="m-0 font-label text-label-md text-on-surface-variant">{{ texts.owesTruncated }}</p>
                 }
             }
-            <a [class]="link" routerLink="/balances" data-testid="balances-link">{{ texts.viewBalances }}</a>
+            <a [class]="largeLink" routerLink="/balances" data-testid="balances-link">{{ texts.viewBalances }}</a>
         </section>
+
+        <ng-template #personBody let-who="who">
+            <span class="flex min-w-0 flex-col">
+                <span class="break-words font-title text-title-md text-on-surface md:text-sm md:font-medium">{{
+                    who.name ?? texts.exMember
+                }}</span>
+                <span class="font-body text-body-md text-on-surface-variant md:text-xs">{{
+                    who.kind === "CONTACT" ? texts.contact : texts.householdMember
+                }}</span>
+            </span>
+            <span class="shrink-0 font-mono text-mono-md tabular-nums whitespace-nowrap md:text-sm">{{
+                who.owedToMeInCents | zxMoney
+            }}</span>
+        </ng-template>
     `,
 })
 export class DashboardPeopleComponent {
@@ -107,12 +125,9 @@ export class DashboardPeopleComponent {
     protected readonly title = BLOCK_TITLE;
     protected readonly list = DIVIDED_LIST;
     protected readonly link = TEXT_LINK;
+    protected readonly largeLink = TEXT_LINK_LARGE;
     protected readonly owed = computed(() => this.summary().owed);
     protected readonly empty = computed(() => this.owed().households.length === 0 && this.owed().persons.length === 0);
-
-    protected concepts(house: DashboardHousehold) {
-        return conceptsToShow(house.byConcept, "owed");
-    }
 
     protected stagger(index: number): number {
         return Math.min(index, 6);

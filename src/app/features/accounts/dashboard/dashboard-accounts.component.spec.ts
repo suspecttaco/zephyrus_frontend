@@ -36,20 +36,22 @@ const second = (): DashboardAccounts["items"][number] => ({
     name: "Oro",
 });
 
-describe("DashboardAccountsComponent: secciones por tipo", () => {
-    it("encabezado «Cuentas y tarjetas» con «Administrar» a /cuentas y una sección por tipo en la secuencia Crédito, Débito, Efectivo", () => {
+describe("DashboardAccountsComponent: secciones", () => {
+    it("encabezado «Cuentas y tarjetas» con «Administrar» a /cuentas y dos secciones: Crédito y Débito y efectivo", () => {
         const v = setup(fullSummary().accounts);
         expect(query(v.el, "h2").textContent.trim()).toBe("Cuentas y tarjetas");
         expect(query(v.el, "[data-testid='manage-accounts']").getAttribute("href")).toBe("/cuentas");
-        expect(query(v.el, "[data-testid='manage-accounts']").textContent.trim()).toBe("Administrar");
         expect(v.el.querySelector("section")?.getAttribute("aria-labelledby")).toBe("dash-accounts-title");
-        expect(v.sections()).toEqual(["CREDIT", "DEBIT", "CASH"]);
+        expect(v.sections()).toEqual(["CREDIT", "DEBIT_CASH"]);
         const headings = [...v.el.querySelectorAll("h3")].map((h) => spacedText(h));
-        expect(headings).toEqual([
-            "Crédito 1 cuenta · 25 % usado ($2,500.00 este mes)",
-            "Débito 1 cuenta",
-            "Efectivo 1 cuenta",
-        ]);
+        expect(headings).toEqual(["Crédito · 25 % usado ($2,500.00 este mes)", "Débito (1) y efectivo (1)"]);
+    });
+
+    it("sin tarjetas solo queda la sección de débito, sin conteo de cuentas", () => {
+        const base = fullSummary().accounts;
+        const v = setup({ ...base, items: [base.items[0], { ...base.items[0], id: "otra", name: "Ahorro" }] }, []);
+        expect(v.sections()).toEqual(["DEBIT_CASH"]);
+        expect(spacedText(query(v.el, "h3"))).toBe("Débito (2)");
     });
 
     it("la cabecera de Crédito dice solo lo que vence si no hay porcentaje y suma todas las tarjetas", () => {
@@ -60,20 +62,17 @@ describe("DashboardAccountsComponent: secciones por tipo", () => {
         expect(spacedText(query(v.el, "[data-testid='credit-heading']"))).toBe("· $2,550.00 este mes");
     });
 
-    it("un tipo sin cuentas no muestra sección y el conteo se pluraliza", () => {
-        const base = fullSummary().accounts;
-        const v = setup({ ...base, items: [base.items[0], { ...base.items[0], id: "otra", name: "Ahorro" }] }, []);
-        expect(v.sections()).toEqual(["DEBIT"]);
-        expect(spacedText(query(v.el, "h3"))).toBe("Débito 2 cuentas");
-    });
-
-    it("el bloque «Por tarjeta» ya no existe", () => {
-        const v = setup(fullSummary().accounts);
+    it("no hay «Por tarjeta», «Tus tarjetas» ni la leyenda de lo que te deben", () => {
+        const v = setup(withItems({ [VISA]: { owedToMeInCents: 100_000, ownShareInCents: 270_000 } }), [
+            card({ owedToMeInCents: 100_000, ownShareInCents: 270_000 }),
+        ]);
         expect(v.text()).not.toContain("Por tarjeta");
-        expect(v.el.querySelector("zx-dashboard-cards")).toBeNull();
+        expect(v.text()).not.toContain("Tus tarjetas");
+        expect(v.el.querySelector("[data-testid='your-cards']")).toBeNull();
+        expect(v.el.querySelector("zx-split-bar")).toBeNull();
     });
 
-    it("las tarjetas se ordenan por fecha límite de pago y las demás por nombre", () => {
+    it("las tarjetas se ordenan por fecha límite de pago", () => {
         const base = fullSummary().accounts;
         const accounts = { ...base, items: [...base.items, second()] };
         const cards = [
@@ -90,12 +89,11 @@ describe("DashboardAccountsComponent: secciones por tipo", () => {
 });
 
 describe("DashboardAccountsComponent: filas de débito y efectivo", () => {
-    it("cada fila enlaza al detalle y muestra nombre y saldo", () => {
+    it("cada fila enlaza al detalle y muestra solo nombre y saldo, débito primero y luego efectivo", () => {
         const v = setup(fullSummary().accounts);
         const links = [...v.el.querySelectorAll("li > a[href^='/cuentas/']")];
         expect(links.map((a) => a.getAttribute("href"))).toEqual([`/cuentas/${NOMINA}`, `/cuentas/${EFECTIVO}`]);
-        expect(spacedText(links[0])).toContain("Nómina BBVA");
-        expect(spacedText(links[0])).toContain("$18,450.00");
+        expect(spacedText(links[0])).toBe("Nómina BBVA $18,450.00");
     });
 
     it("un saldo negativo lleva signo y tono de error", () => {
@@ -105,67 +103,20 @@ describe("DashboardAccountsComponent: filas de débito y efectivo", () => {
         expect(link.innerHTML).toContain("text-error");
     });
 
-    it.each([
-        ["débito", NOMINA],
-        ["efectivo", EFECTIVO],
-    ])("%s con por cobrar: solo «Te deben $X» sin tu parte", (_name, id) => {
-        const v = setup(withItems({ [id]: { owedToMeInCents: 30_000 } }));
-        const row = query(v.el, `a[href='/cuentas/${id}']`);
-        expect(spacedText(query(row, "[data-testid='account-owed']"))).toBe("Te deben $300.00");
-        expect(row.textContent).not.toContain("Tu parte");
-    });
-
-    it("sin por cobrar no hay línea nueva", () => {
-        const v = setup(fullSummary().accounts);
+    it("no hay línea «Te deben» por cuenta aunque haya por cobrar", () => {
+        const v = setup(withItems({ [NOMINA]: { owedToMeInCents: 30_000 }, [EFECTIVO]: { owedToMeInCents: 30_000 } }));
         expect(v.el.querySelectorAll("[data-testid='account-owed']")).toHaveLength(0);
+        expect(v.text()).not.toContain("Te deben");
     });
 });
 
-describe("DashboardAccountsComponent: tarjetas fusionadas y «Tus tarjetas»", () => {
+describe("DashboardAccountsComponent: tarjetas", () => {
     it("la tarjeta de crédito usa la fila fusionada con su tarjeta de resumen", () => {
         const v = setup(fullSummary().accounts);
         const rows = v.el.querySelectorAll("zx-dashboard-credit-card-row");
         expect(rows).toHaveLength(1);
         expect(spacedText(rows[0])).toContain("Visa Clásica");
         expect(spacedText(rows[0])).toContain("Crédito usado");
-    });
-
-    it("con por cobrar: «Tus tarjetas» en la sección Crédito con una barra y una leyenda con sus testids", () => {
-        const v = setup(withItems({ [VISA]: { owedToMeInCents: 100_000, ownShareInCents: 270_000 } }), [
-            card({ owedToMeInCents: 100_000, ownShareInCents: 270_000 }),
-        ]);
-        const mine = query(v.el, "[data-testid='your-cards']");
-        expect(mine.closest("[data-testid='type-section-CREDIT']")).not.toBeNull();
-        expect(spacedText(mine)).toContain("Tus tarjetas");
-        expect(query(mine, "[data-testid='your-cards-own']").textContent.trim()).toBe("$2,700.00");
-        expect(query(mine, "[data-testid='your-cards-owed']").textContent.trim()).toBe("$1,000.00");
-        expect(query(mine, "zx-split-bar").getAttribute("aria-label")).toBe(
-            "Deuda de tus tarjetas: tu parte $2,700.00, te deben $1,000.00",
-        );
-    });
-
-    it("sin deuda por cobrar no aparece «Tus tarjetas»", () => {
-        const v = setup(fullSummary().accounts);
-        expect(v.el.querySelector("[data-testid='your-cards']")).toBeNull();
-    });
-
-    it("la suma de «Tus tarjetas» cubre todas las tarjetas, no solo las del mes", () => {
-        const base = fullSummary().accounts;
-        const accounts = { ...base, items: [...base.items, second()] };
-        const cards = [
-            card({ owedToMeInCents: 100_000, ownShareInCents: 270_000 }),
-            card({
-                accountId: ORO,
-                name: "Oro",
-                dueThisMonthInCents: 0,
-                totalDebtInCents: 200_000,
-                owedToMeInCents: 50_000,
-                ownShareInCents: 150_000,
-            }),
-        ];
-        const v = setup(accounts, cards);
-        expect(query(v.el, "[data-testid='your-cards-own']").textContent.trim()).toBe("$4,200.00");
-        expect(query(v.el, "[data-testid='your-cards-owed']").textContent.trim()).toBe("$1,500.00");
     });
 });
 
@@ -176,7 +127,7 @@ describe("DashboardAccountsComponent: estados y entrada", () => {
         const create = [...writer.el.querySelectorAll("zx-empty-state a")].find(
             (a) => a.textContent.trim() === "Crear cuenta",
         );
-        expect(create?.getAttribute("href")).toBe("/cuentas/nueva");
+        expect(create?.getAttribute("href")).toBe("/(modal:cuenta/nueva)");
         expect(writer.sections()).toEqual([]);
         TestBed.resetTestingModule();
         const reader = setup(emptySummary().accounts, [], false);
@@ -187,7 +138,7 @@ describe("DashboardAccountsComponent: estados y entrada", () => {
     it("una sola cuenta deja una sola sección y una sola fila", () => {
         const base = fullSummary().accounts;
         const v = setup({ ...base, items: [base.items[0]] }, []);
-        expect(v.sections()).toEqual(["DEBIT"]);
+        expect(v.sections()).toEqual(["DEBIT_CASH"]);
         expect(v.el.querySelectorAll("ul[role='list'] > li")).toHaveLength(1);
     });
 
@@ -201,6 +152,6 @@ describe("DashboardAccountsComponent: estados y entrada", () => {
     it("las tarjetas de crédito van en una columna y las demás cuentas en una lista con divisores", () => {
         const v = setup(fullSummary().accounts);
         expect(query(v.el, "[data-testid='type-section-CREDIT'] ul").className).toContain("flex-col");
-        expect(query(v.el, "[data-testid='type-section-DEBIT'] ul").className).toContain("divide-y");
+        expect(query(v.el, "[data-testid='type-section-DEBIT_CASH'] ul").className).toContain("divide-y");
     });
 });

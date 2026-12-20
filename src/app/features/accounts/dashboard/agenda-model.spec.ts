@@ -155,17 +155,12 @@ describe("buildAgenda: acciones y roles", () => {
             emphasis: "primary",
         });
         expect(rows[1].action).toBeNull();
-        expect(rows[2].action).toMatchObject({
-            label: "Pagar",
-            commands: ["/cortes", VISA, "pagar"],
-            emphasis: "secondary",
-        });
+        expect(rows[2].action).toBeNull();
     });
 
-    it("el lector no recibe «Confirmar» ni «Pagar»: ve «Ver pago» y «Ver cortes» como enlaces", () => {
+    it("el lector no recibe acciones en los pagos y el pago de tarjeta nunca lleva botón", () => {
         const rows = buildAgenda(summaryWith(items), 30, false, day).rows;
-        expect(rows.flatMap((row) => (row.action ? [row.action.label] : []))).toEqual(["Ver pago", "Ver cortes"]);
-        expect(rows.every((row) => row.action === null || row.action.emphasis === "link")).toBe(true);
+        expect(rows.every((row) => row.action === null)).toBe(true);
     });
 
     it("la mensualidad no tiene acción y dice su número en el apoyo", () => {

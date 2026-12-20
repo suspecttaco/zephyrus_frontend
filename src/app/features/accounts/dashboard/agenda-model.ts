@@ -116,7 +116,7 @@ function paymentRow(row: UpcomingRow, summary: DashboardSummary, canWrite: boole
     const urgent = row.overdue || (days !== null && days <= ALERT_DAYS);
     const sourceId = row.sourceId ?? row.recurringId;
     const link =
-        sourceId !== null && (row.kind === "CARD_PAYMENT" || row.firstOfPayment)
+        canWrite && sourceId !== null && row.kind === "RECURRING_PAYMENT" && row.firstOfPayment
             ? paymentLink(
                   {
                       kind: row.kind,
@@ -152,7 +152,7 @@ function paymentRow(row: UpcomingRow, summary: DashboardSummary, canWrite: boole
                   commands: link.commands,
                   queryParams: link.queryParams,
                   context: link.context,
-                  emphasis: !canWrite ? "link" : urgent ? "primary" : "secondary",
+                  emphasis: urgent ? "primary" : "secondary",
               }
             : null,
     };

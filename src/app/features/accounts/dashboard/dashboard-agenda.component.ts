@@ -12,7 +12,6 @@ import { RouterLink } from "@angular/router";
 import {
     AlertComponent,
     BadgeComponent,
-    buttonClasses,
     DatePipe,
     DisclosureComponent,
     formatDate,
@@ -25,7 +24,15 @@ import {
 import { buildAgenda, type AgendaRow, type CutoffAmount } from "./agenda-model";
 import { DashboardSegmentedComponent } from "./dashboard-segmented.component";
 import { WINDOW_DAYS, type DashboardSummary, type WindowDays } from "./dashboard-model";
-import { BLOCK, BLOCK_TITLE, DIVIDED_LIST, NOTICE_BADGE, TEXT_LINK } from "./dashboard-styles";
+import {
+    BLOCK,
+    BLOCK_TITLE,
+    DIVIDED_LIST,
+    NOTICE_BADGE,
+    PILL_ROW_FILLED,
+    PILL_ROW_OUTLINED,
+    TEXT_LINK,
+} from "./dashboard-styles";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 import { splitUpcoming } from "./owes-month";
 
@@ -50,9 +57,11 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
     host: { class: "block" },
     template: `
         <section [class]="block" aria-labelledby="dash-agenda-title">
-            <div class="flex flex-col gap-gutter-sm md:flex-row md:flex-wrap md:items-center md:justify-between">
+            <div
+                class="flex flex-col gap-gutter-sm md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3"
+            >
                 <div class="flex min-w-0 flex-col gap-gutter-xs">
-                    <div class="flex flex-wrap items-center gap-gutter-sm">
+                    <div class="flex flex-wrap items-center gap-gutter-sm md:gap-2.5">
                         <h2 id="dash-agenda-title" [class]="title">{{ texts.agendaTitle }}</h2>
                         @if (agenda().noticeCount > 0) {
                             <span [class]="noticeBadge" data-testid="agenda-notices">{{
@@ -60,7 +69,9 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
                             }}</span>
                         }
                     </div>
-                    <p class="m-0 hidden font-label text-label-md text-on-surface-variant md:block">
+                    <p
+                        class="m-0 hidden font-label text-label-md font-normal text-on-surface-variant md:mt-0.5 md:block md:text-xs"
+                    >
                         {{ texts.agendaSubtitle }}
                     </p>
                 </div>
@@ -124,10 +135,10 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
                 [style.--zx-index]="stagger(i)"
                 [attr.data-kind]="row.kind"
             >
-                <div class="flex min-w-0 flex-col md:flex-row md:items-center md:gap-gutter-md">
+                <div class="flex min-w-0 flex-col md:flex-row md:items-center md:gap-3">
                     <span
-                        class="font-label text-label-md uppercase md:w-16 md:shrink-0"
-                        [class]="row.urgent ? 'text-secondary' : 'text-on-surface-variant'"
+                        class="font-label text-label-sm uppercase md:w-14 md:shrink-0 md:text-xs md:font-semibold"
+                        [class]="row.urgent ? 'text-secondary md:text-warning' : 'text-on-surface-variant'"
                         data-testid="agenda-when"
                         >{{ when(row) }}
                         @if (whenIsDate(row)) {
@@ -135,7 +146,7 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
                         }
                     </span>
                     <div class="flex min-w-0 flex-col">
-                        <span class="font-title text-title-md text-on-surface break-words">
+                        <span class="font-title text-title-md text-on-surface break-words md:text-sm md:font-semibold">
                             <span class="sr-only">{{ kindLabel(row) }}: </span>
                             @if (row.link; as link) {
                                 <a
@@ -148,7 +159,7 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
                             }
                         </span>
                         <span
-                            class="flex flex-wrap items-center gap-x-gutter-sm gap-y-gutter-xs font-label text-label-md text-on-surface-variant"
+                            class="flex flex-wrap items-center gap-x-gutter-sm gap-y-gutter-xs font-body text-body-md text-on-surface-variant md:text-xs"
                         >
                             @if (row.support; as text) {
                                 <span class="break-words">{{ text }}</span>
@@ -165,11 +176,13 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
                         </span>
                     </div>
                 </div>
-                <div class="flex shrink-0 flex-col items-end md:flex-row md:items-center md:gap-gutter-md">
+                <div
+                    class="flex shrink-0 flex-col items-end gap-gutter-xs md:ml-auto md:flex-row md:items-center md:gap-3"
+                >
                     @if (row.amountInCents !== null) {
                         <span class="flex flex-col items-end">
                             <span
-                                class="font-mono text-mono-md tabular-nums whitespace-nowrap"
+                                class="font-mono text-mono-md tabular-nums whitespace-nowrap md:text-sm md:font-medium"
                                 data-testid="agenda-amount"
                                 >{{ row.amountInCents | zxMoney }}</span
                             >
@@ -247,7 +260,7 @@ export class DashboardAgendaComponent {
     }
 
     protected actionClass(emphasis: "primary" | "secondary" | "link"): string {
-        return emphasis === "link" ? TEXT_LINK : buttonClasses(emphasis);
+        return emphasis === "link" ? TEXT_LINK : emphasis === "primary" ? PILL_ROW_FILLED : PILL_ROW_OUTLINED;
     }
 
     protected toDays(value: string): WindowDays {

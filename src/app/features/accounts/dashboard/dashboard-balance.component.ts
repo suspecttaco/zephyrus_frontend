@@ -9,7 +9,6 @@ import {
     afterMonthOf,
     creditPercentOf,
     creditRingSegments,
-    creditSupport,
     flowPercent,
     flowRingSegments,
     spentBar,
@@ -22,13 +21,13 @@ const AMOUNT = "rounded-sm font-mono tabular-nums whitespace-nowrap";
     selector: "zx-dashboard-balance",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [MoneyPipe, RingGaugeComponent, ValueFlashDirective],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    host: { class: "flex flex-col gap-gutter-lg md:gap-7" },
     template: `
         <section [class]="block" aria-labelledby="dash-hero-title">
-            <div class="flex flex-col gap-gutter-md lg:flex-row lg:items-end lg:justify-between lg:gap-gutter-lg">
-                <div class="flex min-w-0 flex-col gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-md md:gap-6 xl:flex-row xl:items-end xl:justify-between">
+                <div class="flex min-w-0 flex-col gap-gutter-xs md:gap-2">
                     <p
-                        class="m-0 font-label text-label-md uppercase tracking-wider text-on-surface-variant break-words"
+                        class="m-0 font-label text-label-md uppercase tracking-wider md:text-xs md:tracking-widest text-on-surface-variant break-words"
                         data-testid="hero-kicker"
                     >
                         {{ date() }}
@@ -42,24 +41,18 @@ const AMOUNT = "rounded-sm font-mono tabular-nums whitespace-nowrap";
                     </p>
                     <h1
                         id="dash-hero-title"
-                        class="m-0 font-headline text-display-lg-mobile text-on-surface text-balance md:text-display-lg"
+                        class="m-0 font-headline text-2xl font-medium leading-tight text-on-surface text-balance sm:text-4xl"
                     >
                         {{ texts.heroTitle }}
                         <span
-                            class="w-fit font-mono"
+                            class="w-fit font-medium"
                             [class]="amount + (accounts().assetsInCents < 0 ? ' text-error' : ' text-primary')"
                             [zxValueFlash]="accounts().assetsInCents"
                             data-testid="assets"
                             >{{ accounts().assetsInCents | zxMoney }}</span
                         >
                     </h1>
-                    <p
-                        class="m-0 font-label text-label-md uppercase tracking-wider text-on-surface-variant"
-                        data-testid="hero-total-label"
-                    >
-                        {{ texts.heroTotalLabel }}
-                    </p>
-                    <p class="m-0 font-body text-body-md text-on-surface-variant text-pretty">
+                    <p class="m-0 font-body text-body-md text-on-surface-variant text-pretty md:text-sm">
                         {{ texts.heroSplitIntro }}
                         <span
                             [class]="amount + ' text-on-surface'"
@@ -86,58 +79,46 @@ const AMOUNT = "rounded-sm font-mono tabular-nums whitespace-nowrap";
                     </p>
                 </div>
                 <div
-                    class="grid shrink-0 grid-cols-1 gap-gutter-sm min-[400px]:grid-cols-2 lg:flex lg:flex-wrap lg:items-stretch"
+                    class="grid shrink-0 grid-cols-1 gap-gutter-sm min-[400px]:grid-cols-2 md:gap-3 xl:flex xl:flex-wrap xl:items-center"
                 >
                     <div
-                        class="flex min-w-0 flex-col gap-gutter-xs rounded-md px-gutter-md py-gutter-sm"
+                        class="flex min-w-0 flex-col gap-gutter-xs rounded-md p-gutter-md md:gap-0 md:px-4 md:py-3"
                         [class]="
                             month().netInCents < 0
                                 ? 'bg-error-container text-on-error-container'
                                 : 'bg-primary-container text-on-primary-container'
                         "
                     >
-                        <span class="font-label text-label-md">{{ texts.netFlow }}</span>
+                        <span class="font-label text-label-md md:text-xs md:font-medium">{{ texts.netFlow }}</span>
                         <span
-                            [class]="amount + ' text-title-lg'"
+                            [class]="amount + ' text-title-lg font-semibold md:text-lg md:font-medium'"
                             [zxValueFlash]="month().netInCents"
                             data-testid="total-net"
                             >{{ month().netInCents | zxMoney: undefined : "always" }}</span
                         >
                     </div>
                     <div
-                        class="flex min-w-0 flex-col gap-gutter-xs rounded-md bg-surface-container px-gutter-md py-gutter-sm text-on-surface"
+                        class="flex min-w-0 flex-col gap-gutter-xs rounded-md bg-surface-container p-gutter-md text-on-surface md:gap-0 md:px-4 md:py-3"
                         data-testid="type-box-CREDIT"
                     >
-                        <span class="font-label text-label-md text-on-surface-variant">{{ texts.creditBox }}</span>
+                        <span class="font-label text-label-md text-on-surface-variant md:text-xs md:font-medium">{{
+                            texts.creditBox
+                        }}</span>
                         <span
-                            [class]="amount + ' text-title-lg'"
+                            [class]="amount + ' text-title-lg font-semibold md:text-lg md:font-medium'"
                             [zxValueFlash]="accounts().availableCreditInCents"
                             [zxValueFlashKey]="'balance:CREDIT'"
                             data-testid="credit-available"
                             >{{ accounts().availableCreditInCents | zxMoney }}</span
                         >
-                        @if (support(); as credit) {
-                            <span
-                                class="font-label text-label-sm text-on-surface-variant break-words"
-                                data-testid="credit-support"
-                            >
-                                {{ texts.creditUsedFigure }}
-                                <span data-testid="credit-used">{{ credit.usedInCents | zxMoney }}</span>
-                                {{ texts.creditOf }}
-                                <span data-testid="credit-limit">{{ credit.limitInCents | zxMoney }}</span>
-                                @if (credit.percent !== null) {
-                                    · <span data-testid="credit-percent">{{ credit.percent }} %</span>
-                                }
-                            </span>
-                        }
                     </div>
                 </div>
             </div>
 
-            <div class="flex flex-col gap-gutter-md border-t border-outline-variant pt-gutter-md">
-                <div class="flex flex-col gap-gutter-xs">
+            <div class="flex flex-col gap-gutter-md border-t border-outline-variant pt-gutter-md md:gap-4 md:pt-5">
+                <div class="flex flex-col gap-gutter-xs md:gap-1.5">
                     <div
-                        class="flex flex-col gap-gutter-xs font-label text-label-md text-on-surface-variant md:flex-row md:items-center md:justify-between md:gap-gutter-md"
+                        class="flex flex-col gap-gutter-xs font-label text-label-md text-on-surface-variant md:flex-row md:items-center md:justify-between md:gap-gutter-md md:text-xs md:font-normal"
                     >
                         <span>{{ texts.spentRatio }}</span>
                         <span class="font-mono tabular-nums text-on-surface md:text-right">
@@ -149,7 +130,7 @@ const AMOUNT = "rounded-sm font-mono tabular-nums whitespace-nowrap";
                         </span>
                     </div>
                     <div
-                        class="flex h-2.5 w-full overflow-hidden rounded-full bg-surface-container"
+                        class="flex h-2.5 w-full overflow-hidden rounded-full bg-surface-container md:h-2"
                         role="img"
                         [attr.aria-label]="flowAria()"
                         data-testid="spent-bar"
@@ -164,14 +145,14 @@ const AMOUNT = "rounded-sm font-mono tabular-nums whitespace-nowrap";
                         ></div>
                     </div>
                 </div>
-                <dl class="m-0 grid grid-cols-1 gap-gutter-md min-[400px]:grid-cols-2 sm:grid-cols-4">
+                <dl class="m-0 grid grid-cols-1 gap-gutter-md min-[400px]:grid-cols-2 sm:grid-cols-4 md:gap-4">
                     <div class="flex min-w-0 flex-col">
-                        <dt class="font-label text-label-md text-on-surface-variant">
+                        <dt class="font-label text-label-md text-on-surface-variant md:text-xs md:font-normal">
                             {{ texts.countLabel(incomeLabel, month().incomeCount) }}
                         </dt>
                         <dd
                             class="m-0"
-                            [class]="amount + ' text-title-md text-primary'"
+                            [class]="amount + ' text-title-md font-normal text-primary md:text-base md:font-medium'"
                             [zxValueFlash]="month().incomeInCents"
                             data-testid="total-income"
                         >
@@ -179,12 +160,12 @@ const AMOUNT = "rounded-sm font-mono tabular-nums whitespace-nowrap";
                         </dd>
                     </div>
                     <div class="flex min-w-0 flex-col">
-                        <dt class="font-label text-label-md text-on-surface-variant">
+                        <dt class="font-label text-label-md text-on-surface-variant md:text-xs md:font-normal">
                             {{ texts.countLabel(expenseLabel, month().expenseCount) }}
                         </dt>
                         <dd
                             class="m-0"
-                            [class]="amount + ' text-title-md text-error'"
+                            [class]="amount + ' text-title-md font-normal text-error md:text-base md:font-medium'"
                             [zxValueFlash]="month().expenseInCents"
                             data-testid="total-expense"
                         >
@@ -192,12 +173,14 @@ const AMOUNT = "rounded-sm font-mono tabular-nums whitespace-nowrap";
                         </dd>
                     </div>
                     <div class="flex min-w-0 flex-col">
-                        <dt class="font-label text-label-md text-on-surface-variant">{{ texts.netWorth }}</dt>
+                        <dt class="font-label text-label-md text-on-surface-variant md:text-xs md:font-normal">
+                            {{ texts.netWorth }}
+                        </dt>
                         <dd
                             class="m-0"
                             [class]="
                                 amount +
-                                ' text-title-md ' +
+                                ' text-title-md font-normal md:text-base md:font-medium ' +
                                 (accounts().netWorthInCents < 0 ? 'text-error' : 'text-on-surface')
                             "
                             [zxValueFlash]="accounts().netWorthInCents"
@@ -207,10 +190,12 @@ const AMOUNT = "rounded-sm font-mono tabular-nums whitespace-nowrap";
                         </dd>
                     </div>
                     <div class="flex min-w-0 flex-col">
-                        <dt class="font-label text-label-md text-on-surface-variant">{{ texts.installmentDebt }}</dt>
+                        <dt class="font-label text-label-md text-on-surface-variant md:text-xs md:font-normal">
+                            {{ texts.installmentDebt }}
+                        </dt>
                         <dd
                             class="m-0"
-                            [class]="amount + ' text-title-md text-on-surface'"
+                            [class]="amount + ' text-title-md font-normal text-on-surface md:text-base md:font-medium'"
                             [zxValueFlash]="accounts().installmentDebtInCents"
                             data-testid="installment-debt"
                         >
@@ -277,7 +262,6 @@ export class DashboardBalanceComponent {
     protected readonly debit = computed(() => typeBalance(this.accounts(), "DEBIT"));
     protected readonly cash = computed(() => typeBalance(this.accounts(), "CASH"));
     protected readonly afterMonth = computed(() => afterMonthOf(this.accounts().assetsInCents, this.dueInCents()));
-    protected readonly support = computed(() => creditSupport(this.accounts()));
     protected readonly bar = computed(() => spentBar(this.month()));
     protected readonly percentText = computed(() => {
         const percent = flowPercent(this.month());

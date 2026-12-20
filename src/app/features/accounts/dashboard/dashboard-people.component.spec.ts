@@ -58,43 +58,29 @@ describe("DashboardPeopleComponent: te deben", () => {
         expect(v.el.querySelector("section")?.className).not.toContain("min-h");
     });
 
-    it("una fila por hogar con su importe, enlace a deudas y un desglose plegado con integrantes y conceptos", () => {
+    it("una fila por hogar con su nombre, «Hogar · Ver deudas» y su importe, sin desglose", () => {
         const v = setup(fullSummary());
         const row = query(v.el, "ul > li");
-        expect(spacedText(row)).toContain("Depa Condesa $600.00");
+        expect(spacedText(row)).toContain("Depa Condesa Hogar · Ver deudas $600.00");
         expect(query(row, "[data-testid='house-debts-link']").getAttribute("href")).toMatch(/^\/deudas\?hogar=/);
-        expect(spacedText(query(row, "summary"))).toBe("Ver desglose");
-        expect((query(row, "details") as HTMLDetailsElement).open).toBe(false);
-        expect(spacedText(query(row, "details"))).toContain("Carla te debe $600.00");
-        expect(spacedText(query(row, "details"))).toContain("Préstamo $600.00");
-        expect(query(row, ".sr-only").textContent.trim()).toBe("(1 movimiento)");
+        expect(row.querySelector("details")).toBeNull();
     });
 
-    it("un contacto lleva la insignia, su importe, el enlace «Ver detalle» y el desglose con «Exigible ya»", () => {
+    it("un contacto muestra nombre, «Contacto» e importe, sin enlaces ni desglose", () => {
         const v = setup(owedWith({ persons: [luis()] }));
         const row = query(v.el, "ul > li");
-        expect(spacedText(row)).toContain("Luis Contacto $300.00");
-        const link = query(row, "[data-testid='person-link']");
-        expect(link.getAttribute("href")).toBe("/personas/a1000000-0000-4000-8000-000000000001");
-        expect(link.getAttribute("aria-label")).toBe("Ver a Luis");
-        expect(link.className).toContain("min-h-11");
-        const detail = spacedText(query(row, "details"));
-        expect(detail).toContain("Deuda personal $300.00");
-        expect(detail).toContain("(3 deudas)");
-        expect(detail).toContain("Exigible ya $100.00");
-    });
-
-    it("un contacto sin importe exigible no muestra «Exigible ya» y un usuario no lleva el enlace de contacto", () => {
-        const v = setup(owedWith({ persons: [luis({ dueNowInCents: null }), person({ owedToMeInCents: 10_000 })] }));
+        expect(spacedText(row)).toBe("Luis Contacto $300.00");
+        expect(row.querySelector("a")).toBeNull();
         expect(v.text()).not.toContain("Exigible ya");
-        expect(v.el.querySelectorAll("[data-testid='person-link']")).toHaveLength(1);
+        expect(v.text()).not.toContain("Ver detalle");
     });
 
     it("una persona con deuda en ambos sentidos muestra solo lo que te debe", () => {
         const v = setup(
             owedWith({ persons: [person({ name: "Dora", iOweInCents: 90_000, owedToMeInCents: 30_000 })] }),
         );
-        expect(v.text()).toContain("Dora $300.00");
+        expect(v.text()).toContain("Dora");
+        expect(v.text()).toContain("$300.00");
         expect(v.text()).not.toContain("También te debe");
     });
 

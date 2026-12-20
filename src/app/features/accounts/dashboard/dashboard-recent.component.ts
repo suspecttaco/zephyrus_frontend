@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { buttonClasses, DisclosureComponent, EmptyStateComponent, type ChipOption } from "@app/shared";
+import { DisclosureComponent, EmptyStateComponent, type ChipOption } from "@app/shared";
 import type { GlobalMovement } from "../movements/movement-model";
-import { MovementRowComponent } from "../movements/movement-row.component";
+import { DashboardMovementRowComponent } from "./dashboard-movement-row.component";
 import { MOVEMENT_TEXTS } from "../movements/movements-texts";
 import { originParams } from "../movements/return-target";
 import { DashboardSegmentedComponent } from "./dashboard-segmented.component";
-import { BLOCK, BLOCK_TITLE, DIVIDED_LIST, TEXT_LINK } from "./dashboard-styles";
+import { BLOCK, BLOCK_TITLE, DIVIDED_LIST, PILL_ROW_FILLED, TEXT_LINK } from "./dashboard-styles";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 
 export const RECENT_VISIBLE = 5;
@@ -30,13 +30,34 @@ export function matchesRecent(movement: Pick<GlobalMovement, "type" | "receivabl
 @Component({
     selector: "zx-dashboard-recent",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DashboardSegmentedComponent, DisclosureComponent, EmptyStateComponent, MovementRowComponent, RouterLink],
+    imports: [
+        DashboardSegmentedComponent,
+        DisclosureComponent,
+        EmptyStateComponent,
+        DashboardMovementRowComponent,
+        RouterLink,
+    ],
     host: { class: "block" },
     template: `
         <section [class]="block" aria-labelledby="dash-recent-title">
-            <div class="flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-gutter-sm">
-                <h2 id="dash-recent-title" [class]="title">{{ texts.recentTitle }}</h2>
-                <a [class]="link" routerLink="/movimientos" data-testid="recent-view-all">{{ texts.viewAll }}</a>
+            <div class="flex flex-wrap items-center gap-x-gutter-sm gap-y-gutter-md md:gap-3">
+                <h2 id="dash-recent-title" [class]="title + ' order-1 mr-auto'">{{ texts.recentTitle }}</h2>
+                <a
+                    [class]="link + ' order-2 md:order-3 md:ml-1'"
+                    routerLink="/movimientos"
+                    data-testid="recent-view-all"
+                    >{{ texts.viewAll }}</a
+                >
+                @if (movements().length > 0) {
+                    <zx-dashboard-segmented
+                        class="order-3 w-full md:order-2 md:w-auto"
+                        [tight]="true"
+                        [label]="texts.recentFilter"
+                        [options]="filters"
+                        [value]="filter()"
+                        (valueChange)="setFilter($event)"
+                    />
+                }
             </div>
             @if (movements().length === 0) {
                 <zx-empty-state
@@ -51,12 +72,6 @@ export function matchesRecent(movement: Pick<GlobalMovement, "type" | "receivabl
                     }
                 </zx-empty-state>
             } @else {
-                <zx-dashboard-segmented
-                    [label]="texts.recentFilter"
-                    [options]="filters"
-                    [value]="filter()"
-                    (valueChange)="setFilter($event)"
-                />
                 @for (key of [filter()]; track key) {
                     <div class="zx-content-in flex flex-col gap-gutter-xs">
                         @if (filtered().length === 0) {
@@ -74,12 +89,7 @@ export function matchesRecent(movement: Pick<GlobalMovement, "type" | "receivabl
                                 data-testid="recent-list"
                             >
                                 @for (movement of shown(); track movement.id; let i = $index) {
-                                    <zx-movement-row
-                                        [movement]="movement"
-                                        scope="global"
-                                        density="compact"
-                                        [index]="stagger(i)"
-                                    />
+                                    <zx-dashboard-movement-row [movement]="movement" [style.--zx-index]="stagger(i)" />
                                 }
                             </ul>
                             @if (rest().length > 0) {
@@ -91,7 +101,7 @@ export function matchesRecent(movement: Pick<GlobalMovement, "type" | "receivabl
                                         data-testid="recent-rest"
                                     >
                                         @for (movement of rest(); track movement.id) {
-                                            <zx-movement-row [movement]="movement" scope="global" density="compact" />
+                                            <zx-dashboard-movement-row [movement]="movement" />
                                         }
                                     </ul>
                                 </zx-disclosure>
@@ -110,7 +120,7 @@ export class DashboardRecentComponent {
     protected readonly texts = DASHBOARD_TEXTS;
     protected readonly movementTexts = MOVEMENT_TEXTS;
     protected readonly origin = originParams("inicio");
-    protected readonly primaryClasses = buttonClasses("primary");
+    protected readonly primaryClasses = PILL_ROW_FILLED;
     protected readonly block = BLOCK;
     protected readonly title = BLOCK_TITLE;
     protected readonly list = DIVIDED_LIST;

@@ -11,14 +11,11 @@ export const DASHBOARD_TEXTS = {
     boardRegion: "Resumen de tus finanzas",
     refreshBody: "Actualizar",
     heroTitle: "Tu liquidez disponible hoy es",
-    heroTotalLabel: "Saldo Total Disponible",
     heroSplitIntro: "Repartida en",
     heroSplitDebit: "de débito y",
     heroSplitCash: "en efectivo.",
     heroAfterMonth: "Tras pagar este mes (orientativo):",
     netFlow: "Flujo neto del mes",
-    creditSupport: (used: string, limit: string, percent: number | null) =>
-        percent === null ? `Usado ${used} de ${limit}` : `Usado ${used} de ${limit} · ${String(percent)} %`,
     spentRatio: "Proporción de egresos sobre ingresos del mes",
     spentPercent: (percent: string) => `${percent} gastado`,
     transfers: (count: number, amount: string) => `Transferencias (${String(count)}): ${amount}`,
@@ -50,11 +47,18 @@ export const DASHBOARD_TEXTS = {
     creditUsage: "Uso del crédito",
     creditAria: (percent: number, used: string, available: string, limit: string) =>
         `Uso del crédito: ${String(percent)} % usado. Usado ${used}, disponible ${available}, límite ${limit}`,
-    creditUsedFigure: "Usado",
     creditOf: "de",
     installmentDebt: "Deuda a plazos",
     netWorth: "Patrimonio neto",
     manage: "Administrar",
+    debitAccount: "Cuenta de débito",
+    debitAndCash: (debit: number, cash: number) =>
+        debit > 0 && cash > 0
+            ? `Débito (${String(debit)}) y efectivo (${String(cash)})`
+            : debit > 0
+              ? `Débito (${String(debit)})`
+              : `Efectivo (${String(cash)})`,
+    cardLimitLine: (limit: string) => `Límite ${limit}`,
     accountsTitle: "Cuentas y tarjetas",
     creditHeading: (percent: number | null, due: string) =>
         percent === null ? `${due} este mes` : `${String(percent)} % usado (${due} este mes)`,
@@ -83,19 +87,16 @@ export const DASHBOARD_TEXTS = {
     balanceTitle: "Balance orientativo",
     balanceNote: "Lo que te deben hoy menos lo que vence este mes; es una cifra orientativa.",
 
-    cardDueThisMonth: "Vence este mes",
-    cardOutsideMonth: "Fuera de este mes",
     cardNoBalance: "Sin saldo",
+    splitLabel: (own: string, owed: string) => `Uso del límite: tu parte ${own}, te deben ${owed}`,
+    cardDebt: "Deuda",
+    cardDates: (cutOff: string, due: string) => `Corte ${cutOff}, pago ${due}`,
     cardCreditUsed: "Crédito usado",
     cardAvailableShort: (amount: string) => `${amount} disp.`,
     cardCutoffsLink: "Cortes",
     cardPayLink: "Pagar",
     cardOwed: "Te deben",
     cardOwnShare: "Tu parte",
-    splitLabel: (own: string, owed: string) => `Uso del límite: tu parte ${own}, te deben ${owed}`,
-    accountOwed: (owed: string) => `Te deben ${owed}`,
-    yourCardsTitle: "Tus tarjetas",
-    yourCardsLabel: (own: string, owed: string) => `Deuda de tus tarjetas: tu parte ${own}, te deben ${owed}`,
     cardUsage: (percent: number) => `Uso del límite (${String(percent)} %)`,
 
     owesNote: "Este desglose reparte lo que debes en hogares por persona; no se suma otra vez.",
@@ -149,7 +150,9 @@ export const DASHBOARD_TEXTS = {
     recentEmpty: "Aún no tienes movimientos",
     recentEmptyMessage: "Registra un ingreso, un egreso o una transferencia para empezar.",
     recentEmptyReader: "Cuando haya movimientos, aparecerán aquí.",
-    viewAll: "Ver todos los movimientos",
+    viewAll: "Ver todos",
+    houseViewDebts: "Hogar · Ver deudas",
+    householdMember: "Integrante del hogar",
     viewDebts: "Ver deudas del hogar",
     viewDebtsOf: (name: string) => `Ver deudas del hogar ${name}`,
     viewPerson: "Ver detalle",

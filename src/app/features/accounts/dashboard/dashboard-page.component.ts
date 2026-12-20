@@ -16,11 +16,12 @@ import { ApiError, describeApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import {
     AlertComponent,
-    buttonClasses,
     ERROR_STATE_TEXTS,
     formatDate,
     HeaderRefresh,
+    modalLink,
     NOW,
+    onModalOutcome,
     PageHeaderComponent,
     SHARED_TEXTS,
     TIME_ZONE,
@@ -39,6 +40,7 @@ import { DashboardRecentComponent } from "./dashboard-recent.component";
 import { DashboardSkeletonComponent } from "./dashboard-skeleton.component";
 import { DashboardStateCardComponent } from "./dashboard-state-card.component";
 import { DashboardStore } from "./dashboard-store.service";
+import { PILL_STATE_FILLED, PILL_STATE_OUTLINED } from "./dashboard-styles";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 
 @Component({
@@ -78,7 +80,13 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                     [message]="canWrite() ? texts.welcomeMessage : texts.welcomeReaderMessage"
                 >
                     @if (canWrite()) {
-                        <a [class]="primaryClasses" routerLink="/cuentas/nueva">{{ texts.createAccount }}</a>
+                        <a
+                            [class]="primaryClasses"
+                            [routerLink]="newAccountLink"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
+                            >{{ texts.createAccount }}</a
+                        >
                     }
                 </zx-dashboard-state-card>
             } @else {
@@ -208,8 +216,9 @@ export class DashboardPageComponent {
     protected readonly texts = DASHBOARD_TEXTS;
     protected readonly retryLabel = SHARED_TEXTS.retry;
     protected readonly origin = originParams("inicio");
-    protected readonly primaryClasses = buttonClasses("primary");
-    protected readonly secondaryClasses = buttonClasses("secondary");
+    protected readonly newAccountLink = modalLink("cuenta", "nueva");
+    protected readonly primaryClasses = PILL_STATE_FILLED;
+    protected readonly secondaryClasses = PILL_STATE_OUTLINED;
     protected readonly canWrite = computed(() => this.auth.role() !== "READER");
     protected readonly days = computed(() => parseDays(this.params().get("dias")));
     private readonly requested = computed(() => requestDays(this.days()));
@@ -262,6 +271,9 @@ export class DashboardPageComponent {
             label: computed(() => (this.busy() ? DASHBOARD_TEXTS.refreshing : DASHBOARD_TEXTS.refresh)),
         });
         inject(DestroyRef).onDestroy(disconnect);
+        onModalOutcome(["account-saved", "account-removed"], () => {
+            this.store.load(this.days());
+        });
         effect(() => {
             this.requested();
             untracked(() => {

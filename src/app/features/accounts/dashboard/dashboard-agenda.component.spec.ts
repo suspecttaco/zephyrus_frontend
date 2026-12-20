@@ -189,24 +189,19 @@ describe("DashboardAgendaComponent: acciones y roles", () => {
         upcoming({ kind: "CARD_PAYMENT", dueDate: "2026-12-30", daysUntilDue: 18 }),
     ];
 
-    it("quien escribe ve «Confirmar» solo en la ocurrencia más antigua, «Pagar» en la tarjeta y énfasis por urgencia", () => {
+    it("quien escribe ve «Confirmar» solo en la ocurrencia más antigua con énfasis por urgencia y el pago de tarjeta no lleva botón", () => {
         const v = setup(build(items()));
         const actions = v.rows().map((row) => row.querySelector("[data-testid='agenda-action']"));
         expect(actions[0]?.textContent).toContain("Confirmar");
         expect(actions[0]?.className).toContain("bg-primary");
         expect(actions[1]).toBeNull();
-        expect(actions[2]?.textContent).toContain("Pagar");
-        expect(actions[2]?.getAttribute("href")).toBe(`/cortes/${VISA}/pagar?origen=inicio`);
-        expect(actions[2]?.className).not.toContain("text-on-primary");
+        expect(actions[2]).toBeNull();
         expect(actions.every((action) => action === null || action.className.includes("min-h-11"))).toBe(true);
     });
 
-    it("un lector solo ve enlaces «Ver pago» y «Ver cortes», sin «Confirmar» ni «Pagar»", () => {
+    it("un lector no ve botones en los pagos, ni «Confirmar» ni «Pagar»", () => {
         const v = setup(build(items()), { canWrite: false });
-        const labels = [...v.el.querySelectorAll("[data-testid='agenda-action']")].map((a) =>
-            a.firstChild?.textContent?.trim(),
-        );
-        expect(labels).toEqual(["Ver pago", "Ver cortes"]);
+        expect(v.el.querySelectorAll("[data-testid='agenda-action']")).toHaveLength(0);
         expect(v.text()).not.toContain("Confirmar");
         expect(v.text()).not.toContain("Pagar");
     });

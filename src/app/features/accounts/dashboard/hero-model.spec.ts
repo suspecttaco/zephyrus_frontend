@@ -2,7 +2,6 @@ import {
     afterMonthOf,
     creditPercentOf,
     creditRingSegments,
-    creditSupport,
     flowPercent,
     flowRingSegments,
     spentBar,
@@ -50,17 +49,9 @@ describe("anillos", () => {
     });
 });
 
-describe("creditSupport, afterMonthOf y typeBalance", () => {
-    it("sin tarjetas (límite 0) no hay línea de apoyo", () => {
-        expect(
-            creditSupport({ creditUsedInCents: 0, creditLimitInCents: 0, creditUtilizationPercent: null }),
-        ).toBeNull();
-    });
-
-    it("con tarjetas entrega usado, límite y porcentaje redondeado", () => {
-        expect(
-            creditSupport({ creditUsedInCents: 254_500, creditLimitInCents: 700_000, creditUtilizationPercent: 36.4 }),
-        ).toEqual({ usedInCents: 254_500, limitInCents: 700_000, percent: 36 });
+describe("creditPercentOf, afterMonthOf y typeBalance", () => {
+    it("el porcentaje de crédito se redondea y es null sin dato", () => {
+        expect(creditPercentOf({ creditUtilizationPercent: 36.4 })).toBe(36);
         expect(creditPercentOf({ creditUtilizationPercent: null })).toBeNull();
     });
 

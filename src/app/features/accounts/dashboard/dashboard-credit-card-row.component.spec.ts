@@ -63,20 +63,26 @@ describe("DashboardCreditCardRowComponent: cifras y barra", () => {
         expect(v.el.querySelector("[data-testid='card-owed']")).toBeNull();
     });
 
-    it("con deuda por cobrar: barra partida y una sola leyenda con los dos importes y sus testids", () => {
+    it("con deuda por cobrar sigue una sola barra de uso, sin barra partida ni leyenda", () => {
         const v = setup(
             visa({ owedToMeInCents: 100_000, ownShareInCents: 270_000 }),
             card({ owedToMeInCents: 100_000, ownShareInCents: 270_000 }),
         );
-        const bar = query(v.el, "zx-split-bar");
-        expect(bar.getAttribute("aria-label")).toBe("Uso del límite: tu parte $2,700.00, te deben $1,000.00");
-        const own = Number.parseFloat(bar.querySelector<HTMLElement>("[data-segment='own']")?.style.width ?? "0");
-        const owed = Number.parseFloat(bar.querySelector<HTMLElement>("[data-segment='owed']")?.style.width ?? "0");
-        expect(own + owed).toBeCloseTo(25, 1);
-        expect(v.el.querySelectorAll("zx-own-owed-legend")).toHaveLength(1);
-        expect(query(v.el, "[data-testid='card-own']").textContent.trim()).toBe("$2,700.00");
-        expect(query(v.el, "[data-testid='card-owed']").textContent.trim()).toBe("$1,000.00");
+        expect(query(v.el, "zx-progress-bar").getAttribute("aria-valuenow")).toBe("25");
+        expect(v.el.querySelector("zx-split-bar")).toBeNull();
+        expect(v.el.querySelector("zx-own-owed-legend")).toBeNull();
+    });
+
+    it("una tarjeta sin uso muestra «Límite $X · Corte…, pago…» sin barra ni disponible", () => {
+        const v = setup(
+            visa({ usedCreditInCents: 0 }),
+            card({ ...BASE_DATES, usedCreditInCents: 0, dueThisMonthInCents: 0 }),
+        );
+        expect(spacedText(query(v.el, "[data-testid='card-open-dates']"))).toBe(
+            "Límite $10,000.00 · Corte 18 ene · pago 28 ene",
+        );
         expect(v.el.querySelector("zx-progress-bar")).toBeNull();
+        expect(v.el.querySelector("[data-testid='card-available']")).toBeNull();
     });
 
     it("sin límite muestra «Crédito usado» sin «de límite» ni barra", () => {
@@ -102,13 +108,12 @@ describe("DashboardCreditCardRowComponent: cifras y barra", () => {
 });
 
 describe("DashboardCreditCardRowComponent: estado y acciones", () => {
-    it.each([
-        [{ dueThisMonthInCents: 250_000 }, "Vence este mes"],
-        [{ dueThisMonthInCents: 0 }, "Fuera de este mes"],
-        [{ dueThisMonthInCents: 0, usedCreditInCents: 0 }, "Sin saldo"],
-    ])("el estado de %j es «%s»", (patch, text) => {
-        const v = setup(visa(), card(patch));
-        expect(spacedText(query(v.el, "zx-badge"))).toBe(text);
+    it("solo la tarjeta sin uso lleva la insignia «Sin saldo»", () => {
+        const used = setup(visa(), card({ dueThisMonthInCents: 250_000 }));
+        expect(used.el.querySelector("zx-badge")).toBeNull();
+        TestBed.resetTestingModule();
+        const unused = setup(visa({ usedCreditInCents: 0 }), card({ dueThisMonthInCents: 0, usedCreditInCents: 0 }));
+        expect(spacedText(query(unused.el, "zx-badge"))).toBe("Sin saldo");
     });
 
     it("con deuda y permiso hay un solo botón: «Pagar» relleno a la tarjeta con regreso a inicio, sin «Cortes»", () => {
@@ -161,18 +166,11 @@ describe("DashboardCreditCardRowComponent: detalle y fechas", () => {
         );
     });
 
-    it("caso base: fuera del mes lleva el par del estado cerrado y el del ciclo abierto, sin mezclarlos", () => {
+    it("fuera del mes no hay insignia ni línea de estado cerrado, solo el ciclo abierto", () => {
         const v = setup(visa(), card({ ...BASE_DATES, dueThisMonthInCents: 0 }));
-        expect(spacedText(query(v.el, "[data-testid='card-pending-dates']"))).toBe(
-            "Estado cerrado el 18 dic · pago 28 dic",
-        );
-        expect(spacedText(query(v.el, "[data-testid='card-open-dates']"))).toBe("Corte 18 ene · pago 28 ene");
-    });
-
-    it("si la tarjeta está en «Debes este mes» el pago pendiente no se repite aquí", () => {
-        const v = setup(visa(), card({ ...BASE_DATES, dueThisMonthInCents: 250_000 }));
         expect(v.el.querySelector("[data-testid='card-pending-dates']")).toBeNull();
-        expect(v.text()).toContain("Mes: $2,500.00 · Corte 18 ene · pago 28 ene");
+        expect(v.text()).not.toContain("Fuera de este mes");
+        expect(spacedText(query(v.el, "[data-testid='card-open-dates']"))).toBe("Corte 18 ene · pago 28 ene");
     });
 
     it("sin pago pendiente solo queda el ciclo abierto y sin corte lo dice", () => {

@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import {
-    BadgeComponent,
-    buttonClasses,
     formatDate,
     formatMoney,
     MoneyPipe,
@@ -11,24 +9,21 @@ import {
     SplitBarComponent,
     TIME_ZONE,
     ValueFlashDirective,
-    type BadgeTone,
 } from "@app/shared";
 import { CARD_DATE_TEXTS } from "../card-dates-texts";
 import { cardDates } from "../card-dates";
 import { owedOf, splitDebt, splitFill, type SplitFill } from "../own-vs-owed";
 import { usagePercentOf, type DashboardAccounts, type DashboardCard } from "./dashboard-model";
+import { PILL_CARD_FILLED, PILL_CARD_OUTLINED } from "./dashboard-styles";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 import { OwnOwedLegendComponent } from "./own-owed-legend.component";
 
 type AccountItem = DashboardAccounts["items"][number];
 
-const ACTION = " whitespace-nowrap";
-
 @Component({
     selector: "zx-dashboard-credit-card-row",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        BadgeComponent,
         MoneyPipe,
         OwnOwedLegendComponent,
         ProgressBarComponent,
@@ -37,34 +32,33 @@ const ACTION = " whitespace-nowrap";
         ValueFlashDirective,
     ],
     host: {
-        class: "flex flex-col gap-gutter-sm rounded-md border border-outline-variant bg-background p-gutter-md",
+        class: "flex flex-col gap-gutter-sm rounded-md border border-outline-variant bg-background p-gutter-md md:gap-2 md:p-3.5",
     },
     template: `
-        <div class="flex flex-wrap items-start justify-between gap-x-gutter-md gap-y-gutter-xs">
-            <div class="flex min-w-0 flex-1 basis-44 flex-col">
-                <div class="flex flex-wrap items-center gap-x-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-sm md:gap-2">
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-x-gutter-sm md:gap-2">
                     <a
-                        class="inline-flex min-h-11 min-w-0 items-center rounded font-title text-title-md text-on-surface break-words hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        class="min-w-0 rounded font-title text-title-md text-on-surface break-words hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:text-sm md:font-semibold"
                         [routerLink]="['/cuentas', account().id]"
                         >{{ account().name }}</a
                     >
                     @if (status(); as badge) {
-                        <zx-badge class="w-fit" [tone]="badge.tone" [icon]="badge.icon">{{ badge.text }}</zx-badge>
+                        <span
+                            class="inline-flex items-center rounded-full bg-primary-container px-gutter-sm py-0.5 font-label text-label-md text-primary md:px-2 md:text-[11px] md:font-medium"
+                            >{{ badge.text }}</span
+                        >
                     }
                 </div>
-                @if (!inMonth() && pendingLine(); as line) {
-                    <span
-                        class="font-label text-label-md text-on-surface-variant tabular-nums"
-                        data-testid="card-pending-dates"
-                        >{{ line }}</span
-                    >
-                }
                 <span
-                    class="font-label text-label-md text-on-surface-variant tabular-nums"
+                    class="block font-body text-body-md text-on-surface-variant tabular-nums md:text-xs"
                     data-testid="card-open-dates"
                 >
                     @if (monthLine(); as month) {
                         {{ month }} ·
+                    }
+                    @if (limitLine(); as limit) {
+                        {{ limit }} ·
                     }
                     {{ openLine() }}</span
                 >
@@ -88,50 +82,52 @@ const ACTION = " whitespace-nowrap";
                 >
             }
         </div>
-        @if (percent() !== null) {
-            @if (fill(); as split) {
-                <zx-split-bar
-                    [label]="texts.splitLabel(money(own()), money(owed()))"
-                    [ownPercent]="split.ownPercent"
-                    [owedPercent]="split.owedPercent"
-                />
-                <zx-own-owed-legend
-                    [own]="own()"
-                    [owed]="owed()"
-                    ownTestId="card-own"
-                    owedTestId="card-owed"
-                    [ownKey]="account().id + ':own'"
-                    [owedKey]="account().id + ':owed'"
-                />
-            } @else {
-                <zx-progress-bar [label]="texts.cardUsage(percent() ?? 0)" [value]="percent() ?? 0" />
+        @if (used() > 0) {
+            @if (percent() !== null) {
+                @if (fill(); as split) {
+                    <zx-split-bar
+                        [label]="texts.splitLabel(money(own()), money(owed()))"
+                        [ownPercent]="split.ownPercent"
+                        [owedPercent]="split.owedPercent"
+                    />
+                    <zx-own-owed-legend
+                        [own]="own()"
+                        [owed]="owed()"
+                        ownTestId="card-own"
+                        owedTestId="card-owed"
+                        [ownKey]="account().id + ':own'"
+                        [owedKey]="account().id + ':owed'"
+                    />
+                } @else {
+                    <zx-progress-bar [label]="texts.cardUsage(percent() ?? 0)" [value]="percent() ?? 0" />
+                }
             }
+            <div
+                class="flex items-center justify-between gap-gutter-sm font-mono text-label-md tabular-nums md:gap-2 md:text-xs"
+            >
+                <span class="min-w-0 whitespace-nowrap text-on-surface-variant md:font-sans">
+                    {{ texts.cardDebt }}
+                    <span
+                        class="rounded-sm"
+                        [zxValueFlash]="used()"
+                        [zxValueFlashKey]="account().id + ':used'"
+                        data-testid="card-used"
+                        >{{ used() | zxMoney }}</span
+                    >
+                    @if (account().creditLimitInCents; as limit) {
+                        / <span data-testid="card-limit">{{ limit | zxMoney }}</span>
+                    }
+                    @if (percent() !== null) {
+                        ({{ percent() }}%)
+                    }
+                </span>
+                @if (account().creditLimitInCents !== null) {
+                    <span class="shrink-0 whitespace-nowrap text-primary md:font-medium" data-testid="card-available">{{
+                        texts.cardAvailableShort(money(account().availableCreditInCents))
+                    }}</span>
+                }
+            </div>
         }
-        <div
-            class="flex flex-wrap items-baseline justify-between gap-x-gutter-md gap-y-gutter-xs font-mono text-label-md tabular-nums"
-        >
-            <span class="min-w-0 break-words text-on-surface-variant">
-                {{ texts.cardCreditUsed }}
-                <span
-                    class="rounded-sm text-on-surface"
-                    [zxValueFlash]="used()"
-                    [zxValueFlashKey]="account().id + ':used'"
-                    data-testid="card-used"
-                    >{{ used() | zxMoney }}</span
-                >
-                @if (account().creditLimitInCents; as limit) {
-                    {{ texts.creditOf }} <span data-testid="card-limit">{{ limit | zxMoney }}</span>
-                }
-                @if (percent() !== null) {
-                    · {{ percent() }} %
-                }
-            </span>
-            @if (account().creditLimitInCents !== null) {
-                <span class="whitespace-nowrap text-primary" data-testid="card-available">{{
-                    texts.cardAvailableShort(money(account().availableCreditInCents))
-                }}</span>
-            }
-        </div>
     `,
 })
 export class DashboardCreditCardRowComponent {
@@ -144,8 +140,8 @@ export class DashboardCreditCardRowComponent {
     private readonly timeZone = inject(TIME_ZONE);
 
     protected readonly texts = DASHBOARD_TEXTS;
-    protected readonly payClasses = buttonClasses("primary") + ACTION;
-    protected readonly cutoffsClasses = buttonClasses("secondary") + ACTION;
+    protected readonly payClasses = PILL_CARD_FILLED;
+    protected readonly cutoffsClasses = PILL_CARD_OUTLINED;
     protected readonly monthLine = computed(() => {
         const due = this.card()?.dueThisMonthInCents ?? 0;
         return due > 0 ? DASHBOARD_TEXTS.cardMonthLine(formatMoney(due)) : null;
@@ -154,27 +150,6 @@ export class DashboardCreditCardRowComponent {
     protected readonly percent = computed(() => usagePercentOf(this.used(), this.account().creditLimitInCents));
     protected readonly owed = computed(() => owedOf(this.account().owedToMeInCents));
     protected readonly own = computed(() => this.card()?.ownShareInCents ?? this.account().ownShareInCents ?? 0);
-    protected readonly canPay = computed(() => this.canWrite() && this.used() > 0);
-    protected readonly inMonth = computed(() => (this.card()?.dueThisMonthInCents ?? 0) > 0);
-    protected readonly dates = computed(() => {
-        const data = this.card();
-        return data === null ? null : cardDates(data, this.today());
-    });
-    protected readonly pendingLine = computed(() => {
-        const pending = this.dates()?.pending;
-        return pending
-            ? CARD_DATE_TEXTS.closedPair(this.day(pending.statementCutOff), this.day(pending.dueDate))
-            : null;
-    });
-    protected readonly openLine = computed(() => {
-        const open = this.dates()?.open;
-        return open
-            ? CARD_DATE_TEXTS.openPair(this.day(open.cutOff), this.day(open.dueDate))
-            : CARD_DATE_TEXTS.noCutOff;
-    });
-    protected readonly cutoffsLink = computed(() =>
-        this.card() === null || this.card()?.cutOffDay === null ? ["/cortes"] : ["/cortes", this.account().id],
-    );
     protected readonly fill = computed((): SplitFill | null => {
         const used = this.percent();
         const data = this.card();
@@ -184,17 +159,31 @@ export class DashboardCreditCardRowComponent {
                 : splitDebt(data.totalDebtInCents, data.ownShareInCents, data.owedToMeInCents);
         return used === null || split === null ? null : splitFill(used, split);
     });
-    protected readonly status = computed((): { text: string; tone: BadgeTone; icon: string } | null => {
+    protected readonly canPay = computed(() => this.canWrite() && this.used() > 0);
+    protected readonly dates = computed(() => {
+        const data = this.card();
+        return data === null ? null : cardDates(data, this.today());
+    });
+    protected readonly openLine = computed(() => {
+        const open = this.dates()?.open;
+        return open
+            ? DASHBOARD_TEXTS.cardDates(this.day(open.cutOff), this.day(open.dueDate))
+            : CARD_DATE_TEXTS.noCutOff;
+    });
+    protected readonly limitLine = computed(() =>
+        this.used() === 0 && this.account().creditLimitInCents !== null
+            ? DASHBOARD_TEXTS.cardLimitLine(formatMoney(this.account().creditLimitInCents ?? 0))
+            : null,
+    );
+    protected readonly cutoffsLink = computed(() =>
+        this.card() === null || this.card()?.cutOffDay === null ? ["/cortes"] : ["/cortes", this.account().id],
+    );
+    protected readonly status = computed((): { text: string } | null => {
         const data = this.card();
         if (data === null) {
             return null;
         }
-        if (data.dueThisMonthInCents > 0) {
-            return { text: DASHBOARD_TEXTS.cardDueThisMonth, tone: "warning", icon: "event_upcoming" };
-        }
-        return data.usedCreditInCents > 0
-            ? { text: DASHBOARD_TEXTS.cardOutsideMonth, tone: "neutral", icon: "event" }
-            : { text: DASHBOARD_TEXTS.cardNoBalance, tone: "success", icon: "check_circle" };
+        return data.usedCreditInCents > 0 ? null : { text: DASHBOARD_TEXTS.cardNoBalance };
     });
 
     protected money(cents: number | null): string {

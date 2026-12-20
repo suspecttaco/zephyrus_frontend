@@ -60,12 +60,11 @@ describe("DashboardBalanceComponent: apertura", () => {
         );
     });
 
-    it("sin cuentas el reparto y el saldo son cero y no hay línea de apoyo de crédito", () => {
+    it("sin cuentas el reparto y el saldo son cero ", () => {
         const v = setup(emptySummary().accounts, emptySummary().monthMovements, { due: 0 });
         expect(v.text("assets")).toBe("$0.00");
         expect(v.text("type-box-DEBIT")).toBe("$0.00");
         expect(v.text("type-box-CASH")).toBe("$0.00");
-        expect(v.el.querySelector("[data-testid='credit-support']")).toBeNull();
     });
 
     it("un saldo y un patrimonio negativos llevan signo y color de error", () => {
@@ -80,15 +79,11 @@ describe("DashboardBalanceComponent: apertura", () => {
 });
 
 describe("DashboardBalanceComponent: recuadros, barra y cifras", () => {
-    it("«Flujo neto del mes» lleva signo y «Crédito disponible» su línea de apoyo con porcentaje", () => {
+    it("«Flujo neto del mes» lleva signo y «Crédito disponible» solo el importe, sin línea de apoyo", () => {
         const v = setup();
         expect(v.text("total-net")).toBe("+$3,750.00");
-        expect(spacedText(query(v.el, "[data-testid='type-box-CREDIT']"))).toBe(
-            "Crédito disponible $7,500.00 Usado $2,500.00 de $10,000.00 · 25 %",
-        );
-        expect(v.text("credit-used")).toBe("$2,500.00");
-        expect(v.text("credit-limit")).toBe("$10,000.00");
-        expect(v.text("credit-percent")).toBe("25 %");
+        expect(spacedText(query(v.el, "[data-testid='type-box-CREDIT']"))).toBe("Crédito disponible $7,500.00");
+        expect(v.el.querySelector("[data-testid='credit-support']")).toBeNull();
     });
 
     it("un flujo neto negativo cambia el recuadro a tono de error", () => {

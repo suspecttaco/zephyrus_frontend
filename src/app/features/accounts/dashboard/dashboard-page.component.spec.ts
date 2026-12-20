@@ -6,7 +6,7 @@ import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { HeaderRefresh, NOW, TIME_ZONE, setFormat } from "@app/shared";
+import { HeaderRefresh, ModalOutcome, NOW, TIME_ZONE, setFormat } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { DashboardPageComponent } from "./dashboard-page.component";
 import { card, emptySummary, fullSummary, ORO, upcoming, VISA } from "./dashboard-fixtures";
@@ -462,7 +462,7 @@ describe("DashboardPageComponent: vacíos y roles", () => {
         const empty = query(v.el, "zx-dashboard-state-card");
         expect(query(empty, "h2").textContent.trim()).toBe("Empieza creando una cuenta");
         expect(query(empty, "section").className).toContain("max-w-lg");
-        expect(query(empty, "a").getAttribute("href")).toBe("/cuentas/nueva");
+        expect(query(empty, "a").getAttribute("href")).toBe("/(modal:cuenta/nueva)");
         expect(v.el.querySelectorAll("zx-dashboard-state-card")).toHaveLength(1);
         expect(v.el.querySelector("zx-dashboard-accounts")).toBeNull();
         expect(spacedText(query(v.el, "[data-testid='body-refresh']"))).toBe("Actualizar");
@@ -524,7 +524,7 @@ describe("DashboardPageComponent: vacíos y roles", () => {
         const labels = buttons(v.el).map((b) => b.textContent.trim());
         expect(labels.filter((label) => /^(Confirmar|Pagar)/.test(label))).toEqual([]);
         expect(v.el.querySelector("[data-testid='register-movement']")).toBeNull();
-        expect(v.text()).toContain("Ver pago");
+        expect(v.text()).not.toContain("Ver pago");
         expect(v.el.querySelector("zx-dashboard-recent")).not.toBeNull();
     });
 
@@ -628,5 +628,21 @@ describe("DashboardPageComponent: layout", () => {
             .map((el) => el.tagName.toLowerCase().replace("zx-dashboard-", ""))
             .filter((name, index, all) => all.indexOf(name) === index);
         expect(dom).toEqual(["balance", "agenda", "recent", "people", "month-total", "accounts"]);
+    });
+});
+
+describe("DashboardPageComponent: resultado del modal", () => {
+    it.each(["account-saved", "account-removed"] as const)("%s recarga el resumen", async (type) => {
+        const v = await open();
+        await v.respond(v.one(), fullSummary());
+        TestBed.inject(ModalOutcome).emit({ type, id: "x" });
+        expect(v.requests()).toHaveLength(1);
+    });
+
+    it("un evento ajeno no recarga", async () => {
+        const v = await open();
+        await v.respond(v.one(), fullSummary());
+        TestBed.inject(ModalOutcome).emit({ type: "card-paid", id: "x" });
+        expect(v.requests()).toHaveLength(0);
     });
 });

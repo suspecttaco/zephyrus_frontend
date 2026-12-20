@@ -27,27 +27,8 @@ export function flowRingSegments(month: Pick<MovementTotals, "incomeInCents" | "
     return [{ tone, value: spentPercent }];
 }
 
-export interface CreditSupport {
-    usedInCents: number;
-    limitInCents: number;
-    percent: number | null;
-}
-
 export function creditPercentOf(accounts: Pick<DashboardAccounts, "creditUtilizationPercent">): number | null {
     return accounts.creditUtilizationPercent === null ? null : Math.round(accounts.creditUtilizationPercent);
-}
-
-export function creditSupport(
-    accounts: Pick<DashboardAccounts, "creditUsedInCents" | "creditLimitInCents" | "creditUtilizationPercent">,
-): CreditSupport | null {
-    if (accounts.creditLimitInCents <= 0) {
-        return null;
-    }
-    return {
-        usedInCents: accounts.creditUsedInCents,
-        limitInCents: accounts.creditLimitInCents,
-        percent: creditPercentOf(accounts),
-    };
 }
 
 export function creditRingSegments(accounts: Pick<DashboardAccounts, "creditUtilizationPercent">): RingSegment[] {
