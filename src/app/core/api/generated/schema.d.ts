@@ -1849,7 +1849,7 @@ export interface paths {
         };
         /**
          * Listar los próximos cortes de las cuentas propias con fecha de corte
-         * @description Arreglo sin paginar y sin envelope, con una fila por cuenta propia que tenga cutOffDay (de cualquier tipo), ordenado por nextCutOffDate y luego por name y accountId; [] si ninguna lo tiene. La fecha de hoy es la civil en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto): un corte que cae hoy es el próximo (daysUntilCutOff = 0) y un día 29, 30 o 31 en un mes corto se ajusta a su último día. dias (0 a 366) limita a las cuentas con daysUntilCutOff <= dias. Solo devuelve cuentas del propio usuario, también al administrador global y al lector (lista vacía si no tiene). Con paymentDueDays cada fila trae nextPaymentDueDate (próximo corte + paymentDueDays), currentPaymentDueDate y daysUntilPaymentDue (la ventana de pago del último corte anterior a hoy, abierta hasta su fecha límite inclusive; la misma zona del usuario); sin paymentDueDays (o en débito) los cuatro campos son null, y dias sigue filtrando solo por daysUntilCutOff. El aviso con plazo menciona los días y la fecha límite en su mensaje. Los avisos de pago con anticipación llegan a la bandeja como notificaciones CARD_CUTOFF_REMINDER (GET /notificaciones), una por tarjeta y fecha de corte. Cualquier otro parámetro de consulta, o dias inválido o repetido, responde 400.
+         * @description Arreglo sin paginar y sin envelope, con una fila por cuenta propia que tenga cutOffDay (de cualquier tipo), ordenado por nextCutOffDate y luego por name y accountId; [] si ninguna lo tiene. La fecha de hoy es la civil en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto): un corte que cae hoy es el próximo (daysUntilCutOff = 0) y un día 29, 30 o 31 en un mes corto se ajusta a su último día. dias (0 a 366) limita a las cuentas con daysUntilCutOff <= dias. Solo devuelve cuentas del propio usuario, también al administrador global y al lector (lista vacía si no tiene). Con paymentDueDays cada fila trae nextPaymentDueDate (próximo corte + paymentDueDays), currentPaymentDueDate y daysUntilPaymentDue (la ventana de pago del último corte anterior a hoy, abierta hasta su fecha límite inclusive; la misma zona del usuario); sin paymentDueDays (o en débito) los cuatro campos son null, y dias sigue filtrando solo por daysUntilCutOff. El aviso con plazo menciona los días y la fecha límite en su mensaje. Los avisos de pago con anticipación llegan a la bandeja como notificaciones CARD_CUTOFF_REMINDER (GET /notificaciones), una por tarjeta y fecha de corte. Cada fila trae además el último estado cerrado (statementCutOffDate, statementDueDate, daysUntilStatementDue) y lo que se debe por él: statementBalanceInCents (saldo al corte), statementPaidInCents (pagos posteriores al corte: solo las transferencias hacia la tarjeta; un ingreso o reembolso no es pago), payableInCents (lo que falta pagar de ese estado, sin cargos posteriores al corte) y unbilledInCents (lo cargado después del corte); los campos anteriores (balanceInCents, currentPaymentDueDate, nextPaymentDueDate...) no cambian. Se calcula con una sola lectura de movimientos para todas las tarjetas; si supera el tope, los siete campos son null. Cualquier otro parámetro de consulta, o dias inválido o repetido, responde 400.
          */
         get: operations["listCardCutoffs"];
         put?: never;
@@ -2025,7 +2025,7 @@ export interface paths {
         };
         /**
          * Tablero de resumen del usuario: cuentas, lo que debe, lo que le deben, movimientos y próximos pagos
-         * @description Resumen del solicitante en una sola llamada y en centavos enteros (objeto simple, sin `{ data }`). Solo lo suyo: cuentas, hogares de los que es miembro y contactos propios; ni el administrador global ve datos ajenos y no se acepta ningún id. `accounts` usa la misma fórmula que el bloque `personal` de GET /reportes/balance. `owes.month.totalInCents` es lo que vence en el mes civil actual: cada tarjeta aporta su saldo por pagar (`max(saldo, 0)`) si su fecha límite de pago (la ventana abierta o, si ya cerró, la siguiente) cae en el mes o si no tiene fecha límite, más `iOweInCents` de los hogares (sin fecha límite, exigible ya). Cada tarjeta de `owes.cards` y cada elemento de `accounts.items` trae `owedToMeInCents` (lo que otras personas aún te deben de las deudas personales ACTIVE ligadas a la cuenta, pendiente hoy) y `ownShareInCents` (`max(0, totalDebtInCents - owedToMeInCents)` en tarjetas; `null` en débito y efectivo); son informativas, no cambian `usedCreditInCents`, `creditUtilizationPercent` ni `owes.month`, no se suman a `owed.*` y el cliente segmenta la barra de uso y suma la cabecera. `owes.persons` y `owed.persons` son otro corte de los mismos importes por contraparte, no se suman al total del mes; el neto de una persona no compensa entre hogares, así que cada cifra coincide con GET /grupos/{id}/mi-parte de su hogar. `kind` USER es un co-miembro (`id` = userId) y CONTACT un contacto propio (`id` = contactId); no se fusionan. Privacidad: `name` de un USER es solo `User.name` y solo si sigue siendo miembro de un hogar donde hay saldo con esa persona; si no, null. Nunca se devuelven correos ni roles. `owed.personalDebtsInCents` es lo que resta de las deudas personales activas (GET /deudas-personales/resumen). `netInCents` = `owed.totalInCents` - `owes.month.totalInCents`: cifra orientativa (lo que le deben hoy contra lo que vence este mes). `upcoming.items` ordena por fecha límite (CARD_PAYMENT, INSTALLMENT, RECURRING_PAYMENT y, al final y sin fecha, DEBT: las deudas de hogar y préstamos no tienen fecha límite en el modelo); vencidos hasta 30 días atrás siempre entran, máximo 50 y `truncated` lo avisa. `owes.households` y `owed.households` incluyen a lo sumo los 20 hogares más antiguos del usuario (`householdsTruncated`). `recentMovements` son los movimientos más recientes de todas sus cuentas (como GET /movimientos) y `monthMovements` los totales del mes civil actual. No es una instantánea: los bloques son lecturas sin transacción común y `reconciled` es false si algún hogar no cuadró tras los reintentos. Solo lectura: no escribe, no emite eventos ni auditoría y no usa caché.
+         * @description Resumen del solicitante en una sola llamada y en centavos enteros (objeto simple, sin `{ data }`). Solo lo suyo: cuentas, hogares de los que es miembro y contactos propios; ni el administrador global ve datos ajenos y no se acepta ningún id. `accounts` usa la misma fórmula que el bloque `personal` de GET /reportes/balance. `owes.month.totalInCents` es lo que vence en el mes civil actual: cada tarjeta con día de corte aporta `payableInCents` (lo que falta por pagar de su último estado cerrado, sin los cargos posteriores al corte) si la fecha límite de ese estado es de este mes o anterior (un estado vencido sin pagar sigue siendo deuda) o si no tiene fecha límite; una tarjeta sin día de corte, o con `payableInCents` null, aporta su saldo por pagar `max(saldo, 0)` con la regla anterior. Se suman `iOweInCents` de los hogares (sin fecha límite, exigible ya). Cambio de compatibilidad: antes cada tarjeta aportaba su saldo completo; `usedCreditInCents` y `totalDebtInCents` siguen dando el saldo completo y la reserva. Cada tarjeta trae además el último estado cerrado (`statementCutOffDate`, `statementDueDate`, `daysUntilStatementDue`, `statementBalanceInCents`, `statementPaidInCents`, `payableInCents`, `unbilledInCents`; como GET /cuentas/cortes), todos null sin día de corte o si la franja de movimientos desborda el tope. Cada tarjeta de `owes.cards` y cada elemento de `accounts.items` trae `owedToMeInCents` (lo que otras personas aún te deben de las deudas personales ACTIVE ligadas a la cuenta, pendiente hoy) y `ownShareInCents` (`max(0, totalDebtInCents - owedToMeInCents)` en tarjetas; `null` en débito y efectivo); son informativas, no cambian `usedCreditInCents`, `creditUtilizationPercent` ni `owes.month`, no se suman a `owed.*` y el cliente segmenta la barra de uso y suma la cabecera. `owes.persons` y `owed.persons` son otro corte de los mismos importes por contraparte, no se suman al total del mes; el neto de una persona no compensa entre hogares, así que cada cifra coincide con GET /grupos/{id}/mi-parte de su hogar. `kind` USER es un co-miembro (`id` = userId) y CONTACT un contacto propio (`id` = contactId); no se fusionan. Privacidad: `name` de un USER es solo `User.name` y solo si sigue siendo miembro de un hogar donde hay saldo con esa persona; si no, null. Nunca se devuelven correos ni roles. `owed.personalDebtsInCents` es lo que resta de las deudas personales activas (GET /deudas-personales/resumen). `netInCents` = `owed.totalInCents` - `owes.month.totalInCents`: cifra orientativa (lo que le deben hoy contra lo que vence este mes). `upcoming.items` ordena por fecha límite (CARD_PAYMENT, INSTALLMENT, RECURRING_PAYMENT y, al final y sin fecha, DEBT: las deudas de hogar y préstamos no tienen fecha límite en el modelo); vencidos hasta 30 días atrás siempre entran, máximo 50 y `truncated` lo avisa. `owes.households` y `owed.households` incluyen a lo sumo los 20 hogares más antiguos del usuario (`householdsTruncated`). `recentMovements` son los movimientos más recientes de todas sus cuentas (como GET /movimientos) y `monthMovements` los totales del mes civil actual. No es una instantánea: los bloques son lecturas sin transacción común y `reconciled` es false si algún hogar no cuadró tras los reintentos. Solo lectura: no escribe, no emite eventos ni auditoría y no usa caché.
          */
         get: operations["getDashboardSummary"];
         put?: never;
@@ -4071,6 +4071,26 @@ export interface components {
             currentPaymentDueDate: string | null;
             /** @description Días que quedan hasta currentPaymentDueDate (0 = hoy es el último día); null con la ventana cerrada. */
             daysUntilPaymentDue: number | null;
+            /**
+             * Format: date
+             * @description Fecha civil YYYY-MM-DD del último estado cerrado: el corte inmediatamente anterior al ciclo vigente de hoy (con NEXT el día del corte ya está cerrado; con CLOSING sigue abierto). null en una tarjeta sin cutOffDay, si la franja de movimientos desborda el tope de cálculo o, en las fechas, sin paymentDueDays.
+             */
+            statementCutOffDate: string | null;
+            /**
+             * Format: date
+             * @description Fecha límite del último estado cerrado: statementCutOffDate + paymentDueDays. null en una tarjeta sin cutOffDay, si la franja de movimientos desborda el tope de cálculo o, en las fechas, sin paymentDueDays.
+             */
+            statementDueDate: string | null;
+            /** @description Días de hoy a statementDueDate; negativo si el estado ya venció sin pagarse. null en una tarjeta sin cutOffDay, si la franja de movimientos desborda el tope de cálculo o, en las fechas, sin paymentDueDays. */
+            daysUntilStatementDue: number | null;
+            /** @description Saldo al corte del último estado cerrado, con piso en 0. null en una tarjeta sin cutOffDay, si la franja de movimientos desborda el tope de cálculo o, en las fechas, sin paymentDueDays. */
+            statementBalanceInCents: number | null;
+            /** @description Lo pagado del estado con transferencias hacia la tarjeta posteriores al corte (un ingreso o reembolso no cuenta como pago), sin pasar de statementBalanceInCents. null en una tarjeta sin cutOffDay, si la franja de movimientos desborda el tope de cálculo o, en las fechas, sin paymentDueDays. */
+            statementPaidInCents: number | null;
+            /** @description Lo que falta por pagar del último estado cerrado: nunca incluye cargos posteriores al corte ni excede la deuda cargada max(balanceInCents, 0). Ejemplo: estado cerrado el 6 dic en cero y 182483 de cargos posteriores, saldo 182483 -> payableInCents 0 y unbilledInCents 182483. null en una tarjeta sin cutOffDay, si la franja de movimientos desborda el tope de cálculo o, en las fechas, sin paymentDueDays. */
+            payableInCents: number | null;
+            /** @description Deuda cargada que aún no está en un estado cerrado (cargos posteriores al corte): payableInCents + unbilledInCents = max(balanceInCents, 0). null en una tarjeta sin cutOffDay, si la franja de movimientos desborda el tope de cálculo o, en las fechas, sin paymentDueDays. */
+            unbilledInCents: number | null;
         };
         CardCutoffList: components["schemas"]["CardCutoff"][];
         PendingInstallment: {
@@ -4311,6 +4331,12 @@ export interface components {
             owedFromProjectedInCents: number;
             /** @description owedFromChargesInCents + owedFromProjectedInCents. Es lo pendiente hoy, también en ciclos CLOSED y FUTURE: en un ciclo CLOSED se rotula «Aun te deben de este ciclo». Informativo: no cambia cycleTotalInCents ni se suma a owed.*; igual en todas las páginas. */
             owedToMeInCents: number;
+            /** @description Solo en el último ciclo cerrado (el estado vigente por pagar): saldo al corte con piso en 0; null en los demás ciclos y si la franja desborda el tope. */
+            statementBalanceInCents: number | null;
+            /** @description Solo en el último ciclo cerrado: pagos (transferencias hacia la tarjeta) posteriores al corte, sin pasar del saldo al corte; null en los demás ciclos. */
+            statementPaidInCents: number | null;
+            /** @description Solo en el último ciclo cerrado: lo que falta por pagar de ese estado, sin cargos posteriores al corte (su fecha límite es cycle.paymentDueDate); null en los demás ciclos. Los demás totales no cambian. */
+            payableInCents: number | null;
             /** @description max(0, cycleTotalInCents - owedToMeInCents), con piso en 0, en ciclos CURRENT y FUTURE; null en un ciclo CLOSED, que no lleva tu parte. */
             ownShareInCents: number | null;
         };
@@ -4447,8 +4473,28 @@ export interface components {
             totalDebtInCents: number;
             /** @description Monto en centavos. */
             installmentsDueAtCutOffInCents: number;
-            /** @description Monto en centavos. */
+            /** @description Lo que esta tarjeta aporta a owes.month: payableInCents si statementDueDate es de este mes o anterior (o no tiene fecha); 0 si el estado vence en un mes posterior. Sin día de corte o con payableInCents null, el saldo completo bajo la regla anterior. */
             dueThisMonthInCents: number;
+            /**
+             * Format: date
+             * @description Corte del último estado cerrado.
+             */
+            statementCutOffDate: string | null;
+            /**
+             * Format: date
+             * @description Fecha límite del último estado cerrado; null sin paymentDueDays.
+             */
+            statementDueDate: string | null;
+            /** @description Días hasta statementDueDate; negativo si el estado ya venció. */
+            daysUntilStatementDue: number | null;
+            /** @description Saldo al corte del último estado cerrado. */
+            statementBalanceInCents: number | null;
+            /** @description Pagado del estado con transferencias hacia la tarjeta posteriores al corte. */
+            statementPaidInCents: number | null;
+            /** @description Lo que falta por pagar del último estado cerrado, sin cargos posteriores al corte; nunca excede la deuda cargada. */
+            payableInCents: number | null;
+            /** @description Deuda cargada aún fuera de un estado cerrado: payableInCents + unbilledInCents = usedCreditInCents. */
+            unbilledInCents: number | null;
             /** @description Lo que otras personas aún te deben de las deudas personales ACTIVE ligadas a esta cuenta (gastos, compras a plazos y préstamos de efectivo), lo pendiente hoy: suma de lo que resta de cada deuda; las liquidadas, las canceladas y las de otra cuenta, otro usuario u hogar no cuentan. Es informativo: no cambia ninguna otra cifra y no se suma a owed.*. Las lecturas no forman una instantánea. */
             owedToMeInCents: number;
             /** @description max(0, totalDebtInCents - owedToMeInCents), con piso en 0. */
@@ -4474,7 +4520,7 @@ export interface components {
             /** @description Negativo si está vencido; null sin fecha. */
             daysUntilDue: number | null;
             overdue: boolean;
-            /** @description Monto en centavos. */
+            /** @description Monto en centavos. En CARD_PAYMENT es payableInCents del último estado cerrado y dueDate su fecha límite (un estado en cero no genera item, y uno vencido sale con overdue); una tarjeta sin día de corte o con payableInCents null usa el saldo completo. */
             amountInCents: number;
             installmentNumber: number | null;
             totalInstallments: number | null;
@@ -4533,11 +4579,11 @@ export interface components {
             owes: {
                 month: {
                     month: string;
-                    /** @description Monto en centavos. */
+                    /** @description Suma de dueThisMonthInCents de las tarjetas: lo que falta por pagar de sus estados cerrados. */
                     cardsInCents: number;
                     /** @description Monto en centavos. */
                     householdsInCents: number;
-                    /** @description Monto en centavos. */
+                    /** @description cardsInCents + householdsInCents. */
                     totalInCents: number;
                 };
                 cards: components["schemas"]["DashboardCard"][];
