@@ -260,7 +260,7 @@ describe("PreferencesService: qué tema gana (R2)", () => {
         await loaded(env, body({ theme: "DARK", updatedAt: SAVED_AT }));
         expect(env.theme.isDark()).toBe(true);
         expect(env.themeStorage.getItem(THEME_KEY)).toBe("dark");
-        expect(meta.getAttribute("content")).toBe("#11131b");
+        expect(meta.getAttribute("content")).toBe("#121412");
         meta.remove();
     });
 

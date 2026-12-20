@@ -78,11 +78,11 @@ describe("ThemeService", () => {
         theme.set("dark");
         expect(storage.data.get("zx.theme")).toBe("dark");
         expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-        expect(meta().content).toBe("#11131b");
+        expect(meta().content).toBe("#121412");
         theme.toggle();
         expect(storage.data.get("zx.theme")).toBe("light");
         expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
-        expect(meta().content).toBe("#f7f8fa");
+        expect(meta().content).toBe("#F8F6F1");
         theme.toggle();
         expect(theme.theme()).toBe("dark");
     });

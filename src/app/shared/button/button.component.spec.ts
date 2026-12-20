@@ -68,6 +68,13 @@ describe("ButtonComponent", () => {
 
     it("buttonClasses devuelve las mismas clases para un enlace con aspecto de botón", () => {
         expect(buttonClasses("primary")).toContain("bg-primary");
+    });
+
+    it("el hover del primario oscurece con opacidad y no invierte el contraste con primary-container", () => {
+        const classes = buttonClasses("primary");
+        expect(classes).toContain("hover:opacity-95");
+        expect(classes).not.toContain("primary-container");
+        expect(classes).toContain("transition-[color,background-color,border-color,opacity]");
         expect(buttonClasses("primary")).toContain("min-h-11");
         expect(buttonClasses("destructive")).toContain("bg-error");
         expect(buttonClasses()).toBe(buttonClasses("primary"));

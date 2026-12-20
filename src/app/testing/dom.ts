@@ -44,3 +44,10 @@ export function spacedText(root: ParentNode): string {
     root.childNodes.forEach(walk);
     return parts.join(" ").replace(/\s+/g, " ");
 }
+
+export function required<T>(value: T | null | undefined, what = "valor"): T {
+    if (value === null || value === undefined) {
+        throw new Error(`Falta ${what}`);
+    }
+    return value;
+}

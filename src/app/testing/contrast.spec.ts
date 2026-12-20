@@ -18,6 +18,12 @@ function ratio(foreground: string, background: string): number {
 
 const PAIRS: [string, string, string][] = [
     ["texto activo de navegación", "--zx-primary", "--zx-surface-container-low"],
+    ["píldora activa de la cabecera", "--zx-on-surface", "--zx-surface-container"],
+    ["destino inactivo de la cabecera", "--zx-on-surface-variant", "--zx-surface"],
+    ["pestaña activa de la barra inferior", "--zx-primary", "--zx-surface"],
+    ["entrada de la hoja «Más»", "--zx-on-surface", "--zx-surface-container-low"],
+    ["texto secundario de la hoja", "--zx-on-surface-variant", "--zx-surface"],
+    ["cerrar sesión", "--zx-error", "--zx-surface"],
     ["texto del cuerpo", "--zx-on-surface", "--zx-surface-container"],
     ["texto secundario", "--zx-on-surface-variant", "--zx-surface-container-low"],
     ["insignia de la campana", "--zx-on-error", "--zx-error"],

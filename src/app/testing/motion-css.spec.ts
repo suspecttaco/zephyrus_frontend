@@ -21,12 +21,24 @@ describe("motion.css", () => {
                 "zx-surface-in",
                 "zx-surface-out",
                 "zx-scrim",
-                "zx-drawer-panel",
+                "zx-sheet-panel",
                 "zx-skeleton-block",
                 "zx-field-shake",
                 "zx-error-msg",
             ]),
         );
+    });
+
+    it("la hoja «Más» entra y sale por abajo con los tokens de superficie y el velo es el del sistema de diseño", () => {
+        expect(rule(BASE, "zx-sheet-panel")).toContain(
+            "zx-sheet-in var(--duration-surface-enter) var(--ease-surface-enter)",
+        );
+        expect(rule(BASE, "zx-sheet-out")).toContain(
+            "zx-sheet-out var(--duration-surface-exit) var(--ease-surface-exit)",
+        );
+        expect(/@keyframes zx-sheet-in \{([\s\S]*?)\n\}/.exec(BASE)?.[1]).toContain("translateY(100%)");
+        expect(BASE).toContain("--zx-scrim: rgb(24 24 27 / 0.5)");
+        expect(BASE).not.toContain("zx-drawer");
     });
 
     it.each(classes)("%s tiene variante con prefers-reduced-motion", (name) => {
@@ -105,5 +117,13 @@ describe("motion.css de las gráficas", () => {
             expect(REDUCED).toMatch(new RegExp(String.raw`\.${name}\b`));
         }
         expect(rule(REDUCED, "zx-chart-in")).toContain("zx-fade-in");
+    });
+});
+
+describe("motion.css del indicador indeterminado", () => {
+    it("entra desde la izquierda con translateX(-100%)", () => {
+        const frames = /@keyframes zx-indeterminate \{([\s\S]*?)\n\}/.exec(CSS)?.[1] ?? "";
+        expect(frames).toMatch(/from \{\s*transform: translateX\(-100%\);/);
+        expect(frames).not.toContain("translateY");
     });
 });

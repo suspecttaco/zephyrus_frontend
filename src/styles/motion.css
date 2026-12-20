@@ -20,7 +20,7 @@
 
 /* El sistema de diseño no define velo: --zx-inverse-surface es claro en el tema oscuro y aclararía la página. */
 :root {
-    --zx-scrim: rgb(10 11 16 / 0.5);
+    --zx-scrim: rgb(24 24 27 / 0.5);
 }
 
 .zx-scrim {
@@ -32,12 +32,12 @@
     animation: zx-fade-out var(--duration-surface-exit) var(--ease-surface-exit) forwards;
 }
 
-.zx-drawer-panel {
-    animation: zx-drawer-in var(--duration-surface-enter) var(--ease-surface-enter) backwards;
+.zx-sheet-panel {
+    animation: zx-sheet-in var(--duration-surface-enter) var(--ease-surface-enter) backwards;
 }
 
-.zx-drawer-out {
-    animation: zx-drawer-out var(--duration-surface-exit) var(--ease-surface-exit) forwards;
+.zx-sheet-out {
+    animation: zx-sheet-out var(--duration-surface-exit) var(--ease-surface-exit) forwards;
 }
 
 .zx-item-in {
@@ -155,18 +155,18 @@ details[open] > .zx-details-body {
     }
 }
 
-@keyframes zx-drawer-in {
+@keyframes zx-sheet-in {
     from {
-        transform: translateX(-100%);
+        transform: translateY(100%);
     }
     to {
         transform: none;
     }
 }
 
-@keyframes zx-drawer-out {
+@keyframes zx-sheet-out {
     to {
-        transform: translateX(-100%);
+        transform: translateY(100%);
     }
 }
 
@@ -248,7 +248,7 @@ details[open] > .zx-details-body {
     .zx-surface-in,
     .zx-toast-in,
     .zx-scrim,
-    .zx-drawer-panel,
+    .zx-sheet-panel,
     .zx-chart-in,
     .zx-ring-fill,
     .zx-chart-grow-y,
@@ -261,7 +261,7 @@ details[open] > .zx-details-body {
     .zx-surface-out,
     .zx-toast-out,
     .zx-scrim-out,
-    .zx-drawer-out {
+    .zx-sheet-out {
         animation: zx-fade-out var(--zx-duration-fast) linear forwards !important;
     }
 

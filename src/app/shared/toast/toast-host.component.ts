@@ -23,7 +23,7 @@ const STYLES: Record<ToastVariant, string> = {
         <section
             [attr.aria-label]="shared.toastRegion"
             class="pointer-events-none fixed z-[1100] flex flex-col gap-gutter-sm left-1/2 w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2 lg:left-auto lg:right-gutter-lg lg:bottom-gutter-lg lg:translate-x-0"
-            style="bottom: calc(0.75rem + env(safe-area-inset-bottom))"
+            style="bottom: calc(0.75rem + var(--zx-bottom-bar, 0px) + env(safe-area-inset-bottom))"
         >
             @for (toast of toasts.toasts(); track toast.id) {
                 <div

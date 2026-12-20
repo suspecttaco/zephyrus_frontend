@@ -4,13 +4,13 @@ export type ButtonVariant = "primary" | "secondary" | "destructive";
 
 const BASE =
     "min-h-11 inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded font-label text-label-lg " +
-    "transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
+    "transition-[color,background-color,border-color,opacity] duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
     "focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed " +
     "active:scale-[0.98] motion-reduce:active:scale-100";
 
 const VARIANTS: Record<ButtonVariant, string> = {
     primary:
-        "bg-primary text-on-primary hover:bg-primary-container disabled:bg-surface-container disabled:text-on-surface-variant",
+        "bg-primary text-on-primary hover:opacity-95 disabled:bg-surface-container disabled:text-on-surface-variant",
     secondary:
         "bg-surface text-on-surface border border-outline-variant hover:bg-surface-container-low disabled:bg-surface-container disabled:text-on-surface-variant",
     destructive:

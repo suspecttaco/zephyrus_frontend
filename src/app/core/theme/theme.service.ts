@@ -4,7 +4,7 @@ export type Theme = "light" | "dark";
 
 export const THEME_KEY = "zx.theme";
 
-export const THEME_COLORS: Record<Theme, string> = { light: "#f7f8fa", dark: "#11131b" };
+export const THEME_COLORS: Record<Theme, string> = { light: "#F8F6F1", dark: "#121412" };
 
 function safeLocalStorage(): Storage | null {
     try {

@@ -23,6 +23,7 @@ describe("ToastHostComponent", () => {
         const region = query(root, "section");
         expect(region.getAttribute("aria-label")).toBe("Avisos");
         expect(region.getAttribute("style")).toContain("env(safe-area-inset-bottom)");
+        expect(region.getAttribute("style")).toContain("var(--zx-bottom-bar, 0px)");
         expect(region.className).toContain("lg:right-gutter-lg");
     });
 

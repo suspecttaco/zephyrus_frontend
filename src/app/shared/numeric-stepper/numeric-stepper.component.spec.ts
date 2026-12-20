@@ -197,5 +197,7 @@ describe("NumericStepperComponent", () => {
         }
         expect(input().classList.contains("transition-colors")).toBe(true);
         expect(plus.classList.contains("bg-primary")).toBe(true);
+        expect(plus.classList.contains("hover:opacity-95")).toBe(true);
+        expect(plus.classList.contains("hover:bg-primary-container")).toBe(false);
     });
 });

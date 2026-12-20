@@ -21,7 +21,7 @@ const BUTTON =
     "active:scale-[0.98] motion-reduce:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:border-outline-variant " +
     "aria-disabled:bg-surface-container aria-disabled:text-on-surface-variant aria-disabled:active:scale-100";
 const DECREMENT = `${BUTTON} border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low`;
-const INCREMENT = `${BUTTON} border-primary bg-primary text-on-primary hover:bg-primary-container`;
+const INCREMENT = `${BUTTON} border-primary bg-primary text-on-primary hover:opacity-95`;
 const FIELD =
     "h-11 w-20 min-w-0 rounded border bg-surface px-gutter-sm text-center font-mono text-title-lg tabular-nums text-on-surface " +
     "hover:border-outline focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary " +
