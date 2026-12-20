@@ -142,8 +142,8 @@ Reglas: `core/` y `shared/` no importan de `features/`; una feature no importa d
 
 ## Tema, fuentes e iconos
 
-- Tailwind 4 se compila en el build (`.postcssrc.json`). Los tokens del sistema de diseño son variables `--zx-*` en `src/styles/theme.css`: tema claro en `:root` y oscuro en `:root[data-theme='dark']`. Las utilidades (`bg-surface`, `text-on-surface-variant`, `p-gutter-md`, `text-body-md`, `rounded`…) no llevan prefijo de tema: cambiar `data-theme` en `<html>` cambia los colores sin tocar clases.
-- Plus Jakarta Sans, Instrument Sans y Source Code Pro (`font-display`, `font-headline`, `font-title`, `font-body`, `font-label`, `font-mono`) y Material Symbols Outlined se sirven desde `node_modules` con `@fontsource-variable/*`; no se piden a ningún CDN. Los iconos se usan con `<span class="material-symbols-outlined">nombre</span>` (`material-symbols-outlined--filled` para el relleno).
+- Tailwind 4 se compila en el build (`.postcssrc.json`). Los tokens del sistema de diseño («Pulso Editorial», `desing-system/redisenio-dic/zephyrus_design_system.md`) son variables `--zx-*` en `src/styles/theme.css`: tema claro en `:root` y oscuro en `:root[data-theme='dark']`. Las utilidades (`bg-surface`, `text-on-surface-variant`, `p-gutter-md`, `text-body-md`, `rounded`…) no llevan prefijo de tema: cambiar `data-theme` en `<html>` cambia los colores sin tocar clases.
+- Fraunces (`font-display`, `font-headline`), Plus Jakarta Sans (`font-title`, `font-body`, `font-label`), JetBrains Mono (`font-mono`) y Material Symbols Outlined se sirven desde `node_modules` con `@fontsource-variable/*`; no se piden a ningún CDN. Los iconos se usan con `<span class="material-symbols-outlined">nombre</span>` (`material-symbols-outlined--filled` para el relleno).
 - `prefers-reduced-motion: reduce` desactiva transiciones y animaciones.
 
 ## Pruebas unitarias
