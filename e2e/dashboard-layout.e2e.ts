@@ -481,4 +481,28 @@ test.describe("inicio: desgloses y petición única", () => {
         await expect(page.getByTestId("installments-total")).toContainText("Al menos");
         await expect(page.getByTestId("installments-coverage")).toContainText("Hay más de 50 pagos próximos");
     });
+
+    test("el contenedor de la cabecera mide y se ubica igual en /, /cuentas y /movimientos a 1280 y 1920 px", async ({
+        page,
+        request,
+    }, info) => {
+        test.skip(info.project.name !== "desktop", "Se fija el ancho con setViewportSize");
+        await seed(page, request);
+        for (const width of [1280, 1920]) {
+            await page.setViewportSize({ width, height: 900 });
+            const boxes: { path: string; x: number; width: number }[] = [];
+            for (const path of ["/", "/cuentas", "/movimientos"]) {
+                await page.goto(path);
+                const inner = page.getByTestId("header-desktop");
+                await expect(inner).toBeVisible();
+                const box = await inner.boundingBox();
+                boxes.push({ path, x: box?.x ?? -1, width: box?.width ?? -1 });
+            }
+            for (const box of boxes) {
+                expect(box.x, `x de la cabecera en ${box.path} a ${String(width)}`).toBe(boxes[0]?.x);
+                expect(box.width, `ancho de la cabecera en ${box.path} a ${String(width)}`).toBe(boxes[0]?.width);
+            }
+            expect(boxes[0]?.width ?? 0, `ancho a ${String(width)}`).toBeLessThanOrEqual(1280);
+        }
+    });
 });

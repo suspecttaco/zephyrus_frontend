@@ -9,6 +9,13 @@ html {
     scroll-padding-top: calc(4.5rem + env(safe-area-inset-top));
 }
 
+/* Reserva el canal de la barra vertical en escritorio para que la cabecera no se desplace al pasar de una página corta a una larga. */
+@media (min-width: 1024px) {
+    html {
+        scrollbar-gutter: stable;
+    }
+}
+
 /* Los toasts suben sobre la barra inferior móvil solo mientras el shell la muestra. */
 :root {
     --zx-bottom-bar: 0px;

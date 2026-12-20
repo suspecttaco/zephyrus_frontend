@@ -57,7 +57,7 @@ function layoutOf(root: ActivatedRouteSnapshot): ShellLayout {
             (click)="skip($event)"
             >{{ texts.skipToContent }}</a
         >
-        <zx-app-header [items]="items()" [title]="title()" [layout]="layout()" />
+        <zx-app-header [items]="items()" [title]="title()" />
         <main
             #main
             id="contenido"

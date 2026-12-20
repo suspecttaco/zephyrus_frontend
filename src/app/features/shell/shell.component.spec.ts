@@ -100,6 +100,9 @@ describe("ShellComponent", () => {
             expect(content.classList.contains(name)).toBe(true);
         }
         expect(content.classList.contains("max-w-content")).toBe(false);
+        const headerInner = query(root, "[data-testid='header-desktop']");
+        expect(headerInner.classList.contains("max-w-content")).toBe(true);
+        expect(headerInner.classList.contains("max-w-wide")).toBe(false);
         expect(content.className).toContain("env(safe-area-inset-bottom)");
         await harness.navigateByUrl("/perfil");
         harness.fixture.detectChanges();

@@ -13,12 +13,11 @@ import { SHELL_NAV_ITEMS, visibleNavItems } from "./nav-items";
 
 @Component({
     imports: [AppHeaderComponent],
-    template: `<zx-app-header [items]="items" [title]="title()" [layout]="layout()" />`,
+    template: `<zx-app-header [items]="items" [title]="title()" />`,
 })
 class HostComponent {
     readonly items = visibleNavItems(SHELL_NAV_ITEMS, "MEMBER");
     readonly title = signal("Cuentas");
-    readonly layout = signal<"default" | "wide">("default");
 }
 
 function setup() {
@@ -90,15 +89,13 @@ describe("AppHeaderComponent", () => {
         ]);
     });
 
-    it("el contenido de escritorio se alinea con main: max-w-content o max-w-wide según el layout", () => {
-        const { fixture, host, root } = setup();
+    it("el contenido de escritorio mide siempre max-w-content con el mismo relleno, sin variante ancha", () => {
+        const { root } = setup();
         const desktop = query(root, "[data-testid='header-desktop']");
         expect(desktop.classList.contains("max-w-content")).toBe(true);
         expect(desktop.classList.contains("max-w-wide")).toBe(false);
-        host.layout.set("wide");
-        fixture.detectChanges();
-        expect(desktop.classList.contains("max-w-wide")).toBe(true);
-        expect(desktop.classList.contains("max-w-content")).toBe(false);
+        expect(desktop.classList.contains("lg:px-gutter-md")).toBe(true);
+        expect(desktop.classList.contains("xl:px-gutter-xl")).toBe(true);
     });
 
     it("móvil (< lg): 64 px con «Z», el título del destino como párrafo (no h1), refrescar, Registrar y campana", () => {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
+import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { AccountMenuComponent } from "./account-menu.component";
 import { HeaderRefreshComponent } from "./header-refresh.component";
@@ -9,12 +9,7 @@ import { RegisterMenuComponent } from "./register-menu.component";
 import { SHELL_TEXTS } from "./shell-texts";
 import { TopNavComponent } from "./top-nav.component";
 
-const INNER = {
-    default: "max-w-content lg:px-gutter-md xl:px-gutter-xl",
-    wide: "max-w-wide lg:px-gutter-md xl:px-gutter-lg",
-} as const;
-
-// El contenido de la cabecera de escritorio comparte el ancho de `main`; en móvil es una barra compacta con el título del destino.
+// La cabecera de escritorio mide lo mismo en todas las rutas (max-w-content) aunque el contenido de la página sea más ancho; en móvil es una barra compacta con el título del destino.
 @Component({
     selector: "zx-app-header",
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,8 +29,7 @@ const INNER = {
         >
             <div
                 data-testid="header-desktop"
-                class="mx-auto hidden h-16 w-full items-center justify-between gap-gutter-md lg:flex"
-                [class]="inner()"
+                class="mx-auto hidden h-16 w-full max-w-content items-center justify-between gap-gutter-md lg:flex lg:px-gutter-md xl:px-gutter-xl"
             >
                 <div class="flex min-w-0 items-center gap-gutter-md">
                     <a
@@ -89,8 +83,6 @@ const INNER = {
 export class AppHeaderComponent {
     readonly items = input.required<readonly NavItem[]>();
     readonly title = input.required<string>();
-    readonly layout = input<"default" | "wide">("default");
 
     protected readonly texts = SHELL_TEXTS;
-    protected readonly inner = computed(() => INNER[this.layout()]);
 }
