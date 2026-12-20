@@ -79,3 +79,9 @@ export { StepperComponent, type StepperStep, type StepState } from "./stepper/st
 export { MonthStepperComponent, isMonth, monthLabel, shiftMonth } from "./month-stepper";
 export { ColumnChartComponent, DivergingBarChartComponent, DonutChartComponent, type ChartSeries } from "./charts";
 export { ConnectionBannerComponent } from "./connection-banner/connection-banner.component";
+export { ModalFrameComponent } from "./modal/modal-frame.component";
+export { modalLink, redirectToModal, type LegacyModalTarget, type ModalSegment } from "./modal/modal-link";
+export { ModalOutcome, onModalOutcome, type ModalEvent, type ModalEventType } from "./modal/modal-outcome.service";
+export { modalLeaveGuard } from "./modal/modal-leave.guard";
+export { ModalRouteHostComponent, type ModalRouteData } from "./modal/modal-route-host.component";
+export { ModalSession, type ModalData, type ModalSize } from "./modal/modal-session";

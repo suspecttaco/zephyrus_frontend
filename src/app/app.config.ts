@@ -7,7 +7,7 @@ import {
     provideZonelessChangeDetection,
     type ApplicationConfig,
 } from "@angular/core";
-import { provideRouter, withInMemoryScrolling } from "@angular/router";
+import { provideRouter, withInMemoryScrolling, withRouterConfig } from "@angular/router";
 import { routes } from "@app/app.routes";
 import { errorInterceptor, GlobalErrorHandler } from "@app/core/api";
 import { AuthService, authInterceptor, SESSION_LIFECYCLE } from "@app/core/auth";
@@ -22,7 +22,12 @@ export const appConfig: ApplicationConfig = {
         provideBrowserGlobalErrorListeners(),
         provideZonelessChangeDetection(),
         { provide: ErrorHandler, useClass: GlobalErrorHandler },
-        provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: "enabled" })),
+        provideRouter(
+            routes,
+            withInMemoryScrolling({ scrollPositionRestoration: "enabled" }),
+            // Con Atrás sobre un modal con cambios la guarda cancela: «computed» devuelve el historial a su sitio en lugar de dejar una entrada de menos.
+            withRouterConfig({ canceledNavigationResolution: "computed" }),
+        ),
         provideHttpClient(withInterceptors(API_INTERCEPTORS)),
         { provide: SESSION_LIFECYCLE, multi: true, useExisting: PreferencesLifecycle },
         provideAppInitializer(() => {

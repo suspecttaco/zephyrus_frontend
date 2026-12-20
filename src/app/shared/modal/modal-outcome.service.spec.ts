@@ -1,0 +1,46 @@
+import { Component } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { ModalOutcome, onModalOutcome, type ModalEvent } from "./modal-outcome.service";
+
+const seen: ModalEvent[] = [];
+
+@Component({ template: "" })
+class ListenerComponent {
+    constructor() {
+        onModalOutcome(["account-saved", "card-paid"], (event) => seen.push(event));
+    }
+}
+
+describe("ModalOutcome", () => {
+    beforeEach(() => {
+        seen.length = 0;
+    });
+
+    it("emite el último evento en la señal y a los suscriptores", () => {
+        const outcome = TestBed.inject(ModalOutcome);
+        const received: ModalEvent[] = [];
+        outcome.events.subscribe((event) => received.push(event));
+        outcome.emit({ type: "purchase-created", id: "p1" });
+        expect(outcome.last()).toEqual({ type: "purchase-created", id: "p1" });
+        expect(received).toEqual([{ type: "purchase-created", id: "p1" }]);
+    });
+
+    it("onModalOutcome solo entrega los tipos pedidos", () => {
+        TestBed.createComponent(ListenerComponent);
+        const outcome = TestBed.inject(ModalOutcome);
+        outcome.emit({ type: "account-saved", id: "a" });
+        outcome.emit({ type: "account-removed", id: "b" });
+        outcome.emit({ type: "card-paid", id: "c" });
+        expect(seen).toEqual([
+            { type: "account-saved", id: "a" },
+            { type: "card-paid", id: "c" },
+        ]);
+    });
+
+    it("al destruir el componente deja de escuchar", () => {
+        const fixture = TestBed.createComponent(ListenerComponent);
+        fixture.destroy();
+        TestBed.inject(ModalOutcome).emit({ type: "account-saved", id: "a" });
+        expect(seen).toEqual([]);
+    });
+});

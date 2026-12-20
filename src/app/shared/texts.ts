@@ -3,6 +3,7 @@ export const SHARED_TEXTS = {
     toastClose: "Cerrar aviso",
     retry: "Reintentar",
     cancel: "Cancelar",
+    closeDialog: "Cerrar",
     loading: "Cargando…",
     pagination: "Paginación",
     previousPage: "Anterior",

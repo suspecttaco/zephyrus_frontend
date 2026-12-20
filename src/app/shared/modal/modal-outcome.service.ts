@@ -1,0 +1,39 @@
+import { DestroyRef, Injectable, inject, signal } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { Subject, filter } from "rxjs";
+
+export type ModalEvent =
+    | { type: "account-saved"; id: string }
+    | { type: "account-removed"; id: string }
+    | { type: "card-paid"; id: string }
+    | { type: "purchase-created"; id: string };
+
+export type ModalEventType = ModalEvent["type"];
+
+// El modal se cierra sobre la vista de origen, que sigue montada: este servicio le avisa para que muestre el resultado.
+@Injectable({ providedIn: "root" })
+export class ModalOutcome {
+    private readonly subject = new Subject<ModalEvent>();
+
+    readonly events = this.subject.asObservable();
+    readonly last = signal<ModalEvent | null>(null);
+
+    emit(event: ModalEvent): void {
+        this.last.set(event);
+        this.subject.next(event);
+    }
+}
+
+export function onModalOutcome<T extends ModalEventType>(
+    types: readonly T[],
+    handler: (event: Extract<ModalEvent, { type: T }>) => void,
+): void {
+    inject(ModalOutcome)
+        .events.pipe(
+            filter((event): event is Extract<ModalEvent, { type: T }> =>
+                (types as readonly string[]).includes(event.type),
+            ),
+            takeUntilDestroyed(inject(DestroyRef)),
+        )
+        .subscribe(handler);
+}

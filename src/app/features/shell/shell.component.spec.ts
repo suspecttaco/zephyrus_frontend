@@ -376,3 +376,12 @@ describe("ShellComponent: canal en vivo, avisos y sondeo", () => {
         expect(TestBed.inject(RealtimeClient).status()).toBe("idle");
     });
 });
+
+describe("ShellComponent: rutas auxiliares", () => {
+    it("incluye la salida con nombre «modal» tras la navegación inferior", async () => {
+        const { root } = await setup();
+        const outlet = root.querySelector("router-outlet[name='modal']");
+        expect(outlet).not.toBeNull();
+        expect(outlet?.previousElementSibling?.tagName.toLowerCase()).toBe("zx-bottom-nav");
+    });
+});

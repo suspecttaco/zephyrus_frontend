@@ -17,7 +17,7 @@ import { LiveNotices, RealtimeClient } from "@app/core/realtime";
 import { filter } from "rxjs";
 import { AppHeaderComponent } from "./app-header.component";
 import { BottomNavComponent } from "./bottom-nav.component";
-import { currentUrl } from "./current-url";
+import { currentUrl, withoutModal } from "./current-url";
 import { headerTitle } from "./header-title";
 import { availableNavItems, SHELL_NAV_ITEMS, visibleNavItems } from "./nav-items";
 import { SHELL_TEXTS } from "./shell-texts";
@@ -32,7 +32,8 @@ const MAIN_WIDTH = {
 export type ShellLayout = keyof typeof MAIN_WIDTH;
 
 function pathOf(url: string): string {
-    return url.split(/[?#]/)[0] ?? url;
+    const primary = withoutModal(url);
+    return primary.split(/[?#]/)[0] ?? primary;
 }
 
 function layoutOf(root: ActivatedRouteSnapshot): ShellLayout {
@@ -72,6 +73,7 @@ function layoutOf(root: ActivatedRouteSnapshot): ShellLayout {
             </div>
         </main>
         <zx-bottom-nav [items]="items()" />
+        <router-outlet name="modal" />
     `,
 })
 export class ShellComponent {
