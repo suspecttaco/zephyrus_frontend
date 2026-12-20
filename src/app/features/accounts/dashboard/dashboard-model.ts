@@ -2,6 +2,7 @@ import type { components } from "@app/core/api";
 import { formatTime } from "@app/shared";
 import { cardDates } from "../card-dates";
 import { CARD_DATE_TEXTS } from "../card-dates-texts";
+import { statementOf } from "../statement-payable";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 
 export type DashboardSummary = components["schemas"]["DashboardSummary"];
@@ -220,6 +221,22 @@ export function paymentLink(item: LinkSource, canWrite: boolean): AlertLink | un
 
 export type DayFormat = (iso: string) => string;
 
+export interface CardPaymentStatement {
+    cutOff: string;
+    closed: boolean;
+}
+
+// Con estado, el pago de tarjeta es siempre el del estado cerrado; solo sin estado rige la derivación por ciclos.
+export function cardPaymentStatement(card: DashboardCard, dueDate: string, today: string): CardPaymentStatement | null {
+    const dates = cardDates(card, today);
+    if (dates.pending?.dueDate === dueDate) {
+        return { cutOff: dates.pending.statementCutOff, closed: true };
+    }
+    return statementOf(card) === null && dates.open?.dueDate === dueDate
+        ? { cutOff: dates.open.cutOff, closed: false }
+        : null;
+}
+
 function cardPaymentText(
     item: DashboardUpcomingItem,
     summary: DashboardSummary,
@@ -230,18 +247,16 @@ function cardPaymentText(
     if (card === undefined || formatDay === undefined || item.dueDate === null) {
         return null;
     }
-    const dates = cardDates(card, summary.today);
-    const name = item.accountName ?? item.description;
-    if (dates.pending?.dueDate === item.dueDate) {
-        return DASHBOARD_TEXTS.alertCardPayment(
-            name,
-            CARD_DATE_TEXTS.closedState(formatDay(dates.pending.statementCutOff)),
-            when,
-        );
+    const statement = cardPaymentStatement(card, item.dueDate, summary.today);
+    if (statement === null) {
+        return null;
     }
-    return dates.open?.dueDate === item.dueDate
-        ? DASHBOARD_TEXTS.alertCardPayment(name, CARD_DATE_TEXTS.openState(formatDay(dates.open.cutOff)), when)
-        : null;
+    const cutOff = formatDay(statement.cutOff);
+    return DASHBOARD_TEXTS.alertCardPayment(
+        item.accountName ?? item.description,
+        statement.closed ? CARD_DATE_TEXTS.closedState(cutOff) : CARD_DATE_TEXTS.openState(cutOff),
+        when,
+    );
 }
 
 export function allAlerts(summary: DashboardSummary, canWrite = false, formatDay?: DayFormat): DashboardAlert[] {

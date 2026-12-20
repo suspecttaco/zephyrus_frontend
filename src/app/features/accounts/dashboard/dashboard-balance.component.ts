@@ -223,7 +223,7 @@ const AMOUNT = "rounded-sm font-mono tabular-nums whitespace-nowrap";
                     <span
                         class="font-mono text-mono-md tabular-nums whitespace-nowrap"
                         data-testid="credit-ring-amount"
-                        >{{ accounts().creditUsedInCents | zxMoney }}</span
+                        >{{ creditDebt() | zxMoney }}</span
                     >
                 </div>
             </div>
@@ -275,13 +275,16 @@ export class DashboardBalanceComponent {
         const percent = creditPercentOf(this.accounts());
         return percent === null ? "—" : DASHBOARD_TEXTS.ringPercent(percent);
     });
+    protected readonly creditDebt = computed(
+        () => this.accounts().creditUsedInCents + this.accounts().installmentDebtInCents,
+    );
     protected readonly creditSegments = computed(() => creditRingSegments(this.accounts()));
     protected readonly flowSegments = computed(() => flowRingSegments(this.month()));
     protected readonly creditAria = computed(() => {
         const accounts = this.accounts();
         return DASHBOARD_TEXTS.creditAria(
             creditPercentOf(accounts) ?? 0,
-            formatMoney(accounts.creditUsedInCents),
+            formatMoney(this.creditDebt()),
             formatMoney(accounts.availableCreditInCents),
             formatMoney(accounts.creditLimitInCents),
         );

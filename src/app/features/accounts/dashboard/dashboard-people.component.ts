@@ -80,7 +80,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                         <li class="zx-item-in" [style.--zx-index]="stagger(owed().households.length + i)">
                             @if (who.kind === "CONTACT") {
                                 <a
-                                    class="-mx-gutter-sm flex min-h-11 items-center justify-between gap-gutter-sm rounded-md px-gutter-sm py-gutter-sm transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:py-2.5"
+                                    class="-mx-gutter-sm flex items-center justify-between gap-gutter-sm rounded-md px-gutter-sm py-gutter-sm transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:py-2.5"
                                     [routerLink]="['/personas', who.id]"
                                     [attr.aria-label]="texts.viewPersonOf(who.name ?? texts.exMember)"
                                     data-testid="person-link"

@@ -11,6 +11,7 @@ import { SplitLegendComponent } from "./split-legend.component";
             label="Uso del límite: tu parte $150.00, te deben $50.00"
             [ownPercent]="own()"
             [owedPercent]="owed()"
+            [reservedPercent]="reserved()"
             [variant]="variant()"
         />
         <zx-split-legend own="Tu parte $150.00" owed="Te deben $50.00" />
@@ -19,6 +20,7 @@ import { SplitLegendComponent } from "./split-legend.component";
 class HostComponent {
     readonly own = signal(30);
     readonly owed = signal(10);
+    readonly reserved = signal(0);
     readonly variant = signal<SplitBarVariant>("normal");
 }
 
@@ -32,6 +34,7 @@ function setup() {
         bar: () => query(el, "zx-split-bar"),
         own: () => el.querySelector<HTMLElement>("[data-segment='own']"),
         owed: () => el.querySelector<HTMLElement>("[data-segment='owed']"),
+        reserved: () => el.querySelector<HTMLElement>("[data-segment='reserved']"),
         legend: () => query(el, "zx-split-legend"),
     };
 }
@@ -49,11 +52,26 @@ describe("SplitBarComponent", () => {
         expect(owed()?.style.width).toBe("10%");
     });
 
-    it("el tramo por cobrar lleva la trama de rayas y el propio es sólido", () => {
+    it("el tramo propio y el por cobrar son sólidos (primario e info) y no llevan trama", () => {
         const { own, owed } = setup();
-        expect(owed()?.classList.contains("zx-owed-stripes")).toBe(true);
-        expect(own()?.classList.contains("zx-owed-stripes")).toBe(false);
         expect(own()?.classList.contains("bg-primary")).toBe(true);
+        expect(owed()?.classList.contains("bg-info")).toBe(true);
+        expect(own()?.classList.contains("zx-reserved-stripes")).toBe(false);
+        expect(owed()?.classList.contains("zx-reserved-stripes")).toBe(false);
+    });
+
+    it("el tramo reservado lleva la trama de rayas, va al final y se acota al espacio libre", () => {
+        const { fixture, host, own, owed, reserved } = setup();
+        expect(reserved()).toBeNull();
+        host.reserved.set(25);
+        fixture.detectChanges();
+        expect(reserved()?.classList.contains("zx-reserved-stripes")).toBe(true);
+        expect(reserved()?.style.width).toBe("25%");
+        expect(reserved()?.previousElementSibling).toBe(owed());
+        expect(owed()?.previousElementSibling).toBe(own());
+        host.reserved.set(90);
+        fixture.detectChanges();
+        expect(reserved()?.style.width).toBe("60%");
     });
 
     it("un tramo en cero no se pinta", () => {

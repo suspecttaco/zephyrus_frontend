@@ -12,7 +12,8 @@ import {
 } from "@app/shared";
 import { CARD_DATE_TEXTS } from "../card-dates-texts";
 import { cardDates } from "../card-dates";
-import { owedOf, splitDebt, splitFill, type SplitFill } from "../own-vs-owed";
+import { owedOf } from "../own-vs-owed";
+import { owesStatement } from "../statement-payable";
 import { usagePercentOf, type DashboardAccounts, type DashboardCard } from "./dashboard-model";
 import { PILL_CARD_FILLED, PILL_CARD_OUTLINED } from "./dashboard-styles";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
@@ -82,37 +83,46 @@ type AccountItem = DashboardAccounts["items"][number];
                 >
             }
         </div>
-        @if (used() > 0) {
+        @if (debt() > 0) {
             @if (percent() !== null) {
-                @if (fill(); as split) {
+                @if (split(); as parts) {
                     <zx-split-bar
-                        [label]="texts.splitLabel(money(own()), money(owed()))"
-                        [ownPercent]="split.ownPercent"
-                        [owedPercent]="split.owedPercent"
+                        [variant]="barVariant()"
+                        [label]="texts.splitLabel3(money(parts.own), money(parts.owed), money(parts.reserved))"
+                        [ownPercent]="parts.ownPercent"
+                        [owedPercent]="parts.owedPercent"
+                        [reservedPercent]="parts.reservedPercent"
                     />
                     <zx-own-owed-legend
-                        [own]="own()"
-                        [owed]="owed()"
+                        [own]="parts.own"
+                        [owed]="parts.owed"
+                        [reserved]="parts.reserved"
                         ownTestId="card-own"
                         owedTestId="card-owed"
+                        reservedTestId="card-reserved"
                         [ownKey]="account().id + ':own'"
                         [owedKey]="account().id + ':owed'"
+                        [reservedKey]="account().id + ':reserved'"
                     />
                 } @else {
-                    <zx-progress-bar [label]="texts.cardUsage(percent() ?? 0)" [value]="percent() ?? 0" />
+                    <zx-progress-bar
+                        [variant]="barVariant()"
+                        [label]="texts.cardUsage(percent() ?? 0)"
+                        [value]="percent() ?? 0"
+                    />
                 }
             }
             <div
-                class="flex items-center justify-between gap-gutter-sm font-mono text-label-md tabular-nums md:gap-2 md:text-xs"
+                class="flex flex-wrap items-center justify-between gap-x-gutter-sm gap-y-gutter-xs font-mono text-label-md tabular-nums md:gap-x-2 md:text-xs"
             >
-                <span class="min-w-0 whitespace-nowrap text-on-surface-variant md:font-sans">
+                <span class="min-w-0 text-on-surface-variant md:font-sans">
                     {{ texts.cardDebt }}
                     <span
                         class="rounded-sm"
-                        [zxValueFlash]="used()"
+                        [zxValueFlash]="debt()"
                         [zxValueFlashKey]="account().id + ':used'"
                         data-testid="card-used"
-                        >{{ used() | zxMoney }}</span
+                        >{{ debt() | zxMoney }}</span
                     >
                     @if (account().creditLimitInCents; as limit) {
                         / <span data-testid="card-limit">{{ limit | zxMoney }}</span>
@@ -122,9 +132,12 @@ type AccountItem = DashboardAccounts["items"][number];
                     }
                 </span>
                 @if (account().creditLimitInCents !== null) {
-                    <span class="shrink-0 whitespace-nowrap text-primary md:font-medium" data-testid="card-available">{{
-                        texts.cardAvailableShort(money(account().availableCreditInCents))
-                    }}</span>
+                    <span
+                        class="shrink-0 whitespace-nowrap md:font-medium"
+                        [class]="percent() !== null && (percent() ?? 0) >= 90 ? 'text-warning' : 'text-primary'"
+                        data-testid="card-available"
+                        >{{ texts.cardAvailableShort(money(account().availableCreditInCents)) }}</span
+                    >
                 }
             </div>
         }
@@ -147,19 +160,41 @@ export class DashboardCreditCardRowComponent {
         return due > 0 ? DASHBOARD_TEXTS.cardMonthLine(formatMoney(due)) : null;
     });
     protected readonly used = computed(() => this.account().usedCreditInCents ?? 0);
-    protected readonly percent = computed(() => usagePercentOf(this.used(), this.account().creditLimitInCents));
-    protected readonly owed = computed(() => owedOf(this.account().owedToMeInCents));
-    protected readonly own = computed(() => this.card()?.ownShareInCents ?? this.account().ownShareInCents ?? 0);
-    protected readonly fill = computed((): SplitFill | null => {
-        const used = this.percent();
-        const data = this.card();
-        const split =
-            data === null
-                ? splitDebt(this.own() + this.owed(), this.account().ownShareInCents, this.account().owedToMeInCents)
-                : splitDebt(data.totalDebtInCents, data.ownShareInCents, data.owedToMeInCents);
-        return used === null || split === null ? null : splitFill(used, split);
+    protected readonly debt = computed(() => {
+        const card = this.card();
+        if (card !== null) {
+            return card.totalDebtInCents;
+        }
+        const { creditLimitInCents: limit, availableCreditInCents: available } = this.account();
+        return limit !== null && available !== null ? Math.max(0, limit - available) : this.used();
     });
-    protected readonly canPay = computed(() => this.canWrite() && this.used() > 0);
+    protected readonly percent = computed(() => {
+        const percent = usagePercentOf(this.debt(), this.account().creditLimitInCents);
+        return percent === null ? null : Math.min(100, percent);
+    });
+    // Reparto secuencial para que los tres tramos sumen siempre la deuda total: lo que te deben, la reserva y el resto es tuyo.
+    protected readonly split = computed(() => {
+        const total = this.debt();
+        const percent = this.percent();
+        const owed = Math.min(owedOf(this.card()?.owedToMeInCents ?? this.account().owedToMeInCents), total);
+        const rest = total - owed;
+        const reserved = Math.min(Math.max(0, total - this.used()), rest);
+        const own = rest - reserved;
+        if (percent === null || total <= 0 || (owed === 0 && reserved === 0)) {
+            return null;
+        }
+        const share = (part: number) => Math.round(((percent * part) / total) * 100) / 100;
+        return {
+            own,
+            owed,
+            reserved,
+            ownPercent: share(own),
+            owedPercent: share(owed),
+            reservedPercent: share(reserved),
+        };
+    });
+    protected readonly barVariant = computed(() => ((this.percent() ?? 0) >= 90 ? "warning" : "normal"));
+    protected readonly canPay = computed(() => this.canWrite() && (owesStatement(this.card()) ?? this.used() > 0));
     protected readonly dates = computed(() => {
         const data = this.card();
         return data === null ? null : cardDates(data, this.today());
@@ -171,7 +206,7 @@ export class DashboardCreditCardRowComponent {
             : CARD_DATE_TEXTS.noCutOff;
     });
     protected readonly limitLine = computed(() =>
-        this.used() === 0 && this.account().creditLimitInCents !== null
+        this.debt() === 0 && this.account().creditLimitInCents !== null
             ? DASHBOARD_TEXTS.cardLimitLine(formatMoney(this.account().creditLimitInCents ?? 0))
             : null,
     );
@@ -183,7 +218,7 @@ export class DashboardCreditCardRowComponent {
         if (data === null) {
             return null;
         }
-        return data.usedCreditInCents > 0 ? null : { text: DASHBOARD_TEXTS.cardNoBalance };
+        return this.debt() > 0 ? null : { text: DASHBOARD_TEXTS.cardNoBalance };
     });
 
     protected money(cents: number | null): string {

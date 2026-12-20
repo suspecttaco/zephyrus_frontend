@@ -1,7 +1,7 @@
-import { cardDates } from "../card-dates";
 import { CARD_DATE_TEXTS } from "../card-dates-texts";
 import {
     allAlerts,
+    cardPaymentStatement,
     describeDue,
     groupDebtItems,
     paymentLink,
@@ -92,11 +92,14 @@ function paymentSupport(row: UpcomingRow, summary: DashboardSummary, formatDay: 
     if (row.kind === "CARD_PAYMENT") {
         const card = summary.owes.cards.find((candidate) => candidate.accountId === row.sourceId);
         if (card !== undefined && row.dueDate !== null) {
-            const dates = cardDates(card, summary.today);
-            if (dates.pending?.dueDate === row.dueDate) {
-                parts.push(CARD_DATE_TEXTS.closedStateLabel(formatDay(dates.pending.statementCutOff)));
-            } else if (dates.open?.dueDate === row.dueDate) {
-                parts.push(CARD_DATE_TEXTS.openStateLabel(formatDay(dates.open.cutOff)));
+            const statement = cardPaymentStatement(card, row.dueDate, summary.today);
+            if (statement !== null) {
+                const cutOff = formatDay(statement.cutOff);
+                parts.push(
+                    statement.closed
+                        ? CARD_DATE_TEXTS.closedStateLabel(cutOff)
+                        : CARD_DATE_TEXTS.openStateLabel(cutOff),
+                );
             }
         }
     } else if (row.accountName) {
@@ -172,7 +175,7 @@ function cutoffRow(card: DashboardCard, formatDay: DayFormat, amount: CutoffAmou
         title: DASHBOARD_TEXTS.agendaCutoffTitle(card.name),
         support: DASHBOARD_TEXTS.agendaCutoffSupport(
             formatDay(date),
-            usagePercentOf(card.usedCreditInCents, card.creditLimitInCents),
+            usagePercentOf(card.totalDebtInCents, card.creditLimitInCents),
         ),
         amountInCents: amount?.amountInCents ?? null,
         estimated: amount?.estimated ?? false,

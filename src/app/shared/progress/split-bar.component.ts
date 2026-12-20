@@ -28,8 +28,15 @@ const OWN_FILLS: Record<SplitBarVariant, string> = {
         @if (owed() > 0) {
             <div
                 data-segment="owed"
-                class="zx-bar-fill zx-owed-stripes h-full transition-[width] duration-state-change motion-reduce:transition-none"
+                class="zx-bar-fill h-full bg-info transition-[width] duration-state-change motion-reduce:transition-none"
                 [style.width.%]="owed()"
+            ></div>
+        }
+        @if (reserved() > 0) {
+            <div
+                data-segment="reserved"
+                class="zx-bar-fill zx-reserved-stripes h-full transition-[width] duration-state-change motion-reduce:transition-none"
+                [style.width.%]="reserved()"
             ></div>
         }
     `,
@@ -38,10 +45,14 @@ export class SplitBarComponent {
     readonly label = input.required<string>();
     readonly ownPercent = input.required<number>();
     readonly owedPercent = input.required<number>();
+    readonly reservedPercent = input(0);
     readonly variant = input<SplitBarVariant>("normal");
 
     protected readonly own = computed(() => clamp(this.ownPercent()));
     protected readonly owed = computed(() => Math.min(clamp(this.owedPercent()), 100 - this.own()));
+    protected readonly reserved = computed(() =>
+        Math.min(clamp(this.reservedPercent()), 100 - this.own() - this.owed()),
+    );
     protected readonly ownFill = computed(() => OWN_FILLS[this.variant()]);
 }
 

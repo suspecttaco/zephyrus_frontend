@@ -150,7 +150,7 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
                             <span class="sr-only">{{ kindLabel(row) }}: </span>
                             @if (row.link; as link) {
                                 <a
-                                    class="rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary max-md:inline-flex max-md:min-h-11 max-md:items-center"
+                                    class="rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                     [routerLink]="link"
                                     >{{ row.title }}</a
                                 >

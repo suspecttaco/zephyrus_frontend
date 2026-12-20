@@ -61,7 +61,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
         RouterLink,
     ],
     providers: [DashboardStore, AgendaCutoffs],
-    host: { class: "mx-auto flex w-full max-w-6xl flex-col gap-gutter-lg" },
+    host: { class: "mx-auto flex w-full max-w-6xl flex-col gap-gutter-lg md:gap-7" },
     template: `
         @if (board(); as board) {
             @let data = board.view;
@@ -91,7 +91,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                 </zx-dashboard-state-card>
             } @else {
                 <div
-                    class="zx-content-in flex flex-col gap-gutter-lg transition-opacity duration-base md:grid md:grid-cols-12 md:items-start"
+                    class="zx-content-in flex flex-col gap-gutter-lg transition-opacity duration-base md:grid md:gap-7 md:grid-cols-12 md:items-start"
                     [class.opacity-60]="store.status() === 'refreshing'"
                     [attr.aria-busy]="store.status() === 'refreshing' ? 'true' : null"
                     role="region"
@@ -107,7 +107,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                         [updated]="updated()"
                         [userName]="userName()"
                     />
-                    <div class="contents md:col-span-7 md:flex md:flex-col md:gap-gutter-lg">
+                    <div class="contents md:col-span-7 md:flex md:flex-col md:gap-7">
                         <zx-dashboard-agenda
                             class="zx-item-in order-3"
                             style="--zx-index: 2"
@@ -125,7 +125,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                         />
                         <zx-dashboard-people class="zx-item-in order-6" style="--zx-index: 5" [summary]="data" />
                     </div>
-                    <div class="contents md:col-span-5 md:flex md:flex-col md:gap-gutter-lg">
+                    <div class="contents md:col-span-5 md:flex md:flex-col md:gap-7">
                         <zx-dashboard-month-total
                             class="zx-item-in order-2"
                             style="--zx-index: 1"

@@ -1,24 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { DisclosureComponent, MoneyPipe, ValueFlashDirective } from "@app/shared";
-import { DashboardOwesHouseholdsComponent } from "./dashboard-owes-households.component";
 import { DashboardOwesInstallmentsComponent } from "./dashboard-owes-installments.component";
 import { monthLabel, type DashboardSummary } from "./dashboard-model";
 import { BLOCK, BLOCK_TITLE, TEXT_LINK_LARGE } from "./dashboard-styles";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
-import { buildOwesMonth } from "./owes-month";
+import { buildOwesMonth, monthSplit } from "./owes-month";
 
 @Component({
     selector: "zx-dashboard-month-total",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
-        DashboardOwesHouseholdsComponent,
-        DashboardOwesInstallmentsComponent,
-        DisclosureComponent,
-        MoneyPipe,
-        RouterLink,
-        ValueFlashDirective,
-    ],
+    imports: [DashboardOwesInstallmentsComponent, DisclosureComponent, MoneyPipe, RouterLink, ValueFlashDirective],
     host: { class: "block" },
     template: `
         <section [class]="block" aria-labelledby="dash-month-title">
@@ -47,12 +39,50 @@ import { buildOwesMonth } from "./owes-month";
                     </div>
                 </div>
             }
-            <zx-dashboard-owes-households [rows]="month().households" />
             <div
                 class="flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-sm md:gap-2 md:pt-2 md:text-sm"
             >
                 @if (month().installments; as installments) {
                     <zx-dashboard-owes-installments [view]="installments" />
+                }
+                @if (month().householdsInCents > 0) {
+                    <div
+                        class="flex items-center justify-between gap-gutter-sm md:gap-2"
+                        data-testid="owes-households-line"
+                    >
+                        <span class="font-body text-body-md font-normal text-on-surface-variant md:text-sm">{{
+                            texts.owesMonthHouseholds
+                        }}</span>
+                        <span
+                            class="rounded-sm font-mono text-mono-md tabular-nums whitespace-nowrap text-on-surface md:text-sm md:font-medium"
+                            data-testid="owes-households-total"
+                            >{{ month().householdsInCents | zxMoney }}</span
+                        >
+                    </div>
+                }
+                @if (split().ownShareInCents > 0) {
+                    <div class="flex items-center justify-between gap-gutter-sm md:gap-2" data-testid="owes-own-line">
+                        <span class="font-body text-body-md font-normal text-on-surface-variant md:text-sm">{{
+                            texts.cardOwnShare
+                        }}</span>
+                        <span
+                            class="rounded-sm font-mono text-mono-md tabular-nums whitespace-nowrap text-on-surface md:text-sm md:font-medium"
+                            data-testid="owes-own"
+                            >{{ split().ownShareInCents | zxMoney }}</span
+                        >
+                    </div>
+                }
+                @if (split().owedToMeInCents > 0) {
+                    <div class="flex items-center justify-between gap-gutter-sm md:gap-2" data-testid="owes-owed-line">
+                        <span class="font-body text-body-md font-normal text-on-surface-variant md:text-sm">{{
+                            texts.cardOwed
+                        }}</span>
+                        <span
+                            class="rounded-sm font-mono text-mono-md tabular-nums whitespace-nowrap text-on-surface md:text-sm md:font-medium"
+                            data-testid="owes-owed"
+                            >{{ split().owedToMeInCents | zxMoney }}</span
+                        >
+                    </div>
                 }
                 <div class="flex items-center justify-between gap-gutter-sm md:gap-2">
                     <h3 class="m-0 font-body text-body-md font-normal text-on-surface-variant md:text-sm">
@@ -95,6 +125,7 @@ export class DashboardMonthTotalComponent {
     protected readonly link = TEXT_LINK_LARGE;
     protected readonly title = BLOCK_TITLE;
     protected readonly month = computed(() => buildOwesMonth(this.summary()));
+    protected readonly split = computed(() => monthSplit(this.summary()));
     protected readonly net = computed(() => this.summary().netInCents);
     protected readonly label = computed(() => monthLabel(this.summary().month));
     protected readonly icon = computed(() =>

@@ -12,7 +12,7 @@ import { ChangeDetectionStrategy, Component, input } from "@angular/core";
             </li>
             <li class="flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant">
                 <span
-                    class="zx-owed-stripes h-2.5 w-4 shrink-0 rounded-full bg-surface-container"
+                    class="zx-reserved-stripes h-2.5 w-4 shrink-0 rounded-full bg-surface-container"
                     aria-hidden="true"
                 ></span>
                 <span data-testid="legend-owed">{{ owed() }}</span>

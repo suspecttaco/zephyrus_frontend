@@ -26,7 +26,10 @@ export class AgendaCutoffs implements OnDestroy {
             this.api.cycle(id, { page: 1, limit: 1 }).pipe(
                 map((view): Entry => [
                     id,
-                    { amountInCents: view.totals.cycleTotalInCents, estimated: view.cycle.status !== "CLOSED" },
+                    {
+                        amountInCents: view.totals.cycleTotalInCents,
+                        estimated: view.cycle.status !== "CLOSED",
+                    },
                 ]),
                 catchError(() => of<Entry>(null)),
             ),

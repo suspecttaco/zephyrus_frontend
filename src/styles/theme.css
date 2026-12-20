@@ -24,6 +24,10 @@
     --zx-on-warning: #ffffff;
     --zx-warning-container: #fef3c7;
     --zx-on-warning-container: #78350f;
+    --zx-info: #1d4ed8;
+    --zx-on-info: #ffffff;
+    --zx-info-container: #dbeafe;
+    --zx-on-info-container: #1e3a8a;
     --zx-background: #f8f6f1;
     --zx-on-background: #18181b;
     --zx-surface: #ffffff;
@@ -85,6 +89,10 @@
     --zx-on-warning: #451a03;
     --zx-warning-container: #78350f;
     --zx-on-warning-container: #fef3c7;
+    --zx-info: #93c5fd;
+    --zx-on-info: #0b1f4d;
+    --zx-info-container: #1e3a8a;
+    --zx-on-info-container: #dbeafe;
     --zx-background: #121412;
     --zx-on-background: #f4f1ea;
     --zx-surface: #1a1d1a;
@@ -159,6 +167,10 @@
     --color-on-warning: var(--zx-on-warning);
     --color-warning-container: var(--zx-warning-container);
     --color-on-warning-container: var(--zx-on-warning-container);
+    --color-info: var(--zx-info);
+    --color-on-info: var(--zx-on-info);
+    --color-info-container: var(--zx-info-container);
+    --color-on-info-container: var(--zx-on-info-container);
     --color-chart-1: var(--zx-chart-1);
     --color-chart-2: var(--zx-chart-2);
     --color-chart-3: var(--zx-chart-3);

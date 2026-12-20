@@ -66,7 +66,7 @@ type AccountItem = DashboardAccounts["items"][number];
                                     } @else {
                                         <a
                                             [routerLink]="['/cuentas', item.id]"
-                                            class="-mx-gutter-sm flex min-h-11 items-center justify-between gap-gutter-sm rounded-md px-gutter-sm transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-0 md:py-1 md:text-sm"
+                                            class="-mx-gutter-sm flex items-center justify-between gap-gutter-sm rounded-md px-gutter-sm transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary py-gutter-xs md:py-1 md:text-sm"
                                         >
                                             <span class="flex min-w-0 flex-col">
                                                 <span
