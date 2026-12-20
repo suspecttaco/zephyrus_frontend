@@ -1,6 +1,7 @@
 import type { components } from "@app/core/api";
 import { centsToInput, parseMoney, type BadgeTone } from "@app/shared";
 import { ACCOUNT_TEXTS } from "./accounts-texts";
+import { statementOf, type StatementSource } from "./statement-payable";
 
 export type Account = components["schemas"]["Account"];
 export type AccountSummary = components["schemas"]["AccountSummary"];
@@ -63,7 +64,7 @@ export interface OrderableAccount {
     debtInCents?: number;
 }
 
-export interface UrgencyInput {
+export interface UrgencyInput extends Partial<StatementSource> {
     currentPaymentDueDate?: string | null;
     nextPaymentDueDate?: string | null;
 }
@@ -74,7 +75,11 @@ export interface AccountGroup<T extends OrderableAccount = OrderableAccount> {
 }
 
 export function paymentDeadlineOf(input: UrgencyInput | undefined): string | null {
-    return input?.currentPaymentDueDate ?? input?.nextPaymentDueDate ?? null;
+    const statement = statementOf(input);
+    if (statement === null) {
+        return input?.currentPaymentDueDate ?? input?.nextPaymentDueDate ?? null;
+    }
+    return (statement.payableInCents > 0 ? statement.dueDate : null) ?? input?.nextPaymentDueDate ?? null;
 }
 
 function compareByName(a: { name: string }, b: { name: string }): number {
