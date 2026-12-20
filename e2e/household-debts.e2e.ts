@@ -314,14 +314,14 @@ test.describe("cobros, disputa y anulación", () => {
 });
 
 test.describe("enlaces desde otras pantallas", () => {
-    test("el tablero enlaza a las deudas del hogar con ?hogar= y la lista pide ese hogar", async ({
+    test("el tablero del acreedor enlaza a las deudas del hogar con ?hogar= y la lista pide ese hogar", async ({
         page,
         request,
     }) => {
         const s = await scenario(page, request);
         await seedDebt(s);
-        await open(page, s.mariana, "/");
-        const link = page.getByTestId("house-debts-link").first();
+        await open(page, s.ana, "/");
+        const link = page.locator("zx-dashboard-people").getByTestId("house-debts-link").first();
         await expect(link).toBeVisible();
         await link.click();
         await expect(page).toHaveURL("/deudas");

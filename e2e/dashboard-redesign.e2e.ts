@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockUnreadCount, signIn } from "./support/access";
-import { accountsApi, civilToday, dayOfMonth, type AccountsApiSession } from "./support/accounts";
-import { expectTouchTarget } from "./support/geometry";
+import { accountsApi, civilNoon, civilToday, dayOfMonth, type AccountsApiSession } from "./support/accounts";
+import { controlMin, expectTouchTarget } from "./support/geometry";
 import { newUser, registerViaApi } from "./support/users";
 
 type Request = Parameters<typeof registerViaApi>[0];
@@ -48,7 +48,7 @@ test.describe("inicio rediseñado: apertura", () => {
         const title = page.getByRole("heading", { level: 1 });
         await expect(title).toHaveCount(1);
         await expect(title).toContainText("Tu liquidez disponible hoy es");
-        await expect(page.getByTestId("hero-total-label")).toHaveText("Saldo Total Disponible");
+        await expect(page.getByTestId("hero-total-label")).toHaveCount(0);
         await expect(page.getByTestId("assets")).toContainText("$48,750.00");
         await expect(page.getByTestId("type-box-CREDIT")).toContainText("Crédito disponible");
         await expect(page.getByTestId("credit-available")).toContainText("$36,000.00");
@@ -116,10 +116,10 @@ test.describe("inicio rediseñado: agenda y movimientos", () => {
         await expect(page.locator("zx-dashboard-accounts")).toBeVisible();
     });
 
-    test("el horizonte de 7 días filtra sin pedir otra vez el tablero y cada chip mide 44 px", async ({
+    test("el horizonte de 7 días filtra sin pedir otra vez el tablero y cada chip mide lo del mockup (32 px, 44 px en móvil)", async ({
         page,
         request,
-    }) => {
+    }, info) => {
         const calls: string[] = [];
         page.on("request", (req) => {
             if (new URL(req.url()).pathname === "/api/v1/tablero") {
@@ -131,7 +131,7 @@ test.describe("inicio rediseñado: agenda y movimientos", () => {
         const group = page.getByRole("group", { name: "Horizonte de agenda" });
         await expect(group).toBeVisible();
         for (const button of await group.getByRole("button").all()) {
-            await expectTouchTarget(button, { axis: "height" });
+            await expectTouchTarget(button, { axis: "height", minimum: controlMin(info.project.name) });
         }
         await group.getByRole("button", { name: "7 días" }).click();
         await expect(group.getByRole("button", { name: "7 días" })).toHaveAttribute("aria-pressed", "true");
@@ -163,7 +163,10 @@ test.describe("inicio rediseñado: agenda y movimientos", () => {
 });
 
 test.describe("inicio rediseñado: tarjeta de crédito", () => {
-    test("cada tarjeta lleva un solo botón: «Pagar» con deuda y «Cortes» sin ella", async ({ page, request }) => {
+    test("cada tarjeta lleva un solo botón: «Pagar» solo con un estado por pagar y «Cortes» en cualquier otro caso", async ({
+        page,
+        request,
+    }, info) => {
         const { user } = await seed(page, request, async (session) => {
             await session.create({
                 name: "Tarjeta Nueva",
@@ -172,17 +175,137 @@ test.describe("inicio rediseñado: tarjeta de crédito", () => {
                 cutOffDay: dayOfMonth(civilToday(5)),
                 paymentDueDays: 20,
             });
+            const withStatement = await session.create({
+                name: "Tarjeta Estado",
+                type: "CREDIT",
+                creditLimitInCents: 1_000_000,
+                cutOffDay: dayOfMonth(civilToday(5)),
+                paymentDueDays: 28,
+            });
+            await session.addMovement(withStatement.id, {
+                type: "EXPENSE",
+                amountInCents: 80_000,
+                description: "Antes del corte",
+                date: civilNoon(-40),
+            });
         });
         await signIn(page, user);
         const rows = page.locator("zx-dashboard-credit-card-row");
-        const withDebt = rows.filter({ hasText: "Visa Oro" });
+        const afterCutoff = rows.filter({ hasText: "Visa Oro" });
         const without = rows.filter({ hasText: "Tarjeta Nueva" });
-        await expect(withDebt.getByTestId("card-pay-link")).toBeVisible();
-        await expect(withDebt.getByTestId("card-cutoffs-link")).toHaveCount(0);
+        const owing = rows.filter({ hasText: "Tarjeta Estado" });
+        await expect(owing.getByTestId("card-pay-link")).toBeVisible();
+        await expect(owing.getByTestId("card-cutoffs-link")).toHaveCount(0);
+        await expect(afterCutoff.getByTestId("card-cutoffs-link")).toBeVisible();
+        await expect(afterCutoff.getByTestId("card-pay-link")).toHaveCount(0);
         await expect(without.getByTestId("card-cutoffs-link")).toBeVisible();
         await expect(without.getByTestId("card-pay-link")).toHaveCount(0);
-        await expect(withDebt.getByTestId("card-tiles")).toHaveCount(0);
-        await expectTouchTarget(without.getByTestId("card-cutoffs-link"), { axis: "height" });
+        await expect(owing.getByTestId("card-tiles")).toHaveCount(0);
+        await expectTouchTarget(without.getByTestId("card-cutoffs-link"), {
+            axis: "height",
+            minimum: controlMin(info.project.name),
+        });
+    });
+});
+
+const cents = (text: string | null) => Math.round(Number((text ?? "").replace(/[^0-9.-]/g, "")) * 100);
+
+test.describe("inicio rediseñado: estado cerrado de la tarjeta", () => {
+    test("estado cerrado en cero con cargos del ciclo siguiente: sin pago en la agenda, sin alerta, botón «Cortes» y nada por pagar este mes", async ({
+        page,
+        request,
+    }) => {
+        const cutOffDay = dayOfMonth(civilToday(-3));
+        test.skip(cutOffDay > 28, "El día de corte máximo es 28");
+        const user = await registerViaApi(request, newUser());
+        const session = await accountsApi(request, user);
+        await mockUnreadCount(page, 0);
+        const nomina = await session.create({ name: "Nómina", type: "DEBIT" });
+        const azul = await session.create({
+            name: "BBVA Azul",
+            type: "CREDIT",
+            creditLimitInCents: 2_000_000,
+            cutOffDay,
+            paymentDueDays: 20,
+        });
+        await session.move(nomina.id, "INCOME", 1_000_000);
+        await session.addMovement(azul.id, {
+            type: "EXPENSE",
+            amountInCents: 182_483,
+            description: "Compras del ciclo",
+        });
+        await signIn(page, user);
+        await expect(board(page)).toBeVisible();
+        const agenda = page.locator("zx-dashboard-agenda");
+        await expect(agenda.locator("[data-kind='CARD_PAYMENT']")).toHaveCount(0);
+        await expect(agenda).not.toContainText("Pago de BBVA Azul");
+        await expect(agenda.getByTestId("agenda-notices")).toHaveCount(0);
+        await expect(agenda.getByTestId("agenda-notice-overdue")).toHaveCount(0);
+        const card = page.locator("zx-dashboard-credit-card-row").filter({ hasText: "BBVA Azul" });
+        await expect(card.getByTestId("card-cutoffs-link")).toBeVisible();
+        await expect(card.getByTestId("card-pay-link")).toHaveCount(0);
+        await expect(card.getByTestId("card-open-dates")).not.toContainText("Mes:");
+        await expect(card.getByTestId("card-used")).toContainText("$1,824.83");
+        const month = page.locator("zx-dashboard-month-total");
+        await expect(month.getByTestId("month-total")).toHaveText("$0.00");
+        await expect(month).toContainText("No tienes pagos pendientes este mes");
+    });
+
+    test("estado vencido con saldo por pagar: fila «Venció hace 5 días» con su importe, «Pagar» y Debes este mes cuadra", async ({
+        page,
+        request,
+    }) => {
+        const cutOffDay = dayOfMonth(civilToday(-10));
+        test.skip(cutOffDay > 28, "El día de corte máximo es 28");
+        const user = await registerViaApi(request, newUser());
+        const session = await accountsApi(request, user);
+        await mockUnreadCount(page, 0);
+        const nomina = await session.create({ name: "Nómina", type: "DEBIT" });
+        const liverpool = await session.create({
+            name: "Liverpool",
+            type: "CREDIT",
+            creditLimitInCents: 2_000_000,
+            cutOffDay,
+            paymentDueDays: 5,
+        });
+        await session.move(nomina.id, "INCOME", 1_000_000);
+        await session.addMovement(liverpool.id, {
+            type: "EXPENSE",
+            amountInCents: 150_000,
+            description: "Antes del corte",
+            date: civilNoon(-14),
+        });
+        await session.addMovement(liverpool.id, {
+            type: "EXPENSE",
+            amountInCents: 40_000,
+            description: "Después del corte",
+            date: civilNoon(-2),
+        });
+        await signIn(page, user);
+        await expect(board(page)).toBeVisible();
+        const payment = page.locator("zx-dashboard-agenda [data-kind='CARD_PAYMENT']");
+        await expect(payment).toHaveCount(1);
+        await expect(payment).toContainText("Liverpool");
+        await expect(payment.getByTestId("agenda-amount")).toHaveText("$1,500.00");
+        await expect(payment).toContainText("Venció hace 5 días");
+        await expect(payment).toContainText("Estado cerrado el");
+        await expect(page.getByTestId("agenda-notice-overdue")).toContainText("Tienes 1 pago vencido");
+        const card = page.locator("zx-dashboard-credit-card-row").filter({ hasText: "Liverpool" });
+        await expect(card.getByTestId("card-pay-link")).toBeVisible();
+        await expect(card.getByTestId("card-cutoffs-link")).toHaveCount(0);
+        await expect(card.getByTestId("card-used")).toContainText("$1,900.00");
+        const month = page.locator("zx-dashboard-month-total");
+        await expect(month.getByTestId("month-total")).toHaveText("$1,500.00");
+        const own = cents(await month.getByTestId("owes-own").textContent());
+        const owed =
+            (await month.getByTestId("owes-owed").count()) > 0
+                ? cents(await month.getByTestId("owes-owed").textContent())
+                : 0;
+        const households =
+            (await month.getByTestId("owes-households-total").count()) > 0
+                ? cents(await month.getByTestId("owes-households-total").textContent())
+                : 0;
+        expect(households + own + owed).toBe(cents(await month.getByTestId("month-total").textContent()));
     });
 });
 

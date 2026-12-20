@@ -177,9 +177,13 @@ describe("DashboardRecentComponent: filtro local", () => {
         expect(spacedText(query(v.el, "zx-disclosure summary"))).toBe("Ver 1 más");
     });
 
-    it("el filtro cambia el contenido con la entrada del sistema (zx-content-in)", () => {
+    it("el filtro vuelve a crear el contenido con la entrada del sistema (zx-content-in)", () => {
         const v = setup(mixed());
-        expect(v.el.querySelector("zx-dashboard-segmented + .zx-content-in")).not.toBeNull();
+        const before = query(v.el, ".zx-content-in");
+        press(v, "Egresos");
+        const after = query(v.el, ".zx-content-in");
+        expect(after.classList.contains("zx-content-in")).toBe(true);
+        expect(after).not.toBe(before);
     });
 
     it("sin movimientos no hay filtro, solo el estado vacío", () => {

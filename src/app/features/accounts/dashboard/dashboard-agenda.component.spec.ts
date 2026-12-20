@@ -4,7 +4,17 @@ import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import type { CutoffAmount } from "./agenda-model";
 import { DashboardAgendaComponent } from "./dashboard-agenda.component";
-import { card, emptySummary, ORO, upcoming, VISA } from "./dashboard-fixtures";
+import {
+    card,
+    emptySummary,
+    ORO,
+    overdueCard,
+    payableCard,
+    PLAZO,
+    settledCard,
+    upcoming,
+    VISA,
+} from "./dashboard-fixtures";
 import type { DashboardCard, DashboardSummary, DashboardUpcomingItem, WindowDays } from "./dashboard-model";
 
 function build(items: DashboardUpcomingItem[], cards: DashboardCard[] = [], patch: Partial<DashboardSummary> = {}) {
@@ -182,6 +192,49 @@ describe("DashboardAgendaComponent: filas", () => {
     });
 });
 
+describe("DashboardAgendaComponent: pago de tarjeta con el estado cerrado", () => {
+    const payment = (patch: Partial<DashboardUpcomingItem> = {}) =>
+        upcoming({ kind: "CARD_PAYMENT", dueDate: "2026-12-18", daysUntilDue: 6, amountInCents: 250_000, ...patch });
+
+    it("la fila muestra el payable del ítem y «Estado cerrado el …» sin el apoyo del ciclo abierto", () => {
+        const v = setup(build([payment()], [payableCard({ daysUntilCutOff: 20 })]));
+        const row = v.rows().find((candidate) => candidate.getAttribute("data-kind") === "CARD_PAYMENT");
+        if (row === undefined) {
+            throw new Error("Sin la fila del pago de tarjeta");
+        }
+        expect(spacedText(query(row, "[data-testid='agenda-amount']"))).toBe("$2,500.00");
+        expect(spacedText(row)).toContain("Estado cerrado el 10 dic");
+        expect(spacedText(row)).not.toContain("Ciclo que cierra");
+    });
+
+    it("un estado vencido sale con «Venció hace 4 días» en tono de error y cuenta como aviso", () => {
+        const item = payment({
+            sourceId: PLAZO,
+            accountId: PLAZO,
+            accountName: "Liverpool",
+            description: "Liverpool",
+            dueDate: "2026-12-08",
+            daysUntilDue: -4,
+            overdue: true,
+            amountInCents: 90_000,
+        });
+        const v = setup(build([item], [overdueCard({ daysUntilCutOff: 20 })]));
+        const row = v.rows()[0];
+        expect(spacedText(query(row, "zx-badge"))).toBe("Venció hace 4 días");
+        expect(query(row, "zx-badge").className).toContain("bg-error-container");
+        expect(spacedText(row)).toContain("$900.00");
+        expect(spacedText(row)).toContain("Estado cerrado el 10 nov");
+        expect(query(v.el, "[data-testid='agenda-notice-overdue']").textContent).toContain("Tienes 1 pago vencido");
+    });
+
+    it("el caso del humano: estado en cero con cargos posteriores no trae pago de tarjeta ni avisos", () => {
+        const v = setup(build([], [settledCard({ daysUntilCutOff: 20, nextCutOffDate: "2027-01-06" })]));
+        expect(v.rows().filter((row) => row.getAttribute("data-kind") === "CARD_PAYMENT")).toHaveLength(0);
+        expect(v.rows().every((row) => row.getAttribute("data-kind") === "CUTOFF")).toBe(true);
+        expect(v.el.querySelector("[data-testid='agenda-notices']")).toBeNull();
+    });
+});
+
 describe("DashboardAgendaComponent: acciones y roles", () => {
     const items = () => [
         recurring("rec-1", "2026-12-13", 1),
@@ -219,7 +272,7 @@ describe("DashboardAgendaComponent: cortes", () => {
         const v = setup(build([], cards()));
         const row = spacedText(v.rows()[0]);
         expect(row).toContain("Corte de tarjeta Visa");
-        expect(row).toContain("15 dic · 25 % de uso");
+        expect(row).toContain("15 dic · 37 % de uso");
         const link = query(v.rows()[0], "[data-testid='agenda-action']");
         expect(link.getAttribute("href")).toBe(`/cortes/${VISA}`);
         expect(link.textContent).toContain("Ver ciclo");

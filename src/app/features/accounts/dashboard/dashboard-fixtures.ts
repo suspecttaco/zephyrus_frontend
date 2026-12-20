@@ -51,8 +51,71 @@ export function card(patch: Partial<DashboardCard> = {}): DashboardCard {
         dueThisMonthInCents: 250_000,
         owedToMeInCents: 0,
         ownShareInCents: 370_000,
+        ...NO_STATEMENT,
         ...patch,
     };
+}
+
+export const NO_STATEMENT = {
+    statementCutOffDate: null,
+    statementDueDate: null,
+    daysUntilStatementDue: null,
+    statementBalanceInCents: null,
+    statementPaidInCents: null,
+    payableInCents: null,
+    unbilledInCents: null,
+} satisfies Partial<DashboardCard>;
+
+// Sin cargos posteriores al corte: lo que se debe del estado es todo el saldo cargado.
+export function payableCard(patch: Partial<DashboardCard> = {}): DashboardCard {
+    return card({
+        statementCutOffDate: "2026-12-10",
+        statementDueDate: "2026-12-18",
+        daysUntilStatementDue: 6,
+        statementBalanceInCents: 250_000,
+        statementPaidInCents: 0,
+        payableInCents: 250_000,
+        unbilledInCents: 0,
+        ...patch,
+    });
+}
+
+// Estado cerrado en cero con cargos del ciclo siguiente: hay deuda cargada pero nada que pagar del estado.
+export function settledCard(patch: Partial<DashboardCard> = {}): DashboardCard {
+    return card({
+        accountId: ORO,
+        name: "BBVA Azul",
+        usedCreditInCents: 182_483,
+        availableCreditInCents: 817_517,
+        installmentDebtInCents: 0,
+        totalDebtInCents: 182_483,
+        dueThisMonthInCents: 0,
+        ownShareInCents: 182_483,
+        statementCutOffDate: "2026-12-06",
+        statementDueDate: "2026-12-26",
+        daysUntilStatementDue: 14,
+        statementBalanceInCents: 0,
+        statementPaidInCents: 0,
+        payableInCents: 0,
+        unbilledInCents: 182_483,
+        ...patch,
+    });
+}
+
+export function overdueCard(patch: Partial<DashboardCard> = {}): DashboardCard {
+    return payableCard({
+        accountId: PLAZO,
+        name: "Liverpool",
+        statementCutOffDate: "2026-11-10",
+        statementDueDate: "2026-12-08",
+        daysUntilStatementDue: -4,
+        statementBalanceInCents: 90_000,
+        payableInCents: 90_000,
+        usedCreditInCents: 90_000,
+        totalDebtInCents: 90_000,
+        dueThisMonthInCents: 90_000,
+        ...patch,
+    });
 }
 
 export function household(patch: Partial<DashboardHousehold> = {}): DashboardHousehold {

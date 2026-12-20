@@ -113,7 +113,7 @@ test.describe("inicio: tablero", () => {
             test.skip(true, `No se pudo preparar deudas por API: ${String(error)}`);
         }
         await signIn(page, user);
-        await expect(page.locator("zx-dashboard-month-total [data-testid='owes-households']")).toContainText(
+        await expect(page.locator("zx-dashboard-month-total [data-testid='owes-households-total']")).toContainText(
             "$1,000.00",
         );
         await expect(page.locator("zx-dashboard-people")).toContainText("Tía Marta");

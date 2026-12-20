@@ -1,5 +1,15 @@
 import { buildAgenda, cutoffTargets, type CutoffAmount } from "./agenda-model";
-import { card, emptySummary, ORO, upcoming, VISA } from "./dashboard-fixtures";
+import {
+    card,
+    emptySummary,
+    ORO,
+    overdueCard,
+    payableCard,
+    PLAZO,
+    settledCard,
+    upcoming,
+    VISA,
+} from "./dashboard-fixtures";
 import type { DashboardCard, DashboardUpcomingItem } from "./dashboard-model";
 
 const day = (iso: string) => `d:${iso}`;
@@ -106,7 +116,7 @@ describe("buildAgenda: cortes", () => {
         expect(week.rows[0]).toMatchObject({
             kind: "CUTOFF",
             title: "Corte de tarjeta Visa",
-            support: "d:2026-12-15 · 25 % de uso",
+            support: "d:2026-12-15 · 37 % de uso",
             link: ["/cortes", VISA],
             action: { label: "Ver ciclo", commands: ["/cortes", VISA], emphasis: "link" },
             amountInCents: null,
@@ -193,6 +203,62 @@ describe("buildAgenda: acciones y roles", () => {
         ).rows;
         const payment = rows.find((row) => row.kind === "CARD_PAYMENT");
         expect(payment?.support).toBe("Estado cerrado el d:2026-11-30");
+    });
+});
+
+describe("buildAgenda: pago de tarjeta con el estado cerrado", () => {
+    const payment = (patch: Partial<DashboardUpcomingItem> = {}) =>
+        upcoming({ kind: "CARD_PAYMENT", dueDate: "2026-12-18", daysUntilDue: 6, amountInCents: 250_000, ...patch });
+
+    it("el importe es el payable del ítem y el apoyo dice el corte del estado cuya fecha límite coincide", () => {
+        const rows = buildAgenda(summaryWith([payment()], [payableCard()]), 30, true, day).rows;
+        const row = rows.find((candidate) => candidate.kind === "CARD_PAYMENT");
+        expect(row).toMatchObject({
+            amountInCents: 250_000,
+            support: "Estado cerrado el d:2026-12-10",
+            overdue: false,
+        });
+    });
+
+    it("un estado vencido entra con «Hace N días», urgencia y el corte de su estado", () => {
+        const item = payment({
+            sourceId: PLAZO,
+            accountId: PLAZO,
+            dueDate: "2026-12-08",
+            daysUntilDue: -4,
+            overdue: true,
+            amountInCents: 90_000,
+        });
+        const row = buildAgenda(summaryWith([item], [overdueCard()]), 30, true, day).rows[0];
+        expect(row).toMatchObject({
+            overdue: true,
+            urgent: true,
+            amountInCents: 90_000,
+            support: "Estado cerrado el d:2026-11-10",
+            due: { text: "Venció hace 4 días", tone: "error" },
+        });
+    });
+
+    it("el caso del humano (estado en cero con cargos posteriores) no trae pago de tarjeta ni alertas de pago", () => {
+        const summary = summaryWith([], [settledCard({ nextCutOffDate: "2027-01-06", daysUntilCutOff: 17 })]);
+        const agenda = buildAgenda(summary, 30, true, day);
+        expect(agenda.rows.filter((row) => row.kind === "CARD_PAYMENT")).toEqual([]);
+        expect(agenda.noticeCount).toBe(0);
+    });
+
+    it("sin estado (campos null) rige la derivación anterior y no rompe", () => {
+        const closed = card({ currentPaymentDueDate: "2026-12-20", paymentDueDays: 20 });
+        const rows = buildAgenda(summaryWith([payment({ dueDate: "2026-12-20" })], [closed]), 30, true, day).rows;
+        const row = rows.find((candidate) => candidate.kind === "CARD_PAYMENT");
+        expect(row?.support).toBe("Estado cerrado el d:2026-11-30");
+    });
+
+    it("con estado, un pago que no coincide con su fecha límite no inventa apoyo del ciclo abierto", () => {
+        const stateful = payableCard({ nextPaymentDueDate: "2027-01-04" });
+        const rows = buildAgenda(summaryWith([payment({ dueDate: "2027-01-04" })], [stateful]), 30, true, day).rows;
+        const row = rows.find((candidate) => candidate.kind === "CARD_PAYMENT");
+        expect(row).toBeDefined();
+        expect(row?.support).toBeNull();
     });
 });
 

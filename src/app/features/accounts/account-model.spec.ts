@@ -229,6 +229,16 @@ const acc = (id: string, name: string, type: OrderableAccount["type"], debtInCen
 const urgencyOf = (entries: Record<string, UrgencyInput>) => new Map(Object.entries(entries));
 const ids = (items: readonly OrderableAccount[]) => items.map((item) => item.id);
 
+const STATE = {
+    statementCutOffDate: "2026-12-06",
+    statementDueDate: "2026-12-26",
+    daysUntilStatementDue: 6,
+    statementBalanceInCents: 100_000,
+    statementPaidInCents: 0,
+    payableInCents: 100_000,
+    unbilledInCents: 0,
+};
+
 describe("paymentDeadlineOf", () => {
     it.each([
         [
@@ -239,6 +249,26 @@ describe("paymentDeadlineOf", () => {
         ["solo próxima", { currentPaymentDueDate: null, nextPaymentDueDate: "2027-02-05" }, "2027-02-05"],
         ["ninguna", { currentPaymentDueDate: null, nextPaymentDueDate: null }, null],
         ["sin entrada", undefined, null],
+        [
+            "estado por pagar: gana la fecha límite del estado",
+            { ...STATE, currentPaymentDueDate: "2027-01-05", nextPaymentDueDate: "2027-02-05" },
+            "2026-12-26",
+        ],
+        [
+            "estado vencido sin pagar: sigue siendo su fecha límite",
+            { ...STATE, statementDueDate: "2026-12-01", currentPaymentDueDate: null, nextPaymentDueDate: "2027-02-05" },
+            "2026-12-01",
+        ],
+        [
+            "estado en cero: ya no cuenta y rige la próxima",
+            { ...STATE, payableInCents: 0, currentPaymentDueDate: "2026-12-26", nextPaymentDueDate: "2027-01-26" },
+            "2027-01-26",
+        ],
+        [
+            "campos null: regla anterior",
+            { ...STATE, payableInCents: null, currentPaymentDueDate: "2027-01-05", nextPaymentDueDate: "2027-02-05" },
+            "2027-01-05",
+        ],
     ])("%s", (_name, input, expected) => {
         expect(paymentDeadlineOf(input)).toBe(expected);
     });
@@ -261,6 +291,21 @@ describe("orderAccounts", () => {
 
     it("tipo en la secuencia Crédito, Débito, Efectivo; crédito por fecha límite; el resto por nombre", () => {
         expect(ids(orderAccounts(MIX, DUES))).toEqual(["c2", "c1", "c3", "d2", "d1", "e1"]);
+    });
+
+    it("el estado por pagar va primero y la tarjeta ya pagada (payable 0) después, aunque su fecha sea anterior", () => {
+        const dues = urgencyOf({
+            pagada: {
+                ...STATE,
+                payableInCents: 0,
+                currentPaymentDueDate: "2026-12-20",
+                nextPaymentDueDate: "2027-01-20",
+            },
+            porPagar: { ...STATE, statementDueDate: "2026-12-26", nextPaymentDueDate: "2027-01-26" },
+            vencida: { ...STATE, statementDueDate: "2026-12-05", nextPaymentDueDate: "2027-01-26" },
+        });
+        const cards = [acc("pagada", "A", "CREDIT"), acc("porPagar", "B", "CREDIT"), acc("vencida", "C", "CREDIT")];
+        expect(ids(orderAccounts(cards, dues))).toEqual(["vencida", "porPagar", "pagada"]);
     });
 
     it("la fecha límite vigente manda sobre la próxima", () => {

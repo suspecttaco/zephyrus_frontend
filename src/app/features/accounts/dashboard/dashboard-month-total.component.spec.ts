@@ -3,7 +3,7 @@ import { provideRouter } from "@angular/router";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { DashboardMonthTotalComponent } from "./dashboard-month-total.component";
-import { card, emptySummary, fullSummary, upcoming } from "./dashboard-fixtures";
+import { emptySummary, fullSummary, overdueCard, payableCard, settledCard, upcoming } from "./dashboard-fixtures";
 import type { DashboardSummary } from "./dashboard-model";
 
 function setup(summary: DashboardSummary) {
@@ -33,22 +33,80 @@ const withInstallments = (base: DashboardSummary) =>
         },
     }) satisfies DashboardSummary;
 
+function withCards(cards: DashboardSummary["owes"]["cards"], householdsInCents: number): DashboardSummary {
+    const base = emptySummary();
+    const cardsInCents = cards.reduce((sum, item) => sum + item.dueThisMonthInCents, 0);
+    return emptySummary({
+        owes: {
+            ...base.owes,
+            month: {
+                month: "2026-12",
+                cardsInCents,
+                householdsInCents,
+                totalInCents: cardsInCents + householdsInCents,
+            },
+            cards,
+        },
+    });
+}
+
 describe("DashboardMonthTotalComponent", () => {
-    it("muestra el título, el total y las secciones Tarjetas y Hogares con sus subtotales", () => {
+    it("muestra el título, el total y las líneas Hogares y Tu parte, sin secciones de tarjetas ni hogares", () => {
         const v = setup(fullSummary());
         expect(query(v.el, "h2").textContent.trim()).toBe("Debes este mes");
         expect(v.el.querySelector("section")?.getAttribute("aria-labelledby")).toBe("dash-month-title");
         expect(query(v.el, "[data-testid='month-total']").textContent.trim()).toBe("$3,100.00");
-        expect(query(v.el, "[data-testid='owes-cards-subtotal']").textContent.trim()).toBe("$2,500.00");
-        expect(query(v.el, "[data-testid='owes-households-subtotal']").textContent.trim()).toBe("$600.00");
-        expect(v.el.querySelectorAll("[data-testid='owes-card-amount']")).toHaveLength(1);
-        expect(v.el.querySelectorAll("[data-testid='owes-household-amount']")).toHaveLength(1);
+        expect(query(v.el, "[data-testid='owes-households-total']").textContent.trim()).toBe("$600.00");
+        expect(query(v.el, "[data-testid='owes-own']").textContent.trim()).toBe("$2,500.00");
+        expect(v.el.querySelector("[data-testid='owes-owed-line']")).toBeNull();
+        for (const gone of [
+            "owes-cards",
+            "owes-cards-subtotal",
+            "owes-households",
+            "owes-outside-month",
+            "your-cards",
+        ]) {
+            expect(v.el.querySelector(`[data-testid='${gone}']`)).toBeNull();
+        }
     });
 
-    it("«Lo que debes» y «Tus tarjetas» ya no están en este bloque", () => {
-        const v = setup(fullSummary());
-        expect(v.text()).not.toContain("Lo que debes");
-        expect(v.el.querySelector("[data-testid='your-cards']")).toBeNull();
+    it("«Lo que debes» ya no está en este bloque", () => {
+        expect(setup(fullSummary()).text()).not.toContain("Lo que debes");
+    });
+
+    it("Hogares + Tu parte + Te deben suman exactamente la cabecera, con lo que te deben topado al pago", () => {
+        const base = fullSummary();
+        const cards = [payableCard({ owedToMeInCents: 100_000 })];
+        const v = setup({
+            ...base,
+            owes: { ...base.owes, cards },
+        });
+        const read = (id: string) => query(v.el, `[data-testid='${id}']`).textContent.trim();
+        expect(read("owes-households-total")).toBe("$600.00");
+        expect(read("owes-own")).toBe("$1,500.00");
+        expect(read("owes-owed")).toBe("$1,000.00");
+        expect(read("month-total")).toBe("$3,100.00");
+    });
+
+    it("un estado vencido de un mes anterior suma a la cabecera y a Tu parte", () => {
+        const v = setup(withCards([overdueCard()], 60_000));
+        expect(query(v.el, "[data-testid='month-total']").textContent.trim()).toBe("$1,500.00");
+        expect(query(v.el, "[data-testid='owes-own']").textContent.trim()).toBe("$900.00");
+        expect(query(v.el, "[data-testid='owes-households-total']").textContent.trim()).toBe("$600.00");
+    });
+
+    it("el caso del humano (estado en cero con cargos posteriores) no aporta: sin línea Tu parte y aviso de nada pendiente", () => {
+        const v = setup(withCards([settledCard()], 0));
+        expect(query(v.el, "[data-testid='month-total']").textContent.trim()).toBe("$0.00");
+        expect(v.el.querySelector("[data-testid='owes-own-line']")).toBeNull();
+        expect(v.el.querySelector("[data-testid='owes-owed-line']")).toBeNull();
+        expect(v.text()).toContain("No tienes pagos pendientes este mes");
+    });
+
+    it("cada línea se oculta solo cuando vale cero", () => {
+        const noHouseholds = setup(withCards([payableCard()], 0));
+        expect(noHouseholds.el.querySelector("[data-testid='owes-households-line']")).toBeNull();
+        expect(noHouseholds.el.querySelector("[data-testid='owes-own-line']")).not.toBeNull();
     });
 
     it("Balance orientativo es una línea con su cifra firmada y tono, y las notas van plegadas", () => {
@@ -80,14 +138,23 @@ describe("DashboardMonthTotalComponent", () => {
         expect(query(v.el, "[data-testid='month-total']").className).toContain("font-mono");
     });
 
-    it("el orden es total, desglose, cuotas, balance y «Cómo se calcula»", () => {
-        const v = setup(withInstallments(fullSummary()));
-        const order = ["month-total", "owes-cards", "owes-households", "owes-installments", "net"].map((id) => {
-            const el = query(v.el, `[data-testid='${id}']`);
-            return [id, v.el.textContent.indexOf(el.textContent.trim())] as const;
+    it("el orden es total, cuotas, hogares, tu parte, te deben, balance y «Cómo se calcula»", () => {
+        const base = withInstallments(fullSummary());
+        const v = setup({ ...base, owes: { ...base.owes, cards: [payableCard({ owedToMeInCents: 100_000 })] } });
+        const ids = [
+            "month-total",
+            "owes-installments",
+            "owes-households-line",
+            "owes-own-line",
+            "owes-owed-line",
+            "net",
+        ];
+        const positions = ids.map((id) => {
+            const nodes = [...v.el.querySelectorAll("[data-testid]")];
+            return nodes.indexOf(query(v.el, `[data-testid='${id}']`));
         });
-        const positions = order.map(([, at]) => at);
         expect(positions).toEqual([...positions].sort((a, b) => a - b));
+        expect(new Set(positions).size).toBe(ids.length);
         expect(
             [...v.el.querySelectorAll("zx-disclosure")]
                 .reverse()[0]
@@ -95,16 +162,17 @@ describe("DashboardMonthTotalComponent", () => {
         ).toBe(Node.DOCUMENT_POSITION_PRECEDING);
     });
 
-    it("el balance positivo y el cero cambian icono y tono", () => {
+    it("el balance positivo es verde con signo, el cero queda en el color de texto", () => {
         const positive = setup({ ...fullSummary(), netInCents: 150_000 });
-        expect(query(positive.el, "[data-testid='net']").textContent).toContain("+$1,500.00");
-        expect(query(positive.el, "[data-testid='net'] .material-symbols-outlined").textContent).toBe("trending_up");
+        const net = query(positive.el, "[data-testid='net']");
+        expect(net.textContent).toContain("+$1,500.00");
+        expect(net.className).toContain("text-success");
         TestBed.resetTestingModule();
         const zero = setup({ ...fullSummary(), netInCents: 0 });
-        expect(query(zero.el, "[data-testid='net'] .material-symbols-outlined").textContent).toBe("trending_flat");
+        expect(query(zero.el, "[data-testid='net']").className).toContain("text-on-surface");
     });
 
-    it("con total en cero y sin cuotas solo queda el aviso con el mes y ninguna sección", () => {
+    it("con total en cero y sin cuotas solo queda el aviso con el mes y ninguna línea de desglose", () => {
         const v = setup(emptySummary());
         expect(query(v.el, "[data-testid='month-total']").textContent.trim()).toBe("$0.00");
         expect(v.text()).toContain("No tienes pagos pendientes este mes");
@@ -112,36 +180,29 @@ describe("DashboardMonthTotalComponent", () => {
         expect(query(v.el, "[data-testid='month-total']").parentElement?.nextElementSibling?.className).toContain(
             "bg-primary-container",
         );
-        expect(v.el.querySelector("[data-testid='owes-cards']")).toBeNull();
-        expect(v.el.querySelector("[data-testid='owes-households']")).toBeNull();
-        expect(v.el.querySelector("[data-testid='owes-installments']")).toBeNull();
+        for (const id of ["owes-households-line", "owes-own-line", "owes-owed-line", "owes-installments"]) {
+            expect(v.el.querySelector(`[data-testid='${id}']`)).toBeNull();
+        }
     });
 
-    it("las cuotas del mes aparecen como sección propia y no cambian el total ni el balance", () => {
-        const base = fullSummary();
-        const v = setup(withInstallments(base));
+    it("las cuotas del mes aparecen como fila propia y no cambian el total ni el balance", () => {
+        const v = setup(withInstallments(fullSummary()));
         expect(query(v.el, "[data-testid='month-total']").textContent.trim()).toBe("$3,100.00");
         expect(query(v.el, "[data-testid='net']").textContent).toContain("-$2,200.00");
         expect(query(v.el, "[data-testid='installments-total']").textContent.trim()).toBe("$200.00");
         expect(v.text()).toContain("no incluidas en el total");
     });
 
-    it("con total en cero y cuotas por cargar muestra el aviso y la sección de cuotas", () => {
+    it("con total en cero y cuotas por cargar muestra el aviso y la fila de cuotas", () => {
         const v = setup(withInstallments(emptySummary()));
         expect(v.text()).toContain("No tienes pagos pendientes este mes");
         expect(v.el.querySelector("[data-testid='owes-installments']")).not.toBeNull();
-        expect(v.el.querySelector("[data-testid='owes-cards']")).toBeNull();
+        expect(v.el.querySelector("[data-testid='owes-own-line']")).toBeNull();
     });
 
-    it("las tarjetas de otro mes se cuentan y los importes resaltan solo cuando cambian", () => {
+    it("los importes resaltan solo cuando cambian", () => {
         const base = fullSummary();
-        const v = setup({
-            ...base,
-            owes: { ...base.owes, cards: [...base.owes.cards, card({ accountId: "otra", dueThisMonthInCents: 0 })] },
-        });
-        expect(query(v.el, "[data-testid='owes-outside-month']").textContent.trim()).toBe(
-            "1 tarjeta con pago fuera de este mes",
-        );
+        const v = setup(base);
         const total = query(v.el, "[data-testid='month-total']");
         expect(total.classList.contains("zx-value-flash")).toBe(false);
         v.fixture.componentRef.setInput("summary", {

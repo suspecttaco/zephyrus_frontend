@@ -32,6 +32,18 @@ describe("AgendaCutoffs", () => {
         expect(service.amounts().get("b")).toEqual({ amountInCents: 90_000, estimated: false });
     });
 
+    it("el ciclo actual llega con los campos del estado en null y el importe sigue siendo el total del ciclo", () => {
+        const current = view(150_000, "CURRENT");
+        expect(current.totals).toMatchObject({
+            statementBalanceInCents: null,
+            statementPaidInCents: null,
+            payableInCents: null,
+        });
+        const service = setup(vi.fn(() => of(current)));
+        service.load(["a"]);
+        expect(service.amounts().get("a")).toEqual({ amountInCents: 150_000, estimated: true });
+    });
+
     it("un fallo parcial deja sin importe solo esa tarjeta", () => {
         const cycle = vi.fn((id: string) =>
             id === "a" ? throwError(() => new ApiError(0, "network_error", "sin red")) : of(view(5_000, "CURRENT")),

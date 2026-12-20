@@ -121,15 +121,17 @@ test.describe("lo propio y lo que te deben: ciclo", () => {
 });
 
 test.describe("lo propio y lo que te deben: tablero", () => {
-    test("el tablero muestra la tarjeta con una sola barra de uso y sin «Te deben» por cuenta ni «Tus tarjetas»", async ({
+    test("el tablero pinta la tarjeta con la barra de tres tramos y su leyenda, con «Pagar» por el estado vencido y sin «Te deben» por cuenta ni «Tus tarjetas»", async ({
         page,
         request,
     }) => {
         await start(page, request);
         const cards = page.locator("zx-dashboard-credit-card-row");
-        await expect(cards.locator("zx-progress-bar")).toBeVisible();
-        await expect(cards.locator("zx-split-bar")).toHaveCount(0);
-        await expect(cards.getByTestId("card-owed")).toHaveCount(0);
+        await expect(cards.locator("zx-split-bar")).toBeVisible();
+        await expect(cards.locator("zx-progress-bar")).toHaveCount(0);
+        await expect(cards.getByTestId("card-owed")).toHaveText(money(TOTAL_OWED));
+        await expect(cards.getByTestId("card-own")).toHaveText(money(OWN));
+        await expect(cards.getByTestId("card-pay-link")).toBeVisible();
         await expect(page.getByTestId("your-cards")).toHaveCount(0);
         await expect(page.getByTestId("account-owed")).toHaveCount(0);
         expect(await overflow(page)).toBeLessThanOrEqual(0);

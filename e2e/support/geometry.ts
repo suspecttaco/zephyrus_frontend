@@ -10,8 +10,19 @@ export interface Measurable {
 
 export type TouchAxis = "width" | "height" | "both";
 
-export async function expectTouchTarget(target: Measurable, options: { axis?: TouchAxis } = {}): Promise<void> {
+// Desde 768 px el tablero copia las medidas del mockup (botones y chips de 32 px); en móvil rige el piso de 44 px.
+export const DESKTOP_CONTROL_MIN = 32;
+
+export function controlMin(project: string): number {
+    return project === "mobile" ? TOUCH_TARGET_MIN : DESKTOP_CONTROL_MIN;
+}
+
+export async function expectTouchTarget(
+    target: Measurable,
+    options: { axis?: TouchAxis; minimum?: number } = {},
+): Promise<void> {
     const axis = options.axis ?? "both";
+    const minimum = options.minimum ?? TOUCH_TARGET_MIN;
     await expect
         .poll(
             async () => {
@@ -27,7 +38,7 @@ export async function expectTouchTarget(target: Measurable, options: { axis?: To
                 }
                 return Math.min(box.width, box.height);
             },
-            { message: `el objetivo táctil mide menos de ${String(TOUCH_TARGET_MIN)} px en ${axis}`, timeout: 5000 },
+            { message: `el objetivo táctil mide menos de ${String(minimum)} px en ${axis}`, timeout: 5000 },
         )
-        .toBeGreaterThanOrEqual(TOUCH_TARGET_MIN - TOUCH_TARGET_TOLERANCE);
+        .toBeGreaterThanOrEqual(minimum - TOUCH_TARGET_TOLERANCE);
 }

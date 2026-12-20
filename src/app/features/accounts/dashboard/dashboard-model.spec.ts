@@ -1,5 +1,15 @@
 import { formatDate, setFormat } from "@app/shared";
-import { card, concepts, emptySummary, fullSummary, upcoming, VISA } from "./dashboard-fixtures";
+import {
+    card,
+    concepts,
+    emptySummary,
+    fullSummary,
+    overdueCard,
+    payableCard,
+    settledCard,
+    upcoming,
+    VISA,
+} from "./dashboard-fixtures";
 import {
     buildAlerts,
     conceptsToShow,
@@ -377,6 +387,60 @@ describe("buildAlerts: pago de tarjeta con el estado al que pertenece la fecha",
         });
         const texts = buildAlerts(summary, true, day).shown.map((alert) => alert.text);
         expect(texts).toContain("Pago de Visa Oro, ciclo que cierra el 30 dic, vence en 2 días");
+    });
+
+    it("con estado por pagar nombra el corte del estado cuya fecha límite coincide", () => {
+        const summary = emptySummary({
+            today: "2026-12-12",
+            owes: {
+                ...emptySummary().owes,
+                cards: [payableCard({ name: "Visa Oro", daysUntilStatementDue: 2, daysUntilCutOff: 20 })],
+            },
+            upcoming: {
+                windowDays: 30,
+                truncated: false,
+                items: [
+                    upcoming({
+                        accountName: "Visa Oro",
+                        description: "Visa Oro",
+                        dueDate: "2026-12-18",
+                        daysUntilDue: 2,
+                    }),
+                ],
+            },
+        });
+        const texts = buildAlerts(summary, true, day).shown.map((alert) => alert.text);
+        expect(texts).toEqual(["Pago de Visa Oro, estado cerrado el 10 dic, vence en 2 días"]);
+    });
+
+    it("un estado vencido cuenta como pago vencido y no genera aviso de vencimiento próximo", () => {
+        const summary = emptySummary({
+            today: "2026-12-12",
+            owes: { ...emptySummary().owes, cards: [overdueCard({ daysUntilCutOff: 20 })] },
+            upcoming: {
+                windowDays: 30,
+                truncated: false,
+                items: [
+                    upcoming({
+                        accountName: "Liverpool",
+                        description: "Liverpool",
+                        dueDate: "2026-12-08",
+                        daysUntilDue: -4,
+                        overdue: true,
+                        amountInCents: 90_000,
+                    }),
+                ],
+            },
+        });
+        const { shown } = buildAlerts(summary, true, day);
+        expect(shown.map((alert) => [alert.id, alert.text])).toEqual([["overdue", "Tienes 1 pago vencido"]]);
+    });
+
+    it("una tarjeta con el estado en cero no aporta alertas de pago (el backend no emite el ítem)", () => {
+        const summary = emptySummary({
+            owes: { ...emptySummary().owes, cards: [settledCard({ daysUntilCutOff: 20 })] },
+        });
+        expect(buildAlerts(summary, true, day).shown).toEqual([]);
     });
 
     it("sin formateador de fechas o sin la tarjeta conserva el texto anterior", () => {

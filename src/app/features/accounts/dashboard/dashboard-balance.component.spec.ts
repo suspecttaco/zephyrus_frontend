@@ -29,7 +29,7 @@ describe("DashboardBalanceComponent: apertura", () => {
         expect(headings).toHaveLength(1);
         expect(spacedText(headings[0])).toBe("Tu liquidez disponible hoy es $20,000.00");
         expect(v.text("assets")).toBe("$20,000.00");
-        expect(spacedText(query(v.el, "[data-testid='hero-total-label']"))).toBe("Saldo Total Disponible");
+        expect(v.el.querySelector("[data-testid='hero-total-label']")).toBeNull();
         expect(v.el.querySelector("section")?.getAttribute("aria-labelledby")).toBe(headings[0].id);
     });
 
@@ -133,12 +133,12 @@ describe("DashboardBalanceComponent: recuadros, barra y cifras", () => {
 });
 
 describe("DashboardBalanceComponent: anillos del móvil", () => {
-    it("son dos, se ocultan desde 768 px y llevan el crédito usado, no lo que vence en el mes", () => {
+    it("son dos, se ocultan desde 768 px y llevan la deuda de crédito (usado más a plazos), no lo que vence en el mes", () => {
         const v = setup(undefined, undefined, { due: 999_900 });
         const rings = query(v.el, "[data-testid='balance-rings']");
         expect(rings.classList.contains("md:hidden")).toBe(true);
         expect(rings.querySelectorAll("zx-ring-gauge")).toHaveLength(2);
-        expect(v.text("credit-ring-amount")).toBe("$2,500.00");
+        expect(v.text("credit-ring-amount")).toBe("$3,700.00");
         expect(v.text("flow-ring-amount")).toBe("$1,250.00");
         expect(spacedText(query(v.el, "[data-testid='credit-ring']"))).toContain("25 %");
         expect(spacedText(query(v.el, "[data-testid='flow-ring']"))).toContain("25 %");
@@ -147,7 +147,7 @@ describe("DashboardBalanceComponent: anillos del móvil", () => {
     it("cada anillo tiene su aria-label con las cifras", () => {
         const v = setup();
         const labels = [...v.el.querySelectorAll("zx-ring-gauge")].map((ring) => ring.getAttribute("aria-label"));
-        expect(labels[0]).toBe("Uso del crédito: 25 % usado. Usado $2,500.00, disponible $7,500.00, límite $10,000.00");
+        expect(labels[0]).toBe("Uso del crédito: 25 % usado. Usado $3,700.00, disponible $7,500.00, límite $10,000.00");
         expect(labels[1]).toBe(
             "Flujo del mes: gastaste 25 % de tus ingresos. Ingresos $5,000.00, gastos $1,250.00, neto $3,750.00",
         );

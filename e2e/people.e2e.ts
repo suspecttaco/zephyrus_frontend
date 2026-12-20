@@ -955,7 +955,7 @@ test.describe("listas, privacidad y enlaces", () => {
         await expect(page.getByText("Todavía no registras personas")).toBeVisible();
     });
 
-    test("el tablero lista a la persona sin enlaces y el detalle muestra sus cuentas y conceptos", async ({
+    test("el tablero lista a la persona con un enlace a su ficha y el detalle muestra sus cuentas y conceptos", async ({
         page,
         request,
     }) => {
@@ -965,7 +965,8 @@ test.describe("listas, privacidad y enlaces", () => {
         const entry = page.locator("zx-dashboard-people li").filter({ hasText: "Tía Marta" });
         await expect(entry).toContainText("Contacto");
         await expect(entry).toContainText("$300.00");
-        await expect(entry.getByRole("link")).toHaveCount(0);
+        await expect(entry.getByRole("link")).toHaveCount(1);
+        await expect(entry.getByTestId("person-link")).toHaveAttribute("href", /\/personas\/[0-9a-f-]{36}$/);
         await page.goto("/personas");
         await personRows(page).filter({ hasText: "Tía Marta" }).first().getByRole("link").first().click();
         await expect(page).toHaveURL(/\/personas\/[0-9a-f-]{36}$/);

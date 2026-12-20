@@ -524,12 +524,17 @@ test.describe("cortes y pagos: pagar", () => {
 });
 
 test.describe("cortes y pagos: enlaces desde otras pantallas", () => {
-    test("el tablero enlaza la fila de corte de la agenda y «Pagar» con regreso a inicio", async ({
+    test("el tablero enlaza la fila de corte de la agenda y «Pagar» (estado cerrado por pagar) con regreso a inicio", async ({
         page,
         request,
     }) => {
         const { user, api, visa } = await start(page, request);
-        await spend(api, visa.id, 88_000);
+        await api.addMovement(visa.id, {
+            type: "EXPENSE",
+            amountInCents: 88_000,
+            description: "Antes del corte",
+            date: civilNoon(-40),
+        });
         await open(page, user, "/");
         const cards = page.locator("zx-dashboard-credit-card-row").filter({ hasText: "Visa" });
         await expect(cards.getByRole("link", { name: /^Cortes/ })).toHaveCount(0);
@@ -544,6 +549,19 @@ test.describe("cortes y pagos: enlaces desde otras pantallas", () => {
         await page.getByRole("button", { name: "Confirmar pago" }).click();
         await expect(page).toHaveURL("/");
         await expect(toast(page, "Pago de $100.00 registrado")).toBeVisible();
+    });
+
+    test("con el estado cerrado en cero y cargos del ciclo siguiente el tablero ofrece «Cortes» y no «Pagar»", async ({
+        page,
+        request,
+    }) => {
+        const { user, api, visa } = await start(page, request);
+        await spend(api, visa.id, 88_000);
+        await open(page, user, "/");
+        const card = page.locator("zx-dashboard-credit-card-row").filter({ hasText: "Visa" });
+        await expect(card.getByRole("link", { name: /^Cortes/ })).toHaveAttribute("href", `/cortes/${visa.id}`);
+        await expect(card.getByRole("link", { name: /^Pagar/ })).toHaveCount(0);
+        await expect(page.locator("zx-dashboard-agenda [data-kind='CARD_PAYMENT']")).toHaveCount(0);
     });
 
     test("la tarjeta y el detalle de cuenta enlazan al ciclo y al pago con regreso a la cuenta", async ({

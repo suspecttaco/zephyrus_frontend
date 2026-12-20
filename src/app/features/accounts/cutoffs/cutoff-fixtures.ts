@@ -31,8 +31,42 @@ export function cutoff(patch: Partial<CardCutoff> = {}): CardCutoff {
         nextPaymentDueDate: "2027-01-04",
         currentPaymentDueDate: null,
         daysUntilPaymentDue: null,
+        statementCutOffDate: null,
+        statementDueDate: null,
+        daysUntilStatementDue: null,
+        statementBalanceInCents: null,
+        statementPaidInCents: null,
+        payableInCents: null,
+        unbilledInCents: null,
         ...patch,
     };
+}
+
+export function cutoffWithStatement(patch: Partial<CardCutoff> = {}): CardCutoff {
+    return cutoff({
+        statementCutOffDate: "2026-12-10",
+        statementDueDate: "2026-12-18",
+        daysUntilStatementDue: 6,
+        statementBalanceInCents: 100_000,
+        statementPaidInCents: 0,
+        payableInCents: 100_000,
+        unbilledInCents: 0,
+        ...patch,
+    });
+}
+
+export function cutoffSettled(patch: Partial<CardCutoff> = {}): CardCutoff {
+    return cutoffWithStatement({
+        statementBalanceInCents: 0,
+        payableInCents: 0,
+        unbilledInCents: 182_483,
+        balanceInCents: 182_483,
+        ...patch,
+    });
+}
+
+export function cutoffOverdue(patch: Partial<CardCutoff> = {}): CardCutoff {
+    return cutoffWithStatement({ statementDueDate: "2026-12-08", daysUntilStatementDue: -4, ...patch });
 }
 
 export function movement(patch: Partial<CycleMovement> = {}): CycleMovement {
@@ -129,6 +163,9 @@ export function totals(patch: Partial<CycleTotals> = {}): CycleTotals {
         owedFromProjectedInCents: 0,
         owedToMeInCents: 0,
         ownShareInCents: 170_000,
+        statementBalanceInCents: null,
+        statementPaidInCents: null,
+        payableInCents: null,
         ...patch,
     };
 }

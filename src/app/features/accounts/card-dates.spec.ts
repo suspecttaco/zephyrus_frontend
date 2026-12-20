@@ -159,3 +159,73 @@ describe("cardDates", () => {
         expect(result.pending?.statementCutOff).toBe("2026-12-18");
     });
 });
+
+const STATE = {
+    statementCutOffDate: "2026-12-10",
+    statementDueDate: "2026-12-28",
+    daysUntilStatementDue: 9,
+    statementBalanceInCents: 100_000,
+    statementPaidInCents: 0,
+    payableInCents: 100_000,
+    unbilledInCents: 0,
+} as const;
+
+describe("cardDates con el estado cerrado", () => {
+    it("payable > 0: el pendiente sale del corte, la fecha límite y los días del estado", () => {
+        const result = cardDates(input({ ...STATE, currentPaymentDueDate: "2026-12-30" }), "2026-12-19");
+        expect(result.pending).toEqual({ statementCutOff: "2026-12-10", dueDate: "2026-12-28", days: 9 });
+        expect(result.deadline).toBe("2026-12-28");
+        expect(result.open).toEqual({ cutOff: "2027-01-18", dueDate: "2027-01-28", days: 40 });
+    });
+
+    it("estado vencido: el pendiente sigue ahí con días negativos", () => {
+        const result = cardDates(
+            input({ ...STATE, statementDueDate: "2026-12-15", daysUntilStatementDue: -4, currentPaymentDueDate: null }),
+            "2026-12-19",
+        );
+        expect(result.pending).toEqual({ statementCutOff: "2026-12-10", dueDate: "2026-12-15", days: -4 });
+        expect(result.deadline).toBe("2026-12-15");
+    });
+
+    it("payable 0 con saldo cargado: no hay pendiente aunque currentPaymentDueDate exista", () => {
+        const result = cardDates(
+            input({ ...STATE, statementBalanceInCents: 0, payableInCents: 0, unbilledInCents: 182_483 }),
+            "2026-12-19",
+        );
+        expect(result.pending).toBeNull();
+        expect(result.deadline).toBe("2027-01-28");
+    });
+
+    it("sin la fecha límite del estado (sin días de pago) no hay pendiente", () => {
+        const result = cardDates(
+            input({ ...STATE, statementDueDate: null, daysUntilStatementDue: null }),
+            "2026-12-19",
+        );
+        expect(result.pending).toBeNull();
+    });
+
+    it("sin días en el estado los calcula con today", () => {
+        expect(cardDates(input({ ...STATE, daysUntilStatementDue: null }), "2026-12-19").pending?.days).toBe(9);
+    });
+
+    it("campos null o undefined: rige la derivación anterior", () => {
+        const nulls = { ...STATE, payableInCents: null };
+        expect(cardDates(input(nulls), "2026-12-19").pending).toEqual({
+            statementCutOff: "2026-12-18",
+            dueDate: "2026-12-28",
+            days: 9,
+        });
+        expect(cardDates(input({}), "2026-12-19").pending?.statementCutOff).toBe("2026-12-18");
+    });
+
+    it("deadline coincide con paymentDeadlineOf también con estado", () => {
+        const cases = [
+            input({ ...STATE }),
+            input({ ...STATE, payableInCents: 0 }),
+            input({ ...STATE, statementDueDate: null, daysUntilStatementDue: null }),
+        ];
+        for (const card of cases) {
+            expect(cardDates(card, "2026-12-19").deadline).toBe(paymentDeadlineOf(card));
+        }
+    });
+});

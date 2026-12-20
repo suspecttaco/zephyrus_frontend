@@ -2,7 +2,18 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { query, spacedText } from "@app/testing/dom";
 import { DashboardAccountsComponent } from "./dashboard-accounts.component";
-import { card, EFECTIVO, emptySummary, fullSummary, NOMINA, ORO, VISA } from "./dashboard-fixtures";
+import {
+    card,
+    EFECTIVO,
+    emptySummary,
+    fullSummary,
+    NOMINA,
+    ORO,
+    overdueCard,
+    payableCard,
+    settledCard,
+    VISA,
+} from "./dashboard-fixtures";
 import type { DashboardAccounts, DashboardCard } from "./dashboard-model";
 
 function setup(accounts: DashboardAccounts, cards: readonly DashboardCard[] = [card()], canWrite = true) {
@@ -62,14 +73,16 @@ describe("DashboardAccountsComponent: secciones", () => {
         expect(spacedText(query(v.el, "[data-testid='credit-heading']"))).toBe("· $2,550.00 este mes");
     });
 
-    it("no hay «Por tarjeta», «Tus tarjetas» ni la leyenda de lo que te deben", () => {
+    it("no hay «Por tarjeta» ni «Tus tarjetas»; la barra de tres tramos vive en la propia tarjeta", () => {
         const v = setup(withItems({ [VISA]: { owedToMeInCents: 100_000, ownShareInCents: 270_000 } }), [
             card({ owedToMeInCents: 100_000, ownShareInCents: 270_000 }),
         ]);
         expect(v.text()).not.toContain("Por tarjeta");
         expect(v.text()).not.toContain("Tus tarjetas");
         expect(v.el.querySelector("[data-testid='your-cards']")).toBeNull();
-        expect(v.el.querySelector("zx-split-bar")).toBeNull();
+        const bars = v.el.querySelectorAll("zx-dashboard-credit-card-row zx-split-bar");
+        expect(bars).toHaveLength(1);
+        expect(v.el.querySelectorAll("zx-split-bar")).toHaveLength(1);
     });
 
     it("las tarjetas se ordenan por fecha límite de pago", () => {
@@ -88,12 +101,69 @@ describe("DashboardAccountsComponent: secciones", () => {
     });
 });
 
+describe("DashboardAccountsComponent: estado cerrado de las tarjetas", () => {
+    const twoCards = () => {
+        const base = fullSummary().accounts;
+        return { ...base, items: [...base.items, second()] };
+    };
+    const names = (el: HTMLElement) =>
+        [...query(el, "[data-testid='type-section-CREDIT']").querySelectorAll("zx-dashboard-credit-card-row a")]
+            .filter((a) => a.getAttribute("href")?.startsWith("/cuentas/"))
+            .map((a) => a.textContent.trim());
+
+    it("el estado por pagar va primero y la tarjeta ya pagada (payable 0) después, aunque su fecha sea anterior", () => {
+        const cards = [
+            payableCard({ accountId: VISA, statementDueDate: "2026-12-26", daysUntilStatementDue: 14 }),
+            settledCard({
+                accountId: ORO,
+                name: "Oro",
+                currentPaymentDueDate: "2026-12-14",
+                nextPaymentDueDate: "2027-01-14",
+            }),
+        ];
+        expect(names(setup(twoCards(), cards).el)).toEqual(["Visa Clásica", "Oro"]);
+    });
+
+    it("un estado vencido sin pagar encabeza el orden", () => {
+        const cards = [
+            payableCard({ accountId: VISA, statementDueDate: "2026-12-26" }),
+            overdueCard({ accountId: ORO, name: "Oro" }),
+        ];
+        expect(names(setup(twoCards(), cards).el)).toEqual(["Oro", "Visa Clásica"]);
+    });
+
+    it("cada tarjeta decide su botón: «Pagar» con estado por pagar o vencido y «Cortes» con payable 0", () => {
+        const cards = [payableCard({ accountId: VISA }), settledCard({ accountId: ORO, name: "Oro" })];
+        const v = setup(twoCards(), cards);
+        const rows = [...v.el.querySelectorAll("zx-dashboard-credit-card-row")];
+        const byName = (name: string) => rows.find((row) => spacedText(row).includes(name));
+        expect(byName("Visa Clásica")?.querySelector("[data-testid='card-pay-link']")).not.toBeNull();
+        expect(byName("Visa Clásica")?.querySelector("[data-testid='card-cutoffs-link']")).toBeNull();
+        expect(byName("Oro")?.querySelector("[data-testid='card-pay-link']")).toBeNull();
+        expect(byName("Oro")?.querySelector("[data-testid='card-cutoffs-link']")).not.toBeNull();
+        TestBed.resetTestingModule();
+        const overdue = setup(twoCards(), [overdueCard({ accountId: VISA })]);
+        expect(overdue.el.querySelector("[data-testid='card-pay-link']")).not.toBeNull();
+    });
+
+    it("«este mes» de Crédito suma el payable del mes con el vencido incluido y no el de payable 0", () => {
+        const cards = [
+            payableCard({ accountId: VISA }),
+            overdueCard({ accountId: ORO, name: "Oro" }),
+            settledCard({ accountId: "otra" }),
+        ];
+        const v = setup(twoCards(), cards);
+        expect(spacedText(query(v.el, "[data-testid='credit-heading']"))).toBe("· 25 % usado ($3,400.00 este mes)");
+    });
+});
+
 describe("DashboardAccountsComponent: filas de débito y efectivo", () => {
-    it("cada fila enlaza al detalle y muestra solo nombre y saldo, débito primero y luego efectivo", () => {
+    it("cada fila enlaza al detalle y muestra nombre, tipo de la cuenta de débito y saldo, débito primero y luego efectivo", () => {
         const v = setup(fullSummary().accounts);
         const links = [...v.el.querySelectorAll("li > a[href^='/cuentas/']")];
         expect(links.map((a) => a.getAttribute("href"))).toEqual([`/cuentas/${NOMINA}`, `/cuentas/${EFECTIVO}`]);
-        expect(spacedText(links[0])).toBe("Nómina BBVA $18,450.00");
+        expect(spacedText(links[0])).toBe("Nómina BBVA Cuenta de débito $18,450.00");
+        expect(spacedText(links[1])).toBe("Efectivo $1,550.00");
     });
 
     it("un saldo negativo lleva signo y tono de error", () => {
@@ -116,7 +186,7 @@ describe("DashboardAccountsComponent: tarjetas", () => {
         const rows = v.el.querySelectorAll("zx-dashboard-credit-card-row");
         expect(rows).toHaveLength(1);
         expect(spacedText(rows[0])).toContain("Visa Clásica");
-        expect(spacedText(rows[0])).toContain("Crédito usado");
+        expect(spacedText(rows[0])).toContain("Deuda $3,700.00");
     });
 });
 
@@ -152,6 +222,7 @@ describe("DashboardAccountsComponent: estados y entrada", () => {
     it("las tarjetas de crédito van en una columna y las demás cuentas en una lista con divisores", () => {
         const v = setup(fullSummary().accounts);
         expect(query(v.el, "[data-testid='type-section-CREDIT'] ul").className).toContain("flex-col");
-        expect(query(v.el, "[data-testid='type-section-DEBIT_CASH'] ul").className).toContain("divide-y");
+        expect(query(v.el, "[data-testid='type-section-DEBIT_CASH'] ul").className).toContain("flex-col");
+        expect(query(v.el, "[data-testid='type-section-DEBIT_CASH']").className).toContain("border-t");
     });
 });

@@ -66,13 +66,25 @@ describe("DashboardPeopleComponent: te deben", () => {
         expect(row.querySelector("details")).toBeNull();
     });
 
-    it("un contacto muestra nombre, «Contacto» e importe, sin enlaces ni desglose", () => {
+    it("un contacto muestra nombre, «Contacto» e importe y enlaza a su ficha, sin desglose", () => {
         const v = setup(owedWith({ persons: [luis()] }));
         const row = query(v.el, "ul > li");
         expect(spacedText(row)).toBe("Luis Contacto $300.00");
-        expect(row.querySelector("a")).toBeNull();
+        const link = query(row, "[data-testid='person-link']");
+        expect(link.getAttribute("href")).toBe("/personas/a1000000-0000-4000-8000-000000000001");
+        expect(link.getAttribute("aria-label")).toBe("Ver a Luis");
+        expect(row.querySelectorAll("a")).toHaveLength(1);
         expect(v.text()).not.toContain("Exigible ya");
         expect(v.text()).not.toContain("Ver detalle");
+    });
+
+    it("un co-miembro de hogar muestra «Integrante del hogar» sin enlace", () => {
+        const v = setup(
+            owedWith({ persons: [person({ kind: "USER", name: "Dora", iOweInCents: 0, owedToMeInCents: 30_000 })] }),
+        );
+        const row = query(v.el, "ul > li");
+        expect(row.querySelector("a")).toBeNull();
+        expect(spacedText(row)).toBe("Dora Integrante del hogar $300.00");
     });
 
     it("una persona con deuda en ambos sentidos muestra solo lo que te debe", () => {

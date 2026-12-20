@@ -1,19 +1,19 @@
 import {
     card,
-    concepts,
     emptySummary,
     fullSummary,
-    household,
     ORO,
-    person,
+    overdueCard,
+    payableCard,
+    settledCard,
     upcoming,
-    VISA,
 } from "./dashboard-fixtures";
-import type { DashboardSummary, DashboardUpcomingItem } from "./dashboard-model";
+import type { DashboardCard, DashboardSummary, DashboardUpcomingItem } from "./dashboard-model";
 import {
     buildOwesMonth,
     installmentCoverage,
     monthEndIso,
+    monthSplit,
     requestDays,
     splitUpcoming,
     upcomingIncomplete,
@@ -35,121 +35,101 @@ const installment = (patch: Partial<DashboardUpcomingItem> = {}) =>
     });
 
 function board(patch: Partial<DashboardSummary> = {}): DashboardSummary {
+    const base = summaryOf([card({ dueThisMonthInCents: 330_000 })], 90_000);
+    return { ...base, ...patch };
+}
+
+function summaryOf(cards: DashboardCard[], householdsInCents: number): DashboardSummary {
+    const cardsInCents = cards.reduce((sum, item) => sum + item.dueThisMonthInCents, 0);
     const base = emptySummary();
     return emptySummary({
         owes: {
             ...base.owes,
-            month: { month: "2026-12", cardsInCents: 330_000, householdsInCents: 90_000, totalInCents: 420_000 },
-            cards: [
-                card({
-                    accountId: VISA,
-                    name: "Visa Oro",
-                    cutOffDay: 18,
-                    paymentDueDays: 10,
-                    currentPaymentDueDate: "2026-12-28",
-                    daysUntilPaymentDue: 16,
-                    nextCutOffDate: "2027-01-18",
-                    nextPaymentDueDate: "2027-01-28",
-                    dueThisMonthInCents: 250_000,
-                }),
-                card({
-                    accountId: ORO,
-                    name: "Sin fecha",
-                    cutOffDay: null,
-                    paymentDueDays: null,
-                    currentPaymentDueDate: null,
-                    daysUntilPaymentDue: null,
-                    nextCutOffDate: null,
-                    nextPaymentDueDate: null,
-                    dueThisMonthInCents: 80_000,
-                }),
-                card({
-                    accountId: "otra",
-                    name: "Fuera del mes",
-                    usedCreditInCents: 40_000,
-                    dueThisMonthInCents: 0,
-                }),
-                card({ accountId: "en-cero", name: "En cero", usedCreditInCents: 0, dueThisMonthInCents: 0 }),
-            ],
-            households: [
-                household({ groupId: "g1", name: "Casa Roma", iOweInCents: 60_000 }),
-                household({ groupId: "g2", name: "Depa", iOweInCents: 30_000 }),
-            ],
-            householdsTruncated: true,
-            persons: [person()],
+            month: {
+                month: "2026-12",
+                cardsInCents,
+                householdsInCents,
+                totalInCents: cardsInCents + householdsInCents,
+            },
+            cards,
         },
-        ...patch,
     });
 }
 
-describe("buildOwesMonth: tarjetas", () => {
-    it("lista solo las tarjetas con monto en el mes, en el orden recibido, y las filas suman el subtotal", () => {
-        const view = buildOwesMonth(board());
-        expect(view.cards.map((row) => [row.name, row.amountInCents])).toEqual([
-            ["Visa Oro", 250_000],
-            ["Sin fecha", 80_000],
-        ]);
-        expect(view.cards.reduce((sum, row) => sum + row.amountInCents, 0)).toBe(view.cardsInCents);
+function expectCuadra(summary: DashboardSummary) {
+    const split = monthSplit(summary);
+    expect(split.householdsInCents + split.ownShareInCents + split.owedToMeInCents).toBe(split.totalInCents);
+    expect(split.totalInCents).toBe(summary.owes.month.totalInCents);
+    return split;
+}
+
+describe("monthSplit: Hogares + Tu parte + Te deben = cabecera", () => {
+    it("(a) estado de 100 000 que vence este mes", () => {
+        const split = expectCuadra(
+            summaryOf([payableCard({ payableInCents: 100_000, dueThisMonthInCents: 100_000 })], 60_000),
+        );
+        expect(split).toEqual({
+            householdsInCents: 60_000,
+            ownShareInCents: 100_000,
+            owedToMeInCents: 0,
+            totalInCents: 160_000,
+        });
     });
 
-    it("la fecha y el rótulo salen del estado al que pertenece el pago (current ?? next)", () => {
-        const [visa, sinFecha] = buildOwesMonth(board()).cards;
-        expect(visa).toMatchObject({ state: "closed", days: 16 });
-        expect(visa.dates.pending).toEqual({ statementCutOff: "2026-12-18", dueDate: "2026-12-28", days: 16 });
-        expect(sinFecha).toMatchObject({ state: "none", days: null });
+    it("(b) estado vencido de un mes anterior: aporta su payable y la suma cuadra", () => {
+        const split = expectCuadra(summaryOf([overdueCard()], 0));
+        expect(split.ownShareInCents).toBe(90_000);
+        expect(split.totalInCents).toBe(90_000);
     });
 
-    it("una tarjeta sin pago pendiente usa el ciclo abierto", () => {
-        const summary = board();
-        summary.owes.cards[0] = {
-            ...summary.owes.cards[0],
-            currentPaymentDueDate: null,
-            daysUntilPaymentDue: null,
-        };
-        const [row] = buildOwesMonth(summary).cards;
-        expect(row.state).toBe("open");
-        expect(row.dates.open).toMatchObject({ cutOff: "2027-01-18", dueDate: "2027-01-28" });
-        expect(row.days).toBe(47);
+    it("(c) lo que te deben se topa con lo que vence: no excede el payable de la tarjeta", () => {
+        const split = expectCuadra(
+            summaryOf(
+                [payableCard({ payableInCents: 100_000, dueThisMonthInCents: 100_000, owedToMeInCents: 400_000 })],
+                0,
+            ),
+        );
+        expect(split).toMatchObject({ ownShareInCents: 0, owedToMeInCents: 100_000 });
     });
 
-    it("cuenta aparte las tarjetas con deuda y pago fuera del mes, sin las que están en cero", () => {
-        expect(buildOwesMonth(board()).outsideMonthCards).toBe(1);
+    it("(d) tarjeta con todos los campos null: rige el saldo completo y también cuadra", () => {
+        const split = expectCuadra(
+            summaryOf([card({ dueThisMonthInCents: 250_000, owedToMeInCents: 50_000 })], 30_000),
+        );
+        expect(split).toMatchObject({ ownShareInCents: 200_000, owedToMeInCents: 50_000, totalInCents: 280_000 });
+    });
+
+    it("una tarjeta con estado en cero (caso del humano) no aporta aunque tenga deuda cargada", () => {
+        const split = expectCuadra(summaryOf([settledCard()], 0));
+        expect(split).toEqual({ householdsInCents: 0, ownShareInCents: 0, owedToMeInCents: 0, totalInCents: 0 });
+    });
+
+    it("suma todas las tarjetas, incluso las sin crédito usado o con monto en cero", () => {
+        const split = expectCuadra(
+            summaryOf(
+                [
+                    payableCard({ dueThisMonthInCents: 100_000, owedToMeInCents: 30_000 }),
+                    overdueCard({ owedToMeInCents: 90_000 }),
+                    settledCard({ owedToMeInCents: 10_000 }),
+                    card({ usedCreditInCents: 0, dueThisMonthInCents: 0 }),
+                    card({ dueThisMonthInCents: 75_000, owedToMeInCents: 5_000 }),
+                ],
+                45_000,
+            ),
+        );
+        expect(split).toEqual({
+            householdsInCents: 45_000,
+            ownShareInCents: 70_000 + 0 + 70_000,
+            owedToMeInCents: 30_000 + 90_000 + 5_000,
+            totalInCents: 45_000 + 100_000 + 90_000 + 75_000,
+        });
     });
 });
 
-describe("buildOwesMonth: hogares y personas", () => {
-    it("cada hogar es una fila con su importe y las filas suman el subtotal", () => {
-        const view = buildOwesMonth(board());
-        expect(view.households.map((row) => [row.name, row.amountInCents])).toEqual([
-            ["Casa Roma", 60_000],
-            ["Depa", 30_000],
-        ]);
-        expect(view.households.reduce((sum, row) => sum + row.amountInCents, 0)).toBe(view.householdsInCents);
-        expect(view.householdsTruncated).toBe(true);
-        expect(view.persons).toHaveLength(1);
-    });
-
-    it("los conceptos del hogar se calculan desde lo que debes, sin importes en cero", () => {
-        const view = buildOwesMonth(
-            board({
-                owes: {
-                    ...board().owes,
-                    households: [
-                        household({
-                            byConcept: concepts({
-                                LOAN: { iOweInCents: 10_000, lineCount: 1 },
-                                HOUSEHOLD_EXPENSE: { iOweInCents: 50_000, lineCount: 4 },
-                                SETTLEMENT: { owedToMeInCents: 5_000, lineCount: 1 },
-                            }),
-                        }),
-                    ],
-                },
-            }),
-        );
-        expect(view.households[0].byConcept.map((concept) => [concept.concept, concept.cents])).toEqual([
-            ["HOUSEHOLD_EXPENSE", 50_000],
-            ["LOAN", 10_000],
-        ]);
+describe("buildOwesMonth: cabecera", () => {
+    it("toma los totales del backend sin recalcular", () => {
+        const view = buildOwesMonth(summaryOf([payableCard()], 60_000));
+        expect(view).toMatchObject({ totalInCents: 310_000, cardsInCents: 250_000, householdsInCents: 60_000 });
     });
 });
 
@@ -179,13 +159,6 @@ describe("buildOwesMonth: cuotas a plazos", () => {
         ];
         const view = buildOwesMonth(board({ upcoming: { windowDays: 30, truncated: false, items } }));
         expect(view.installments).toMatchObject({ totalInCents: 45_000, count: 3 });
-        expect(view.installments?.byCard.map((group) => [group.accountName, group.subtotalInCents])).toEqual([
-            ["Visa Clásica", 20_000],
-            ["Oro", 25_000],
-        ]);
-        const lines = view.installments?.byCard.flatMap((group) => group.lines) ?? [];
-        expect(lines.reduce((sum, line) => sum + line.amountInCents, 0)).toBe(45_000);
-        expect(lines[0]).toMatchObject({ overdue: true, number: 2, total: 12 });
         expect(view.installments?.coverage).toEqual({ complete: true, throughDate: null });
     });
 
