@@ -151,22 +151,38 @@ export function dueBadge(input: DueInput | undefined, debtInCents: number): DueB
     if (input === undefined) {
         return null;
     }
-    const deadline = paymentDeadlineOf(input);
-    if (debtInCents > 0 && deadline !== null) {
-        const days =
-            input.daysUntilPaymentDue ??
-            (input.daysUntilCutOff != null && input.paymentDueDays != null
-                ? input.daysUntilCutOff + input.paymentDueDays
-                : null);
-        if (days !== null && days >= 0) {
-            return badgeFor(ACCOUNT_TEXTS.paymentDueBadge(days), days);
-        }
+    const payment = paymentBadge(input, debtInCents);
+    if (payment !== null) {
+        return payment;
     }
     const cutOff = input.daysUntilCutOff;
     if (cutOff != null && cutOff >= 0 && cutOff <= WARNING_DAYS) {
         return badgeFor(ACCOUNT_TEXTS.cutOffBadge(cutOff), cutOff);
     }
     return null;
+}
+
+// Con el estado de cuenta solo avisa el monto por pagar; el respaldo anterior rige cuando el backend no lo trae.
+function paymentBadge(input: DueInput, debtInCents: number): DueBadge | null {
+    const statement = statementOf(input);
+    if (statement !== null) {
+        if (statement.payableInCents <= 0 || statement.days === null) {
+            return null;
+        }
+        return statement.days < 0
+            ? { text: ACCOUNT_TEXTS.overdueBadge(-statement.days), tone: "error", icon: "error" }
+            : badgeFor(ACCOUNT_TEXTS.paymentDueBadge(statement.days), statement.days);
+    }
+    const deadline = paymentDeadlineOf(input);
+    if (debtInCents <= 0 || deadline === null) {
+        return null;
+    }
+    const days =
+        input.daysUntilPaymentDue ??
+        (input.daysUntilCutOff != null && input.paymentDueDays != null
+            ? input.daysUntilCutOff + input.paymentDueDays
+            : null);
+    return days !== null && days >= 0 ? badgeFor(ACCOUNT_TEXTS.paymentDueBadge(days), days) : null;
 }
 
 function badgeFor(text: string, days: number): DueBadge {

@@ -109,6 +109,7 @@ function presetType(value: string | null): AccountType {
                     </div>
                     <zx-text-field
                         [label]="texts.name"
+                        [placeholder]="texts.namePlaceholder"
                         autocomplete="off"
                         data-autofocus
                         [formField]="accountForm.name"
