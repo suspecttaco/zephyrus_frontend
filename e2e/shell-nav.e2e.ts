@@ -386,11 +386,10 @@ test.describe("shell: móvil", () => {
         expect(["zx-fade-in", "none"]).toContain(reduced);
     });
 
-    test("el indicador de la barra inferior se desliza hacia la pestaña activa", async ({ page, request }) => {
+    test("la barra inferior no lleva indicador: la pestaña activa se marca con color", async ({ page, request }) => {
         await loggedIn(page, request);
-        const indicator = page.getByTestId("bottom-nav-indicator");
-        const first = await indicator.boundingBox();
+        await expect(page.getByTestId("bottom-nav-indicator")).toHaveCount(0);
         await goToNav(page, "Cuentas");
-        await expect.poll(async () => (await indicator.boundingBox())?.x ?? 0).toBeGreaterThan((first?.x ?? 0) + 10);
+        await expect(mobileNav(page).locator("[aria-current='page']")).toHaveClass(/text-primary/);
     });
 });

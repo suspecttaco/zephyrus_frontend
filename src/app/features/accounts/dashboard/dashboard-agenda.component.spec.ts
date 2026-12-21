@@ -127,6 +127,12 @@ describe("DashboardAgendaComponent: filas", () => {
         expect(spacedText(v.rows()[2])).toContain("En 8 días");
     });
 
+    it("el pago de hoy lleva «Vence hoy» en el apoyo y el de otro día no", () => {
+        const v = setup(build([recurring("a", "2026-12-12", 0), recurring("b", "2026-12-20", 8)]));
+        expect(spacedText(v.rows()[0])).toContain("Visa · Vence hoy");
+        expect(spacedText(v.rows()[1])).not.toContain("Vence hoy");
+    });
+
     it("las filas urgentes llevan insignia con tono de advertencia o error y no solo color", () => {
         const v = setup(
             build([recurring("late", "2026-12-10", -2, { overdue: true }), recurring("soon", "2026-12-15", 3)]),

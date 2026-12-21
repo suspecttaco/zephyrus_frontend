@@ -1,4 +1,6 @@
+import { BreakpointObserver } from "@angular/cdk/layout";
 import { TestBed } from "@angular/core/testing";
+import { of } from "rxjs";
 import { provideRouter } from "@angular/router";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
@@ -13,13 +15,17 @@ const visa = (patch: Partial<Item> = {}): Item => ({ ...fullSummary().accounts.i
 function setup(
     account: Item = visa(),
     data: DashboardCard | null = card(),
-    options: { canWrite?: boolean; today?: string } = {},
+    options: { canWrite?: boolean; today?: string; phone?: boolean } = {},
 ) {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([]),
             { provide: NOW, useValue: () => new Date("2026-12-19T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+            {
+                provide: BreakpointObserver,
+                useValue: { observe: () => of({ matches: options.phone === true, breakpoints: {} }) },
+            },
         ],
     });
     const fixture = TestBed.createComponent(DashboardCreditCardRowComponent);
@@ -35,6 +41,8 @@ function setup(
         text: () => spacedText(el),
     };
 }
+
+const flatText = (el: Element) => el.textContent.replace(/\s+/g, " ").trim();
 
 const BASE_DATES = {
     cutOffDay: 18,
@@ -55,6 +63,13 @@ describe("DashboardCreditCardRowComponent: cifras y barra", () => {
         expect(spacedText(query(v.el, "[data-testid='card-available']"))).toBe("$7,500.00 disp.");
         expect(spacedText(query(v.el, "[data-testid='card-limit']"))).toBe("$10,000.00");
         expect(query(v.el, "a").getAttribute("href")).toBe(`/cuentas/${visa().id}`);
+    });
+
+    it("en móvil la deuda y el límite van en pesos enteros y el disponible conserva los centavos", () => {
+        const v = setup(visa(), card(), { phone: true });
+        expect(v.text()).toContain("Deuda $3,700 / $10,000 (37%)");
+        expect(spacedText(query(v.el, "[data-testid='card-available']"))).toBe("$7,500.00 disp.");
+        expect(v.el.querySelector("[data-testid='card-open-due']")?.classList.contains("hidden")).toBe(true);
     });
 
     it("con reserva de compras a plazos pinta tres tramos: tu parte, por cobrar y reservado a rayas", () => {
@@ -99,7 +114,7 @@ describe("DashboardCreditCardRowComponent: cifras y barra", () => {
                 dueThisMonthInCents: 0,
             }),
         );
-        expect(spacedText(query(v.el, "[data-testid='card-open-dates']"))).toBe(
+        expect(flatText(query(v.el, "[data-testid='card-open-dates']"))).toBe(
             "Límite $10,000.00 · Corte 18 ene, pago 28 ene",
         );
         expect(v.el.querySelector("zx-progress-bar")).toBeNull();
@@ -205,14 +220,14 @@ describe("DashboardCreditCardRowComponent: detalle y fechas", () => {
 
     it("con pago en el mes la línea de fechas empieza con «Mes: $X» (el payable del mes)", () => {
         const v = setup(visa(), card({ ...BASE_DATES, dueThisMonthInCents: 250_000 }));
-        expect(spacedText(query(v.el, "[data-testid='card-open-dates']"))).toBe(
+        expect(flatText(query(v.el, "[data-testid='card-open-dates']"))).toBe(
             "Mes: $2,500.00 · Corte 18 ene, pago 28 ene",
         );
     });
 
     it("un estado vencido de un mes anterior también aporta a «Mes»", () => {
         const v = setup(visa(), overdueCard({ ...BASE_DATES }));
-        expect(spacedText(query(v.el, "[data-testid='card-open-dates']"))).toBe(
+        expect(flatText(query(v.el, "[data-testid='card-open-dates']"))).toBe(
             "Mes: $900.00 · Corte 18 ene, pago 28 ene",
         );
     });
@@ -220,7 +235,7 @@ describe("DashboardCreditCardRowComponent: detalle y fechas", () => {
     it("con payable 0 no hay línea «Mes» y solo queda el ciclo abierto", () => {
         const v = setup(visa(), settledCard({ ...BASE_DATES }));
         expect(v.text()).not.toContain("Mes:");
-        expect(spacedText(query(v.el, "[data-testid='card-open-dates']"))).toBe("Corte 18 ene, pago 28 ene");
+        expect(flatText(query(v.el, "[data-testid='card-open-dates']"))).toBe("Corte 18 ene, pago 28 ene");
     });
 
     it("sin pago pendiente solo queda el ciclo abierto y sin corte lo dice", () => {
@@ -228,7 +243,7 @@ describe("DashboardCreditCardRowComponent: detalle y fechas", () => {
             visa(),
             card({ ...BASE_DATES, currentPaymentDueDate: null, daysUntilPaymentDue: null, dueThisMonthInCents: 0 }),
         );
-        expect(only.text()).toContain("Corte 18 ene, pago 28 ene");
+        expect(flatText(query(only.el, "[data-testid='card-open-dates']"))).toContain("Corte 18 ene, pago 28 ene");
         TestBed.resetTestingModule();
         const none = setup(
             visa(),

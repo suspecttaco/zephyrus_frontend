@@ -13,7 +13,7 @@ function setup(
     fixture.componentRef.setInput("accounts", accounts);
     fixture.componentRef.setInput("month", month);
     fixture.componentRef.setInput("dueInCents", extra.due ?? 300_000);
-    fixture.componentRef.setInput("date", "sábado, 19 de diciembre");
+    fixture.componentRef.setInput("date", "sábado 19 de diciembre");
     fixture.componentRef.setInput("updated", extra.updated === undefined ? "13:36" : extra.updated);
     fixture.componentRef.setInput("userName", extra.userName ?? "Ana Gómez");
     fixture.detectChanges();
@@ -36,7 +36,7 @@ describe("DashboardBalanceComponent: apertura", () => {
     it("la línea superior lleva la fecha, «Actualizado a las» con aria-live y el nombre", () => {
         const v = setup();
         expect(spacedText(query(v.el, "[data-testid='hero-kicker']"))).toBe(
-            "sábado, 19 de diciembre · Actualizado a las 13:36 · Ana Gómez",
+            "sábado 19 de diciembre · Actualizado a las 13:36 · Ana Gómez",
         );
         const updated = query(v.el, "[data-testid='updated']");
         expect(updated.getAttribute("aria-live")).toBe("polite");
@@ -45,7 +45,7 @@ describe("DashboardBalanceComponent: apertura", () => {
 
     it("sin hora ni nombre la línea superior solo trae la fecha", () => {
         const v = setup(undefined, undefined, { updated: null, userName: "" });
-        expect(spacedText(query(v.el, "[data-testid='hero-kicker']"))).toBe("sábado, 19 de diciembre");
+        expect(spacedText(query(v.el, "[data-testid='hero-kicker']"))).toBe("sábado 19 de diciembre");
         expect(v.el.querySelector("[data-testid='updated']")).toBeNull();
     });
 
@@ -96,11 +96,11 @@ describe("DashboardBalanceComponent: recuadros, barra y cifras", () => {
 
     it("la barra de egresos sobre ingresos dice el porcentaje y mide lo gastado", () => {
         const v = setup();
-        expect(v.text("flow-percent")).toBe("25 % gastado");
+        expect(v.text("flow-percent")).toBe("25% gastado");
         expect(v.text("total-transfer")).toBe("Transferencias (1): $10.00");
         const bar = query(v.el, "[data-testid='spent-bar']");
         expect(bar.getAttribute("role")).toBe("img");
-        expect(bar.getAttribute("aria-label")).toContain("gastaste 25 % de tus ingresos");
+        expect(bar.getAttribute("aria-label")).toContain("gastaste 25% de tus ingresos");
         const [kept, spent] = [...bar.children] as HTMLElement[];
         expect(spent.style.width).toBe("25%");
         expect(kept.style.width).toBe("75%");
@@ -140,8 +140,12 @@ describe("DashboardBalanceComponent: anillos del móvil", () => {
         expect(rings.querySelectorAll("zx-ring-gauge")).toHaveLength(2);
         expect(v.text("credit-ring-amount")).toBe("$3,700.00");
         expect(v.text("flow-ring-amount")).toBe("$1,250.00");
-        expect(spacedText(query(v.el, "[data-testid='credit-ring']"))).toContain("25 %");
-        expect(spacedText(query(v.el, "[data-testid='flow-ring']"))).toContain("25 %");
+        expect(rings.className).toContain("grid-cols-2");
+        expect(rings.className).not.toContain("min-[400px]");
+        expect(spacedText(query(v.el, "[data-testid='credit-ring']"))).toContain("Uso crédito");
+        expect(spacedText(query(v.el, "[data-testid='flow-ring']"))).toContain("Flujo gasto");
+        expect(spacedText(query(v.el, "[data-testid='credit-ring']"))).toContain("25%");
+        expect(spacedText(query(v.el, "[data-testid='flow-ring']"))).toContain("25%");
     });
 
     it("cada anillo tiene su aria-label con las cifras", () => {
@@ -149,7 +153,7 @@ describe("DashboardBalanceComponent: anillos del móvil", () => {
         const labels = [...v.el.querySelectorAll("zx-ring-gauge")].map((ring) => ring.getAttribute("aria-label"));
         expect(labels[0]).toBe("Uso del crédito: 25 % usado. Usado $3,700.00, disponible $7,500.00, límite $10,000.00");
         expect(labels[1]).toBe(
-            "Flujo del mes: gastaste 25 % de tus ingresos. Ingresos $5,000.00, gastos $1,250.00, neto $3,750.00",
+            "Flujo del mes: gastaste 25% de tus ingresos. Ingresos $5,000.00, gastos $1,250.00, neto $3,750.00",
         );
     });
 

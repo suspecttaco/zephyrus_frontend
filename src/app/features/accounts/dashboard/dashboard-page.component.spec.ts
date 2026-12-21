@@ -117,14 +117,18 @@ describe("DashboardPageComponent: carga", () => {
         expect(v.one().request.params.get("upcomingDays")).toBe(requested);
     });
 
-    it("mientras carga: un solo h1 con el saludo y la fecha larga, esqueleto con aria-busy y sin botones de cuerpo", async () => {
+    it("mientras carga: un solo h1 con el saludo y la fecha larga, esqueleto con aria-busy, sin cabecera de página que desplace el contenido y sin botones de cuerpo", async () => {
         const v = await open();
         expect(v.el.querySelectorAll("h1")).toHaveLength(1);
         expect(query(v.el, "h1").textContent.trim()).toBe("Hola, Ana López");
-        expect(query(v.el, "zx-page-header p").textContent).toContain("Sábado, 12 de diciembre");
+        expect(query(v.el, "h1").classList.contains("sr-only")).toBe(true);
+        expect(v.el.querySelector("zx-page-header")).toBeNull();
         const skeleton = query(v.el, "zx-dashboard-skeleton");
         expect(skeleton.getAttribute("aria-busy")).toBe("true");
-        expect(skeleton.querySelectorAll("zx-skeleton").length).toBeGreaterThan(5);
+        expect(skeleton.getAttribute("role")).toBe("status");
+        for (const block of ["hero", "rings", "agenda", "recent", "people", "month", "accounts"]) {
+            expect(skeleton.querySelector(`[data-testid='skeleton-${block}']`), block).not.toBeNull();
+        }
         expect(v.el.querySelector("[data-testid='body-refresh']")).toBeNull();
         await v.respond(v.one(), fullSummary());
         expect(v.el.querySelector("zx-dashboard-skeleton")).toBeNull();
@@ -138,7 +142,7 @@ describe("DashboardPageComponent: carga", () => {
         expect(headings).toHaveLength(1);
         expect(spacedText(headings[0])).toBe("Tu liquidez disponible hoy es $20,000.00");
         const kicker = spacedText(query(v.el, "[data-testid='hero-kicker']"));
-        expect(kicker).toBe("Sábado, 12 de diciembre · Actualizado a las 12:05 · Ana López");
+        expect(kicker).toBe("Sábado 12 de diciembre · Actualizado a las 12:05 · Ana López");
         expect(v.el.querySelectorAll("[data-testid='updated']")).toHaveLength(1);
         expect(query(v.el, "[data-testid='updated']").getAttribute("aria-live")).toBe("polite");
     });
@@ -566,7 +570,7 @@ describe("DashboardPageComponent: vacíos y roles", () => {
     it("con la zona del usuario: al cambiarla y volver al Inicio se pide /tablero otra vez y la línea superior usa el día de la nueva zona", async () => {
         const v = await open("/", "MEMBER", { now: "2026-12-18T06:30:00Z", userZone: true });
         await v.respond(v.one(), fullSummary());
-        expect(query(v.el, "[data-testid='hero-kicker']").textContent).toContain("Viernes, 18 de diciembre");
+        expect(query(v.el, "[data-testid='hero-kicker']").textContent).toContain("Viernes 18 de diciembre");
         await v.harness.navigateByUrl("/otra");
         await settle(v.fixture);
         setFormat({ locale: "es-MX", currency: "MXN", timeZone: "America/Mazatlan" });
@@ -575,7 +579,7 @@ describe("DashboardPageComponent: vacíos y roles", () => {
         const pending = v.requests();
         expect(pending).toHaveLength(1);
         await v.respond(pending[0], fullSummary());
-        expect(query(v.el, "[data-testid='hero-kicker']").textContent).toContain("Jueves, 17 de diciembre");
+        expect(query(v.el, "[data-testid='hero-kicker']").textContent).toContain("Jueves 17 de diciembre");
     });
 });
 

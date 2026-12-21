@@ -30,7 +30,7 @@ describe("flowPercent y spentBar", () => {
 
 describe("anillos", () => {
     it.each([
-        [month(10_000, 3_000), "success", 30],
+        [month(10_000, 3_000), "warning", 30],
         [month(10_000, 8_000), "warning", 80],
         [month(10_000, 12_000), "error", 100],
         [month(0, 100), "error", 100],

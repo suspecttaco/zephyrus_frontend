@@ -58,6 +58,12 @@ describe("AccountCardComponent", () => {
         ).toContain("text-error");
     });
 
+    it("crédito: la columna del importe tiene ancho fijo para que una deuda enorme no mueva la barra", () => {
+        const v = setup(creditAccount({ creditLimitInCents: 200_000_000 }));
+        const grid = v.el.querySelector("article")?.className ?? "";
+        expect(grid).toContain("lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_9rem_auto]");
+    });
+
     it("crédito: deuda cargada, barra con 31 %, límite y «Corte día 18 · Disponible $27,700.00»", () => {
         const { el, text } = setup(creditAccount());
         expect(text()).toContain("$12,300.00");

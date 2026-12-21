@@ -254,7 +254,7 @@ test.describe("inicio rediseñado: estado cerrado de la tarjeta", () => {
     test("estado vencido con saldo por pagar: fila «Venció hace 5 días» con su importe, «Pagar» y Debes este mes cuadra", async ({
         page,
         request,
-    }) => {
+    }, info) => {
         const cutOffDay = dayOfMonth(civilToday(-10));
         test.skip(cutOffDay > 28, "El día de corte máximo es 28");
         const user = await registerViaApi(request, newUser());
@@ -293,7 +293,7 @@ test.describe("inicio rediseñado: estado cerrado de la tarjeta", () => {
         const card = page.locator("zx-dashboard-credit-card-row").filter({ hasText: "Liverpool" });
         await expect(card.getByTestId("card-pay-link")).toBeVisible();
         await expect(card.getByTestId("card-cutoffs-link")).toHaveCount(0);
-        await expect(card.getByTestId("card-used")).toContainText("$1,900.00");
+        await expect(card.getByTestId("card-used")).toHaveText(info.project.name === "mobile" ? "$1,900" : "$1,900.00");
         const month = page.locator("zx-dashboard-month-total");
         await expect(month.getByTestId("month-total")).toHaveText("$1,500.00");
         const own = cents(await month.getByTestId("owes-own").textContent());

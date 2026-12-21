@@ -178,3 +178,52 @@ test.describe("cuentas: geometría", () => {
         info.annotations.push({ type: "medidas", description: report.join(" | ") });
     });
 });
+
+test.describe("cuentas: barra de uso con deudas enormes", () => {
+    for (const width of [360, 768, 1024, 1280]) {
+        test(`la barra conserva su posición y su ancho con una deuda de siete cifras a ${String(width)} px`, async ({
+            page,
+            request,
+        }) => {
+            await page.setViewportSize({ width, height: 900 });
+            const user = await registerViaApi(request, newUser());
+            const session = await accountsApi(request, user);
+            await mockUnreadCount(page, 0);
+            for (const [name, spent] of [
+                ["Tarjeta Chica", 45_000],
+                ["Tarjeta Grande", 123_456_789],
+            ] as const) {
+                const card = await session.create({
+                    name,
+                    type: "CREDIT",
+                    creditLimitInCents: 200_000_000,
+                    cutOffDay: dayOfMonth(civilToday(9)),
+                    paymentDueDays: 20,
+                });
+                await session.addMovement(card.id, { type: "EXPENSE", amountInCents: spent, description: "Cargo" });
+            }
+            await signIn(page, user);
+            await page.goto("/cuentas");
+            const bars = async () => {
+                const boxes: { x: number; width: number }[] = [];
+                for (const name of ["Tarjeta Chica", "Tarjeta Grande"]) {
+                    const bar = page
+                        .locator("zx-account-card", { hasText: name })
+                        .locator("[role='progressbar']")
+                        .first();
+                    await expect(bar).toBeVisible();
+                    const box = await bar.boundingBox();
+                    if (box === null) {
+                        throw new Error(`Sin caja para la barra de ${name}`);
+                    }
+                    boxes.push({ x: box.x, width: box.width });
+                }
+                return boxes;
+            };
+            const [small, big] = await bars();
+            expect(Math.abs(big.x - small.x)).toBeLessThanOrEqual(1);
+            expect(Math.abs(big.width - small.width)).toBeLessThanOrEqual(1);
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+        });
+    }
+});

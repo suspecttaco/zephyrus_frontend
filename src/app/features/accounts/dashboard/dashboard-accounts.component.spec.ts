@@ -55,7 +55,7 @@ describe("DashboardAccountsComponent: secciones", () => {
         expect(v.el.querySelector("section")?.getAttribute("aria-labelledby")).toBe("dash-accounts-title");
         expect(v.sections()).toEqual(["CREDIT", "DEBIT_CASH"]);
         const headings = [...v.el.querySelectorAll("h3")].map((h) => spacedText(h));
-        expect(headings).toEqual(["Crédito · 25 % usado ($2,500.00 este mes)", "Débito (1) y efectivo (1)"]);
+        expect(headings).toEqual(["Crédito · 25% usado ($2,500.00 este mes)", "Débito (1) y efectivo (1)"]);
     });
 
     it("sin tarjetas solo queda la sección de débito, sin conteo de cuentas", () => {
@@ -153,7 +153,7 @@ describe("DashboardAccountsComponent: estado cerrado de las tarjetas", () => {
             settledCard({ accountId: "otra" }),
         ];
         const v = setup(twoCards(), cards);
-        expect(spacedText(query(v.el, "[data-testid='credit-heading']"))).toBe("· 25 % usado ($3,400.00 este mes)");
+        expect(spacedText(query(v.el, "[data-testid='credit-heading']"))).toBe("· 25% usado ($3,400.00 este mes)");
     });
 });
 

@@ -10,7 +10,7 @@ export interface Measurable {
 
 export type TouchAxis = "width" | "height" | "both";
 
-// Desde 768 px el tablero copia las medidas del mockup (botones y chips de 32 px); en móvil rige el piso de 44 px.
+// Medidas del mockup: desde 768 px botones y chips de 32 px; en móvil (inicio_m_vil) cada botón, pastilla y enlace de acción lleva min-h-11 (44 px).
 export const DESKTOP_CONTROL_MIN = 32;
 
 export function controlMin(project: string): number {

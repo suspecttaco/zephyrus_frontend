@@ -284,6 +284,88 @@ test.describe("inicio: geometría del tablero", () => {
         expect(data.docHeight).toBeLessThanOrEqual(MAX_HEIGHT[412]);
     });
 
+    for (const width of [390, 360]) {
+        test(`el tablero móvil sigue las medidas del mockup a ${String(width)} px`, async ({ page, request }, info) => {
+            test.skip(info.project.name !== "mobile", "Las medidas móviles se leen en el proyecto móvil");
+            await page.setViewportSize({ width, height: 900 });
+            await seed(page, request, async (session) => {
+                const card = await session.create({
+                    name: "Tarjeta Medida",
+                    type: "CREDIT",
+                    creditLimitInCents: 2_000_000,
+                    cutOffDay: dayOfMonth(civilToday(3)),
+                    paymentDueDays: 20,
+                });
+                await session.addMovement(card.id, {
+                    type: "EXPENSE",
+                    amountInCents: 500_000,
+                    description: "Compra",
+                    date: civilNoon(-1),
+                });
+            });
+            const hero = page.locator("zx-dashboard-balance");
+            await expect(hero).toBeVisible();
+
+            const title = await page.locator("#dash-hero-title").evaluate((el) => {
+                const style = getComputedStyle(el);
+                return [style.fontSize, style.lineHeight, style.fontWeight, style.letterSpacing];
+            });
+            expect(title).toEqual(["28px", "34px", "600", "-0.25px"]);
+
+            const sideBySide = async (selector: string) => {
+                const boxes = await page.locator(selector).evaluateAll((els) =>
+                    els.map((el) => {
+                        const r = el.getBoundingClientRect();
+                        return { top: Math.round(r.top), left: Math.round(r.left) };
+                    }),
+                );
+                return boxes.length === 2 && boxes[0].top === boxes[1].top && boxes[0].left < boxes[1].left;
+            };
+            expect(await sideBySide("[data-testid='balance-rings'] > *")).toBe(true);
+
+            const flow = page.getByTestId("flow-percent");
+            await expect(flow).toHaveText(/\d+% gastado/);
+            const barHeight = await page
+                .locator("zx-dashboard-credit-card-row zx-split-bar, zx-dashboard-credit-card-row zx-progress-bar")
+                .first()
+                .evaluate((el) => el.getBoundingClientRect().height);
+            expect(barHeight).toBe(8);
+
+            const padding = await page
+                .locator("main")
+                .first()
+                .evaluate((el) => getComputedStyle(el).paddingBottom);
+            expect(padding).toBe("112px");
+
+            const nav = page.locator("zx-bottom-nav");
+            const navBox = await nav.evaluate((el) => {
+                const style = getComputedStyle(el);
+                return { height: el.getBoundingClientRect().height, border: style.borderTopWidth };
+            });
+            expect(navBox).toEqual({ height: 64, border: "1px" });
+            for (const id of [
+                "total-net",
+                "credit-available",
+                "credit-ring-amount",
+                "flow-ring-amount",
+                "type-box-DEBIT",
+                "type-box-CASH",
+                "after-month",
+            ]) {
+                const lines = await page
+                    .getByTestId(id)
+                    .evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+                expect(lines, `${id} en una sola línea a ${String(width)}`).toBeLessThan(1.5);
+            }
+            const heroHeight = await hero
+                .locator("section")
+                .first()
+                .evaluate((el) => el.getBoundingClientRect().height);
+            expect(heroHeight).toBeLessThanOrEqual(width === 360 ? 500 : 480);
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+        });
+    }
+
     for (const width of [360, 412, 1280]) {
         test(`tarjeta con nombre largo e importe grande no desborda a ${String(width)} px`, async ({
             page,

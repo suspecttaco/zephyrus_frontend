@@ -1,4 +1,6 @@
+import { BreakpointObserver } from "@angular/cdk/layout";
 import { TestBed } from "@angular/core/testing";
+import { of } from "rxjs";
 import { provideRouter } from "@angular/router";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
@@ -6,17 +8,24 @@ import type { GlobalMovement } from "../movements/movement-model";
 import { globalMovement } from "./dashboard-fixtures";
 import { DashboardRecentComponent } from "./dashboard-recent.component";
 
-function setup(movements: GlobalMovement[], canWrite = true) {
+function setup(movements: GlobalMovement[], canWrite = true, extra: { today?: string; phone?: boolean } = {}) {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([]),
             { provide: NOW, useValue: () => new Date("2026-12-12T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+            {
+                provide: BreakpointObserver,
+                useValue: { observe: () => of({ matches: extra.phone === true, breakpoints: {} }) },
+            },
         ],
     });
     const fixture = TestBed.createComponent(DashboardRecentComponent);
     fixture.componentRef.setInput("movements", movements);
     fixture.componentRef.setInput("canWrite", canWrite);
+    if (extra.today !== undefined) {
+        fixture.componentRef.setInput("today", extra.today);
+    }
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     return { fixture, el, rows: () => [...el.querySelectorAll("zx-dashboard-movement-row")] };
@@ -61,7 +70,7 @@ describe("DashboardRecentComponent", () => {
         );
         const v = setup(movements);
         expect(v.rows()).toHaveLength(10);
-        expect(query(v.el, "h2").textContent.trim()).toBe("Movimientos recientes");
+        expect(query(v.el, "h2").textContent.trim()).toBe("Movimientos de hoy");
         expect(query(v.el, "ul").getAttribute("aria-label")).toBe("Lista de movimientos");
     });
 
@@ -189,5 +198,25 @@ describe("DashboardRecentComponent: filtro local", () => {
     it("sin movimientos no hay filtro, solo el estado vacío", () => {
         const v = setup([]);
         expect(v.el.querySelector("zx-dashboard-segmented")).toBeNull();
+    });
+
+    it("con la fecha de hoy solo lista los movimientos de hoy y, si no hay, lo dice", () => {
+        const todays = globalMovement({ id: "hoy", date: "2026-12-06T15:00:00.000Z", description: "De hoy" });
+        const old = globalMovement({ id: "ayer", date: "2026-12-05T15:00:00.000Z", description: "De ayer" });
+        const v = setup([todays, old], true, { today: "2026-12-06" });
+        expect(v.rows()).toHaveLength(1);
+        expect(spacedText(v.rows()[0])).toContain("De hoy");
+        TestBed.resetTestingModule();
+        const none = setup([old], true, { today: "2026-12-06" });
+        expect(none.rows()).toHaveLength(0);
+        expect(spacedText(query(none.el, "[data-testid='recent-none-today']"))).toBe("Hoy no hay movimientos");
+        expect(none.el.querySelector("zx-empty-state")).toBeNull();
+    });
+
+    it("en móvil muestra todas las filas sin «Ver N más»", () => {
+        const many = Array.from({ length: 9 }, (_, index) => globalMovement({ id: `m${String(index)}` }));
+        const v = setup(many, true, { phone: true });
+        expect(v.rows()).toHaveLength(9);
+        expect(v.el.querySelector("zx-disclosure")).toBeNull();
     });
 });
