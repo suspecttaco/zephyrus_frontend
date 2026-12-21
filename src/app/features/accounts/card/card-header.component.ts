@@ -181,14 +181,6 @@ const WARNING_PERCENT = 90;
                 <button
                     type="button"
                     [class]="compactAction + ' border border-outline-variant bg-surface text-on-surface'"
-                    data-testid="cycle-shortcut"
-                    (click)="viewChange.emit('ciclo')"
-                >
-                    {{ cardTexts.cutoffsAndPayments }}
-                </button>
-                <button
-                    type="button"
-                    [class]="compactAction + ' border border-outline-variant bg-surface text-on-surface'"
                     aria-controls="card-details"
                     [attr.aria-expanded]="detailsOpen() ? 'true' : 'false'"
                     data-testid="details-toggle"

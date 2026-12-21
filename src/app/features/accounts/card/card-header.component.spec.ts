@@ -96,10 +96,12 @@ describe("CardHeaderComponent", () => {
         expect(emitted.views).toEqual(["pagos"]);
     });
 
-    it("«Cortes y pagos» del móvil lleva a la pestaña del ciclo", () => {
-        const { el, emitted } = render(CARD, { view: "pagos" });
-        query(el, "[data-testid='cycle-shortcut']").click();
-        expect(emitted.views).toEqual(["ciclo"]);
+    it("la fila móvil solo trae «Pagar» (con deuda) y «Detalles», sin «Cortes y pagos»", () => {
+        const { el } = render(CARD);
+        expect(el.querySelector("[data-testid='cycle-shortcut']")).toBeNull();
+        expect(el.textContent).not.toContain("Cortes y pagos");
+        expect(el.querySelector("[data-testid='pay-card-compact']")).not.toBeNull();
+        expect(el.querySelector("[data-testid='details-toggle']")).not.toBeNull();
     });
 
     it("«Detalles» abre y cierra el panel con Editar y Eliminar", () => {

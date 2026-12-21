@@ -19,7 +19,6 @@ export const CARD_TEXTS = {
               : `Corte en ${String(days)} días · ${day}`,
     paymentLimit: (date: string, days: number) => `Pago límite: ${date} (${untilText(days)})`,
     payShort: "Pagar",
-    cutoffsAndPayments: "Cortes y pagos",
     details: "Detalles",
     detailsRegion: "Detalles de la tarjeta",
 

@@ -150,7 +150,8 @@ test.describe("detalle unificado de tarjeta", () => {
         await spend(api, visa.id, 120_000);
         await open(page, user, `/cuentas/${visa.id}`);
         await expect(tab(page, "Ciclo y movimientos")).toBeVisible();
-        await expect(page.getByTestId("cycle-shortcut")).toBeVisible();
+        await expect(page.getByTestId("details-toggle")).toBeVisible();
+        await expect(page.getByTestId("cycle-shortcut")).toHaveCount(0);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 });
