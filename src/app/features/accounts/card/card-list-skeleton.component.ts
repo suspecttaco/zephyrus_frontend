@@ -4,7 +4,6 @@ const BAR = "zx-skeleton-block rounded-sm bg-surface-container";
 const BAR_STRONG = "zx-skeleton-block rounded-sm bg-surface-container-high";
 const PILL = "zx-skeleton-block rounded-full bg-surface-container";
 
-// Esqueleto de las pestañas de compras a plazos y de historial de pagos: una cabecera y dos filas.
 @Component({
     selector: "zx-card-list-skeleton",
     changeDetection: ChangeDetectionStrategy.OnPush,

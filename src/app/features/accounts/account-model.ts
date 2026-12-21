@@ -25,12 +25,6 @@ export const TYPE_ICONS: Record<AccountType, string> = {
     CASH: "payments",
 };
 
-export const TYPE_TONES: Record<AccountType, BadgeTone> = {
-    DEBIT: "info",
-    CREDIT: "warning",
-    CASH: "success",
-};
-
 export interface AccountFormValue {
     name: string;
     type: AccountType;
@@ -124,13 +118,6 @@ export function groupAccounts<T extends OrderableAccount>(
     return ACCOUNT_TYPES.map((type) => ({ type, accounts: sorted.filter((item) => item.type === type) })).filter(
         (group) => group.accounts.length > 0,
     );
-}
-
-export function orderAccounts<T extends OrderableAccount>(
-    items: readonly T[],
-    urgency?: ReadonlyMap<string, UrgencyInput>,
-): T[] {
-    return groupAccounts(items, urgency).flatMap((group) => group.accounts);
 }
 
 export interface DueInput extends UrgencyInput {

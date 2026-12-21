@@ -3,6 +3,7 @@ import { RouterLink } from "@angular/router";
 import {
     formatDate,
     formatMoney,
+    modalLink,
     NOW,
     ProgressBarComponent,
     SplitBarComponent,
@@ -64,8 +65,9 @@ type AccountItem = DashboardAccounts["items"][number];
                 <a
                     class="shrink-0"
                     [class]="payClasses"
-                    [routerLink]="['/cortes', account().id, 'pagar']"
-                    [queryParams]="{ origen: 'inicio' }"
+                    [routerLink]="payLink()"
+                    [relativeTo]="null"
+                    queryParamsHandling="preserve"
                     data-testid="card-pay-link"
                     >{{ texts.cardPayLink }}<span class="sr-only"> {{ account().name }}</span></a
                 >
@@ -196,7 +198,10 @@ export class DashboardCreditCardRowComponent {
         };
     });
     protected readonly barVariant = computed(() => ((this.percent() ?? 0) >= 90 ? "warning" : "normal"));
-    protected readonly canPay = computed(() => this.canWrite() && (owesStatement(this.card()) ?? this.used() > 0));
+    protected readonly canPay = computed(
+        () => this.canWrite() && (owesStatement(this.card()) === true || this.used() > 0),
+    );
+    protected readonly payLink = computed(() => modalLink("tarjeta", this.account().id, "pagar"));
     protected readonly dates = computed(() => {
         const data = this.card();
         return data === null ? null : cardDates(data, this.today());

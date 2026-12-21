@@ -18,6 +18,7 @@ import {
     ErrorStateComponent,
     formatDate,
     formatMoney,
+    modalLink,
     MoneyPipe,
     NOW,
     TIME_ZONE,
@@ -66,9 +67,13 @@ const MAX_STAGGER = 6;
                     [message]="canWrite() ? texts.historyEmptyMessage : texts.historyEmptyReaderMessage"
                 >
                     @if (canWrite() && hasDebt()) {
-                        <a [class]="primaryClasses" [routerLink]="payLink()" [queryParams]="{ origen: 'cuenta' }">{{
-                            accountTexts.payCard
-                        }}</a>
+                        <a
+                            [class]="primaryClasses"
+                            [routerLink]="payLink()"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
+                            >{{ accountTexts.payCard }}</a
+                        >
                     }
                 </zx-empty-state>
             } @else {
@@ -99,7 +104,8 @@ const MAX_STAGGER = 6;
                             <a
                                 class="inline-flex min-h-11 items-center gap-gutter-xs rounded-full bg-primary px-gutter-md font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary max-md:hidden"
                                 [routerLink]="payLink()"
-                                [queryParams]="{ origen: 'cuenta' }"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 data-testid="pay-card"
                             >
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span>
@@ -209,8 +215,8 @@ export class CardPaymentsTabComponent {
         return error instanceof ApiError ? error.status : 0;
     }
 
-    protected payLink(): string[] {
-        return ["/cortes", this.accountId(), "pagar"];
+    protected payLink() {
+        return modalLink("tarjeta", this.accountId(), "pagar");
     }
 
     protected origin(payment: CardPayment): string {

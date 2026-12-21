@@ -119,6 +119,7 @@ const MAX_STAGGER = 6;
                                 [index]="stagger(i)"
                                 [canWrite]="canWrite()"
                                 [mobileActions]="false"
+                                [incomingAsIncome]="true"
                                 (removeRequested)="removeRequested.emit($event)"
                             />
                         }

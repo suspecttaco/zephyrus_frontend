@@ -90,7 +90,7 @@ const WARNING_PERCENT = 90;
                                 </span>
                             }
                             @if (data().nextPaymentDueDate; as due) {
-                                <span class="text-outline" aria-hidden="true">·</span>
+                                <span class="text-base text-outline" aria-hidden="true">·</span>
                                 <span class="font-body text-body-md tabular-nums" data-testid="payment-limit">{{
                                     cardTexts.paymentLimit(due | zxDate: "medium", limitDays())
                                 }}</span>
@@ -116,7 +116,8 @@ const WARNING_PERCENT = 90;
                                 class="inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full border border-outline-variant bg-surface px-gutter-md py-gutter-sm text-on-surface transition-colors duration-state-change hover:bg-surface-container"
                                 [class]="focus"
                                 [routerLink]="payLink()"
-                                [queryParams]="{ origen: 'cuenta' }"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 data-testid="pay-card"
                             >
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span>
@@ -171,7 +172,8 @@ const WARNING_PERCENT = 90;
                     <a
                         [class]="compactAction + ' bg-primary text-on-primary'"
                         [routerLink]="payLink()"
-                        [queryParams]="{ origen: 'cuenta' }"
+                        [relativeTo]="null"
+                        queryParamsHandling="preserve"
                         data-testid="pay-card-compact"
                     >
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">payments</span>
@@ -499,7 +501,7 @@ export class CardHeaderComponent {
     protected readonly installmentsShort = computed(() => plainMoney(this.data().installmentDebtInCents));
     protected readonly totalDebt = computed(() => formatMoney(this.data().totalDebtInCents));
     protected readonly editLink = computed(() => modalLink("cuenta", this.data().accountId, "editar"));
-    protected readonly payLink = computed(() => ["/cortes", this.data().accountId, "pagar"]);
+    protected readonly payLink = computed(() => modalLink("tarjeta", this.data().accountId, "pagar"));
     protected readonly chip = computed(() => {
         const days = this.data().daysUntilCutOff;
         return days === null ? null : cutOffChip(days);

@@ -139,7 +139,7 @@ export class AccountDetailPageComponent {
             }
         });
         void this.load();
-        onModalOutcome(["account-saved"], (event) => {
+        onModalOutcome(["account-saved", "card-paid"], (event) => {
             if (event.id === this.accountId) {
                 this.reloads.update((value) => value + 1);
                 void this.refreshSummary();

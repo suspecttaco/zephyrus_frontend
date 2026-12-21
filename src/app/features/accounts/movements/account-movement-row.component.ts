@@ -187,6 +187,8 @@ export class AccountMovementRowComponent {
     readonly canWrite = input(false);
     // El mockup móvil del ciclo de la tarjeta dibuja filas sin acciones.
     readonly mobileActions = input(true);
+    // En el ciclo de una tarjeta el abono que llega por transferencia se pinta como ingreso.
+    readonly incomingAsIncome = input(false);
     readonly removeRequested = output<Movement>();
 
     protected readonly texts = MOVEMENT_TEXTS;
@@ -194,7 +196,10 @@ export class AccountMovementRowComponent {
     protected readonly chip = CHIP;
     protected readonly view = computed(() => describeMovement(this.movement(), this.accountId(), this.names()));
     protected readonly iconClasses = computed(() => ICON_TONES[this.view().tone]);
-    protected readonly amountClasses = computed(() => AMOUNT_TONES[this.view().tone]);
+    protected readonly amountClasses = computed(() => {
+        const view = this.view();
+        return AMOUNT_TONES[this.incomingAsIncome() && view.kind === "transfer-in" ? "success" : view.tone];
+    });
     protected readonly editPolicy = computed(() => movementEditPolicy(this.movement()));
     protected readonly deletePolicy = computed(() => movementDeletePolicy(this.movement()));
     protected readonly deleteReason = computed(() => {

@@ -7,6 +7,7 @@ import {
     paymentLink,
     usagePercentOf,
     ALERT_DAYS,
+    type AlertLink,
     type DashboardAlert,
     type DashboardCard,
     type DashboardSummary,
@@ -26,7 +27,7 @@ export const CUTOFF_AMOUNT_LIMIT = 4;
 
 export interface AgendaAction {
     label: string;
-    commands: readonly string[];
+    commands: AlertLink["commands"];
     queryParams?: Readonly<Record<string, string>>;
     context: string;
     emphasis: AgendaEmphasis;

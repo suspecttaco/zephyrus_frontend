@@ -280,7 +280,7 @@ export class AccountsPageComponent {
 
     constructor() {
         void this.load();
-        onModalOutcome(["account-saved"], (event) => {
+        onModalOutcome(["account-saved", "card-paid"], (event) => {
             void this.reload(event.id);
         });
     }

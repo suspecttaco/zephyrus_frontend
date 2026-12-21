@@ -165,7 +165,7 @@ export type PlanAction =
     | { kind: "unknown" }
     | { kind: "none" };
 
-// Solo mira la marca de saldo directo de F10: ni recalcula montos ni deduce cadenas de pagos.
+// Solo mira la marca de saldo directo del servidor: ni recalcula montos ni deduce cadenas de pagos.
 export function planAction(row: PlanRow, ctx: ActionContext): PlanAction {
     if (row.mark === null) {
         return { kind: "unknown" };
