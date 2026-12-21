@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
-import { ConfirmDialogService, NOW, TIME_ZONE } from "@app/shared";
+import { ConfirmDialogService, ModalOutcome, NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { creditAccount, creditSummary, ID } from "../account-fixtures";
 import { cycleView, movement, NOMINA_ID, payment, paymentPage } from "../cutoffs/cutoff-fixtures";
@@ -224,13 +224,15 @@ describe("CardInstallmentsTabComponent", () => {
         const http = providers();
         const fixture = TestBed.createComponent(CardInstallmentsTabComponent);
         const emitted: CycleParams[] = [];
+        const changed: true[] = [];
         fixture.componentInstance.paramsChange.subscribe((next) => emitted.push(next));
+        fixture.componentInstance.changed.subscribe(() => changed.push(true));
         fixture.componentRef.setInput("summary", SUMMARY);
         fixture.componentRef.setInput("canWrite", canWrite);
         fixture.componentRef.setInput("params", { ...PARAMS, view: "plazos", status });
         document.body.append(fixture.nativeElement as HTMLElement);
         fixture.detectChanges();
-        return { fixture, http, emitted, el: fixture.nativeElement as HTMLElement };
+        return { fixture, http, emitted, changed, el: fixture.nativeElement as HTMLElement };
     }
 
     it("pide solo las compras de esta cuenta y activas, 20 por página", () => {
@@ -293,6 +295,32 @@ describe("CardInstallmentsTabComponent", () => {
         expect(query(el, "[data-testid='new-purchase-compact']").textContent).toContain("Nueva compra a plazos");
         const mobile = query(el, "section.md\\:hidden");
         expect(mobile.querySelector("zx-installment-actions")).not.toBeNull();
+    });
+
+    it("«Nueva compra a plazos» abre el modal de la tarjeta sobre la pestaña, con las dos variantes y el vacío", async () => {
+        const { http, fixture, el } = mount();
+        http.expectOne((r) => r.url === `${API}/compras-plazos`).flush(page([]));
+        await settle(fixture);
+        const expected = `/(modal:tarjeta/${ID}/nueva-compra)`;
+        for (const selector of [
+            "[data-testid='new-purchase']",
+            "[data-testid='new-purchase-compact']",
+            "zx-empty-state a",
+        ]) {
+            expect(query(el, selector).getAttribute("href")).toBe(expected);
+        }
+    });
+
+    it("al crearse una compra desde el modal recarga la lista y avisa al detalle", async () => {
+        const { http, fixture, el, changed } = mount();
+        http.expectOne((r) => r.url === `${API}/compras-plazos`).flush(page([]));
+        await settle(fixture);
+        TestBed.inject(ModalOutcome).emit({ type: "purchase-created", id: "p-9" });
+        await settle(fixture);
+        http.expectOne((r) => r.url === `${API}/compras-plazos`).flush(page([purchase({ id: "p-9" })]));
+        await settle(fixture);
+        expect(el.querySelectorAll("zx-card-installment-item")).toHaveLength(1);
+        expect(changed).toHaveLength(1);
     });
 
     it("un lector no ve «Nueva compra a plazos»", async () => {

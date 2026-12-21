@@ -6,12 +6,14 @@ import {
     coveredCount,
     coveredPercent,
     cycleChargeConflict,
+    fromCardState,
     type CycleConflict,
     maxPrepayable,
     monthlyFor,
     previewPrepay,
     reservedDebt,
     statusMeta,
+    STATUS_PILL_CLASSES,
 } from "./installment-model";
 
 describe("monthlyFor", () => {
@@ -233,5 +235,18 @@ describe("statusMeta y buildCreateBody", () => {
             monthlyPaymentInCents: 50_000,
         });
         expect(Object.keys(body)).toHaveLength(5);
+    });
+});
+
+describe("origen desde la tarjeta y colores de estado", () => {
+    it("el estado de navegación lleva la tarjeta de origen", () => {
+        expect(fromCardState("a3")).toEqual({ origen: "tarjeta", cuenta: "a3" });
+    });
+
+    it("cada estado de la compra tiene su color y coincide con los que ya traen etiqueta", () => {
+        expect(Object.keys(STATUS_PILL_CLASSES).sort()).toEqual(["ACTIVE", "CANCELLED", "SETTLED"]);
+        expect(STATUS_PILL_CLASSES.ACTIVE).toBe("bg-primary/10 text-primary");
+        expect(STATUS_PILL_CLASSES.SETTLED).toContain("bg-success-container");
+        expect(statusMeta("ACTIVE").label).toBe("Activa");
     });
 });

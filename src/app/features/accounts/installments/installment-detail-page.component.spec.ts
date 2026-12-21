@@ -37,7 +37,11 @@ async function settle(fixture: ComponentFixture<unknown>) {
     }
 }
 
-async function open(role: GlobalRole = "MEMBER", clock = { now: "2026-12-06T18:00:00Z", zone: "America/Mexico_City" }) {
+async function open(
+    role: GlobalRole = "MEMBER",
+    clock = { now: "2026-12-06T18:00:00Z", zone: "America/Mexico_City" },
+    state?: object,
+) {
     const confirm = vi.fn().mockResolvedValue(true);
     TestBed.configureTestingModule({
         providers: [
@@ -57,7 +61,11 @@ async function open(role: GlobalRole = "MEMBER", clock = { now: "2026-12-06T18:0
     const harness = await RouterTestingHarness.create();
     const http = TestBed.inject(HttpTestingController);
     document.body.append(harness.fixture.nativeElement as HTMLElement);
-    await harness.navigateByUrl(`/tarjetas/${PURCHASE_ID}`);
+    if (state === undefined) {
+        await harness.navigateByUrl(`/tarjetas/${PURCHASE_ID}`);
+    } else {
+        await TestBed.inject(Router).navigateByUrl(`/tarjetas/${PURCHASE_ID}`, { state });
+    }
     await settle(harness.fixture);
     const el = harness.fixture.nativeElement as HTMLElement;
     const view = {
@@ -78,6 +86,10 @@ async function open(role: GlobalRole = "MEMBER", clock = { now: "2026-12-06T18:0
             await settle(harness.fixture);
         },
         rows: () => [...el.querySelectorAll("zx-installment-calendar ol > li")],
+        metrics: () =>
+            [...el.querySelectorAll("[role='group'] > div")].map((metric) =>
+                [...metric.children].map((part) => part.textContent.trim()).join(" "),
+            ),
     };
     return view;
 }
@@ -85,33 +97,51 @@ async function open(role: GlobalRole = "MEMBER", clock = { now: "2026-12-06T18:0
 describe("InstallmentDetailPageComponent", () => {
     it("carga en cascada la compra y el resumen de su tarjeta y muestra las métricas", async () => {
         const view = await open();
-        expect(view.el.querySelector("zx-skeleton")).not.toBeNull();
+        const skeleton = query(view.el, "zx-installment-detail-skeleton");
+        expect(skeleton.getAttribute("role")).toBe("status");
+        expect(skeleton.getAttribute("aria-busy")).toBe("true");
+        expect(skeleton.querySelector(".zx-skeleton-block")).not.toBeNull();
+        expect(view.el.querySelectorAll("h1")).toHaveLength(0);
         await view.load(advancedPurchase());
+        expect(view.el.querySelector("zx-installment-detail-skeleton")).toBeNull();
+        expect(view.el.querySelectorAll("h1")).toHaveLength(1);
         expect(query(view.el, "h1").textContent.trim()).toBe("Refrigerador");
-        expect(view.text()).toContain("Activa");
-        expect(view.text()).toContain("Mensualidad $500.00");
-        expect(view.text()).toContain("Deuda restante $900.00");
-        expect(view.text()).toContain("Total de la compra $3,000.00");
-        expect(view.text()).toContain("Cubiertas 4 de 6");
-        expect(view.text()).toContain("Cargadas 1 · Adelantadas 3");
+        expect(query(view.el, "[data-testid='purchase-status']").textContent).toContain("Activa");
+        expect(view.metrics()).toEqual([
+            "Mensualidad $500.00",
+            "Deuda restante $900.00",
+            "Total de la compra $3,000.00",
+            "Mensualidades Cubiertas 4 de 6 Cargadas 1 · Adelantadas 3",
+        ]);
         expect(view.text()).toContain("Abono de $100.00 en la última mensualidad");
         expect(view.text()).toContain("Próximo cargo: 15 ene 2027 · $500.00");
         expect(query(view.el, "[role='progressbar']").getAttribute("aria-valuenow")).toBe("70");
     });
 
-    it("el enlace de regreso conserva la tarjeta y el nombre de la tarjeta enlaza a su cuenta", async () => {
+    it("el enlace de regreso dice «Volver a compras a plazos», conserva la tarjeta y el nombre de la tarjeta enlaza a su cuenta", async () => {
         const view = await open();
         await view.load(purchase());
-        const back = query(view.el, "a[href^='/tarjetas']");
-        expect(back.textContent).toContain("Volver a tarjetas y plazos");
+        const back = query(view.el, "[data-testid='back-link']");
+        expect(back.textContent).toContain("Volver a compras a plazos");
         expect(back.getAttribute("href")).toBe(`/tarjetas?cuenta=${CARD_ID}`);
         const links = [...view.el.querySelectorAll("a")].filter(
             (a) => a.getAttribute("href") === `/cuentas/${CARD_ID}`,
         );
-        expect(links.map((a) => a.textContent.replace(/\s+/g, " ").trim())).toEqual([
-            "credit_card Oro",
-            "receipt_long Ver movimientos de la tarjeta",
+        expect(links.map((a) => a.lastElementChild?.textContent.trim())).toEqual([
+            "Oro",
+            "Ver movimientos de la tarjeta",
         ]);
+    });
+
+    it("«Volver» regresa a la pestaña de plazos de la tarjeta si se llegó desde ahí", async () => {
+        const view = await open("MEMBER", undefined, { origen: "tarjeta", cuenta: CARD_ID });
+        expect(query(view.el, "[data-testid='back-link']").getAttribute("href")).toBe(
+            `/cuentas/${CARD_ID}?vista=plazos`,
+        );
+        await view.load(purchase());
+        expect(query(view.el, "[data-testid='back-link']").getAttribute("href")).toBe(
+            `/cuentas/${CARD_ID}?vista=plazos`,
+        );
     });
 
     it("muestra el calendario con la próxima fecha y las acciones", async () => {
@@ -150,8 +180,10 @@ describe("InstallmentDetailPageComponent", () => {
         const shown = view.el.querySelector("[data-testid='cycle-legend']");
         if (legend === null) {
             expect(shown).toBeNull();
+            expect(pay.getAttribute("aria-describedby")).toBeNull();
         } else {
             expect(shown?.textContent).toContain(legend);
+            expect(pay.getAttribute("aria-describedby")).toBe(shown?.id);
         }
     });
 
@@ -217,8 +249,7 @@ describe("InstallmentDetailPageComponent", () => {
     it("tras pagar se actualizan la compra y el resumen y la cifra resalta", async () => {
         const view = await open();
         await view.load(purchase());
-        const remaining = () =>
-            view.el.querySelectorAll<HTMLElement>("section[aria-labelledby='purchase-metrics'] article p")[1];
+        const remaining = () => query(view.el, "[role='group'] > div:nth-child(2) > span:nth-child(2)");
         expect(remaining().classList.contains("zx-value-flash")).toBe(false);
         query(view.el, "[data-testid='pay']").click();
         await settle(view.fixture);
@@ -232,8 +263,8 @@ describe("InstallmentDetailPageComponent", () => {
         await settle(view.fixture);
         view.http.expectOne({ method: "GET", url: `${API}/cuentas/${CARD_ID}/resumen` }).flush(SUMMARY);
         await settle(view.fixture);
-        expect(view.text()).toContain("Deuda restante $2,500.00");
-        expect(view.text()).toContain("Cubiertas 1 de 6");
+        expect(view.metrics()[1]).toBe("Deuda restante $2,500.00");
+        expect(view.metrics()[3]).toContain("Cubiertas 1 de 6");
         expect(view.rows()[0]?.textContent).toContain("Cargada");
         expect(view.toasts()).toContain("Mensualidad 1 de 6 pagada: $500.00.");
         expect(remaining().classList.contains("zx-value-flash")).toBe(true);
@@ -252,20 +283,22 @@ describe("InstallmentDetailPageComponent", () => {
         expect(view.router.url).toBe("/tarjetas");
     });
 
-    it("un lector ve el detalle y el calendario sin acciones", async () => {
+    it("un lector ve el detalle, el próximo cargo y el calendario sin acciones", async () => {
         const view = await open("READER");
         await view.load(purchase());
         expect(view.rows()).toHaveLength(6);
         expect(view.el.querySelectorAll("zx-installment-actions button")).toHaveLength(0);
+        expect(view.text()).toContain("Próximo cargo:");
     });
 
     it("las secciones entran escalonadas como el detalle de cuenta", async () => {
         const view = await open();
         await view.load(purchase());
-        const metrics = query(view.el, "section[aria-labelledby='purchase-metrics']");
-        expect(metrics.classList.contains("zx-item-in")).toBe(true);
-        expect(metrics.getAttribute("style")).toBe("--zx-index: 1;");
-        expect(query(view.el, "zx-installment-calendar").getAttribute("style")).toBe("--zx-index: 3;");
+        const sections = query(view.el, "zx-installment-detail-page").querySelectorAll(":scope > section");
+        expect(sections).toHaveLength(2);
+        expect([...sections].every((section) => section.classList.contains("zx-item-in"))).toBe(true);
+        expect(sections[1].getAttribute("style")).toBe("--zx-index: 1;");
+        expect(query(view.el, "zx-installment-calendar").getAttribute("style")).toBe("--zx-index: 2;");
         expect(query(view.el, "zx-installment-calendar").classList.contains("zx-item-in")).toBe(true);
     });
 });

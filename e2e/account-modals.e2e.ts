@@ -266,3 +266,75 @@ test.describe("alta y edición de cuentas como modales", () => {
         expect(colors.dialog).not.toBe(colors.page);
     });
 });
+
+test.describe("nueva compra a plazos como modal", () => {
+    test("un enlace directo sin origen abre el modal con la lista de tarjetas sobre Inicio y recargar lo conserva", async ({
+        page,
+        request,
+    }) => {
+        const { api } = await start(page, request);
+        await api.create({
+            name: "Oro",
+            type: "CREDIT",
+            creditLimitInCents: 5_000_000,
+            cutOffDay: 10,
+            paymentDueDays: 20,
+        });
+        await page.goto("/(modal:compras/nueva)");
+        await expect(dialog(page, "Nueva compra a plazos")).toBeVisible();
+        await expect(page.getByRole("radio", { name: /Oro/ })).toHaveAttribute("aria-checked", "true");
+        await page.reload();
+        await expect(dialog(page, "Nueva compra a plazos")).toBeVisible();
+        await expect(page).toHaveURL("/(modal:compras/nueva)");
+        await page.getByRole("button", { name: "Cancelar" }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL("/");
+    });
+
+    test("un lector no abre el modal de compra", async ({ page, request }) => {
+        await start(page, request);
+        await page.route("**/api/v1/auth/me", async (route) => {
+            const response = await route.fetch();
+            const body = (await response.json()) as Record<string, unknown>;
+            await route.fulfill({ response, json: { ...body, role: "READER" } });
+        });
+        await page.goto("/cuentas(modal:compras/nueva)");
+        await expect(page).toHaveURL("/cuentas");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+});
+
+test.describe("el fondo no se mueve con los modales", () => {
+    test("abrir y cerrar el modal conserva el scroll de la lista de cuentas", async ({ page, request }) => {
+        const { api } = await start(page, request);
+        for (let index = 0; index < 14; index += 1) {
+            await api.create({ name: `Cuenta ${String(index + 1).padStart(2, "0")}`, type: "DEBIT" });
+        }
+        await page.goto("/cuentas");
+        await expect(page.getByTestId("new-account")).toBeVisible();
+        const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
+        await page.evaluate(() => {
+            window.scrollTo(0, Math.floor((document.documentElement.scrollHeight - window.innerHeight) / 2));
+        });
+        await page.waitForTimeout(200);
+        const before = await scrollY();
+        expect(before).toBeGreaterThan(100);
+        await page
+            .locator("[data-testid='add-cash'], [data-testid='new-account']")
+            .first()
+            .evaluate((el) => {
+                (el as HTMLElement).click();
+            });
+        await expect(dialog(page, "Agregar nueva cuenta")).toBeVisible();
+        await page.waitForTimeout(400);
+        // Con el modal abierto el bloqueo de scroll fija el html y guarda la posición en `top`.
+        const during = await page.evaluate(
+            () => window.scrollY || -parseFloat(document.documentElement.style.top || "0"),
+        );
+        expect(Math.abs(during - before)).toBeLessThanOrEqual(1);
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await page.waitForTimeout(400);
+        expect(Math.abs((await scrollY()) - before)).toBeLessThanOrEqual(1);
+    });
+});

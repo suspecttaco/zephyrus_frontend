@@ -136,7 +136,7 @@ async function surfaces(page: Page, request: Request): Promise<Surface[]> {
         },
         {
             name: "nueva compra a plazos",
-            url: `/tarjetas/nueva?cuenta=${visa.id}`,
+            url: `/tarjetas(modal:tarjeta/${visa.id}/nueva-compra)`,
             ready: (p) => p.getByRole("heading", { name: "Nueva compra a plazos" }).first(),
         },
         {

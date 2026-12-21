@@ -1,5 +1,6 @@
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { Component } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { errorInterceptor } from "@app/core/api";
 import { ConfirmDialogService, NOW, TIME_ZONE } from "@app/shared";
@@ -58,6 +59,72 @@ function setup(
         cancel: () => queryButton(el, "[data-testid='cancel-plan']"),
     };
 }
+
+@Component({
+    selector: "zx-actions-host",
+    imports: [InstallmentActionsComponent],
+    template: `
+        <zx-installment-actions
+            [detail]="true"
+            [purchase]="purchase"
+            cardName="Oro"
+            [canWrite]="canWrite"
+            [cycleConflict]="conflict"
+        >
+            <p data-testid="projected">Próximo cargo</p>
+        </zx-installment-actions>
+    `,
+})
+class DetailHostComponent {
+    purchase = purchase({ paidInstallments: 1, nextChargeDate: "2027-01-15" });
+    canWrite = true;
+    conflict: CycleConflict | null = null;
+}
+
+describe("InstallmentActionsComponent: variante del detalle de la compra", () => {
+    function mount(patch: Partial<DetailHostComponent> = {}) {
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(withInterceptors([errorInterceptor])),
+                provideHttpClientTesting(),
+                { provide: ConfirmDialogService, useValue: { confirm: vi.fn() } },
+                { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
+                { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+            ],
+        });
+        const fixture = TestBed.createComponent(DetailHostComponent);
+        Object.assign(fixture.componentInstance, patch);
+        fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    it("proyecta el próximo cargo a la izquierda de los botones y los dibuja como píldoras con iconos de 18 px", () => {
+        const el = mount();
+        const row = query(el, "zx-installment-actions > div > div");
+        expect(row.className).toContain("lg:flex-row");
+        expect(row.firstElementChild?.querySelector("[data-testid='projected']")).not.toBeNull();
+        const buttons = [...el.querySelectorAll("button")];
+        expect(buttons).toHaveLength(3);
+        for (const button of buttons) {
+            expect(button.className).toContain("rounded-full!");
+            expect(button.querySelector(".material-symbols-outlined")?.className).toContain("text-[18px]");
+            expect(button.className).not.toContain("w-full");
+        }
+        expect(buttons[2]?.className).toContain("hover:bg-error-container!");
+    });
+
+    it("no dibuja la leyenda por su cuenta: la pone quien proyecta, y el pago apunta a su id", () => {
+        const el = mount({ conflict: "CYCLE_CHARGED" });
+        expect(el.querySelector("[data-testid='cycle-legend']")).toBeNull();
+        expect(query(el, "[data-testid='pay']").getAttribute("aria-describedby")).toBe(`cycle-${PURCHASE_ID}`);
+    });
+
+    it("un lector ve lo proyectado y ningún botón", () => {
+        const el = mount({ canWrite: false });
+        expect(el.querySelector("[data-testid='projected']")).not.toBeNull();
+        expect(el.querySelectorAll("button")).toHaveLength(0);
+    });
+});
 
 describe("InstallmentActionsComponent", () => {
     it("muestra las tres acciones con el nombre de la compra en un sufijo oculto", () => {

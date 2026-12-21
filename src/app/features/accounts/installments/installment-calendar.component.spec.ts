@@ -22,7 +22,7 @@ function setup(current: InstallmentPurchase, cutOffDay: number | null = 15) {
         el,
         rows: () => [...el.querySelectorAll("ol > li")] as HTMLElement[],
         text: (row: HTMLElement) => row.textContent.replace(/\s+/g, " ").trim(),
-        toggle: () => queryButton(el, "section > button"),
+        toggle: () => queryButton(el, "section button"),
     };
 }
 
@@ -58,7 +58,26 @@ describe("InstallmentCalendarComponent", () => {
             "advanced",
         ]);
         expect(rows()[1]?.querySelector(".material-symbols-outlined")?.textContent).toBe("schedule");
-        expect(rows()[1]?.classList.contains("bg-surface-container-low")).toBe(true);
+        expect(rows()[1]?.classList.contains("bg-primary-container/20")).toBe(true);
+        expect(rows()[0]?.classList.contains("bg-primary-container/20")).toBe(false);
+    });
+
+    it("la insignia de cada estado usa el color del diseño: Cargada verde, Próxima primaria, Por cargar neutra", () => {
+        const { rows } = setup(advancedPurchase());
+        const badge = (index: number) => query(rows()[index], "span.rounded-full");
+        expect(badge(0).className).toContain("bg-success-container");
+        expect(badge(0).textContent).toContain("check_circle");
+        expect(badge(1).className).toContain("bg-primary/10");
+        expect(badge(1).className).toContain("text-primary");
+        expect(badge(2).className).toContain("bg-surface-container");
+        expect(badge(2).textContent).toContain("calendar_today");
+    });
+
+    it("el título y la sugerencia de fechas van en una sección con borde y el título es un h2", () => {
+        const { el } = setup(purchase());
+        expect(query(el, "h2").textContent.trim()).toBe("Calendario de mensualidades");
+        expect(query(el, "section").className).toContain("rounded-lg");
+        expect(query(el, "section").className).toContain("overflow-hidden");
     });
 
     it("aclara las fechas según el corte, o según el día de la compra sin corte", () => {

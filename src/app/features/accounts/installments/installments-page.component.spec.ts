@@ -9,7 +9,7 @@ import { RealtimeClient } from "@app/core/realtime";
 import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
 import { fakeRealtime } from "@app/core/realtime/realtime-testing";
 import { AuthService, type GlobalRole } from "@app/core/auth";
-import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { ConfirmDialogService, ModalOutcome, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { query, queryButton } from "@app/testing/dom";
 import { account, creditAccount, creditSummary } from "../account-fixtures";
 import type { Account, AccountSummary } from "../account-model";
@@ -282,7 +282,9 @@ describe("InstallmentsPageComponent: lista", () => {
     it("el vacío de «Activas» ofrece «Nueva compra a plazos» y a un lector no", async () => {
         const view = await open("/tarjetas");
         await view.flushBoth(ORO.id, []);
-        expect(query(view.el, "zx-empty-state a").getAttribute("href")).toContain("/tarjetas/nueva");
+        expect(query(view.el, "zx-empty-state a").getAttribute("href")).toBe(
+            `/tarjetas(modal:tarjeta/${ORO.id}/nueva-compra)`,
+        );
         TestBed.resetTestingModule();
         const reader = await open("/tarjetas", { role: "READER" });
         await reader.flushBoth(ORO.id, []);
@@ -349,11 +351,23 @@ describe("InstallmentsPageComponent: lista", () => {
         expect(view.cards()[0]?.querySelectorAll("button")).toHaveLength(0);
     });
 
-    it("un miembro ve «Nueva compra a plazos» hacia /tarjetas/nueva?cuenta=…", async () => {
-        const view = await open("/tarjetas");
+    it("el botón general de la cabecera abre el modal con la lista de tarjetas sobre /tarjetas, conservando la consulta", async () => {
+        const view = await open(`/tarjetas?cuenta=${ORO.id}&estado=todas`);
         await view.flushBoth(ORO.id, [purchase()]);
         const link = query(view.el, "[data-testid='new-purchase']");
-        expect(link.getAttribute("href")).toBe(`/tarjetas/nueva?cuenta=${ORO.id}`);
+        expect(link.getAttribute("href")).toBe(`/tarjetas(modal:compras/nueva)?cuenta=${ORO.id}&estado=todas`);
+    });
+
+    it("al crearse una compra desde el modal recarga la lista y el resumen sin mostrar «cargando»", async () => {
+        const view = await open("/tarjetas");
+        await view.flushBoth(ORO.id, [purchase()]);
+        TestBed.inject(ModalOutcome).emit({ type: "purchase-created", id: "p-9" });
+        await settle(view.fixture);
+        view.summaryReq(ORO.id).flush(summaryOf(ORO.id));
+        view.listReq().flush(page([purchase(), purchase({ id: "p-9", description: "Laptop" })]));
+        await settle(view.fixture);
+        expect(view.cards()).toHaveLength(2);
+        expect(view.text()).toContain("Laptop");
     });
 });
 

@@ -10,8 +10,6 @@ import { anonymousGuard, authGuard, AuthService, type AuthStatus, type GlobalRol
 import { writeAccessGuard } from "@app/features/accounts/accounts.guards";
 import { modalLeaveGuard, ModalRouteHostComponent } from "@app/shared";
 import { AllMovementsPageComponent } from "@app/features/accounts/movements/all-movements-page.component";
-import { InstallmentFormPageComponent } from "@app/features/accounts/installments/installment-form-page.component";
-import { unsavedInstallmentChangesGuard } from "@app/features/accounts/installments/installments.guards";
 import { unsavedPaymentChangesGuard } from "@app/features/accounts/cutoffs/cutoffs.guards";
 import { PaymentFormPageComponent } from "@app/features/accounts/cutoffs/payment-form-page.component";
 import { MovementFormPageComponent } from "@app/features/accounts/movements/movement-form-page.component";
@@ -266,7 +264,7 @@ describe("app.routes", () => {
 
         it("las rutas auxiliares del modal llevan writeAccessGuard y la guarda de salida con el tamaño y la altura de cada formulario", async () => {
             const aux = (routes.find((route) => route.path === "")?.children ?? []).filter(
-                (route) => route.outlet === "modal",
+                (route) => route.outlet === "modal" && route.path?.startsWith("cuenta/"),
             );
             expect(aux.map((route) => route.path)).toEqual(["cuenta/nueva", "cuenta/:id/editar"]);
             for (const route of aux) {
@@ -407,14 +405,28 @@ describe("app.routes", () => {
             expect(children[index]?.loadChildren).toBeTypeOf("function");
         });
 
-        it("el alta lleva writeAccessGuard y la guarda de salida", async () => {
+        it("el enlace anterior `nueva` exige escritura y redirige al modal; no tiene página propia", async () => {
             const children = routes.find((route) => route.path === "")?.children ?? [];
             const entry = children.find((route) => route.path === "tarjetas");
             const module = (await (entry?.loadChildren as () => Promise<{ default: Routes }>)()).default;
             const create = module.find((route) => route.path === "nueva");
-            expect(create?.canActivate).toEqual([writeAccessGuard]);
-            expect(create?.canDeactivate).toEqual([unsavedInstallmentChangesGuard]);
-            expect(create?.component).toBe(InstallmentFormPageComponent);
+            expect(create?.canActivate).toHaveLength(2);
+            expect(create?.canActivate?.[0]).toBe(writeAccessGuard);
+            expect(create?.component).toBeUndefined();
+            expect(create?.canDeactivate).toBeUndefined();
+        });
+
+        it("las rutas auxiliares de la compra llevan writeAccessGuard, la guarda de salida y el formulario alto de 2xl", async () => {
+            const aux = (routes.find((route) => route.path === "")?.children ?? []).filter(
+                (route) => route.outlet === "modal" && !route.path?.startsWith("cuenta/"),
+            );
+            expect(aux.map((route) => route.path)).toEqual(["tarjeta/:id/nueva-compra", "compras/nueva"]);
+            for (const route of aux) {
+                expect(route.canActivate).toEqual([writeAccessGuard]);
+                expect(route.canDeactivate).toEqual([modalLeaveGuard]);
+                expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(ModalRouteHostComponent);
+                expect(route.data?.["modal"]).toMatchObject({ size: "2xl", tall: true });
+            }
         });
 
         it("el catálogo no cambia y «Tarjetas y plazos» aparece con la ruta, activo también en /tarjetas/abc", async () => {
@@ -431,16 +443,33 @@ describe("app.routes", () => {
             expect(navEntry(harness, "/tarjetas")?.getAttribute("aria-current")).toBe("page");
         });
 
-        it.each([
-            ["/tarjetas", "zx-installments-page", "Tarjetas y compras a plazos · Zephyrus"],
-            ["/tarjetas/nueva", "zx-installment-form-page", "Nueva compra a plazos · Zephyrus"],
-        ])("con sesión %s carga su pantalla dentro del shell con su título", async (url, selector, title) => {
-            setup("authenticated");
+        it.each([["/tarjetas", "zx-installments-page", "Tarjetas y compras a plazos · Zephyrus"]])(
+            "con sesión %s carga su pantalla dentro del shell con su título",
+            async (url, selector, title) => {
+                setup("authenticated");
+                const harness = await RouterTestingHarness.create();
+                await harness.navigateByUrl(url, ShellComponent);
+                expect(dom(harness).querySelector(`zx-shell main#contenido ${selector}`)).not.toBeNull();
+                expect(document.title).toBe(title);
+                expect(navEntry(harness, "/tarjetas")?.getAttribute("aria-current")).toBe("page");
+            },
+        );
+
+        it("el enlace anterior /tarjetas/nueva?cuenta=abc abre el modal de esa tarjeta sobre /tarjetas y conserva la consulta", async () => {
+            const router = setup("authenticated");
             const harness = await RouterTestingHarness.create();
-            await harness.navigateByUrl(url, ShellComponent);
-            expect(dom(harness).querySelector(`zx-shell main#contenido ${selector}`)).not.toBeNull();
-            expect(document.title).toBe(title);
-            expect(navEntry(harness, "/tarjetas")?.getAttribute("aria-current")).toBe("page");
+            await harness.navigateByUrl("/tarjetas/nueva?cuenta=abc", ShellComponent);
+            expect(router.url).toBe("/tarjetas(modal:tarjeta/abc/nueva-compra)?cuenta=abc");
+            expect(dom(harness).querySelector("zx-installments-page")).not.toBeNull();
+            expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
+            expect(document.title).toBe("Tarjetas y compras a plazos · Zephyrus");
+        });
+
+        it("sin cuenta, /tarjetas/nueva abre el modal con la lista de tarjetas", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/tarjetas/nueva", ShellComponent);
+            expect(router.url).toBe("/tarjetas(modal:compras/nueva)");
         });
 
         it("un lector que abre /tarjetas/nueva vuelve a /cuentas", async () => {
@@ -448,7 +477,7 @@ describe("app.routes", () => {
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/tarjetas/nueva", ShellComponent);
             expect(router.url).toBe("/cuentas");
-            expect(dom(harness).querySelector("zx-installment-form-page")).toBeNull();
+            expect(dom(harness).querySelector("zx-modal-route-host")).toBeNull();
         });
 
         it("sin sesión, /tarjetas lleva a /acceso conservando el retorno", async () => {

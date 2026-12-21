@@ -1,18 +1,17 @@
+import { DIALOG_DATA } from "@angular/cdk/dialog";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal, type WritableSignal } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
-import { provideRouter, Router } from "@angular/router";
-import { RouterTestingHarness } from "@angular/router/testing";
+import { convertToParamMap, provideRouter } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { ConfirmDialogService, ToastService } from "@app/shared";
+import { ModalSession, ToastService } from "@app/shared";
 import { query, queryButton, queryInput } from "@app/testing/dom";
 import { account, creditAccount } from "../account-fixtures";
 import type { Account } from "../account-model";
-import { InstallmentFormPageComponent } from "./installment-form-page.component";
+import { InstallmentFormDialogComponent } from "./installment-form-dialog.component";
 import { purchase, PURCHASE_ID } from "./installment-fixtures";
-import { unsavedInstallmentChangesGuard } from "./installments.guards";
 
 const ORO = creditAccount({ id: "a3", name: "Oro", availableCreditInCents: 250_000 });
 const AZUL = creditAccount({ id: "a5", name: "Azul", availableCreditInCents: 900_000 });
@@ -33,40 +32,33 @@ const failure = (status: number, code: string, details?: unknown[]) => ({
     init: { status, statusText: "e" },
 });
 
-async function open(url = "/tarjetas/nueva", accounts: Account[] | "pending" | "error" = [NOMINA, ORO, AZUL]) {
-    const confirm = vi.fn().mockResolvedValue(true);
+async function open(
+    params: Record<string, string> = {},
+    accounts: Account[] | "pending" | "error" = [NOMINA, ORO, AZUL],
+) {
+    const requestClose = vi.fn().mockResolvedValue(undefined);
+    const complete = vi.fn().mockResolvedValue(undefined);
+    const session = new ModalSession(convertToParamMap(params), "2xl", true, "t", "d", { requestClose, complete });
     TestBed.configureTestingModule({
         providers: [
-            provideRouter([
-                {
-                    path: "tarjetas/nueva",
-                    component: InstallmentFormPageComponent,
-                    canDeactivate: [unsavedInstallmentChangesGuard],
-                },
-                { path: "tarjetas/:id", children: [] },
-                { path: "tarjetas", children: [] },
-                { path: "cuentas/nueva", children: [] },
-            ]),
+            provideRouter([]),
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
             { provide: AuthService, useValue: { status: signal("authenticated"), role: signal("MEMBER") } },
-            { provide: ConfirmDialogService, useValue: { confirm } },
+            { provide: DIALOG_DATA, useValue: { session } },
         ],
     });
-    const harness = await RouterTestingHarness.create();
+    const fixture = TestBed.createComponent(InstallmentFormDialogComponent);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
-    document.body.append(harness.fixture.nativeElement as HTMLElement);
-    const navigation = harness.navigateByUrl(url);
-    await settle(harness.fixture);
-    await navigation;
     if (accounts === "error") {
         const err = failure(500, "internal_server_error");
         http.expectOne(ACCOUNTS_URL).flush(err.body, err.init);
     } else if (accounts !== "pending") {
         http.expectOne(ACCOUNTS_URL).flush(accounts);
     }
-    await settle(harness.fixture);
-    const { fixture } = harness;
+    await settle(fixture);
     const el = fixture.nativeElement as HTMLElement;
     const labelOf = (label: string) => {
         const found = [...el.querySelectorAll("label")].find((l) => l.textContent.trim() === label);
@@ -76,19 +68,20 @@ async function open(url = "/tarjetas/nueva", accounts: Account[] | "pending" | "
         return found;
     };
     const view = {
-        harness,
         fixture,
         http,
-        confirm,
         el,
-        router: TestBed.inject(Router),
+        session,
+        requestClose,
+        complete,
         toasts: () =>
             TestBed.inject(ToastService)
                 .toasts()
                 .map((toast) => toast.message),
         control: (label: string) => queryInput(el, `#${labelOf(label).htmlFor}`),
+        months: () => queryInput(el, "input[aria-label='Número de mensualidades']"),
         text: () => el.textContent.replace(/\s+/g, " ").trim(),
-        cards: () => [...el.querySelectorAll<HTMLButtonElement>("zx-account-picker [role='radio']")],
+        cards: () => [...el.querySelectorAll<HTMLButtonElement>("zx-installment-card-choice [role='radio']")],
         checked: () =>
             view
                 .cards()
@@ -96,8 +89,8 @@ async function open(url = "/tarjetas/nueva", accounts: Account[] | "pending" | "
                 ?.textContent.replace(/\s+/g, " ")
                 .trim(),
         submit: () => queryButton(el, "button[type='submit']"),
-        chip: (name: string) => {
-            const found = [...el.querySelectorAll<HTMLButtonElement>("zx-chip-group button")].find(
+        pill: (name: string) => {
+            const found = [...el.querySelectorAll<HTMLButtonElement>("[aria-label='Plazos comunes'] button")].find(
                 (b) => b.textContent.trim() === name,
             );
             if (!found) {
@@ -105,6 +98,7 @@ async function open(url = "/tarjetas/nueva", accounts: Account[] | "pending" | "
             }
             return found;
         },
+        step: (label: string) => queryButton(el, `button[aria-label='${label}']`),
         summary: () => query(el, "[data-testid='live-summary']").textContent.replace(/\s+/g, " ").trim(),
         formError: () =>
             el
@@ -117,6 +111,12 @@ async function open(url = "/tarjetas/nueva", accounts: Account[] | "pending" | "
             input.dispatchEvent(new Event("input"));
             fixture.detectChanges();
         },
+        typeMonths(value: string) {
+            const input = view.months();
+            input.value = value;
+            input.dispatchEvent(new Event("input"));
+            fixture.detectChanges();
+        },
         pickCard(name: string) {
             view.cards()
                 .find((card) => card.textContent.includes(name))
@@ -124,11 +124,13 @@ async function open(url = "/tarjetas/nueva", accounts: Account[] | "pending" | "
             fixture.detectChanges();
         },
         async send() {
-            view.submit().click();
+            el.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
             await settle(fixture);
         },
         fill(total = "3,000.00", description = "Refrigerador") {
-            view.pickCard("Oro");
+            if (view.cards().length > 0) {
+                view.pickCard("Oro");
+            }
             view.type("Descripción", description);
             view.type("Monto total", total);
         },
@@ -136,30 +138,90 @@ async function open(url = "/tarjetas/nueva", accounts: Account[] | "pending" | "
     return view;
 }
 
-describe("InstallmentFormPageComponent: campos y resumen", () => {
-    it("muestra los campos en orden con 6 mensualidades y solo las tarjetas de crédito", async () => {
+afterEach(() => {
+    document.body.replaceChildren();
+    TestBed.inject(ToastService).clear();
+});
+
+describe("InstallmentFormDialogComponent: textos y campos del diseño", () => {
+    it("muestra título, subtítulo, campos con sus textos de ayuda, 6 mensualidades y solo las tarjetas de crédito", async () => {
         const view = await open();
-        expect(
-            view.cards().map((card) => card.textContent.includes("Oro") || card.textContent.includes("Azul")),
-        ).toEqual([true, true]);
-        expect(view.cards()).toHaveLength(2);
-        expect(view.control("Mensualidades").value).toBe("6");
-        expect(view.control("Mensualidades").getAttribute("role")).toBe("spinbutton");
+        expect(query(view.el, "h2").textContent.trim()).toBe("Nueva compra a plazos");
         expect(view.text()).toContain("Reserva tu crédito y se cobra mes a mes en cada corte.");
+        expect(view.cards()).toHaveLength(2);
+        expect(view.cards().map((card) => card.textContent.includes("Nómina"))).toEqual([false, false]);
+        const first = view.cards()[0];
+        expect(first.querySelector(".truncate")?.textContent).toBe("Azul");
+        expect(first.textContent).toContain("Crédito · Disponible");
+        expect(first.textContent).toContain("$9,000.00");
+        expect(view.control("Descripción").getAttribute("placeholder")).toBe("Ej. Refrigerador");
+        expect(view.text()).toContain("Por ejemplo, Refrigerador.");
+        expect(view.control("Monto total").getAttribute("placeholder")).toBe("0.00");
+        expect(view.months().value).toBe("6");
+        expect(view.step("Disminuir mensualidades").textContent.trim()).toBe("−");
+        expect(view.step("Aumentar mensualidades").textContent.trim()).toBe("+");
+        const pills = [...view.el.querySelectorAll("[aria-label='Plazos comunes'] button")];
+        expect(pills.map((pill) => pill.textContent.trim())).toEqual([
+            "3 meses",
+            "6 meses",
+            "12 meses",
+            "18 meses",
+            "24 meses",
+        ]);
         expect(view.text()).toContain("Escribe el monto para ver la mensualidad.");
         expect(view.submit().textContent.trim()).toBe("Registrar compra a plazos");
-        expect(query(view.el, "a[href^='/tarjetas']").textContent.trim()).toBe("Cancelar");
+        const cancel = [...view.el.querySelectorAll("footer button")].find((b) => b.textContent.trim() === "Cancelar");
+        expect(cancel).toBeDefined();
     });
 
-    it("preselecciona la tarjeta de `cuenta` y la única tarjeta", async () => {
-        const preset = await open("/tarjetas/nueva?cuenta=a5");
-        expect(preset.checked()).toContain("Azul");
-        TestBed.resetTestingModule();
-        const single = await open("/tarjetas/nueva", [NOMINA, ORO]);
+    it("«Cancelar» pide cerrar el modal", async () => {
+        const view = await open();
+        const cancel = [...view.el.querySelectorAll<HTMLButtonElement>("footer button")].find(
+            (b) => b.textContent.trim() === "Cancelar",
+        );
+        cancel?.click();
+        expect(view.requestClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("abierto desde una tarjeta la trae elegida y no muestra la lista de tarjetas", async () => {
+        const view = await open({ id: "a5" });
+        expect(view.cards()).toHaveLength(0);
+        expect(view.el.querySelector("zx-installment-card-choice")).toBeNull();
+        view.type("Descripción", "Laptop");
+        view.type("Monto total", "6,000");
+        await view.send();
+        const req = view.http.expectOne(POST_URL);
+        expect(req.request.body).toMatchObject({ accountId: "a5" });
+        req.flush(purchase(), { status: 201, statusText: "Created" });
+        await settle(view.fixture);
+    });
+
+    it("un id que no es una tarjeta de crédito muestra la lista, sin tarjeta elegida", async () => {
+        const view = await open({ id: "a1" });
+        expect(view.cards()).toHaveLength(2);
+        expect(view.checked()).toBeUndefined();
+    });
+
+    it("con una sola tarjeta de crédito la deja elegida", async () => {
+        const single = await open({}, [NOMINA, ORO]);
         expect(single.checked()).toContain("Oro");
+    });
+
+    it("elige la tarjeta con las flechas del teclado", async () => {
+        const view = await open();
+        view.pickCard("Oro");
+        view.cards()[1]?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+        view.fixture.detectChanges();
+        expect(view.checked()).toContain("Azul");
+    });
+
+    it("el foco inicial va a la descripción con la tarjeta ya elegida y a la lista si no hay tarjeta", async () => {
+        const preset = await open({ id: "a3" });
+        expect(document.activeElement).toBe(preset.control("Descripción"));
         TestBed.resetTestingModule();
-        const several = await open();
-        expect(several.checked()).toBeUndefined();
+        document.body.replaceChildren();
+        await open();
+        expect(document.activeElement?.closest("zx-installment-card-choice")).not.toBeNull();
     });
 
     it.each([
@@ -169,76 +231,124 @@ describe("InstallmentFormPageComponent: campos y resumen", () => {
     ])("el monto %s a %d meses calcula la mensualidad con redondeo hacia arriba", async (total, count, line, debt) => {
         const view = await open();
         view.type("Monto total", total);
-        view.type("Mensualidades", String(count));
+        view.typeMonths(String(count));
         expect(view.summary()).toContain(line);
         expect(view.summary()).toContain(debt);
     });
 
-    it("avisa cuántos centavos incluye el redondeo, solo cuando lo hay", async () => {
-        const view = await open();
-        view.type("Monto total", "1,000.00");
-        view.type("Mensualidades", "3");
-        expect(view.summary()).toContain("Incluye $0.02 por el redondeo hacia arriba");
-        view.type("Mensualidades", "4");
-        expect(view.summary()).not.toContain("redondeo");
-    });
-
-    it("el resumen compara con el crédito disponible de la tarjeta y avisa del exceso sin bloquear", async () => {
+    it("la vista previa muestra solo la mensualidad y la reserva del diseño", async () => {
         const view = await open();
         view.pickCard("Oro");
-        view.type("Monto total", "1,200.00");
-        expect(view.summary()).toContain("Crédito disponible de «Oro»: $2,500.00 → después de reservar: $1,300.00");
-        expect(view.summary()).not.toContain("excede");
         view.type("Monto total", "3,000.00");
-        expect(view.summary()).toContain("después de reservar: -$500.00");
-        expect(view.summary()).toContain("Esta compra excede tu crédito disponible actual.");
-        expect(view.submit().getAttribute("aria-disabled")).toBeNull();
+        expect(view.summary()).not.toContain("redondeo");
+        expect(view.summary()).not.toContain("Crédito disponible");
+        expect(view.summary()).not.toContain("excede");
     });
 
-    it("los atajos fijan el stepper y el stepper apaga el chip", async () => {
+    it("avisa del exceso del crédito disponible de la tarjeta elegida sin bloquear el envío, y lo quita al bajar el monto", async () => {
         const view = await open();
-        expect(view.chip("6 meses").getAttribute("aria-pressed")).toBe("true");
-        view.chip("12 meses").click();
+        view.pickCard("Oro");
+        view.type("Monto total", "2,500.00");
+        expect(view.el.querySelector("[role='status']")).toBeNull();
+        view.type("Monto total", "3,000.00");
+        expect(query(view.el, "[role='status']").textContent).toContain(
+            "Esta compra excede tu crédito disponible actual.",
+        );
+        expect(view.submit().getAttribute("aria-disabled")).toBeNull();
+        view.type("Monto total", "1,000.00");
+        expect(view.summary()).not.toContain("excede");
+    });
+});
+
+describe("InstallmentFormDialogComponent: mensualidades", () => {
+    it("los atajos fijan el valor y el atajo activo se marca con aria-pressed", async () => {
+        const view = await open();
+        expect(view.pill("6 meses").getAttribute("aria-pressed")).toBe("true");
+        expect(view.pill("6 meses").className).toContain("bg-primary");
+        view.pill("12 meses").click();
         view.fixture.detectChanges();
-        expect(view.control("Mensualidades").value).toBe("12");
-        expect(view.chip("12 meses").getAttribute("aria-pressed")).toBe("true");
-        expect(view.chip("6 meses").getAttribute("aria-pressed")).toBe("false");
-        view.type("Mensualidades", "9");
+        expect(view.months().value).toBe("12");
+        expect(view.pill("12 meses").getAttribute("aria-pressed")).toBe("true");
+        expect(view.pill("6 meses").getAttribute("aria-pressed")).toBe("false");
+        view.typeMonths("9");
         expect(
-            [...view.el.querySelectorAll("zx-chip-group button")].every(
+            [...view.el.querySelectorAll("[aria-label='Plazos comunes'] button")].every(
                 (b) => b.getAttribute("aria-pressed") === "false",
             ),
         ).toBe(true);
-        expect(view.chip("3 meses")).toBeDefined();
     });
 
-    it("el stepper respeta el tope de 1 a 120", async () => {
+    it("− y + suman y restan de uno en uno y se detienen en 1 y 120", async () => {
         const view = await open();
-        const input = view.control("Mensualidades");
-        view.type("Mensualidades", "500");
-        input.dispatchEvent(new Event("blur"));
+        view.step("Aumentar mensualidades").click();
         view.fixture.detectChanges();
-        expect(input.value).toBe("120");
-        expect(input.getAttribute("aria-valuemax")).toBe("120");
-        view.type("Mensualidades", "0");
-        input.dispatchEvent(new Event("blur"));
+        expect(view.months().value).toBe("7");
+        view.step("Disminuir mensualidades").click();
+        view.step("Disminuir mensualidades").click();
         view.fixture.detectChanges();
-        expect(input.value).toBe("1");
+        expect(view.months().value).toBe("5");
+        view.typeMonths("1");
+        view.step("Disminuir mensualidades").click();
+        view.fixture.detectChanges();
+        expect(view.months().value).toBe("1");
+        view.typeMonths("120");
+        view.step("Aumentar mensualidades").click();
+        view.fixture.detectChanges();
+        expect(view.months().value).toBe("120");
     });
 
-    it("sin tarjetas de crédito muestra el vacío con enlace a /cuentas/nueva", async () => {
-        const view = await open("/tarjetas/nueva", [NOMINA]);
+    it("las flechas del teclado en el campo suman y restan", async () => {
+        const view = await open();
+        view.months().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+        view.fixture.detectChanges();
+        expect(view.months().value).toBe("7");
+        view.months().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+        view.fixture.detectChanges();
+        expect(view.months().value).toBe("6");
+    });
+
+    it("solo acepta dígitos y al salir corrige un valor fuera de 1 a 120 al último válido", async () => {
+        const view = await open();
+        view.typeMonths("12abc");
+        expect(view.months().value).toBe("12");
+        view.typeMonths("500");
+        view.months().dispatchEvent(new Event("blur"));
+        view.fixture.detectChanges();
+        expect(view.months().value).toBe("12");
+        view.typeMonths("");
+        view.months().dispatchEvent(new Event("blur"));
+        view.fixture.detectChanges();
+        expect(view.months().value).toBe("12");
+    });
+});
+
+describe("InstallmentFormDialogComponent: carga, vacío y error", () => {
+    it("sin tarjetas de crédito muestra el vacío con enlace a /cuentas/nueva y sin pie", async () => {
+        const view = await open({}, [NOMINA]);
         expect(view.text()).toContain("Primero crea una tarjeta de crédito");
         expect(query(view.el, "zx-empty-state a").getAttribute("href")).toBe("/cuentas/nueva");
         expect(view.el.querySelector("form")).toBeNull();
+        expect(view.el.querySelector("button[type='submit']")).toBeNull();
     });
 
-    it("mientras carga muestra el esqueleto y ante un error ofrece reintento", async () => {
-        const pending = await open("/tarjetas/nueva", "pending");
-        expect(pending.el.querySelector("zx-skeleton")).not.toBeNull();
+    it("mientras carga muestra el esqueleto con la lista de tarjetas solo si el modal la va a mostrar", async () => {
+        const pending = await open({}, "pending");
+        const skeleton = query(pending.el, "zx-installment-form-skeleton");
+        expect(skeleton.getAttribute("role")).toBe("status");
+        expect(skeleton.getAttribute("aria-busy")).toBe("true");
+        expect(skeleton.querySelector(".zx-skeleton-block")).not.toBeNull();
+        expect(skeleton.querySelectorAll(".sm\\:grid-cols-3")).toHaveLength(1);
+        expect(pending.el.querySelector("button[type='submit']")).toBeNull();
         pending.http.expectOne(ACCOUNTS_URL);
         TestBed.resetTestingModule();
-        const broken = await open("/tarjetas/nueva", "error");
+        document.body.replaceChildren();
+        const fixed = await open({ id: "a3" }, "pending");
+        expect(query(fixed.el, "zx-installment-form-skeleton").querySelectorAll(".sm\\:grid-cols-3")).toHaveLength(0);
+        fixed.http.expectOne(ACCOUNTS_URL);
+    });
+
+    it("ante un error ofrece «Reintentar», que vuelve a pedir las cuentas", async () => {
+        const broken = await open({}, "error");
         expect(broken.el.querySelector("zx-error-state")).not.toBeNull();
         queryButton(broken.el, "zx-error-state button").click();
         await settle(broken.fixture);
@@ -248,15 +358,18 @@ describe("InstallmentFormPageComponent: campos y resumen", () => {
     });
 });
 
-describe("InstallmentFormPageComponent: validación", () => {
-    it("sin datos muestra cada mensaje, no llama a la API y enfoca el primer inválido", async () => {
+describe("InstallmentFormDialogComponent: validación", () => {
+    it("sin datos muestra cada mensaje, no llama a la API y enfoca la lista de tarjetas", async () => {
         const view = await open();
         await view.send();
         view.http.expectNone(POST_URL);
         expect(view.text()).toContain("Elige la tarjeta de crédito.");
         expect(view.text()).toContain("Escribe qué compraste.");
         expect(view.text()).toContain("Escribe un monto mayor que cero, por ejemplo 1,250.50.");
-        expect(document.activeElement?.closest("zx-account-picker")).not.toBeNull();
+        expect(document.activeElement?.closest("zx-installment-card-choice")).not.toBeNull();
+        expect(query(view.el, "[role='radiogroup']").getAttribute("aria-invalid")).toBe("true");
+        expect(view.control("Descripción").getAttribute("aria-invalid")).toBe("true");
+        expect(view.control("Descripción").className).toContain("border-error");
     });
 
     it("la descripción de 1001 caracteres se rechaza y la de espacios cuenta como vacía", async () => {
@@ -279,20 +392,21 @@ describe("InstallmentFormPageComponent: validación", () => {
         view.http.expectNone(POST_URL);
     });
 
-    it("unas mensualidades no enteras no se envían", async () => {
+    it("unas mensualidades no enteras no se envían y se explican bajo el campo", async () => {
         const view = await open();
         view.fill();
-        const form = view.harness.routeDebugElement?.componentInstance as unknown as {
+        const dialog = view.fixture.componentInstance as unknown as {
             model: WritableSignal<{ installments: number }>;
         };
-        form.model.update((current) => ({ ...current, installments: 1.5 }));
+        dialog.model.update((current) => ({ ...current, installments: 1.5 }));
         await view.send();
         expect(view.text()).toContain("Escribe un número entero de mensualidades entre 1 y 120.");
+        expect(view.months().getAttribute("aria-invalid")).toBe("true");
         view.http.expectNone(POST_URL);
     });
 });
 
-describe("InstallmentFormPageComponent: envío", () => {
+describe("InstallmentFormDialogComponent: envío", () => {
     it("envía el cuerpo exacto en centavos con la descripción recortada", async () => {
         const view = await open();
         view.fill("3,000.00", "  Refrigerador  ");
@@ -312,8 +426,8 @@ describe("InstallmentFormPageComponent: envío", () => {
     it("una doble pulsación produce un solo POST y el botón queda en estado de carga", async () => {
         const view = await open();
         view.fill();
-        view.submit().click();
-        view.submit().click();
+        void view.send();
+        void view.send();
         await settle(view.fixture);
         const req = view.http.expectOne(POST_URL);
         expect(view.submit().getAttribute("aria-busy")).toBe("true");
@@ -321,30 +435,32 @@ describe("InstallmentFormPageComponent: envío", () => {
         await settle(view.fixture);
     });
 
-    it("el 201 avisa, navega al detalle y la guarda de salida ya no pregunta", async () => {
+    it("el 201 avisa y completa el modal con el evento de compra creada, sin navegar", async () => {
         const view = await open();
         view.fill();
         const pending = view.send();
         view.http.expectOne(POST_URL).flush(purchase({ id: PURCHASE_ID }), { status: 201, statusText: "Created" });
         await pending;
         await settle(view.fixture);
-        expect(view.router.url).toBe(`/tarjetas/${PURCHASE_ID}`);
         expect(view.toasts()).toContain("Compra a plazos registrada.");
-        expect(view.confirm).not.toHaveBeenCalled();
+        expect(view.complete).toHaveBeenCalledWith({ type: "purchase-created", id: PURCHASE_ID });
+        expect(view.requestClose).not.toHaveBeenCalled();
     });
 
-    it("la guarda pregunta si hay cambios, y la tarjeta preseleccionada y los 6 meses no cuentan", async () => {
-        const clean = await open("/tarjetas/nueva?cuenta=a3");
-        const form = clean.harness.routeDebugElement?.componentInstance as InstallmentFormPageComponent;
-        expect(form.hasUnsavedChanges()).toBe(false);
+    it("hasUnsavedChanges: la tarjeta elegida desde la ruta y los 6 meses no cuentan, lo escrito sí", async () => {
+        const clean = await open({ id: "a3" });
+        const dialog = clean.fixture.componentInstance;
+        expect(dialog.hasUnsavedChanges()).toBe(false);
         clean.type("Descripción", "Algo");
-        expect(form.hasUnsavedChanges()).toBe(true);
-        await clean.router.navigateByUrl("/tarjetas");
-        expect(clean.confirm).toHaveBeenCalled();
+        expect(dialog.hasUnsavedChanges()).toBe(true);
+        clean.type("Descripción", "");
+        expect(dialog.hasUnsavedChanges()).toBe(false);
+        clean.step("Aumentar mensualidades").click();
+        expect(dialog.hasUnsavedChanges()).toBe(true);
     });
 });
 
-describe("InstallmentFormPageComponent: errores del servidor", () => {
+describe("InstallmentFormDialogComponent: errores del servidor", () => {
     async function rejected(status: number, code: string, details?: unknown[]) {
         const view = await open();
         view.fill("3,000.00");
@@ -367,6 +483,7 @@ describe("InstallmentFormPageComponent: errores del servidor", () => {
         expect(view.text()).toContain("La deuda de la compra es mayor que el crédito disponible.");
         expect(view.control("Descripción").value).toBe("Refrigerador");
         expect(view.submit().getAttribute("aria-busy")).toBeNull();
+        expect(view.complete).not.toHaveBeenCalled();
         view.http.expectOne(ACCOUNTS_URL).flush([ORO, AZUL]);
     });
 
@@ -377,6 +494,7 @@ describe("InstallmentFormPageComponent: errores del servidor", () => {
         expect(zero.formError()).toContain("Disponible: $0.00.");
         zero.http.expectOne(ACCOUNTS_URL).flush([ORO]);
         TestBed.resetTestingModule();
+        document.body.replaceChildren();
         const none = await rejected(409, "credit_limit_exceeded");
         expect(none.formError()).toBe("No hay crédito suficiente en «Oro» para reservar $3,000.00.");
         none.http.expectOne(ACCOUNTS_URL).flush([ORO]);
@@ -386,18 +504,16 @@ describe("InstallmentFormPageComponent: errores del servidor", () => {
         const view = await rejected(409, "conflict");
         expect(view.formError()).toBe("La acción choca con el estado actual. Actualiza e inténtalo de nuevo.");
         expect(view.control("Monto total").getAttribute("aria-invalid")).toBeNull();
-        const refresh = view.http.expectOne(ACCOUNTS_URL);
-        refresh.flush([ORO, AZUL]);
+        view.http.expectOne(ACCOUNTS_URL).flush([ORO, AZUL]);
     });
 
-    it("el refresco tras un 409 resalta el crédito disponible que cambió", async () => {
+    it("el refresco tras un 409 actualiza el crédito disponible de la lista", async () => {
         const view = await rejected(409, "credit_limit_exceeded", [
             { field: "amountInCents", message: "x", availableInCents: 10 },
         ]);
         view.http.expectOne(ACCOUNTS_URL).flush([{ ...ORO, availableCreditInCents: 100_000 }, AZUL]);
         await settle(view.fixture);
         expect(view.cards().find((c) => c.textContent.includes("Oro"))?.textContent).toContain("$1,000.00");
-        expect(view.el.querySelector(".zx-value-flash")).not.toBeNull();
     });
 
     it("422 pide elegir una tarjeta válida y vuelve a pedir las cuentas", async () => {
@@ -411,8 +527,9 @@ describe("InstallmentFormPageComponent: errores del servidor", () => {
             { field: "totalInstallments", message: "Must be at most 120 value." },
         ]);
         expect(count.text()).toContain("Escribe un número entero de mensualidades entre 1 y 120.");
-        expect(count.control("Mensualidades").getAttribute("aria-invalid")).toBe("true");
+        expect(count.months().getAttribute("aria-invalid")).toBe("true");
         TestBed.resetTestingModule();
+        document.body.replaceChildren();
         const monthly = await rejected(400, "invalid_request", [
             {
                 field: "monthlyPaymentInCents",
@@ -432,6 +549,7 @@ describe("InstallmentFormPageComponent: errores del servidor", () => {
         expect(denied.formError()).toBe("No tienes permiso para hacer esto.");
         expect(denied.control("Monto total").value).toBe("3,000.00");
         TestBed.resetTestingModule();
+        document.body.replaceChildren();
         const broken = await rejected(500, "internal_server_error");
         expect(broken.formError()).toBe("Algo salió mal de nuestro lado. Inténtalo más tarde.");
     });

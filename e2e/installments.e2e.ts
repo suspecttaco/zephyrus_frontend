@@ -195,37 +195,52 @@ test.describe("compras a plazos: lista y navegación", () => {
     });
 });
 
+const dialog = (page: Page) => page.getByRole("dialog", { name: "Nueva compra a plazos" });
+const months = (page: Page) => page.getByLabel("Número de mensualidades");
+
+async function openPurchaseModal(page: Page, oro: SeededAccount) {
+    await page.goto(`/tarjetas(modal:tarjeta/${oro.id}/nueva-compra)?cuenta=${oro.id}`);
+    await expect(dialog(page)).toBeVisible();
+}
+
+async function openDetailOf(page: Page, description: string) {
+    await card(page, description)
+        .getByRole("link", { name: /Ver detalle/ })
+        .click();
+    await expect(page.getByRole("heading", { name: description, level: 1 })).toBeVisible();
+}
+
 test.describe("compras a plazos: alta", () => {
-    test("el resumen en vivo calcula la mensualidad y el registro lleva al detalle con su calendario", async ({
+    test("el resumen en vivo calcula la mensualidad y el registro cierra el modal con la lista al día", async ({
         page,
         request,
     }) => {
         const { user, oro } = await start(page, request);
-        await open(page, user, `/tarjetas/nueva?cuenta=${oro.id}`);
-        await expect(page).toHaveTitle("Nueva compra a plazos · Zephyrus");
-        await expect(page.getByRole("radio", { name: /Oro/ })).toHaveAttribute("aria-checked", "true");
-        const mensualidades = page.getByLabel("Mensualidades", { exact: true });
-        await expect(mensualidades).toHaveValue("6");
+        await signIn(page, user);
+        await openPurchaseModal(page, oro);
+        await expect(page).toHaveURL(`/tarjetas(modal:tarjeta/${oro.id}/nueva-compra)?cuenta=${oro.id}`);
+        await expect(page.getByRole("radio")).toHaveCount(0);
+        await expect(months(page)).toHaveValue("6");
         const summary = page.getByTestId("live-summary");
         await expect(summary).toContainText("Escribe el monto para ver la mensualidad.");
         await page.getByLabel("Descripción").fill("Refrigerador");
         await page.getByLabel("Monto total").fill("3,000");
         await expect(summary).toContainText("6 mensualidades de $500.00");
         await expect(summary).toContainText("Deuda a reservar: $3,000.00");
-        await expect(summary).toContainText("después de reservar: $47,000.00");
-        await page.locator("zx-chip-group").getByRole("button", { name: "12 meses" }).click();
-        await expect(mensualidades).toHaveValue("12");
+        await page.getByRole("group", { name: "Plazos comunes" }).getByRole("button", { name: "12 meses" }).click();
+        await expect(months(page)).toHaveValue("12");
         await expect(summary).toContainText("12 mensualidades de $250.00");
-        await page.getByRole("button", { name: "Sumar" }).click();
+        await page.getByRole("button", { name: "Aumentar mensualidades" }).click();
         await expect(summary).toContainText("13 mensualidades de $230.77");
-        await expect(summary).toContainText("Incluye $0.01 por el redondeo hacia arriba");
-        await mensualidades.fill("6");
-        await mensualidades.blur();
+        await months(page).fill("6");
+        await months(page).blur();
         await expect(summary).toContainText("6 mensualidades de $500.00");
         await page.getByRole("button", { name: "Registrar compra a plazos" }).click();
         await expect(toast(page, "Compra a plazos registrada.")).toBeVisible();
-        await expect(page).toHaveURL(/\/tarjetas\/[0-9a-f-]{36}$/);
-        await expect(page.getByRole("heading", { name: "Refrigerador", level: 1 })).toBeVisible();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL(`/tarjetas?cuenta=${oro.id}`);
+        await expect(card(page, "Refrigerador")).toBeVisible();
+        await openDetailOf(page, "Refrigerador");
         await expect(page.getByRole("heading", { name: "Calendario de mensualidades" })).toBeVisible();
         await expect(calendarRows(page)).toHaveCount(6);
         await expect(calendarRows(page).first()).toContainText("Próxima");
@@ -237,22 +252,44 @@ test.describe("compras a plazos: alta", () => {
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test("el stepper acepta teclado y el calendario largo muestra una ventana de 12 filas", async ({
+    test("desde la pestaña de plazos de la tarjeta el modal se abre sobre ella y la lista se actualiza al registrar", async ({
         page,
         request,
     }) => {
         const { user, oro } = await start(page, request);
-        await open(page, user, `/tarjetas/nueva?cuenta=${oro.id}`);
+        await signIn(page, user);
+        await page.goto(`/cuentas/${oro.id}?vista=plazos`);
+        await page
+            .locator("[data-testid='new-purchase']:visible, [data-testid='new-purchase-compact']:visible")
+            .first()
+            .click();
+        await expect(dialog(page)).toBeVisible();
+        await expect(page).toHaveURL(`/cuentas/${oro.id}(modal:tarjeta/${oro.id}/nueva-compra)?vista=plazos`);
+        await page.getByLabel("Descripción").fill("Laptop");
+        await page.getByLabel("Monto total").fill("12,000");
+        await page.getByRole("button", { name: "Registrar compra a plazos" }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL(`/cuentas/${oro.id}?vista=plazos`);
+        await expect(page.locator("zx-card-installment-item").filter({ hasText: "Laptop" }).first()).toBeAttached();
+    });
+
+    test("el teclado mueve las mensualidades y el calendario largo muestra una ventana de 12 filas", async ({
+        page,
+        request,
+    }) => {
+        const { user, oro } = await start(page, request);
+        await signIn(page, user);
+        await openPurchaseModal(page, oro);
         await page.getByLabel("Descripción").fill("Cocina");
         await page.getByLabel("Monto total").fill("24,000");
-        const mensualidades = page.getByLabel("Mensualidades", { exact: true });
-        await mensualidades.fill("24");
-        await mensualidades.press("ArrowUp");
-        await expect(mensualidades).toHaveValue("25");
-        await mensualidades.press("ArrowDown");
+        await months(page).fill("24");
+        await months(page).press("ArrowUp");
+        await expect(months(page)).toHaveValue("25");
+        await months(page).press("ArrowDown");
         await expect(page.getByTestId("live-summary")).toContainText("24 mensualidades de $1,000.00");
         await page.getByRole("button", { name: "Registrar compra a plazos" }).click();
-        await expect(page).toHaveURL(/\/tarjetas\/[0-9a-f-]{36}$/);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await openDetailOf(page, "Cocina");
         await expect(calendarRows(page)).toHaveCount(12);
         const toggle = page.getByRole("button", { name: "Ver las 24 mensualidades" });
         await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -261,9 +298,13 @@ test.describe("compras a plazos: alta", () => {
         await expect(page.getByRole("button", { name: "Ver menos" })).toHaveAttribute("aria-expanded", "true");
     });
 
-    test("un crédito insuficiente se rechaza con el texto literal y conserva lo escrito", async ({ page, request }) => {
+    test("un crédito insuficiente se rechaza con el texto literal, conserva lo escrito y deja el modal abierto", async ({
+        page,
+        request,
+    }) => {
         const { user, oro } = await start(page, request);
-        await open(page, user, `/tarjetas/nueva?cuenta=${oro.id}`);
+        await signIn(page, user);
+        await openPurchaseModal(page, oro);
         await page.getByLabel("Descripción").fill("Auto");
         await page.getByLabel("Monto total").fill("60,000");
         await expect(page.getByTestId("live-summary")).toContainText(
@@ -277,29 +318,97 @@ test.describe("compras a plazos: alta", () => {
         await expect(page.getByLabel("Monto total")).toHaveAttribute("aria-invalid", "true");
         await expect(page.getByLabel("Monto total")).toHaveValue("60,000");
         await expect(page.getByLabel("Descripción")).toHaveValue("Auto");
-        await expect(page).toHaveURL(/\/tarjetas\/nueva/);
+        await expect(dialog(page)).toBeVisible();
+        await expect(page).toHaveURL(/\(modal:tarjeta\/[^/]+\/nueva-compra\)/);
     });
 
-    test("con datos inválidos muestra los mensajes y no envía nada", async ({ page, request }) => {
+    test("con datos inválidos muestra los mensajes y no envía nada; el enlace anterior abre el modal con la lista de tarjetas", async ({
+        page,
+        request,
+    }) => {
         const { user } = await start(page, request);
-        await open(page, user, "/tarjetas/nueva");
-        await page.getByRole("button", { name: "Registrar compra a plazos" }).click();
+        await signIn(page, user);
+        await page.goto("/tarjetas/nueva");
+        await expect(page).toHaveURL("/tarjetas(modal:compras/nueva)");
         await expect(page.getByRole("radio", { name: /Oro/ })).toHaveAttribute("aria-checked", "true");
+        await page.getByRole("button", { name: "Registrar compra a plazos" }).click();
         await expect(page.getByText("Escribe qué compraste.")).toBeVisible();
         await expect(page.getByText("Escribe un monto mayor que cero, por ejemplo 1,250.50.")).toBeVisible();
         await expect(page.getByLabel("Descripción")).toHaveAttribute("aria-invalid", "true");
-        await expect(page).toHaveURL("/tarjetas/nueva");
+        await expect(dialog(page)).toBeVisible();
     });
 
-    test("al salir con cambios pregunta y al descartar vuelve a la lista", async ({ page, request }) => {
+    test("el enlace anterior con `cuenta` abre el modal de esa tarjeta sobre la lista", async ({ page, request }) => {
         const { user, oro } = await start(page, request);
-        await open(page, user, `/tarjetas/nueva?cuenta=${oro.id}`);
+        await signIn(page, user);
+        await page.goto(`/tarjetas/nueva?cuenta=${oro.id}`);
+        await expect(page).toHaveURL(`/tarjetas(modal:tarjeta/${oro.id}/nueva-compra)?cuenta=${oro.id}`);
+        await expect(dialog(page)).toBeVisible();
+        await expect(page.getByRole("radio")).toHaveCount(0);
+    });
+
+    test("Cancelar con cambios pregunta y al descartar vuelve a la lista sin perder el origen", async ({
+        page,
+        request,
+    }) => {
+        const { user, oro } = await start(page, request);
+        await signIn(page, user);
+        await openPurchaseModal(page, oro);
         await page.getByLabel("Descripción").fill("Algo");
-        await page.getByRole("link", { name: "Cancelar" }).click();
-        const dialog = page.getByRole("alertdialog", { name: "¿Descartar la compra a plazos?" });
-        await expect(dialog).toBeVisible();
-        await dialog.getByRole("button", { name: "Descartar" }).click();
+        await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+        const confirm = page.getByRole("alertdialog", { name: "¿Descartar la compra a plazos?" });
+        await expect(confirm).toBeVisible();
+        await confirm.getByRole("button", { name: "Descartar" }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page).toHaveURL(`/tarjetas?cuenta=${oro.id}`);
+    });
+
+    test("Escape y el velo cierran sin preguntar y Atrás cierra el modal sin salir de la lista", async ({
+        page,
+        request,
+    }) => {
+        const { user, oro } = await start(page, request);
+        await signIn(page, user);
+        await openPurchaseModal(page, oro);
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL(`/tarjetas?cuenta=${oro.id}`);
+        await page.getByTestId("new-purchase").click();
+        await expect(page).toHaveURL(`/tarjetas(modal:compras/nueva)?cuenta=${oro.id}`);
+        await expect(dialog(page)).toBeVisible();
+        await page.mouse.click(4, 4);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await page.getByTestId("new-purchase").click();
+        await expect(dialog(page)).toBeVisible();
+        await page.goBack();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL(`/tarjetas?cuenta=${oro.id}`);
+    });
+
+    test("en móvil el modal es una hoja inferior alta y en escritorio un diálogo centrado de 42 rem como máximo", async ({
+        page,
+        request,
+    }) => {
+        const { user, oro } = await start(page, request);
+        await signIn(page, user);
+        await openPurchaseModal(page, oro);
+        await page.waitForTimeout(600);
+        const box = await dialog(page).boundingBox();
+        const viewport = page.viewportSize();
+        expect(box).not.toBeNull();
+        if (!box || !viewport) {
+            return;
+        }
+        if (viewport.width < 640) {
+            expect(Math.abs(box.x)).toBeLessThanOrEqual(1);
+            expect(Math.abs(box.width - viewport.width)).toBeLessThanOrEqual(1);
+            expect(Math.abs(box.y + box.height - viewport.height)).toBeLessThanOrEqual(1);
+            expect(box.height).toBeGreaterThan(viewport.height * 0.8);
+        } else {
+            expect(box.width).toBeLessThanOrEqual(42 * 16 + 1);
+            expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(10);
+        }
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 });
 
@@ -326,6 +435,26 @@ test.describe("compras a plazos: acciones", () => {
         await item.getByRole("link", { name: /Ver detalle/ }).click();
         await expect(calendarRows(page).first()).toContainText("Cargada");
         await expect(calendarRows(page).nth(1)).toContainText("Próxima");
+    });
+
+    test("«Volver a compras a plazos» regresa a la pestaña de plazos si se llegó desde ella y a /tarjetas si no", async ({
+        page,
+        request,
+    }) => {
+        const { user, api, oro } = await start(page, request);
+        const refri = await seed(api, oro);
+        await open(page, user, `/cuentas/${oro.id}?vista=plazos`);
+        await page
+            .locator("[data-testid='purchase-detail']:visible, [data-testid='purchase-detail-compact']:visible")
+            .first()
+            .click();
+        await expect(page).toHaveURL(`/tarjetas/${refri.id}`);
+        await expect(page.getByTestId("back-link")).toContainText("Volver a compras a plazos");
+        await page.getByTestId("back-link").click();
+        await expect(page).toHaveURL(`/cuentas/${oro.id}?vista=plazos`);
+        await page.goto(`/tarjetas/${refri.id}`);
+        await page.getByTestId("back-link").click();
+        await expect(page).toHaveURL(`/tarjetas?cuenta=${oro.id}`);
     });
 
     test("rechazar la confirmación no paga nada", async ({ page, request }) => {
@@ -503,8 +632,8 @@ test.describe("compras a plazos: movimiento, tema y contrato", () => {
                 .first()
                 .evaluate((el) => getComputedStyle(el).transform),
         ).toBe("none");
-        await page.goto("/tarjetas/nueva");
-        await expect(page.getByLabel("Mensualidades", { exact: true })).toBeVisible();
+        await page.goto(`/tarjetas/nueva?cuenta=${oro.id}`);
+        await expect(months(page)).toBeVisible();
     });
 
     test("el pago anima el valor que cambió", async ({ page, request }) => {
@@ -578,16 +707,15 @@ test.describe("compras a plazos: movimiento, tema y contrato", () => {
                 .evaluate((el) => getComputedStyle(el).color);
             expect(contrast(amountColor, rowSurface)).toBeGreaterThanOrEqual(4.5);
 
-            await page.goto(`/tarjetas/nueva?cuenta=${oro.id}`);
+            await openPurchaseModal(page, oro);
             await page.getByLabel("Monto total").fill("90,000");
-            await expect(page.getByTestId("live-summary")).toContainText("excede tu crédito");
+            await expect(page.getByTestId("live-summary")).toContainText("Deuda a reservar: $90,000.00");
             expect(await overflow(page)).toBeLessThanOrEqual(0);
-            const warning = page.getByRole("status").filter({ hasText: "excede tu crédito" });
-            const warningColors = await warning.evaluate((el) => ({
-                color: getComputedStyle(el).color,
+            const preview = await page.getByTestId("live-summary").evaluate((el) => ({
+                color: getComputedStyle(el.querySelector("p") ?? el).color,
                 background: getComputedStyle(el).backgroundColor,
             }));
-            expect(contrast(warningColors.color, warningColors.background)).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(preview.color, preview.background)).toBeGreaterThanOrEqual(4.5);
         });
     }
 
