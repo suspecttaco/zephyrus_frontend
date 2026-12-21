@@ -39,6 +39,14 @@ describe("RingGaugeComponent", () => {
         expect(v.segments()[0].getAttribute("stroke-dasharray")).toBe("25 75");
     });
 
+    it("el trazo es de puntas redondas y mide 3,5 sobre 36 como el anillo del mockup", () => {
+        const v = setup();
+        const [segment] = v.segments();
+        expect(segment.getAttribute("stroke-linecap")).toBe("round");
+        expect(Number(segment.getAttribute("stroke-width")) / 100).toBeCloseTo(3.5 / 36, 2);
+        expect(Number(segment.getAttribute("r")) / 100).toBeCloseTo(15 / 36, 2);
+    });
+
     it("varios tramos se reparten el anillo sin superponerse", () => {
         const v = setup();
         v.fixture.componentInstance.total.set(undefined);

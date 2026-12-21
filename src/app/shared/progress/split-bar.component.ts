@@ -13,7 +13,7 @@ const OWN_FILLS: Record<SplitBarVariant, string> = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         role: "img",
-        class: "flex h-2.5 w-full overflow-hidden rounded-full bg-surface-container",
+        class: "flex h-2.5 w-full overflow-hidden rounded-full bg-surface-container [&>:last-child]:rounded-r-full",
         "[attr.aria-label]": "label()",
     },
     template: `

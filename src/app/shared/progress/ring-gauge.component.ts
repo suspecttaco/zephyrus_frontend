@@ -14,7 +14,9 @@ interface DrawnSegment {
     offset: number;
 }
 
-const RADIUS = 40;
+// Proporciones del anillo del mockup móvil: radio 15 y trazo 3,5 sobre un lienzo de 36.
+const RADIUS = 41.67;
+const STROKE = 9.72;
 const GAP = 1.2;
 
 @Component({
@@ -34,7 +36,7 @@ const GAP = 1.2;
                 cy="50"
                 [attr.r]="radius"
                 fill="none"
-                stroke-width="11"
+                [attr.stroke-width]="stroke"
                 style="stroke: var(--zx-surface-container)"
             />
             @for (segment of drawn(); track segment.tone) {
@@ -46,7 +48,8 @@ const GAP = 1.2;
                     [attr.r]="radius"
                     pathLength="100"
                     fill="none"
-                    stroke-width="11"
+                    stroke-linecap="round"
+                    [attr.stroke-width]="stroke"
                     [attr.stroke-dasharray]="segment.length + ' ' + segment.rest"
                     [attr.stroke-dashoffset]="-segment.offset"
                     [style.stroke]="'var(--zx-' + segment.tone + ')'"
@@ -65,6 +68,7 @@ export class RingGaugeComponent {
     readonly total = input<number>();
 
     protected readonly radius = RADIUS;
+    protected readonly stroke = STROKE;
     protected readonly drawn = computed((): DrawnSegment[] => {
         const values = this.segments().map((segment) =>
             Number.isFinite(segment.value) ? Math.max(0, segment.value) : 0,

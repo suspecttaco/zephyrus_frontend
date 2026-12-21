@@ -404,7 +404,6 @@
     }
 
     [data-testid="tab-indicator"],
-    [data-testid="bottom-nav-indicator"],
     [data-testid="segment-indicator"] {
         transition-duration: 0ms !important;
     }
