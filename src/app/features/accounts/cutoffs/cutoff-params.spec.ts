@@ -13,16 +13,16 @@ const ID = "0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c21";
 
 describe("parseCycleParams", () => {
     it.each([
-        ["", { view: "ciclo", cutOff: "", page: 1 }],
-        ["vista=pagos", { view: "pagos", cutOff: "", page: 1 }],
+        ["", { view: "ciclo", cutOff: "", page: 1, status: "activas" }],
+        ["vista=pagos", { view: "pagos", cutOff: "", page: 1, status: "activas" }],
         ["vista=ciclo&corte=2026-11-15&pagina=3", { view: "ciclo", cutOff: "2026-11-15", page: 3 }],
-        ["vista=otra", { view: "ciclo", cutOff: "", page: 1 }],
-        ["corte=2026-13-45", { view: "ciclo", cutOff: "", page: 1 }],
-        ["corte=ayer", { view: "ciclo", cutOff: "", page: 1 }],
-        ["pagina=0", { view: "ciclo", cutOff: "", page: 1 }],
-        ["pagina=-2", { view: "ciclo", cutOff: "", page: 1 }],
-        ["pagina=abc", { view: "ciclo", cutOff: "", page: 1 }],
-        ["pagina=12345", { view: "ciclo", cutOff: "", page: 1 }],
+        ["vista=otra", { view: "ciclo", cutOff: "", page: 1, status: "activas" }],
+        ["corte=2026-13-45", { view: "ciclo", cutOff: "", page: 1, status: "activas" }],
+        ["corte=ayer", { view: "ciclo", cutOff: "", page: 1, status: "activas" }],
+        ["pagina=0", { view: "ciclo", cutOff: "", page: 1, status: "activas" }],
+        ["pagina=-2", { view: "ciclo", cutOff: "", page: 1, status: "activas" }],
+        ["pagina=abc", { view: "ciclo", cutOff: "", page: 1, status: "activas" }],
+        ["pagina=12345", { view: "ciclo", cutOff: "", page: 1, status: "activas" }],
     ])("«%s»", (query, expected) => {
         expect(parseCycleParams(params(query))).toEqual(expected);
     });
@@ -30,18 +30,33 @@ describe("parseCycleParams", () => {
 
 describe("serializeCycleParams", () => {
     it("omite los valores por defecto", () => {
-        expect(serializeCycleParams({ view: "ciclo", cutOff: "", page: 1 })).toEqual({
+        expect(serializeCycleParams({ view: "ciclo", cutOff: "", page: 1, status: "activas" })).toEqual({
             vista: null,
             corte: null,
             pagina: null,
+            estado: null,
         });
     });
 
     it("escribe vista, corte y página cuando difieren", () => {
-        expect(serializeCycleParams({ view: "pagos", cutOff: "2026-11-15", page: 2 })).toEqual({
+        expect(serializeCycleParams({ view: "pagos", cutOff: "2026-11-15", page: 2, status: "activas" })).toEqual({
             vista: "pagos",
             corte: "2026-11-15",
             pagina: "2",
+            estado: null,
+        });
+    });
+
+    it("conserva el filtro de estado de la pestaña de compras a plazos", () => {
+        expect(parseCycleParams(params("vista=plazos&estado=terminadas"))).toEqual({
+            view: "plazos",
+            cutOff: "",
+            page: 1,
+            status: "terminadas",
+        });
+        expect(serializeCycleParams({ view: "plazos", cutOff: "", page: 1, status: "terminadas" })).toMatchObject({
+            vista: "plazos",
+            estado: "terminadas",
         });
     });
 });
@@ -61,7 +76,7 @@ describe("origen y retorno", () => {
     it("paymentReturn lleva a inicio, a la cuenta o al historial por omisión", () => {
         expect(paymentReturn("inicio", ID)).toEqual({ path: ["/"], queryParams: {} });
         expect(paymentReturn("cuenta", ID)).toEqual({ path: ["/cuentas", ID], queryParams: {} });
-        expect(paymentReturn(null, ID)).toEqual({ path: ["/cortes", ID], queryParams: { vista: "pagos" } });
+        expect(paymentReturn(null, ID)).toEqual({ path: ["/cuentas", ID], queryParams: { vista: "pagos" } });
     });
 });
 

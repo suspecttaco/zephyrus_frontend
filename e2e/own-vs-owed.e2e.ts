@@ -19,29 +19,24 @@ async function start(page: Page, request: Request, withDebts = true) {
 
 const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const metric = (page: Page, label: string) =>
-    page.locator("section[aria-labelledby='account-metrics'] article").filter({ hasText: label });
 const plainMetric = (page: Page, testId: string) => page.getByTestId(testId);
 
 test.describe("lo propio y lo que te deben: detalle de cuenta", () => {
-    test("la tarjeta muestra lo que te deben y tu parte, y el enlace abre las deudas de esa cuenta con su chip", async ({
+    test("la tarjeta muestra lo que te deben y el enlace de la cuenta abre las deudas de esa cuenta con su chip", async ({
         page,
         request,
     }) => {
         const { world } = await start(page, request);
         await page.goto(`/cuentas/${world.visa.id}`);
-        await expect(metric(page, "Te deben de esto")).toContainText(money(TOTAL_OWED));
-        await expect(metric(page, "Tu parte")).toContainText(money(OWN));
-        await expect(metric(page, "Tu parte")).toContainText("Deuda total menos lo que te deben");
-        await expect(metric(page, "Deuda total").first()).toContainText(money(TOTAL_DEBT));
+        await expect(page.getByTestId("owed-amount")).toHaveText(money(TOTAL_OWED));
+        await expect(page.getByTestId("charged-debt")).toBeVisible();
+        await expect(page.getByTestId("own-amount")).toHaveText(money(OWN));
+        await page.getByTestId("owed-debts-link").click();
+        await expect(page).toHaveURL(`/personas/deudas?cuenta=${world.visa.id}`);
+        await page.goBack();
         expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-        const link = page.getByTestId("owed-debts-link");
-        await expect(link).toHaveAccessibleName("Ver las deudas de esta cuenta (Visa Oro)");
-        const box = await link.boundingBox();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-        await link.click();
-        await expect(page).toHaveURL(`/personas/deudas?cuenta=${world.visa.id}`);
+        await page.goto(`/personas/deudas?cuenta=${world.visa.id}`);
         await expect(page.getByTestId("account-filter")).toContainText("Cuenta: Visa Oro");
         await expect(page.getByTestId("debt-item")).toHaveCount(2);
         await expect(page.getByTestId("debt-item").first()).toContainText("Sofía Prueba");
@@ -69,12 +64,11 @@ test.describe("lo propio y lo que te deben: detalle de cuenta", () => {
         await expect(page.getByText("Nadie te debe")).toHaveCount(0);
     });
 
-    test("sin deudas ligadas la tarjeta dice «Nadie te debe de esta tarjeta»", async ({ page, request }) => {
+    test("sin deudas ligadas la tarjeta muestra «Te deben» en cero", async ({ page, request }) => {
         const { world } = await start(page, request, false);
         await page.goto(`/cuentas/${world.visa.id}`);
-        await expect(page.getByTestId("nobody-owes")).toHaveText("Nadie te debe de esta tarjeta");
+        await expect(page.getByTestId("owed-amount")).toHaveText(money(0));
         await expect(page.getByText("Tu parte")).toHaveCount(0);
-        await expect(page.getByTestId("owed-debts-link")).toHaveCount(0);
     });
 
     test("una cuenta que no existe en el filtro se resuelve con la lista vacía o el error estándar", async ({
@@ -91,33 +85,20 @@ test.describe("lo propio y lo que te deben: detalle de cuenta", () => {
 });
 
 test.describe("lo propio y lo que te deben: ciclo", () => {
-    test("el ciclo en curso desglosa lo que te deben y tu parte; el cerrado dice «Aún te deben» sin tu parte", async ({
+    test("el ciclo del detalle muestra sus totales y navega al cerrado sin el desglose de lo que te deben", async ({
         page,
         request,
     }) => {
         const { world } = await start(page, request);
-        await page.goto(`/cortes/${world.visa.id}`);
-        const block = page.getByTestId("cycle-owed");
-        await expect(block).toContainText("Te deben de este ciclo");
-        await expect(page.getByTestId("total-owed")).toHaveText(money(OWED.currentOwed));
-        await expect(page.getByTestId("owed-charges")).toHaveText(money(OWED.currentOwed));
-        await expect(page.getByTestId("owed-projected")).toHaveText(money(0));
-        await expect(page.getByTestId("own-share-cycle")).toContainText(money(OWED.currentSpent - OWED.currentOwed));
-        await expect(page.getByTestId("own-share-cycle")).toContainText("Total del ciclo menos lo que te deben");
-        expect(await overflow(page)).toBeLessThanOrEqual(0);
-
-        await page.goto(`/cortes/${world.visa.id}?corte=${world.previousCutOff}`);
-        await expect(page.getByTestId("cycle-owed")).toContainText("Aún te deben de este ciclo");
-        await expect(page.getByTestId("total-owed")).toHaveText(money(OWED.closedOwed));
-        await expect(page.getByTestId("own-share-cycle")).toHaveCount(0);
-        await expect(page.getByText("Tu parte del ciclo")).toHaveCount(0);
-    });
-
-    test("sin deudas no aparece el bloque del ciclo", async ({ page, request }) => {
-        const { world } = await start(page, request, false);
-        await page.goto(`/cortes/${world.visa.id}`);
+        await page.goto(`/cuentas/${world.visa.id}`);
         await expect(page.getByTestId("total-cycle")).toBeVisible();
         await expect(page.getByTestId("cycle-owed")).toHaveCount(0);
+        await expect(page.getByTestId("own-share-cycle")).toHaveCount(0);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+        await page.goto(`/cuentas/${world.visa.id}?corte=${world.previousCutOff}`);
+        await expect(page.getByTestId("total-cycle")).toBeVisible();
+        await expect(page.getByText("Tu parte del ciclo")).toHaveCount(0);
     });
 });
 

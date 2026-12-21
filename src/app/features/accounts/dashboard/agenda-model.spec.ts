@@ -117,8 +117,8 @@ describe("buildAgenda: cortes", () => {
             kind: "CUTOFF",
             title: "Corte de tarjeta Visa",
             support: "d:2026-12-15 · 37 % de uso",
-            link: ["/cortes", VISA],
-            action: { label: "Ver ciclo", commands: ["/cortes", VISA], emphasis: "link" },
+            link: ["/cuentas", VISA],
+            action: { label: "Ver ciclo", commands: ["/cuentas", VISA], emphasis: "link" },
             amountInCents: null,
         });
         expect(buildAgenda(summaryWith([], cards), 90, true, day).rows).toHaveLength(2);

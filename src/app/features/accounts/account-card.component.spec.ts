@@ -179,21 +179,16 @@ describe("AccountCardComponent", () => {
     });
 
     describe("enlaces de la fila de crédito", () => {
-        const cutoffs = (el: HTMLElement) =>
-            el.querySelector<HTMLAnchorElement>("[data-testid='account-cutoffs-link']");
+        const cutoffs = (el: HTMLElement) => el.querySelector("[data-testid='account-cutoffs-link']");
         const pay = (el: HTMLElement) => el.querySelector("[data-testid='account-pay-link']");
 
-        it("crédito con deuda: «Cortes» y «Detalle», sin «Pagar»", () => {
+        it("crédito: solo «Detalle», sin «Cortes» ni «Pagar»", () => {
             const { el } = setup(creditAccount({ id: ID }));
             expect(pay(el)).toBeNull();
-            expect(cutoffs(el)?.getAttribute("href")).toBe(`/cortes/${ID}`);
-            expect(cutoffs(el)?.textContent.trim()).toBe("Cortes");
+            expect(cutoffs(el)).toBeNull();
+            expect(el.querySelector("a[aria-label^='Ver cortes']")).toBeNull();
             expect(query(el, "a[aria-label^='Ver detalle']").textContent.trim()).toBe("Detalle");
-        });
-
-        it("«Cortes» y «Detalle» de crédito no llevan relleno lateral; el «Detalle» de débito sí", () => {
-            const { el } = setup(creditAccount({ id: ID }));
-            expect(query(el, "[data-testid='account-cutoffs-link']").classList.contains("px-gutter-xs")).toBe(false);
+            expect(query(el, "a[aria-label^='Ver detalle']").getAttribute("href")).toBe(`/cuentas/${ID}`);
             expect(query(el, "a[aria-label^='Ver detalle']").classList.contains("px-gutter-xs")).toBe(false);
             TestBed.resetTestingModule();
             expect(query(setup().el, "a[aria-label^='Ver detalle']").classList.contains("px-gutter-xs")).toBe(true);
@@ -205,7 +200,7 @@ describe("AccountCardComponent", () => {
             expect(cell.classList.contains("flex")).toBe(true);
             expect(cell.classList.contains("flex-wrap")).toBe(false);
             expect(cell.children).toHaveLength(2);
-            expect(cell.querySelectorAll("a, button")).toHaveLength(4);
+            expect(cell.querySelectorAll("a, button")).toHaveLength(3);
         });
 
         it("débito y efectivo: Detalle, editar y eliminar en una sola fila sin envolver", () => {
@@ -214,24 +209,6 @@ describe("AccountCardComponent", () => {
             expect(cell.classList.contains("flex-wrap")).toBe(false);
             expect(cell.classList.contains("flex-col")).toBe(false);
             expect(cell.querySelectorAll("a, button")).toHaveLength(3);
-        });
-
-        it("crédito sin deuda: «Cortes» al ciclo con nombre accesible", () => {
-            const { el } = setup(creditAccount({ id: ID, balanceInCents: 0, availableCreditInCents: 4_000_000 }));
-            expect(pay(el)).toBeNull();
-            expect(cutoffs(el)?.getAttribute("href")).toBe(`/cortes/${ID}`);
-            expect(cutoffs(el)?.textContent.trim()).toBe("Cortes");
-            expect(cutoffs(el)?.getAttribute("aria-label")).toBe("Ver cortes de Tarjeta Oro");
-        });
-
-        it("un lector con deuda también ve «Cortes»", () => {
-            const { el } = setup(creditAccount(), false);
-            expect(cutoffs(el)).not.toBeNull();
-        });
-
-        it("una tarjeta sin día de corte enlaza a la lista /cortes", () => {
-            const { el } = setup(creditAccount({ cutOffDay: null, balanceInCents: 0 }));
-            expect(cutoffs(el)?.getAttribute("href")).toBe("/cortes");
         });
 
         it("débito y efectivo no ofrecen ninguno de los dos", () => {

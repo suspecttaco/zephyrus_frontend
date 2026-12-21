@@ -279,7 +279,7 @@ test.describe("pagos recurrentes: confirmar", () => {
         await expect(result.getByTestId("shift-notice")).toContainText("pasa al ciclo siguiente");
         await expect(result.getByTestId("result-figure")).toHaveText("$19,401.00");
         await result.getByRole("link", { name: "Ver ciclo" }).click();
-        await expect(page).toHaveURL(new RegExp(`/cortes/${visa.id}\\?corte=\\d{4}-\\d{2}-\\d{2}$`));
+        await expect(page).toHaveURL(new RegExp(`/cuentas/${visa.id}\\?corte=\\d{4}-\\d{2}-\\d{2}$`));
     });
 
     test("la fecha de asiento se corrige desde el resultado y el aviso de ciclo desaparece", async ({
@@ -504,18 +504,6 @@ test.describe("pagos recurrentes: enlaces desde el tablero y los cortes", () => 
         );
         await page.getByRole("link", { name: "Cancelar" }).click();
         await expect(page).toHaveURL("/");
-    });
-
-    test("el ciclo de la tarjeta enlaza el pago recurrente proyectado con «Ver pago»", async ({ page, request }) => {
-        const { user, api, visa } = await setup(page, request);
-        const payment = await seedInternet(api, visa.id, { processingDays: 0 });
-        await open(page, user, `/cortes/${visa.id}`);
-        await page
-            .locator("zx-cycle-projected")
-            .getByRole("link", { name: /^Ver pago/ })
-            .first()
-            .click();
-        await expect(page).toHaveURL(`/pagos-recurrentes/${payment.id}`);
     });
 });
 

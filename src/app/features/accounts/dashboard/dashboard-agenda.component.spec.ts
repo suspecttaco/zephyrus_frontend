@@ -156,7 +156,7 @@ describe("DashboardAgendaComponent: filas", () => {
             "/pagos-recurrentes/rec-1/confirmar?ocurrencia=2026-12-14&origen=inicio",
         );
         expect(query(v.rows()[0], "span.font-title a").getAttribute("href")).toBe("/pagos-recurrentes/rec-1");
-        expect(query(v.rows()[1], "span.font-title a").getAttribute("href")).toBe(`/cortes/${VISA}`);
+        expect(query(v.rows()[1], "span.font-title a").getAttribute("href")).toBe(`/cuentas/${VISA}`);
         expect(v.rows()[2].querySelector("span.font-title a")).toBeNull();
     });
 
@@ -280,7 +280,7 @@ describe("DashboardAgendaComponent: cortes", () => {
         expect(row).toContain("Corte de tarjeta Visa");
         expect(row).toContain("15 dic · 37 % de uso");
         const link = query(v.rows()[0], "[data-testid='agenda-action']");
-        expect(link.getAttribute("href")).toBe(`/cortes/${VISA}`);
+        expect(link.getAttribute("href")).toBe(`/cuentas/${VISA}`);
         expect(link.textContent).toContain("Ver ciclo");
         expect(v.rows()[0].querySelector("[data-testid='agenda-amount']")).toBeNull();
     });

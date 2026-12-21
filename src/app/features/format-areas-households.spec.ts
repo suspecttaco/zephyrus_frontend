@@ -11,9 +11,8 @@ import { LI_TEXTS } from "./accounts/loans-investments/loans-investments-texts";
 import { RECURRING_TEXTS } from "./accounts/recurring/recurring-texts";
 import { REPORTS_TEXTS } from "./reports/reports-texts";
 import { SHOPPING_TEXTS } from "./shopping-lists/shopping-texts";
-import { cycleView, totals, VISA_ID } from "./accounts/cutoffs/cutoff-fixtures";
-import { CycleCardComponent } from "./accounts/cutoffs/cycle-card.component";
-import { CycleTotalsComponent } from "./accounts/cutoffs/cycle-totals.component";
+import { cycleView } from "./accounts/cutoffs/cutoff-fixtures";
+import { CardCycleSummaryComponent } from "./accounts/card/card-cycle-summary.component";
 import { investment, loan } from "./accounts/loans-investments/loans-investments-fixtures";
 import { InvestmentCardComponent } from "./accounts/loans-investments/investment-card.component";
 import { LoanRowComponent } from "./accounts/loans-investments/loan-row.component";
@@ -62,19 +61,14 @@ describe("las demás pantallas siguen la preferencia sin cambiar cifras ni petic
     });
 
     it("ciclo de corte: sus fechas cambian de idioma y los totales de moneda", () => {
-        const card = TestBed.createComponent(CycleCardComponent);
+        const card = TestBed.createComponent(CardCycleSummaryComponent);
         card.componentRef.setInput("view", cycleView());
         card.detectChanges();
         expect(text(card)).toContain("dic");
+        expect(text(card)).toContain("$1,200.00");
         const { after } = follows(card, { locale: "en-US", currency: "USD", mark: "Dec" });
         expect(after).not.toContain("dic");
-
-        const sums = TestBed.createComponent(CycleTotalsComponent);
-        sums.componentRef.setInput("totals", totals());
-        sums.componentRef.setInput("accountId", VISA_ID);
-        sums.detectChanges();
-        expect(text(sums)).toContain("$1,200.00");
-        follows(sums, { locale: "es-ES", currency: "EUR", mark: "€" });
+        follows(card, { locale: "es-ES", currency: "EUR", mark: "€" });
     });
 
     it("pago recurrente: importe y próxima fecha", () => {

@@ -16,9 +16,11 @@ import type { Movement } from "./movement-model";
         [names]="names"
         [index]="index()"
         [canWrite]="canWrite()"
+        [mobileActions]="mobileActions()"
     />`,
 })
 class HostComponent {
+    readonly mobileActions = input(true);
     readonly movement = input.required<Movement>();
     readonly index = input(0);
     readonly canWrite = input(true);
@@ -26,7 +28,7 @@ class HostComponent {
     readonly names = new Map([[OTHER_ID, "Visa Oro"]]);
 }
 
-function render(data: Movement, canWrite = true, index = 0) {
+function render(data: Movement, canWrite = true, index = 0, mobileActions = true) {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([]),
@@ -38,6 +40,7 @@ function render(data: Movement, canWrite = true, index = 0) {
     fixture.componentRef.setInput("movement", data);
     fixture.componentRef.setInput("canWrite", canWrite);
     fixture.componentRef.setInput("index", index);
+    fixture.componentRef.setInput("mobileActions", mobileActions);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const row = query(el, "zx-account-movement-row");
@@ -222,5 +225,17 @@ describe("AccountMovementRowComponent", () => {
         for (const name of ["p-gutter-md", "md:px-gutter-lg", "md:py-gutter-md", "gap-gutter-xs", "md:gap-gutter-sm"]) {
             expect(article.classList.contains(name)).toBe(true);
         }
+    });
+});
+
+describe("AccountMovementRowComponent: acciones en móvil", () => {
+    it("con mobileActions desactivado el bloque de acciones se oculta bajo 768 px", () => {
+        const view = render(movement(), true, 0, false);
+        expect(query(view.row, "[role='group']").parentElement?.classList.contains("max-md:hidden")).toBe(true);
+    });
+
+    it("por defecto las acciones se ven en móvil", () => {
+        const view = render(movement());
+        expect(query(view.row, "[role='group']").parentElement?.classList.contains("max-md:hidden")).toBe(false);
     });
 });

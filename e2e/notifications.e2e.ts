@@ -133,7 +133,7 @@ test.describe("bandeja", () => {
         });
         await page.goto("/notificaciones");
         await page.getByTestId("notification-link").first().click();
-        await expect(page).toHaveURL(new RegExp(`/cortes/${accountId}\\?corte=2026-12-20$`));
+        await expect(page).toHaveURL(new RegExp(`/cuentas/${accountId}\\?corte=2026-12-20$`));
     });
 
     test("sin avisos la bandeja muestra el vacío y no ofrece marcar todas", async ({ page, request }) => {

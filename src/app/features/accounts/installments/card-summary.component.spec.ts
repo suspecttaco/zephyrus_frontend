@@ -101,10 +101,10 @@ describe("CardSummaryComponent", () => {
     });
 
     describe("enlace a cortes y pagos", () => {
-        it("con día de corte enlaza «Cortes y pagos» a /cortes/{tarjeta} junto a «Próximo corte»", () => {
+        it("con día de corte enlaza «Cortes y pagos» a /cuentas/{tarjeta} junto a «Próximo corte»", () => {
             const { el } = setup(SUMMARY);
             const link = query(el, "[data-testid='summary-cutoffs-link']");
-            expect(link.getAttribute("href")).toBe("/cortes/c1");
+            expect(link.getAttribute("href")).toBe("/cuentas/c1");
             expect(link.textContent.replace(/\s+/g, " ").trim()).toBe("Cortes y pagos de Tarjeta Oro");
             expect(link.closest("article")?.textContent).toContain("Próximo corte");
         });

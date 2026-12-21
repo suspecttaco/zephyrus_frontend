@@ -129,7 +129,7 @@ describe("ConfirmResultComponent", () => {
 
     it("«Ver ciclo» enlaza a la tarjeta con ?corte= y los otros enlaces dependen del origen", async () => {
         const v = await setup(resultFromConfirmation(confirmation(), "2026-12-12"), { origin: "inicio" });
-        expect(v.link("Ver ciclo")?.getAttribute("href")).toBe(`/cortes/${VISA_ID}?corte=2027-01-15`);
+        expect(v.link("Ver ciclo")?.getAttribute("href")).toBe(`/cuentas/${VISA_ID}?corte=2027-01-15`);
         expect(v.link("Ver el pago")?.getAttribute("href")).toBe(`/pagos-recurrentes/${INTERNET_ID}`);
         expect(v.link("Volver")?.getAttribute("href")).toBe("/");
     });

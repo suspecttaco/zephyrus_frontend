@@ -15,8 +15,10 @@ import {
     ToastService,
 } from "@app/shared";
 import { of } from "rxjs";
-import { query, queryButton, spacedText } from "@app/testing/dom";
+import { query, spacedText } from "@app/testing/dom";
 import { creditSummary, ID, summary } from "./account-fixtures";
+import type { CardCutoff } from "./cutoffs/cutoff-model";
+import { cutoffWithStatement, cycleView } from "./cutoffs/cutoff-fixtures";
 import type { AccountSummary } from "./account-model";
 import { AccountDetailPageComponent } from "./account-detail-page.component";
 import { movement, movementPage } from "./movements/movement-fixtures";
@@ -129,65 +131,6 @@ describe("AccountDetailPageComponent: cabecera y métricas", () => {
         }
         expect(column?.querySelector("zx-movements-section")).not.toBeNull();
     });
-
-    it("crédito: deuda cargada, disponible con límite total y deuda total con compras a meses por cargar", async () => {
-        const { text } = await open(creditSummary());
-        expect(text()).toContain("Deuda cargada");
-        expect(text()).toContain("$12,300.00");
-        expect(text()).toContain("Crédito disponible");
-        expect(text()).toContain("$27,700.00");
-        expect(text()).toContain("Límite total de $40,000.00");
-        expect(text()).toContain("Deuda total");
-        expect(text()).toContain("$13,800.00");
-        expect(text()).toContain("Incluye $1,500.00 de compras a meses por cargar");
-        expect(text()).not.toContain("Saldo a favor");
-    });
-
-    it("crédito con saldo a favor muestra «Saldo a favor» y deuda cargada en cero", async () => {
-        const { el, text } = await open(
-            creditSummary({ balanceInCents: -25_000, balanceInFavorInCents: 25_000, totalDebtInCents: 150_000 }),
-        );
-        expect(text()).toContain("Saldo a favor");
-        expect(text()).toContain("$250.00");
-        expect(text()).toContain("$0.00");
-        expect(el.querySelectorAll("section[aria-labelledby='account-metrics'] article")).toHaveLength(3);
-        expect(spacedText(query(el, "[data-testid='debt-card']"))).toContain("Saldo a favor $250.00");
-    });
-
-    it("crédito: tres tarjetas en la rejilla md:grid-cols-3, con la deuda total y su nota como cifra secundaria", async () => {
-        const { el } = await open(creditSummary());
-        const grid = query(el, "section[aria-labelledby='account-metrics']");
-        expect(grid.classList.contains("md:grid-cols-3")).toBe(true);
-        expect(
-            [...grid.querySelectorAll("article")].map((article) =>
-                article.textContent.includes("Deuda cargada")
-                    ? "debt"
-                    : article.textContent.includes("Crédito disponible")
-                      ? "available"
-                      : "owed",
-            ),
-        ).toEqual(["debt", "available", "owed"]);
-        const debt = spacedText(query(el, "[data-testid='debt-card']"));
-        expect(debt).toContain("Deuda total $13,800.00");
-        expect(debt).toContain("Incluye $1,500.00 de compras a meses por cargar");
-    });
-
-    it("crédito: la tarjeta de disponible lleva el límite y la barra de uso", async () => {
-        const { el } = await open(creditSummary());
-        const available = [...el.querySelectorAll("section[aria-labelledby='account-metrics'] article")].find((a) =>
-            a.textContent.includes("Crédito disponible"),
-        );
-        const bar = available?.querySelector("[role='progressbar']");
-        expect(bar?.getAttribute("aria-valuenow")).toBe("31");
-        expect(bar?.getAttribute("aria-label")).toBe("Uso del límite");
-        expect(spacedText(available ?? document.body)).toContain("Límite total de $40,000.00");
-    });
-
-    it("la cabecera pone la insignia del tipo en línea con el título", async () => {
-        const { el } = await open(creditSummary());
-        const row = query(el, "h1").parentElement;
-        expect(row?.querySelector("zx-badge")?.textContent).toContain("Crédito");
-    });
 });
 
 describe("AccountDetailPageComponent: cabecera móvil", () => {
@@ -206,140 +149,9 @@ describe("AccountDetailPageComponent: cabecera móvil", () => {
         expect(TestBed.inject(HeaderContext).value()).toBeNull();
     });
 
-    it("la tarjeta de crédito conserva su vista y no cambia la cabecera", async () => {
-        await open(creditSummary());
-        expect(TestBed.inject(HeaderContext).value()).toBeNull();
-    });
-
     it("mientras carga y con error no hay cabecera de detalle", () => {
         setup();
         expect(TestBed.inject(HeaderContext).value()).toBeNull();
-    });
-});
-
-describe("AccountDetailPageComponent: corte y pago", () => {
-    const badge = (el: HTMLElement) => el.querySelector("[data-testid='cutoff-lines'] zx-badge");
-
-    it.each([
-        [0, "Hoy", true],
-        [1, "En 1 día", true],
-        [3, "En 3 días", true],
-        [4, "En 4 días", false],
-    ])("daysUntilCutOff %i muestra «%s» (aviso: %s)", async (days, label, warning) => {
-        const { el, text } = await open(creditSummary({ nextCutOffDate: "2027-01-18", daysUntilCutOff: days }));
-        expect(text()).toContain("Próximo corte: 18 ene 2027");
-        const pill = [...el.querySelectorAll("zx-badge")].find((b) => b.textContent.includes(label));
-        expect(pill).toBeTruthy();
-        expect(pill?.classList.contains("bg-warning-container")).toBe(warning);
-        expect(pill?.classList.contains("bg-surface-container")).toBe(!warning);
-        expect(pill?.querySelector("[aria-hidden='true']")?.textContent).toBeTruthy();
-    });
-
-    it("daysUntilCutOff null: sin insignia pero con la fecha", async () => {
-        const { el, text } = await open(creditSummary({ nextCutOffDate: "2027-01-18", daysUntilCutOff: null }));
-        expect(text()).toContain("Próximo corte: 18 ene 2027");
-        expect(badge(el)?.textContent ?? "").not.toContain("día");
-    });
-
-    it("sin fecha de corte no aparecen las líneas de corte ni de pago", async () => {
-        const { text } = await open(creditSummary({ nextCutOffDate: null, daysUntilCutOff: null }));
-        expect(text()).not.toContain("Próximo corte");
-        expect(text()).not.toContain("Fecha límite de pago");
-    });
-
-    it("las fechas civiles no cambian de día en America/Mexico_City: 2027-01-01 se ve «1 ene 2027»", async () => {
-        const { text } = await open(
-            creditSummary({ nextCutOffDate: "2027-01-01", daysUntilCutOff: 26, nextPaymentDueDate: "2027-01-21" }),
-        );
-        expect(text()).toContain("Próximo corte: 1 ene 2027");
-        expect(text()).toContain("Fecha límite de pago: 21 ene 2027");
-    });
-
-    it("un corte con la misma fecha que hoy se ve «Hoy» sin desfase de zona", async () => {
-        const { text } = await open(creditSummary({ nextCutOffDate: "2026-12-06", daysUntilCutOff: 0 }));
-        expect(text()).toContain("Próximo corte: Hoy");
-    });
-
-    it("pago pendiente del último corte con vencimiento hoy dice «hoy»", async () => {
-        const { text } = await open(
-            creditSummary({
-                nextCutOffDate: "2027-01-18",
-                daysUntilCutOff: 43,
-                currentPaymentDueDate: "2026-12-06",
-                daysUntilPaymentDue: 0,
-            }),
-        );
-        expect(text()).toContain("Pago pendiente de tu último corte: vence Hoy (hoy)");
-    });
-
-    it("pago pendiente con días restantes", async () => {
-        const { text } = await open(
-            creditSummary({
-                nextCutOffDate: "2027-01-18",
-                daysUntilCutOff: 43,
-                currentPaymentDueDate: "2026-12-10",
-                daysUntilPaymentDue: 4,
-            }),
-        );
-        expect(text()).toContain("Pago pendiente de tu último corte: vence 10 dic (en 4 días)");
-    });
-
-    it("sin pago pendiente no hay línea de pendiente", async () => {
-        const { text } = await open(creditSummary({ nextCutOffDate: "2027-01-18", daysUntilCutOff: 43 }));
-        expect(text()).not.toContain("Pago pendiente");
-    });
-});
-
-describe("AccountDetailPageComponent: parcialidades", () => {
-    it("crédito muestra la sección con la lista y el total", async () => {
-        const { el, text } = await open(
-            creditSummary({
-                nextInstallmentsTotalInCents: 150_000,
-                pendingInstallments: [
-                    {
-                        purchaseId: "p1",
-                        description: "Laptop 12 MSI",
-                        totalInstallments: 12,
-                        paidInstallments: 3,
-                        advancedInstallments: 0,
-                        remainingInstallments: 9,
-                        monthlyPaymentInCents: 150_000,
-                        partialPaidInCents: 0,
-                        nextChargeAmountInCents: 150_000,
-                        remainingDebtInCents: 1_350_000,
-                        startDate: "2026-09-01T00:00:00.000Z",
-                        nextChargeDate: "2027-01-18",
-                    },
-                ],
-            }),
-        );
-        const list = query(el, "zx-installments-list");
-        expect(query(el, "#account-installments").textContent.trim()).toBe("Próximas parcialidades");
-        expect(query(list, "[role='progressbar']").getAttribute("aria-valuenow")).toBe("25");
-        expect(query(list, "[role='progressbar'] > div").classList.contains("zx-bar-fill")).toBe(true);
-        expect(
-            query(el, "#account-installments").closest("zx-account-installments")?.classList.contains("zx-item-in"),
-        ).toBe(true);
-        expect(text()).toContain("Próximas parcialidades: $1,500.00");
-    });
-
-    it("crédito sin parcialidades muestra el texto vacío", async () => {
-        const { text } = await open(creditSummary());
-        expect(text()).toContain("No tienes compras a meses pendientes en esta tarjeta.");
-    });
-
-    it("enlaza a las compras a plazos de la tarjeta y ofrece el alta solo a quien puede escribir", async () => {
-        const writer = await open(creditSummary({ accountId: ID }));
-        expect(query(writer.el, "[data-testid='view-installments']").getAttribute("href")).toBe(
-            `/tarjetas?cuenta=${ID}`,
-        );
-        expect(query(writer.el, "[data-testid='new-installment']").getAttribute("href")).toBe(
-            `/tarjetas/nueva?cuenta=${ID}`,
-        );
-        TestBed.resetTestingModule();
-        const reader = await open(creditSummary({ accountId: ID }), "READER");
-        expect(reader.el.querySelector("[data-testid='view-installments']")).not.toBeNull();
-        expect(reader.el.querySelector("[data-testid='new-installment']")).toBeNull();
     });
 });
 
@@ -561,54 +373,6 @@ describe("AccountDetailPageComponent: resalte de cifras", () => {
         });
         expect(balance(el).classList.contains("zx-value-flash")).toBe(false);
     });
-
-    it("en crédito resalta el crédito disponible cuando cambió", async () => {
-        const { el } = await open(creditSummary(), "MEMBER", true, { [`${ID}:available`]: 3_000_000 });
-        const available = [...el.querySelectorAll("section[aria-labelledby='account-metrics'] article")].find((a) =>
-            a.textContent.includes("Crédito disponible"),
-        );
-        expect(available?.querySelector("p")?.classList.contains("zx-value-flash")).toBe(true);
-    });
-});
-
-describe("AccountDetailPageComponent: enlaces a cortes y pagos", () => {
-    const CARD = creditSummary({
-        accountId: ID,
-        balanceInCents: 88_000,
-        nextCutOffDate: "2026-12-15",
-        daysUntilCutOff: 9,
-    });
-
-    it("una tarjeta con corte ofrece «Ver ciclo» y «Pagar tarjeta» con origen=cuenta", async () => {
-        const { el } = await open(CARD);
-        expect(query(el, "[data-testid='view-cycle']").getAttribute("href")).toBe(`/cortes/${ID}`);
-        const pay = query(el, "[data-testid='pay-card']");
-        expect(pay.getAttribute("href")).toBe(`/cortes/${ID}/pagar?origen=cuenta`);
-        expect(spacedText(pay)).toBe("Pagar tarjeta");
-    });
-
-    it("sin deuda cargada no ofrece «Pagar tarjeta» pero sí «Ver ciclo»", async () => {
-        const { el } = await open({ ...CARD, balanceInCents: 0 });
-        expect(el.querySelector("[data-testid='pay-card']")).toBeNull();
-        expect(el.querySelector("[data-testid='view-cycle']")).not.toBeNull();
-    });
-
-    it("sin día de corte no hay «Ver ciclo»", async () => {
-        const { el } = await open({ ...CARD, cutOffDay: null, nextCutOffDate: null, daysUntilCutOff: null });
-        expect(el.querySelector("[data-testid='view-cycle']")).toBeNull();
-    });
-
-    it("un lector ve «Ver ciclo» pero no «Pagar tarjeta»", async () => {
-        const { el } = await open(CARD, "READER");
-        expect(el.querySelector("[data-testid='pay-card']")).toBeNull();
-        expect(el.querySelector("[data-testid='view-cycle']")).not.toBeNull();
-    });
-
-    it("una cuenta de débito no ofrece ninguno de los dos", async () => {
-        const { el } = await open(summary());
-        expect(el.querySelector("[data-testid='pay-card']")).toBeNull();
-        expect(el.querySelector("[data-testid='view-cycle']")).toBeNull();
-    });
 });
 
 describe("AccountDetailPageComponent: eliminar un movimiento", () => {
@@ -630,50 +394,8 @@ describe("AccountDetailPageComponent: eliminar un movimiento", () => {
     });
 });
 
-describe("AccountDetailPageComponent: lo que te deben y tu parte", () => {
-    const CARD_OWED = creditSummary({
-        accountId: ID,
-        name: "Tarjeta Oro",
-        totalDebtInCents: 20_000,
-        owedToMeInCents: 5_000,
-        ownShareInCents: 15_000,
-    });
-    const metrics = (el: HTMLElement) => [...el.querySelectorAll("section[aria-labelledby='account-metrics'] article")];
-    const card = (el: HTMLElement, label: string) => metrics(el).find((a) => a.textContent.includes(label));
-
+describe("AccountDetailPageComponent: lo que te deben (débito y efectivo)", () => {
     const spaced = (element: Element | undefined) => spacedText(element ?? document.createElement("div"));
-
-    it("crédito con por cobrar: «Te deben de esto», «Tu parte» con su nota y «Deuda total» intacta", async () => {
-        const { el } = await open(CARD_OWED);
-        expect(spaced(card(el, "Te deben de esto"))).toContain("$50.00");
-        expect(spaced(query(el, "[data-testid='own-card']"))).toBe(
-            "Tu parte $150.00 Deuda total menos lo que te deben",
-        );
-        expect(spaced(card(el, "Deuda total"))).toContain("$200.00");
-        expect(el.querySelector("[data-testid='nobody-owes']")).toBeNull();
-    });
-
-    it("el enlace lleva a las deudas de la cuenta y nombra la cuenta", async () => {
-        const { el } = await open(CARD_OWED);
-        const link = query(el, "[data-testid='owed-debts-link']");
-        expect(link.getAttribute("href")).toBe(`/personas/deudas?cuenta=${ID}`);
-        expect(spacedText(link)).toBe("Ver las deudas de esta cuenta (Tarjeta Oro)");
-        expect(link.classList.contains("min-h-11")).toBe(true);
-    });
-
-    it("un lector también ve el enlace", async () => {
-        const { el } = await open(CARD_OWED, "READER");
-        expect(el.querySelector("[data-testid='owed-debts-link']")).not.toBeNull();
-    });
-
-    it("crédito con 0 por cobrar: «Nadie te debe de esta tarjeta» en la tarjeta, sin «Tu parte» ni enlace", async () => {
-        const { el, text } = await open(creditSummary({ owedToMeInCents: 0, ownShareInCents: 1_380_000 }));
-        expect(spaced(card(el, "Te deben de esto"))).toBe("Te deben de esto Nadie te debe de esta tarjeta");
-        expect(text()).toContain("Nadie te debe de esta tarjeta");
-        expect(el.querySelector("[data-testid='own-card']")).toBeNull();
-        expect(text()).not.toContain("Tu parte");
-        expect(el.querySelector("[data-testid='owed-debts-link']")).toBeNull();
-    });
 
     it.each(["DEBIT", "CASH"] as const)("%s con por cobrar: solo «Te deben de esta cuenta» y su nota", async (type) => {
         const { el, text } = await open(summary({ type, balanceInCents: 1_000_000, owedToMeInCents: 30_000 }));
@@ -693,130 +415,60 @@ describe("AccountDetailPageComponent: lo que te deben y tu parte", () => {
         expect(text()).not.toContain("Te deben");
         expect(text()).not.toContain("Nadie te debe");
     });
-
-    it("un backend anterior sin los campos no rompe ni muestra nada nuevo", async () => {
-        const old = { ...creditSummary() } as Partial<AccountSummary>;
-        delete old.owedToMeInCents;
-        delete old.ownShareInCents;
-        const { el, text } = await open(old as AccountSummary);
-        expect(text()).toContain("Deuda total");
-        expect(text()).not.toContain("Te deben");
-        expect(text()).not.toContain("Nadie te debe");
-        expect(el.querySelector("[data-testid='own-card']")).toBeNull();
-        expect(metrics(el)).toHaveLength(2);
-    });
-
-    it("resalta las cifras nuevas cuando cambiaron desde la última vez", async () => {
-        const { el } = await open(CARD_OWED, "MEMBER", true, { [`${ID}:owed`]: 1_000, [`${ID}:own`]: 14_000 });
-        expect(card(el, "Te deben de esto")?.querySelector("p")?.classList.contains("zx-value-flash")).toBe(true);
-        expect(query(el, "[data-testid='own-card'] dd").classList.contains("zx-value-flash")).toBe(true);
-        expect(card(el, "Te deben de esto")?.classList.contains("zx-content-in")).toBe(true);
-    });
 });
 
-describe("AccountDetailPageComponent: orden de secciones y parcialidades plegables", () => {
-    const installment = (id: string, description: string) => ({
-        purchaseId: id,
-        description,
-        totalInstallments: 12,
-        paidInstallments: 3,
-        advancedInstallments: 0,
-        remainingInstallments: 9,
-        monthlyPaymentInCents: 150_000,
-        partialPaidInCents: 0,
-        nextChargeAmountInCents: 150_000,
-        remainingDebtInCents: 1_350_000,
-        startDate: "2026-09-01T00:00:00.000Z",
-        nextChargeDate: "2027-01-18",
+describe("AccountDetailPageComponent: tarjeta de crédito", () => {
+    const CARDS_URL = "/api/v1/cuentas/cortes";
+    const CYCLE_URL = `/api/v1/cuentas/${ID}/ciclos`;
+
+    async function openCard(data: AccountSummary, rows: CardCutoff[] = [cutoffWithStatement({ accountId: ID })]) {
+        const env = setup();
+        env.http.expectOne(URL).flush(data);
+        await settle(env.fixture);
+        env.http.expectOne(CARDS_URL).flush(rows);
+        await settle(env.fixture);
+        env.http.expectOne((r) => r.url === CYCLE_URL).flush(cycleView({ accountId: ID }));
+        await settle(env.fixture);
+        return env;
+    }
+
+    it("monta la vista unificada con un solo h1, las tres pestañas y la del ciclo activa", async () => {
+        const { el } = await openCard(creditSummary({ accountId: ID }));
+        expect(el.querySelector("zx-card-detail")).not.toBeNull();
+        expect(el.querySelectorAll("h1")).toHaveLength(1);
+        const tabs = [...el.querySelectorAll("[role='tab']")];
+        expect(tabs.map((tab) => spacedText(tab))).toEqual([
+            "Ciclo y movimientos",
+            "Compras a plazos (0)",
+            "Historial de pagos",
+        ]);
+        expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
+        expect(el.querySelector("zx-account-installments, zx-account-metrics, zx-account-detail-header")).toBeNull();
     });
-    const withPurchases = (count: number) =>
-        creditSummary({
-            nextCutOffDate: "2027-01-18",
-            daysUntilCutOff: 43,
-            nextInstallmentsTotalInCents: 150_000 * count,
-            pendingInstallments: Array.from({ length: count }, (_value, index) =>
-                installment(`p${String(index)}`, `Compra ${String(index)}`),
-            ),
+
+    it("el estado cerrado sale de la fila de la cuenta en /cuentas/cortes", async () => {
+        const { el } = await openCard(creditSummary({ accountId: ID }));
+        expect(query(el, "[data-testid='statement-payable']").textContent).toContain("$");
+        expect(el.querySelector("[data-testid='statement-due']")).not.toBeNull();
+    });
+
+    it("si /cuentas/cortes falla la vista sigue sin el bloque del estado", async () => {
+        const env = setup();
+        env.http.expectOne(URL).flush(creditSummary({ accountId: ID }));
+        await settle(env.fixture);
+        env.http.expectOne(CARDS_URL).flush({}, { status: 500, statusText: "Error" });
+        await settle(env.fixture);
+        expect(env.el.querySelector("zx-card-detail")).not.toBeNull();
+        expect(env.el.querySelector("[data-testid='statement']")).toBeNull();
+        env.http.expectOne((r) => r.url === CYCLE_URL).flush(cycleView({ accountId: ID }));
+    });
+
+    it("publica el nombre y el regreso a /cuentas en la cabecera móvil", async () => {
+        await openCard(creditSummary({ accountId: ID, name: "Tarjeta Oro" }));
+        expect(TestBed.inject(HeaderContext).value()).toEqual({
+            title: "Tarjeta Oro",
+            backLabel: "Volver a cuentas",
+            backLink: "/cuentas",
         });
-    const toggle = (el: HTMLElement) => queryButton(el, "[data-testid='installments-toggle']");
-
-    it("el DOM sigue el orden cabecera, métricas, parcialidades y movimientos", async () => {
-        const { el } = await open(withPurchases(1));
-        const order = [
-            "zx-account-detail-header",
-            "zx-account-metrics",
-            "zx-account-installments",
-            "zx-movements-section",
-        ].map((selector) => query(el, selector));
-        for (let index = 1; index < order.length; index++) {
-            const previous = order[index - 1] as Element;
-            expect(
-                previous.compareDocumentPosition(order[index] as Element) & Node.DOCUMENT_POSITION_FOLLOWING,
-            ).toBeTruthy();
-        }
-    });
-
-    it.each([
-        [1, true],
-        [2, true],
-        [3, false],
-    ])("con %i compras el pliegue empieza abierto: %s", async (count, open_) => {
-        const { el } = await open(withPurchases(count));
-        expect(toggle(el).getAttribute("aria-expanded")).toBe(open_ ? "true" : "false");
-        expect(el.querySelector("zx-installments-list") !== null).toBe(open_);
-    });
-
-    it("sin compras no hay pliegue y se ve el texto vacío", async () => {
-        const { el, text } = await open(withPurchases(0));
-        expect(el.querySelector("[data-testid='installments-toggle']")).toBeNull();
-        expect(text()).toContain("No tienes compras a meses pendientes en esta tarjeta.");
-    });
-
-    it("la fila resumen muestra el total y el número de compras aunque esté plegado", async () => {
-        const { el } = await open(withPurchases(3));
-        expect(spacedText(toggle(el))).toBe("Próximas parcialidades: $4,500.00 · 3 compras Mostrar");
-        expect(toggle(el).getAttribute("aria-controls")).toBe("account-installments-panel");
-        expect(toggle(el).classList.contains("min-h-11")).toBe(true);
-    });
-
-    it("el botón alterna el pliegue, cambia aria-expanded y los enlaces aparecen al desplegar", async () => {
-        const env = await open(withPurchases(3));
-        expect(env.el.querySelector("[data-testid='view-installments']")).toBeNull();
-        toggle(env.el).click();
-        await settle(env.fixture);
-        expect(toggle(env.el).getAttribute("aria-expanded")).toBe("true");
-        expect(query(env.el, "#account-installments-panel .zx-pane").classList.contains("zx-pane-in-forward")).toBe(
-            true,
-        );
-        expect(env.el.querySelector("[data-testid='view-installments']")).not.toBeNull();
-        expect(spacedText(toggle(env.el))).toContain("Ocultar");
-        expect(env.text().match(/Próximas parcialidades: \$4,500\.00/g)).toHaveLength(1);
-        toggle(env.el).click();
-        await settle(env.fixture);
-        expect(toggle(env.el).getAttribute("aria-expanded")).toBe("false");
-    });
-
-    it("el botón nativo responde a Enter y Espacio mediante click y mantiene el foco", async () => {
-        const env = await open(withPurchases(3));
-        const button = toggle(env.el);
-        button.focus();
-        expect(button.tagName).toBe("BUTTON");
-        button.click();
-        await settle(env.fixture);
-        expect(document.activeElement).toBe(toggle(env.el));
-    });
-
-    it("recargar el resumen conserva el estado del pliegue", async () => {
-        const env = await open(withPurchases(3));
-        toggle(env.el).click();
-        await settle(env.fixture);
-        query(env.el, "[data-testid='delete-movement']").click();
-        await settle(env.fixture);
-        env.http.expectOne(`${MOVEMENTS_URL}/${movement().id}`).flush(null, { status: 204, statusText: "No Content" });
-        await settle(env.fixture);
-        env.http.expectOne(URL).flush(withPurchases(3));
-        env.http.expectOne((r) => r.url === MOVEMENTS_URL).flush(movementPage([]));
-        await settle(env.fixture);
-        expect(toggle(env.el).getAttribute("aria-expanded")).toBe("true");
     });
 });

@@ -227,7 +227,7 @@ describe("PaymentFormPageComponent: estados", () => {
         expect(view.text()).toContain("Esta tarjeta no tiene deuda cargada");
         expect(view.text()).toContain("Los pagos se aplican al saldo ya cargado");
         expect(view.el.querySelector("form")).toBeNull();
-        expect(view.link("Ver ciclo")?.getAttribute("href")).toBe(`/cortes/${VISA_ID}`);
+        expect(view.link("Ver ciclo")?.getAttribute("href")).toBe(`/cuentas/${VISA_ID}`);
         expect(view.link("Ver compras a plazos")?.getAttribute("href")).toBe(`/tarjetas?cuenta=${VISA_ID}`);
     });
 

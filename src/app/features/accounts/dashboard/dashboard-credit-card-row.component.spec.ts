@@ -178,7 +178,7 @@ describe("DashboardCreditCardRowComponent: estado y acciones", () => {
         const v = setup(visa({ usedCreditInCents: 182_483 }), settledCard());
         expect(v.el.querySelector("[data-testid='card-pay-link']")).toBeNull();
         const cutoffs = query(v.el, "[data-testid='card-cutoffs-link']");
-        expect(cutoffs.getAttribute("href")).toBe(`/cortes/${visa().id}`);
+        expect(cutoffs.getAttribute("href")).toBe(`/cuentas/${visa().id}`);
         expect(cutoffs.textContent).toContain("Cortes");
         expect(cutoffs.className).toContain("border");
         expect(cutoffs.className).toContain("min-h-11");

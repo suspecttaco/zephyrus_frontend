@@ -187,10 +187,9 @@ test.describe("pagar mensualidad el día del corte", () => {
         expect(afterSummary.owedToMeInCents).toBe(beforeSummary.owedToMeInCents);
         expect(afterSummary.ownShareInCents).toBe(beforeSummary.ownShareInCents);
 
-        await open(page, user, `/cortes/${oro.id}?corte=${today}`);
+        await open(page, user, `/cuentas/${oro.id}?corte=${today}`);
         await expect(page.getByTestId("total-charges")).toContainText("$500.00");
         await expect(page.getByTestId("total-cycle")).toContainText("$500.00");
-        await expect(page.getByTestId("owed-charges")).toBeVisible();
         await expect(page.getByTestId("total-projected")).toContainText("$0.00");
     });
 

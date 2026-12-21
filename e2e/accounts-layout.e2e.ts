@@ -111,7 +111,7 @@ async function surfaces(page: Page, request: Request): Promise<Surface[]> {
         },
         {
             name: "ciclo de tarjeta",
-            url: `/cortes/${visa.id}`,
+            url: `/cuentas/${visa.id}`,
             ready: (p) => p.getByRole("heading", { name: "Visa Oro", level: 1 }),
         },
         {
@@ -121,7 +121,7 @@ async function surfaces(page: Page, request: Request): Promise<Surface[]> {
         },
         {
             name: "pagos de tarjeta",
-            url: `/cortes/${visa.id}?vista=pagos`,
+            url: `/cuentas/${visa.id}?vista=pagos`,
             ready: (p) => p.getByRole("heading", { name: "Visa Oro", level: 1 }),
         },
         {
@@ -258,9 +258,6 @@ test.describe("cuentas: barra de uso con deudas enormes", () => {
                 } else {
                     await expect(row.getByRole("link", { name: /^Editar/ })).toHaveCount(0);
                     await expect(row.getByRole("button", { name: /^Eliminar/ })).toHaveCount(0);
-                }
-                if (name !== "Nómina") {
-                    controls.unshift(row.getByRole("link", { name: /^Ver cortes/ }));
                 }
                 const centers: number[] = [];
                 for (const control of controls) {

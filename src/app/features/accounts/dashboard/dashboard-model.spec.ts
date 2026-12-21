@@ -235,7 +235,7 @@ describe("buildAlerts", () => {
         it("la alerta de corte lleva «Ver ciclo» a la tarjeta, con o sin permiso de escritura", () => {
             for (const canWrite of [true, false]) {
                 expect(buildAlerts(cutoffSummary, canWrite).shown[0].link).toEqual({
-                    commands: ["/cortes", "c1"],
+                    commands: ["/cuentas", "c1"],
                     label: "Ver ciclo",
                     context: "Visa",
                 });
@@ -251,7 +251,7 @@ describe("buildAlerts", () => {
                 queryParams: { origen: "inicio" },
             });
             expect(buildAlerts(summary, false).shown[0].link).toEqual({
-                commands: ["/cortes", "c1"],
+                commands: ["/cuentas", "c1"],
                 label: "Ver cortes",
                 context: "Visa",
             });
@@ -466,7 +466,7 @@ describe("buildAlerts: pago de tarjeta con el estado al que pertenece la fecha",
         expect(paymentLink(recurring, false)?.label).toBe("Ver pago");
         const card = upcoming({ kind: "CARD_PAYMENT", sourceId: "card-1", accountName: "Visa" });
         expect(paymentLink(card, true)).toMatchObject({ commands: ["/cortes", "card-1", "pagar"], label: "Pagar" });
-        expect(paymentLink(card, false)).toMatchObject({ commands: ["/cortes", "card-1"], label: "Ver cortes" });
+        expect(paymentLink(card, false)).toMatchObject({ commands: ["/cuentas", "card-1"], label: "Ver cortes" });
         expect(paymentLink(upcoming({ kind: "INSTALLMENT" }), true)).toBeUndefined();
     });
 });

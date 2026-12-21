@@ -152,7 +152,7 @@ describe("CutoffsPageComponent: línea de tiempo", () => {
         const view = await open();
         await view.load([cutoff()]);
         const row = view.rows()[0];
-        expect(view.link(row, "Ver ciclo")?.getAttribute("href")).toBe(`/cortes/${VISA_ID}`);
+        expect(view.link(row, "Ver ciclo")?.getAttribute("href")).toBe(`/cuentas/${VISA_ID}`);
         const pay = view.link(row, "Pagar");
         expect(pay?.getAttribute("href")).toBe(`/cortes/${VISA_ID}/pagar`);
         expect(pay?.getAttribute("aria-disabled")).toBeNull();

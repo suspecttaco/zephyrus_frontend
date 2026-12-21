@@ -246,110 +246,61 @@ test.describe("lista de cuentas: secciones por tipo y orden", () => {
     }
 });
 
-test.describe("detalle de crédito: cabecera, métricas, parcialidades y movimientos", () => {
-    test("corte y pago suben a la cabecera, hay tres tarjetas y los movimientos van tras las métricas", async ({
+test.describe("detalle de crédito: cabecera unificada", () => {
+    test("corte y pago suben a la cabecera, hay tres cifras y las pestañas van antes de los movimientos", async ({
         page,
         request,
-    }) => {
+    }, testInfo) => {
+        test.skip(testInfo.project.name === "mobile", "El mockup móvil usa otra cabecera");
         const { user, api, visa } = await seed(request);
-        await api.addMovement(visa.id, { type: "EXPENSE", amountInCents: 10_000, description: "Gasolina" });
+        await api.addMovement(visa.id, {
+            type: "EXPENSE",
+            amountInCents: 10_000,
+            description: "Gasolina",
+            date: civilNoon(-40),
+        });
         await open(page, user, `/cuentas/${visa.id}`);
-        const header = page.locator("zx-account-detail-header");
+        const header = page.locator("zx-card-header");
         await expect(header.getByRole("heading", { name: "Visa Oro", level: 1 })).toBeVisible();
-        await expect(header.locator("zx-badge").first()).toHaveText(/Crédito/);
+        await expect(header.getByTestId("type-badge")).toHaveText(/Crédito/);
         await expect(header.getByText("Próximo corte:")).toBeVisible();
-        await expect(header.getByText("Fecha límite de pago:")).toBeVisible();
-        await expect(header.getByRole("link", { name: "Ver ciclo" })).toBeVisible();
+        await expect(header.getByTestId("payment-limit")).toBeVisible();
         await expect(header.getByRole("link", { name: "Registrar movimiento" })).toBeVisible();
         await expect(header.getByRole("link", { name: "Pagar tarjeta" })).toBeVisible();
-
-        const metrics = page.getByRole("region", { name: "Resumen de la cuenta" });
-        await expect(metrics.getByRole("article")).toHaveCount(3);
-        await expect(metrics).toContainText("Deuda cargada");
-        await expect(metrics).toContainText("Deuda total");
-        await expect(metrics).toContainText("Crédito disponible");
-        await expect(metrics).toContainText("Nadie te debe de esta tarjeta");
+        await expect(header.getByTestId("debt-card")).toContainText("Deuda cargada");
+        await expect(header.getByTestId("available-card")).toContainText("Crédito disponible");
+        await expect(header.getByTestId("owed-card")).toContainText("Te deben");
 
         const top = (locator: ReturnType<Page["locator"]>) =>
             locator.evaluate((node) => node.getBoundingClientRect().top);
-        const [headerTop, metricsTop, installmentsTop, movementsTop] = await Promise.all([
+        const [headerTop, tabsTop, movementsTop] = await Promise.all([
             top(page.getByTestId("cutoff-lines")),
-            top(metrics),
-            top(page.locator("zx-account-installments")),
-            top(page.locator("zx-movements-section")),
+            top(page.getByRole("tablist")),
+            top(page.locator("zx-card-cycle-movements")),
         ]);
-        expect(headerTop).toBeLessThan(metricsTop);
-        expect(metricsTop).toBeLessThan(installmentsTop);
-        expect(installmentsTop).toBeLessThan(movementsTop);
+        expect(headerTop).toBeLessThan(tabsTop);
+        expect(tabsTop).toBeLessThan(movementsTop);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
     test("«Registrar movimiento» de la cabecera abre el formulario con la cuenta elegida", async ({
         page,
         request,
-    }) => {
+    }, testInfo) => {
+        test.skip(testInfo.project.name === "mobile", "El mockup móvil no trae este acceso");
         const { user, visa } = await seed(request);
         await open(page, user, `/cuentas/${visa.id}`);
-        await page.locator("zx-account-detail-header").getByRole("link", { name: "Registrar movimiento" }).click();
+        await page.locator("zx-card-header").getByRole("link", { name: "Registrar movimiento" }).click();
         await expect(page).toHaveURL(new RegExp(`/movimientos/nuevo\\?cuenta=${visa.id}`));
         await expect(page).toHaveTitle("Nuevo movimiento · Zephyrus");
     });
 
-    test("con 3 compras a plazos las parcialidades empiezan plegadas y el botón las abre", async ({
-        page,
-        request,
-    }) => {
-        const { user, api, visa } = await seed(request);
-        for (const description of ["Laptop", "Celular", "Sofá"]) {
-            await api.createInstallment({
-                accountId: visa.id,
-                description,
-                totalAmountInCents: 120_000,
-                totalInstallments: 6,
-            });
-        }
-        await open(page, user, `/cuentas/${visa.id}`);
-        const toggle = page.getByRole("button", { name: /Próximas parcialidades/ });
-        await expect(toggle).toHaveAttribute("aria-expanded", "false");
-        await expect(toggle).toContainText("3 compras");
-        await expect(page.getByTestId("view-installments")).toHaveCount(0);
-        await expectTouchTarget(toggle, { axis: "height" });
-
-        await toggle.focus();
-        await page.keyboard.press("Enter");
-        await expect(toggle).toHaveAttribute("aria-expanded", "true");
-        await expect(page.getByText("Laptop")).toBeVisible();
-        await expect(page.getByTestId("view-installments")).toBeVisible();
-        await page.keyboard.press("Space");
-        await expect(toggle).toHaveAttribute("aria-expanded", "false");
-        await expect(page.getByText("Laptop")).toHaveCount(0);
-        expect(await overflow(page)).toBeLessThanOrEqual(0);
-    });
-
-    test("con 2 compras a plazos las parcialidades están abiertas", async ({ page, request }) => {
-        const { user, api, visa } = await seed(request);
-        for (const description of ["Laptop", "Celular"]) {
-            await api.createInstallment({
-                accountId: visa.id,
-                description,
-                totalAmountInCents: 120_000,
-                totalInstallments: 6,
-            });
-        }
-        await open(page, user, `/cuentas/${visa.id}`);
-        await expect(page.getByRole("button", { name: /Próximas parcialidades/ })).toHaveAttribute(
-            "aria-expanded",
-            "true",
-        );
-        await expect(page.getByText("Laptop")).toBeVisible();
-        await expect(page.getByText("Celular")).toBeVisible();
-    });
-
-    test("un lector ve la cabecera con corte y pago pero sin acciones", async ({ page, request }) => {
+    test("un lector ve la cabecera con corte pero sin acciones", async ({ page, request }, testInfo) => {
+        test.skip(testInfo.project.name === "mobile", "El mockup móvil usa otra cabecera");
         const { user, visa } = await seed(request);
         await readerSession(page);
         await open(page, user, `/cuentas/${visa.id}`);
-        const header = page.locator("zx-account-detail-header");
+        const header = page.locator("zx-card-header");
         await expect(header.getByText("Próximo corte:")).toBeVisible();
         await expect(header.getByRole("link", { name: "Registrar movimiento" })).toHaveCount(0);
         await expect(header.getByRole("link", { name: "Pagar tarjeta" })).toHaveCount(0);
@@ -357,17 +308,19 @@ test.describe("detalle de crédito: cabecera, métricas, parcialidades y movimie
         await expect(header.getByRole("button", { name: /^Eliminar / })).toHaveCount(0);
     });
 
-    test("el detalle de débito muestra una sola tarjeta de saldo y sin parcialidades", async ({ page, request }) => {
+    test("el detalle de débito muestra una sola tarjeta de saldo y sin las pestañas de tarjeta", async ({
+        page,
+        request,
+    }) => {
         const { user, nomina } = await seed(request);
         await open(page, user, `/cuentas/${nomina.id}`);
         await expect(page.getByTestId("balance-card")).toContainText("Saldo disponible");
-        await expect(page.getByRole("region", { name: "Resumen de la cuenta" })).toHaveCount(0);
-        await expect(page.locator("zx-account-installments")).toHaveCount(0);
+        await expect(page.getByRole("tablist")).toHaveCount(0);
         await expect(page.getByTestId("cutoff-lines")).toHaveCount(0);
     });
 
     for (const dark of [false, true]) {
-        test(`tema ${dark ? "oscuro" : "claro"}: cabecera sin desbordes y acciones de 44 px`, async ({
+        test(`tema ${dark ? "oscuro" : "claro"}: cabecera sin desbordes y barra de uso`, async ({
             page,
             request,
         }, testInfo) => {
@@ -379,12 +332,9 @@ test.describe("detalle de crédito: cabecera, métricas, parcialidades y movimie
                 dark ? "dark" : "light",
             );
             await open(page, user, `/cuentas/${visa.id}`);
-            await expect(page.getByRole("heading", { name: "Visa Oro", level: 1 })).toBeVisible();
+            await expect(page.getByRole("heading", { name: "Visa Oro", level: 1 })).toHaveCount(1);
             expect(await overflow(page)).toBeLessThanOrEqual(0);
-            await expectTouchTarget(page.getByRole("link", { name: "Editar Visa Oro" }));
-            await expectTouchTarget(page.getByRole("button", { name: "Eliminar Visa Oro" }));
-            await expectTouchTarget(page.getByRole("link", { name: "Registrar movimiento" }), { axis: "height" });
-            const bar = page.getByRole("progressbar", { name: "Uso del límite" });
+            const bar = page.getByRole("progressbar", { name: "Uso del límite" }).locator("visible=true").first();
             await expect(bar).toHaveAttribute("aria-valuenow", "16");
             const colors = await bar.evaluate((element) => ({
                 track: getComputedStyle(element).backgroundColor,

@@ -1,5 +1,6 @@
 import { Component, signal } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
 import { query, queryButton } from "@app/testing/dom";
 import { EMPTY_FILTERS, type MovementFilters } from "./movement-filters";
 import { MovementFiltersComponent } from "./movement-filters.component";
@@ -267,5 +268,31 @@ describe("MovementFiltersComponent: diseño de detalle de cuenta", () => {
     it("no ofrece la búsqueda por texto ni el filtro de cuentas", () => {
         const { el } = setupAccount();
         expect(el.querySelector("input[type='search']")).toBeNull();
+    });
+});
+
+@Component({
+    imports: [MovementFiltersComponent],
+    template: `<zx-movement-filters
+        design="account"
+        [filters]="filters"
+        [moreLink]="{ commands: ['/movimientos'], query: { cuentas: 'acc-1' } }"
+    />`,
+})
+class MoreLinkHostComponent {
+    readonly filters = EMPTY_FILTERS;
+}
+
+describe("MovementFiltersComponent: enlace «Más filtros»", () => {
+    it("con moreLink «Más filtros» es un enlace a /movimientos filtrado por la cuenta y no un botón", () => {
+        TestBed.configureTestingModule({ providers: [provideRouter([])] });
+        const fixture = TestBed.createComponent(MoreLinkHostComponent);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        const link = query(el, "[data-testid='more-filters-link']");
+        expect(link.tagName).toBe("A");
+        expect(link.getAttribute("href")).toBe("/movimientos?cuentas=acc-1");
+        expect(link.textContent).toContain("Más filtros");
+        expect([...el.querySelectorAll("button")].some((b) => b.textContent.includes("Más filtros"))).toBe(false);
     });
 });

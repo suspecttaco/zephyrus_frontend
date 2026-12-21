@@ -470,9 +470,10 @@ describe("app.routes", () => {
             expect(module.map((route) => route.path)).toEqual(["", ":id", ":id/pagar"]);
             expect(module.map((route) => route.title)).toEqual([
                 "Cortes y pagos de tarjeta · Zephyrus",
-                "Ciclo de la tarjeta · Zephyrus",
+                undefined,
                 "Pagar tarjeta · Zephyrus",
             ]);
+            expect(module[1]?.redirectTo).toBe("/cuentas/:id");
             expect(module[2]?.component).toBe(PaymentFormPageComponent);
             expect(module[2]?.canActivate).toEqual([writeAccessGuard]);
             expect(module[2]?.canDeactivate).toEqual([unsavedPaymentChangesGuard]);
@@ -493,16 +494,20 @@ describe("app.routes", () => {
             expect(navEntry(harness, "/cortes")?.getAttribute("aria-current")).toBe("page");
         });
 
-        it.each([
-            ["/cortes", "zx-cutoffs-page", "Cortes y pagos de tarjeta · Zephyrus"],
-            ["/cortes/abc", "zx-cycle-page", "Ciclo de la tarjeta · Zephyrus"],
-        ])("con sesión %s carga su pantalla dentro del shell con su título", async (url, selector, title) => {
+        it("con sesión /cortes carga su pantalla dentro del shell con su título", async () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
-            await harness.navigateByUrl(url, ShellComponent);
-            expect(dom(harness).querySelector(`zx-shell main#contenido ${selector}`)).not.toBeNull();
-            expect(document.title).toBe(title);
+            await harness.navigateByUrl("/cortes", ShellComponent);
+            expect(dom(harness).querySelector("zx-shell main#contenido zx-cutoffs-page")).not.toBeNull();
+            expect(document.title).toBe("Cortes y pagos de tarjeta · Zephyrus");
             expect(navEntry(harness, "/cortes")?.getAttribute("aria-current")).toBe("page");
+        });
+
+        it("/cortes/abc redirige a /cuentas/abc conservando corte, vista y página", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/cortes/abc?corte=2026-11-15&vista=pagos&pagina=2", ShellComponent);
+            expect(router.url).toBe("/cuentas/abc?corte=2026-11-15&vista=pagos&pagina=2");
         });
 
         it("un lector que abre /cortes/abc/pagar vuelve a /cuentas", async () => {

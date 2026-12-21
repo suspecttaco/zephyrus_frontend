@@ -178,15 +178,18 @@ test.describe("compras a plazos: lista y navegación", () => {
         await expect(cards(page)).toHaveCount(1);
     });
 
-    test("el detalle de cuenta enlaza cada compra y «Ver compras a plazos»", async ({ page, request }) => {
+    test("el detalle de cuenta enlaza cada compra desde su pestaña y «Ver todas las tarjetas»", async ({
+        page,
+        request,
+    }) => {
         const { user, api, oro } = await start(page, request);
         const refri = await seed(api, oro);
-        await open(page, user, `/cuentas/${oro.id}`);
-        await expect(page.getByRole("heading", { name: "Próximas parcialidades" })).toBeVisible();
-        await page.getByRole("link", { name: "Refrigerador" }).click();
+        await open(page, user, `/cuentas/${oro.id}?vista=plazos`);
+        await expect(page.getByRole("heading", { name: /^Compras a plazos de/ })).toBeVisible();
+        await page.getByTestId("purchase-detail").first().click();
         await expect(page).toHaveURL(new RegExp(`/tarjetas/${refri.id}$`));
         await page.goBack();
-        await page.getByRole("link", { name: "Ver compras a plazos" }).click();
+        await page.getByTestId("all-cards-link").click();
         await expect(page).toHaveURL(`/tarjetas?cuenta=${oro.id}`);
         await expect(cards(page)).toHaveCount(1);
     });

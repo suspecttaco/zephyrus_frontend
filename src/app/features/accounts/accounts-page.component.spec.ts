@@ -412,11 +412,11 @@ describe("AccountsPageComponent", () => {
     });
 
     describe("lector", () => {
-        it("no ve «Nueva cuenta», «Editar» ni «Eliminar» y conserva «Cortes»", async () => {
+        it("no ve «Nueva cuenta», «Editar» ni «Eliminar» y conserva «Detalle»", async () => {
             const env = setup("READER");
             await load(env, [A, B]);
             expect(env.text()).not.toContain("Nueva cuenta");
-            expect(env.el.querySelector("[data-testid='account-cutoffs-link']")).not.toBeNull();
+            expect(env.el.querySelector("a[aria-label^='Ver detalle']")).not.toBeNull();
             expect(env.el.querySelector("[aria-label^='Editar']")).toBeNull();
             expect(env.el.querySelector("[aria-label^='Eliminar']")).toBeNull();
             expect(env.names()).toHaveLength(2);

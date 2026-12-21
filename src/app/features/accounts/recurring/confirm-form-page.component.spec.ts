@@ -438,7 +438,7 @@ describe("ConfirmFormPageComponent: resultado", () => {
             spacedText(a),
             a.getAttribute("href"),
         ]);
-        expect(links).toContainEqual(["Ver ciclo", `/cortes/${VISA_ID}?corte=2027-01-15`]);
+        expect(links).toContainEqual(["Ver ciclo", `/cuentas/${VISA_ID}?corte=2027-01-15`]);
         expect(links).toContainEqual(["Ver el pago", `/pagos-recurrentes/${INTERNET_ID}`]);
         expect(links).toContainEqual(["Volver", `/pagos-recurrentes/${INTERNET_ID}`]);
         expect(v.el.querySelector("[data-testid='shift-notice']")).toBeNull();

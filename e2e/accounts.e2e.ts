@@ -222,7 +222,7 @@ test.describe("cuentas", () => {
         await expect(page.getByLabel("Límite de crédito")).toHaveAttribute("aria-invalid", "true");
     });
 
-    test("detalle de crédito: métricas, corte y parcialidades vacías", async ({ page, request }) => {
+    test("detalle de crédito: cifras, corte y pestañas", async ({ page, request }) => {
         const { user, api } = await start(page, request);
         const card = await api.create({
             name: "Tarjeta Oro",
@@ -235,17 +235,14 @@ test.describe("cuentas", () => {
         await open(page, user, `/cuentas/${card.id}`);
         await expect(page).toHaveTitle("Detalle de cuenta · Zephyrus");
         await expect(page.getByRole("heading", { name: "Tarjeta Oro", level: 1 })).toBeVisible();
-        const metrics = page.getByRole("region", { name: "Resumen de la cuenta" });
-        await expect(metrics).toContainText("Deuda cargada");
-        await expect(metrics).toContainText("$25,000.00");
-        await expect(metrics).toContainText("Crédito disponible");
-        await expect(metrics).toContainText("$75,000.00");
-        await expect(metrics).toContainText("Límite total de $100,000.00");
-        await expect(metrics).toContainText("Deuda total");
-        await expect(metrics).toContainText("Incluye $0.00 de compras a meses por cargar");
+        await expect(page.getByTestId("debt-card")).toContainText("Deuda cargada");
+        await expect(page.getByTestId("charged-debt")).toHaveText("$25,000.00");
+        await expect(page.getByTestId("available-card")).toContainText("Crédito disponible");
+        await expect(page.getByTestId("available-card")).toContainText("$75,000.00");
+        await expect(page.getByTestId("available-card")).toContainText("$100,000.00");
         await expect(page.getByText("Próximo corte:")).toBeVisible();
-        await expect(page.getByText("Fecha límite de pago:")).toBeVisible();
-        await expect(page.getByText("No tienes compras a meses pendientes en esta tarjeta.")).toBeVisible();
+        await expect(page.getByTestId("payment-limit")).toBeVisible();
+        await expect(page.getByRole("tab", { name: "Compras a plazos (0)" })).toBeVisible();
         await expect(page.getByRole("link", { name: "Volver a cuentas" })).toHaveAttribute("href", "/cuentas");
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });

@@ -70,7 +70,7 @@ describe("notificationTarget", () => {
 
     it("el corte de tarjeta lleva a la tarjeta con el corte avisado", () => {
         expect(notificationTarget(notification("CARD_CUTOFF_REMINDER"))).toEqual({
-            path: ["/cortes", CARD_ID],
+            path: ["/cuentas", CARD_ID],
             query: { corte: "2026-12-20" },
         });
     });
