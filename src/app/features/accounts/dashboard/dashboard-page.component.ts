@@ -121,6 +121,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                             class="zx-item-in order-4"
                             style="--zx-index: 3"
                             [movements]="data.recentMovements"
+                            [today]="data.today"
                             [canWrite]="canWrite()"
                         />
                         <zx-dashboard-people class="zx-item-in order-6" style="--zx-index: 5" [summary]="data" />
@@ -157,7 +158,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                 </button>
             </zx-dashboard-state-card>
         } @else {
-            <ng-container [ngTemplateOutlet]="header" />
+            <h1 class="sr-only">{{ title() }}</h1>
             <zx-dashboard-skeleton />
         }
 
@@ -227,7 +228,7 @@ export class DashboardPageComponent {
     protected readonly title = computed(() => DASHBOARD_TEXTS.greeting(this.userName()));
     protected readonly subtitle = computed(() => {
         const now = this.now();
-        return formatDate(now, { now, timeZone: this.timeZone }, "long");
+        return formatDate(now, { now, timeZone: this.timeZone }, "long").replace(",", "");
     });
     protected readonly updated = computed(() => {
         const summary = this.store.summary();

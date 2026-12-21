@@ -24,12 +24,12 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                 </p>
             </div>
             <dl
-                class="m-0 flex flex-wrap items-baseline gap-x-gutter-lg gap-y-gutter-xs font-label text-label-md font-normal text-on-surface-variant md:text-xs"
+                class="m-0 flex flex-wrap items-baseline gap-x-gutter-lg gap-y-gutter-xs font-label text-label-md text-on-surface-variant md:text-xs md:font-normal"
             >
                 <div class="flex items-baseline gap-gutter-xs">
                     <dt>{{ texts.owedTotalHouseholds }}</dt>
                     <dd
-                        class="m-0 w-fit rounded-sm font-mono text-mono-md font-normal tabular-nums text-on-surface md:text-xs"
+                        class="m-0 w-fit rounded-sm font-label text-label-md tabular-nums text-on-surface-variant md:font-mono md:text-xs md:font-normal md:text-on-surface"
                         [zxValueFlash]="owed().householdsInCents"
                     >
                         {{ owed().householdsInCents | zxMoney }}
@@ -38,7 +38,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                 <div class="flex items-baseline gap-gutter-xs">
                     <dt>{{ texts.owedTotalPersonal }}</dt>
                     <dd
-                        class="m-0 w-fit rounded-sm font-mono text-mono-md font-normal tabular-nums text-on-surface md:text-xs"
+                        class="m-0 w-fit rounded-sm font-label text-label-md tabular-nums text-on-surface-variant md:font-mono md:text-xs md:font-normal md:text-on-surface"
                         [zxValueFlash]="owed().personalDebtsInCents"
                     >
                         {{ owed().personalDebtsInCents | zxMoney }}
@@ -80,7 +80,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                         <li class="zx-item-in" [style.--zx-index]="stagger(owed().households.length + i)">
                             @if (who.kind === "CONTACT") {
                                 <a
-                                    class="-mx-gutter-sm flex items-center justify-between gap-gutter-sm rounded-md px-gutter-sm py-gutter-sm transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:py-2.5"
+                                    class="flex items-center justify-between gap-gutter-sm rounded-md py-gutter-sm transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:-mx-gutter-sm md:px-gutter-sm md:py-2.5"
                                     [routerLink]="['/personas', who.id]"
                                     [attr.aria-label]="texts.viewPersonOf(who.name ?? texts.exMember)"
                                     data-testid="person-link"

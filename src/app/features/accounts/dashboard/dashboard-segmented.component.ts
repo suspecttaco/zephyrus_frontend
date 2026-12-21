@@ -6,7 +6,7 @@ const BUTTON =
     "min-h-11 whitespace-nowrap rounded-full border px-gutter-md font-label text-label-md transition-colors duration-state-change " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100 " +
     "md:min-h-8 md:border-0 md:text-xs";
-const ACTIVE = "border-transparent bg-primary text-on-primary md:font-semibold";
+const ACTIVE = "border-0 bg-primary text-on-primary md:font-semibold";
 const IDLE =
     "border-outline-variant bg-surface text-on-surface-variant md:bg-transparent md:font-medium md:hover:text-on-surface";
 

@@ -27,7 +27,7 @@ const WARNING_PERCENT = 90;
     template: `
         @if (credit()) {
             <article
-                class="flex flex-col gap-gutter-sm px-gutter-md py-gutter-md sm:px-gutter-lg lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,auto)_auto] lg:items-center lg:gap-gutter-md"
+                class="flex flex-col gap-gutter-sm px-gutter-md py-gutter-md sm:px-gutter-lg lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_9rem_auto] lg:items-center lg:gap-gutter-md"
                 [attr.aria-labelledby]="titleId()"
             >
                 <div class="flex items-start justify-between gap-gutter-sm lg:contents">

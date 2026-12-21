@@ -22,8 +22,7 @@ export function spentBar(month: Pick<MovementTotals, "incomeInCents" | "expenseI
 
 export function flowRingSegments(month: Pick<MovementTotals, "incomeInCents" | "expenseInCents">): RingSegment[] {
     const { spentPercent, over } = spentBar(month);
-    const percent = flowPercent(month) ?? 0;
-    const tone: RingTone = over ? "error" : percent >= 80 ? "warning" : "success";
+    const tone: RingTone = over ? "error" : "warning";
     return [{ tone, value: spentPercent }];
 }
 

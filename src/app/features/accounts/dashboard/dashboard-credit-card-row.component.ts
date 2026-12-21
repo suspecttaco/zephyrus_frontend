@@ -3,13 +3,13 @@ import { RouterLink } from "@angular/router";
 import {
     formatDate,
     formatMoney,
-    MoneyPipe,
     NOW,
     ProgressBarComponent,
     SplitBarComponent,
     TIME_ZONE,
     ValueFlashDirective,
 } from "@app/shared";
+import { injectIsPhone } from "../../../shared/layout/phone-query";
 import { CARD_DATE_TEXTS } from "../card-dates-texts";
 import { cardDates } from "../card-dates";
 import { owedOf } from "../own-vs-owed";
@@ -24,14 +24,7 @@ type AccountItem = DashboardAccounts["items"][number];
 @Component({
     selector: "zx-dashboard-credit-card-row",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
-        MoneyPipe,
-        OwnOwedLegendComponent,
-        ProgressBarComponent,
-        RouterLink,
-        SplitBarComponent,
-        ValueFlashDirective,
-    ],
+    imports: [OwnOwedLegendComponent, ProgressBarComponent, RouterLink, SplitBarComponent, ValueFlashDirective],
     host: {
         class: "flex flex-col gap-gutter-sm rounded-md border border-outline-variant bg-background p-gutter-md md:gap-2 md:p-3.5",
     },
@@ -61,8 +54,11 @@ type AccountItem = DashboardAccounts["items"][number];
                     @if (limitLine(); as limit) {
                         {{ limit }} ·
                     }
-                    {{ openLine() }}</span
-                >
+                    <span>{{ openLine().cutOff }}</span>
+                    @if (openLine().due; as due) {
+                        <span class="hidden md:inline" data-testid="card-open-due">{{ due }}</span>
+                    }
+                </span>
             </div>
             @if (canPay()) {
                 <a
@@ -87,6 +83,7 @@ type AccountItem = DashboardAccounts["items"][number];
             @if (percent() !== null) {
                 @if (split(); as parts) {
                     <zx-split-bar
+                        class="h-2! md:h-2.5!"
                         [variant]="barVariant()"
                         [label]="texts.splitLabel3(money(parts.own), money(parts.owed), money(parts.reserved))"
                         [ownPercent]="parts.ownPercent"
@@ -106,6 +103,7 @@ type AccountItem = DashboardAccounts["items"][number];
                     />
                 } @else {
                     <zx-progress-bar
+                        class="h-2! md:h-2.5!"
                         [variant]="barVariant()"
                         [label]="texts.cardUsage(percent() ?? 0)"
                         [value]="percent() ?? 0"
@@ -113,19 +111,19 @@ type AccountItem = DashboardAccounts["items"][number];
                 }
             }
             <div
-                class="flex flex-wrap items-center justify-between gap-x-gutter-sm gap-y-gutter-xs font-mono text-label-md tabular-nums md:gap-x-2 md:text-xs"
+                class="flex items-center justify-between gap-gutter-sm font-mono text-label-md tabular-nums md:flex-wrap md:gap-x-2 md:gap-y-gutter-xs md:text-xs"
             >
-                <span class="min-w-0 text-on-surface-variant md:font-sans">
+                <span class="min-w-0 break-words text-on-surface-variant md:font-sans">
                     {{ texts.cardDebt }}
                     <span
                         class="rounded-sm"
                         [zxValueFlash]="debt()"
                         [zxValueFlashKey]="account().id + ':used'"
                         data-testid="card-used"
-                        >{{ debt() | zxMoney }}</span
+                        >{{ debtText() }}</span
                     >
                     @if (account().creditLimitInCents; as limit) {
-                        / <span data-testid="card-limit">{{ limit | zxMoney }}</span>
+                        / <span data-testid="card-limit">{{ limitText() }}</span>
                     }
                     @if (percent() !== null) {
                         ({{ percent() }}%)
@@ -159,6 +157,10 @@ export class DashboardCreditCardRowComponent {
         const due = this.card()?.dueThisMonthInCents ?? 0;
         return due > 0 ? DASHBOARD_TEXTS.cardMonthLine(formatMoney(due)) : null;
     });
+    private readonly phone = injectIsPhone();
+    // El mockup móvil escribe la deuda y el límite en pesos enteros; el disponible conserva los centavos.
+    protected readonly debtText = computed(() => this.moneyText(this.debt()));
+    protected readonly limitText = computed(() => this.moneyText(this.account().creditLimitInCents ?? 0));
     protected readonly used = computed(() => this.account().usedCreditInCents ?? 0);
     protected readonly debt = computed(() => {
         const card = this.card();
@@ -199,11 +201,15 @@ export class DashboardCreditCardRowComponent {
         const data = this.card();
         return data === null ? null : cardDates(data, this.today());
     });
-    protected readonly openLine = computed(() => {
+    // En móvil el mockup solo trae el corte; el pago se suma desde 768 px.
+    protected readonly openLine = computed((): { cutOff: string; due: string | null } => {
         const open = this.dates()?.open;
         return open
-            ? DASHBOARD_TEXTS.cardDates(this.day(open.cutOff), this.day(open.dueDate))
-            : CARD_DATE_TEXTS.noCutOff;
+            ? {
+                  cutOff: DASHBOARD_TEXTS.cardCutOff(this.day(open.cutOff)),
+                  due: DASHBOARD_TEXTS.cardDueSuffix(this.day(open.dueDate)),
+              }
+            : { cutOff: CARD_DATE_TEXTS.noCutOff, due: null };
     });
     protected readonly limitLine = computed(() =>
         this.debt() === 0 && this.account().creditLimitInCents !== null
@@ -227,5 +233,10 @@ export class DashboardCreditCardRowComponent {
 
     private day(iso: string): string {
         return formatDate(iso, { now: this.now(), timeZone: this.timeZone }, "day");
+    }
+
+    private moneyText(cents: number): string {
+        const text = formatMoney(cents);
+        return this.phone() && cents % 100 === 0 ? text.replace(/\.00$/, "") : text;
     }
 }

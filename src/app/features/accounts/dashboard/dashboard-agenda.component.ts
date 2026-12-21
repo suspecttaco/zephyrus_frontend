@@ -60,11 +60,11 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
             <div
                 class="flex flex-col gap-gutter-sm md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3"
             >
-                <div class="flex min-w-0 flex-col gap-gutter-xs">
-                    <div class="flex flex-wrap items-center gap-gutter-sm md:gap-2.5">
+                <div class="flex w-full min-w-0 flex-col gap-gutter-xs md:w-auto">
+                    <div class="flex items-center justify-between gap-gutter-sm md:justify-start md:gap-2.5">
                         <h2 id="dash-agenda-title" [class]="title">{{ texts.agendaTitle }}</h2>
                         @if (agenda().noticeCount > 0) {
-                            <span [class]="noticeBadge" data-testid="agenda-notices">{{
+                            <span [class]="noticeBadge + ' shrink-0'" data-testid="agenda-notices">{{
                                 texts.agendaNotices(agenda().noticeCount)
                             }}</span>
                         }
@@ -138,7 +138,7 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
                 <div class="flex min-w-0 flex-col md:flex-row md:items-center md:gap-3">
                     <span
                         class="font-label text-label-sm uppercase md:w-14 md:shrink-0 md:text-xs md:font-semibold"
-                        [class]="row.urgent ? 'text-secondary md:text-warning' : 'text-on-surface-variant'"
+                        [class]="whenTone(row)"
                         data-testid="agenda-when"
                         >{{ when(row) }}
                         @if (whenIsDate(row)) {
@@ -148,6 +148,9 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
                     <div class="flex min-w-0 flex-col">
                         <span class="font-title text-title-md text-on-surface break-words md:text-sm md:font-semibold">
                             <span class="sr-only">{{ kindLabel(row) }}: </span>
+                            @if (row.kind === "RECURRING_PAYMENT" && row.urgent) {
+                                <span class="md:hidden">{{ texts.agendaPaymentPrefix }}</span>
+                            }
                             @if (row.link; as link) {
                                 <a
                                     class="rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -161,14 +164,12 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
                         <span
                             class="flex flex-wrap items-center gap-x-gutter-sm gap-y-gutter-xs font-body text-body-md text-on-surface-variant md:text-xs"
                         >
-                            @if (row.support; as text) {
+                            @if (supportLine(row); as text) {
                                 <span class="break-words">{{ text }}</span>
                             }
                             @if (row.due; as due) {
                                 @if (due.tone !== "neutral" && !isNear(row)) {
                                     <zx-badge [tone]="due.tone">{{ due.text }}</zx-badge>
-                                } @else if (due.tone === "neutral") {
-                                    <span>{{ due.text }}</span>
                                 }
                             } @else if (row.kind !== "CUTOFF") {
                                 <zx-badge icon="all_inclusive">{{ texts.noDeadline }}</zx-badge>
@@ -246,6 +247,22 @@ export class DashboardAgendaComponent {
         return row.days === 1 ? DASHBOARD_TEXTS.dueTomorrow : "";
     }
 
+    // En móvil solo «Hoy» y lo vencido van en naranja; desde 768 px se resalta todo lo urgente.
+    protected whenTone(row: AgendaRow): string {
+        const phone = row.overdue || row.days === 0 ? "text-secondary" : "text-on-surface-variant";
+        const desktop = row.urgent ? "md:text-warning" : "md:text-on-surface-variant";
+        return `${phone} ${desktop}`;
+    }
+
+    // El mockup escribe el apoyo y el plazo neutro en una sola línea: «Visa Oro · En 4 días».
+    protected supportLine(row: AgendaRow): string | null {
+        const dueToday = row.days === 0 && row.kind !== "CUTOFF" ? this.texts.agendaDueToday : null;
+        const parts = [row.support, row.due?.tone === "neutral" ? row.due.text : dueToday].filter(
+            (part): part is string => part !== null && part !== "",
+        );
+        return parts.length > 0 ? parts.join(" · ") : null;
+    }
+
     protected whenIsDate(row: AgendaRow): boolean {
         return row.dueDate !== null && row.days !== 0 && row.days !== 1;
     }
@@ -260,7 +277,11 @@ export class DashboardAgendaComponent {
     }
 
     protected actionClass(emphasis: "primary" | "secondary" | "link"): string {
-        return emphasis === "link" ? TEXT_LINK : emphasis === "primary" ? PILL_ROW_FILLED : PILL_ROW_OUTLINED;
+        if (emphasis === "link") {
+            return TEXT_LINK;
+        }
+        // El mockup móvil solo ofrece «Confirmar» en el pago urgente; el resto se abre desde su enlace.
+        return emphasis === "primary" ? PILL_ROW_FILLED : `${PILL_ROW_OUTLINED} max-md:hidden`;
     }
 
     protected toDays(value: string): WindowDays {

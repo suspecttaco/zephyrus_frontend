@@ -66,7 +66,7 @@ type AccountItem = DashboardAccounts["items"][number];
                                     } @else {
                                         <a
                                             [routerLink]="['/cuentas', item.id]"
-                                            class="-mx-gutter-sm flex items-center justify-between gap-gutter-sm rounded-md px-gutter-sm transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary py-gutter-xs md:py-1 md:text-sm"
+                                            class="flex items-center justify-between gap-gutter-sm rounded-md transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:-mx-gutter-sm md:px-gutter-sm md:py-1 md:text-sm"
                                         >
                                             <span class="flex min-w-0 flex-col">
                                                 <span
@@ -81,7 +81,7 @@ type AccountItem = DashboardAccounts["items"][number];
                                                 }
                                             </span>
                                             <span
-                                                class="shrink-0 text-right font-mono text-title-md font-normal tabular-nums whitespace-nowrap md:text-sm md:font-medium"
+                                                class="shrink-0 text-right font-mono text-title-md tabular-nums whitespace-nowrap md:text-sm md:font-medium"
                                                 [class]="item.balanceInCents < 0 ? 'text-error' : 'text-on-surface'"
                                             >
                                                 {{ item.balanceInCents | zxMoney }}
@@ -122,7 +122,10 @@ export class DashboardAccountsComponent {
             views.push({ key: "CREDIT", heading: TYPE_LABELS.CREDIT, accounts: credit.accounts, offset });
             offset += credit.accounts.length;
         }
-        const cheap = [...(debit?.accounts ?? []), ...(cash?.accounts ?? [])];
+        // El mockup lista débito por saldo descendente y el efectivo al final.
+        const byBalance = (items: readonly AccountItem[] = []) =>
+            [...items].sort((left, right) => right.balanceInCents - left.balanceInCents);
+        const cheap = [...byBalance(debit?.accounts), ...byBalance(cash?.accounts)];
         if (cheap.length > 0) {
             views.push({
                 key: "DEBIT_CASH",

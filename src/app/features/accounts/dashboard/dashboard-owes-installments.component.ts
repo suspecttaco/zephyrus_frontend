@@ -21,7 +21,7 @@ import type { InstallmentsView } from "./owes-month";
                     >{{ texts.installmentsTitle }}</span
                 >
                 <span
-                    class="block font-label text-label-md font-normal text-on-surface-variant md:text-xs"
+                    class="block font-label text-label-md text-on-surface-variant md:text-xs md:font-normal"
                     data-testid="installments-summary"
                     >{{ texts.installmentsCount(view().count) }} · {{ texts.installmentsNotIncluded }}</span
                 >

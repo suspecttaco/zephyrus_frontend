@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { DisclosureComponent, EmptyStateComponent, type ChipOption } from "@app/shared";
+import { DisclosureComponent, EmptyStateComponent, TIME_ZONE, todayCivil, type ChipOption } from "@app/shared";
 import type { GlobalMovement } from "../movements/movement-model";
+import { injectIsPhone } from "../../../shared/layout/phone-query";
 import { DashboardMovementRowComponent } from "./dashboard-movement-row.component";
 import { MOVEMENT_TEXTS } from "../movements/movements-texts";
 import { originParams } from "../movements/return-target";
@@ -48,7 +49,7 @@ export function matchesRecent(movement: Pick<GlobalMovement, "type" | "receivabl
                     data-testid="recent-view-all"
                     >{{ texts.viewAll }}</a
                 >
-                @if (movements().length > 0) {
+                @if (dated().length > 0) {
                     <zx-dashboard-segmented
                         class="order-3 w-full md:order-2 md:w-auto"
                         [tight]="true"
@@ -59,7 +60,11 @@ export function matchesRecent(movement: Pick<GlobalMovement, "type" | "receivabl
                     />
                 }
             </div>
-            @if (movements().length === 0) {
+            @if (dated().length === 0 && movements().length > 0) {
+                <p class="m-0 font-label text-label-md text-on-surface-variant" data-testid="recent-none-today">
+                    {{ texts.recentNoneToday }}
+                </p>
+            } @else if (movements().length === 0) {
                 <zx-empty-state
                     icon="receipt_long"
                     [title]="texts.recentEmpty"
@@ -116,6 +121,8 @@ export function matchesRecent(movement: Pick<GlobalMovement, "type" | "receivabl
 export class DashboardRecentComponent {
     readonly movements = input.required<readonly GlobalMovement[]>();
     readonly canWrite = input(false);
+    // Con fecha civil de hoy el bloque lista solo los movimientos de hoy, como el título; sin ella lista todos.
+    readonly today = input<string | null>(null);
 
     protected readonly texts = DASHBOARD_TEXTS;
     protected readonly movementTexts = MOVEMENT_TEXTS;
@@ -127,11 +134,22 @@ export class DashboardRecentComponent {
     protected readonly link = TEXT_LINK;
     protected readonly filters = FILTERS;
     protected readonly filter = signal<RecentFilter>("all");
+    private readonly timeZone = inject(TIME_ZONE);
+    private readonly phone = injectIsPhone();
+    protected readonly dated = computed(() => {
+        const today = this.today();
+        return today === null
+            ? this.movements()
+            : this.movements().filter((movement) => todayCivil(new Date(movement.date), this.timeZone) === today);
+    });
     protected readonly filtered = computed(() =>
-        this.movements().filter((movement) => matchesRecent(movement, this.filter())),
+        this.dated().filter((movement) => matchesRecent(movement, this.filter())),
     );
-    protected readonly shown = computed(() => this.filtered().slice(0, RECENT_VISIBLE));
-    protected readonly rest = computed(() => this.filtered().slice(RECENT_VISIBLE));
+    // En móvil el mockup lista todas las filas de hoy sin «Ver N más».
+    protected readonly shown = computed(() =>
+        this.phone() ? this.filtered() : this.filtered().slice(0, RECENT_VISIBLE),
+    );
+    protected readonly rest = computed(() => (this.phone() ? [] : this.filtered().slice(RECENT_VISIBLE)));
 
     protected setFilter(value: string): void {
         this.filter.set((FILTERS.find((option) => option.value === value)?.value as RecentFilter | undefined) ?? "all");

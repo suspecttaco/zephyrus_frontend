@@ -69,7 +69,13 @@ export class DashboardMovementRowComponent {
 
     protected readonly view = computed(() => describeGlobalMovement(this.movement()));
     protected readonly amountClass = computed(() => AMOUNT_TONES[this.view().tone]);
-    protected readonly sign = computed(() => (this.view().kind === "transfer" ? "" : this.view().sign));
+    protected readonly sign = computed(() => {
+        const view = this.view();
+        if (view.kind === "transfer") {
+            return "";
+        }
+        return view.sign === "−" ? "-" : view.sign;
+    });
     protected readonly accessibleAmount = computed(() =>
         this.view().accessible(formatMoney(this.movement().amountInCents)),
     );
@@ -89,7 +95,7 @@ export class DashboardMovementRowComponent {
             chips.push({ text: MOVEMENT_TEXTS.reimbursement, classes: SUCCESS });
         }
         if (movement.cashLoan) {
-            chips.push({ text: MOVEMENT_TEXTS.cashLoan, classes: WARNING });
+            chips.push({ text: MOVEMENT_TEXTS.cashLoan, classes: `${WARNING} max-md:hidden` });
         }
         return chips;
     });
