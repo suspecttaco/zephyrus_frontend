@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { ChangeDetectionStrategy, Component, inject, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import { HeaderContext } from "@app/shared";
 import { AccountMenuComponent } from "./account-menu.component";
 import { HeaderRefreshComponent } from "./header-refresh.component";
 import { HouseholdSwitcherComponent } from "./household-switcher.component";
@@ -56,9 +57,37 @@ import { TopNavComponent } from "./top-nav.component";
                     <zx-account-menu />
                 </div>
             </div>
+            @if (context(); as detail) {
+                <div
+                    data-testid="header-context"
+                    class="flex h-16 items-center justify-between gap-gutter-sm px-gutter-md md:hidden"
+                >
+                    <div class="flex min-w-0 items-center gap-gutter-xs">
+                        <a
+                            [routerLink]="detail.backLink"
+                            [attr.aria-label]="detail.backLabel"
+                            class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+                        </a>
+                        <p
+                            class="truncate font-headline text-headline-md text-on-surface"
+                            aria-hidden="true"
+                            data-testid="header-context-title"
+                        >
+                            {{ detail.title }}
+                        </p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-gutter-xs">
+                        <zx-register-menu />
+                        <zx-notification-bell class="[&>button]:rounded-full" />
+                    </div>
+                </div>
+            }
             <div
                 data-testid="header-mobile"
-                class="flex h-16 items-center justify-between gap-gutter-sm px-gutter-md lg:hidden"
+                class="h-16 items-center justify-between gap-gutter-sm px-gutter-md lg:hidden"
+                [class]="context() === null ? 'flex' : 'hidden md:flex'"
             >
                 <div class="flex min-w-0 items-center gap-gutter-sm">
                     <a
@@ -82,6 +111,8 @@ import { TopNavComponent } from "./top-nav.component";
 export class AppHeaderComponent {
     readonly items = input.required<readonly NavItem[]>();
     readonly title = input.required<string>();
+
+    protected readonly context = inject(HeaderContext).value;
 
     protected readonly texts = SHELL_TEXTS;
 }
