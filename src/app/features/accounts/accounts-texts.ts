@@ -116,7 +116,7 @@ export const ACCOUNT_TEXTS = {
     totalDebt: "Deuda total",
     owedToMe: "Te deben de esto",
     owedToMeAccount: "Te deben de esta cuenta",
-    owedToMeAccountNote: "Préstamos y deudas activas ligadas a esta cuenta",
+    owedToMeAccountNote: "Préstamos y deudas activas ligadas a esta cuenta.",
     ownShare: "Tu parte",
     ownShareNote: "Deuda total menos lo que te deben",
     nobodyOwes: "Nadie te debe de esta tarjeta",

@@ -115,35 +115,6 @@ const VALUE = "w-fit rounded-sm font-headline text-headline-md tabular-nums";
                         </p>
                     </article>
                 }
-            } @else {
-                <article zxCard [class]="card">
-                    <span class="font-label text-label-md text-on-surface-variant">{{ texts.balance }}</span>
-                    <p
-                        [class]="value"
-                        [class.text-error]="data().balanceInCents < 0"
-                        [class.text-success]="data().balanceInCents >= 0"
-                        [zxValueFlash]="data().balanceInCents"
-                        [zxValueFlashKey]="data().accountId + ':balance'"
-                    >
-                        {{ data().balanceInCents | zxMoney }}
-                    </p>
-                </article>
-                @if (owed() > 0) {
-                    <article zxCard [class]="card + ' zx-content-in'" data-testid="owed-card">
-                        <span class="font-label text-label-md text-on-surface-variant">{{
-                            texts.owedToMeAccount
-                        }}</span>
-                        <p
-                            [class]="value + ' text-on-surface'"
-                            [zxValueFlash]="owed()"
-                            [zxValueFlashKey]="data().accountId + ':owed'"
-                        >
-                            {{ owed() | zxMoney }}
-                        </p>
-                        <span class="text-body-md text-on-surface-variant">{{ texts.owedToMeAccountNote }}</span>
-                        <ng-container [ngTemplateOutlet]="debtsLink" />
-                    </article>
-                }
             }
         </section>
         <ng-template #debtsLink>
