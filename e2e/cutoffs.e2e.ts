@@ -84,7 +84,7 @@ test.describe("cortes y pagos: lista", () => {
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test("«Ver ciclo» y «Pagar» llevan a la tarjeta y al formulario", async ({ page, request }) => {
+    test("«Ver ciclo» lleva a la tarjeta y «Pagar» abre el modal de pago sobre la lista", async ({ page, request }) => {
         const { user, api, visa } = await start(page, request);
         await spend(api, visa.id, 120_000);
         await open(page, user, "/cortes");
@@ -98,8 +98,9 @@ test.describe("cortes y pagos: lista", () => {
             .first()
             .getByRole("link", { name: /^Pagar/ })
             .click();
-        await expect(page).toHaveURL(new RegExp(`/cortes/${visa.id}/pagar$`));
-        await expect(page).toHaveTitle("Pagar tarjeta · Zephyrus");
+        await expect(page).toHaveURL(`/cortes(modal:tarjeta/${visa.id}/pagar)`);
+        await expect(page.getByRole("dialog", { name: "Pagar tarjeta" })).toBeVisible();
+        await expect(rows(page)).toHaveCount(1);
     });
 
     test("un error 500 simulado muestra el estado de error y «Reintentar» recupera la lista", async ({
@@ -127,57 +128,92 @@ test.describe("cortes y pagos: lista", () => {
     });
 });
 
-test.describe("cortes y pagos: pagar", () => {
-    async function pay(page: Page, amount: string) {
-        await page.getByLabel("Monto").fill(amount);
-        await page.getByRole("button", { name: "Confirmar pago" }).click();
-    }
-
-    test("un pago parcial muestra la vista previa, avisa con las cifras, vuelve al historial y baja la deuda", async ({
+test.describe("cortes y pagos: estado cerrado de la tarjeta", () => {
+    test("con cargos solo del ciclo abierto el estado queda en cero: sin par cerrado y «Pagar» sigue con la deuda cargada", async ({
         page,
         request,
     }) => {
         const { user, api, visa } = await start(page, request);
         await spend(api, visa.id, 88_000);
         await open(page, user, "/cortes");
+        const row = rows(page).first();
+        await expect(row).not.toContainText("Estado cerrado");
+        await expect(row.getByRole("link", { name: /^Pagar/ })).not.toHaveAttribute("aria-disabled", "true");
+    });
+
+    test("con cargos anteriores al corte el par cerrado lleva el corte del estado y, si ya pasó la fecha límite, dice cuánto", async ({
+        page,
+        request,
+    }) => {
+        const { user, api, visa } = await start(page, request);
+        await api.addMovement(visa.id, {
+            type: "EXPENSE",
+            amountInCents: 88_000,
+            description: "Antes del corte",
+            date: civilNoon(-40),
+        });
+        await open(page, user, "/cortes");
+        const row = rows(page).first();
+        await expect(row).toContainText("Estado cerrado el");
+        await expect(row).toContainText(/hace \d+ días/);
+        await expect(row.getByRole("link", { name: /^Pagar/ })).toHaveAttribute("href", /modal:tarjeta/);
+    });
+});
+
+test.describe("cortes y pagos: pagar en modal", () => {
+    const modal = (page: Page) => page.getByRole("dialog", { name: "Pagar tarjeta" });
+    const field = (page: Page, label: string) => modal(page).getByLabel(label);
+    const confirm = (page: Page) => modal(page).getByRole("button", { name: "Confirmar pago" });
+    const openFromList = async (page: Page) => {
         await rows(page)
             .first()
             .getByRole("link", { name: /^Pagar/ })
             .click();
-        await expect(page.getByRole("heading", { name: "Pagar tarjeta", level: 1 })).toBeVisible();
-        await expect(page.getByText("Máximo: $880.00")).toBeVisible();
-        await page.getByLabel("Monto").fill("500");
-        await expect(page.getByTestId("preview-debt")).toHaveText("$380.00");
-        await expect(page.getByTestId("preview-origin")).toHaveText("$4,500.00");
-        await page.getByLabel("Descripción").fill("Parcial");
-        await page.getByRole("button", { name: "Confirmar pago" }).click();
-        await expect(page).toHaveURL(new RegExp(`/cuentas/${visa.id}\\?vista=pagos$`));
-        await expect(toast(page, "Pago de $500.00 registrado. Deuda cargada de «Visa»: $380.00.")).toBeVisible();
-        await expect(page.locator("zx-card-payments-tab ul > li").first()).toContainText("Parcial");
-        await expect(page.locator("zx-card-payments-tab ul > li").first()).toContainText("Transferencia desde Nomina");
-    });
+        await expect(modal(page)).toBeVisible();
+    };
 
-    test("pagar toda la deuda con el atajo deja la tarjeta sin deuda y «Pagar» queda deshabilitado en la lista", async ({
+    test("un pago parcial, avisa con las cifras, cierra el modal sobre la lista y baja la deuda", async ({
         page,
         request,
     }) => {
         const { user, api, visa } = await start(page, request);
         await spend(api, visa.id, 88_000);
-        await open(page, user, `/cortes/${visa.id}/pagar`);
-        await page.getByRole("button", { name: "Pagar toda la deuda cargada" }).click();
-        await expect(page.getByLabel("Monto")).toHaveValue("880.00");
-        await page.getByRole("button", { name: "Confirmar pago" }).click();
+        await open(page, user, "/cortes");
+        await openFromList(page);
+        await expect(modal(page).getByText("Visa · Deuda cargada: $880.00")).toBeVisible();
+        await expect(modal(page).getByText("Máximo: $880.00")).toBeVisible();
+        await field(page, "Monto").fill("500");
+        await expect(page.getByTestId("preview-panel")).toHaveCount(0);
+        await field(page, "Descripción").fill("Parcial");
+        await confirm(page).click();
+        await expect(toast(page, "Pago de $500.00 registrado. Deuda cargada de «Visa»: $380.00.")).toBeVisible();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL("/cortes");
+        await expect(rows(page).first()).toContainText("$380.00");
+    });
+
+    test("el atajo paga toda la deuda y la tarjeta queda sin deuda: «Pagar» se deshabilita y el modal avisa que no hay nada que pagar", async ({
+        page,
+        request,
+    }) => {
+        const { user, api, visa } = await start(page, request);
+        await spend(api, visa.id, 88_000);
+        await open(page, user, "/cortes");
+        await openFromList(page);
+        await expect(field(page, "Monto")).toHaveValue("");
+        await modal(page).getByRole("button", { name: "Pagar toda la deuda cargada" }).click();
+        await expect(field(page, "Monto")).toHaveValue("880.00");
+        await confirm(page).click();
         await expect(toast(page, "Deuda cargada de «Visa»: $0.00.")).toBeVisible();
-        await page.goto("/cortes");
         await expect(
             rows(page)
                 .first()
                 .getByRole("link", { name: /^Pagar/ }),
         ).toHaveAttribute("aria-disabled", "true");
         await expect(rows(page).first()).toContainText("Sin deuda cargada");
-        await page.goto(`/cortes/${visa.id}/pagar`);
+        await page.goto(`/(modal:tarjeta/${visa.id}/pagar)`);
         await expect(page.getByText("Esta tarjeta no tiene deuda cargada")).toBeVisible();
-        await expect(page.locator("form")).toHaveCount(0);
+        await expect(modal(page).locator("form")).toHaveCount(0);
     });
 
     test("un monto mayor que la deuda se bloquea en el cliente sin enviar nada", async ({ page, request }) => {
@@ -190,10 +226,12 @@ test.describe("cortes y pagos: pagar", () => {
             }
         });
         await open(page, user, `/cortes/${visa.id}/pagar`);
-        await pay(page, "880.01");
+        await expect(modal(page)).toBeVisible();
+        await field(page, "Monto").fill("880.01");
+        await confirm(page).click();
         await expect(page.getByText("El monto es mayor que la deuda cargada ($880.00).")).toBeVisible();
         expect(posts).toHaveLength(0);
-        await expect(page.getByLabel("Monto")).toBeFocused();
+        await expect(field(page, "Monto")).toBeFocused();
     });
 
     test("insufficient_funds muestra el disponible del origen y conserva la deuda y lo escrito", async ({
@@ -205,12 +243,13 @@ test.describe("cortes y pagos: pagar", () => {
         const poca = await api.create({ name: "Poca", type: "DEBIT" });
         await api.move(poca.id, "INCOME", 10_000);
         await open(page, user, `/cortes/${visa.id}/pagar`);
-        await page.getByRole("radio", { name: /Poca/ }).click();
-        await pay(page, "500");
+        await modal(page).getByRole("radio", { name: /Poca/ }).click();
+        await field(page, "Monto").fill("500");
+        await confirm(page).click();
         await expect(page.getByText("Saldo insuficiente en «Poca». Disponible: $100.00.")).toBeVisible();
         await expect(page.getByText("El monto es mayor que el saldo disponible.")).toBeVisible();
-        await expect(page.getByLabel("Monto")).toHaveValue("500");
-        await expect(page.getByText("Deuda cargada: $880.00")).toBeVisible();
+        await expect(field(page, "Monto")).toHaveValue("500");
+        await expect(modal(page).getByText("Deuda cargada: $880.00")).toBeVisible();
         await expect(page.getByText("No se pudo registrar el pago")).toHaveCount(0);
     });
 
@@ -221,9 +260,10 @@ test.describe("cortes y pagos: pagar", () => {
         const { user, api, visa, nomina } = await start(page, request);
         await spend(api, visa.id, 88_000);
         await open(page, user, `/cortes/${visa.id}/pagar`);
-        await expect(page.getByText("Máximo: $880.00")).toBeVisible();
+        await expect(modal(page).getByText("Máximo: $880.00")).toBeVisible();
         await api.payCard(visa.id, { sourceAccountId: nomina.id, amountInCents: 60_000 });
-        await pay(page, "500");
+        await field(page, "Monto").fill("500");
+        await confirm(page).click();
         await expect(
             page.getByText(
                 "No se pudo registrar el pago: la tarjeta ya no tiene deuda cargada o el monto supera lo que debe. Revisa la deuda e inténtalo de nuevo.",
@@ -231,29 +271,46 @@ test.describe("cortes y pagos: pagar", () => {
         ).toBeVisible();
         await expect(page.getByText("El monto supera la deuda cargada.")).toBeVisible();
         await expect(page.getByText(/saldo insuficiente/i)).toHaveCount(0);
-        await expect(page.getByText("Máximo: $280.00")).toBeVisible();
-        await expect(page.getByLabel("Monto")).toHaveValue("500");
+        await expect(modal(page).getByText("Máximo: $280.00")).toBeVisible();
+        await expect(field(page, "Monto")).toHaveValue("500");
     });
 
-    test("«Cancelar» y la salida con datos escritos piden confirmación", async ({ page, request }) => {
+    test("Escape y Atrás cierran sin preguntar si no hay cambios; con datos escritos preguntan y «Seguir editando» conserva el modal", async ({
+        page,
+        request,
+    }) => {
         const { user, api, visa } = await start(page, request);
         await spend(api, visa.id, 88_000);
-        await open(page, user, `/cortes/${visa.id}/pagar?origen=inicio`);
-        await page.getByLabel("Monto").fill("100");
-        await page.getByRole("link", { name: "Cancelar" }).click();
-        const dialog = page.getByRole("alertdialog", { name: "¿Descartar el pago?" });
-        await expect(dialog).toBeVisible();
-        await dialog.getByRole("button", { name: "Seguir editando" }).click();
-        await expect(page).toHaveURL(/\/pagar\?origen=inicio$/);
-        await page.getByRole("link", { name: "Cancelar" }).click();
+        await open(page, user, "/cortes");
+        await openFromList(page);
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL("/cortes");
+        await openFromList(page);
+        await page.goBack();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL("/cortes");
+        await openFromList(page);
+        await field(page, "Monto").fill("100");
+        await page.keyboard.press("Escape");
+        const alert = page.getByRole("alertdialog", { name: "¿Descartar el pago?" });
+        await expect(alert).toBeVisible();
+        await alert.getByRole("button", { name: "Seguir editando" }).click();
+        await expect(modal(page)).toBeVisible();
+        await expect(field(page, "Monto")).toHaveValue("100");
+        await modal(page).getByRole("button", { name: "Cancelar" }).click();
         await page
             .getByRole("alertdialog", { name: "¿Descartar el pago?" })
             .getByRole("button", { name: "Descartar" })
             .click();
-        await expect(page).toHaveURL("/");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL("/cortes");
     });
 
-    test("el cambio entre tarjetas reemplaza la URL y reinicia el monto", async ({ page, request }) => {
+    test("con dos tarjetas cada «Pagar» de /cortes abre el modal con la tarjeta de su fila y sin lista de tarjetas", async ({
+        page,
+        request,
+    }) => {
         const { user, api, visa } = await start(page, request);
         await spend(api, visa.id, 88_000);
         const oro = await api.create({
@@ -264,21 +321,69 @@ test.describe("cortes y pagos: pagar", () => {
             paymentDueDays: 20,
         });
         await spend(api, oro.id, 31_000);
-        await open(page, user, `/cortes/${visa.id}/pagar`);
-        await page.getByLabel("Monto").fill("100");
-        await page.getByLabel("Tarjeta a pagar").selectOption(oro.id);
-        await expect(page).toHaveURL(new RegExp(`/cortes/${oro.id}/pagar$`));
-        await expect(page.getByText("Máximo: $310.00")).toBeVisible();
-        await expect(page.getByLabel("Monto")).toHaveCount(1);
-        await expect(page.getByLabel("Monto")).toHaveValue("");
+        await open(page, user, "/cortes");
+        await rows(page)
+            .filter({ hasText: "Oro" })
+            .getByRole("link", { name: /^Pagar/ })
+            .click();
+        await expect(page).toHaveURL(`/cortes(modal:tarjeta/${oro.id}/pagar)`);
+        await expect(modal(page).getByText("Oro · Deuda cargada: $310.00")).toBeVisible();
+        await expect(modal(page).getByText("Máximo: $310.00")).toBeVisible();
+        await expect(modal(page).getByLabel("Tarjeta a pagar")).toHaveCount(0);
     });
-});
 
-test.describe("cortes y pagos: enlaces desde otras pantallas", () => {
-    test("el tablero enlaza la fila de corte de la agenda y «Pagar» (estado cerrado por pagar) con regreso a inicio", async ({
+    test("con un monto mayor que el saldo de una cuenta, su casilla dice «Saldo insuficiente» y sigue pudiéndose elegir", async ({
         page,
         request,
     }) => {
+        const { user, api, visa } = await start(page, request);
+        await spend(api, visa.id, 88_000);
+        const poca = await api.create({ name: "Poca", type: "DEBIT" });
+        await api.move(poca.id, "INCOME", 10_000);
+        await open(page, user, `/cortes/${visa.id}/pagar`);
+        await field(page, "Monto").fill("500");
+        const tile = modal(page).getByRole("radio", { name: /Poca/ });
+        await expect(tile).toContainText("Saldo insuficiente");
+        await tile.click();
+        await expect(tile).toHaveAttribute("aria-checked", "true");
+        await field(page, "Monto").fill("50");
+        await expect(tile).not.toContainText("Saldo insuficiente");
+    });
+
+    test("el enlace anterior /cortes/:id/pagar abre el modal sobre el detalle y con origen=inicio sobre Inicio", async ({
+        page,
+        request,
+    }) => {
+        const { user, api, visa } = await start(page, request);
+        await spend(api, visa.id, 88_000);
+        await open(page, user, `/cortes/${visa.id}/pagar`);
+        await expect(page).toHaveURL(`/cuentas/${visa.id}(modal:tarjeta/${visa.id}/pagar)`);
+        await expect(modal(page)).toBeVisible();
+        await page.goto(`/cortes/${visa.id}/pagar?origen=inicio`);
+        await expect(page).toHaveURL(`/(modal:tarjeta/${visa.id}/pagar)`);
+        await expect(modal(page)).toBeVisible();
+        await modal(page).getByRole("button", { name: "Cancelar" }).click();
+        await expect(page).toHaveURL("/");
+    });
+
+    test("un lector no abre el modal de pago", async ({ page, request }) => {
+        const { user, visa } = await start(page, request);
+        await signIn(page, user);
+        await page.route("**/api/v1/auth/me", async (route) => {
+            const response = await route.fetch();
+            const body = (await response.json()) as Record<string, unknown>;
+            await route.fulfill({ response, json: { ...body, role: "READER" } });
+        });
+        await page.goto(`/cuentas(modal:tarjeta/${visa.id}/pagar)`);
+        await expect(page).toHaveURL("/cuentas");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+});
+
+test.describe("cortes y pagos: pagar desde otras pantallas", () => {
+    const modal = (page: Page) => page.getByRole("dialog", { name: "Pagar tarjeta" });
+
+    test("el tablero abre el modal sobre sí mismo, paga y se actualiza sin navegar", async ({ page, request }) => {
         const { user, api, visa } = await start(page, request);
         await api.addMovement(visa.id, {
             type: "EXPENSE",
@@ -287,22 +392,24 @@ test.describe("cortes y pagos: enlaces desde otras pantallas", () => {
             date: civilNoon(-40),
         });
         await open(page, user, "/");
-        const cards = page.locator("zx-dashboard-credit-card-row").filter({ hasText: "Visa" });
-        await expect(cards.getByRole("link", { name: /^Cortes/ })).toHaveCount(0);
+        const card = page.locator("zx-dashboard-credit-card-row").filter({ hasText: "Visa" });
+        await expect(card.getByRole("link", { name: /^Cortes/ })).toHaveCount(0);
         const cutoff = page
             .locator("zx-dashboard-agenda [data-kind='CUTOFF']")
             .filter({ hasText: "Corte de tarjeta Visa" });
-        await expect(cutoff).toBeVisible();
         await expect(cutoff.getByRole("link", { name: /^Ver ciclo/ })).toHaveAttribute("href", `/cuentas/${visa.id}`);
-        await cards.getByRole("link", { name: /^Pagar/ }).click();
-        await expect(page).toHaveURL(new RegExp(`/cortes/${visa.id}/pagar\\?origen=inicio$`));
-        await page.getByLabel("Monto").fill("100");
-        await page.getByRole("button", { name: "Confirmar pago" }).click();
-        await expect(page).toHaveURL("/");
+        await card.getByRole("link", { name: /^Pagar/ }).click();
+        await expect(page).toHaveURL(`/(modal:tarjeta/${visa.id}/pagar)`);
+        await expect(page.getByRole("region", { name: "Resumen de tus finanzas" })).toBeVisible();
+        await modal(page).getByLabel("Monto").fill("100");
+        await modal(page).getByRole("button", { name: "Confirmar pago" }).click();
         await expect(toast(page, "Pago de $100.00 registrado")).toBeVisible();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL("/");
+        await expect(card.getByTestId("card-used")).toContainText(/\$780(\.00)?/);
     });
 
-    test("con el estado cerrado en cero y cargos del ciclo siguiente el tablero ofrece «Cortes» y no «Pagar»", async ({
+    test("con el estado cerrado en cero y cargos del ciclo siguiente el tablero ofrece «Pagar» (deuda cargada) y no «Cortes»", async ({
         page,
         request,
     }) => {
@@ -310,12 +417,12 @@ test.describe("cortes y pagos: enlaces desde otras pantallas", () => {
         await spend(api, visa.id, 88_000);
         await open(page, user, "/");
         const card = page.locator("zx-dashboard-credit-card-row").filter({ hasText: "Visa" });
-        await expect(card.getByRole("link", { name: /^Cortes/ })).toHaveAttribute("href", `/cuentas/${visa.id}`);
-        await expect(card.getByRole("link", { name: /^Pagar/ })).toHaveCount(0);
+        await expect(card.getByRole("link", { name: /^Pagar/ })).toHaveAttribute("href", /modal:tarjeta/);
+        await expect(card.getByRole("link", { name: /^Cortes/ })).toHaveCount(0);
         await expect(page.locator("zx-dashboard-agenda [data-kind='CARD_PAYMENT']")).toHaveCount(0);
     });
 
-    test("la tarjeta y el detalle de cuenta enlazan al ciclo y al pago con regreso a la cuenta", async ({
+    test("la cabecera del detalle abre el modal sobre el detalle y, al pagar toda la deuda, «Pagar tarjeta» desaparece", async ({
         page,
         request,
     }) => {
@@ -326,17 +433,36 @@ test.describe("cortes y pagos: enlaces desde otras pantallas", () => {
             description: "Antes del corte",
             date: civilNoon(-40),
         });
-        await open(page, user, "/cuentas");
-        await expect(page.getByRole("link", { name: /^Pagar Visa/ })).toHaveAttribute(
-            "href",
-            `/cortes/${visa.id}/pagar?origen=cuenta`,
-        );
-        await page.goto(`/cuentas/${visa.id}`);
-        await page.getByTestId("pay-card").click();
-        await expect(page).toHaveURL(new RegExp(`/cortes/${visa.id}/pagar\\?origen=cuenta$`));
-        await page.getByLabel("Monto").fill("100");
-        await page.getByRole("button", { name: "Confirmar pago" }).click();
-        await expect(page).toHaveURL(new RegExp(`/cuentas/${visa.id}$`));
+        await open(page, user, `/cuentas/${visa.id}`);
+        await page
+            .getByTestId(/^pay-card(-compact)?$/)
+            .filter({ visible: true })
+            .first()
+            .click();
+        await expect(page).toHaveURL(`/cuentas/${visa.id}(modal:tarjeta/${visa.id}/pagar)`);
+        await modal(page).getByRole("button", { name: "Pagar toda la deuda cargada" }).click();
+        await modal(page).getByRole("button", { name: "Confirmar pago" }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL(`/cuentas/${visa.id}`);
+        await expect(page.getByTestId(/^pay-card(-compact)?$/)).toHaveCount(0);
+    });
+
+    test("el historial de pagos abre el modal sobre la pestaña y muestra el pago nuevo al cerrarse", async ({
+        page,
+        request,
+    }) => {
+        const { user, api, visa } = await start(page, request);
+        await spend(api, visa.id, 88_000);
+        await open(page, user, `/cuentas/${visa.id}?vista=pagos`);
+        await expect(page.getByText("Todavía no hay pagos en esta tarjeta")).toBeVisible();
+        await page.getByRole("link", { name: "Pagar tarjeta" }).first().click();
+        await expect(page).toHaveURL(`/cuentas/${visa.id}(modal:tarjeta/${visa.id}/pagar)?vista=pagos`);
+        await modal(page).getByLabel("Monto").fill("100");
+        await modal(page).getByLabel("Descripción").fill("Pago del historial");
+        await modal(page).getByRole("button", { name: "Confirmar pago" }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL(`/cuentas/${visa.id}?vista=pagos`);
+        await expect(page.locator("zx-card-payments-tab ul > li").first()).toContainText("Pago del historial");
     });
 
     test("el resumen de la tarjeta de «Tarjetas y plazos» enlaza «Cortes y pagos» y la mensualidad proyectada enlaza la compra", async ({
@@ -357,5 +483,26 @@ test.describe("cortes y pagos: enlaces desde otras pantallas", () => {
             .click();
         await expect(page).toHaveURL(new RegExp(`/cuentas/${visa.id}$`));
         await expect(page.getByRole("tab", { name: /^Compras a plazos/ })).toBeVisible();
+    });
+
+    test("en móvil el modal es una hoja inferior y en escritorio un diálogo centrado", async ({ page, request }) => {
+        const { user, api, visa } = await start(page, request);
+        await spend(api, visa.id, 88_000);
+        await open(page, user, `/cortes/${visa.id}/pagar`);
+        await expect(modal(page)).toBeVisible();
+        await page.waitForTimeout(600);
+        const box = await modal(page).boundingBox();
+        const viewport = page.viewportSize();
+        expect(box).not.toBeNull();
+        if (!box || !viewport) {
+            return;
+        }
+        if (viewport.width < 640) {
+            expect(Math.abs(box.width - viewport.width)).toBeLessThanOrEqual(1);
+            expect(Math.abs(box.y + box.height - viewport.height)).toBeLessThanOrEqual(1);
+        } else {
+            expect(box.width).toBeLessThanOrEqual(42 * 16 + 1);
+            expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(10);
+        }
     });
 });

@@ -371,6 +371,18 @@ describe("InstallmentsPageComponent: lista", () => {
     });
 });
 
+describe("InstallmentsPageComponent: tras pagar la tarjeta en el modal", () => {
+    it("«card-paid» vuelve a pedir el resumen de la tarjeta elegida y deja la lista como estaba", async () => {
+        const view = await open("/tarjetas");
+        await view.flushBoth(ORO.id, [purchase()]);
+        TestBed.inject(ModalOutcome).emit({ type: "card-paid", id: ORO.id });
+        await settle(view.fixture);
+        view.summaryReq(ORO.id).flush(summaryOf(ORO.id));
+        await settle(view.fixture);
+        expect(view.cards()).toHaveLength(1);
+    });
+});
+
 describe("InstallmentsPageComponent: acciones y coherencia", () => {
     it("el botón de pago queda deshabilitado cuando el próximo cargo pasa del próximo corte", async () => {
         const view = await open("/tarjetas");

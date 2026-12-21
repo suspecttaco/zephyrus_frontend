@@ -107,7 +107,7 @@ describe("CardCycleTabComponent", () => {
         );
         await settle(fixture);
         expect(query(el, "[data-testid='movements-footer']")).toBeTruthy();
-        el.querySelector<HTMLElement>("zx-movements-pager button[aria-label*='iguiente']")?.click();
+        el.querySelector<HTMLElement>("zx-movements-pager [data-testid='pager-next']")?.click();
         expect(emitted).toEqual([{ ...PARAMS, page: 2 }]);
     });
 
@@ -121,7 +121,7 @@ describe("CardCycleTabComponent", () => {
     it("un 400 sobre la fecha del corte ofrece volver al ciclo actual", async () => {
         const { http, fixture, el, emitted } = mount({ params: { ...PARAMS, cutOff: "2020-01-15" } });
         http.expectOne((r) => r.url === `${API}/cuentas/${ID}/ciclos`).flush(
-            { error: { code: "VALIDATION_ERROR", message: "x", details: [{ field: "cutOffDate", message: "x" }] } },
+            { error: { code: "invalid_request", message: "x", details: [{ field: "cutOffDate", message: "x" }] } },
             { status: 400, statusText: "Bad Request" },
         );
         await settle(fixture);
@@ -200,8 +200,8 @@ describe("CardPaymentsTabComponent", () => {
     it("«Pagar tarjeta» solo con permiso y deuda cargada", async () => {
         const writer = mount();
         await load(writer, paymentPage([payment()]));
-        expect(writer.el.querySelector("[data-testid='pay-card']")?.getAttribute("href")).toBe(
-            `/cortes/${ID}/pagar?origen=cuenta`,
+        expect(writer.el.querySelector("[data-testid='pay-card']")?.getAttribute("href")).toContain(
+            `(modal:tarjeta/${ID}/pagar)`,
         );
         document.body.replaceChildren();
         TestBed.resetTestingModule();

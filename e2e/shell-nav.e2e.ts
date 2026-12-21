@@ -25,7 +25,7 @@ async function loggedIn(page: Page, request: Request) {
 const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-// Cada destino de la tabla de R17 con su ruta, alcanzable en ambos tamaños por la navegación real.
+// Cada destino del catálogo de navegación con su ruta, alcanzable en ambos tamaños por la navegación real.
 const DESTINATIONS: [string, string][] = [
     ["Inicio", "/"],
     ["Cuentas", "/cuentas"],

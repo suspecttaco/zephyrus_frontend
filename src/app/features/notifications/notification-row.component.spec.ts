@@ -29,7 +29,7 @@ async function setup(markRead: () => Promise<string> = () => Promise.resolve("ok
                 { path: "", component: HostComponent },
                 { path: "liquidaciones/:id", component: StubComponent },
                 { path: "deudas/:id", component: StubComponent },
-                { path: "cortes/:id", component: StubComponent },
+                { path: "cuentas/:id", component: StubComponent },
             ]),
             { provide: NotificationMutations, useValue: mutations },
             { provide: NOW, useValue: () => new Date("2026-12-15T18:00:00Z") },
@@ -95,7 +95,7 @@ describe("NotificationRowComponent", () => {
 
     it.each([
         ["HOUSEHOLD_DEBT_CREATED", `/deudas/${DEBT_ID}`],
-        ["CARD_CUTOFF_REMINDER", `/cortes/${CARD_ID}?corte=2026-12-20`],
+        ["CARD_CUTOFF_REMINDER", `/cuentas/${CARD_ID}?corte=2026-12-20`],
     ] as const)("%s enlaza a %s", async (type, href) => {
         const { root, update } = await setup();
         update((host) => {

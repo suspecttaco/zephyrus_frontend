@@ -51,6 +51,23 @@ describe("CardSummaryComponent", () => {
         expect(text()).toContain("Mensualidades del próximo corte $1,000.00 2 planes activos");
     });
 
+    it("no lee el estado de pago de la tarjeta: con por pagar y fecha límite en el resumen no pinta aviso ni importe de pago", () => {
+        const withStatement = {
+            ...SUMMARY,
+            payableInCents: 100_000,
+            statementDueDate: "2026-12-18",
+            daysUntilStatementDue: 12,
+            currentPaymentDueDate: "2026-12-18",
+        } as AccountSummary;
+        const baseline = setup(SUMMARY).text();
+        TestBed.resetTestingModule();
+        const { text } = setup(withStatement);
+        expect(text()).toBe(baseline);
+        expect(text()).not.toContain("Por pagar");
+        expect(text()).not.toContain("Vence");
+        expect(text()).not.toContain("Pago límite");
+    });
+
     it("la deuda va en tono de error y el crédito en tono de éxito", () => {
         const { el } = setup(SUMMARY);
         expect(query(el, "article:nth-child(1) p").classList.contains("text-error")).toBe(true);

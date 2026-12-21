@@ -5,7 +5,7 @@ import { newUser, registerViaApi } from "./support/users";
 
 type Request = Parameters<typeof registerViaApi>[0];
 
-const WIDTHS = [412, 768, 1280, 1440, 1920];
+const WIDTHS = [360, 390, 768, 1280, 1440];
 
 const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -55,7 +55,7 @@ async function seed(page: Page, request: Request) {
         });
     }
     await session.addMovement(master.id, { type: "EXPENSE", amountInCents: 45_000, description: "Cena" });
-    await session.createInstallment({
+    const laptop = await session.createInstallment({
         accountId: visa.id,
         description: "Laptop",
         totalAmountInCents: 600_000,
@@ -63,7 +63,7 @@ async function seed(page: Page, request: Request) {
     });
     await session.payCard(visa.id, { sourceAccountId: savings.id, amountInCents: 20_000, description: "Abono" });
     await signIn(page, user);
-    return { user, session, fresh, visa, master, savings, payroll, cash };
+    return { user, session, fresh, visa, master, savings, payroll, cash, laptop };
 }
 
 interface Surface {
@@ -72,6 +72,8 @@ interface Surface {
     ready: (page: Page) => ReturnType<Page["locator"]>;
     // Tope de alto del documento por ancho: la medida real por 1,05, redondeada a decenas.
     caps?: Record<number, number>;
+    // Tope de alto del diálogo centrado (desde 640 px); bajo ese ancho es una hoja de 92 % del alto.
+    dialogCap?: number;
 }
 
 async function measure(page: Page) {
@@ -90,59 +92,68 @@ async function measure(page: Page) {
 }
 
 async function surfaces(page: Page, request: Request): Promise<Surface[]> {
-    const { visa, payroll } = await seed(page, request);
+    const { visa, payroll, laptop } = await seed(page, request);
     return [
         {
             name: "lista",
             url: "/cuentas",
             ready: (p) => p.getByRole("heading", { name: "Visa Oro", level: 3 }),
-            // A 1280 px el mockup mide 959 y la app suma el relleno inferior del shell. A 768 px el mockup mide 1751; la app suma el relleno inferior que reserva el shell para la barra inferior (112 px) y se deja margen.
-            caps: { 412: 1880, 768: 1850, 1280: 980, 1440: 980, 1920: 980 },
+            // La app suma el relleno inferior del shell al alto del mockup (1024 a 1280, 1751 a 768); a 768 px se suma además la barra inferior.
+            caps: { 360: 1770, 390: 1690, 768: 1930, 1280: 1010, 1440: 1010 },
         },
         {
             name: "detalle de débito",
             url: `/cuentas/${payroll.id}`,
             ready: (p) => p.getByRole("heading", { name: "Nómina Ana", level: 1 }),
-        },
-        {
-            name: "detalle de tarjeta",
-            url: `/cuentas/${visa.id}`,
-            ready: (p) => p.getByRole("heading", { name: "Visa Oro", level: 1 }),
+            caps: { 360: 1360, 390: 1360, 768: 1350, 1280: 1270, 1440: 1270 },
         },
         {
             name: "ciclo de tarjeta",
-            url: `/cuentas/${visa.id}`,
+            url: `/cuentas/${visa.id}?vista=ciclo`,
             ready: (p) => p.getByRole("heading", { name: "Visa Oro", level: 1 }),
+            caps: { 360: 2070, 390: 2070, 768: 2360, 1280: 2070, 1440: 2070 },
         },
         {
             name: "plazos de tarjeta",
-            url: `/tarjetas?cuenta=${visa.id}`,
-            ready: (p) => p.getByText("Laptop").first(),
+            url: `/cuentas/${visa.id}?vista=plazos`,
+            ready: (p) => p.getByText("Laptop").filter({ visible: true }).first(),
+            caps: { 360: 1520, 390: 1480, 768: 1470, 1280: 1250, 1440: 1250 },
         },
         {
             name: "pagos de tarjeta",
             url: `/cuentas/${visa.id}?vista=pagos`,
             ready: (p) => p.getByRole("heading", { name: "Visa Oro", level: 1 }),
+            caps: { 360: 1100, 390: 1100, 768: 1120, 1280: 950, 1440: 950 },
+        },
+        {
+            name: "detalle de compra",
+            url: `/tarjetas/${laptop.id}`,
+            ready: (p) => p.getByText("Laptop").filter({ visible: true }).first(),
+            caps: { 360: 1930, 390: 1860, 768: 1620, 1280: 1410, 1440: 1410 },
         },
         {
             name: "alta de cuenta",
             url: "/cuentas(modal:cuenta/nueva)",
             ready: (p) => p.getByLabel("Nombre de la cuenta"),
+            dialogCap: 450,
         },
         {
             name: "edición de cuenta",
             url: `/cuentas/${visa.id}(modal:cuenta/${visa.id}/editar)`,
             ready: (p) => p.getByLabel("Nombre de la cuenta"),
+            dialogCap: 780,
         },
         {
             name: "nueva compra a plazos",
             url: `/tarjetas(modal:tarjeta/${visa.id}/nueva-compra)`,
             ready: (p) => p.getByRole("heading", { name: "Nueva compra a plazos" }).first(),
+            dialogCap: 470,
         },
         {
             name: "pagar tarjeta",
-            url: `/cortes/${visa.id}/pagar`,
-            ready: (p) => p.getByRole("heading", { name: "Pagar tarjeta" }).first(),
+            url: `/cuentas/${visa.id}(modal:tarjeta/${visa.id}/pagar)`,
+            ready: (p) => p.getByRole("dialog", { name: "Pagar tarjeta" }),
+            dialogCap: 615,
         },
     ];
 }
@@ -170,6 +181,12 @@ test.describe("cuentas: geometría", () => {
                 expect(data.dialogHeight, `alto del modal de ${surface.name} a ${String(width)}`).toBeLessThanOrEqual(
                     900,
                 );
+                if (surface.dialogCap !== undefined && width >= 640) {
+                    expect(
+                        data.dialogHeight,
+                        `alto del diálogo de ${surface.name} a ${String(width)}`,
+                    ).toBeLessThanOrEqual(surface.dialogCap);
+                }
                 const cap = surface.caps?.[width];
                 if (cap !== undefined) {
                     expect(data.docHeight, `alto de ${surface.name} a ${String(width)}`).toBeLessThanOrEqual(cap);
@@ -230,12 +247,12 @@ test.describe("cuentas: barra de uso con deudas enormes", () => {
                 return boxes;
             };
             const [small, ...others] = await bars();
-            expect(small.height).toBe(8);
+            expect(small.height).toBeCloseTo(8, 1);
             expect(others).toHaveLength(2);
             for (const other of others) {
                 expect(Math.abs(other.x - small.x)).toBeLessThanOrEqual(1);
                 expect(Math.abs(other.width - small.width)).toBeLessThanOrEqual(1);
-                expect(other.height).toBe(8);
+                expect(other.height).toBeCloseTo(8, 1);
             }
             await expect(page.getByTestId("due-badge")).toHaveCount(1);
             const card = page.locator("zx-account-card", { hasText: "Tarjeta Chica" });

@@ -16,12 +16,14 @@ const OPTIONS: SegmentedOption[] = [
         label="Tipo de cuenta"
         [options]="options()"
         [disabled]="disabled()"
+        [size]="size()"
         [(value)]="value"
     />`,
 })
 class HostComponent {
     readonly options = signal(OPTIONS);
     readonly disabled = signal(false);
+    readonly size = signal<"md" | "lg">("lg");
     readonly value = signal("DEBIT");
 }
 
@@ -55,6 +57,15 @@ function setup() {
 }
 
 describe("SegmentedControlComponent", () => {
+    it("el tamaño por defecto es label-lg y «md» pasa las opciones a label-md", () => {
+        const { fixture, host, radios } = setup();
+        expect(radios().every((radio) => radio.classList.contains("text-label-lg"))).toBe(true);
+        host.size.set("md");
+        fixture.detectChanges();
+        expect(radios().every((radio) => radio.classList.contains("text-label-md"))).toBe(true);
+        expect(radios().some((radio) => radio.classList.contains("text-label-lg"))).toBe(false);
+    });
+
     it("es un radiogroup con nombre y un radio por opción con aria-checked", () => {
         const { el, radios, checked } = setup();
         expect(query(el, "[role='radiogroup']").getAttribute("aria-label")).toBe("Tipo de cuenta");

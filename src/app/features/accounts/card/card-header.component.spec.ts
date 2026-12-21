@@ -116,7 +116,10 @@ describe("CardHeaderComponent", () => {
 
     it("«Pagar tarjeta» aparece con por pagar o con deuda cargada, y no con ninguno", () => {
         const paid = { statement: true } as const;
-        expect(render(CARD, paid).el.querySelector("[data-testid='pay-card']")).not.toBeNull();
+        const link = render(CARD, paid).el.querySelector("[data-testid='pay-card']");
+        expect(link).not.toBeNull();
+        expect(link?.getAttribute("href")).toContain(`(modal:tarjeta/${CARD.accountId}/pagar)`);
+        expect(link?.getAttribute("href")).not.toContain("origen");
         document.body.replaceChildren();
         TestBed.resetTestingModule();
         const debt = render(CARD);

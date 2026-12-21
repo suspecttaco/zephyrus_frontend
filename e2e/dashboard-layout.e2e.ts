@@ -30,7 +30,7 @@ const board = (page: Page) => page.getByRole("region", { name: "Resumen de tus f
 const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-// Semilla de la auditoría F32: 4 cuentas, 2 tarjetas, una compra a 6 meses, un recurrente a 2 días, deuda de hogar de 600, deuda de contacto y 10 movimientos.
+// Semilla de la auditoría del tablero: 4 cuentas, 2 tarjetas, una compra a 6 meses, un recurrente a 2 días, deuda de hogar de 600, deuda de contacto y 10 movimientos.
 async function seed(page: Page, request: Request, api?: (session: AccountsApiSession) => Promise<void>) {
     const user = await registerViaApi(request, newUser());
     const session = await accountsApi(request, user);

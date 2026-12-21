@@ -9,7 +9,6 @@ import {
     formFromAccount,
     groupAccounts,
     hasChanges,
-    orderAccounts,
     parseIntegerInRange,
     paymentDeadlineOf,
     sectionFigure,
@@ -273,6 +272,9 @@ describe("paymentDeadlineOf", () => {
         expect(paymentDeadlineOf(input)).toBe(expected);
     });
 });
+
+const orderAccounts = <T extends OrderableAccount>(items: readonly T[], urgency?: ReadonlyMap<string, UrgencyInput>) =>
+    groupAccounts(items, urgency).flatMap((group) => group.accounts);
 
 describe("orderAccounts", () => {
     const MIX = [

@@ -1,7 +1,6 @@
 import { formatDate, setFormat } from "@app/shared";
 import {
     card,
-    concepts,
     emptySummary,
     fullSummary,
     overdueCard,
@@ -11,8 +10,6 @@ import {
     VISA,
 } from "./dashboard-fixtures";
 import {
-    buildAlerts,
-    conceptsToShow,
     describeDue,
     formatClock,
     groupDebtItems,
@@ -21,6 +18,7 @@ import {
     parseDays,
     paymentLink,
     usagePercentOf,
+    allAlerts,
 } from "./dashboard-model";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 
@@ -39,32 +37,6 @@ describe("describeDue", () => {
 
     it("sin días devuelve null", () => {
         expect(describeDue(null)).toBeNull();
-    });
-});
-
-describe("conceptsToShow", () => {
-    const byConcept = concepts({
-        LOAN: { iOweInCents: 10_000, owedToMeInCents: 0, lineCount: 1 },
-        HOUSEHOLD_EXPENSE: { iOweInCents: 60_000, owedToMeInCents: 5_000, lineCount: 3 },
-        PERSONAL_DEBT: { owedToMeInCents: 30_000, lineCount: 2 },
-    });
-
-    it("en «owes» omite importes 0 y ordena por importe descendente", () => {
-        expect(conceptsToShow(byConcept, "owes").map((item) => [item.label, item.cents, item.lineCount])).toEqual([
-            ["Gasto del hogar", 60_000, 3],
-            ["Préstamo", 10_000, 1],
-        ]);
-    });
-
-    it("en «owed» usa lo que te deben", () => {
-        expect(conceptsToShow(byConcept, "owed").map((item) => [item.concept, item.cents])).toEqual([
-            ["PERSONAL_DEBT", 30_000],
-            ["HOUSEHOLD_EXPENSE", 5_000],
-        ]);
-    });
-
-    it("sin importes devuelve una lista vacía", () => {
-        expect(conceptsToShow(concepts(), "owes")).toEqual([]);
     });
 });
 
@@ -135,22 +107,22 @@ describe("groupDebtItems", () => {
     });
 });
 
-describe("buildAlerts", () => {
+describe("allAlerts", () => {
     const withUpcoming = (...items: ReturnType<typeof upcoming>[]) =>
         emptySummary({ upcoming: { windowDays: 30, truncated: false, items } });
 
     it("sin alertas la lista queda vacía", () => {
-        expect(buildAlerts(emptySummary())).toEqual({ shown: [], hidden: 0 });
-        expect(buildAlerts(withUpcoming(upcoming({ daysUntilDue: 4 }))).shown).toEqual([]);
+        expect(allAlerts(emptySummary())).toEqual([]);
+        expect(allAlerts(withUpcoming(upcoming({ daysUntilDue: 4 })))).toEqual([]);
     });
 
     it("un pago vencido dice «Tienes 1 pago vencido» con variante error", () => {
-        const { shown } = buildAlerts(withUpcoming(upcoming({ overdue: true, daysUntilDue: -2 })));
+        const shown = allAlerts(withUpcoming(upcoming({ overdue: true, daysUntilDue: -2 })));
         expect(shown.map((alert) => [alert.variant, alert.text])).toEqual([["error", "Tienes 1 pago vencido"]]);
     });
 
     it("dos vencidos se juntan en una alerta «2 pagos vencidos»", () => {
-        const { shown } = buildAlerts(
+        const shown = allAlerts(
             withUpcoming(
                 upcoming({ overdue: true, daysUntilDue: -2 }),
                 upcoming({ overdue: true, daysUntilDue: -9, description: "Otro" }),
@@ -165,24 +137,24 @@ describe("buildAlerts", () => {
         [1, "Visa vence mañana"],
         [3, "Visa vence en 3 días"],
     ])("un pago a %i días genera «%s»", (days, text) => {
-        const { shown } = buildAlerts(withUpcoming(upcoming({ description: "Visa", daysUntilDue: days })));
+        const shown = allAlerts(withUpcoming(upcoming({ description: "Visa", daysUntilDue: days })));
         expect(shown.map((alert) => [alert.variant, alert.text])).toEqual([["warning", text]]);
     });
 
     it("un pago a 4 días no genera alerta", () => {
-        expect(buildAlerts(withUpcoming(upcoming({ daysUntilDue: 4 }))).shown).toEqual([]);
+        expect(allAlerts(withUpcoming(upcoming({ daysUntilDue: 4 })))).toEqual([]);
     });
 
     it("las deudas sin fecha no generan alerta de vencimiento", () => {
         const debt = upcoming({ kind: "DEBT", dueDate: null, daysUntilDue: null, accountId: null, accountName: null });
-        expect(buildAlerts(withUpcoming(debt)).shown).toEqual([]);
+        expect(allAlerts(withUpcoming(debt))).toEqual([]);
     });
 
     it("un corte a 2 días genera «Corte de Visa en 2 días» con variante info", () => {
         const summary = emptySummary({
             owes: { ...emptySummary().owes, cards: [card({ name: "Visa", daysUntilCutOff: 2 })] },
         });
-        expect(buildAlerts(summary).shown.map((alert) => [alert.variant, alert.text])).toEqual([
+        expect(allAlerts(summary).map((alert) => [alert.variant, alert.text])).toEqual([
             ["info", "Corte de Visa en 2 días"],
         ]);
     });
@@ -194,11 +166,11 @@ describe("buildAlerts", () => {
                 cards: [card({ daysUntilCutOff: 5 }), card({ accountId: "otra", daysUntilCutOff: null })],
             },
         });
-        expect(buildAlerts(summary).shown).toEqual([]);
+        expect(allAlerts(summary)).toEqual([]);
     });
 
     it("`reconciled` falso agrega el aviso de saldos de hogares", () => {
-        const { shown } = buildAlerts(emptySummary({ reconciled: false }));
+        const shown = allAlerts(emptySummary({ reconciled: false }));
         expect(shown.map((alert) => [alert.variant, alert.text])).toEqual([
             ["warning", "Algunos saldos de hogares podrían no estar al día; actualiza."],
         ]);
@@ -218,7 +190,7 @@ describe("buildAlerts", () => {
                 ],
             },
         });
-        expect(buildAlerts(summary).shown.map((alert) => alert.text)).toEqual([
+        expect(allAlerts(summary).map((alert) => alert.text)).toEqual([
             "Tienes 1 pago vencido",
             "Renta vence hoy",
             "Corte de Visa mañana",
@@ -234,7 +206,7 @@ describe("buildAlerts", () => {
 
         it("la alerta de corte lleva «Ver ciclo» a la tarjeta, con o sin permiso de escritura", () => {
             for (const canWrite of [true, false]) {
-                expect(buildAlerts(cutoffSummary, canWrite).shown[0].link).toEqual({
+                expect(allAlerts(cutoffSummary, canWrite)[0].link).toEqual({
                     commands: ["/cuentas", "c1"],
                     label: "Ver ciclo",
                     context: "Visa",
@@ -242,15 +214,14 @@ describe("buildAlerts", () => {
             }
         });
 
-        it("la alerta CARD_PAYMENT lleva «Pagar» con origen=inicio y, para un lector, «Ver cortes»", () => {
+        it("la alerta CARD_PAYMENT lleva «Pagar» hacia el modal de pago sin origen y, para un lector, «Ver cortes»", () => {
             const summary = withUpcoming(upcoming({ sourceId: "c1", accountName: "Visa", daysUntilDue: 1 }));
-            expect(buildAlerts(summary, true).shown[0].link).toEqual({
-                commands: ["/cortes", "c1", "pagar"],
+            expect(allAlerts(summary, true)[0].link).toEqual({
+                commands: [{ outlets: { modal: ["tarjeta", "c1", "pagar"] } }],
                 label: "Pagar",
                 context: "Visa",
-                queryParams: { origen: "inicio" },
             });
-            expect(buildAlerts(summary, false).shown[0].link).toEqual({
+            expect(allAlerts(summary, false)[0].link).toEqual({
                 commands: ["/cuentas", "c1"],
                 label: "Ver cortes",
                 context: "Visa",
@@ -267,20 +238,20 @@ describe("buildAlerts", () => {
                     daysUntilDue: 2,
                 }),
             );
-            expect(buildAlerts(summary, true).shown[0].link).toEqual({
+            expect(allAlerts(summary, true)[0].link).toEqual({
                 commands: ["/pagos-recurrentes", "r1", "confirmar"],
                 label: "Confirmar",
                 context: "Luz",
                 queryParams: { ocurrencia: "2026-12-14", origen: "inicio" },
             });
-            expect(buildAlerts(summary, false).shown[0].link).toEqual({
+            expect(allAlerts(summary, false)[0].link).toEqual({
                 commands: ["/pagos-recurrentes", "r1"],
                 label: "Ver pago",
                 context: "Luz",
             });
         });
 
-        it("la mensualidad no lleva enlace y el orden y el tope de 5 se conservan", () => {
+        it("la mensualidad no lleva enlace y el orden se conserva", () => {
             const items = [
                 upcoming({ kind: "INSTALLMENT", daysUntilDue: 1, sourceId: "i" }),
                 upcoming({ kind: "RECURRING_PAYMENT", daysUntilDue: 1, sourceId: "r" }),
@@ -288,32 +259,22 @@ describe("buildAlerts", () => {
                     upcoming({ sourceId: `p${String(index)}`, daysUntilDue: 2 }),
                 ),
             ];
-            const { shown, hidden } = buildAlerts(withUpcoming(...items), true);
-            expect(shown).toHaveLength(5);
-            expect(hidden).toBe(3);
+            const shown = allAlerts(withUpcoming(...items), true);
+            expect(shown).toHaveLength(8);
             expect(shown[0].link).toBeUndefined();
             expect(shown[1].link?.label).toBe("Confirmar");
             expect(shown.slice(2).every((alert) => alert.link?.label === "Pagar")).toBe(true);
         });
     });
 
-    it("con más de 5 alertas muestra 5 y cuenta las demás", () => {
-        const items = Array.from({ length: 8 }, (_, index) =>
-            upcoming({ description: `Pago ${String(index)}`, sourceId: `s${String(index)}`, daysUntilDue: 1 }),
-        );
-        const { shown, hidden } = buildAlerts(withUpcoming(...items));
-        expect(shown).toHaveLength(5);
-        expect(hidden).toBe(3);
-    });
-
     it("cada alerta tiene un id distinto para animar su salida", () => {
         const items = [upcoming({ daysUntilDue: 1 }), upcoming({ daysUntilDue: 1 })];
-        const { shown } = buildAlerts(withUpcoming(...items));
+        const shown = allAlerts(withUpcoming(...items));
         expect(new Set(shown.map((alert) => alert.id)).size).toBe(2);
     });
 });
 
-describe("buildAlerts: pago de tarjeta con el estado al que pertenece la fecha", () => {
+describe("allAlerts: pago de tarjeta con el estado al que pertenece la fecha", () => {
     const day = (iso: string) =>
         formatDate(iso, { now: new Date("2026-12-26T18:00:00Z"), timeZone: "America/Mexico_City" }, "day");
 
@@ -348,7 +309,7 @@ describe("buildAlerts: pago de tarjeta con el estado al que pertenece la fecha",
                 ],
             },
         });
-        const { shown } = buildAlerts(summary, true, day);
+        const shown = allAlerts(summary, true, day);
         expect(shown.map((alert) => alert.text)).toEqual([
             "Pago de Visa Oro, estado cerrado el 18 dic, vence en 2 días",
         ]);
@@ -385,7 +346,7 @@ describe("buildAlerts: pago de tarjeta con el estado al que pertenece la fecha",
                 ],
             },
         });
-        const texts = buildAlerts(summary, true, day).shown.map((alert) => alert.text);
+        const texts = allAlerts(summary, true, day).map((alert) => alert.text);
         expect(texts).toContain("Pago de Visa Oro, ciclo que cierra el 30 dic, vence en 2 días");
     });
 
@@ -409,7 +370,7 @@ describe("buildAlerts: pago de tarjeta con el estado al que pertenece la fecha",
                 ],
             },
         });
-        const texts = buildAlerts(summary, true, day).shown.map((alert) => alert.text);
+        const texts = allAlerts(summary, true, day).map((alert) => alert.text);
         expect(texts).toEqual(["Pago de Visa Oro, estado cerrado el 10 dic, vence en 2 días"]);
     });
 
@@ -432,7 +393,7 @@ describe("buildAlerts: pago de tarjeta con el estado al que pertenece la fecha",
                 ],
             },
         });
-        const { shown } = buildAlerts(summary, true, day);
+        const shown = allAlerts(summary, true, day);
         expect(shown.map((alert) => [alert.id, alert.text])).toEqual([["overdue", "Tienes 1 pago vencido"]]);
     });
 
@@ -440,15 +401,15 @@ describe("buildAlerts: pago de tarjeta con el estado al que pertenece la fecha",
         const summary = emptySummary({
             owes: { ...emptySummary().owes, cards: [settledCard({ daysUntilCutOff: 20 })] },
         });
-        expect(buildAlerts(summary, true, day).shown).toEqual([]);
+        expect(allAlerts(summary, true, day)).toEqual([]);
     });
 
     it("sin formateador de fechas o sin la tarjeta conserva el texto anterior", () => {
         const summary = emptySummary({
             upcoming: { windowDays: 30, truncated: false, items: [upcoming({ description: "Visa", daysUntilDue: 2 })] },
         });
-        expect(buildAlerts(summary, true).shown[0].text).toBe("Visa vence en 2 días");
-        expect(buildAlerts(summary, true, day).shown[0].text).toBe("Visa vence en 2 días");
+        expect(allAlerts(summary, true)[0].text).toBe("Visa vence en 2 días");
+        expect(allAlerts(summary, true, day)[0].text).toBe("Visa vence en 2 días");
     });
 
     it("paymentLink: confirmar con ocurrencia, pagar la tarjeta o solo ver cuando no se puede escribir", () => {
@@ -465,7 +426,11 @@ describe("buildAlerts: pago de tarjeta con el estado al que pertenece la fecha",
         });
         expect(paymentLink(recurring, false)?.label).toBe("Ver pago");
         const card = upcoming({ kind: "CARD_PAYMENT", sourceId: "card-1", accountName: "Visa" });
-        expect(paymentLink(card, true)).toMatchObject({ commands: ["/cortes", "card-1", "pagar"], label: "Pagar" });
+        expect(paymentLink(card, true)).toEqual({
+            commands: [{ outlets: { modal: ["tarjeta", "card-1", "pagar"] } }],
+            label: "Pagar",
+            context: "Visa",
+        });
         expect(paymentLink(card, false)).toMatchObject({ commands: ["/cuentas", "card-1"], label: "Ver cortes" });
         expect(paymentLink(upcoming({ kind: "INSTALLMENT" }), true)).toBeUndefined();
     });
@@ -533,12 +498,6 @@ describe("textos del tablero", () => {
         expect(DASHBOARD_TEXTS.installmentNumber(3, 12)).toBe("Mensualidad 3 de 12");
         expect(DASHBOARD_TEXTS.debtGroup("Casa Roma")).toBe("Pagos pendientes en Casa Roma");
         expect(DASHBOARD_TEXTS.noDeadline).toBe("Sin fecha límite");
-        expect(DASHBOARD_TEXTS.conceptLabels).toEqual({
-            LOAN: "Préstamo",
-            HOUSEHOLD_EXPENSE: "Gasto del hogar",
-            SETTLEMENT: "Liquidación",
-            PERSONAL_DEBT: "Deuda personal",
-        });
     });
 
     it("la tarjeta de ejemplo usa el id esperado", () => {

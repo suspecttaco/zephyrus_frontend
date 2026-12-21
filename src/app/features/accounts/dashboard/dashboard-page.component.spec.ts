@@ -636,7 +636,7 @@ describe("DashboardPageComponent: layout", () => {
 });
 
 describe("DashboardPageComponent: resultado del modal", () => {
-    it.each(["account-saved", "account-removed"] as const)("%s recarga el resumen", async (type) => {
+    it.each(["account-saved", "account-removed", "card-paid"] as const)("%s recarga el resumen", async (type) => {
         const v = await open();
         await v.respond(v.one(), fullSummary());
         TestBed.inject(ModalOutcome).emit({ type, id: "x" });
@@ -646,7 +646,7 @@ describe("DashboardPageComponent: resultado del modal", () => {
     it("un evento ajeno no recarga", async () => {
         const v = await open();
         await v.respond(v.one(), fullSummary());
-        TestBed.inject(ModalOutcome).emit({ type: "card-paid", id: "x" });
+        TestBed.inject(ModalOutcome).emit({ type: "purchase-created", id: "x" });
         expect(v.requests()).toHaveLength(0);
     });
 });

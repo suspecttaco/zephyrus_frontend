@@ -17,10 +17,12 @@ import type { Movement } from "./movement-model";
         [index]="index()"
         [canWrite]="canWrite()"
         [mobileActions]="mobileActions()"
+        [incomingAsIncome]="incomingAsIncome()"
     />`,
 })
 class HostComponent {
     readonly mobileActions = input(true);
+    readonly incomingAsIncome = input(false);
     readonly movement = input.required<Movement>();
     readonly index = input(0);
     readonly canWrite = input(true);
@@ -28,7 +30,7 @@ class HostComponent {
     readonly names = new Map([[OTHER_ID, "Visa Oro"]]);
 }
 
-function render(data: Movement, canWrite = true, index = 0, mobileActions = true) {
+function render(data: Movement, canWrite = true, index = 0, mobileActions = true, incomingAsIncome = false) {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([]),
@@ -41,6 +43,7 @@ function render(data: Movement, canWrite = true, index = 0, mobileActions = true
     fixture.componentRef.setInput("canWrite", canWrite);
     fixture.componentRef.setInput("index", index);
     fixture.componentRef.setInput("mobileActions", mobileActions);
+    fixture.componentRef.setInput("incomingAsIncome", incomingAsIncome);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const row = query(el, "zx-account-movement-row");
@@ -99,6 +102,30 @@ describe("AccountMovementRowComponent", () => {
         expect(view.iconCircle().classList.contains("bg-surface-container")).toBe(true);
         expect(view.amount.classList.contains("text-on-surface")).toBe(true);
         expect(view.actions()).toEqual(["edit Editar", "delete Eliminar"]);
+    });
+
+    it("con incomingAsIncome el abono que llega por transferencia pinta el importe en éxito y la salida no cambia", () => {
+        const incoming = movement({
+            type: "TRANSFER",
+            description: "Abono",
+            accountId: OTHER_ID,
+            destinationAccountId: ID,
+            amountInCents: 20_000,
+            date: "2026-12-06T15:00:00.000Z",
+        });
+        expect(render(incoming).amount.classList.contains("text-on-surface")).toBe(true);
+        TestBed.resetTestingModule();
+        const credited = render(incoming, true, 0, true, true);
+        expect(credited.amount.classList.contains("text-success")).toBe(true);
+        TestBed.resetTestingModule();
+        const outgoing = render(
+            movement({ type: "TRANSFER", accountId: ID, destinationAccountId: OTHER_ID, amountInCents: 20_000 }),
+            true,
+            0,
+            true,
+            true,
+        );
+        expect(outgoing.amount.classList.contains("text-on-surface")).toBe(true);
     });
 
     it("la fecha va en una línea body-md; con categoría el móvil la antepone («Otro · Hoy») y el escritorio la pone como chip", () => {

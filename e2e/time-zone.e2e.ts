@@ -132,7 +132,7 @@ test.describe("zona horaria: preferencias", () => {
         const board = page.waitForRequest((candidate) => new URL(candidate.url()).pathname === "/api/v1/tablero");
         await goHome(page);
         await board;
-        await expect(page.locator("zx-page-header p")).toHaveText(/jueves, 17 de diciembre/i);
+        await expect(page.locator("zx-page-header p")).toHaveText(/jueves 17 de diciembre/i);
     });
 
     test("31.4 el día del tablero del servidor coincide con el de la zona guardada y con la cabecera", async ({

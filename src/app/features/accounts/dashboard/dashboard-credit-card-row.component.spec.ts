@@ -157,10 +157,10 @@ describe("DashboardCreditCardRowComponent: estado y acciones", () => {
         expect(empty.text()).toContain("Sin saldo");
     });
 
-    it("con estado por pagar y permiso hay un solo botón: «Pagar» relleno con regreso a inicio, sin «Cortes»", () => {
+    it("con estado por pagar y permiso hay un solo botón: «Pagar» relleno que abre el modal sobre el tablero, sin «Cortes»", () => {
         const v = setup(visa(), payableCard());
         const pay = query(v.el, "[data-testid='card-pay-link']");
-        expect(pay.getAttribute("href")).toBe(`/cortes/${visa().id}/pagar?origen=inicio`);
+        expect(pay.getAttribute("href")).toBe(`/(modal:tarjeta/${visa().id}/pagar)`);
         expect(pay.textContent).toContain("Pagar");
         expect(pay.querySelector(".sr-only")?.textContent).toContain("Visa Clásica");
         expect(pay.className).toContain("min-h-11");
@@ -174,8 +174,14 @@ describe("DashboardCreditCardRowComponent: estado y acciones", () => {
         expect(v.el.querySelector("[data-testid='card-cutoffs-link']")).toBeNull();
     });
 
-    it("estado cerrado en cero con deuda cargada (payable 0): solo «Cortes» con borde y nunca «Pagar»", () => {
+    it("estado cerrado en cero pero con deuda cargada (payable 0, usado > 0): «Pagar» y no «Cortes»", () => {
         const v = setup(visa({ usedCreditInCents: 182_483 }), settledCard());
+        expect(v.el.querySelector("[data-testid='card-pay-link']")).not.toBeNull();
+        expect(v.el.querySelector("[data-testid='card-cutoffs-link']")).toBeNull();
+    });
+
+    it("estado cerrado en cero y sin deuda cargada: solo «Cortes» con borde y nunca «Pagar»", () => {
+        const v = setup(visa({ usedCreditInCents: 0 }), settledCard({ usedCreditInCents: 0, totalDebtInCents: 0 }));
         expect(v.el.querySelector("[data-testid='card-pay-link']")).toBeNull();
         const cutoffs = query(v.el, "[data-testid='card-cutoffs-link']");
         expect(cutoffs.getAttribute("href")).toBe(`/cuentas/${visa().id}`);
@@ -185,7 +191,7 @@ describe("DashboardCreditCardRowComponent: estado y acciones", () => {
         expect(v.el.querySelectorAll("[data-testid='card-cutoffs-link']")).toHaveLength(1);
     });
 
-    it("sin datos del estado (campos null) «Pagar» sigue la regla anterior: crédito usado > 0", () => {
+    it("sin datos del estado (campos null) «Pagar» sigue la deuda cargada: crédito usado > 0", () => {
         const used = setup(visa(), card());
         expect(used.el.querySelector("[data-testid='card-pay-link']")).not.toBeNull();
         TestBed.resetTestingModule();

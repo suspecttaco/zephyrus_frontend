@@ -190,7 +190,7 @@ test.describe("cuentas", () => {
         await updated.getByRole("link", { name: /Ver detalle/ }).click();
         await expect(page).toHaveURL(`/cuentas/${card.id}`);
         await expect(page.getByRole("heading", { name: "Oro Plus", level: 1 })).toBeVisible();
-        await expect(page.getByText("Límite total de $50,000.00")).toBeVisible();
+        await expect(page.getByText("Límite total de $50,000.00").filter({ visible: true })).toHaveCount(1);
     });
 
     test("salir de la edición con cambios pide confirmación", async ({ page, request }) => {
@@ -240,8 +240,12 @@ test.describe("cuentas", () => {
         await expect(page.getByTestId("available-card")).toContainText("Crédito disponible");
         await expect(page.getByTestId("available-card")).toContainText("$75,000.00");
         await expect(page.getByTestId("available-card")).toContainText("$100,000.00");
-        await expect(page.getByText("Próximo corte:")).toBeVisible();
-        await expect(page.getByTestId("payment-limit")).toBeVisible();
+        if ((page.viewportSize()?.width ?? 0) >= 768) {
+            await expect(page.getByText("Próximo corte:")).toBeVisible();
+            await expect(page.getByTestId("payment-limit")).toBeVisible();
+        } else {
+            await expect(page.getByTestId("payment-limit")).toBeHidden();
+        }
         await expect(page.getByRole("tab", { name: "Compras a plazos (0)" })).toBeVisible();
         await expect(page.getByRole("link", { name: "Volver a cuentas" })).toHaveAttribute("href", "/cuentas");
         expect(await overflow(page)).toBeLessThanOrEqual(0);

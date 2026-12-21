@@ -241,10 +241,22 @@ describe("AccountsPageComponent", () => {
             expect(env.el.querySelector("zx-error-state")).toBeNull();
         });
 
+        it("tras pagar una tarjeta se actualiza en su sitio y la tarjeta pagada recibe el foco", async () => {
+            const visa = creditAccount({ id: "visa", name: "Visa Oro", balanceInCents: 88_000 });
+            const env = setup();
+            await load(env, [A, visa]);
+            TestBed.inject(ModalOutcome).emit({ type: "card-paid", id: "visa" });
+            env.fixture.detectChanges();
+            expect(env.el.querySelector("zx-accounts-skeleton")).toBeNull();
+            await load(env, [A, { ...visa, balanceInCents: 38_000 }]);
+            await settle(env.fixture);
+            expect(document.activeElement).toBe(query(env.el, "#zx-account-visa"));
+        });
+
         it("otros eventos del modal no recargan la lista", async () => {
             const env = setup();
             await load(env, [A]);
-            TestBed.inject(ModalOutcome).emit({ type: "card-paid", id: "x" });
+            TestBed.inject(ModalOutcome).emit({ type: "purchase-created", id: "x" });
             env.http.expectNone("/api/v1/accounts");
         });
     });

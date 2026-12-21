@@ -163,7 +163,7 @@ test.describe("inicio rediseñado: agenda y movimientos", () => {
 });
 
 test.describe("inicio rediseñado: tarjeta de crédito", () => {
-    test("cada tarjeta lleva un solo botón: «Pagar» solo con un estado por pagar y «Cortes» en cualquier otro caso", async ({
+    test("cada tarjeta lleva un solo botón: «Pagar» con un estado por pagar o con deuda cargada y «Cortes» sin ninguno", async ({
         page,
         request,
     }, info) => {
@@ -196,8 +196,8 @@ test.describe("inicio rediseñado: tarjeta de crédito", () => {
         const owing = rows.filter({ hasText: "Tarjeta Estado" });
         await expect(owing.getByTestId("card-pay-link")).toBeVisible();
         await expect(owing.getByTestId("card-cutoffs-link")).toHaveCount(0);
-        await expect(afterCutoff.getByTestId("card-cutoffs-link")).toBeVisible();
-        await expect(afterCutoff.getByTestId("card-pay-link")).toHaveCount(0);
+        await expect(afterCutoff.getByTestId("card-pay-link")).toBeVisible();
+        await expect(afterCutoff.getByTestId("card-cutoffs-link")).toHaveCount(0);
         await expect(without.getByTestId("card-cutoffs-link")).toBeVisible();
         await expect(without.getByTestId("card-pay-link")).toHaveCount(0);
         await expect(owing.getByTestId("card-tiles")).toHaveCount(0);
@@ -211,7 +211,7 @@ test.describe("inicio rediseñado: tarjeta de crédito", () => {
 const cents = (text: string | null) => Math.round(Number((text ?? "").replace(/[^0-9.-]/g, "")) * 100);
 
 test.describe("inicio rediseñado: estado cerrado de la tarjeta", () => {
-    test("estado cerrado en cero con cargos del ciclo siguiente: sin pago en la agenda, sin alerta, botón «Cortes» y nada por pagar este mes", async ({
+    test("estado cerrado en cero con cargos del ciclo siguiente: sin pago en la agenda, sin alerta, botón «Pagar» por la deuda cargada y nada por pagar este mes", async ({
         page,
         request,
     }) => {
@@ -242,8 +242,8 @@ test.describe("inicio rediseñado: estado cerrado de la tarjeta", () => {
         await expect(agenda.getByTestId("agenda-notices")).toHaveCount(0);
         await expect(agenda.getByTestId("agenda-notice-overdue")).toHaveCount(0);
         const card = page.locator("zx-dashboard-credit-card-row").filter({ hasText: "BBVA Azul" });
-        await expect(card.getByTestId("card-cutoffs-link")).toBeVisible();
-        await expect(card.getByTestId("card-pay-link")).toHaveCount(0);
+        await expect(card.getByTestId("card-pay-link")).toBeVisible();
+        await expect(card.getByTestId("card-cutoffs-link")).toHaveCount(0);
         await expect(card.getByTestId("card-open-dates")).not.toContainText("Mes:");
         await expect(card.getByTestId("card-used")).toContainText("$1,824.83");
         const month = page.locator("zx-dashboard-month-total");

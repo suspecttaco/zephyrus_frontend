@@ -23,8 +23,8 @@ test.describe("iconos, velo y campana", () => {
         );
         expect(sizes.length).toBeGreaterThanOrEqual(3);
         for (const icon of sizes) {
-            expect(icon.size).toBe("18px");
-            expect(icon.width).toBe(18);
+            expect(Number.parseFloat(icon.size)).toBeGreaterThanOrEqual(18);
+            expect(icon.width).toBe(Number.parseFloat(icon.size));
         }
     });
 

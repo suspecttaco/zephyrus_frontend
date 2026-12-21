@@ -383,7 +383,7 @@ test.describe("movimientos: filtros y paginación", () => {
                 description: `Ingreso ${String(index)}`,
             });
         }
-        await open(page, user, `/cuentas/${nomina.id}?pagina=2`);
+        await open(page, user, `/cuentas/${nomina.id}`);
         await expect(rows(page)).toHaveCount(20);
         await expect(counter(page)).toHaveText("45 movimientos");
         await expect(page.getByRole("navigation", { name: "Paginación de movimientos" })).toBeVisible();

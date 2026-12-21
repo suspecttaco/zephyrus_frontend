@@ -154,7 +154,7 @@ describe("OccurrenceListComponent", () => {
         expect(text).toContain("Confirmado");
         expect(text).toContain("En proceso");
         expect(text).toContain("Cuenta al ciclo del 15 ene 2027");
-        expect(v.link(row, "Ver ciclo")?.getAttribute("href")).toBe(`/cortes/${VISA_ID}?corte=2027-01-15`);
+        expect(v.link(row, "Ver ciclo")?.getAttribute("href")).toBe(`/cuentas/${VISA_ID}?corte=2027-01-15`);
         expect(v.link(row, "Confirmar")).toBeUndefined();
     });
 

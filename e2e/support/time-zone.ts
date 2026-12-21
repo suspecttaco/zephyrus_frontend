@@ -23,5 +23,7 @@ export function civilDayIn(timeZone: string, now = new Date()): string {
 }
 
 export function headerDateIn(timeZone: string, now = new Date()): string {
-    return new Intl.DateTimeFormat("es-MX", { timeZone, weekday: "long", day: "numeric", month: "long" }).format(now);
+    return new Intl.DateTimeFormat("es-MX", { timeZone, weekday: "long", day: "numeric", month: "long" })
+        .format(now)
+        .replace(",", "");
 }

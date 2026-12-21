@@ -10,13 +10,15 @@ import {
     isUnknownResult,
     maxPayable,
     movementNames,
-    paymentPreview,
     postingBadges,
     projectedMeta,
 } from "./cutoff-model";
 import {
     cardPaymentMovement,
     cutoff,
+    cutoffOverdue,
+    cutoffSettled,
+    cutoffWithStatement,
     cycleView,
     installmentItem,
     movement,
@@ -98,6 +100,29 @@ describe("buildCutoffRows", () => {
         const dates = buildCutoffRows([cutoff()], [], TODAY).timeline[0].dates;
         expect(datePairs(dates).map((pair) => pair.kind)).toEqual(["open"]);
         expect(datePairs(dates)[0].due).toMatchObject({ tone: "neutral" });
+    });
+
+    it("con el estado por pagar el par cerrado sale del estado: su corte y su fecha límite", () => {
+        const { dates } = buildCutoffRows([cutoffWithStatement()], [], TODAY).timeline[0];
+        expect(dates.pending).toEqual({ statementCutOff: "2026-12-10", dueDate: "2026-12-18", days: 6 });
+        expect(datePairs(dates).map((pair) => [pair.kind, pair.cutOff, pair.dueDate])).toEqual([
+            ["closed", "2026-12-10", "2026-12-18"],
+            ["open", "2026-12-15", "2027-01-04"],
+        ]);
+    });
+
+    it("con el estado cerrado en cero no hay par cerrado aunque la tarjeta tenga deuda cargada, y «Pagar» sigue la deuda cargada", () => {
+        const [row] = buildCutoffRows([cutoffSettled()], [], TODAY).timeline;
+        expect(row.dates.pending).toBeNull();
+        expect(datePairs(row.dates).map((pair) => pair.kind)).toEqual(["open"]);
+        expect(row.chargedInCents).toBe(182_483);
+        expect(canPayRow(row)).toBe(true);
+    });
+
+    it("con el estado vencido el par cerrado trae los días negativos y el tono de error", () => {
+        const [row] = buildCutoffRows([cutoffOverdue()], [], TODAY).timeline;
+        expect(row.dates.pending).toMatchObject({ dueDate: "2026-12-08", days: -4 });
+        expect(datePairs(row.dates)[0].due).toMatchObject({ tone: "error" });
     });
 
     it("sin paymentDueDays no hay fecha límite ni pares", () => {
@@ -193,15 +218,6 @@ describe("pago", () => {
     it("maxPayable es la deuda cargada y nunca negativa", () => {
         expect(maxPayable({ balanceInCents: 88_000 })).toBe(88_000);
         expect(maxPayable({ balanceInCents: -500 })).toBe(0);
-    });
-
-    it("paymentPreview calcula deuda y saldo del origen, y es null con montos no válidos", () => {
-        expect(paymentPreview(88_000, 450_000, 50_000)).toEqual({ debtAfter: 38_000, originAfter: 400_000 });
-        expect(paymentPreview(88_000, 450_000, 88_000)).toEqual({ debtAfter: 0, originAfter: 362_000 });
-        expect(paymentPreview(88_000, 450_000, 0)).toBeNull();
-        expect(paymentPreview(88_000, 450_000, 88_001)).toBeNull();
-        expect(paymentPreview(88_000, 450_000, null)).toBeNull();
-        expect(paymentPreview(88_000, 450_000, 1.5)).toBeNull();
     });
 
     it("buildPaymentBody convierte a centavos y omite descripción y fecha por defecto", () => {

@@ -29,11 +29,13 @@ test.describe("lo propio y lo que te deben: detalle de cuenta", () => {
         const { world } = await start(page, request);
         await page.goto(`/cuentas/${world.visa.id}`);
         await expect(page.getByTestId("owed-amount")).toHaveText(money(TOTAL_OWED));
-        await expect(page.getByTestId("charged-debt")).toBeVisible();
-        await expect(page.getByTestId("own-amount")).toHaveText(money(OWN));
-        await page.getByTestId("owed-debts-link").click();
-        await expect(page).toHaveURL(`/personas/deudas?cuenta=${world.visa.id}`);
-        await page.goBack();
+        if ((page.viewportSize()?.width ?? 0) >= 768) {
+            await expect(page.getByTestId("charged-debt")).toBeVisible();
+            await expect(page.getByTestId("own-amount")).toHaveText(money(OWN));
+            await page.getByTestId("owed-debts-link").click();
+            await expect(page).toHaveURL(`/personas/deudas?cuenta=${world.visa.id}`);
+            await page.goBack();
+        }
         expect(await overflow(page)).toBeLessThanOrEqual(0);
 
         await page.goto(`/personas/deudas?cuenta=${world.visa.id}`);

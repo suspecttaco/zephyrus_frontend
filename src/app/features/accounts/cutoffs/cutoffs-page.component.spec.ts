@@ -6,11 +6,11 @@ import { provideRouter } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole } from "@app/core/auth";
-import { NOW, TIME_ZONE } from "@app/shared";
+import { ModalOutcome, NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { account, creditAccount } from "../account-fixtures";
 import type { Account } from "../account-model";
-import { cutoff, NOMINA_ID, VISA_ID } from "./cutoff-fixtures";
+import { cutoff, cutoffOverdue, cutoffSettled, cutoffWithStatement, NOMINA_ID, VISA_ID } from "./cutoff-fixtures";
 import type { CardCutoff } from "./cutoff-model";
 import { CutoffsPageComponent } from "./cutoffs-page.component";
 
@@ -31,7 +31,6 @@ async function open(role: GlobalRole = "MEMBER") {
             provideRouter([
                 { path: "cortes", component: CutoffsPageComponent },
                 { path: "cortes/:id", children: [] },
-                { path: "cortes/:id/pagar", children: [] },
                 { path: "cuentas/nueva", children: [] },
                 { path: "cuentas/:id/editar", children: [] },
             ]),
@@ -148,13 +147,13 @@ describe("CutoffsPageComponent: línea de tiempo", () => {
         expect(view.rows().map((row) => query(row, "h3").textContent.trim())).toEqual(["Zeta", "Alfa"]);
     });
 
-    it("«Ver ciclo» y «Pagar» llevan a la tarjeta y al formulario", async () => {
+    it("«Ver ciclo» lleva a la tarjeta y «Pagar» abre el modal de pago sobre la lista", async () => {
         const view = await open();
         await view.load([cutoff()]);
         const row = view.rows()[0];
         expect(view.link(row, "Ver ciclo")?.getAttribute("href")).toBe(`/cuentas/${VISA_ID}`);
         const pay = view.link(row, "Pagar");
-        expect(pay?.getAttribute("href")).toBe(`/cortes/${VISA_ID}/pagar`);
+        expect(pay?.getAttribute("href")).toBe(`/cortes(modal:tarjeta/${VISA_ID}/pagar)`);
         expect(pay?.getAttribute("aria-disabled")).toBeNull();
     });
 
@@ -191,7 +190,7 @@ describe("CutoffsPageComponent: tarjetas sin día de corte", () => {
         const item = query(section, "li");
         expect(item.textContent.replace(/\s+/g, " ")).toContain("Oro $310.00 Deuda cargada");
         expect(view.link(item, "Configurar corte")?.getAttribute("href")).toBe("/cuentas/c2/editar");
-        expect(view.link(item, "Pagar")?.getAttribute("href")).toBe("/cortes/c2/pagar");
+        expect(view.link(item, "Pagar")?.getAttribute("href")).toBe("/cortes(modal:tarjeta/c2/pagar)");
         expect(view.link(item, "Ver ciclo")).toBeUndefined();
     });
 
@@ -287,5 +286,66 @@ describe("CutoffsPageComponent: estados", () => {
         second.accountsReq().flush([]);
         await settle(second.harness.fixture);
         expect(second.text()).toContain("$10.00");
+    });
+});
+
+describe("CutoffsPageComponent: estado cerrado de la tarjeta (por pagar)", () => {
+    it("con por pagar > 0 el par cerrado va primero con el corte y la fecha límite del estado", async () => {
+        const view = await open();
+        await view.load([cutoffWithStatement()]);
+        const text = view.rows()[0].textContent.replace(/\s+/g, " ");
+        expect(text).toContain("Estado cerrado el 10 dic · pago 18 dic");
+        expect(text).toContain("En 6 días");
+        expect(text.indexOf("Estado cerrado")).toBeLessThan(text.indexOf("Corte 15 dic"));
+        expect(view.link(view.rows()[0], "Pagar")?.getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("con por pagar en cero no hay par cerrado ni fecha del estado, aunque haya deuda cargada y «Pagar» siga disponible", async () => {
+        const view = await open();
+        await view.load([cutoffSettled()]);
+        const row = view.rows()[0];
+        const text = row.textContent.replace(/\s+/g, " ");
+        expect(text).not.toContain("Estado cerrado");
+        expect(text).toContain("Corte 15 dic · pago 4 ene");
+        expect(text).toContain("$1,824.83");
+        expect(text).toContain("Deuda cargada");
+        expect(view.link(row, "Pagar")?.getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("con el estado vencido el par cerrado dice cuántos días pasaron", async () => {
+        const view = await open();
+        await view.load([cutoffOverdue()]);
+        const text = view.rows()[0].textContent.replace(/\s+/g, " ");
+        expect(text).toContain("Estado cerrado el 10 dic · pago 8 dic");
+        expect(text).toContain("hace 4 días");
+    });
+});
+
+describe("CutoffsPageComponent: tras pagar en el modal", () => {
+    it("«card-paid» vuelve a pedir cortes y cuentas sin pasar por el esqueleto y muestra la deuda nueva", async () => {
+        const view = await open();
+        await view.load([cutoff()]);
+        expect(view.text()).toContain("$880.00");
+        TestBed.inject(ModalOutcome).emit({ type: "card-paid", id: VISA_ID });
+        await settle(view.harness.fixture);
+        expect(view.el.querySelector("zx-skeleton")).toBeNull();
+        await view.load([cutoff({ balanceInCents: 30_000 })]);
+        expect(view.text()).toContain("$300.00");
+        expect(view.text()).not.toContain("$880.00");
+        view.http.verify();
+    });
+
+    it("si la recarga falla conserva la lista que ya tenía", async () => {
+        const view = await open();
+        await view.load([cutoff()]);
+        TestBed.inject(ModalOutcome).emit({ type: "card-paid", id: VISA_ID });
+        view.cutoffsReq().flush(
+            { error: { code: "internal_server_error", message: "x" } },
+            { status: 500, statusText: "e" },
+        );
+        view.accountsReq().flush([]);
+        await settle(view.harness.fixture);
+        expect(view.rows()).toHaveLength(1);
+        expect(view.text()).toContain("$880.00");
     });
 });

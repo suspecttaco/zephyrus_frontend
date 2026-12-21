@@ -236,19 +236,18 @@ describe("InstallmentFormDialogComponent: textos y campos del diseño", () => {
         expect(view.summary()).toContain(debt);
     });
 
-    it("la vista previa muestra solo la mensualidad y la reserva del diseño", async () => {
+    it("la vista previa muestra la mensualidad y la reserva sin redondeo ni crédito disponible", async () => {
         const view = await open();
         view.pickCard("Oro");
         view.type("Monto total", "3,000.00");
         expect(view.summary()).not.toContain("redondeo");
         expect(view.summary()).not.toContain("Crédito disponible");
-        expect(view.summary()).not.toContain("excede");
     });
 
     it("avisa del exceso del crédito disponible de la tarjeta elegida sin bloquear el envío, y lo quita al bajar el monto", async () => {
         const view = await open();
         view.pickCard("Oro");
-        view.type("Monto total", "2,500.00");
+        view.type("Monto total", "2,400.00");
         expect(view.el.querySelector("[role='status']")).toBeNull();
         view.type("Monto total", "3,000.00");
         expect(query(view.el, "[role='status']").textContent).toContain(

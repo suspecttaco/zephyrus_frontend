@@ -104,7 +104,9 @@ test.describe("detalle unificado de tarjeta", () => {
             totalInstallments: 6,
         });
         await open(page, user, `/cuentas/${visa.id}?vista=plazos`);
-        await expect(page.getByRole("heading", { name: "Compras a plazos de Visa" })).toBeVisible();
+        if ((page.viewportSize()?.width ?? 0) >= 768) {
+            await expect(page.getByRole("heading", { name: "Compras a plazos de Visa" })).toBeVisible();
+        }
         await expect(page.locator("zx-card-installment-item").first()).toContainText("Laptop");
         await page.getByTestId("filter-terminadas").click();
         await expect(page).toHaveURL(/estado=terminadas/);

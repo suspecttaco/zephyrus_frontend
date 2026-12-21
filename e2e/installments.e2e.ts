@@ -80,7 +80,8 @@ test.describe("compras a plazos: lista y navegación", () => {
         await expect(page.locator("zx-card-summary article")).toHaveCount(4);
         await expect(page.locator("zx-card-summary")).toContainText("Sin planes activos");
         await page.locator("zx-empty-state").getByRole("link", { name: "Nueva compra a plazos" }).click();
-        await expect(page).toHaveURL(/\/tarjetas\/nueva\?cuenta=/);
+        await expect(page).toHaveURL(/\/tarjetas\(modal:tarjeta\/[^/]+\/nueva-compra\)/);
+        await expect(page.getByRole("dialog")).toBeVisible();
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
@@ -185,13 +186,23 @@ test.describe("compras a plazos: lista y navegación", () => {
         const { user, api, oro } = await start(page, request);
         const refri = await seed(api, oro);
         await open(page, user, `/cuentas/${oro.id}?vista=plazos`);
-        await expect(page.getByRole("heading", { name: /^Compras a plazos de/ })).toBeVisible();
-        await page.getByTestId("purchase-detail").first().click();
+        if ((page.viewportSize()?.width ?? 0) >= 768) {
+            await expect(page.getByRole("heading", { name: /^Compras a plazos de/ })).toBeVisible();
+        }
+        await page
+            .getByTestId(/^purchase-detail(-compact)?$/)
+            .filter({ visible: true })
+            .first()
+            .click();
         await expect(page).toHaveURL(new RegExp(`/tarjetas/${refri.id}$`));
         await page.goBack();
-        await page.getByTestId("all-cards-link").click();
-        await expect(page).toHaveURL(`/tarjetas?cuenta=${oro.id}`);
-        await expect(cards(page)).toHaveCount(1);
+        if ((page.viewportSize()?.width ?? 0) >= 768) {
+            await page.getByTestId("all-cards-link").click();
+            await expect(page).toHaveURL(`/tarjetas?cuenta=${oro.id}`);
+            await expect(cards(page)).toHaveCount(1);
+        } else {
+            await expect(page.getByTestId("all-cards-link")).toHaveCount(0);
+        }
     });
 });
 
@@ -260,7 +271,8 @@ test.describe("compras a plazos: alta", () => {
         await signIn(page, user);
         await page.goto(`/cuentas/${oro.id}?vista=plazos`);
         await page
-            .locator("[data-testid='new-purchase']:visible, [data-testid='new-purchase-compact']:visible")
+            .getByTestId(/^new-purchase(-compact)?$/)
+            .filter({ visible: true })
             .first()
             .click();
         await expect(dialog(page)).toBeVisible();
@@ -373,12 +385,20 @@ test.describe("compras a plazos: alta", () => {
         await page.keyboard.press("Escape");
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page).toHaveURL(`/tarjetas?cuenta=${oro.id}`);
-        await page.getByTestId("new-purchase").click();
+        await page
+            .getByTestId(/^new-purchase(-compact)?$/)
+            .filter({ visible: true })
+            .first()
+            .click();
         await expect(page).toHaveURL(`/tarjetas(modal:compras/nueva)?cuenta=${oro.id}`);
         await expect(dialog(page)).toBeVisible();
         await page.mouse.click(4, 4);
         await expect(page.getByRole("dialog")).toHaveCount(0);
-        await page.getByTestId("new-purchase").click();
+        await page
+            .getByTestId(/^new-purchase(-compact)?$/)
+            .filter({ visible: true })
+            .first()
+            .click();
         await expect(dialog(page)).toBeVisible();
         await page.goBack();
         await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -445,7 +465,8 @@ test.describe("compras a plazos: acciones", () => {
         const refri = await seed(api, oro);
         await open(page, user, `/cuentas/${oro.id}?vista=plazos`);
         await page
-            .locator("[data-testid='purchase-detail']:visible, [data-testid='purchase-detail-compact']:visible")
+            .getByTestId(/^purchase-detail(-compact)?$/)
+            .filter({ visible: true })
             .first()
             .click();
         await expect(page).toHaveURL(`/tarjetas/${refri.id}`);

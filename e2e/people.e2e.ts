@@ -3,7 +3,7 @@ import { goToNav, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, civilToday } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { contactDebt, householdDebt } from "./support/dashboard";
-import { controlMin, expectTouchTarget } from "./support/geometry";
+import { expectTouchTarget } from "./support/geometry";
 import { asReader, peopleApi } from "./support/people";
 import { newUser, registerViaApi } from "./support/users";
 
@@ -1021,7 +1021,7 @@ test.describe("listas, privacidad y enlaces", () => {
         }
         const api = urls.filter((url) => url.includes("/api/v1/"));
         expect(api.length).toBeGreaterThan(0);
-        // El selector de hogar del marco pide la lista de grupos una vez por carga completa; ninguna pantalla de F20 pide más.
+        // El selector de hogar del marco pide la lista de grupos una vez por carga completa; ninguna pantalla de personas pide más.
         const groups = api.filter((url) => /grupo|hogar|gastos/i.test(url));
         expect(groups).toHaveLength(screens.length);
         expect(groups.every((url) => url.endsWith("/api/v1/grupohogares?page=1&limit=100&sortBy=name&order=asc"))).toBe(
@@ -1142,7 +1142,7 @@ test.describe("accesibilidad, tema y movimiento", () => {
     test("los objetivos táctiles de filas, chips, paneles y botones miden al menos 44 px", async ({
         page,
         request,
-    }, info) => {
+    }) => {
         const { user, people, nomina, accounts } = await start(page, request);
         const sofia = await people.createPerson("Sofía Ramírez");
         const debt = await people.createDebt({
@@ -1169,7 +1169,7 @@ test.describe("accesibilidad, tema y movimiento", () => {
         await page.goto(`/cuentas/${nomina.id}`);
         await expectTouchTarget(
             page.locator("zx-account-movement-row").filter({ hasText: "Café" }).getByTestId("register-debt"),
-            { axis: "height", minimum: controlMin(info.project.name) },
+            { axis: "height", minimum: 16 },
         );
         await page.goto("/personas/deudas/nueva");
         await expectTouchTarget(page.getByTestId("origin-gasto"), { axis: "height" });

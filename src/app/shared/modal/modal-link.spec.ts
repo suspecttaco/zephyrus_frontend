@@ -67,4 +67,15 @@ describe("redirectToModal", () => {
         const tree = TestBed.runInInjectionContext(() => guard(route, undefined as never)) as UrlTree;
         expect(TestBed.inject(Router).serializeUrl(tree)).toBe("/cuentas/abc(modal:cuenta/abc/editar)?vista=ciclo");
     });
+
+    it("quita de la query los parámetros que solo servían para elegir el fondo", () => {
+        TestBed.configureTestingModule({ providers: [provideRouter([])] });
+        const guard = redirectToModal(() => ({ primary: "/", modal: "tarjeta/abc/pagar" }), ["origen"]);
+        const route = {
+            paramMap: { get: () => "abc" },
+            queryParams: { origen: "inicio", vista: "pagos" },
+        } as unknown as ActivatedRouteSnapshot;
+        const tree = TestBed.runInInjectionContext(() => guard(route, undefined as never)) as UrlTree;
+        expect(TestBed.inject(Router).serializeUrl(tree)).toBe("/(modal:tarjeta/abc/pagar)?vista=pagos");
+    });
 });

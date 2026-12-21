@@ -282,7 +282,7 @@ describe("AccountCardComponent", () => {
         it("el crédito conserva editar y eliminar en móvil, como cuentas_m_vil", () => {
             const { el } = setup(creditAccount({ id: ID }));
             expect(el.querySelector("[data-testid='account-icon-actions']")).toBeNull();
-            expect(query(el, "[data-testid='account-actions']").querySelectorAll("a, button")).toHaveLength(4);
+            expect(query(el, "[data-testid='account-actions']").querySelectorAll("a, button")).toHaveLength(3);
         });
 
         it.each([

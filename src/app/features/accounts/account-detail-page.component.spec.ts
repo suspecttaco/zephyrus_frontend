@@ -222,6 +222,17 @@ describe("AccountDetailPageComponent: resultado del modal", () => {
         TestBed.inject(ModalOutcome).emit({ type: "account-saved", id: "otra" });
         env.http.expectNone(URL);
     });
+
+    it("al pagar esta tarjeta vuelve a pedir el resumen y pagar otra no recarga", async () => {
+        const env = await open(summary());
+        TestBed.inject(ModalOutcome).emit({ type: "card-paid", id: "otra" });
+        env.http.expectNone(URL);
+        TestBed.inject(ModalOutcome).emit({ type: "card-paid", id: ID });
+        env.http.expectOne(URL).flush(summary({ name: "Tras pagar" }));
+        await settle(env.fixture);
+        expect(env.el.querySelector("zx-account-detail-skeleton")).toBeNull();
+        expect(query(env.el, "h1").textContent).toContain("Tras pagar");
+    });
 });
 
 describe("AccountDetailPageComponent: acciones", () => {

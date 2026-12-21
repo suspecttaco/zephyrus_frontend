@@ -132,18 +132,32 @@ describe("DashboardAccountsComponent: estado cerrado de las tarjetas", () => {
         expect(names(setup(twoCards(), cards).el)).toEqual(["Oro", "Visa Clásica"]);
     });
 
-    it("cada tarjeta decide su botón: «Pagar» con estado por pagar o vencido y «Cortes» con payable 0", () => {
+    it("cada tarjeta decide su botón: «Pagar» con por pagar, vencido o deuda cargada y «Cortes» solo sin deuda", () => {
         const cards = [payableCard({ accountId: VISA }), settledCard({ accountId: ORO, name: "Oro" })];
         const v = setup(twoCards(), cards);
         const rows = [...v.el.querySelectorAll("zx-dashboard-credit-card-row")];
         const byName = (name: string) => rows.find((row) => spacedText(row).includes(name));
         expect(byName("Visa Clásica")?.querySelector("[data-testid='card-pay-link']")).not.toBeNull();
         expect(byName("Visa Clásica")?.querySelector("[data-testid='card-cutoffs-link']")).toBeNull();
-        expect(byName("Oro")?.querySelector("[data-testid='card-pay-link']")).toBeNull();
-        expect(byName("Oro")?.querySelector("[data-testid='card-cutoffs-link']")).not.toBeNull();
+        expect(byName("Oro")?.querySelector("[data-testid='card-pay-link']")).not.toBeNull();
+        expect(byName("Oro")?.querySelector("[data-testid='card-cutoffs-link']")).toBeNull();
         TestBed.resetTestingModule();
         const overdue = setup(twoCards(), [overdueCard({ accountId: VISA })]);
         expect(overdue.el.querySelector("[data-testid='card-pay-link']")).not.toBeNull();
+        TestBed.resetTestingModule();
+        const noDebt = twoCards();
+        const clear = setup(
+            {
+                ...noDebt,
+                items: noDebt.items.map((item) => (item.id === ORO ? { ...item, usedCreditInCents: 0 } : item)),
+            },
+            [settledCard({ accountId: ORO, usedCreditInCents: 0, totalDebtInCents: 0, ownShareInCents: 0 })],
+        );
+        const oro = [...clear.el.querySelectorAll("zx-dashboard-credit-card-row")].find((row) =>
+            spacedText(row).includes("Oro"),
+        );
+        expect(oro?.querySelector("[data-testid='card-pay-link']")).toBeNull();
+        expect(oro?.querySelector("[data-testid='card-cutoffs-link']")).not.toBeNull();
     });
 
     it("«este mes» de Crédito suma el payable del mes con el vencido incluido y no el de payable 0", () => {
