@@ -272,7 +272,7 @@ export class DashboardPageComponent {
             label: computed(() => (this.busy() ? DASHBOARD_TEXTS.refreshing : DASHBOARD_TEXTS.refresh)),
         });
         inject(DestroyRef).onDestroy(disconnect);
-        onModalOutcome(["account-saved", "account-removed"], () => {
+        onModalOutcome(["account-saved", "account-removed", "card-paid"], () => {
             this.store.load(this.days());
         });
         effect(() => {

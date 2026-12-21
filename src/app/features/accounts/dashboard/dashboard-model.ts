@@ -1,5 +1,5 @@
 import type { components } from "@app/core/api";
-import { formatTime } from "@app/shared";
+import { formatTime, modalLink } from "@app/shared";
 import { cardDates } from "../card-dates";
 import { CARD_DATE_TEXTS } from "../card-dates-texts";
 import { statementOf } from "../statement-payable";
@@ -12,40 +12,16 @@ export type DashboardHousehold = components["schemas"]["DashboardHousehold"];
 export type DashboardPerson = components["schemas"]["DashboardPerson"];
 export type DashboardUpcomingItem = components["schemas"]["DashboardUpcomingItem"];
 export type DashboardConceptTotals = components["schemas"]["DashboardConceptTotals"];
-export type DashboardConcept = DashboardConceptTotals["concept"];
 export type UpcomingKind = DashboardUpcomingItem["kind"];
-export type Direction = "owes" | "owed";
 
 export const WINDOW_DAYS = [7, 30, 90] as const;
 export type WindowDays = (typeof WINDOW_DAYS)[number];
 export const DEFAULT_DAYS: WindowDays = 30;
 export const RECENT_LIMIT = 10;
 export const ALERT_DAYS = 3;
-export const MAX_ALERTS = 5;
 
 export function parseDays(value: string | null): WindowDays {
     return WINDOW_DAYS.find((days) => String(days) === value) ?? DEFAULT_DAYS;
-}
-
-export const CONCEPT_LABELS: Record<DashboardConcept, string> = DASHBOARD_TEXTS.conceptLabels;
-
-export interface ConceptView {
-    concept: DashboardConcept;
-    label: string;
-    cents: number;
-    lineCount: number;
-}
-
-export function conceptsToShow(byConcept: readonly DashboardConceptTotals[], direction: Direction): ConceptView[] {
-    return byConcept
-        .map((item) => ({
-            concept: item.concept,
-            label: CONCEPT_LABELS[item.concept],
-            cents: direction === "owes" ? item.iOweInCents : item.owedToMeInCents,
-            lineCount: item.lineCount,
-        }))
-        .filter((item) => item.cents > 0)
-        .sort((a, b) => b.cents - a.cents);
 }
 
 export type DueTone = "neutral" | "warning" | "error";
@@ -164,7 +140,7 @@ function markFirstOccurrences(rows: readonly UpcomingRow[]): void {
 export type AlertVariant = "error" | "warning" | "info";
 
 export interface AlertLink {
-    commands: readonly string[];
+    commands: readonly string[] | ReturnType<typeof modalLink>;
     label: string;
     context: string;
     queryParams?: Readonly<Record<string, string>>;
@@ -176,11 +152,6 @@ export interface DashboardAlert {
     text: string;
     days: number;
     link?: AlertLink;
-}
-
-export interface AlertList {
-    shown: DashboardAlert[];
-    hidden: number;
 }
 
 const WITHOUT_DAYS = Number.MAX_SAFE_INTEGER;
@@ -211,10 +182,9 @@ export function paymentLink(item: LinkSource, canWrite: boolean): AlertLink | un
     const context = item.accountName ?? item.description;
     return canWrite
         ? {
-              commands: ["/cortes", item.sourceId, "pagar"],
+              commands: modalLink("tarjeta", item.sourceId, "pagar"),
               label: DASHBOARD_TEXTS.alertPay,
               context,
-              queryParams: { origen: "inicio" },
           }
         : { commands: ["/cuentas", item.sourceId], label: DASHBOARD_TEXTS.alertViewCutoffs, context };
 }
@@ -314,11 +284,6 @@ export function allAlerts(summary: DashboardSummary, canWrite = false, formatDay
                 a.index - b.index,
         )
         .map(({ alert }) => alert);
-}
-
-export function buildAlerts(summary: DashboardSummary, canWrite = false, formatDay?: DayFormat): AlertList {
-    const ordered = allAlerts(summary, canWrite, formatDay);
-    return { shown: ordered.slice(0, MAX_ALERTS), hidden: Math.max(0, ordered.length - MAX_ALERTS) };
 }
 
 export { monthLabel } from "@app/shared";

@@ -34,11 +34,3 @@ export function contextFor(auth: AuthService, directory: MemberDirectory, groupI
         member: groupRole !== null,
     };
 }
-
-export function isReader(auth: AuthService, directory: MemberDirectory, groupId: string | null): boolean {
-    if (auth.role() === "READER") {
-        return true;
-    }
-    const roster = groupId === null ? undefined : directory.rosterOf(groupId);
-    return roster?.status === "ready" && roster.role === "READER";
-}

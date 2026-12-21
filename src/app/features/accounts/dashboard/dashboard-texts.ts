@@ -156,12 +156,6 @@ export const DASHBOARD_TEXTS = {
     viewDebtsOf: (name: string) => `Ver deudas del hogar ${name}`,
     viewPersonOf: (name: string) => `Ver a ${name}`,
 
-    conceptLabels: {
-        LOAN: "Préstamo",
-        HOUSEHOLD_EXPENSE: "Gasto del hogar",
-        SETTLEMENT: "Liquidación",
-        PERSONAL_DEBT: "Deuda personal",
-    },
     dueToday: "Hoy",
     dueTomorrow: "Mañana",
     dueIn: (days: number) => `En ${String(days)} días`,
