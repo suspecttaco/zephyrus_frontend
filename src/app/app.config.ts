@@ -12,6 +12,7 @@ import { routes } from "@app/app.routes";
 import { errorInterceptor, GlobalErrorHandler } from "@app/core/api";
 import { AuthService, authInterceptor, SESSION_LIFECYCLE } from "@app/core/auth";
 import { IdlePing, connectionInterceptor } from "@app/core/connection";
+import { ScrollRestoration } from "@app/core/scroll/scroll-restoration";
 import { PreferencesLifecycle } from "@app/core/preferences";
 import { ThemeService } from "@app/core/theme";
 
@@ -24,7 +25,8 @@ export const appConfig: ApplicationConfig = {
         { provide: ErrorHandler, useClass: GlobalErrorHandler },
         provideRouter(
             routes,
-            withInMemoryScrolling({ scrollPositionRestoration: "enabled" }),
+            // El reinicio de scroll lo hace ScrollRestoration: el integrado también sube al inicio al abrir un modal.
+            withInMemoryScrolling({ scrollPositionRestoration: "disabled" }),
             // Con Atrás sobre un modal con cambios la guarda cancela: «computed» devuelve el historial a su sitio en lugar de dejar una entrada de menos.
             withRouterConfig({ canceledNavigationResolution: "computed" }),
         ),
@@ -32,6 +34,9 @@ export const appConfig: ApplicationConfig = {
         { provide: SESSION_LIFECYCLE, multi: true, useExisting: PreferencesLifecycle },
         provideAppInitializer(() => {
             inject(ThemeService);
+        }),
+        provideAppInitializer(() => {
+            inject(ScrollRestoration).start();
         }),
         provideAppInitializer(() => {
             inject(IdlePing);
