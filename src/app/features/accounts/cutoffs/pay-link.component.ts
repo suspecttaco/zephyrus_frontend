@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { buttonClasses, type ButtonVariant } from "@app/shared";
+import { buttonClasses, modalLink, type ButtonVariant } from "@app/shared";
 import { CUTOFF_TEXTS } from "./cutoffs-texts";
 
 const INACTIVE =
@@ -19,8 +19,9 @@ let nextId = 0;
         <a
             role="link"
             [class]="classes()"
-            [routerLink]="enabled() ? ['/cortes', cardId(), 'pagar'] : null"
-            [queryParams]="enabled() ? queryParams() : null"
+            [routerLink]="enabled() ? payLink() : null"
+            [relativeTo]="null"
+            queryParamsHandling="preserve"
             [attr.aria-disabled]="enabled() ? null : 'true'"
             [attr.aria-describedby]="enabled() ? null : legendId"
             (click)="block($event)"
@@ -41,11 +42,10 @@ export class PayLinkComponent {
     readonly enabled = input(true);
     readonly label = input<string>(CUTOFF_TEXTS.pay);
     readonly variant = input<ButtonVariant>("primary");
-    readonly origin = input<string | null>(null);
 
     protected readonly texts = CUTOFF_TEXTS;
     protected readonly legendId = `zx-pay-legend-${String(nextId++)}`;
-    protected readonly queryParams = computed(() => (this.origin() === null ? null : { origen: this.origin() }));
+    protected readonly payLink = computed(() => modalLink("tarjeta", this.cardId(), "pagar"));
     protected readonly classes = computed(() => (this.enabled() ? buttonClasses(this.variant()) : INACTIVE));
 
     protected block(event: Event): void {

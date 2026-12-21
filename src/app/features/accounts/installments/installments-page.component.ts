@@ -313,6 +313,9 @@ export class InstallmentsPageComponent {
             }
         });
         void this.loadAccounts();
+        onModalOutcome(["card-paid"], () => {
+            this.refreshSummary();
+        });
         onModalOutcome(["purchase-created"], () => {
             const id = this.card()?.id;
             if (id !== undefined) {

@@ -151,7 +151,7 @@ export class InstallmentActionsComponent {
     protected readonly cancelClasses = computed(() =>
         this.detail() ? "hover:bg-error-container!" : "w-full sm:w-auto",
     );
-    protected readonly iconClasses = computed(() => (this.detail() ? "text-[18px]" : "text-title-md"));
+    protected readonly iconClasses = computed(() => "text-[18px]");
     protected readonly panelId = computed(() => `advance-${this.purchase().id}`);
 
     protected leaveBackward(event: AnimationCallbackEvent): void {

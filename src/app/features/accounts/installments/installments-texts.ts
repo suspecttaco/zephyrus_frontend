@@ -1,5 +1,6 @@
 import { ApiError, type ValidationMessageSet } from "@app/core/api";
-import { amountExample } from "@app/shared";
+import { amountExample } from "@app/shared/format/money-hints";
+import { INSTALLMENT_DISCARD_TEXTS } from "./installment-discard-texts";
 import type { CycleConflict } from "./installment-model";
 
 // Mensajes fijos de details[0] del 409 de «pagar» (CONFLICT_MESSAGES del backend); api:messages vigila que coincidan.
@@ -40,10 +41,7 @@ export const INSTALLMENT_TEXTS = {
         list: "Tarjetas y compras a plazos · Zephyrus",
         detail: "Compra a plazos · Zephyrus",
     },
-    discardTitle: "¿Descartar la compra a plazos?",
-    discardMessage: "Los datos de la compra no se han guardado.",
-    discardConfirm: "Descartar",
-    discardCancel: "Seguir editando",
+    ...INSTALLMENT_DISCARD_TEXTS,
 
     title: "Tarjetas y compras a plazos",
     routeTitle: "Nueva compra a plazos",

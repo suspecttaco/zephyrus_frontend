@@ -7,6 +7,7 @@ import {
     EmptyStateComponent,
     ErrorStateComponent,
     NOW,
+    onModalOutcome,
     PageHeaderComponent,
     SHARED_TEXTS,
     SkeletonComponent,
@@ -97,6 +98,9 @@ export class CutoffsPageComponent {
 
     constructor() {
         void this.load();
+        onModalOutcome(["card-paid"], () => {
+            void this.reload();
+        });
     }
 
     protected async load(): Promise<void> {
@@ -121,6 +125,22 @@ export class CutoffsPageComponent {
             this.accounts.set(accounts.value);
         } else {
             this.accountsFailed.set(true);
+        }
+    }
+
+    // Tras pagar en el modal la lista se actualiza en su sitio, sin volver al esqueleto.
+    private async reload(): Promise<void> {
+        const current = ++this.attempt;
+        const [cutoffs, accounts] = await Promise.allSettled([
+            firstValueFrom(this.api.list()),
+            firstValueFrom(this.accountsApi.list()),
+        ]);
+        if (current !== this.attempt || cutoffs.status === "rejected") {
+            return;
+        }
+        this.cutoffs.set(cutoffs.value);
+        if (accounts.status === "fulfilled") {
+            this.accounts.set(accounts.value);
         }
     }
 

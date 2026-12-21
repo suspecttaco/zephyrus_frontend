@@ -17,8 +17,6 @@ export type CreateCardPaymentBody = components["schemas"]["CardPaymentRequest"];
 export type CycleStatus = StatementCycleView["cycle"]["status"];
 export type Posting = CycleMovement["posting"];
 
-export const CYCLE_PAGE_SIZE = 20;
-
 export interface RowBadge {
     text: string;
     tone: Exclude<BadgeTone, "error">;
@@ -229,18 +227,6 @@ export function projectedMeta(item: ProjectedItem): ProjectedMeta {
 
 export function maxPayable(summary: Pick<AccountSummary, "balanceInCents">): number {
     return chargedDebt(summary.balanceInCents);
-}
-
-export interface PaymentPreview {
-    debtAfter: number;
-    originAfter: number;
-}
-
-export function paymentPreview(debt: number, originBalance: number, amount: number | null): PaymentPreview | null {
-    if (amount === null || !Number.isInteger(amount) || amount <= 0 || amount > debt) {
-        return null;
-    }
-    return { debtAfter: debt - amount, originAfter: originBalance - amount };
 }
 
 export interface PaymentFormValue {

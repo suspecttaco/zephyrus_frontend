@@ -4,7 +4,6 @@ import { STATUS_FILTERS, type StatusFilter } from "../installments/installment-f
 export type CycleView = "ciclo" | "plazos" | "pagos";
 
 const VIEWS: readonly CycleView[] = ["ciclo", "plazos", "pagos"];
-export type PaymentOrigin = "inicio" | "cuenta";
 
 export interface CycleParams {
     view: CycleView;
@@ -17,12 +16,7 @@ export interface ParamSource {
     get(name: string): string | null;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE = /^[1-9]\d{0,3}$/;
-
-export function isCardId(value: string | null): value is string {
-    return value !== null && UUID.test(value);
-}
 
 export function parseCycleParams(params: ParamSource): CycleParams {
     const cutOff = params.get("corte");
@@ -47,28 +41,4 @@ export function serializeCycleParams(params: CycleParams): Record<string, string
 
 export function clampPage(page: number, totalPages: number): number {
     return Math.min(page, Math.max(totalPages, 1));
-}
-
-export function parseOrigin(params: ParamSource): PaymentOrigin | null {
-    const origin = params.get("origen");
-    return origin === "inicio" || origin === "cuenta" ? origin : null;
-}
-
-export function originParams(origin: PaymentOrigin): Record<string, string> {
-    return { origen: origin };
-}
-
-export interface PaymentReturn {
-    path: readonly string[];
-    queryParams: Readonly<Record<string, string>>;
-}
-
-export function paymentReturn(origin: PaymentOrigin | null, cardId: string): PaymentReturn {
-    if (origin === "inicio") {
-        return { path: ["/"], queryParams: {} };
-    }
-    if (origin === "cuenta") {
-        return { path: ["/cuentas", cardId], queryParams: {} };
-    }
-    return { path: ["/cuentas", cardId], queryParams: { vista: "pagos" } };
 }
