@@ -1,6 +1,7 @@
 import type { Routes } from "@angular/router";
 import { anonymousGuard, authGuard } from "@app/core/auth";
 import { accountModalRoutes } from "@app/features/accounts/account-modal.routes";
+import { installmentModalRoutes } from "@app/features/accounts/installments/installment-modal.routes";
 
 export const routes: Routes = [
     {
@@ -15,6 +16,7 @@ export const routes: Routes = [
         loadComponent: () => import("@app/features/shell/shell.component").then((m) => m.ShellComponent),
         children: [
             ...accountModalRoutes,
+            ...installmentModalRoutes,
             {
                 path: "",
                 pathMatch: "full",

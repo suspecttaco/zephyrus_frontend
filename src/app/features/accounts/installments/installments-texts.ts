@@ -38,7 +38,6 @@ const MONTHLY_MISMATCH = "La mensualidad no coincide con el monto entre las mens
 export const INSTALLMENT_TEXTS = {
     routeTitles: {
         list: "Tarjetas y compras a plazos · Zephyrus",
-        create: "Nueva compra a plazos · Zephyrus",
         detail: "Compra a plazos · Zephyrus",
     },
     discardTitle: "¿Descartar la compra a plazos?",
@@ -153,6 +152,7 @@ export const INSTALLMENT_TEXTS = {
     reviewData: "Revisa los datos e inténtalo de nuevo.",
 
     backToList: "Volver a tarjetas y plazos",
+    backToPurchases: "Volver a compras a plazos",
     cardFallback: "tu tarjeta",
     metricsRegion: "Datos de la compra",
     monthly: "Mensualidad",
@@ -183,6 +183,12 @@ export const INSTALLMENT_TEXTS = {
     formSubtitle: "Reserva tu crédito y se cobra mes a mes en cada corte.",
     description: "Descripción",
     descriptionHint: "Por ejemplo, Refrigerador.",
+    descriptionPlaceholder: "Ej. Refrigerador",
+    totalPlaceholder: "0.00",
+    decreaseInstallments: "Disminuir mensualidades",
+    increaseInstallments: "Aumentar mensualidades",
+    installmentsInput: "Número de mensualidades",
+    cardKind: "Crédito · Disponible",
     total: "Monto total",
     installments: "Mensualidades",
     shortcuts: "Plazos comunes",

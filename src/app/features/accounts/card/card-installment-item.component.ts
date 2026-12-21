@@ -5,20 +5,16 @@ import { InstallmentActionsComponent } from "../installments/installment-actions
 import {
     coveredCount,
     coveredPercent,
+    fromCardState,
     statusMeta,
+    STATUS_PILL_CLASSES,
     type CycleConflict,
     type InstallmentPurchase,
-    type PurchaseStatus,
 } from "../installments/installment-model";
 import { INSTALLMENT_TEXTS } from "../installments/installments-texts";
 import { CARD_TEXTS } from "./card-texts";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-const STATUS_CLASSES: Record<PurchaseStatus, string> = {
-    ACTIVE: "bg-primary/10 text-primary",
-    SETTLED: "bg-success-container text-on-success-container",
-    CANCELLED: "bg-surface-container text-on-surface-variant",
-};
 
 @Component({
     selector: "zx-card-installment-item",
@@ -82,6 +78,7 @@ const STATUS_CLASSES: Record<PurchaseStatus, string> = {
                     class="inline-flex w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-primary underline-offset-2 hover:underline"
                     [class]="focus"
                     [routerLink]="['/tarjetas', purchase().id]"
+                    [state]="fromCard()"
                     data-testid="purchase-detail"
                     ><span
                         >{{ texts.viewDetail }}<span class="sr-only"> de {{ purchase().description }}</span></span
@@ -132,6 +129,7 @@ const STATUS_CLASSES: Record<PurchaseStatus, string> = {
                 class="inline-flex min-h-11 items-center font-label text-label-lg text-primary underline"
                 [class]="focus"
                 [routerLink]="['/tarjetas', purchase().id]"
+                [state]="fromCard()"
                 data-testid="purchase-detail-compact"
                 >{{ cardTexts.viewPurchaseDetail }}</a
             >
@@ -158,8 +156,9 @@ export class CardInstallmentItemComponent {
     protected readonly texts = INSTALLMENT_TEXTS;
     protected readonly cardTexts = CARD_TEXTS;
     protected readonly focus = FOCUS;
+    protected readonly fromCard = computed(() => fromCardState(this.purchase().accountId));
     protected readonly status = computed(() => statusMeta(this.purchase().status));
-    protected readonly statusClasses = computed(() => STATUS_CLASSES[this.purchase().status]);
+    protected readonly statusClasses = computed(() => STATUS_PILL_CLASSES[this.purchase().status]);
     protected readonly covered = computed(() => coveredCount(this.purchase()));
     protected readonly percent = computed(() => coveredPercent(this.purchase()));
     protected readonly monthly = computed(() => formatMoney(this.purchase().monthlyPaymentInCents));

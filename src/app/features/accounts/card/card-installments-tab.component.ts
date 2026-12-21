@@ -21,7 +21,9 @@ import {
     ErrorStateComponent,
     formatMoney,
     leaveItem,
+    modalLink,
     NOW,
+    onModalOutcome,
     TIME_ZONE,
     todayCivil,
 } from "@app/shared";
@@ -103,8 +105,9 @@ const FILTER_LABELS: Record<StatusFilter, string> = {
                         <a
                             class="inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full bg-primary px-gutter-md font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95"
                             [class]="focus"
-                            routerLink="/tarjetas/nueva"
-                            [queryParams]="{ cuenta: summary().accountId }"
+                            [routerLink]="newPurchaseLink()"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
                             data-testid="new-purchase"
                         >
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
@@ -118,8 +121,9 @@ const FILTER_LABELS: Record<StatusFilter, string> = {
                 <a
                     class="inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full bg-primary px-gutter-md font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 md:hidden"
                     [class]="focus"
-                    routerLink="/tarjetas/nueva"
-                    [queryParams]="{ cuenta: summary().accountId }"
+                    [routerLink]="newPurchaseLink()"
+                    [relativeTo]="null"
+                    queryParamsHandling="preserve"
                     data-testid="new-purchase-compact"
                 >
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
@@ -164,8 +168,9 @@ const FILTER_LABELS: Record<StatusFilter, string> = {
                             @if (canWrite() && params().status === "activas") {
                                 <a
                                     [class]="primaryClasses"
-                                    routerLink="/tarjetas/nueva"
-                                    [queryParams]="{ cuenta: summary().accountId }"
+                                    [routerLink]="newPurchaseLink()"
+                                    [relativeTo]="null"
+                                    queryParamsHandling="preserve"
                                 >
                                     {{ texts.newPurchase }}
                                 </a>
@@ -251,6 +256,7 @@ export class CardInstallmentsTabComponent {
     protected readonly shownKey = signal("");
     private readonly reloads = signal(0);
     private readonly accountId = computed(() => this.summary().accountId);
+    protected readonly newPurchaseLink = computed(() => modalLink("tarjeta", this.accountId(), "nueva-compra"));
 
     protected readonly summaryLine = computed(() => {
         const data = this.summary();
@@ -295,6 +301,10 @@ export class CardInstallmentsTabComponent {
             this.reloads();
             this.reloadToken();
             untracked(() => void this.load(id, status, page, false));
+        });
+        onModalOutcome(["purchase-created"], () => {
+            this.reloads.update((value) => value + 1);
+            this.changed.emit();
         });
         liveRefresh({
             kinds: ["installment"],

@@ -21,6 +21,8 @@ import {
     EmptyStateComponent,
     ErrorStateComponent,
     leaveItem,
+    modalLink,
+    onModalOutcome,
     PageHeaderComponent,
     PaginationComponent,
     SelectFieldComponent,
@@ -83,8 +85,9 @@ const STATUS_OPTIONS: ChipOption[] = [
                 <ng-container ngProjectAs="[zxPageActions]">
                     <a
                         [class]="primaryClasses"
-                        routerLink="/tarjetas/nueva"
-                        [queryParams]="{ cuenta: current.id }"
+                        [routerLink]="generalPurchaseLink"
+                        [relativeTo]="null"
+                        queryParamsHandling="preserve"
                         data-testid="new-purchase"
                     >
                         <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
@@ -156,8 +159,9 @@ const STATUS_OPTIONS: ChipOption[] = [
                                 @if (canWrite() && params().status === "activas") {
                                     <a
                                         [class]="primaryClasses"
-                                        routerLink="/tarjetas/nueva"
-                                        [queryParams]="{ cuenta: card()?.id }"
+                                        [routerLink]="newPurchaseLink()"
+                                        [relativeTo]="null"
+                                        queryParamsHandling="preserve"
                                     >
                                         {{ texts.newPurchase }}
                                     </a>
@@ -241,6 +245,11 @@ export class InstallmentsPageComponent {
     private readonly summaryReloads = signal(0);
 
     protected readonly params = computed(() => parseListParams(this.query()));
+    protected readonly generalPurchaseLink = modalLink("compras", "nueva");
+    protected readonly newPurchaseLink = computed(() => {
+        const id = this.card()?.id;
+        return id === undefined ? modalLink("compras", "nueva") : modalLink("tarjeta", id, "nueva-compra");
+    });
     protected readonly canWrite = computed(() => this.auth.role() !== "READER");
     protected readonly cards = computed(() => sortByName((this.accounts() ?? []).filter((a) => isCredit(a.type))));
     protected readonly card = computed(
@@ -304,6 +313,13 @@ export class InstallmentsPageComponent {
             }
         });
         void this.loadAccounts();
+        onModalOutcome(["purchase-created"], () => {
+            const id = this.card()?.id;
+            if (id !== undefined) {
+                this.refreshSummary();
+                void this.loadList(id, this.params(), true);
+            }
+        });
         liveRefresh({
             kinds: ["installment"],
             scope: () => LIVE_ANY,

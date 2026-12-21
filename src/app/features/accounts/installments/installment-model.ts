@@ -124,6 +124,15 @@ const STATUS_META: Record<PurchaseStatus, StatusMeta> = {
     CANCELLED: { label: "Cancelada", tone: "neutral", icon: "cancel" },
 };
 
+export const STATUS_PILL_CLASSES: Record<PurchaseStatus, string> = {
+    ACTIVE: "bg-primary/10 text-primary",
+    SETTLED: "bg-success-container text-on-success-container",
+    CANCELLED: "bg-surface-container text-on-surface-variant",
+};
+
+// El detalle de la tarjeta enlaza a la compra con este estado de navegación para que «Volver» regrese a su pestaña.
+export const fromCardState = (accountId: string) => ({ origen: "tarjeta", cuenta: accountId });
+
 export function statusMeta(status: PurchaseStatus): StatusMeta {
     return STATUS_META[status];
 }
