@@ -78,32 +78,64 @@ let nextPanelId = 0;
                 }
             </div>
         }
-        <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
-            <zx-chip-group
-                [label]="texts.filtersLabel"
-                [options]="typeOptions"
-                [value]="filters().type"
-                (valueChange)="changed.emit({ type: $any($event) })"
-            />
-            <div class="flex flex-wrap items-center gap-gutter-sm">
-                @if (active()) {
-                    <button type="button" [class]="linkClasses" (click)="cleared.emit()">
-                        {{ texts.clearFilters }}
-                    </button>
-                }
+        @if (design() === "account") {
+            <div class="flex items-center md:flex-wrap md:justify-between md:gap-gutter-sm">
+                <div
+                    role="group"
+                    class="flex min-w-0 flex-1 items-center gap-gutter-xs overflow-x-auto pb-gutter-xs md:flex-none md:flex-wrap md:overflow-visible md:pb-0"
+                    [attr.aria-label]="texts.filtersGroup"
+                >
+                    @for (option of typeOptions; track option.value) {
+                        <button
+                            type="button"
+                            class="min-h-11 whitespace-nowrap rounded-full px-gutter-md font-label text-label-md transition-colors duration-state-change md:min-h-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            [class]="option.value === filters().type ? accountActive : accountIdle"
+                            [attr.aria-pressed]="option.value === filters().type ? 'true' : 'false'"
+                            (click)="changed.emit({ type: $any(option.value) })"
+                        >
+                            {{ option.label }}
+                        </button>
+                    }
+                </div>
                 <button
                     type="button"
-                    [class]="toggleClasses"
+                    class="hidden min-h-10 items-center gap-gutter-xs rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-md text-on-surface transition-colors duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:inline-flex"
                     [attr.aria-expanded]="open() ? 'true' : 'false'"
                     [attr.aria-controls]="panelId"
                     (click)="toggle()"
                 >
-                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">tune</span>
-                    {{ hiddenCount() > 0 ? texts.moreFiltersCount(hiddenCount()) : texts.moreFilters }}
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">tune</span>
+                    {{ texts.moreFilters }}
                 </button>
             </div>
-        </div>
-        <div class="grid empty:hidden" [id]="panelId">
+        } @else {
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <zx-chip-group
+                    [label]="texts.filtersLabel"
+                    [options]="typeOptions"
+                    [value]="filters().type"
+                    (valueChange)="changed.emit({ type: $any($event) })"
+                />
+                <div class="flex flex-wrap items-center gap-gutter-sm">
+                    @if (active()) {
+                        <button type="button" [class]="linkClasses" (click)="cleared.emit()">
+                            {{ texts.clearFilters }}
+                        </button>
+                    }
+                    <button
+                        type="button"
+                        [class]="toggleClasses"
+                        [attr.aria-expanded]="open() ? 'true' : 'false'"
+                        [attr.aria-controls]="panelId"
+                        (click)="toggle()"
+                    >
+                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">tune</span>
+                        {{ hiddenCount() > 0 ? texts.moreFiltersCount(hiddenCount()) : texts.moreFilters }}
+                    </button>
+                </div>
+            </div>
+        }
+        <div class="grid empty:hidden" [class.max-md:hidden]="design() === 'account'" [id]="panelId">
             @if (open()) {
                 <div [class]="panelClass()" (animate.leave)="leaveBackward($event)">
                     <div
@@ -147,6 +179,7 @@ export class MovementFiltersComponent implements OnInit {
     readonly filters = input.required<MovementFilters>();
     readonly changed = output<Partial<MovementFilters>>();
     readonly cleared = output();
+    readonly design = input<"default" | "account">("default");
     readonly accounts = input<readonly AccountOption[] | null>(null);
     readonly selectedIds = input<readonly string[]>([]);
     readonly query = input("");
@@ -159,6 +192,9 @@ export class MovementFiltersComponent implements OnInit {
     protected readonly categoryOptions = CATEGORY_OPTIONS;
     protected readonly panelId = `movement-filters-${String(nextPanelId++)}`;
     protected readonly toggleClasses = buttonClasses("secondary");
+    protected readonly accountActive = "bg-primary text-on-primary";
+    protected readonly accountIdle =
+        "border border-outline-variant bg-surface text-on-surface-variant hover:text-on-surface";
     protected readonly linkClasses =
         "min-h-11 rounded px-gutter-sm font-label text-label-lg text-primary transition-colors duration-state-change " +
         "hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
