@@ -9,7 +9,7 @@ export interface SegmentedOption {
 }
 
 const OPTION =
-    "relative z-10 min-h-11 flex-1 rounded-sm px-gutter-md py-gutter-xs font-label text-label-lg transition-colors duration-state-change " +
+    "relative z-10 min-h-11 flex-1 rounded-sm px-gutter-md py-gutter-xs font-label transition-colors duration-state-change " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60";
 const SELECTED = "text-primary border border-transparent";
 const IDLE = "text-on-surface-variant hover:text-on-surface border border-transparent";
@@ -58,6 +58,7 @@ export class SegmentedControlComponent implements FormValueControl<string> {
     readonly options = input.required<readonly SegmentedOption[]>();
     readonly label = input.required<string>();
     readonly disabled = input(false);
+    readonly size = input<"md" | "lg">("lg");
     readonly touch = output();
 
     private readonly radios = viewChildren<ElementRef<HTMLButtonElement>>("radio");
@@ -85,7 +86,7 @@ export class SegmentedControlComponent implements FormValueControl<string> {
     }
 
     protected optionClasses(option: SegmentedOption): string {
-        return `${OPTION} ${option.value === this.value() ? SELECTED : IDLE}`;
+        return `${OPTION} ${this.size() === "md" ? "text-label-md" : "text-label-lg"} ${option.value === this.value() ? SELECTED : IDLE}`;
     }
 
     protected select(option: SegmentedOption): void {

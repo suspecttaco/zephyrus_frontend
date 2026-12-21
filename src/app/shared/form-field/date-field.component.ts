@@ -23,7 +23,7 @@ import { FieldBase } from "./field-base";
             (blur)="touch.emit()"
         />
         @if (hint(); as text) {
-            <span [id]="hintId" class="font-label text-label-md text-on-surface-variant">{{ text }}</span>
+            <span [id]="hintId" class="font-label text-label-sm text-on-surface-variant">{{ text }}</span>
         }
         @if (showErrors()) {
             @for (key of [messageKey()]; track key) {

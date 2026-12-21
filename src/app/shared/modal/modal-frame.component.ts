@@ -47,7 +47,7 @@ const SHEET_GAP_PX = 8;
             <button
                 zxIconButton
                 type="button"
-                class="rounded-full"
+                class="rounded-full text-on-surface-variant! hover:text-on-surface!"
                 [label]="texts.closeModal"
                 (click)="session().requestClose()"
             >

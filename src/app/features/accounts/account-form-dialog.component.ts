@@ -94,11 +94,11 @@ function presetType(value: string | null): AccountType {
             } @else {
                 <form
                     [id]="formId"
-                    class="zx-content-in flex flex-col gap-gutter-md"
+                    class="zx-content-in flex flex-col gap-gutter-lg"
                     novalidate
                     (submit)="onSubmit($event)"
                 >
-                    <div class="grid" data-testid="form-error-panel">
+                    <div class="grid empty:hidden" data-testid="form-error-panel">
                         @if (formError(); as message) {
                             <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
                                 <div class="min-h-0">
@@ -114,7 +114,7 @@ function presetType(value: string | null): AccountType {
                         data-autofocus
                         [formField]="accountForm.name"
                     />
-                    <div class="flex flex-col gap-gutter-xs">
+                    <div class="flex flex-col gap-gutter-sm">
                         <span class="font-label text-label-lg text-on-surface">{{ texts.type }}</span>
                         <zx-segmented-control
                             [label]="texts.type"
@@ -122,13 +122,13 @@ function presetType(value: string | null): AccountType {
                             [formField]="accountForm.type"
                         />
                         @if (isEdit) {
-                            <span class="font-label text-label-md text-on-surface-variant">{{ texts.typeLocked }}</span>
+                            <span class="font-label text-label-sm text-on-surface-variant">{{ texts.typeLocked }}</span>
                         }
                     </div>
-                    <div class="grid" data-testid="credit-panel">
+                    <div class="grid empty:hidden" data-testid="credit-panel">
                         @if (credit()) {
                             <div [class]="creditPaneClass()" (animate.leave)="leaveBackward($event)">
-                                <div class="flex min-h-0 flex-col gap-gutter-md">
+                                <div class="flex min-h-0 flex-col gap-gutter-lg">
                                     <zx-money-field
                                         [label]="texts.limit"
                                         [hint]="texts.limitHint"
@@ -150,12 +150,13 @@ function presetType(value: string | null): AccountType {
                                             [formField]="accountForm.paymentDueDays"
                                         />
                                     </div>
-                                    <div class="flex flex-col gap-gutter-xs">
+                                    <div class="flex flex-col gap-gutter-sm">
                                         <span class="font-label text-label-lg text-on-surface">{{
                                             texts.purchaseCycle
                                         }}</span>
                                         <zx-segmented-control
                                             [label]="texts.purchaseCycle"
+                                            size="md"
                                             [options]="cycleOptions()"
                                             [formField]="accountForm.purchaseCycle"
                                         />
@@ -167,7 +168,7 @@ function presetType(value: string | null): AccountType {
                 </form>
             }
             @if (ready()) {
-                <div zxModalFooter class="flex flex-col-reverse gap-gutter-sm sm:flex-row sm:justify-end">
+                <div zxModalFooter class="flex flex-col-reverse gap-gutter-sm pb-gutter-sm sm:flex-row sm:justify-end">
                     <button type="button" [class]="secondaryClasses" (click)="session.requestClose()">
                         {{ texts.cancel }}
                     </button>

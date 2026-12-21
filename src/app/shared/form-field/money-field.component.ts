@@ -10,7 +10,7 @@ import { FieldBase } from "./field-base";
         <label [for]="inputId" class="font-label text-label-lg text-on-surface">{{ label() }}</label>
         <div class="relative">
             <span
-                class="pointer-events-none absolute inset-y-0 left-gutter-md flex items-center font-body text-body-md text-on-surface-variant"
+                class="pointer-events-none absolute inset-y-0 left-gutter-md flex items-center font-mono text-mono-md text-on-surface-variant"
                 aria-hidden="true"
                 >{{ symbol() }}</span
             >
@@ -37,7 +37,7 @@ import { FieldBase } from "./field-base";
             />
         </div>
         @if (hint(); as text) {
-            <span [id]="hintId" class="font-label text-label-md text-on-surface-variant">{{ text }}</span>
+            <span [id]="hintId" class="font-label text-label-sm text-on-surface-variant">{{ text }}</span>
         }
         @if (showErrors()) {
             @for (key of [messageKey()]; track key) {
