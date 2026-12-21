@@ -38,7 +38,7 @@ async function open(
 ) {
     const requestClose = vi.fn().mockResolvedValue(undefined);
     const complete = vi.fn().mockResolvedValue(undefined);
-    const session = new ModalSession(convertToParamMap(params), "2xl", true, "t", "d", { requestClose, complete });
+    const session = new ModalSession(convertToParamMap(params), "2xl", "t", "d", { requestClose, complete });
     TestBed.configureTestingModule({
         providers: [
             provideRouter([]),

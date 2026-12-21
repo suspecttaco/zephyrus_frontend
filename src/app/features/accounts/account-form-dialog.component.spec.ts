@@ -18,7 +18,6 @@ function setup(mode: "create" | "edit", params: Record<string, string> = {}) {
     const session = new ModalSession(
         convertToParamMap(mode === "edit" ? { id: ID, ...params } : params),
         "xl",
-        mode === "create",
         "t",
         "d",
         { requestClose, complete },

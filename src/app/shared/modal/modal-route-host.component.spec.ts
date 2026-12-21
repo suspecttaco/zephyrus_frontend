@@ -71,7 +71,6 @@ function setup(options: { mobile?: boolean; confirm?: boolean; status?: string }
     const modal: ModalRouteData = {
         load: () => Promise.resolve(TestFormComponent),
         size: "xl",
-        tall: true,
         discard: DISCARD,
     };
     TestBed.configureTestingModule({
@@ -306,7 +305,7 @@ describe("ModalRouteHostComponent", () => {
         await afterClose(env, env.fixture);
     });
 
-    it("bajo 640 px se presenta como hoja inferior y alta cuando la ruta lo pide (tall)", async () => {
+    it("bajo 640 px se presenta como hoja inferior que se adapta a su contenido", async () => {
         const env = setup({ mobile: true });
         await openModal(env);
         const frame = document.querySelector<HTMLElement>("zx-modal-frame");
@@ -314,7 +313,7 @@ describe("ModalRouteHostComponent", () => {
         expect(frame?.classList.contains("zx-surface-in")).toBe(false);
         expect(frame?.classList.contains("rounded-t-lg")).toBe(true);
         expect(frame?.style.maxHeight).toContain("92dvh");
-        expect(frame?.style.height).toContain("92dvh");
+        expect(frame?.classList.contains("zx-sheet-fit")).toBe(true);
         const pane = document.querySelector<HTMLElement>(".cdk-global-overlay-wrapper");
         expect(pane?.style.alignItems).toBe("flex-end");
     });

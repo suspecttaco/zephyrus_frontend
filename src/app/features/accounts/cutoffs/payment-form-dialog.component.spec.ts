@@ -48,7 +48,7 @@ interface Load {
 async function open(params: Record<string, string> = { id: VISA_ID }, load: Load | "pending" = {}) {
     const requestClose = vi.fn().mockResolvedValue(undefined);
     const complete = vi.fn().mockResolvedValue(undefined);
-    const session = new ModalSession(convertToParamMap(params), "2xl", false, "t", "d", { requestClose, complete });
+    const session = new ModalSession(convertToParamMap(params), "2xl", "t", "d", { requestClose, complete });
     TestBed.configureTestingModule({
         providers: [
             provideRouter([]),

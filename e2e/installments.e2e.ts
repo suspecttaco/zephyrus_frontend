@@ -405,7 +405,7 @@ test.describe("compras a plazos: alta", () => {
         await expect(page).toHaveURL(`/tarjetas?cuenta=${oro.id}`);
     });
 
-    test("en móvil el modal es una hoja inferior alta y en escritorio un diálogo centrado de 42 rem como máximo", async ({
+    test("en móvil el modal es una hoja inferior de a lo más 92 % del alto y en escritorio un diálogo centrado de 42 rem como máximo", async ({
         page,
         request,
     }) => {
@@ -423,7 +423,7 @@ test.describe("compras a plazos: alta", () => {
             expect(Math.abs(box.x)).toBeLessThanOrEqual(1);
             expect(Math.abs(box.width - viewport.width)).toBeLessThanOrEqual(1);
             expect(Math.abs(box.y + box.height - viewport.height)).toBeLessThanOrEqual(1);
-            expect(box.height).toBeGreaterThan(viewport.height * 0.8);
+            expect(box.height).toBeLessThanOrEqual(viewport.height * 0.92 + 1);
         } else {
             expect(box.width).toBeLessThanOrEqual(42 * 16 + 1);
             expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(10);

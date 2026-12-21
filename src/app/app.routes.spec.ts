@@ -271,9 +271,8 @@ describe("app.routes", () => {
                 expect(route.component).toBeUndefined();
                 expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(ModalRouteHostComponent);
             }
-            expect(aux[0]?.data?.["modal"]).toMatchObject({ size: "xl", tall: true });
+            expect(aux[0]?.data?.["modal"]).toMatchObject({ size: "xl" });
             expect(aux[1]?.data?.["modal"]).toMatchObject({ size: "xl" });
-            expect((aux[1]?.data?.["modal"] as { tall?: boolean }).tall).toBeUndefined();
         });
 
         it("sin origen (enlace directo) el modal abre sobre Inicio", async () => {
@@ -423,7 +422,7 @@ describe("app.routes", () => {
                 expect(route.canActivate).toEqual([writeAccessGuard]);
                 expect(route.canDeactivate).toEqual([modalLeaveGuard]);
                 expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(ModalRouteHostComponent);
-                expect(route.data?.["modal"]).toMatchObject({ size: "2xl", tall: true });
+                expect(route.data?.["modal"]).toMatchObject({ size: "2xl" });
             }
         });
 
@@ -514,9 +513,8 @@ describe("app.routes", () => {
                 expect(route.canActivate).toEqual([writeAccessGuard]);
                 expect(route.canDeactivate).toEqual([modalLeaveGuard]);
                 expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(ModalRouteHostComponent);
-                const data = route.data?.["modal"] as { size: string; tall?: boolean };
+                const data = route.data?.["modal"] as { size: string };
                 expect(data.size).toBe("2xl");
-                expect(data.tall).toBeUndefined();
                 expect(route.data?.["modal"]).toMatchObject({
                     discard: { discardTitle: "¿Descartar el pago?", discardCancel: "Seguir editando" },
                 });

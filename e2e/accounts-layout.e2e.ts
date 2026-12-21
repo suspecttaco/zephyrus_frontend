@@ -72,7 +72,7 @@ interface Surface {
     ready: (page: Page) => ReturnType<Page["locator"]>;
     // Tope de alto del documento por ancho: la medida real por 1,05, redondeada a decenas.
     caps?: Record<number, number>;
-    // Tope de alto del diálogo centrado (desde 640 px); bajo ese ancho es una hoja de 92 % del alto.
+    // Tope de alto del diálogo centrado (desde 640 px); bajo ese ancho es una hoja que se adapta a su contenido hasta 92 % del alto.
     dialogCap?: number;
 }
 
@@ -179,7 +179,7 @@ test.describe("cuentas: geometría", () => {
                     data.viewport,
                 );
                 expect(data.dialogHeight, `alto del modal de ${surface.name} a ${String(width)}`).toBeLessThanOrEqual(
-                    900,
+                    width < 640 ? 900 * 0.92 + 1 : 900,
                 );
                 if (surface.dialogCap !== undefined && width >= 640) {
                     expect(

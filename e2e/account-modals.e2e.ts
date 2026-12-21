@@ -247,6 +247,46 @@ test.describe("alta y edición de cuentas como modales", () => {
         await expectTouchTarget(page.getByRole("button", { name: "Cancelar" }), { axis: "height" });
     });
 
+    test("en móvil la hoja se adapta al contenido: Débito más baja que Crédito, nunca más de 92 % y con desplazamiento interno cuando no cabe", async ({
+        page,
+        request,
+    }) => {
+        test.skip(!isMobile(page), "La hoja inferior solo existe bajo 640 px");
+        await start(page, request);
+        const viewport = page.viewportSize();
+        const limit = (viewport?.height ?? 0) * 0.92 + 1;
+        await page.goto("/cuentas(modal:cuenta/nueva)");
+        const modal = page.getByRole("dialog");
+        await expect(modal).toBeVisible();
+        await page.waitForTimeout(600);
+        const debit = await modal.boundingBox();
+        await page.getByRole("radio", { name: "Crédito" }).click();
+        await expect(page.getByLabel("Límite de crédito")).toBeVisible();
+        await page.waitForTimeout(600);
+        const credit = await modal.boundingBox();
+        expect(debit).not.toBeNull();
+        expect(credit).not.toBeNull();
+        expect(debit?.height ?? 0).toBeLessThan(credit?.height ?? 0);
+        expect(credit?.height ?? 0).toBeLessThanOrEqual(limit);
+        expect(Math.abs((debit?.y ?? 0) + (debit?.height ?? 0) - (viewport?.height ?? 0))).toBeLessThanOrEqual(1);
+        await page.getByRole("radio", { name: "Efectivo" }).click();
+        await page.waitForTimeout(600);
+        const cash = await modal.boundingBox();
+        expect(Math.abs((cash?.height ?? 0) - (debit?.height ?? 0))).toBeLessThanOrEqual(1);
+
+        await page.setViewportSize({ width: viewport?.width ?? 412, height: 420 });
+        await page.getByRole("radio", { name: "Crédito" }).click();
+        await page.waitForTimeout(600);
+        const small = await modal.boundingBox();
+        expect(small?.height ?? 0).toBeLessThanOrEqual(420 * 0.92 + 1);
+        const scrolls = await modal.evaluate((el) => {
+            const body = el.querySelector<HTMLElement>(".overflow-y-auto");
+            return body !== null && body.scrollHeight > body.clientHeight;
+        });
+        expect(scrolls).toBe(true);
+        await expect(modal.getByRole("button", { name: "Crear cuenta" })).toBeVisible();
+    });
+
     test("el modal respeta el tema oscuro: el fondo del diálogo no es el del fondo de la página", async ({
         page,
         request,

@@ -19,7 +19,7 @@ import { ModalSession } from "./modal-session";
 class HostComponent {
     readonly subtitle = signal<string | undefined>("Subtítulo");
     readonly withFooter = signal(true);
-    session = new ModalSession(convertToParamMap({}), "xl", false, "t-id", "d-id", {
+    session = new ModalSession(convertToParamMap({}), "xl", "t-id", "d-id", {
         requestClose: () => Promise.resolve(),
         complete: () => Promise.resolve(),
     });
@@ -52,7 +52,7 @@ describe("ModalFrameComponent", () => {
     it("la «x» llama a requestClose con nombre accesible «Cerrar» y objetivo de 44 px", () => {
         const requestClose = vi.fn().mockResolvedValue(undefined);
         const { el } = setup((host) => {
-            host.session = new ModalSession(convertToParamMap({}), "xl", false, "t", "d", {
+            host.session = new ModalSession(convertToParamMap({}), "xl", "t", "d", {
                 requestClose,
                 complete: () => Promise.resolve(),
             });
@@ -104,19 +104,71 @@ describe("ModalFrameComponent", () => {
         expect(frame.classList.contains("zx-sheet-panel")).toBe(false);
     });
 
-    it("la variante tall fija la altura de la hoja y la normal solo el tope", () => {
-        const tall = setup((host) => {
-            host.session = new ModalSession(convertToParamMap({}), "xl", true, "t", "d", {
-                requestClose: () => Promise.resolve(),
-                complete: () => Promise.resolve(),
+    describe("hoja adaptable", () => {
+        let inner = 200;
+        const observers: (() => void)[] = [];
+
+        beforeEach(() => {
+            inner = 200;
+            observers.length = 0;
+            vi.stubGlobal(
+                "ResizeObserver",
+                class {
+                    constructor(callback: () => void) {
+                        observers.push(callback);
+                    }
+                    observe() {
+                        return undefined;
+                    }
+                    disconnect() {
+                        return undefined;
+                    }
+                },
+            );
+            vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+                if (this.tagName === "HEADER") {
+                    return 60;
+                }
+                if (this.tagName === "FOOTER") {
+                    return 50;
+                }
+                return this.parentElement?.classList.contains("overflow-y-auto") === true ? inner : 0;
             });
-            host.session.mobile.set(true);
         });
-        expect(tall.frame.style.height).toContain("92dvh");
-        TestBed.resetTestingModule();
-        const auto = setup((host) => {
-            host.session.mobile.set(true);
+
+        afterEach(() => {
+            vi.unstubAllGlobals();
+            vi.restoreAllMocks();
         });
-        expect(auto.frame.style.height).toBe("");
+
+        it("en móvil toma el alto natural del contenido y el tope de 92 % del alto de la ventana", async () => {
+            const { fixture, frame } = setup((host) => {
+                host.session.mobile.set(true);
+            });
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(frame.classList.contains("zx-sheet-fit")).toBe(true);
+            expect(frame.style.height).toBe("310px");
+            inner = 5000;
+            for (const callback of observers) {
+                callback();
+            }
+            fixture.detectChanges();
+            expect(Number.parseFloat(frame.style.height)).toBeCloseTo(window.innerHeight * 0.92, 1);
+            inner = 100;
+            for (const callback of observers) {
+                callback();
+            }
+            fixture.detectChanges();
+            expect(frame.style.height).toBe("210px");
+        });
+
+        it("en escritorio no fija altura ni lleva la transición de la hoja", async () => {
+            const { fixture, frame } = setup();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(frame.style.height).toBe("");
+            expect(frame.classList.contains("zx-sheet-fit")).toBe(false);
+        });
     });
 });
