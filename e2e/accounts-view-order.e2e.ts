@@ -360,8 +360,8 @@ test.describe("detalle de crédito: cabecera, métricas, parcialidades y movimie
     test("el detalle de débito muestra una sola tarjeta de saldo y sin parcialidades", async ({ page, request }) => {
         const { user, nomina } = await seed(request);
         await open(page, user, `/cuentas/${nomina.id}`);
-        const metrics = page.getByRole("region", { name: "Resumen de la cuenta" });
-        await expect(metrics.getByRole("article")).toHaveCount(1);
+        await expect(page.getByTestId("balance-card")).toContainText("Saldo disponible");
+        await expect(page.getByRole("region", { name: "Resumen de la cuenta" })).toHaveCount(0);
         await expect(page.locator("zx-account-installments")).toHaveCount(0);
         await expect(page.getByTestId("cutoff-lines")).toHaveCount(0);
     });

@@ -162,3 +162,110 @@ describe("MovementFiltersComponent", () => {
         }
     });
 });
+
+@Component({
+    imports: [MovementFiltersComponent],
+    template: `<zx-movement-filters
+        design="account"
+        [filters]="filters()"
+        (changed)="onChange($event)"
+        (cleared)="cleared = cleared + 1"
+    />`,
+})
+class AccountDesignHostComponent {
+    readonly filters = signal<MovementFilters>(EMPTY_FILTERS);
+    readonly changes: Partial<MovementFilters>[] = [];
+    cleared = 0;
+
+    onChange(change: Partial<MovementFilters>) {
+        this.changes.push(change);
+        this.filters.update((current) => ({ ...current, ...change }));
+    }
+}
+
+describe("MovementFiltersComponent: diseño de detalle de cuenta", () => {
+    function setupAccount(filters: MovementFilters = EMPTY_FILTERS) {
+        const fixture = TestBed.createComponent(AccountDesignHostComponent);
+        fixture.componentInstance.filters.set(filters);
+        document.body.append(fixture.nativeElement as HTMLElement);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        return {
+            fixture,
+            host: fixture.componentInstance,
+            el,
+            chips: () => [...el.querySelectorAll<HTMLButtonElement>("[role='group'] button")],
+            more: () => [...el.querySelectorAll("button")].find((b) => b.textContent.includes("Más filtros")),
+        };
+    }
+
+    it("el grupo «Filtrar movimientos» trae los cuatro tipos como botones redondeados con aria-pressed", () => {
+        const { el, chips } = setupAccount();
+        expect(query(el, "[role='group']").getAttribute("aria-label")).toBe("Filtrar movimientos");
+        expect(chips().map((b) => b.textContent.trim())).toEqual(["Todos", "Ingresos", "Egresos", "Transferencias"]);
+        expect(chips().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false"]);
+    });
+
+    it("el chip activo es primario y los demás llevan borde; 44 px en móvil y 40 desde 768 px", () => {
+        const { chips } = setupAccount();
+        for (const name of [
+            "bg-primary",
+            "text-on-primary",
+            "rounded-full",
+            "min-h-11",
+            "md:min-h-10",
+            "px-gutter-md",
+            "text-label-md",
+        ]) {
+            expect(chips()[0].classList.contains(name), name).toBe(true);
+        }
+        for (const name of ["border", "border-outline-variant", "bg-surface", "text-on-surface-variant"]) {
+            expect(chips()[1].classList.contains(name), name).toBe(true);
+        }
+    });
+
+    it("en móvil el grupo se desplaza horizontalmente y no se parte", () => {
+        const { el, chips } = setupAccount();
+        for (const name of ["overflow-x-auto", "gap-gutter-xs", "pb-gutter-xs"]) {
+            expect(query(el, "[role='group']").classList.contains(name), name).toBe(true);
+        }
+        expect(chips()[3].classList.contains("whitespace-nowrap")).toBe(true);
+    });
+
+    it("elegir un chip emite el tipo y lo marca", () => {
+        const { fixture, host, chips } = setupAccount();
+        chips()[2].click();
+        fixture.detectChanges();
+        expect(host.changes).toEqual([{ type: "EXPENSE" }]);
+        expect(chips()[2].getAttribute("aria-pressed")).toBe("true");
+    });
+
+    it("«Más filtros» solo existe desde 768 px, con icono tune, y abre el panel de categoría y fechas", () => {
+        const { fixture, el, more } = setupAccount();
+        const toggle = more();
+        if (toggle === undefined) {
+            throw new Error("Falta «Más filtros»");
+        }
+        for (const name of ["hidden", "md:inline-flex", "min-h-10", "rounded-full", "border"]) {
+            expect(toggle.classList.contains(name), name).toBe(true);
+        }
+        expect(toggle.querySelector(".material-symbols-outlined")?.textContent).toBe("tune");
+        expect(el.querySelector("select")).toBeNull();
+        toggle.click();
+        fixture.detectChanges();
+        expect(el.querySelector("select")).not.toBeNull();
+        expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("el panel no ocupa lugar en móvil aunque haya filtros ocultos activos, y «Más filtros» no lleva recuento ni hay «Limpiar filtros» en la fila", () => {
+        const { el, more } = setupAccount({ ...EMPTY_FILTERS, category: "RENT", type: "EXPENSE" });
+        expect(query(el, "[id^='movement-filters-']").classList.contains("max-md:hidden")).toBe(true);
+        expect(more()?.textContent.replace(/\s+/g, " ").trim()).toBe("tune Más filtros");
+        expect([...el.querySelectorAll("button")].some((b) => b.textContent.includes("Limpiar filtros"))).toBe(false);
+    });
+
+    it("no ofrece la búsqueda por texto ni el filtro de cuentas", () => {
+        const { el } = setupAccount();
+        expect(el.querySelector("input[type='search']")).toBeNull();
+    });
+});

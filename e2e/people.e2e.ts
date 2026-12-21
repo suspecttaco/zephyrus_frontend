@@ -3,7 +3,7 @@ import { goToNav, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, civilToday } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { contactDebt, householdDebt } from "./support/dashboard";
-import { expectTouchTarget } from "./support/geometry";
+import { controlMin, expectTouchTarget } from "./support/geometry";
 import { asReader, peopleApi } from "./support/people";
 import { newUser, registerViaApi } from "./support/users";
 
@@ -342,7 +342,7 @@ test.describe("deudas: los cuatro orígenes", () => {
             description: "Cena en el centro",
         });
         await open(page, user, `/cuentas/${nomina.id}`);
-        const row = page.locator("zx-movement-row").filter({ hasText: "Cena en el centro" });
+        const row = page.locator("zx-account-movement-row").filter({ hasText: "Cena en el centro" });
         await row.getByTestId("register-debt").click();
         await expect(page).toHaveURL(/origen=movimiento&movimiento=/);
         await expect(page.getByTestId("chosen-movement")).toContainText("Cena en el centro");
@@ -352,13 +352,10 @@ test.describe("deudas: los cuatro orígenes", () => {
         await expect(page.getByTestId("detail-origin")).toContainText("Gasto registrado en Nómina");
         await page.goto(`/cuentas/${nomina.id}`);
         const badge = page
-            .locator("zx-movement-row")
+            .locator("zx-account-movement-row")
             .filter({ hasText: "Cena en el centro" })
-            .getByTestId("debt-badge-link");
+            .getByTestId("debt-chip");
         await expect(badge).toContainText("Por cobrar a Sofía Ramírez");
-        await expectTouchTarget(badge, { axis: "height" });
-        await badge.click();
-        await expect(page).toHaveURL(/\/personas\/deudas\/[0-9a-f-]{36}$/);
     });
 
     test("movimiento: el selector lista egresos, las filas de préstamo no tienen botón y exige elegir", async ({
@@ -555,11 +552,10 @@ test.describe("cobros y anulación", () => {
         expect((await people.getDebt(debt.id)).collectedInCents).toBe(20_000);
 
         await page.goto(`/cuentas/${efectivo.id}`);
-        const income = page.locator("zx-movement-row").filter({ hasText: "Cobro de deuda" });
+        const income = page.locator("zx-account-movement-row").filter({ hasText: "Ingreso de $200.00" });
         await expect(income).toHaveCount(1);
-        await expect(income).toContainText("$200.00");
         await page.goto(`/cuentas/${nomina.id}`);
-        await expect(page.locator("zx-movement-row").filter({ hasText: "Cobro de deuda" })).toHaveCount(0);
+        await expect(page.locator("zx-account-movement-row").filter({ hasText: "Ingreso de $200.00" })).toHaveCount(0);
 
         await page.goto("/");
         await expect(page.getByTestId("owed-total")).toContainText("$300.00");
@@ -693,13 +689,12 @@ test.describe("cobros y anulación", () => {
             source: { type: "CASH_LOAN", accountId: efectivo.id },
         });
         expect((await people.collect(loan.id, 10_000, efectivo.id)).status).toBe(201);
-        const rows = (name: string) => page.locator("zx-movement-row").filter({ hasText: name });
+        const rows = (name: string) => page.locator("zx-account-movement-row").filter({ hasText: name });
 
         await open(page, user, `/cuentas/${nomina.id}`);
         const expense = rows("Cena");
         await expect(expense).toHaveCount(1);
-        await expect(expense.getByTestId("debt-badge-link")).toContainText("Por cobrar a Sofía Ramírez");
-        await expect(expense.getByTestId("debt-badge-link")).toHaveAttribute("href", `/personas/deudas/${debt.id}`);
+        await expect(expense.getByTestId("debt-chip")).toContainText("Por cobrar a Sofía Ramírez");
         await expect(expense.getByTestId("delete-movement")).toBeDisabled();
         await expect(expense.getByTestId("delete-reason")).toHaveText(
             "Este movimiento tiene deudas por cobrar y no se puede eliminar.",
@@ -710,10 +705,6 @@ test.describe("cobros y anulación", () => {
         await page.goto(`/cuentas/${efectivo.id}`);
         const loanRow = rows("Prestamo:");
         await expect(loanRow).toHaveCount(1);
-        await expect(loanRow.getByRole("link", { name: "Préstamo en efectivo: ver la deuda" })).toHaveAttribute(
-            "href",
-            `/personas/deudas/${loan.id}`,
-        );
         await expect(loanRow.getByTestId("delete-movement")).toBeDisabled();
         await expect(loanRow.getByTestId("delete-reason")).toHaveText(
             "Un préstamo en efectivo está ligado a una deuda y no se puede eliminar.",
@@ -726,8 +717,6 @@ test.describe("cobros y anulación", () => {
         await expect(collection.getByTestId("register-debt")).toHaveCount(0);
         await expect(collection.getByTestId("delete-movement")).toBeDisabled();
         await expect(collection.getByTestId("delete-reason")).toHaveText("Un cobro de deuda no se puede eliminar.");
-        await collection.getByTestId("debt-badge-link").first().click();
-        await expect(page).toHaveURL(`/personas/deudas/${loan.id}`);
 
         const movement = (await accounts.movements(nomina.id)).find((item) => item.description === "Cena");
         expect(movement).toBeDefined();
@@ -737,7 +726,7 @@ test.describe("cobros y anulación", () => {
         expect(blocked.body.error?.code).toBe("conflict");
         expect((await people.cancel(debt.id)).status).toBeLessThan(300);
         await page.goto(`/cuentas/${nomina.id}`);
-        await expect(expense.getByTestId("debt-badge-link")).toHaveCount(0);
+        await expect(expense.getByTestId("debt-chip")).toHaveCount(0);
         await expect(expense.getByTestId("delete-movement")).toBeEnabled();
         const after = await people.deleteMovement(nomina.id, movementId);
         expect(after.status).toBe(409);
@@ -1153,7 +1142,7 @@ test.describe("accesibilidad, tema y movimiento", () => {
     test("los objetivos táctiles de filas, chips, paneles y botones miden al menos 44 px", async ({
         page,
         request,
-    }) => {
+    }, info) => {
         const { user, people, nomina, accounts } = await start(page, request);
         const sofia = await people.createPerson("Sofía Ramírez");
         const debt = await people.createDebt({
@@ -1179,8 +1168,8 @@ test.describe("accesibilidad, tema y movimiento", () => {
         await expectTouchTarget(panel.getByRole("radio", { name: /Nómina/ }), { axis: "height" });
         await page.goto(`/cuentas/${nomina.id}`);
         await expectTouchTarget(
-            page.locator("zx-movement-row").filter({ hasText: "Café" }).getByTestId("register-debt"),
-            { axis: "height" },
+            page.locator("zx-account-movement-row").filter({ hasText: "Café" }).getByTestId("register-debt"),
+            { axis: "height", minimum: controlMin(info.project.name) },
         );
         await page.goto("/personas/deudas/nueva");
         await expectTouchTarget(page.getByTestId("origin-gasto"), { axis: "height" });

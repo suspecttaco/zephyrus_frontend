@@ -6,7 +6,7 @@ import { ActiveGroup } from "@app/core/groups";
 import { UnreadCountService } from "@app/core/notifications";
 import { PreferencesService } from "@app/core/preferences";
 import { ThemeService } from "@app/core/theme";
-import { HeaderRefresh } from "@app/shared";
+import { HeaderContext, HeaderRefresh } from "@app/shared";
 import { query } from "@app/testing/dom";
 import { AppHeaderComponent } from "./app-header.component";
 import { SHELL_NAV_ITEMS, visibleNavItems } from "./nav-items";
@@ -143,5 +143,62 @@ describe("AppHeaderComponent", () => {
         disconnect();
         fixture.detectChanges();
         expect(root.querySelector("[data-testid='header-refresh']")).toBeNull();
+    });
+
+    describe("cabecera de detalle en móvil", () => {
+        const detail = { title: "Nómina Ana", backLabel: "Volver a cuentas", backLink: "/cuentas" };
+
+        it("sin vista de detalle no existe y la barra móvil de siempre se ve en todos los anchos", () => {
+            const { root } = setup();
+            expect(root.querySelector("[data-testid='header-context']")).toBeNull();
+            const mobile = query(root, "[data-testid='header-mobile']");
+            expect(mobile.classList.contains("flex")).toBe(true);
+            expect(mobile.classList.contains("hidden")).toBe(false);
+        });
+
+        it("con una vista de detalle conectada muestra regreso de 44 px con su nombre, el título y las dos acciones, solo bajo 768 px", () => {
+            const { fixture, root } = setup();
+            TestBed.inject(HeaderContext).connect(detail);
+            fixture.detectChanges();
+            const bar = query(root, "[data-testid='header-context']");
+            for (const name of ["flex", "h-16", "items-center", "justify-between", "px-gutter-md", "md:hidden"]) {
+                expect(bar.classList.contains(name), name).toBe(true);
+            }
+            const back = query(bar, "a[aria-label='Volver a cuentas']");
+            expect(back.getAttribute("href")).toBe("/cuentas");
+            for (const name of ["h-11", "w-11", "rounded-full"]) {
+                expect(back.classList.contains(name), name).toBe(true);
+            }
+            expect(query(back, ".material-symbols-outlined").textContent).toBe("arrow_back");
+            const title = query(bar, "[data-testid='header-context-title']");
+            expect(title.textContent.trim()).toBe("Nómina Ana");
+            for (const name of ["font-headline", "text-headline-md", "truncate"]) {
+                expect(title.classList.contains(name), name).toBe(true);
+            }
+            expect(title.tagName).toBe("P");
+            expect(root.querySelectorAll("h1")).toHaveLength(0);
+            const right = [...bar.querySelectorAll(":scope > div:last-child > *")].map((child) => child.tagName);
+            expect(right).toEqual(["ZX-REGISTER-MENU", "ZX-NOTIFICATION-BELL"]);
+        });
+
+        it("la barra móvil de siempre solo se ve desde 768 px mientras haya detalle (tabletas)", () => {
+            const { fixture, root } = setup();
+            TestBed.inject(HeaderContext).connect(detail);
+            fixture.detectChanges();
+            const mobile = query(root, "[data-testid='header-mobile']");
+            expect(mobile.classList.contains("hidden")).toBe(true);
+            expect(mobile.classList.contains("md:flex")).toBe(true);
+            expect(mobile.classList.contains("lg:hidden")).toBe(true);
+        });
+
+        it("al soltar la vista vuelve a la barra de siempre", () => {
+            const { fixture, root } = setup();
+            const release = TestBed.inject(HeaderContext).connect(detail);
+            fixture.detectChanges();
+            release();
+            fixture.detectChanges();
+            expect(root.querySelector("[data-testid='header-context']")).toBeNull();
+            expect(query(root, "[data-testid='header-mobile']").classList.contains("flex")).toBe(true);
+        });
     });
 });

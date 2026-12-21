@@ -21,6 +21,7 @@ const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const metric = (page: Page, label: string) =>
     page.locator("section[aria-labelledby='account-metrics'] article").filter({ hasText: label });
+const plainMetric = (page: Page, testId: string) => page.getByTestId(testId);
 
 test.describe("lo propio y lo que te deben: detalle de cuenta", () => {
     test("la tarjeta muestra lo que te deben y tu parte, y el enlace abre las deudas de esa cuenta con su chip", async ({
@@ -57,13 +58,13 @@ test.describe("lo propio y lo que te deben: detalle de cuenta", () => {
     }) => {
         const { world } = await start(page, request);
         await page.goto(`/cuentas/${world.efectivo.id}`);
-        await expect(metric(page, "Te deben de esta cuenta")).toContainText(money(OWED.loan));
-        await expect(metric(page, "Te deben de esta cuenta")).toContainText(
-            "Préstamos y deudas activas ligadas a esta cuenta",
-        );
+        await expect(plainMetric(page, "owed-card")).toContainText("Te deben de esta cuenta");
+        await expect(plainMetric(page, "owed-card")).toContainText(money(OWED.loan));
+        await expect(plainMetric(page, "owed-card")).toContainText("Préstamos y deudas activas ligadas a esta cuenta.");
         await expect(page.getByText("Tu parte")).toHaveCount(0);
         await page.goto(`/cuentas/${world.nomina.id}`);
-        await expect(metric(page, "Saldo")).toBeVisible();
+        await expect(plainMetric(page, "balance-card")).toContainText("Saldo disponible");
+        await expect(plainMetric(page, "owed-card")).toHaveCount(0);
         await expect(page.getByText("Te deben")).toHaveCount(0);
         await expect(page.getByText("Nadie te debe")).toHaveCount(0);
     });

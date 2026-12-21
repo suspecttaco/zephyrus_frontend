@@ -422,7 +422,9 @@ test.describe("compras a plazos: acciones", () => {
         await expect(card(page, "Refrigerador")).toHaveCount(0);
         await expect(page.locator("[aria-live='polite']").filter({ hasText: "0 compras" })).toBeVisible();
         await page.goto(`/cuentas/${oro.id}`);
-        await expect(page.locator("zx-movement-row").filter({ hasText: "Reembolso: Refrigerador" })).toBeVisible();
+        await expect(
+            page.locator("zx-account-movement-row").filter({ hasText: "Reembolso: Refrigerador" }),
+        ).toBeVisible();
     });
 
     test("«Conservar plan» no cancela", async ({ page, request }) => {

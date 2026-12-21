@@ -5,7 +5,15 @@ import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole } from "@app/core/auth";
-import { ConfirmDialogService, ModalOutcome, NOW, SeenValues, TIME_ZONE, ToastService } from "@app/shared";
+import {
+    ConfirmDialogService,
+    HeaderContext,
+    ModalOutcome,
+    NOW,
+    SeenValues,
+    TIME_ZONE,
+    ToastService,
+} from "@app/shared";
 import { of } from "rxjs";
 import { query, queryButton, spacedText } from "@app/testing/dom";
 import { creditSummary, ID, summary } from "./account-fixtures";
@@ -89,14 +97,37 @@ describe("AccountDetailPageComponent: cabecera y métricas", () => {
     it.each([
         ["DEBIT", "Débito"],
         ["CASH", "Efectivo"],
-    ] as const)("%s muestra solo la tarjeta «Saldo» con el importe en pesos", async (type, label) => {
-        const { el, text } = await open(summary({ type, balanceInCents: 1_845_000 }));
-        expect(text()).toContain(label);
-        expect(text()).toContain("Saldo");
-        expect(text()).toContain("$18,450.00");
-        expect(el.querySelectorAll("section[aria-labelledby='account-metrics'] article")).toHaveLength(1);
-        expect(text()).not.toContain("Próximas parcialidades");
-        expect(text()).not.toContain("Crédito disponible");
+    ] as const)(
+        "%s muestra «Saldo disponible» con el importe en pesos y sin las métricas de crédito",
+        async (type, label) => {
+            const { el, text } = await open(summary({ type, balanceInCents: 1_845_000 }));
+            expect(text()).toContain(label);
+            expect(query(el, "[data-testid='balance-card']").textContent).toContain("Saldo disponible");
+            expect(query(el, "[data-testid='balance-card']").textContent).toContain("$18,450.00");
+            expect(el.querySelector("section[aria-labelledby='account-metrics']")).toBeNull();
+            expect(el.querySelector("zx-account-installments")).toBeNull();
+            expect(text()).not.toContain("Próximas parcialidades");
+            expect(text()).not.toContain("Crédito disponible");
+        },
+    );
+
+    it("débito: el enlace «Volver a cuentas» solo se ve desde 768 px (en móvil va en la cabecera del shell)", async () => {
+        const { el } = await open(summary());
+        const back = [...el.querySelectorAll("a")].find((a) => a.textContent.includes("Volver a cuentas"));
+        expect(back?.parentElement?.classList.contains("hidden")).toBe(true);
+        expect(back?.parentElement?.classList.contains("md:block")).toBe(true);
+        for (const name of ["font-label", "text-label-md", "text-on-surface-variant", "gap-gutter-xs"]) {
+            expect(back?.classList.contains(name)).toBe(true);
+        }
+    });
+
+    it("débito: el contenido mide 69 rem como máximo y comparte columna con la sección de movimientos", async () => {
+        const { el } = await open(summary());
+        const column = query(el, "zx-plain-account-summary").parentElement;
+        for (const name of ["mx-auto", "max-w-[69rem]", "flex", "flex-col", "gap-gutter-lg"]) {
+            expect(column?.classList.contains(name)).toBe(true);
+        }
+        expect(column?.querySelector("zx-movements-section")).not.toBeNull();
     });
 
     it("crédito: deuda cargada, disponible con límite total y deuda total con compras a meses por cargar", async () => {
@@ -156,6 +187,33 @@ describe("AccountDetailPageComponent: cabecera y métricas", () => {
         const { el } = await open(creditSummary());
         const row = query(el, "h1").parentElement;
         expect(row?.querySelector("zx-badge")?.textContent).toContain("Crédito");
+    });
+});
+
+describe("AccountDetailPageComponent: cabecera móvil", () => {
+    it("débito y efectivo publican el nombre y el regreso a /cuentas en la cabecera del shell", async () => {
+        await open(summary({ name: "Nómina Ana" }));
+        expect(TestBed.inject(HeaderContext).value()).toEqual({
+            title: "Nómina Ana",
+            backLabel: "Volver a cuentas",
+            backLink: "/cuentas",
+        });
+    });
+
+    it("al salir de la vista la cabecera vuelve a la de siempre", async () => {
+        const env = await open(summary());
+        env.fixture.destroy();
+        expect(TestBed.inject(HeaderContext).value()).toBeNull();
+    });
+
+    it("la tarjeta de crédito conserva su vista y no cambia la cabecera", async () => {
+        await open(creditSummary());
+        expect(TestBed.inject(HeaderContext).value()).toBeNull();
+    });
+
+    it("mientras carga y con error no hay cabecera de detalle", () => {
+        setup();
+        expect(TestBed.inject(HeaderContext).value()).toBeNull();
     });
 });
 
@@ -286,9 +344,11 @@ describe("AccountDetailPageComponent: parcialidades", () => {
 });
 
 describe("AccountDetailPageComponent: estados", () => {
-    it("mientras carga muestra el esqueleto", () => {
+    it("mientras carga muestra el esqueleto del detalle, anunciado y sin encabezados", () => {
         const { el, http } = setup();
-        expect(el.querySelector("zx-skeleton")).not.toBeNull();
+        const skeleton = query(el, "zx-account-detail-skeleton");
+        expect(skeleton.getAttribute("role")).toBe("status");
+        expect(skeleton.getAttribute("aria-busy")).toBe("true");
         expect(el.querySelector("h1")).toBeNull();
         http.expectOne(URL);
     });
@@ -341,7 +401,7 @@ describe("AccountDetailPageComponent: resultado del modal", () => {
         const request = env.http.expectOne(URL);
         request.flush(summary({ name: "Renombrada" }));
         await settle(env.fixture);
-        expect(env.el.querySelector("zx-skeleton")).toBeNull();
+        expect(env.el.querySelector("zx-account-detail-skeleton")).toBeNull();
         expect(query(env.el, "h1").textContent).toContain("Renombrada");
     });
 
@@ -448,7 +508,7 @@ describe("AccountDetailPageComponent: movimientos", () => {
         const { el } = await open(summary());
         const register = el.querySelectorAll("[data-testid='register-movement']");
         expect(register).toHaveLength(1);
-        expect(register[0].closest("zx-account-detail-header")).not.toBeNull();
+        expect(register[0].closest("zx-plain-account-summary")).not.toBeNull();
         expect(register[0].getAttribute("href")).toBe(`/movimientos/nuevo?cuenta=${ID}`);
         expect(query(el, "zx-movements-section [data-testid='transfer-movement']").getAttribute("href")).toBe(
             `/movimientos/nuevo?cuenta=${ID}&tipo=TRANSFERENCIA`,
@@ -476,13 +536,12 @@ describe("AccountDetailPageComponent: movimientos", () => {
         await settle(env.fixture);
         expect(env.text()).toContain("$18,450.00");
         expect(query(env.el, "zx-movements-section zx-error-state").textContent).toContain("Reintentar");
-        expect(env.el.querySelector("section[aria-labelledby='account-metrics']")).not.toBeNull();
+        expect(env.el.querySelector("[data-testid='balance-card']")).not.toBeNull();
     });
 });
 
 describe("AccountDetailPageComponent: resalte de cifras", () => {
-    const balance = (el: HTMLElement) =>
-        [...el.querySelectorAll("section[aria-labelledby='account-metrics'] p")].at(0) as HTMLElement;
+    const balance = (el: HTMLElement) => query(el, "[data-testid='balance-card'] span.font-mono");
 
     it("no resalta en la primera carga", async () => {
         const { el } = await open(summary({ balanceInCents: 1_845_000 }));
@@ -565,7 +624,7 @@ describe("AccountDetailPageComponent: eliminar un movimiento", () => {
         env.http.expectOne((r) => r.url === MOVEMENTS_URL).flush(movementPage([]));
         await settle(env.fixture);
         expect(query(env.el, "zx-movements-section")).toBe(section);
-        expect(env.el.querySelector("zx-skeleton[kind='card']")).toBeNull();
+        expect(env.el.querySelector("zx-account-detail-skeleton")).toBeNull();
         expect(env.text()).toContain("$11,250.00");
         expect(env.toasts.toasts().map((toast) => toast.message)).toContain("Movimiento eliminado.");
     });
@@ -618,18 +677,19 @@ describe("AccountDetailPageComponent: lo que te deben y tu parte", () => {
 
     it.each(["DEBIT", "CASH"] as const)("%s con por cobrar: solo «Te deben de esta cuenta» y su nota", async (type) => {
         const { el, text } = await open(summary({ type, balanceInCents: 1_000_000, owedToMeInCents: 30_000 }));
-        expect(spaced(card(el, "Te deben de esta cuenta"))).toContain(
-            "$300.00 Préstamos y deudas activas ligadas a esta cuenta",
+        expect(spaced(query(el, "[data-testid='owed-card']"))).toBe(
+            "Te deben de esta cuenta $300.00 Préstamos y deudas activas ligadas a esta cuenta. Ver las deudas de esta cuenta (Nómina BBVA)",
         );
         expect(text()).not.toContain("Tu parte");
         expect(text()).not.toContain("Nadie te debe");
-        expect(metrics(el)).toHaveLength(2);
+        expect(el.querySelectorAll("[data-testid='balance-card'], [data-testid='owed-card']")).toHaveLength(2);
         expect(el.querySelector("[data-testid='owed-debts-link']")).not.toBeNull();
     });
 
     it("débito con 0 por cobrar no muestra nada nuevo", async () => {
         const { el, text } = await open(summary({ owedToMeInCents: 0 }));
-        expect(metrics(el)).toHaveLength(1);
+        expect(el.querySelector("[data-testid='balance-card']")).not.toBeNull();
+        expect(el.querySelector("[data-testid='owed-card']")).toBeNull();
         expect(text()).not.toContain("Te deben");
         expect(text()).not.toContain("Nadie te debe");
     });

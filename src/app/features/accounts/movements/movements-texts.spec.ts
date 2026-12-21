@@ -104,3 +104,23 @@ describe("textos de edición y eliminación", () => {
         );
     });
 });
+
+describe("MOVEMENT_TEXTS: pie de la lista de la cuenta", () => {
+    it.each([
+        [7, 11, "Mostrando 7 de 11 movimientos recientes"],
+        [1, 1, "Mostrando 1 de 1 movimiento reciente"],
+        [30, 30, "Mostrando 30 de 30 movimientos recientes"],
+    ])("shownOf(%i, %i) -> %j", (shown, total, expected) => {
+        expect(MOVEMENT_TEXTS.shownOf(shown, total)).toBe(expected);
+    });
+
+    it("textos del paginador", () => {
+        expect(MOVEMENT_TEXTS.pagerLabel).toBe("Paginación de movimientos");
+        expect(MOVEMENT_TEXTS.pagerPage(3)).toBe("Página 3");
+        expect(MOVEMENT_TEXTS.pagerStatus(2, 5)).toBe("Página 2 de 5");
+    });
+
+    it("el grupo de filtros se llama «Filtrar movimientos»", () => {
+        expect(MOVEMENT_TEXTS.filtersGroup).toBe("Filtrar movimientos");
+    });
+});

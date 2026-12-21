@@ -250,15 +250,17 @@ test.describe("cuentas", () => {
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test("detalle de débito: solo «Saldo»", async ({ page, request }) => {
+    test("detalle de débito: solo «Saldo disponible»", async ({ page, request }) => {
         const { user, api } = await start(page, request);
         const card = await api.create({ name: "Nómina", type: "DEBIT" });
         await api.move(card.id, "INCOME", 1_845_000);
         await open(page, user, `/cuentas/${card.id}`);
-        const metrics = page.getByRole("region", { name: "Resumen de la cuenta" });
-        await expect(metrics).toContainText("Saldo");
-        await expect(metrics).toContainText("$18,450.00");
+        const balance = page.getByTestId("balance-card");
+        await expect(balance).toContainText("Saldo disponible");
+        await expect(balance).toContainText("$18,450.00");
+        await expect(page.getByTestId("owed-card")).toHaveCount(0);
         await expect(page.getByText("Próximas parcialidades")).toHaveCount(0);
+        await expect(page.getByRole("heading", { name: "Nómina", level: 1 })).toHaveCount(1);
     });
 
     test("baja correcta desde la lista: confirma, avisa y retira la tarjeta", async ({ page, request }, info) => {

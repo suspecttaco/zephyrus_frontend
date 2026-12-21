@@ -76,7 +76,7 @@ async function open(url = `/cuentas/${ID}`, as: "MEMBER" | "READER" = "MEMBER") 
             }
             await settle(harness.fixture);
         },
-        rows: () => [...el.querySelectorAll("zx-movement-row")],
+        rows: () => [...el.querySelectorAll("zx-account-movement-row")],
         text: () => el.textContent.replace(/\s+/g, " ").trim(),
         button: (label: string) =>
             [...el.querySelectorAll("button, a")].find((b) =>
@@ -91,6 +91,11 @@ async function open(url = `/cuentas/${ID}`, as: "MEMBER" | "READER" = "MEMBER") 
         },
     };
 }
+
+const many = (count: number, from = 0): Movement[] =>
+    Array.from({ length: count }, (_, i) =>
+        movement({ id: `m${String(from + i)}`, description: `Mov ${String(from + i)}` }),
+    );
 
 const three = (): Movement[] => [
     movement({ id: "m1", description: "Súper", amountInCents: 125_000 }),
@@ -108,15 +113,16 @@ afterEach(() => {
 });
 
 describe("MovementsSectionComponent: carga y lista", () => {
-    it("la primera carga pide page=1&limit=20 y muestra el esqueleto hasta responder", async () => {
+    it("la primera carga pide page=1&limit=20 y muestra el esqueleto de filas hasta responder", async () => {
         const v = await open();
         const request = v.list();
         expect(request.request.params.get("page")).toBe("1");
         expect(request.request.params.get("limit")).toBe("20");
         expect(request.request.params.has("type")).toBe(false);
-        expect(v.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(query(v.el, "[role='status'] zx-movement-rows-skeleton")).not.toBeNull();
+        expect(query(v.el, "[role='region']").getAttribute("aria-busy")).toBe("true");
         await v.respond(request, movementPage(three()));
-        expect(v.el.querySelector("zx-skeleton")).toBeNull();
+        expect(v.el.querySelector("zx-movement-rows-skeleton")).toBeNull();
         expect(v.rows()).toHaveLength(3);
     });
 
@@ -131,16 +137,39 @@ describe("MovementsSectionComponent: carga y lista", () => {
         expect(query(v.el, "[aria-live]").textContent.trim()).toBe("3 movimientos");
     });
 
-    it("con un solo movimiento dice «1 movimiento»", async () => {
+    it("con un solo movimiento dice «1 movimiento» y no hay pie ni paginador", async () => {
         const v = await open();
         await v.respond(v.list(), movementPage([movement()]));
         expect(query(v.el, "[aria-live]").textContent.trim()).toBe("1 movimiento");
+        expect(v.el.querySelector("[data-testid='movements-footer']")).toBeNull();
+        expect(v.el.querySelector("zx-movements-pager")).toBeNull();
+    });
+
+    it("la sección es una tarjeta redondeada con borde que recorta el contenido, y las filas se separan con divisores", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(three()));
+        const section = query(v.el, "section");
+        for (const name of ["overflow-hidden", "rounded-lg", "border", "border-outline-variant", "bg-surface"]) {
+            expect(section.classList.contains(name)).toBe(true);
+        }
+        expect(query(v.el, "ul").classList.contains("divide-y")).toBe(true);
+    });
+
+    it("el recuento vive en un span de label-md tabular y el título en un h2 title-lg", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(three()));
+        const count = query(v.el, "[aria-live]");
+        for (const name of ["font-label", "text-label-md", "tabular-nums", "text-on-surface-variant"]) {
+            expect(count.classList.contains(name)).toBe(true);
+        }
+        for (const name of ["font-title", "text-title-lg"]) {
+            expect(query(v.el, "h2").classList.contains(name)).toBe(true);
+        }
     });
 
     it("las filas entran escalonadas con --zx-index y tope de 6", async () => {
         const v = await open();
-        const many = Array.from({ length: 9 }, (_, i) => movement({ id: `m${String(i)}` }));
-        await v.respond(v.list(), movementPage(many, { total: 9 }));
+        await v.respond(v.list(), movementPage(many(9), { total: 9 }));
         const indexes = v.rows().map((row) => (row as HTMLElement).style.getPropertyValue("--zx-index"));
         expect(indexes).toEqual(["0", "1", "2", "3", "4", "5", "6", "6", "6"]);
         expect(v.rows().every((row) => row.classList.contains("zx-item-in"))).toBe(true);
@@ -149,6 +178,24 @@ describe("MovementsSectionComponent: carga y lista", () => {
 });
 
 describe("MovementsSectionComponent: filtros en la URL", () => {
+    it("el grupo se llama «Filtrar movimientos» y marca «Todos» como seleccionado", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(three()));
+        const group = query(v.el, "[role='group'][aria-label='Filtrar movimientos']");
+        const pressed = (name: string) =>
+            [...group.querySelectorAll("button")]
+                .find((b) => b.textContent.trim() === name)
+                ?.getAttribute("aria-pressed");
+        expect([...group.querySelectorAll("button")].map((b) => b.textContent.trim())).toEqual([
+            "Todos",
+            "Ingresos",
+            "Egresos",
+            "Transferencias",
+        ]);
+        expect(pressed("Todos")).toBe("true");
+        expect(pressed("Egresos")).toBe("false");
+    });
+
     it("los filtros de la URL viajan en la consulta con fechas ISO con zona", async () => {
         const v = await open(`/cuentas/${ID}?tipo=EGRESO&categoria=RENT&desde=2026-12-01&hasta=2026-12-06`);
         const params = v.list().request.params;
@@ -158,9 +205,12 @@ describe("MovementsSectionComponent: filtros en la URL", () => {
         expect(params.get("to")).toBe("2026-12-07T00:00:00-06:00");
     });
 
-    it("cambiar un filtro escribe la URL, vuelve a la página 1 y pide la lista otra vez", async () => {
-        const v = await open(`/cuentas/${ID}?pagina=2`);
-        await v.respond(v.list(), movementPage(three(), { page: 2, total: 60, totalPages: 3 }));
+    it("cambiar un filtro escribe la URL sin «pagina» y vuelve a la página 1", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(many(20), { total: 60, totalPages: 3 }));
+        await v.press("Siguiente");
+        await v.respond(v.list(), movementPage(many(20, 20), { page: 2, total: 60, totalPages: 3 }));
+        expect(v.rows()).toHaveLength(20);
         await v.press("Egresos");
         expect(v.router.url).toBe(`/cuentas/${ID}?tipo=EGRESO`);
         const request = v.list();
@@ -168,6 +218,7 @@ describe("MovementsSectionComponent: filtros en la URL", () => {
         expect(request.request.params.get("page")).toBe("1");
         await v.respond(request, movementPage([movement()]));
         expect(query(v.el, "[aria-live]").textContent.trim()).toBe("1 resultado");
+        expect(v.rows()).toHaveLength(1);
     });
 
     it("«Transferencias» limpia la categoría de la URL", async () => {
@@ -191,75 +242,131 @@ describe("MovementsSectionComponent: filtros en la URL", () => {
         expect(v.text()).toContain("La fecha inicial no puede ser posterior a la final.");
     });
 
-    it("«Limpiar filtros» restablece la URL y vuelve a pedir sin filtros", async () => {
-        const v = await open(`/cuentas/${ID}?tipo=EGRESO&pagina=2`);
-        await v.respond(v.list(), movementPage(three(), { page: 2, total: 60, totalPages: 3 }));
-        await v.press("Limpiar filtros");
-        expect(v.router.url).toBe(`/cuentas/${ID}`);
-        const params = v.list().request.params;
-        expect(params.has("type")).toBe(false);
-        expect(params.get("page")).toBe("1");
+    it("«Más filtros» abre el panel de categoría y fechas; el panel arranca abierto si la URL trae un filtro oculto", async () => {
+        const closed = await open();
+        await closed.respond(closed.list(), movementPage(three()));
+        expect(closed.button("Más filtros")?.getAttribute("aria-expanded")).toBe("false");
+        await closed.press("Más filtros");
+        expect(closed.button("Más filtros")?.getAttribute("aria-expanded")).toBe("true");
+        expect(closed.text()).toContain("Categoría");
+        document.body.replaceChildren();
+        TestBed.resetTestingModule();
+        const open2 = await open(`/cuentas/${ID}?categoria=RENT`);
+        await open2.respond(open2.list(), movementPage(three()));
+        expect(open2.button("Más filtros")?.getAttribute("aria-expanded")).toBe("true");
     });
 });
 
-describe("MovementsSectionComponent: paginación", () => {
-    it("«Página 2 de 3»: la segunda petición lleva page=2, la lista anterior queda atenuada con aria-busy y luego el foco va al encabezado", async () => {
+describe("MovementsSectionComponent: paginador de 20 en 20", () => {
+    const pageButton = (v: Awaited<ReturnType<typeof open>>, label: string) =>
+        v.el.querySelector<HTMLButtonElement>(`zx-movements-pager [aria-label='${label}']`);
+
+    it("hasta 20 movimientos no hay pie ni paginador", async () => {
         const v = await open();
-        await v.respond(v.list(), movementPage(three(), { total: 60, totalPages: 3 }));
-        expect(v.text()).toContain("Página 1 de 3");
+        await v.respond(v.list(), movementPage(many(20), { total: 20, totalPages: 1 }));
+        expect(v.rows()).toHaveLength(20);
+        expect(v.el.querySelector("[data-testid='movements-footer']")).toBeNull();
+    });
+
+    it("con más de 20 muestra la página 1 completa, «Mostrando 20 de 45…» y el paginador con la actual marcada", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(many(20), { total: 45, totalPages: 3 }));
+        expect(v.rows()).toHaveLength(20);
+        expect(query(v.el, "[data-testid='movements-footer']").textContent).toContain(
+            "Mostrando 20 de 45 movimientos recientes",
+        );
+        expect(query(v.el, "nav").getAttribute("aria-label")).toBe("Paginación de movimientos");
+        expect(pageButton(v, "Página 1")?.getAttribute("aria-current")).toBe("page");
+        expect(pageButton(v, "Página 2")?.hasAttribute("aria-current")).toBe(false);
+        expect((query(v.el, "[data-testid='pager-prev']") as HTMLButtonElement).disabled).toBe(true);
+        expect((query(v.el, "[data-testid='pager-next']") as HTMLButtonElement).disabled).toBe(false);
+        expect(v.text()).not.toContain("Ver los");
+    });
+
+    it("«Siguiente» pide page=2&limit=20, reemplaza las filas, no escribe «pagina» en la URL y enfoca el encabezado", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(many(20), { total: 45, totalPages: 3 }));
         await v.press("Siguiente");
         const request = v.list();
         expect(request.request.params.get("page")).toBe("2");
-        expect(v.router.url).toBe(`/cuentas/${ID}?pagina=2`);
-        expect(v.rows()).toHaveLength(3);
-        expect(query(v.el, "ul").classList.contains("opacity-60")).toBe(true);
-        expect(query(v.el, "[role='region']").getAttribute("aria-busy")).toBe("true");
-        expect(v.el.querySelector("zx-skeleton")).toBeNull();
-        await v.respond(
-            request,
-            movementPage([movement({ id: "n1", description: "Nueva" })], { page: 2, total: 60, totalPages: 3 }),
-        );
-        expect(v.text()).toContain("Página 2 de 3");
-        expect(v.text()).toContain("Nueva");
-        expect(query(v.el, "ul").classList.contains("opacity-60")).toBe(false);
-        expect(query(v.el, "[role='region']").hasAttribute("aria-busy")).toBe(false);
+        expect(request.request.params.get("limit")).toBe("20");
+        await v.respond(request, movementPage(many(20, 20), { page: 2, total: 45, totalPages: 3 }));
+        expect(v.rows()).toHaveLength(20);
+        expect(v.rows()[0].textContent).toContain("Mov 20");
+        expect(v.router.url).toBe(`/cuentas/${ID}`);
+        expect(pageButton(v, "Página 2")?.getAttribute("aria-current")).toBe("page");
         expect(document.activeElement?.id).toBe("movements-title");
     });
 
-    it("dos pulsaciones seguidas hacen un solo GET", async () => {
+    it("un número de página salta directo y «Anterior» regresa", async () => {
         const v = await open();
-        await v.respond(v.list(), movementPage(three(), { total: 60, totalPages: 3 }));
-        const next = v.button("Siguiente") as HTMLButtonElement;
-        next.click();
-        next.click();
+        await v.respond(v.list(), movementPage(many(20), { total: 45, totalPages: 3 }));
+        pageButton(v, "Página 3")?.click();
         await settle(v.fixture);
+        const last = v.list();
+        expect(last.request.params.get("page")).toBe("3");
+        await v.respond(last, movementPage(many(5, 40), { page: 3, total: 45, totalPages: 3 }));
+        expect(v.rows()).toHaveLength(5);
+        expect(v.text()).toContain("Mostrando 5 de 45 movimientos recientes");
+        expect((query(v.el, "[data-testid='pager-next']") as HTMLButtonElement).disabled).toBe(true);
+        await v.press("Anterior");
+        expect(v.list().request.params.get("page")).toBe("2");
+    });
+
+    it("con muchas páginas muestra elipsis entre la primera, las cercanas y la última", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(many(20), { total: 400, totalPages: 20 }));
+        const labels = [...v.el.querySelectorAll("zx-movements-pager ol li")].map((li) => li.textContent.trim());
+        expect(labels).toEqual(["1", "2", "3", "4", "5", "…", "20"]);
+    });
+
+    it("mientras carga otra página los controles quedan deshabilitados", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(many(20), { total: 45, totalPages: 3 }));
+        await v.press("Siguiente");
+        expect((query(v.el, "[data-testid='pager-next']") as HTMLButtonElement).disabled).toBe(true);
+        expect(pageButton(v, "Página 3")?.disabled).toBe(true);
         expect(v.lists()).toHaveLength(1);
     });
 
-    it("en los extremos «Anterior» y «Siguiente» quedan con aria-disabled", async () => {
+    it("cambiar un filtro o la cuenta vuelve a la página 1 sin conservar la elegida", async () => {
         const v = await open();
-        await v.respond(v.list(), movementPage(three(), { total: 60, totalPages: 3 }));
-        expect(v.button("Anterior")?.getAttribute("aria-disabled")).toBe("true");
-        expect(v.button("Siguiente")?.hasAttribute("aria-disabled")).toBe(false);
-    });
-
-    it("con una sola página no muestra la paginación", async () => {
-        const v = await open();
-        await v.respond(v.list(), movementPage(three()));
-        expect(v.el.querySelector("zx-pagination")).toBeNull();
-    });
-
-    it("pagina=99 se corrige a la última página válida sin error", async () => {
-        const v = await open(`/cuentas/${ID}?pagina=99`);
-        await v.respond(v.list(), movementPage([], { page: 99, total: 60, totalPages: 3 }));
-        expect(v.router.url).toBe(`/cuentas/${ID}?pagina=3`);
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await v.respond(v.list(), movementPage(many(20), { total: 45, totalPages: 3 }));
+        pageButton(v, "Página 3")?.click();
         await settle(v.fixture);
-        const request = v.list();
-        expect(request.request.params.get("page")).toBe("3");
-        await v.respond(request, movementPage(three(), { page: 3, total: 60, totalPages: 3 }));
-        expect(v.rows()).toHaveLength(3);
+        await v.respond(v.list(), movementPage(many(5, 40), { page: 3, total: 45, totalPages: 3 }));
+        await v.press("Ingresos");
+        expect(v.list().request.params.get("page")).toBe("1");
+    });
+
+    it("una página fuera de rango se recorta a la última válida", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(many(20), { total: 45, totalPages: 3 }));
+        pageButton(v, "Página 3")?.click();
+        await settle(v.fixture);
+        await v.respond(v.list(), movementPage([], { page: 3, total: 40, totalPages: 2 }));
+        const retry = v.list();
+        expect(retry.request.params.get("page")).toBe("2");
+        await v.respond(retry, movementPage(many(20, 20), { page: 2, total: 40, totalPages: 2 }));
+        expect(v.rows()).toHaveLength(20);
         expect(v.el.querySelector("zx-error-state")).toBeNull();
+    });
+
+    it("si la página falla muestra «Reintentar» y recupera al repetir", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(many(20), { total: 45, totalPages: 3 }));
+        await v.press("Siguiente");
+        await v.respond(v.list(), null, 500);
+        const state = query(v.el, "zx-error-state");
+        queryButton(state, "button").click();
+        await settle(v.fixture);
+        expect(v.list().request.params.get("page")).toBe("2");
+    });
+
+    it("el pie no existe cuando no hay movimientos", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage([]));
+        expect(v.text()).not.toContain("Mostrando");
     });
 });
 
@@ -281,14 +388,17 @@ describe("MovementsSectionComponent: estados", () => {
         expect(empty.querySelector("a, button")).toBeNull();
     });
 
-    it("sin resultados con filtros: «Ningún movimiento coincide con los filtros» y «Limpiar filtros»", async () => {
-        const v = await open(`/cuentas/${ID}?tipo=INGRESO`);
+    it("sin resultados con filtros: «Ningún movimiento coincide con los filtros» y «Limpiar filtros» que restablece la URL", async () => {
+        const v = await open(`/cuentas/${ID}?tipo=INGRESO&pagina=2`);
         await v.respond(v.list(), movementPage([]));
         const empty = query(v.el, "zx-empty-state");
         expect(empty.textContent).toContain("Ningún movimiento coincide con los filtros");
         queryButton(empty, "button").click();
         await settle(v.fixture);
         expect(v.router.url).toBe(`/cuentas/${ID}`);
+        const params = v.list().request.params;
+        expect(params.has("type")).toBe(false);
+        expect(params.get("page")).toBe("1");
     });
 
     it.each([500, 0])("el error (%i) muestra «Reintentar» y repite la petición", async (status) => {
@@ -302,7 +412,7 @@ describe("MovementsSectionComponent: estados", () => {
         }
         const state = query(v.el, "zx-error-state");
         expect(state.textContent).toContain("Reintentar");
-        expect(v.el.querySelector("zx-skeleton")).toBeNull();
+        expect(v.el.querySelector("zx-movement-rows-skeleton")).toBeNull();
         queryButton(state, "button").click();
         await settle(v.fixture);
         await v.respond(v.list(), movementPage(three()));
@@ -346,9 +456,9 @@ describe("MovementsSectionComponent: nombres de transferencias", () => {
         expect(v.text()).toContain("Transferencia a Ahorro");
     });
 
-    it("no repite GET /accounts en otra página con transferencias", async () => {
+    it("no repite GET /accounts al cambiar de página con transferencias", async () => {
         const v = await open();
-        v.list().flush(movementPage([transfer()], { total: 40, totalPages: 2 }));
+        v.list().flush(movementPage([transfer(), ...many(19)], { total: 40, totalPages: 2 }));
         await settle(v.fixture);
         v.http.expectOne("/api/v1/accounts").flush([account({ id: OTHER_ID, name: "Ahorro" })]);
         await settle(v.fixture);
@@ -417,6 +527,23 @@ describe("MovementsSectionComponent: acciones por fila", () => {
         await v.respond(v.list(), movementPage(three().slice(1)));
         expect(v.rows()).toHaveLength(2);
         expect(v.text()).toContain("2 movimientos");
+    });
+
+    it("tras eliminar el único movimiento de la última página vuelve a la última página válida", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(many(20), { total: 21, totalPages: 2 }));
+        await v.press("Siguiente");
+        await v.respond(v.list(), movementPage(many(1, 20), { page: 2, total: 21, totalPages: 2 }));
+        queryButton(v.rows()[0], "[data-testid='delete-movement']").click();
+        await settle(v.fixture);
+        v.http.expectOne(`${LIST_URL}/m20`).flush(null, { status: 204, statusText: "No Content" });
+        await settle(v.fixture);
+        await v.respond(v.list(), movementPage([], { page: 2, total: 20, totalPages: 1 }));
+        const request = v.list();
+        expect(request.request.params.get("page")).toBe("1");
+        await v.respond(request, movementPage(many(20), { total: 20, totalPages: 1 }));
+        expect(v.rows()).toHaveLength(20);
+        expect(v.el.querySelector("zx-movements-pager")).toBeNull();
     });
 
     it("si se cancela la confirmación no se borra ni se recarga", async () => {
