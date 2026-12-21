@@ -1,3 +1,4 @@
+import { Location } from "@angular/common";
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
@@ -5,17 +6,12 @@ import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import {
     AlertComponent,
-    BadgeComponent,
     buttonClasses,
-    CardDirective,
     DatePipe,
     ErrorStateComponent,
     formatMoney,
     MoneyPipe,
     NOW,
-    PageHeaderComponent,
-    ProgressBarComponent,
-    SkeletonComponent,
     TIME_ZONE,
     todayCivil,
     ValueFlashDirective,
@@ -23,46 +19,51 @@ import {
 import { firstValueFrom } from "rxjs";
 import type { AccountSummary } from "../account-model";
 import { AccountsApi } from "../accounts-api.service";
-import { InstallmentActionsComponent } from "./installment-actions.component";
+import { cycleLegendId, InstallmentActionsComponent } from "./installment-actions.component";
 import { InstallmentCalendarComponent } from "./installment-calendar.component";
+import { InstallmentDetailSkeletonComponent } from "./installment-detail-skeleton.component";
 import {
     coveredCount,
     coveredPercent,
     cycleChargeConflict,
     statusMeta,
+    STATUS_PILL_CLASSES,
     type InstallmentPurchase,
 } from "./installment-model";
 import { InstallmentsApi } from "./installments-api.service";
 import { INSTALLMENT_TEXTS } from "./installments-texts";
 
-const LINK =
-    "inline-flex min-h-11 w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-on-surface-variant " +
-    "hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const BACK = `inline-flex w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-on-surface-variant transition-colors duration-state-change hover:text-on-surface ${FOCUS}`;
+const CARD_LINK = `inline-flex w-fit items-center gap-gutter-xs rounded font-body text-body-md text-on-surface-variant transition-colors duration-state-change hover:text-on-surface ${FOCUS}`;
+const MOVEMENTS = `inline-flex w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-on-surface transition-colors duration-state-change hover:text-primary ${FOCUS}`;
+const PANEL = "flex flex-col rounded-lg border border-outline-variant bg-surface p-gutter-lg sm:p-gutter-xl";
+const METRIC =
+    "flex h-full flex-col gap-gutter-xs rounded-md border border-outline-variant bg-surface-container-low p-gutter-md";
+const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-lg text-on-surface transition-colors duration-state-change hover:bg-surface-container ${FOCUS}`;
 
 @Component({
     selector: "zx-installment-detail-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AlertComponent,
-        BadgeComponent,
-        CardDirective,
         DatePipe,
         ErrorStateComponent,
         InstallmentActionsComponent,
         InstallmentCalendarComponent,
+        InstallmentDetailSkeletonComponent,
         MoneyPipe,
-        PageHeaderComponent,
-        ProgressBarComponent,
         RouterLink,
-        SkeletonComponent,
         ValueFlashDirective,
     ],
     host: { class: "flex flex-col gap-gutter-lg" },
     template: `
-        <a [class]="linkClasses" [routerLink]="backPath()" [queryParams]="backQuery()">
-            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
-            {{ texts.backToList }}
-        </a>
+        <div>
+            <a [class]="backClasses" [routerLink]="back().path" [queryParams]="back().query" data-testid="back-link">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+                <span>{{ texts.backToPurchases }}</span>
+            </a>
+        </div>
 
         @if (error() !== null) {
             @if (notFound()) {
@@ -73,97 +74,134 @@ const LINK =
                 <zx-error-state [error]="error()" (retry)="load()" />
             }
         } @else if (purchase(); as data) {
-            <div class="zx-item-in flex flex-col gap-gutter-sm">
-                <zx-badge [tone]="status().tone" [icon]="status().icon">{{ status().label }}</zx-badge>
-                <zx-page-header [title]="data.description" />
-                <a [class]="linkClasses" [routerLink]="['/cuentas', data.accountId]">
-                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">credit_card</span>
-                    {{ cardName() }}
-                </a>
-            </div>
+            <section [class]="panelClasses + ' zx-item-in gap-gutter-lg'">
+                <div class="flex flex-col gap-gutter-xs">
+                    <div>
+                        <span
+                            class="inline-flex items-center gap-gutter-xs rounded-full px-gutter-sm py-gutter-xs font-label text-label-md"
+                            [class]="statusClasses()"
+                            data-testid="purchase-status"
+                        >
+                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">{{
+                                status().icon
+                            }}</span>
+                            {{ status().label }}
+                        </span>
+                    </div>
+                    <h1 class="font-headline text-headline-lg text-balance text-on-surface [overflow-wrap:anywhere]">
+                        {{ data.description }}
+                    </h1>
+                    <a [class]="cardLinkClasses" [routerLink]="['/cuentas', data.accountId]">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">credit_card</span>
+                        <span>{{ cardName() }}</span>
+                    </a>
+                </div>
 
-            <section
-                aria-labelledby="purchase-metrics"
-                style="--zx-index: 1"
-                class="zx-item-in grid grid-cols-1 items-stretch gap-gutter-md sm:grid-cols-2 xl:grid-cols-4"
-            >
-                <h2 id="purchase-metrics" class="sr-only">{{ texts.metricsRegion }}</h2>
-                <article zxCard class="flex h-full flex-col gap-gutter-sm">
-                    <span class="font-label text-label-md text-on-surface-variant">{{ texts.monthly }}</span>
-                    <p class="font-headline text-headline-md tabular-nums text-on-surface">
-                        {{ data.monthlyPaymentInCents | zxMoney }}
-                    </p>
-                </article>
-                <article zxCard class="flex h-full flex-col gap-gutter-sm">
-                    <span class="font-label text-label-md text-on-surface-variant">{{ texts.remainingDebt }}</span>
-                    <p
-                        class="w-fit rounded-sm font-headline text-headline-md tabular-nums text-on-surface"
-                        [zxValueFlash]="data.remainingDebtInCents"
-                        [zxValueFlashKey]="data.id + ':remaining'"
-                    >
-                        {{ data.remainingDebtInCents | zxMoney }}
-                    </p>
-                </article>
-                <article zxCard class="flex h-full flex-col gap-gutter-sm">
-                    <span class="font-label text-label-md text-on-surface-variant">{{ texts.purchaseTotal }}</span>
-                    <p class="font-headline text-headline-md tabular-nums text-on-surface">
-                        {{ data.totalAmountInCents | zxMoney }}
-                    </p>
-                </article>
-                <article zxCard class="flex h-full flex-col gap-gutter-sm">
-                    <span class="font-label text-label-md text-on-surface-variant">{{ texts.installmentsMetric }}</span>
-                    <p
-                        class="w-fit rounded-sm font-headline text-headline-md tabular-nums text-on-surface"
-                        [zxValueFlash]="covered()"
-                        [zxValueFlashKey]="data.id + ':covered'"
-                    >
-                        {{ texts.covered(covered(), data.totalInstallments) }}
-                    </p>
-                    <span class="text-body-md text-on-surface-variant">{{
-                        texts.chargedAdvanced(data.paidInstallments, data.advancedInstallments)
-                    }}</span>
-                </article>
+                <div
+                    role="group"
+                    [attr.aria-label]="texts.metricsRegion"
+                    class="grid grid-cols-1 items-stretch gap-gutter-md sm:grid-cols-2 lg:grid-cols-4"
+                >
+                    <div [class]="metricClasses">
+                        <span class="font-label text-label-md text-on-surface-variant">{{ texts.monthly }}</span>
+                        <span class="font-mono text-headline-md tabular-nums text-on-surface">{{
+                            data.monthlyPaymentInCents | zxMoney
+                        }}</span>
+                    </div>
+                    <div [class]="metricClasses">
+                        <span class="font-label text-label-md text-on-surface-variant">{{ texts.remainingDebt }}</span>
+                        <span
+                            class="w-fit rounded-sm font-mono text-headline-md tabular-nums text-on-surface"
+                            [zxValueFlash]="data.remainingDebtInCents"
+                            [zxValueFlashKey]="data.id + ':remaining'"
+                            >{{ data.remainingDebtInCents | zxMoney }}</span
+                        >
+                    </div>
+                    <div [class]="metricClasses">
+                        <span class="font-label text-label-md text-on-surface-variant">{{ texts.purchaseTotal }}</span>
+                        <span class="font-mono text-headline-md tabular-nums text-on-surface">{{
+                            data.totalAmountInCents | zxMoney
+                        }}</span>
+                    </div>
+                    <div [class]="metricClasses">
+                        <span class="font-label text-label-md text-on-surface-variant">{{
+                            texts.installmentsMetric
+                        }}</span>
+                        <span
+                            class="w-fit rounded-sm font-headline text-headline-md tabular-nums text-on-surface"
+                            [zxValueFlash]="covered()"
+                            [zxValueFlashKey]="data.id + ':covered'"
+                            >{{ texts.covered(covered(), data.totalInstallments) }}</span
+                        >
+                        <span class="font-label text-label-sm tabular-nums text-on-surface-variant">{{
+                            texts.chargedAdvanced(data.paidInstallments, data.advancedInstallments)
+                        }}</span>
+                    </div>
+                </div>
             </section>
 
-            <section zxCard style="--zx-index: 2" class="zx-item-in flex flex-col gap-gutter-md">
-                <zx-progress-bar
-                    variant="installments"
-                    [label]="texts.progressLabel(data.description)"
-                    [value]="percent()"
-                    [valueText]="texts.progressText(covered(), data.totalInstallments)"
-                />
+            <section [class]="panelClasses + ' zx-item-in gap-gutter-md'" style="--zx-index: 1">
+                <div
+                    class="h-2 w-full overflow-hidden rounded-full bg-surface-container"
+                    role="progressbar"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    [attr.aria-valuenow]="percent()"
+                    [attr.aria-label]="texts.progressLabel(data.description)"
+                    [attr.aria-valuetext]="texts.progressText(covered(), data.totalInstallments)"
+                >
+                    <div
+                        class="zx-bar-fill h-full rounded-full bg-primary transition-[width] duration-state-change motion-reduce:transition-none"
+                        [style.width.%]="percent()"
+                    ></div>
+                </div>
                 @if (data.partialPaidInCents > 0) {
-                    <p class="text-body-md text-on-surface-variant">
+                    <p class="font-label text-label-sm text-on-surface-variant">
                         {{ texts.partialNote(partial()) }}
                     </p>
                 }
                 @if (data.active) {
-                    @if (data.nextChargeDate; as date) {
-                        <p class="text-body-md text-on-surface">
-                            <span class="font-label text-label-lg">{{ texts.nextChargeTitle }}:</span>
-                            {{ date | zxDate: "short" }} · {{ nextAmount() }}
-                        </p>
-                    }
                     <zx-installment-actions
+                        [detail]="true"
                         [purchase]="data"
                         [cardName]="cardName()"
                         [cycleConflict]="cycleConflict()"
                         [canWrite]="canWrite()"
                         (changed)="onChanged($event)"
                         (gone)="onGone()"
-                    />
+                    >
+                        @if (data.nextChargeDate; as date) {
+                            <p class="font-body text-body-md tabular-nums text-on-surface">
+                                <span class="font-label text-label-lg">{{ texts.nextChargeTitle }}:</span>
+                                {{ date | zxDate: "short" }} · {{ nextAmount() }}
+                            </p>
+                            @if (cycleConflict(); as reason) {
+                                @for (key of [reason]; track key) {
+                                    <p
+                                        class="zx-content-in font-label text-label-sm tabular-nums text-on-surface-variant"
+                                        [id]="legendId()"
+                                        [attr.data-reason]="key"
+                                        data-testid="cycle-legend"
+                                    >
+                                        {{ texts.cycleConflictLegend(key, date | zxDate: "short") }}
+                                    </p>
+                                }
+                            }
+                        }
+                    </zx-installment-actions>
                     @if (canWrite()) {
-                        <a
-                            [class]="secondaryClasses"
-                            class="w-fit"
-                            routerLink="/personas/deudas/nueva"
-                            [queryParams]="{ origen: 'compra', compra: data.id }"
-                            data-testid="register-debt"
-                            >{{ texts.registerDebt }}</a
-                        >
+                        <div class="flex items-center justify-start border-t border-outline-variant pt-gutter-sm">
+                            <a
+                                [class]="debtLinkClasses"
+                                routerLink="/personas/deudas/nueva"
+                                [queryParams]="{ origen: 'compra', compra: data.id }"
+                                data-testid="register-debt"
+                                >{{ texts.registerDebt }}</a
+                            >
+                        </div>
                     }
                 } @else {
-                    <p class="zx-content-in text-body-md text-on-surface-variant">
+                    <p class="zx-content-in font-body text-body-md text-on-surface-variant">
                         {{ data.status === "SETTLED" ? texts.settledNote : texts.cancelledNote }}
                     </p>
                 }
@@ -174,18 +212,20 @@ const LINK =
             }
 
             <zx-installment-calendar
-                style="--zx-index: 3"
+                style="--zx-index: 2"
                 class="zx-item-in"
                 [purchase]="data"
                 [cutOffDay]="summary()?.cutOffDay ?? null"
             />
 
-            <a [class]="linkClasses" [routerLink]="['/cuentas', data.accountId]">
-                <span class="material-symbols-outlined text-title-md" aria-hidden="true">receipt_long</span>
-                {{ texts.viewMovements }}
-            </a>
+            <div>
+                <a [class]="movementsClasses" [routerLink]="['/cuentas', data.accountId]">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
+                    <span>{{ texts.viewMovements }}</span>
+                </a>
+            </div>
         } @else {
-            <zx-skeleton kind="card" [rows]="4" />
+            <zx-installment-detail-skeleton />
         }
     `,
 })
@@ -196,12 +236,18 @@ export class InstallmentDetailPageComponent {
     private readonly router = inject(Router);
     private readonly now = inject(NOW);
     private readonly timeZone = inject(TIME_ZONE);
+    private readonly origin = inject(Location).getState() as { origen?: string; cuenta?: string } | null;
     private readonly params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
     private attempt = 0;
     private summaryAttempt = 0;
 
     protected readonly texts = INSTALLMENT_TEXTS;
-    protected readonly linkClasses = LINK;
+    protected readonly backClasses = BACK;
+    protected readonly cardLinkClasses = CARD_LINK;
+    protected readonly movementsClasses = MOVEMENTS;
+    protected readonly panelClasses = PANEL;
+    protected readonly metricClasses = METRIC;
+    protected readonly debtLinkClasses = DEBT_LINK;
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly purchase = signal<InstallmentPurchase | null>(null);
     protected readonly summary = signal<AccountSummary | null>(null);
@@ -214,6 +260,8 @@ export class InstallmentDetailPageComponent {
         return error instanceof ApiError && error.status === 404;
     });
     protected readonly status = computed(() => statusMeta(this.purchase()?.status ?? "ACTIVE"));
+    protected readonly statusClasses = computed(() => STATUS_PILL_CLASSES[this.purchase()?.status ?? "ACTIVE"]);
+    protected readonly legendId = computed(() => cycleLegendId(this.purchase()?.id ?? ""));
     protected readonly cardName = computed(() => this.summary()?.name ?? INSTALLMENT_TEXTS.cardFallback);
     protected readonly covered = computed(() => {
         const data = this.purchase();
@@ -234,10 +282,14 @@ export class InstallmentDetailPageComponent {
                   today: todayCivil(this.now(), this.timeZone),
               });
     });
-    protected readonly backPath = computed(() => ["/tarjetas"]);
-    protected readonly backQuery = computed(() => {
+    // Desde la pestaña de plazos de una tarjeta vuelve a esa pestaña; de cualquier otra parte, a la lista de tarjetas.
+    protected readonly back = computed(() => {
+        const card = this.origin?.origen === "tarjeta" ? this.origin.cuenta : undefined;
+        if (card !== undefined) {
+            return { path: ["/cuentas", card], query: { vista: "plazos" } };
+        }
         const accountId = this.purchase()?.accountId;
-        return accountId === undefined ? {} : { cuenta: accountId };
+        return { path: ["/tarjetas"], query: accountId === undefined ? {} : { cuenta: accountId } };
     });
 
     constructor() {

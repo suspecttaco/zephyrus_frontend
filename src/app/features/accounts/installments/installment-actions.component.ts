@@ -8,76 +8,94 @@ import { INSTALLMENT_TEXTS } from "./installments-texts";
 
 type Pending = "pay" | "cancel";
 
+export const cycleLegendId = (purchaseId: string) => `cycle-${purchaseId}`;
+
 @Component({
     selector: "zx-installment-actions",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [AdvancePanelComponent, ButtonComponent, DatePipe],
     host: { class: "block" },
     template: `
-        @if (visible()) {
-            <div class="flex flex-col gap-gutter-sm">
-                <div class="flex flex-col gap-gutter-sm sm:flex-row sm:flex-wrap sm:justify-end">
-                    <button
-                        zxButton
-                        type="button"
-                        class="w-full sm:w-auto"
-                        [class.rounded-full!]="pill()"
-                        data-testid="pay"
-                        [blocked]="cycleConflict() !== null || busy()"
-                        [loading]="pending() === 'pay'"
-                        [loadingLabel]="texts.pay"
-                        [attr.aria-describedby]="cycleConflict() !== null ? legendId() : null"
-                        (click)="pay()"
-                    >
-                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">payments</span>
-                        {{ texts.pay }}<span class="sr-only"> de {{ purchase().description }}</span>
-                    </button>
-                    <button
-                        zxButton
-                        type="button"
-                        variant="secondary"
-                        class="w-full sm:w-auto"
-                        [class.rounded-full!]="pill()"
-                        data-testid="advance"
-                        [blocked]="busy()"
-                        [attr.aria-expanded]="panelOpen() ? 'true' : 'false'"
-                        [attr.aria-controls]="panelId()"
-                        (click)="togglePanel()"
-                    >
-                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">fast_forward</span>
-                        {{ texts.advance }}<span class="sr-only"> de {{ purchase().description }}</span>
-                    </button>
-                    <button
-                        zxButton
-                        type="button"
-                        variant="secondary"
-                        class="w-full sm:w-auto"
-                        [class.rounded-full!]="pill()"
-                        data-testid="cancel-plan"
-                        [blocked]="busy()"
-                        [loading]="pending() === 'cancel'"
-                        [loadingLabel]="texts.cancelPlan"
-                        (click)="cancel()"
-                    >
-                        <span class="material-symbols-outlined text-title-md text-error" aria-hidden="true"
-                            >cancel</span
-                        >
-                        <span class="text-error">{{ texts.cancelPlan }}</span><span class="sr-only">
-                            de {{ purchase().description }}</span
-                        >
-                    </button>
+        @if (visible() || detail()) {
+            <div class="flex flex-col" [class]="detail() ? 'gap-gutter-md' : 'gap-gutter-sm'">
+                <div [class]="rowClasses()">
+                    @if (detail()) {
+                        <div class="flex flex-col gap-gutter-xs"><ng-content /></div>
+                    }
+                    @if (visible()) {
+                        <div [class]="buttonsClasses()">
+                            <button
+                                zxButton
+                                type="button"
+                                [class]="buttonClasses()"
+                                [class.rounded-full!]="pill() || detail()"
+                                data-testid="pay"
+                                [blocked]="cycleConflict() !== null || busy()"
+                                [loading]="pending() === 'pay'"
+                                [loadingLabel]="texts.pay"
+                                [attr.aria-describedby]="cycleConflict() !== null ? legendId() : null"
+                                (click)="pay()"
+                            >
+                                <span class="material-symbols-outlined" [class]="iconClasses()" aria-hidden="true"
+                                    >payments</span
+                                >
+                                {{ texts.pay }}<span class="sr-only"> de {{ purchase().description }}</span>
+                            </button>
+                            <button
+                                zxButton
+                                type="button"
+                                variant="secondary"
+                                [class]="buttonClasses()"
+                                [class.rounded-full!]="pill() || detail()"
+                                data-testid="advance"
+                                [blocked]="busy()"
+                                [attr.aria-expanded]="panelOpen() ? 'true' : 'false'"
+                                [attr.aria-controls]="panelId()"
+                                (click)="togglePanel()"
+                            >
+                                <span class="material-symbols-outlined" [class]="iconClasses()" aria-hidden="true"
+                                    >fast_forward</span
+                                >
+                                {{ texts.advance }}<span class="sr-only"> de {{ purchase().description }}</span>
+                            </button>
+                            <button
+                                zxButton
+                                type="button"
+                                variant="secondary"
+                                [class]="cancelClasses()"
+                                [class.rounded-full!]="pill() || detail()"
+                                data-testid="cancel-plan"
+                                [blocked]="busy()"
+                                [loading]="pending() === 'cancel'"
+                                [loadingLabel]="texts.cancelPlan"
+                                (click)="cancel()"
+                            >
+                                <span
+                                    class="material-symbols-outlined text-error"
+                                    [class]="iconClasses()"
+                                    aria-hidden="true"
+                                    >cancel</span
+                                >
+                                <span class="text-error">{{ texts.cancelPlan }}</span><span class="sr-only">
+                                    de {{ purchase().description }}</span
+                                >
+                            </button>
+                        </div>
+                    }
                 </div>
-                @let conflict = cycleConflict();
-                @if (conflict !== null && purchase().nextChargeDate; as date) {
-                    @for (reason of [conflict]; track reason) {
-                        <p
-                            class="zx-content-in text-body-md text-on-surface-variant sm:text-right"
-                            [id]="legendId()"
-                            [attr.data-reason]="reason"
-                            data-testid="cycle-legend"
-                        >
-                            {{ texts.cycleConflictLegend(reason, date | zxDate: "short") }}
-                        </p>
+                @if (!detail()) {
+                    @let conflict = cycleConflict();
+                    @if (conflict !== null && purchase().nextChargeDate; as date) {
+                        @for (reason of [conflict]; track reason) {
+                            <p
+                                class="zx-content-in text-body-md text-on-surface-variant sm:text-right"
+                                [id]="legendId()"
+                                [attr.data-reason]="reason"
+                                data-testid="cycle-legend"
+                            >
+                                {{ texts.cycleConflictLegend(reason, date | zxDate: "short") }}
+                            </p>
+                        }
                     }
                 }
                 <div class="grid empty:hidden">
@@ -109,6 +127,8 @@ export class InstallmentActionsComponent {
     readonly canWrite = input(false);
     // La tarjeta del detalle de la cuenta dibuja los botones como píldoras.
     readonly pill = input(false);
+    // En el detalle de la compra, la leyenda y el próximo cargo se proyectan a la izquierda de los botones.
+    readonly detail = input(false);
     readonly changed = output<InstallmentPurchase>();
     readonly gone = output();
 
@@ -118,7 +138,20 @@ export class InstallmentActionsComponent {
     protected readonly pending = signal<Pending | null>(null);
     protected readonly visible = computed(() => this.canWrite() && this.purchase().active);
     protected readonly busy = computed(() => this.actions.isBusy(this.purchase().id));
-    protected readonly legendId = computed(() => `cycle-${this.purchase().id}`);
+    protected readonly legendId = computed(() => cycleLegendId(this.purchase().id));
+    protected readonly rowClasses = computed(() =>
+        this.detail() ? "flex flex-col justify-between gap-gutter-md lg:flex-row lg:items-center" : "flex flex-col",
+    );
+    protected readonly buttonsClasses = computed(() =>
+        this.detail()
+            ? "flex flex-wrap items-center gap-gutter-sm"
+            : "flex flex-col gap-gutter-sm sm:flex-row sm:flex-wrap sm:justify-end",
+    );
+    protected readonly buttonClasses = computed(() => (this.detail() ? "" : "w-full sm:w-auto"));
+    protected readonly cancelClasses = computed(() =>
+        this.detail() ? "hover:bg-error-container!" : "w-full sm:w-auto",
+    );
+    protected readonly iconClasses = computed(() => (this.detail() ? "text-[18px]" : "text-title-md"));
     protected readonly panelId = computed(() => `advance-${this.purchase().id}`);
 
     protected leaveBackward(event: AnimationCallbackEvent): void {
