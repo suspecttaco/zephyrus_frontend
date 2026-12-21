@@ -78,7 +78,7 @@ describe("ShellComponent", () => {
         expect(content.className).toContain("lg:p-gutter-xl");
         expect(content.className).not.toContain("3.75rem");
         expect(content.className).toContain("env(safe-area-inset-bottom)");
-        expect(content.className).toContain("max-lg:pb-[calc(4rem+env(safe-area-inset-bottom)+1rem)]");
+        expect(content.className).toContain("max-lg:pb-[calc(7rem+env(safe-area-inset-bottom))]");
         expect(content.querySelector("#page")).not.toBeNull();
     });
 

@@ -109,18 +109,19 @@ describe("BottomNavComponent", () => {
         expect(active.querySelector(".material-symbols-outlined--filled")).not.toBeNull();
     });
 
-    it("el indicador se desliza al índice de la pestaña activa y se oculta fuera de las pestañas", async () => {
-        const { root, host, fixture } = await setup("/movimientos");
-        const indicator = query(root, "[data-testid='bottom-nav-indicator']");
-        expect(indicator.style.transform).toBe("translateX(200%)");
-        expect(indicator.style.opacity).toBe("1");
-        await TestBed.inject(Router).navigateByUrl("/perfil");
-        fixture.detectChanges();
-        expect(indicator.style.transform).toBe("translateX(400%)");
-        expect(host.items().length).toBeGreaterThan(0);
-        await TestBed.inject(Router).navigateByUrl("/no-existe");
-        fixture.detectChanges();
-        expect(indicator.style.opacity).toBe("0");
+    it("los iconos miden 20 px como la barra del mockup móvil", async () => {
+        const { root } = await setup("/movimientos");
+        const icons = [...root.querySelectorAll(".material-symbols-outlined")];
+        expect(icons.length).toBeGreaterThan(0);
+        expect(icons.every((icon) => icon.classList.contains("text-[20px]"))).toBe(true);
+    });
+
+    it("no dibuja indicador sobre la pestaña activa: el mockup móvil solo marca el color", async () => {
+        const { root } = await setup("/movimientos");
+        expect(root.querySelector("[data-testid='bottom-nav-indicator']")).toBeNull();
+        const label = query(root, "[aria-current='page'] .font-label");
+        expect(label.classList.contains("font-semibold")).toBe(false);
+        expect(label.classList.contains("text-label-sm")).toBe(true);
     });
 
     it("«Más» abre una hoja modal titulada «Más secciones» y marca aria-expanded", async () => {

@@ -63,7 +63,7 @@ function layoutOf(root: ActivatedRouteSnapshot): ShellLayout {
             #main
             id="contenido"
             tabindex="-1"
-            class="mx-auto w-full flex-1 pb-[calc(env(safe-area-inset-bottom)+1rem)] focus:outline-none max-lg:pb-[calc(4rem+env(safe-area-inset-bottom)+1rem)]"
+            class="mx-auto w-full flex-1 pb-[calc(env(safe-area-inset-bottom)+1rem)] focus:outline-none max-lg:pb-[calc(7rem+env(safe-area-inset-bottom))]"
             [class]="mainClasses()"
             [attr.data-layout]="layout()"
         >

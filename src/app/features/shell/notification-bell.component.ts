@@ -33,7 +33,9 @@ import { bellLabel, SHELL_TEXTS, unreadMessage } from "./shell-texts";
     host: { class: "inline-flex shrink-0" },
     template: `
         <button #trigger zxIconButton type="button" aria-haspopup="dialog" [label]="label()" (click)="toggle()">
-            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">notifications</span>
+            <span class="material-symbols-outlined text-title-lg max-md:text-[20px]" aria-hidden="true"
+                >notifications</span
+            >
             @if (badge(); as text) {
                 <span
                     class="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-error px-gutter-xs font-label text-label-sm text-on-error"
