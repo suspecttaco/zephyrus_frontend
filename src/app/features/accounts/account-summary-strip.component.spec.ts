@@ -41,10 +41,10 @@ describe("AccountSummaryStripComponent", () => {
     it("lleva versión corta de las etiquetas para móvil, ocultas con CSS en escritorio y viceversa", () => {
         const { el } = setup();
         const debt = query(el, "[data-testid='strip-debt'] span");
-        expect(query(debt, ".sm\\:hidden").textContent.trim()).toBe("Deuda en tarjetas");
+        expect(query(debt, ".md\\:hidden").textContent.trim()).toBe("Deuda en tarjetas");
         expect(query(debt, ".hidden").textContent.trim()).toBe("Deuda cargada en tarjetas");
         const available = query(el, "[data-testid='strip-available'] span");
-        expect(query(available, ".sm\\:hidden").textContent.trim()).toBe("Crédito disponible");
+        expect(query(available, ".md\\:hidden").textContent.trim()).toBe("Crédito disponible");
     });
 
     it("sin tarjetas no aparecen «Deuda cargada» ni «Crédito disponible» y la franja queda en una columna", () => {
@@ -53,13 +53,13 @@ describe("AccountSummaryStripComponent", () => {
         expect(el.querySelector("[data-testid='strip-available']")).toBeNull();
         expect(text()).not.toContain("Deuda");
         expect(text()).not.toContain("Crédito disponible");
-        expect(query(el, "zx-account-summary-strip").className).not.toContain("sm:grid-cols-3");
+        expect(query(el, "zx-account-summary-strip").className).not.toContain("md:grid-cols-3");
     });
 
-    it("con tarjetas reparte tres columnas desde sm y expone un grupo con nombre accesible", () => {
+    it("con tarjetas reparte tres columnas desde md y expone un grupo con nombre accesible", () => {
         const { el } = setup();
         const host = query(el, "zx-account-summary-strip");
-        expect(host.className).toContain("sm:grid-cols-3");
+        expect(host.className).toContain("md:grid-cols-3");
         expect(host.getAttribute("role")).toBe("group");
         expect(host.getAttribute("aria-label")).toBe("Resumen de tus cuentas");
     });

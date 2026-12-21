@@ -261,7 +261,11 @@ test.describe("cuentas", () => {
         await expect(page.getByText("Próximas parcialidades")).toHaveCount(0);
     });
 
-    test("baja correcta desde la lista: confirma, avisa y retira la tarjeta", async ({ page, request }) => {
+    test("baja correcta desde la lista: confirma, avisa y retira la tarjeta", async ({ page, request }, info) => {
+        test.skip(
+            info.project.name === "mobile",
+            "En móvil las filas de débito y efectivo solo traen «Detalle» (cuentas_m_vil); la baja se hace desde el detalle",
+        );
         const { user, api } = await start(page, request);
         await api.create({ name: "Vieja", type: "DEBIT" });
         await api.create({ name: "Nueva", type: "CASH" });
@@ -282,7 +286,11 @@ test.describe("cuentas", () => {
         await expect(page.getByRole("heading", { name: "Nueva", level: 3 })).toBeVisible();
     });
 
-    test("baja rechazada por saldo: aviso literal y la tarjeta sigue", async ({ page, request }) => {
+    test("baja rechazada por saldo: aviso literal y la tarjeta sigue", async ({ page, request }, info) => {
+        test.skip(
+            info.project.name === "mobile",
+            "En móvil las filas de débito y efectivo solo traen «Detalle» (cuentas_m_vil); la baja se hace desde el detalle",
+        );
         const { user, api } = await start(page, request);
         const card = await api.create({ name: "Con saldo", type: "DEBIT" });
         await api.move(card.id, "INCOME", 10_000);
@@ -415,12 +423,19 @@ test.describe("cuentas", () => {
         });
     }
 
-    test("objetivos táctiles de 44 px en la lista y el formulario", async ({ page, request }) => {
+    test("objetivos táctiles de la lista (iconos de 44 px en móvil y 36 px desde 768, como el mockup) y del formulario", async ({
+        page,
+        request,
+    }, info) => {
         const { user, api } = await start(page, request);
         await api.create({ name: "Nómina", type: "DEBIT" });
         await open(page, user);
         for (const name of ["Editar Nómina", "Eliminar Nómina"]) {
-            await expectTouchTarget(page.getByLabel(name));
+            if (info.project.name === "mobile") {
+                await expect(page.getByLabel(name)).toHaveCount(0);
+            } else {
+                await expectTouchTarget(page.getByLabel(name), { axis: "height", minimum: 36 });
+            }
         }
         await page.goto("/cuentas(modal:cuenta/nueva)");
         for (const radio of ["Débito", "Crédito", "Efectivo"]) {

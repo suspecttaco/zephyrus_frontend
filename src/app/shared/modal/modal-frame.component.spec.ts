@@ -58,7 +58,7 @@ describe("ModalFrameComponent", () => {
             });
         });
         const button = query(el, "header button");
-        expect(button.getAttribute("aria-label")).toBe("Cerrar");
+        expect(button.getAttribute("aria-label")).toBe("Cerrar modal");
         expect(button.className).toContain("h-11");
         expect(button.className).toContain("w-11");
         button.click();

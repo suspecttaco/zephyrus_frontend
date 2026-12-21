@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockUnreadCount, signIn } from "./support/access";
-import { accountsApi, civilToday, dayOfMonth } from "./support/accounts";
+import { accountsApi, civilNoon, civilToday, dayOfMonth } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { expectTouchTarget } from "./support/geometry";
 import { newUser, registerViaApi } from "./support/users";
@@ -56,9 +56,12 @@ async function open(page: Page, user: Awaited<ReturnType<typeof seed>>["user"], 
     await page.goto(url);
 }
 
+const creditTitle = (page: Page) => ((page.viewportSize()?.width ?? 0) < 768 ? "Tarjetas" : "Tarjetas de crédito");
 const sectionHeadings = (page: Page) => page.locator("section[data-testid^='type-section-'] h2");
 const sectionCounts = (page: Page) =>
-    page.locator("section[data-testid^='type-section-'] [data-testid='section-count']");
+    page
+        .locator("section[data-testid^='type-section-']")
+        .evaluateAll((sections) => sections.map((section) => section.querySelectorAll("zx-account-card").length));
 const cardNames = (page: Page) => page.getByRole("article").getByRole("heading", { level: 3 });
 
 async function readerSession(page: Page) {
@@ -76,12 +79,10 @@ test.describe("lista de cuentas: secciones por tipo y orden", () => {
     }) => {
         const { user } = await seed(request);
         await open(page, user);
-        await expect(sectionHeadings(page)).toHaveText([
-            "Tarjetas de crédito",
-            "Cuentas de débito",
-            "Efectivo en mano",
-        ]);
-        await expect(sectionCounts(page)).toHaveText(["4 cuentas", "2 cuentas", "1 cuenta"]);
+        await expect(sectionHeadings(page)).toHaveText([creditTitle(page), "Cuentas de débito", "Efectivo en mano"], {
+            useInnerText: true,
+        });
+        await expect.poll(() => sectionCounts(page)).toEqual([4, 2, 1]);
         await expect(cardNames(page)).toHaveText([
             "Visa Oro",
             "Banorte Platino",
@@ -106,12 +107,15 @@ test.describe("lista de cuentas: secciones por tipo y orden", () => {
         expect(tops[2]).toBeGreaterThan(tops[0] ?? 0);
     });
 
-    test("cada tarjeta de crédito explica su posición con una insignia de vencimiento", async ({ page, request }) => {
+    test("solo la tarjeta con corte inminente lleva insignia: los cargos del ciclo abierto no son un pago por vencer", async ({
+        page,
+        request,
+    }) => {
         const { user } = await seed(request);
         await open(page, user);
         const badge = (name: string) => page.getByRole("article").filter({ hasText: name }).getByTestId("due-badge");
-        await expect(badge("Visa Oro")).toContainText("Pago vence en 15 días");
-        await expect(badge("Banorte Platino")).toContainText("Pago vence en 21 días");
+        await expect(badge("Visa Oro")).toHaveCount(0);
+        await expect(badge("Banorte Platino")).toHaveCount(0);
         await expect(badge("Cobre")).toContainText("Corte en 2 días");
         await expect(badge("Amex Gold")).toHaveCount(0);
         await expect(page.getByRole("article").filter({ hasText: "Nómina BBVA" }).getByTestId("due-badge")).toHaveCount(
@@ -147,14 +151,23 @@ test.describe("lista de cuentas: secciones por tipo y orden", () => {
         await expect(page.getByTestId("due-badge")).toHaveCount(0);
     });
 
-    test("eliminar una cuenta conserva el orden de las demás y retira la sección vacía", async ({ page, request }) => {
+    test("eliminar una cuenta conserva el orden de las demás y retira la sección vacía", async ({
+        page,
+        request,
+    }, info) => {
+        test.skip(
+            info.project.name === "mobile",
+            "En móvil las filas de débito y efectivo solo traen «Detalle» (cuentas_m_vil); la baja se hace desde el detalle",
+        );
         const { user } = await seed(request);
         await open(page, user);
         await page.getByRole("button", { name: "Eliminar Efectivo" }).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar cuenta" }).click();
         await expect(page.getByRole("heading", { name: "Efectivo", level: 3 })).toHaveCount(0);
-        await expect(sectionHeadings(page)).toHaveText(["Tarjetas de crédito", "Cuentas de débito"]);
-        await expect(sectionCounts(page)).toHaveText(["4 cuentas", "2 cuentas"]);
+        await expect(sectionHeadings(page)).toHaveText([creditTitle(page), "Cuentas de débito"], {
+            useInnerText: true,
+        });
+        await expect.poll(() => sectionCounts(page)).toEqual([4, 2]);
         await expect(cardNames(page)).toHaveText([
             "Visa Oro",
             "Banorte Platino",
@@ -165,18 +178,16 @@ test.describe("lista de cuentas: secciones por tipo y orden", () => {
         ]);
         await page.getByRole("button", { name: "Eliminar Ahorro viaje" }).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar cuenta" }).click();
-        await expect(sectionCounts(page)).toHaveText(["4 cuentas", "1 cuenta"]);
+        await expect.poll(() => sectionCounts(page)).toEqual([4, 1]);
     });
 
     test("un lector ve el mismo orden y secciones sin acciones", async ({ page, request }) => {
         const { user } = await seed(request);
         await readerSession(page);
         await open(page, user);
-        await expect(sectionHeadings(page)).toHaveText([
-            "Tarjetas de crédito",
-            "Cuentas de débito",
-            "Efectivo en mano",
-        ]);
+        await expect(sectionHeadings(page)).toHaveText([creditTitle(page), "Cuentas de débito", "Efectivo en mano"], {
+            useInnerText: true,
+        });
         await expect(page.getByRole("link", { name: "Nueva cuenta" })).toHaveCount(0);
         await expect(page.getByRole("link", { name: /^Editar / })).toHaveCount(0);
         await expect(page.getByRole("button", { name: /^Eliminar / })).toHaveCount(0);
@@ -195,7 +206,7 @@ test.describe("lista de cuentas: secciones por tipo y orden", () => {
     });
 
     for (const dark of [false, true]) {
-        test(`tema ${dark ? "oscuro" : "claro"}: sin desbordes, insignias legibles y objetivos de 44 px`, async ({
+        test(`tema ${dark ? "oscuro" : "claro"}: sin desbordes, insignias legibles y objetivos táctiles del mockup`, async ({
             page,
             request,
         }, testInfo) => {
@@ -209,16 +220,24 @@ test.describe("lista de cuentas: secciones por tipo y orden", () => {
             await open(page, user);
             await expect(cardNames(page)).toHaveCount(7);
             expect(await overflow(page)).toBeLessThanOrEqual(0);
-            for (const text of ["Pago vence en 15 días", "Corte en 2 días"]) {
-                const pill = page.locator("zx-badge").filter({ hasText: text });
+            for (const text of ["Corte en 2 días"]) {
+                const pill = page.getByTestId("due-badge").filter({ hasText: text });
                 const colors = await pill.evaluate((element) => ({
                     color: getComputedStyle(element).color,
                     background: getComputedStyle(element).backgroundColor,
                 }));
                 expect(contrast(colors.color, colors.background)).toBeGreaterThanOrEqual(4.5);
             }
-            await expectTouchTarget(page.getByRole("button", { name: "Eliminar Visa Oro" }));
-            await expectTouchTarget(page.getByRole("link", { name: "Editar Visa Oro" }));
+            // Mockup: iconos de 44 px en móvil y de 36 px desde 768 (se comprimen a lo ancho en la celda 2/12, no a lo alto).
+            const iconMin = testInfo.project.name === "mobile" ? 44 : 36;
+            await expectTouchTarget(page.getByRole("button", { name: "Eliminar Visa Oro" }), {
+                axis: "height",
+                minimum: iconMin,
+            });
+            await expectTouchTarget(page.getByRole("link", { name: "Editar Visa Oro" }), {
+                axis: "height",
+                minimum: iconMin,
+            });
             await testInfo.attach(`lista-${dark ? "oscuro" : "claro"}`, {
                 body: await page.screenshot({ fullPage: true }),
                 contentType: "image/png",
@@ -378,4 +397,65 @@ test.describe("detalle de crédito: cabecera, métricas, parcialidades y movimie
             });
         });
     }
+});
+
+test.describe("lista de cuentas: aviso de pago según el estado de cuenta", () => {
+    async function card(
+        page: Page,
+        request: Request,
+        spec: { name: string; cutOffAgo: number; dueDays: number; charges: { cents: number; daysAgo: number }[] },
+    ) {
+        const cutOffDay = dayOfMonth(civilToday(-spec.cutOffAgo));
+        test.skip(cutOffDay > 28, "El día de corte máximo es 28");
+        const user = await registerViaApi(request, newUser());
+        const session = await accountsApi(request, user);
+        const created = await session.create({
+            name: spec.name,
+            type: "CREDIT",
+            creditLimitInCents: 2_000_000,
+            cutOffDay,
+            paymentDueDays: spec.dueDays,
+        });
+        for (const charge of spec.charges) {
+            await session.addMovement(created.id, {
+                type: "EXPENSE",
+                amountInCents: charge.cents,
+                description: "Cargo",
+                ...(charge.daysAgo > 0 ? { date: civilNoon(-charge.daysAgo) } : {}),
+            });
+        }
+        await open(page, user);
+        return page.getByRole("article").filter({ hasText: spec.name }).getByTestId("due-badge");
+    }
+
+    test("estado cerrado en cero con cargos del ciclo siguiente: sin aviso de pago", async ({ page, request }) => {
+        const badge = await card(page, request, {
+            name: "BBVA Azul",
+            cutOffAgo: 3,
+            dueDays: 20,
+            charges: [{ cents: 182_483, daysAgo: 0 }],
+        });
+        await expect(page.getByRole("heading", { name: "BBVA Azul", level: 3 })).toBeVisible();
+        await expect(badge).toHaveCount(0);
+    });
+
+    test("estado por pagar: «Vence en N días»", async ({ page, request }) => {
+        const badge = await card(page, request, {
+            name: "Liverpool",
+            cutOffAgo: 10,
+            dueDays: 28,
+            charges: [{ cents: 150_000, daysAgo: 14 }],
+        });
+        await expect(badge).toContainText("Vence en 18 días");
+    });
+
+    test("estado vencido: «Venció hace N días»", async ({ page, request }) => {
+        const badge = await card(page, request, {
+            name: "Liverpool",
+            cutOffAgo: 10,
+            dueDays: 5,
+            charges: [{ cents: 150_000, daysAgo: 14 }],
+        });
+        await expect(badge).toContainText("Venció hace 5 días");
+    });
 });

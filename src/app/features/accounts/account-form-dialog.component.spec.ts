@@ -424,10 +424,11 @@ describe("AccountFormDialogComponent: edición", () => {
         expect(query(v.el, "h2").textContent.trim()).toBe("Editar cuenta");
         expect(v.el.textContent).toContain("Ajusta el nombre, límite de crédito y las reglas de corte de tu tarjeta.");
         expect(v.field("Nombre de la cuenta").value).toBe("Tarjeta Oro");
+        expect(v.field("Nombre de la cuenta").placeholder).toBe("Ej. Nómina principal, Visa Oro, Cartera");
         expect(v.radio("Tipo de cuenta", "Crédito").getAttribute("aria-checked")).toBe("true");
         expect(v.radio("Tipo de cuenta", "Débito").disabled).toBe(true);
         expect(v.radio("Tipo de cuenta", "Crédito").disabled).toBe(true);
-        expect(v.el.textContent).toContain("El tipo no se puede cambiar");
+        expect(v.el.textContent).toContain("El tipo no se puede cambiar.");
         expect(v.field("Límite de crédito").value).toBe("40000.00");
         expect(v.field("Día de corte").value).toBe("18");
         expect(v.field("Días para pagar después del corte").value).toBe("20");

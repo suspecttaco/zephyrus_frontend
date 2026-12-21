@@ -41,11 +41,13 @@ function setup(role: GlobalRole = "MEMBER", answer = true) {
         sections: () =>
             [...el.querySelectorAll("section[data-testid^='type-section-']")].map(
                 (section) =>
-                    `${query(section, "h2").textContent.trim()} ${query(section, "[data-testid='section-count']").textContent.trim()}`,
+                    `${(section.querySelector("[data-testid='section-title-long']") ?? query(section, "h2")).textContent.trim()} ${countText(section.querySelectorAll("zx-account-card").length)}`,
             ),
         text: () => el.textContent.replace(/\s+/g, " "),
     };
 }
+
+const countText = (count: number) => (count === 1 ? "1 cuenta" : `${String(count)} cuentas`);
 
 async function settle(fixture: ComponentFixture<unknown>) {
     for (let i = 0; i < 10; i++) {
@@ -84,7 +86,7 @@ describe("AccountsPageComponent", () => {
     describe("estados", () => {
         it("mientras la respuesta está pendiente muestra el esqueleto", () => {
             const { el, http } = setup();
-            expect(el.querySelector("zx-skeleton")).not.toBeNull();
+            expect(el.querySelector("zx-accounts-skeleton")).not.toBeNull();
             expect(el.querySelector("zx-account-card")).toBeNull();
             http.expectOne("/api/v1/accounts");
             http.expectOne(CUTOFFS_URL);
@@ -93,7 +95,7 @@ describe("AccountsPageComponent", () => {
         it("sin cuentas muestra «Todavía no tienes cuentas» con la acción «Nueva cuenta»", async () => {
             const env = setup();
             await load(env, []);
-            expect(env.el.querySelector("zx-skeleton")).toBeNull();
+            expect(env.el.querySelector("zx-accounts-skeleton")).toBeNull();
             const empty = query(env.el, "[data-testid='accounts-empty']");
             expect(query(empty, "h2").textContent).toContain("Todavía no tienes cuentas");
             expect(empty.textContent).toContain("Crea tu primera cuenta para empezar a registrar tu dinero.");
@@ -120,7 +122,7 @@ describe("AccountsPageComponent", () => {
                 expect(retry).toBeTruthy();
                 retry?.click();
                 env.fixture.detectChanges();
-                expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+                expect(env.el.querySelector("zx-accounts-skeleton")).not.toBeNull();
                 await load(env, [A]);
                 expect(env.names()).toEqual(["Nómina BBVA"]);
                 expect(env.el.querySelector("zx-error-state")).toBeNull();
@@ -218,7 +220,7 @@ describe("AccountsPageComponent", () => {
             const saved = account({ id: "nueva", name: "Cartera nueva", type: "CASH" });
             TestBed.inject(ModalOutcome).emit({ type: "account-saved", id: "nueva" });
             env.fixture.detectChanges();
-            expect(env.el.querySelector("zx-skeleton")).toBeNull();
+            expect(env.el.querySelector("zx-accounts-skeleton")).toBeNull();
             expect(env.names()).toEqual(["Nómina BBVA"]);
             await load(env, [A, saved]);
             await settle(env.fixture);
@@ -363,7 +365,7 @@ describe("AccountsPageComponent", () => {
                         const badge = card.querySelector("[data-testid='due-badge']");
                         return badge === null ? null : spacedText(badge);
                     });
-            expect(badges("ban")).toEqual(["Pago vence en 9 días"]);
+            expect(badges("ban")).toEqual(["Vence en 9 días"]);
             expect(badges("amex")).toEqual([null]);
             expect(env.el.querySelector("[data-testid='due-unavailable']")).toBeNull();
         });
@@ -410,11 +412,10 @@ describe("AccountsPageComponent", () => {
     });
 
     describe("lector", () => {
-        it("no ve «Nueva cuenta», «Editar», «Eliminar» ni «Pagar»", async () => {
+        it("no ve «Nueva cuenta», «Editar» ni «Eliminar» y conserva «Cortes»", async () => {
             const env = setup("READER");
             await load(env, [A, B]);
             expect(env.text()).not.toContain("Nueva cuenta");
-            expect(env.el.querySelector("[data-testid='account-pay-link']")).toBeNull();
             expect(env.el.querySelector("[data-testid='account-cutoffs-link']")).not.toBeNull();
             expect(env.el.querySelector("[aria-label^='Editar']")).toBeNull();
             expect(env.el.querySelector("[aria-label^='Eliminar']")).toBeNull();

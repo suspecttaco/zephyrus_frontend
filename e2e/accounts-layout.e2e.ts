@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockUnreadCount, signIn } from "./support/access";
-import { accountsApi, civilToday, dayOfMonth } from "./support/accounts";
+import { accountsApi, civilNoon, civilToday, dayOfMonth } from "./support/accounts";
 import { newUser, registerViaApi } from "./support/users";
 
 type Request = Parameters<typeof registerViaApi>[0];
@@ -96,7 +96,8 @@ async function surfaces(page: Page, request: Request): Promise<Surface[]> {
             name: "lista",
             url: "/cuentas",
             ready: (p) => p.getByRole("heading", { name: "Visa Oro", level: 3 }),
-            caps: { 412: 1880, 768: 1550, 1280: 950, 1440: 950, 1920: 950 },
+            // A 1280 px el mockup mide 959 y la app suma el relleno inferior del shell. A 768 px el mockup mide 1751; la app suma el relleno inferior que reserva el shell para la barra inferior (112 px) y se deja margen.
+            caps: { 412: 1880, 768: 1850, 1280: 980, 1440: 980, 1920: 980 },
         },
         {
             name: "detalle de débito",
@@ -180,7 +181,7 @@ test.describe("cuentas: geometría", () => {
 });
 
 test.describe("cuentas: barra de uso con deudas enormes", () => {
-    for (const width of [360, 768, 1024, 1280]) {
+    for (const width of [360, 390, 768, 1024, 1280, 1440]) {
         test(`la barra conserva su posición y su ancho con una deuda de siete cifras a ${String(width)} px`, async ({
             page,
             request,
@@ -189,24 +190,32 @@ test.describe("cuentas: barra de uso con deudas enormes", () => {
             const user = await registerViaApi(request, newUser());
             const session = await accountsApi(request, user);
             await mockUnreadCount(page, 0);
-            for (const [name, spent] of [
-                ["Tarjeta Chica", 45_000],
-                ["Tarjeta Grande", 123_456_789],
+            // La tercera tarjeta ya cerró su estado: lleva el aviso «Vence en N días» y el importe a pagar.
+            for (const [name, spent, cutOff, daysAgo] of [
+                ["Tarjeta Chica", 45_000, 9, 0],
+                ["Tarjeta Grande", 123_456_789, 9, 0],
+                ["Tarjeta Por Pagar", 7_654_321, -14, 20],
             ] as const) {
                 const card = await session.create({
                     name,
                     type: "CREDIT",
                     creditLimitInCents: 200_000_000,
-                    cutOffDay: dayOfMonth(civilToday(9)),
+                    cutOffDay: dayOfMonth(civilToday(cutOff)),
                     paymentDueDays: 20,
                 });
-                await session.addMovement(card.id, { type: "EXPENSE", amountInCents: spent, description: "Cargo" });
+                await session.addMovement(card.id, {
+                    type: "EXPENSE",
+                    amountInCents: spent,
+                    description: "Cargo",
+                    ...(daysAgo > 0 ? { date: civilNoon(-daysAgo) } : {}),
+                });
             }
+            await session.create({ name: "Nómina", type: "DEBIT" });
             await signIn(page, user);
             await page.goto("/cuentas");
             const bars = async () => {
-                const boxes: { x: number; width: number }[] = [];
-                for (const name of ["Tarjeta Chica", "Tarjeta Grande"]) {
+                const boxes: { x: number; width: number; height: number }[] = [];
+                for (const name of ["Tarjeta Chica", "Tarjeta Grande", "Tarjeta Por Pagar"]) {
                     const bar = page
                         .locator("zx-account-card", { hasText: name })
                         .locator("[role='progressbar']")
@@ -216,13 +225,88 @@ test.describe("cuentas: barra de uso con deudas enormes", () => {
                     if (box === null) {
                         throw new Error(`Sin caja para la barra de ${name}`);
                     }
-                    boxes.push({ x: box.x, width: box.width });
+                    boxes.push({ x: box.x, width: box.width, height: box.height });
                 }
                 return boxes;
             };
-            const [small, big] = await bars();
-            expect(Math.abs(big.x - small.x)).toBeLessThanOrEqual(1);
-            expect(Math.abs(big.width - small.width)).toBeLessThanOrEqual(1);
+            const [small, ...others] = await bars();
+            expect(small.height).toBe(8);
+            expect(others).toHaveLength(2);
+            for (const other of others) {
+                expect(Math.abs(other.x - small.x)).toBeLessThanOrEqual(1);
+                expect(Math.abs(other.width - small.width)).toBeLessThanOrEqual(1);
+                expect(other.height).toBe(8);
+            }
+            await expect(page.getByTestId("due-badge")).toHaveCount(1);
+            const card = page.locator("zx-account-card", { hasText: "Tarjeta Chica" });
+            const edit = await card.getByRole("link", { name: /^Editar/ }).boundingBox();
+            const remove = await card.getByRole("button", { name: /^Eliminar/ }).boundingBox();
+            if (edit === null || remove === null) {
+                throw new Error("Sin caja para los iconos de la tarjeta");
+            }
+            expect(Math.abs(edit.y - remove.y)).toBeLessThanOrEqual(1);
+            expect(remove.x).toBeGreaterThan(edit.x);
+            for (const name of ["Tarjeta Chica", "Tarjeta Grande", "Tarjeta Por Pagar", "Nómina"]) {
+                const row = page.locator("zx-account-card", { hasText: name });
+                const hasIcons = name !== "Nómina" || width >= 768;
+                const controls = [row.getByRole("link", { name: /^Ver detalle/ })];
+                if (hasIcons) {
+                    controls.push(
+                        row.getByRole("link", { name: /^Editar/ }),
+                        row.getByRole("button", { name: /^Eliminar/ }),
+                    );
+                } else {
+                    await expect(row.getByRole("link", { name: /^Editar/ })).toHaveCount(0);
+                    await expect(row.getByRole("button", { name: /^Eliminar/ })).toHaveCount(0);
+                }
+                if (name !== "Nómina") {
+                    controls.unshift(row.getByRole("link", { name: /^Ver cortes/ }));
+                }
+                const centers: number[] = [];
+                for (const control of controls) {
+                    const box = await control.boundingBox();
+                    if (box === null) {
+                        throw new Error(`Sin caja para un control de ${name}`);
+                    }
+                    centers.push(box.y + box.height / 2);
+                }
+                for (const center of centers) {
+                    expect(
+                        Math.abs(center - centers[0]),
+                        `fila de acciones de ${name} a ${String(width)}`,
+                    ).toBeLessThanOrEqual(1);
+                }
+            }
+            if (width >= 1024) {
+                const first = page.locator("zx-account-card", { hasText: "Tarjeta Chica" }).locator("article");
+                const article = await first.boundingBox();
+                const track = await first.locator("[role='progressbar']").boundingBox();
+                if (article === null || track === null) {
+                    throw new Error("Sin caja para la fila de la tarjeta");
+                }
+                const padding = 24;
+                const gap = 16;
+                const column = (article.width - 2 * padding - 11 * gap) / 12;
+                expect(Math.abs(track.width - (4 * column + 3 * gap))).toBeLessThanOrEqual(1);
+            }
+            if (width >= 768) {
+                const row = await page
+                    .locator("zx-account-card", { hasText: "Nómina" })
+                    .locator("article")
+                    .boundingBox();
+                expect(row?.height ?? 0, `alto de la fila de débito a ${String(width)}`).toBeGreaterThanOrEqual(75);
+                expect(row?.height ?? 0).toBeLessThanOrEqual(78);
+                const credit = await page.locator("[data-testid='type-section-CREDIT']").boundingBox();
+                const debit = await page.locator("[data-testid='type-section-DEBIT']").boundingBox();
+                if (credit === null || debit === null) {
+                    throw new Error("Sin caja para las secciones");
+                }
+                expect(Math.round(debit.y - (credit.y + credit.height)), `separación a ${String(width)}`).toBe(32);
+            }
+            if (width >= 1280) {
+                const content = await page.locator("zx-accounts-page > div").boundingBox();
+                expect(content?.width).toBe(1104);
+            }
             expect(await overflow(page)).toBeLessThanOrEqual(0);
         });
     }

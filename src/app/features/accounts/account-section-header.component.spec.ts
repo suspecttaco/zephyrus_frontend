@@ -36,15 +36,17 @@ describe("AccountSectionHeaderComponent", () => {
         expect(query(el, "span.rounded-full .material-symbols-outlined").textContent.trim()).toBe("credit_card");
         const heading = query(el, "h2");
         expect(heading.id).toBe("accounts-type-x");
-        expect(heading.textContent.trim()).toBe("Tarjetas de crédito");
-        expect(text("[data-testid='section-count']")).toBe("3 cuentas");
+        expect(text("h2 .md\\:hidden")).toBe("Tarjetas");
+        expect(text("[data-testid='section-title-long']")).toBe("Tarjetas de crédito");
+        expect(text("[data-testid='section-count']")).toBe("3 cuentas ·");
         expect(text("[data-testid='section-figure']")).toBe("Límite total $70,000.00");
+        expect(text("[data-testid='section-figure-short']")).toBe("Límite $70,000.00");
     });
 
-    it("débito: el subtotal del saldo en verde y recuento en singular", () => {
+    it("débito: el subtotal del saldo en verde y sin recuento, como el diseño", () => {
         const { el, text } = setup("DEBIT", 1, { kind: "balance", cents: 3_255_000 });
         expect(query(el, "h2").textContent.trim()).toBe("Cuentas de débito");
-        expect(text("[data-testid='section-count']")).toBe("1 cuenta");
+        expect(el.querySelector("[data-testid='section-count']")).toBeNull();
         expect(text("[data-testid='section-figure']")).toBe("$32,550.00");
         expect(query(el, "[data-testid='section-figure']").className).toContain("text-success");
     });

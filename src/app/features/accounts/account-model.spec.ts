@@ -442,28 +442,28 @@ describe("dueBadge", () => {
             "pago vigente a 2 días",
             { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 2, daysUntilCutOff: 20 },
             500,
-            "Pago vence en 2 días",
+            "Vence en 2 días",
             "warning",
         ],
         [
             "pago vence hoy",
             { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 0, daysUntilCutOff: 20 },
             500,
-            "Pago vence hoy",
+            "Vence hoy",
             "warning",
         ],
         [
             "pago vigente a 10 días",
             { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 10, daysUntilCutOff: 20 },
             500,
-            "Pago vence en 10 días",
+            "Vence en 10 días",
             "neutral",
         ],
         [
             "pago próximo calculado con el corte",
             { nextPaymentDueDate: "2027-02-05", daysUntilCutOff: 5, paymentDueDays: 20 },
             500,
-            "Pago vence en 25 días",
+            "Vence en 25 días",
             "neutral",
         ],
         [
@@ -486,21 +486,21 @@ describe("dueBadge", () => {
             "pago y corte a 3 días o menos a la vez: solo la insignia de pago",
             { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 2, daysUntilCutOff: 1 },
             500,
-            "Pago vence en 2 días",
+            "Vence en 2 días",
             "warning",
         ],
         [
             "pago a 3 días: aún aviso",
             { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 3, daysUntilCutOff: 20 },
             500,
-            "Pago vence en 3 días",
+            "Vence en 3 días",
             "warning",
         ],
         [
             "pago a 4 días: ya neutro",
             { currentPaymentDueDate: "2027-01-05", daysUntilPaymentDue: 4, daysUntilCutOff: 20 },
             500,
-            "Pago vence en 4 días",
+            "Vence en 4 días",
             "neutral",
         ],
         ["corte en 4 días sin fecha límite", { daysUntilCutOff: 4 }, 500, null, null],
@@ -510,6 +510,58 @@ describe("dueBadge", () => {
         expect(badge?.text ?? null).toBe(text);
         expect(badge?.tone ?? null).toBe(tone);
         expect(badge === null || badge.icon.length > 0).toBe(true);
+    });
+
+    describe("con el estado de cuenta", () => {
+        const state = (payable: number, days: number | null) => ({
+            payableInCents: payable,
+            statementDueDate: "2027-01-05",
+            daysUntilStatementDue: days,
+            currentPaymentDueDate: "2027-01-05",
+            daysUntilPaymentDue: 6,
+            daysUntilCutOff: 20,
+        });
+
+        it("por pagar: «Vence en N días»", () => {
+            expect(dueBadge(state(100, 6), 500)?.text).toBe("Vence en 6 días");
+        });
+
+        it("vencido: «Venció hace N días» en tono de error", () => {
+            const badge = dueBadge(state(100, -3), 500);
+            expect(badge?.text).toBe("Venció hace 3 días");
+            expect(badge?.tone).toBe("error");
+        });
+
+        it.each([
+            [0, "Vence hoy", "warning"],
+            [1, "Vence en 1 día", "warning"],
+            [3, "Vence en 3 días", "warning"],
+            [4, "Vence en 4 días", "neutral"],
+        ])("por pagar a %i días: «%s» (%s)", (days, text, tone) => {
+            const badge = dueBadge(state(100, days), 500);
+            expect(badge?.text).toBe(text);
+            expect(badge?.tone).toBe(tone);
+        });
+
+        it("vencido ayer: «Venció hace 1 día»", () => {
+            expect(dueBadge(state(100, -1), 500)?.text).toBe("Venció hace 1 día");
+        });
+
+        it("por pagar sin días del estado: no inventa aviso de pago con la fecha vigente", () => {
+            expect(dueBadge(state(100, null), 500)).toBeNull();
+        });
+
+        it("por pagar sin días del estado y corte cercano: solo el aviso de corte", () => {
+            expect(dueBadge({ ...state(100, null), daysUntilCutOff: 1 }, 500)?.text).toBe("Corte en 1 día");
+        });
+
+        it("estado en cero: sin aviso aunque haya deuda cargada y fecha vigente", () => {
+            expect(dueBadge(state(0, 6), 90_000)).toBeNull();
+        });
+
+        it("estado en cero y corte cercano: solo el aviso de corte", () => {
+            expect(dueBadge({ ...state(0, 6), daysUntilCutOff: 2 }, 90_000)?.text).toBe("Corte en 2 días");
+        });
     });
 
     it("sin entrada de cortes no hay insignia", () => {

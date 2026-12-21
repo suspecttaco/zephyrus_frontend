@@ -36,7 +36,7 @@ describe("ACCOUNT_MESSAGES", () => {
 
 describe("ACCOUNT_TEXTS", () => {
     it("los textos de edición y baja coinciden literalmente con el spec", () => {
-        expect(ACCOUNT_TEXTS.typeLocked).toBe("El tipo no se puede cambiar");
+        expect(ACCOUNT_TEXTS.typeLocked).toBe("El tipo no se puede cambiar.");
         expect(ACCOUNT_TEXTS.updated).toBe("Cuenta actualizada.");
         expect(ACCOUNT_TEXTS.limitBelowDebt).toBe(
             "El límite no puede ser menor que la deuda usada más las compras a meses reservadas.",
@@ -74,11 +74,13 @@ describe("ACCOUNT_TEXTS", () => {
     });
 
     it.each([
-        [0, "Pago vence hoy", "Corte hoy"],
-        [1, "Pago vence en 1 día", "Corte en 1 día"],
-        [5, "Pago vence en 5 días", "Corte en 5 días"],
+        [0, "Vence hoy", "Corte hoy"],
+        [1, "Vence en 1 día", "Corte en 1 día"],
+        [5, "Vence en 5 días", "Corte en 5 días"],
     ])("las insignias de %i días distinguen hoy, singular y plural", (days, payment, cut) => {
         expect(ACCOUNT_TEXTS.paymentDueBadge(days)).toBe(payment);
+        expect(ACCOUNT_TEXTS.overdueBadge(2)).toBe("Venció hace 2 días");
+        expect(ACCOUNT_TEXTS.overdueBadge(1)).toBe("Venció hace 1 día");
         expect(ACCOUNT_TEXTS.cutOffBadge(days)).toBe(cut);
     });
 

@@ -61,7 +61,18 @@ describe("AccountCardComponent", () => {
     it("crédito: la columna del importe tiene ancho fijo para que una deuda enorme no mueva la barra", () => {
         const v = setup(creditAccount({ creditLimitInCents: 200_000_000 }));
         const grid = v.el.querySelector("article")?.className ?? "";
-        expect(grid).toContain("lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_9rem_auto]");
+        expect(grid).toContain("lg:grid-cols-12");
+        const spans = [...v.el.querySelectorAll("article [class*='lg:col-span-']")].map(
+            (el) => /lg:col-span-(\d+)/.exec(el.className)?.[1],
+        );
+        expect(spans).toEqual(["4", "2", "4", "2"]);
+    });
+
+    it("crédito: la barra de uso mide 8 px de alto como la lista del diseño", () => {
+        const v = setup(creditAccount());
+        const track = query(v.el, "[role='progressbar']");
+        expect(track.classList.contains("h-2")).toBe(true);
+        expect(track.querySelector(".rounded-full")).not.toBeNull();
     });
 
     it("crédito: deuda cargada, barra con 31 %, límite y «Corte día 18 · Disponible $27,700.00»", () => {
@@ -154,28 +165,55 @@ describe("AccountCardComponent", () => {
             expect(query(el, "a[aria-label^='Ver detalle']")).toBeTruthy();
         });
 
-        it("los iconos de editar y eliminar miden 44 px (h-11 w-11) y el enlace de texto al menos 44 px de alto", () => {
+        it("los iconos de editar y eliminar miden 44 px en móvil y 36 px desde md, como el mockup, y el enlace de texto al menos 44 px de alto", () => {
             const { el } = setup();
             for (const selector of ["a[aria-label^='Editar']", "button[aria-label^='Eliminar']"]) {
                 const control = query(el, selector);
                 expect(control.classList.contains("h-11")).toBe(true);
                 expect(control.classList.contains("w-11")).toBe(true);
+                expect(control.classList.contains("md:h-9")).toBe(true);
+                expect(control.classList.contains("md:w-9")).toBe(true);
             }
             expect(query(el, "a[aria-label^='Ver detalle']").classList.contains("min-h-11")).toBe(true);
         });
     });
 
-    describe("un solo botón de pago o de cortes (D7)", () => {
+    describe("enlaces de la fila de crédito", () => {
         const cutoffs = (el: HTMLElement) =>
             el.querySelector<HTMLAnchorElement>("[data-testid='account-cutoffs-link']");
-        const pay = (el: HTMLElement) => el.querySelector<HTMLAnchorElement>("[data-testid='account-pay-link']");
+        const pay = (el: HTMLElement) => el.querySelector("[data-testid='account-pay-link']");
 
-        it("crédito con deuda y permiso de escritura: «Pagar» y nada de «Cortes»", () => {
+        it("crédito con deuda: «Cortes» y «Detalle», sin «Pagar»", () => {
             const { el } = setup(creditAccount({ id: ID }));
-            expect(pay(el)?.getAttribute("href")).toBe(`/cortes/${ID}/pagar?origen=cuenta`);
-            expect(pay(el)?.getAttribute("aria-label")).toBe("Pagar Tarjeta Oro");
-            expect(pay(el)?.textContent.trim()).toBe("Pagar");
-            expect(cutoffs(el)).toBeNull();
+            expect(pay(el)).toBeNull();
+            expect(cutoffs(el)?.getAttribute("href")).toBe(`/cortes/${ID}`);
+            expect(cutoffs(el)?.textContent.trim()).toBe("Cortes");
+            expect(query(el, "a[aria-label^='Ver detalle']").textContent.trim()).toBe("Detalle");
+        });
+
+        it("«Cortes» y «Detalle» de crédito no llevan relleno lateral; el «Detalle» de débito sí", () => {
+            const { el } = setup(creditAccount({ id: ID }));
+            expect(query(el, "[data-testid='account-cutoffs-link']").classList.contains("px-gutter-xs")).toBe(false);
+            expect(query(el, "a[aria-label^='Ver detalle']").classList.contains("px-gutter-xs")).toBe(false);
+            TestBed.resetTestingModule();
+            expect(query(setup().el, "a[aria-label^='Ver detalle']").classList.contains("px-gutter-xs")).toBe(true);
+        });
+
+        it("la celda de acciones es una sola fila sin envolver, con los dos iconos juntos", () => {
+            const { el } = setup(creditAccount({ id: ID }));
+            const cell = query(el, "[data-testid='account-actions']");
+            expect(cell.classList.contains("flex")).toBe(true);
+            expect(cell.classList.contains("flex-wrap")).toBe(false);
+            expect(cell.children).toHaveLength(2);
+            expect(cell.querySelectorAll("a, button")).toHaveLength(4);
+        });
+
+        it("débito y efectivo: Detalle, editar y eliminar en una sola fila sin envolver", () => {
+            const { el } = setup(account());
+            const cell = query(el, "[data-testid='account-actions']");
+            expect(cell.classList.contains("flex-wrap")).toBe(false);
+            expect(cell.classList.contains("flex-col")).toBe(false);
+            expect(cell.querySelectorAll("a, button")).toHaveLength(3);
         });
 
         it("crédito sin deuda: «Cortes» al ciclo con nombre accesible", () => {
@@ -186,9 +224,8 @@ describe("AccountCardComponent", () => {
             expect(cutoffs(el)?.getAttribute("aria-label")).toBe("Ver cortes de Tarjeta Oro");
         });
 
-        it("un lector con deuda ve «Cortes», no «Pagar»", () => {
+        it("un lector con deuda también ve «Cortes»", () => {
             const { el } = setup(creditAccount(), false);
-            expect(pay(el)).toBeNull();
             expect(cutoffs(el)).not.toBeNull();
         });
 
@@ -206,24 +243,26 @@ describe("AccountCardComponent", () => {
             expect(pay(cash.el)).toBeNull();
             expect(cutoffs(cash.el)).toBeNull();
         });
-
-        it("«Pagar» mide al menos 44 px de alto", () => {
-            const { el } = setup(creditAccount());
-            expect(pay(el)?.classList.contains("min-h-11")).toBe(true);
-        });
     });
 
     describe("insignia de vencimiento", () => {
-        const DUE: DueBadge = { text: "Pago vence en 2 días", tone: "warning", icon: "notifications_active" };
+        const DUE: DueBadge = { text: "Vence en 2 días", tone: "warning", icon: "notifications_active" };
 
-        it("una tarjeta con vencimiento muestra la insignia con icono, texto y tono de aviso", () => {
+        it("una tarjeta con vencimiento muestra el texto en una píldora sin icono, label-sm y tono de aviso", () => {
             const { el } = setup(creditAccount(), true, DUE);
-            const wrap = query(el, "[data-testid='due-badge']");
-            expect(wrap.classList.contains("zx-content-in")).toBe(true);
-            const badge = query(wrap, "zx-badge");
-            expect(badge.textContent).toContain("Pago vence en 2 días");
+            const badge = query(el, "[data-testid='due-badge']");
+            expect(badge.classList.contains("zx-content-in")).toBe(true);
+            expect(badge.textContent.trim()).toBe("Vence en 2 días");
+            expect(badge.classList.contains("text-label-sm")).toBe(true);
             expect(badge.classList.contains("bg-warning-container")).toBe(true);
-            expect(badge.querySelector("[aria-hidden='true']")?.textContent).toBe("notifications_active");
+            expect(badge.querySelector("[aria-hidden='true']")).toBeNull();
+        });
+
+        it("sin tono de aviso la píldora es la neutra del mockup", () => {
+            const { el } = setup(creditAccount(), true, { ...DUE, tone: "neutral" });
+            const badge = query(el, "[data-testid='due-badge']");
+            expect(badge.classList.contains("bg-surface-container")).toBe(true);
+            expect(badge.classList.contains("text-on-surface-variant")).toBe(true);
         });
 
         it("sin vencimiento no hay insignia", () => {
@@ -242,7 +281,7 @@ describe("AccountCardComponent", () => {
                 expect(text()).toContain(expected);
             }
             expect(text()).toContain("Corte día 18 · Disponible $27,700.00");
-            expect(text()).toContain("Pagar");
+            expect(text()).not.toContain("Pagar");
             expect(text()).toContain("Detalle");
             expect(el.querySelector("a[aria-label='Editar Tarjeta Oro']")).not.toBeNull();
             expect(el.querySelector("button[aria-label='Eliminar Tarjeta Oro']")).not.toBeNull();
@@ -250,6 +289,25 @@ describe("AccountCardComponent", () => {
     });
 
     describe("fila de débito y efectivo", () => {
+        it.each([
+            ["débito", account()],
+            ["efectivo", account({ type: "CASH", name: "Cartera" })],
+        ])("%s: editar y eliminar se ocultan bajo 768 px; «Detalle» queda siempre", (_name, data) => {
+            const { el } = setup(data);
+            const icons = query(el, "[data-testid='account-icon-actions']");
+            expect(icons.classList.contains("max-md:hidden")).toBe(true);
+            expect(icons.querySelectorAll("a, button")).toHaveLength(2);
+            expect(
+                query(el, "a[aria-label^='Ver detalle']").closest("[data-testid='account-icon-actions']"),
+            ).toBeNull();
+        });
+
+        it("el crédito conserva editar y eliminar en móvil, como cuentas_m_vil", () => {
+            const { el } = setup(creditAccount({ id: ID }));
+            expect(el.querySelector("[data-testid='account-icon-actions']")).toBeNull();
+            expect(query(el, "[data-testid='account-actions']").querySelectorAll("a, button")).toHaveLength(4);
+        });
+
         it.each([
             ["débito", account()],
             ["efectivo", account({ type: "CASH", name: "Cartera" })],
