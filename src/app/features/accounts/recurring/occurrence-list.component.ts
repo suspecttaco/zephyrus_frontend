@@ -123,7 +123,7 @@ import { RECURRING_TEXTS } from "./recurring-texts";
                                     @if (cycleLink(item); as corte) {
                                         <a
                                             class="inline-flex min-h-11 items-center rounded px-gutter-xs font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                            [routerLink]="['/cortes', item.accountId]"
+                                            [routerLink]="['/cuentas', item.accountId]"
                                             [queryParams]="{ corte: corte }"
                                             >{{ texts.viewCycle }}<span class="sr-only"> {{ item.name }}</span></a
                                         >

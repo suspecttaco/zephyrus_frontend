@@ -100,7 +100,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
         } @else if (debt() === 0) {
             <zx-empty-state icon="check_circle" [title]="texts.noDebtTitle" [message]="texts.noDebtMessage">
                 <div class="flex flex-wrap justify-center gap-gutter-sm">
-                    <a [class]="secondaryClasses" [routerLink]="['/cortes', cardId()]">{{ texts.viewCycleLink }}</a>
+                    <a [class]="secondaryClasses" [routerLink]="['/cuentas', cardId()]">{{ texts.viewCycleLink }}</a>
                     @if ((summary()?.installmentDebtInCents ?? 0) > 0) {
                         <a [class]="secondaryClasses" routerLink="/tarjetas" [queryParams]="{ cuenta: cardId() }">{{
                             texts.viewInstallments
@@ -131,7 +131,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                                     @if (showHistory()) {
                                         <a
                                             class="ml-gutter-sm inline-flex min-h-11 items-center underline"
-                                            [routerLink]="['/cortes', cardId()]"
+                                            [routerLink]="['/cuentas', cardId()]"
                                             [queryParams]="{ vista: 'pagos' }"
                                             >{{ texts.viewHistory }}</a
                                         >

@@ -123,7 +123,7 @@ const TEXT_LINK =
                             </div>
                             <zx-progress-bar [label]="texts.usageLabel(row.usage)" [value]="row.usage" />
                             <div class="flex flex-wrap items-start gap-gutter-sm">
-                                <a [class]="secondary" [routerLink]="['/cortes', row.id]"
+                                <a [class]="secondary" [routerLink]="['/cuentas', row.id]"
                                     >{{ texts.viewCycle }}<span class="sr-only"> de {{ row.name }}</span></a
                                 >
                                 @if (canWrite()) {

@@ -74,7 +74,7 @@ export function notificationTarget(notification: AppNotification): NotificationT
         return householdDebtId === null ? null : { path: ["/deudas", householdDebtId] };
     }
     if (type === "CARD_CUTOFF_REMINDER" && accountId !== null && cutOffDate !== null) {
-        return { path: ["/cortes", accountId], query: { corte: cutOffDate } };
+        return { path: ["/cuentas", accountId], query: { corte: cutOffDate } };
     }
     return null;
 }

@@ -1,12 +1,16 @@
 import { isCivilDate } from "@app/shared";
+import { STATUS_FILTERS, type StatusFilter } from "../installments/installment-filters";
 
-export type CycleView = "ciclo" | "pagos";
+export type CycleView = "ciclo" | "plazos" | "pagos";
+
+const VIEWS: readonly CycleView[] = ["ciclo", "plazos", "pagos"];
 export type PaymentOrigin = "inicio" | "cuenta";
 
 export interface CycleParams {
     view: CycleView;
     cutOff: string;
     page: number;
+    status: StatusFilter;
 }
 
 export interface ParamSource {
@@ -23,10 +27,12 @@ export function isCardId(value: string | null): value is string {
 export function parseCycleParams(params: ParamSource): CycleParams {
     const cutOff = params.get("corte");
     const page = params.get("pagina");
+    const status = params.get("estado");
     return {
-        view: params.get("vista") === "pagos" ? "pagos" : "ciclo",
+        view: VIEWS.find((value) => value === params.get("vista")) ?? "ciclo",
         cutOff: cutOff !== null && isCivilDate(cutOff) ? cutOff : "",
         page: page !== null && PAGE.test(page) ? Number(page) : 1,
+        status: STATUS_FILTERS.find((value) => value === status) ?? "activas",
     };
 }
 
@@ -35,6 +41,7 @@ export function serializeCycleParams(params: CycleParams): Record<string, string
         vista: params.view === "ciclo" ? null : params.view,
         corte: params.cutOff === "" ? null : params.cutOff,
         pagina: params.page > 1 ? String(params.page) : null,
+        estado: params.status === "activas" ? null : params.status,
     };
 }
 
@@ -63,5 +70,5 @@ export function paymentReturn(origin: PaymentOrigin | null, cardId: string): Pay
     if (origin === "cuenta") {
         return { path: ["/cuentas", cardId], queryParams: {} };
     }
-    return { path: ["/cortes", cardId], queryParams: { vista: "pagos" } };
+    return { path: ["/cuentas", cardId], queryParams: { vista: "pagos" } };
 }

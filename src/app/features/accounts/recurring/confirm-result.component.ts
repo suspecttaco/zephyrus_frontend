@@ -171,7 +171,7 @@ import { RECURRING_TEXTS } from "./recurring-texts";
                 @if (posting().statement; as statement) {
                     <a
                         [class]="secondaryClasses"
-                        [routerLink]="['/cortes', result().accountId]"
+                        [routerLink]="['/cuentas', result().accountId]"
                         [queryParams]="{ corte: statement.cutOffDate }"
                         >{{ texts.viewCycle }}</a
                     >

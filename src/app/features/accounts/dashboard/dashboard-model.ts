@@ -216,7 +216,7 @@ export function paymentLink(item: LinkSource, canWrite: boolean): AlertLink | un
               context,
               queryParams: { origen: "inicio" },
           }
-        : { commands: ["/cortes", item.sourceId], label: DASHBOARD_TEXTS.alertViewCutoffs, context };
+        : { commands: ["/cuentas", item.sourceId], label: DASHBOARD_TEXTS.alertViewCutoffs, context };
 }
 
 export type DayFormat = (iso: string) => string;
@@ -295,7 +295,7 @@ export function allAlerts(summary: DashboardSummary, canWrite = false, formatDay
                 text: DASHBOARD_TEXTS.alertCutOff(card.name, dueWhen(days)),
                 days,
                 link: {
-                    commands: ["/cortes", card.accountId],
+                    commands: ["/cuentas", card.accountId],
                     label: DASHBOARD_TEXTS.alertViewCycle,
                     context: card.name,
                 },

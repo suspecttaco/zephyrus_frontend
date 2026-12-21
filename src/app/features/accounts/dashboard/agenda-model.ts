@@ -145,7 +145,7 @@ function paymentRow(row: UpcomingRow, summary: DashboardSummary, canWrite: boole
         estimated: false,
         link:
             row.sourceId !== null
-                ? ["/cortes", row.sourceId]
+                ? ["/cuentas", row.sourceId]
                 : row.recurringId !== null
                   ? ["/pagos-recurrentes", row.recurringId]
                   : null,
@@ -179,10 +179,10 @@ function cutoffRow(card: DashboardCard, formatDay: DayFormat, amount: CutoffAmou
         ),
         amountInCents: amount?.amountInCents ?? null,
         estimated: amount?.estimated ?? false,
-        link: ["/cortes", card.accountId],
+        link: ["/cuentas", card.accountId],
         action: {
             label: DASHBOARD_TEXTS.alertViewCycle,
-            commands: ["/cortes", card.accountId],
+            commands: ["/cuentas", card.accountId],
             context: card.name,
             emphasis: "link",
         },

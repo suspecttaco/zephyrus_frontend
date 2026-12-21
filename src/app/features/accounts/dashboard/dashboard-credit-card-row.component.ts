@@ -217,7 +217,7 @@ export class DashboardCreditCardRowComponent {
             : null,
     );
     protected readonly cutoffsLink = computed(() =>
-        this.card() === null || this.card()?.cutOffDay === null ? ["/cortes"] : ["/cortes", this.account().id],
+        this.card() === null || this.card()?.cutOffDay === null ? ["/cortes"] : ["/cuentas", this.account().id],
     );
     protected readonly status = computed((): { text: string } | null => {
         const data = this.card();
