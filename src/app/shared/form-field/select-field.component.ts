@@ -25,7 +25,7 @@ interface OptionGroup {
                 #control
                 [id]="inputId"
                 [class]="inputClasses()"
-                class="appearance-none pr-10"
+                class="block appearance-none pr-10"
                 [disabled]="disabled()"
                 [attr.aria-invalid]="showErrors() ? 'true' : null"
                 [attr.aria-describedby]="describedBy()"
@@ -58,7 +58,7 @@ interface OptionGroup {
                 }
             </select>
             <span
-                class="material-symbols-outlined pointer-events-none absolute inset-y-0 right-gutter-sm flex items-center text-title-md text-on-surface-variant"
+                class="material-symbols-outlined pointer-events-none absolute right-gutter-sm top-[1.375rem] -translate-y-1/2 text-title-md leading-none text-on-surface-variant"
                 aria-hidden="true"
                 >expand_more</span
             >
