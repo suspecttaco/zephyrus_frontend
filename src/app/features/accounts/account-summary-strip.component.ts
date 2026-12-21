@@ -3,7 +3,7 @@ import { MoneyPipe, ValueFlashDirective } from "@app/shared";
 import type { AccountTotals } from "./account-model";
 import { ACCOUNT_TEXTS } from "./accounts-texts";
 
-const FIGURE = "font-mono tabular-nums [overflow-wrap:anywhere]";
+const FIGURE = "font-mono tabular-nums whitespace-nowrap md:whitespace-normal md:[overflow-wrap:anywhere]";
 
 @Component({
     selector: "zx-account-summary-strip",
@@ -16,12 +16,12 @@ const FIGURE = "font-mono tabular-nums [overflow-wrap:anywhere]";
     },
     template: `
         <div
-            class="flex items-center justify-between gap-gutter-sm rounded-md bg-primary-container p-gutter-md text-on-primary-container sm:flex-col sm:items-start sm:justify-start sm:gap-gutter-xs"
+            class="flex items-center justify-between gap-gutter-sm rounded-md bg-primary-container p-gutter-md text-on-primary-container md:flex-col md:items-start md:justify-start md:gap-gutter-xs"
             data-testid="strip-liquidity"
         >
             <span class="font-label text-label-md">{{ texts.liquidity }}</span>
             <span
-                class="rounded-sm text-title-lg sm:text-headline-md"
+                class="rounded-sm text-title-lg md:text-headline-md"
                 [class]="figure"
                 [zxValueFlash]="totals().liquidityInCents"
                 zxValueFlashKey="accounts-strip:liquidity"
@@ -29,17 +29,17 @@ const FIGURE = "font-mono tabular-nums [overflow-wrap:anywhere]";
             >
         </div>
         @if (totals().hasCredit) {
-            <div class="grid grid-cols-2 gap-gutter-sm sm:contents">
+            <div class="grid grid-cols-2 gap-gutter-sm md:contents">
                 <div
                     class="flex flex-col gap-gutter-xs rounded-md border border-outline-variant bg-surface-container-low p-gutter-md"
                     data-testid="strip-debt"
                 >
                     <span class="font-label text-label-md text-on-surface-variant">
-                        <span class="sm:hidden">{{ texts.chargedDebtTotalShort }}</span>
-                        <span class="hidden sm:inline">{{ texts.chargedDebtTotal }}</span>
+                        <span class="md:hidden">{{ texts.chargedDebtTotalShort }}</span>
+                        <span class="hidden md:inline">{{ texts.chargedDebtTotal }}</span>
                     </span>
                     <span
-                        class="rounded-sm text-title-lg sm:text-headline-md"
+                        class="rounded-sm text-title-lg md:text-headline-md"
                         [class]="debtClass()"
                         [zxValueFlash]="totals().chargedDebtInCents"
                         zxValueFlashKey="accounts-strip:debt"
@@ -51,11 +51,11 @@ const FIGURE = "font-mono tabular-nums [overflow-wrap:anywhere]";
                     data-testid="strip-available"
                 >
                     <span class="font-label text-label-md text-on-surface-variant">
-                        <span class="sm:hidden">{{ texts.availableCreditTotalShort }}</span>
-                        <span class="hidden sm:inline">{{ texts.availableCreditTotal }}</span>
+                        <span class="md:hidden">{{ texts.availableCreditTotalShort }}</span>
+                        <span class="hidden md:inline">{{ texts.availableCreditTotal }}</span>
                     </span>
                     <span
-                        class="rounded-sm text-title-lg text-on-surface sm:text-headline-md"
+                        class="rounded-sm text-title-lg text-on-surface md:text-headline-md"
                         [class]="figure"
                         [zxValueFlash]="totals().availableCreditInCents"
                         zxValueFlashKey="accounts-strip:available"
@@ -73,7 +73,7 @@ export class AccountSummaryStripComponent {
     protected readonly figure = FIGURE;
     protected readonly classes = computed(
         () =>
-            `grid grid-cols-1 gap-gutter-sm border-t border-outline-variant pt-gutter-md sm:gap-gutter-md${this.totals().hasCredit ? " sm:grid-cols-3" : ""}`,
+            `flex flex-col gap-gutter-sm md:grid md:grid-cols-1 md:gap-gutter-md md:border-t md:border-outline-variant md:pt-gutter-md${this.totals().hasCredit ? " md:grid-cols-3" : ""}`,
     );
     protected readonly debtClass = computed(
         () => `${FIGURE} ${this.totals().chargedDebtInCents > 0 ? "text-error" : "text-on-surface"}`,

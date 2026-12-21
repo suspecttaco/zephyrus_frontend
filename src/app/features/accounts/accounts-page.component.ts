@@ -12,15 +12,7 @@ import {
 } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
-import {
-    AlertComponent,
-    buttonClasses,
-    ErrorStateComponent,
-    leaveItem,
-    modalLink,
-    onModalOutcome,
-    SkeletonComponent,
-} from "@app/shared";
+import { AlertComponent, buttonClasses, ErrorStateComponent, leaveItem, modalLink, onModalOutcome } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { AccountCardComponent } from "./account-card.component";
 import { AccountRemoval } from "./account-removal.service";
@@ -37,6 +29,7 @@ import {
     type DueBadge,
 } from "./account-model";
 import { AccountsApi } from "./accounts-api.service";
+import { AccountsSkeletonComponent } from "./accounts-skeleton.component";
 import { ACCOUNT_TEXTS } from "./accounts-texts";
 import { CutoffsApi } from "./cutoffs/cutoffs-api.service";
 import type { CardCutoff } from "./cutoffs/cutoff-model";
@@ -53,152 +46,172 @@ const MAX_STAGGER = 8;
         AlertComponent,
         ErrorStateComponent,
         RouterLink,
-        SkeletonComponent,
+        AccountsSkeletonComponent,
     ],
-    host: { class: "mx-auto flex w-full max-w-6xl flex-col gap-gutter-lg" },
+    // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el max-w-6xl que incluye ese relleno.
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        <section [class]="introClasses()" aria-labelledby="accounts-title">
-            <div class="flex flex-col gap-gutter-md lg:flex-row lg:items-end lg:justify-between">
-                <div class="flex min-w-0 flex-col gap-gutter-xs">
-                    @if (accounts(); as list) {
-                        @if (list.length > 0) {
-                            <p
-                                class="m-0 font-label text-label-md uppercase tracking-wider text-on-surface-variant"
-                                data-testid="accounts-kicker"
-                            >
-                                {{ texts.listKicker(list.length) }}
-                            </p>
+        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg md:gap-gutter-xl">
+            <section [class]="introClasses()" aria-labelledby="accounts-title">
+                <div class="flex flex-col gap-gutter-md lg:flex-row lg:items-end lg:justify-between">
+                    <div class="flex min-w-0 flex-col gap-gutter-xs">
+                        @if (accounts(); as list) {
+                            @if (list.length > 0) {
+                                <p
+                                    class="m-0 font-label text-label-md uppercase tracking-wider text-on-surface-variant"
+                                    data-testid="accounts-kicker"
+                                >
+                                    {{ texts.listKicker(list.length) }}
+                                </p>
+                            }
                         }
-                    }
-                    <h1
-                        id="accounts-title"
-                        class="font-headline text-headline-md text-on-surface text-balance lg:text-headline-lg [overflow-wrap:anywhere]"
-                    >
-                        {{ texts.listTitle }}
-                    </h1>
-                    <p class="m-0 text-body-md text-on-surface-variant text-pretty">{{ texts.listSubtitle }}</p>
-                </div>
-                @if (canWrite()) {
-                    <a
-                        [class]="newClasses"
-                        [routerLink]="newLink"
-                        [relativeTo]="null"
-                        queryParamsHandling="preserve"
-                        data-testid="new-account"
-                    >
-                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
-                        {{ texts.newAccount }}
-                    </a>
-                }
-            </div>
-            @if (accounts(); as list) {
-                @if (list.length > 0) {
-                    <zx-account-summary-strip [totals]="totals()" />
-                }
-            }
-        </section>
-
-        <section aria-labelledby="accounts-list-heading" class="flex flex-col gap-gutter-lg">
-            <p #heading id="accounts-list-heading" tabindex="-1" class="sr-only focus:outline-none">
-                {{ texts.listRegion }}
-            </p>
-            @if (error() !== null) {
-                <zx-error-state [error]="error()" (retry)="load()" />
-            } @else if (accounts(); as list) {
-                @if (list.length === 0) {
-                    <section
-                        aria-labelledby="accounts-empty-title"
-                        class="zx-content-in mx-auto flex w-full max-w-lg flex-col items-center gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg text-center sm:p-gutter-xl"
-                        data-testid="accounts-empty"
-                    >
-                        <span
-                            class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-container text-on-primary-container"
-                            aria-hidden="true"
+                        <h1
+                            id="accounts-title"
+                            class="font-headline text-headline-md text-on-surface text-balance md:text-headline-lg [overflow-wrap:anywhere]"
                         >
-                            <span class="material-symbols-outlined text-title-lg">credit_card</span>
-                        </span>
-                        <div class="flex flex-col gap-gutter-xs">
-                            <h2
-                                id="accounts-empty-title"
-                                class="font-headline text-headline-md text-on-surface text-balance"
-                            >
-                                {{ texts.emptyTitle }}
-                            </h2>
-                            <p class="m-0 text-body-md text-on-surface-variant text-pretty">
-                                {{ canWrite() ? texts.emptyMessage : texts.emptyReaderMessage }}
-                            </p>
-                        </div>
-                        @if (canWrite()) {
-                            <a
-                                [class]="newClasses"
-                                [routerLink]="newLink"
-                                [relativeTo]="null"
-                                queryParamsHandling="preserve"
-                            >
-                                <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
-                                {{ texts.newAccount }}
-                            </a>
-                        }
-                    </section>
-                } @else {
-                    @if (dueUnavailable()) {
-                        <zx-alert variant="info" icon="info" data-testid="due-unavailable">{{
-                            texts.dueUnavailable
-                        }}</zx-alert>
+                            {{ texts.listTitle }}
+                        </h1>
+                        <p class="m-0 text-body-md text-on-surface-variant text-pretty">{{ texts.listSubtitle }}</p>
+                    </div>
+                    @if (canWrite()) {
+                        <a
+                            [class]="newClasses"
+                            [routerLink]="newLink"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
+                            data-testid="new-account"
+                        >
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                            {{ texts.newAccount }}
+                        </a>
                     }
-                    <div class="grid grid-cols-1 items-stretch gap-gutter-lg lg:grid-cols-2">
-                        @for (group of groups(); track group.type) {
-                            <section
-                                class="zx-content-in flex flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface"
-                                [class]="group.wide ? 'lg:col-span-2' : ''"
-                                [attr.aria-labelledby]="headingId(group.type)"
-                                [attr.data-testid]="'type-section-' + group.type"
-                                (animate.leave)="leaveCard($event)"
-                            >
-                                <zx-account-section-header
-                                    [type]="group.type"
-                                    [count]="group.accounts.length"
-                                    [figure]="group.figure"
-                                    [headingId]="headingId(group.type)"
-                                />
-                                <div class="flex flex-1 flex-col divide-y divide-outline-variant">
-                                    @for (account of group.accounts; track account.id; let index = $index) {
-                                        <zx-account-card
-                                            class="zx-item-in"
-                                            [style.--zx-index]="stagger(group.offset + index)"
-                                            (animate.leave)="leaveCard($event)"
-                                            [account]="account"
-                                            [canWrite]="canWrite()"
-                                            [due]="dues().get(account.id) ?? null"
-                                            (remove)="confirmRemove($event)"
-                                        />
-                                    }
-                                </div>
-                                @if (group.type === "CASH" && canWrite()) {
-                                    <div
-                                        class="flex flex-wrap items-center justify-between gap-x-gutter-sm border-t border-outline-variant bg-surface-container-low px-gutter-md py-gutter-xs sm:px-gutter-lg"
-                                    >
-                                        <span class="text-body-md text-on-surface-variant">{{
-                                            texts.addCashPrompt
-                                        }}</span>
-                                        <a
-                                            class="inline-flex min-h-11 items-center rounded font-label text-label-md text-primary whitespace-nowrap hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                            [routerLink]="cashLink"
-                                            [relativeTo]="null"
-                                            queryParamsHandling="preserve"
-                                            data-testid="add-cash"
-                                            >{{ texts.addCash }}</a
-                                        >
-                                    </div>
-                                }
-                            </section>
+                </div>
+                @if (accounts(); as list) {
+                    @if (list.length > 0) {
+                        <zx-account-summary-strip [totals]="totals()" />
+                    }
+                } @else if (error() === null) {
+                    <div
+                        class="flex flex-col gap-gutter-sm md:grid md:grid-cols-3 md:gap-gutter-md md:border-t md:border-outline-variant md:pt-gutter-md"
+                        aria-hidden="true"
+                        data-testid="accounts-strip-skeleton"
+                    >
+                        @for (item of strip; track item) {
+                            <div class="zx-skeleton-block h-[76px] rounded-md bg-surface-container-high"></div>
                         }
                     </div>
                 }
-            } @else {
-                <zx-skeleton kind="card" [rows]="6" />
-            }
-        </section>
+            </section>
+
+            <section aria-labelledby="accounts-list-heading" class="flex flex-col gap-gutter-lg">
+                <p #heading id="accounts-list-heading" tabindex="-1" class="sr-only focus:outline-none">
+                    {{ texts.listRegion }}
+                </p>
+                @if (error() !== null) {
+                    <zx-error-state [error]="error()" (retry)="load()" />
+                } @else if (accounts(); as list) {
+                    @if (list.length === 0) {
+                        <section
+                            aria-labelledby="accounts-empty-title"
+                            class="zx-content-in mx-auto flex w-full max-w-lg flex-col items-center gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg text-center sm:p-gutter-xl"
+                            data-testid="accounts-empty"
+                        >
+                            <span
+                                class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-container text-on-primary-container"
+                                aria-hidden="true"
+                            >
+                                <span class="material-symbols-outlined text-title-lg">credit_card</span>
+                            </span>
+                            <div class="flex flex-col gap-gutter-xs">
+                                <h2
+                                    id="accounts-empty-title"
+                                    class="font-headline text-headline-md text-on-surface text-balance"
+                                >
+                                    {{ texts.emptyTitle }}
+                                </h2>
+                                <p class="m-0 text-body-md text-on-surface-variant text-pretty">
+                                    {{ canWrite() ? texts.emptyMessage : texts.emptyReaderMessage }}
+                                </p>
+                            </div>
+                            @if (canWrite()) {
+                                <a
+                                    [class]="newClasses"
+                                    [routerLink]="newLink"
+                                    [relativeTo]="null"
+                                    queryParamsHandling="preserve"
+                                >
+                                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                                    {{ texts.newAccount }}
+                                </a>
+                            }
+                        </section>
+                    } @else {
+                        @if (dueUnavailable()) {
+                            <zx-alert variant="info" icon="info" data-testid="due-unavailable">{{
+                                texts.dueUnavailable
+                            }}</zx-alert>
+                        }
+                        <div class="grid grid-cols-1 items-stretch gap-gutter-lg lg:grid-cols-2">
+                            @for (group of groups(); track group.type) {
+                                <section
+                                    class="zx-content-in flex flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface"
+                                    [class]="
+                                        group.type === 'CREDIT'
+                                            ? 'lg:col-span-2 md:mb-gutter-sm'
+                                            : group.wide
+                                              ? 'lg:col-span-2'
+                                              : ''
+                                    "
+                                    [attr.aria-labelledby]="headingId(group.type)"
+                                    [attr.data-testid]="'type-section-' + group.type"
+                                    (animate.leave)="leaveCard($event)"
+                                >
+                                    <zx-account-section-header
+                                        [type]="group.type"
+                                        [count]="group.accounts.length"
+                                        [figure]="group.figure"
+                                        [headingId]="headingId(group.type)"
+                                    />
+                                    <div class="flex flex-1 flex-col divide-y divide-outline-variant">
+                                        @for (account of group.accounts; track account.id; let index = $index) {
+                                            <zx-account-card
+                                                class="zx-item-in"
+                                                [style.--zx-index]="stagger(group.offset + index)"
+                                                (animate.leave)="leaveCard($event)"
+                                                [account]="account"
+                                                [canWrite]="canWrite()"
+                                                [due]="dues().get(account.id) ?? null"
+                                                (remove)="confirmRemove($event)"
+                                            />
+                                        }
+                                    </div>
+                                    @if (group.type === "CASH" && canWrite()) {
+                                        <div
+                                            class="flex items-center justify-between gap-gutter-sm border-t border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm md:px-gutter-lg md:py-gutter-md"
+                                        >
+                                            <span class="font-body text-body-md text-on-surface-variant"
+                                                ><span class="md:hidden">{{ texts.addCashPromptShort }}</span
+                                                ><span class="max-md:hidden">{{ texts.addCashPrompt }}</span></span
+                                            >
+                                            <a
+                                                class="inline-flex min-h-11 items-center rounded font-label text-label-lg text-primary underline whitespace-nowrap md:text-label-md md:no-underline md:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                                [routerLink]="cashLink"
+                                                [relativeTo]="null"
+                                                queryParamsHandling="preserve"
+                                                data-testid="add-cash"
+                                                >{{ texts.addCash }}</a
+                                            >
+                                        </div>
+                                    }
+                                </section>
+                            }
+                        </div>
+                    }
+                } @else {
+                    <zx-accounts-skeleton />
+                }
+            </section>
+        </div>
     `,
 })
 export class AccountsPageComponent {
@@ -219,9 +232,10 @@ export class AccountsPageComponent {
     protected readonly error = signal<unknown>(null);
     protected readonly canWrite = computed(() => this.auth.role() !== "READER");
     protected readonly totals = computed(() => accountTotals(this.accounts() ?? []));
+    protected readonly strip = [1, 2, 3];
     protected readonly introClasses = computed(() =>
-        (this.accounts()?.length ?? 0) > 0
-            ? "flex flex-col gap-gutter-lg rounded-lg border border-outline-variant bg-surface p-gutter-md sm:p-gutter-lg"
+        (this.accounts()?.length ?? 0) > 0 || (this.accounts() === null && this.error() === null)
+            ? "flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-md md:gap-gutter-lg md:p-gutter-xl"
             : "flex flex-col gap-gutter-md",
     );
     protected readonly dueUnavailable = computed(
