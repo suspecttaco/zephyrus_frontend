@@ -31,8 +31,6 @@ export const ACCOUNT_TEXTS = {
     addCash: "+ Agregar efectivo",
     detail: "Detalle",
     detailOf: (name: string) => `Ver detalle de ${name}`,
-    cutoffsShort: "Cortes",
-    cutoffsOf: (name: string) => `Ver cortes de ${name}`,
     listSubtitle: "Tus cuentas personales nunca aparecen en las vistas compartidas del grupo.",
     listRegion: "Lista de cuentas",
     typeCount: (count: number) => (count === 1 ? "1 cuenta" : `${String(count)} cuentas`),

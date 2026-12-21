@@ -106,13 +106,6 @@ const WARNING_PERCENT = 90;
                     <div class="flex items-center gap-gutter-md md:contents">
                         <a
                             [class]="creditLinkClasses"
-                            [routerLink]="cutoffsLink()"
-                            data-testid="account-cutoffs-link"
-                            [attr.aria-label]="texts.cutoffsOf(account().name)"
-                            >{{ texts.cutoffsShort }}</a
-                        >
-                        <a
-                            [class]="creditLinkClasses"
                             [routerLink]="['/cuentas', account().id]"
                             [attr.aria-label]="texts.detailOf(account().name)"
                             >{{ texts.detail }}</a
@@ -202,9 +195,6 @@ export class AccountCardComponent {
     protected readonly titleId = computed(() => `zx-account-${this.account().id}`);
     protected readonly credit = computed(() => isCredit(this.account().type));
     protected readonly editLink = computed(() => modalLink("cuenta", this.account().id, "editar"));
-    protected readonly cutoffsLink = computed(() =>
-        this.account().cutOffDay === null ? ["/cortes"] : ["/cortes", this.account().id],
-    );
     protected readonly percent = computed(() =>
         usagePercent(this.account().creditLimitInCents, this.account().availableCreditInCents),
     );

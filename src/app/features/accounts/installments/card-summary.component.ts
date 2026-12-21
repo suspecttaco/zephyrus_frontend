@@ -73,7 +73,7 @@ const WARNING_DAYS = 3;
                         @if (data.cutOffDay !== null) {
                             <a
                                 class="inline-flex min-h-11 w-fit items-center rounded font-label text-label-md text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                [routerLink]="['/cortes', data.accountId]"
+                                [routerLink]="['/cuentas', data.accountId]"
                                 data-testid="summary-cutoffs-link"
                                 >{{ texts.cutoffsLink }}<span class="sr-only"> de {{ data.name }}</span></a
                             >

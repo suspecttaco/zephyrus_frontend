@@ -105,7 +105,7 @@ const CHIP = "items-center rounded-full px-gutter-sm py-0.5 font-label text-labe
             @if (canWrite()) {
                 <div
                     class="flex flex-col gap-gutter-xs md:pl-14"
-                    [class.max-md:hidden]="!editPolicy().canEdit && !canRegisterDebt()"
+                    [class.max-md:hidden]="!mobileActions() || (!editPolicy().canEdit && !canRegisterDebt())"
                 >
                     <div
                         class="flex items-center gap-gutter-md md:flex-wrap"
@@ -185,6 +185,8 @@ export class AccountMovementRowComponent {
     readonly names = input<ReadonlyMap<string, string> | null>(null);
     readonly index = input(0);
     readonly canWrite = input(false);
+    // El mockup móvil del ciclo de la tarjeta dibuja filas sin acciones.
+    readonly mobileActions = input(true);
     readonly removeRequested = output<Movement>();
 
     protected readonly texts = MOVEMENT_TEXTS;

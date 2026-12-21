@@ -21,6 +21,7 @@ type Pending = "pay" | "cancel";
                         zxButton
                         type="button"
                         class="w-full sm:w-auto"
+                        [class.rounded-full!]="pill()"
                         data-testid="pay"
                         [blocked]="cycleConflict() !== null || busy()"
                         [loading]="pending() === 'pay'"
@@ -36,6 +37,7 @@ type Pending = "pay" | "cancel";
                         type="button"
                         variant="secondary"
                         class="w-full sm:w-auto"
+                        [class.rounded-full!]="pill()"
                         data-testid="advance"
                         [blocked]="busy()"
                         [attr.aria-expanded]="panelOpen() ? 'true' : 'false'"
@@ -50,6 +52,7 @@ type Pending = "pay" | "cancel";
                         type="button"
                         variant="secondary"
                         class="w-full sm:w-auto"
+                        [class.rounded-full!]="pill()"
                         data-testid="cancel-plan"
                         [blocked]="busy()"
                         [loading]="pending() === 'cancel'"
@@ -104,6 +107,8 @@ export class InstallmentActionsComponent {
     readonly cardName = input.required<string>();
     readonly cycleConflict = input<CycleConflict | null>(null);
     readonly canWrite = input(false);
+    // La tarjeta del detalle de la cuenta dibuja los botones como píldoras.
+    readonly pill = input(false);
     readonly changed = output<InstallmentPurchase>();
     readonly gone = output();
 

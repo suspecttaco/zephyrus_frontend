@@ -4,13 +4,13 @@ import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { buttonClasses, ErrorStateComponent, HeaderContext, onModalOutcome } from "@app/shared";
 import { firstValueFrom } from "rxjs";
-import { AccountDetailHeaderComponent } from "./account-detail-header.component";
 import { AccountDetailSkeletonComponent } from "./account-detail-skeleton.component";
-import { AccountInstallmentsComponent } from "./account-installments.component";
-import { AccountMetricsComponent } from "./account-metrics.component";
 import { isCredit, type AccountSummary } from "./account-model";
 import { AccountRemoval } from "./account-removal.service";
 import { AccountsApi } from "./accounts-api.service";
+import { CardDetailComponent } from "./card/card-detail.component";
+import type { CardCutoff } from "./cutoffs/cutoff-model";
+import { CutoffsApi } from "./cutoffs/cutoffs-api.service";
 import { ACCOUNT_TEXTS } from "./accounts-texts";
 import { MovementsSectionComponent } from "./movements/movements-section.component";
 import { PlainAccountSummaryComponent } from "./plain-account-summary.component";
@@ -27,10 +27,8 @@ const ICON_LINK =
     selector: "zx-account-detail-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        AccountDetailHeaderComponent,
         AccountDetailSkeletonComponent,
-        AccountInstallmentsComponent,
-        AccountMetricsComponent,
+        CardDetailComponent,
         ErrorStateComponent,
         MovementsSectionComponent,
         PlainAccountSummaryComponent,
@@ -54,32 +52,14 @@ const ICON_LINK =
             </div>
         } @else if (summary(); as data) {
             @if (credit()) {
-                <div class="flex flex-col gap-gutter-lg">
-                    <a [class]="backClasses" routerLink="/cuentas">
-                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
-                        {{ texts.backToList }}
-                    </a>
-                    <zx-account-detail-header
-                        class="zx-item-in"
+                <div class="md:mx-2 md:pt-gutter-md lg:-mx-2 lg:pt-0">
+                    <zx-card-detail
+                        class="mx-auto w-full max-w-[69rem]"
                         [data]="data"
+                        [statementSource]="cutoffRow()"
                         [canWrite]="canWrite()"
+                        [reloadToken]="reloads()"
                         (remove)="confirmRemove()"
-                    />
-                    <zx-account-metrics style="--zx-index: 1" class="zx-item-in" [data]="data" />
-                    <zx-account-installments
-                        style="--zx-index: 2"
-                        class="zx-item-in"
-                        [items]="data.pendingInstallments"
-                        [total]="data.nextInstallmentsTotalInCents"
-                        [accountId]="data.accountId"
-                        [canWrite]="canWrite()"
-                    />
-                    <zx-movements-section
-                        style="--zx-index: 3"
-                        class="zx-item-in"
-                        [accountId]="data.accountId"
-                        [accountName]="data.name"
-                        [canWrite]="canWrite()"
                         (changed)="refreshSummary()"
                     />
                 </div>
@@ -118,6 +98,7 @@ const ICON_LINK =
 })
 export class AccountDetailPageComponent {
     private readonly api = inject(AccountsApi);
+    private readonly cutoffs = inject(CutoffsApi);
     private readonly auth = inject(AuthService);
     private readonly removal = inject(AccountRemoval);
     private readonly router = inject(Router);
@@ -129,6 +110,9 @@ export class AccountDetailPageComponent {
     protected readonly plainBackClasses = BACK_LINK;
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly summary = signal<AccountSummary | null>(null);
+    // `AccountSummary` no trae el estado de cuenta cerrado: sale de la fila de la cuenta en `GET /cuentas/cortes`; sin ella la vista no se bloquea.
+    protected readonly cutoffRow = signal<CardCutoff | null>(null);
+    protected readonly reloads = signal(0);
     protected readonly error = signal<unknown>(null);
     protected readonly notFound = computed(() => {
         const error = this.error();
@@ -144,7 +128,7 @@ export class AccountDetailPageComponent {
         const headerContext = inject(HeaderContext);
         effect((onCleanup) => {
             const data = this.summary();
-            if (data !== null && !isCredit(data.type)) {
+            if (data !== null) {
                 onCleanup(
                     headerContext.connect({
                         title: data.name,
@@ -157,6 +141,7 @@ export class AccountDetailPageComponent {
         void this.load();
         onModalOutcome(["account-saved"], (event) => {
             if (event.id === this.accountId) {
+                this.reloads.update((value) => value + 1);
                 void this.refreshSummary();
             }
         });
@@ -170,6 +155,7 @@ export class AccountDetailPageComponent {
             const data = await firstValueFrom(this.api.summary(this.accountId));
             if (current === this.attempt) {
                 this.summary.set(data);
+                void this.loadCutoffRow(data, current);
             }
         } catch (error) {
             if (current === this.attempt) {
@@ -184,9 +170,27 @@ export class AccountDetailPageComponent {
             const data = await firstValueFrom(this.api.summary(this.accountId));
             if (current === this.attempt) {
                 this.summary.set(data);
+                void this.loadCutoffRow(data, current);
             }
         } catch {
             return;
+        }
+    }
+
+    private async loadCutoffRow(data: AccountSummary, attempt: number): Promise<void> {
+        if (!isCredit(data.type)) {
+            this.cutoffRow.set(null);
+            return;
+        }
+        try {
+            const rows = await firstValueFrom(this.cutoffs.list());
+            if (attempt === this.attempt) {
+                this.cutoffRow.set(rows.find((row) => row.accountId === data.accountId) ?? null);
+            }
+        } catch {
+            if (attempt === this.attempt) {
+                this.cutoffRow.set(null);
+            }
         }
     }
 

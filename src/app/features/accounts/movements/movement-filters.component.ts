@@ -13,6 +13,7 @@ import {
     type AnimationCallbackEvent,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { RouterLink } from "@angular/router";
 import { debounceTime, Subject, tap } from "rxjs";
 import {
     buttonClasses,
@@ -49,7 +50,7 @@ let nextPanelId = 0;
 @Component({
     selector: "zx-movement-filters",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AccountMultiFilterComponent, ChipGroupComponent, DateFieldComponent, SelectFieldComponent],
+    imports: [AccountMultiFilterComponent, ChipGroupComponent, DateFieldComponent, RouterLink, SelectFieldComponent],
     host: { class: "flex flex-col gap-gutter-md" },
     template: `
         @if (accounts() !== null) {
@@ -97,16 +98,28 @@ let nextPanelId = 0;
                         </button>
                     }
                 </div>
-                <button
-                    type="button"
-                    class="hidden min-h-10 items-center gap-gutter-xs rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-md text-on-surface transition-colors duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:inline-flex"
-                    [attr.aria-expanded]="open() ? 'true' : 'false'"
-                    [attr.aria-controls]="panelId"
-                    (click)="toggle()"
-                >
-                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">tune</span>
-                    {{ texts.moreFilters }}
-                </button>
+                @if (moreLink(); as link) {
+                    <a
+                        class="hidden min-h-10 items-center gap-gutter-xs rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-md text-on-surface transition-colors duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:inline-flex"
+                        [routerLink]="link.commands"
+                        [queryParams]="link.query"
+                        data-testid="more-filters-link"
+                    >
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">tune</span>
+                        {{ texts.moreFilters }}
+                    </a>
+                } @else {
+                    <button
+                        type="button"
+                        class="hidden min-h-10 items-center gap-gutter-xs rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-md text-on-surface transition-colors duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:inline-flex"
+                        [attr.aria-expanded]="open() ? 'true' : 'false'"
+                        [attr.aria-controls]="panelId"
+                        (click)="toggle()"
+                    >
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">tune</span>
+                        {{ texts.moreFilters }}
+                    </button>
+                }
             </div>
         } @else {
             <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
@@ -180,6 +193,8 @@ export class MovementFiltersComponent implements OnInit {
     readonly changed = output<Partial<MovementFilters>>();
     readonly cleared = output();
     readonly design = input<"default" | "account">("default");
+    // En el ciclo de una tarjeta los filtros finos viven en Movimientos: «Más filtros» enlaza allí en vez de abrir el panel.
+    readonly moreLink = input<{ commands: readonly string[]; query: Record<string, string> } | null>(null);
     readonly accounts = input<readonly AccountOption[] | null>(null);
     readonly selectedIds = input<readonly string[]>([]);
     readonly query = input("");
