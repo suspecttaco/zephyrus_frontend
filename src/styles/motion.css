@@ -36,6 +36,10 @@
     animation: zx-sheet-in var(--duration-surface-enter) var(--ease-surface-enter) backwards;
 }
 
+.zx-sheet-fit {
+    transition: height var(--zx-duration-base) var(--zx-ease-enter);
+}
+
 .zx-sheet-out {
     animation: zx-sheet-out var(--duration-surface-exit) var(--ease-surface-exit) forwards;
 }
@@ -276,6 +280,10 @@ details[open] > .zx-details-body {
 
     .zx-value-flash {
         animation-duration: var(--zx-duration-fast) !important;
+    }
+
+    .zx-sheet-fit {
+        transition: none !important;
     }
 
     .zx-skeleton-block,

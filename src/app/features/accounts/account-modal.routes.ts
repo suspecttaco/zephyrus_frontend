@@ -15,7 +15,7 @@ export const accountModalRoutes: Routes = [
         loadComponent: loadHost,
         canActivate: [writeAccessGuard],
         canDeactivate: [modalLeaveGuard],
-        data: { modal: { load: loadForm, size: "xl", tall: true, discard: ACCOUNT_TEXTS } satisfies ModalRouteData },
+        data: { modal: { load: loadForm, size: "xl", discard: ACCOUNT_TEXTS } satisfies ModalRouteData },
     },
     {
         path: "cuenta/:id/editar",

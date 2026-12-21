@@ -8,7 +8,7 @@ const loadHost = () => import("@app/shared/modal/modal-route-host.component").th
 const loadForm = () => import("./installment-form-dialog.component").then((m) => m.InstallmentFormDialogComponent);
 
 const data = {
-    modal: { load: loadForm, size: "2xl", tall: true, discard: INSTALLMENT_DISCARD_TEXTS } satisfies ModalRouteData,
+    modal: { load: loadForm, size: "2xl", discard: INSTALLMENT_DISCARD_TEXTS } satisfies ModalRouteData,
 };
 
 // Con la tarjeta en la ruta, el formulario la trae elegida; sin ella, muestra la lista de tarjetas.

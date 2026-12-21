@@ -1,12 +1,15 @@
 import {
+    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
     DOCUMENT,
     computed,
+    ElementRef,
     inject,
     input,
     signal,
+    viewChild,
 } from "@angular/core";
 import { IconButtonComponent } from "../button/icon-button.component";
 import { SHARED_TEXTS } from "../texts";
@@ -21,14 +24,16 @@ const SHEET_GAP_PX = 8;
     host: {
         "[class]": "classes()",
         "[style.max-height]": "height()",
-        "[style.height]": "tallHeight()",
+        "[style.height]": "sheetHeight()",
         "[class.zx-surface-in]": "!session().mobile() && !session().closing()",
         "[class.zx-surface-out]": "!session().mobile() && session().closing()",
         "[class.zx-sheet-panel]": "session().mobile() && !session().closing()",
+        "[class.zx-sheet-fit]": "session().mobile()",
         "[class.zx-sheet-out]": "session().mobile() && session().closing()",
     },
     template: `
         <header
+            #head
             class="flex shrink-0 items-start justify-between gap-gutter-md border-b border-outline-variant px-gutter-md py-gutter-md sm:px-gutter-lg"
         >
             <div class="flex min-w-0 flex-col gap-gutter-xs">
@@ -54,10 +59,13 @@ const SHEET_GAP_PX = 8;
                 <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
             </button>
         </header>
-        <div class="min-h-0 flex-1 overflow-y-auto px-gutter-md py-gutter-md sm:px-gutter-lg sm:py-gutter-lg">
-            <ng-content />
+        <div #body class="min-h-0 flex-1 overflow-y-auto px-gutter-md py-gutter-md sm:px-gutter-lg sm:py-gutter-lg">
+            <div #inner><ng-content /></div>
         </div>
-        <footer class="shrink-0 border-t border-outline-variant px-gutter-md py-gutter-md empty:hidden sm:px-gutter-lg">
+        <footer
+            #foot
+            class="shrink-0 border-t border-outline-variant px-gutter-md py-gutter-md empty:hidden sm:px-gutter-lg"
+        >
             <ng-content select="[zxModalFooter]" />
         </footer>
     `,
@@ -83,12 +91,29 @@ export class ModalFrameComponent {
         const visible = this.visible();
         return visible === null ? "92dvh" : `min(92dvh, ${String(visible - SHEET_GAP_PX)}px)`;
     });
-    protected readonly tallHeight = computed(() =>
-        this.session().mobile() && this.session().tall ? this.height() : null,
-    );
+    private readonly viewportHeight = signal(0);
+    // Alto natural de la hoja (cabecera, contenido y pie); la hoja se ajusta a él hasta el tope y anima el cambio.
+    private readonly natural = signal<number | null>(null);
+    private readonly head = viewChild.required<ElementRef<HTMLElement>>("head");
+    private readonly body = viewChild.required<ElementRef<HTMLElement>>("body");
+    private readonly inner = viewChild.required<ElementRef<HTMLElement>>("inner");
+    private readonly foot = viewChild.required<ElementRef<HTMLElement>>("foot");
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+    protected readonly sheetHeight = computed(() => {
+        const natural = this.natural();
+        if (!this.session().mobile() || natural === null) {
+            return null;
+        }
+        const visible = this.visible();
+        const cap = Math.min(this.viewportHeight() * 0.92, visible === null ? Infinity : visible - SHEET_GAP_PX);
+        return `${String(Math.min(natural, cap))}px`;
+    });
 
     constructor() {
-        const viewport = inject(DOCUMENT).defaultView?.visualViewport;
+        const view = inject(DOCUMENT).defaultView;
+        this.viewportHeight.set(view?.innerHeight ?? 0);
+        const viewport = view?.visualViewport;
         if (viewport) {
             const sync = () => {
                 this.visible.set(viewport.height);
@@ -99,5 +124,32 @@ export class ModalFrameComponent {
                 viewport.removeEventListener("resize", sync);
             });
         }
+        afterNextRender(() => {
+            if (typeof ResizeObserver === "undefined") {
+                return;
+            }
+            const measure = () => {
+                const frame = getComputedStyle(this.host.nativeElement);
+                const body = getComputedStyle(this.body().nativeElement);
+                const total =
+                    this.head().nativeElement.offsetHeight +
+                    this.foot().nativeElement.offsetHeight +
+                    this.inner().nativeElement.offsetHeight +
+                    (parseFloat(body.paddingTop) || 0) +
+                    (parseFloat(body.paddingBottom) || 0) +
+                    (parseFloat(frame.borderTopWidth) || 0) +
+                    (parseFloat(frame.paddingBottom) || 0);
+                this.natural.set(Math.ceil(total));
+                this.viewportHeight.set(view?.innerHeight ?? 0);
+            };
+            const observer = new ResizeObserver(measure);
+            for (const part of [this.head(), this.inner(), this.foot()]) {
+                observer.observe(part.nativeElement);
+            }
+            measure();
+            inject(DestroyRef).onDestroy(() => {
+                observer.disconnect();
+            });
+        });
     }
 }

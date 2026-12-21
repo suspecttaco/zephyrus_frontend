@@ -21,7 +21,6 @@ export class ModalSession {
     constructor(
         readonly params: ParamMap,
         readonly size: ModalSize,
-        readonly tall: boolean,
         readonly titleId: string,
         readonly descriptionId: string,
         private readonly host: ModalHost,

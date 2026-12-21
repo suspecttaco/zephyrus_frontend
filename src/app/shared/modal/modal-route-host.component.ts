@@ -24,7 +24,6 @@ import { ModalSession, type ModalData, type ModalHost, type ModalSize } from "./
 export interface ModalRouteData {
     load: () => Promise<Type<unknown>>;
     size: ModalSize;
-    tall?: boolean;
     discard: UnsavedChangesTexts;
 }
 
@@ -56,14 +55,7 @@ export class ModalRouteHostComponent implements ModalHost, OnDestroy {
 
     constructor() {
         const id = nextFieldId();
-        this.session = new ModalSession(
-            this.params,
-            this.config.size,
-            this.config.tall ?? false,
-            `${id}-title`,
-            `${id}-description`,
-            this,
-        );
+        this.session = new ModalSession(this.params, this.config.size, `${id}-title`, `${id}-description`, this);
         this.session.mobile.set(this.breakpoints.isMatched(MOBILE_SHEET_QUERY));
         this.breakpoints
             .observe(MOBILE_SHEET_QUERY)
