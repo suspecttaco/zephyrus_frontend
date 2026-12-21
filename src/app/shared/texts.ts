@@ -4,6 +4,7 @@ export const SHARED_TEXTS = {
     retry: "Reintentar",
     cancel: "Cancelar",
     closeDialog: "Cerrar",
+    closeModal: "Cerrar modal",
     loading: "Cargando…",
     pagination: "Paginación",
     previousPage: "Anterior",

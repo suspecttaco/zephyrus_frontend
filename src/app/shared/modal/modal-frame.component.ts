@@ -48,10 +48,10 @@ const SHEET_GAP_PX = 8;
                 zxIconButton
                 type="button"
                 class="rounded-full"
-                [label]="texts.closeDialog"
+                [label]="texts.closeModal"
                 (click)="session().requestClose()"
             >
-                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">close</span>
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
             </button>
         </header>
         <div class="min-h-0 flex-1 overflow-y-auto px-gutter-md py-gutter-md sm:px-gutter-lg sm:py-gutter-lg">
