@@ -11,7 +11,7 @@ import {
     settleViaApi,
 } from "./support/balances";
 import { contrast } from "./support/contrast";
-import { expectTouchTarget } from "./support/geometry";
+import { controlMin, expectTouchTarget } from "./support/geometry";
 import type { TestUser } from "./support/users";
 
 const cards = (page: Page) => page.getByRole("list", { name: "Balance neto de cada miembro" }).getByRole("listitem");
@@ -69,16 +69,16 @@ test.describe("balances y plan", () => {
         await expect(page.getByTestId("plan-note")).toContainText("No crea liquidaciones ni mueve dinero.");
         await expect(page.getByRole("button", { name: /Saldar|Notificar/ })).toHaveCount(0);
         await expect(page.getByTestId("plan-settle-link")).toHaveAttribute("href", "/liquidaciones");
-        await expect(page.getByTestId("plan-settle-link")).toHaveText("Saldar o ver liquidaciones");
+        await expect(page.getByTestId("plan-settle-link")).toContainText("Saldar o ver liquidaciones");
 
         await expect(page.getByTestId("summary-total")).toHaveText("$150.00");
         await expect(page.getByTestId("summary-count")).toHaveText("2 gastos");
         const categories = page.getByTestId("category-row");
         await expect(categories).toHaveCount(2);
         await expect(categories.nth(0)).toContainText("Renta");
-        await expect(categories.nth(0)).toContainText("80 %");
+        await expect(categories.nth(0)).toContainText("80%");
         await expect(categories.nth(1)).toContainText("Entretenimiento");
-        await expect(categories.nth(1)).toContainText("20 %");
+        await expect(categories.nth(1)).toContainText("20%");
         const payers = page.getByTestId("payer-row");
         await expect(payers).toHaveCount(2);
         await expect(payers.nth(0)).toContainText("Tú");
@@ -182,6 +182,29 @@ test.describe("balances y plan", () => {
     });
 });
 
+test.describe("volver al grupo", () => {
+    test("desde Balances y desde Mi parte el vínculo lleva al panel del hogar activo", async ({ page, request }) => {
+        test.skip(test.info().project.name === "mobile", "En móvil el regreso es la flecha de la cabecera");
+        const s = await seedBalancesScenario(request, page);
+        await open(page, s.ana, "/balances");
+        await expect(page.getByTestId("back-to-group")).toHaveText(/Volver al grupo/);
+        await page.getByTestId("back-to-group").click();
+        await expect(page).toHaveURL(`/grupo/${s.group.id}`);
+        await page.goto("/balances/mi-parte");
+        await page.getByTestId("back-to-group").click();
+        await expect(page).toHaveURL(`/grupo/${s.group.id}`);
+    });
+
+    test("en móvil la flecha de la cabecera regresa al panel del grupo", async ({ page, request }) => {
+        test.skip(test.info().project.name !== "mobile", "La flecha de la cabecera solo existe en móvil");
+        const s = await seedBalancesScenario(request, page);
+        await open(page, s.ana, "/balances");
+        await expect(page.getByTestId("back-to-group")).toBeHidden();
+        await page.getByRole("link", { name: "Volver a hogar" }).click();
+        await expect(page).toHaveURL(`/grupo/${s.group.id}`);
+    });
+});
+
 test.describe("mi parte", () => {
     test("la vista de Luis: lo que debe, sus contrapartes y sus pagos pendientes", async ({ page, request }) => {
         const s = await seedBalancesScenario(request, page);
@@ -228,9 +251,13 @@ test.describe("mi parte", () => {
         }
         await open(page, s.luis, "/balances/mi-parte");
         await expect(lines(page)).toHaveCount(20);
-        await expect(page.getByText("Página 1 de 2")).toBeVisible();
+        await expect(
+            test.info().project.name === "mobile"
+                ? page.getByText("Página 1 de 2")
+                : page.getByRole("button", { name: "Página 2" }),
+        ).toBeVisible();
         const next = page.getByRole("button", { name: "Siguiente" });
-        await expectTouchTarget(next, { axis: "height" });
+        await expectTouchTarget(next, { axis: "height", minimum: controlMin(test.info().project.name) });
         await next.click();
         await expect(page).toHaveURL(/pagina=2$/);
         await expect(lines(page)).toHaveCount(5);
@@ -254,7 +281,9 @@ test.describe("mi parte", () => {
         await page.getByLabel("Persona", { exact: true }).selectOption({ label: anonymous(s.ana.id) });
         await expect(page).toHaveURL(new RegExp(`persona=${s.ana.id}`));
         await expect(lines(page)).toHaveCount(20);
-        await page.getByRole("button", { name: "Limpiar filtros" }).first().click();
+        await expect(page.getByRole("button", { name: "Limpiar filtros" })).toHaveCount(0);
+        await page.getByLabel("Persona", { exact: true }).selectOption({ label: "Todas" });
+        await page.getByLabel("Dirección", { exact: true }).selectOption({ label: "Todas" });
         await expect(page).toHaveURL("/balances/mi-parte");
     });
 
@@ -372,8 +401,9 @@ test.describe("aspecto y movimiento", () => {
             await open(page, s.luis, "/balances");
             await expect(cards(page)).toHaveCount(4);
             expect(await overflow(page)).toBeLessThanOrEqual(0);
+            const minimum = controlMin(test.info().project.name);
             for (const control of [tab(page, "Balances y plan"), tab(page, "Mi parte"), refresh(page)]) {
-                await expectTouchTarget(control, { axis: "height" });
+                await expectTouchTarget(control, { axis: "height", minimum });
             }
 
             const amount = cards(page).nth(1).getByTestId("net-amount");
@@ -400,11 +430,11 @@ test.describe("aspecto y movimiento", () => {
             await tab(page, "Mi parte").click();
             await expect(lines(page)).toHaveCount(1);
             expect(await overflow(page)).toBeLessThanOrEqual(0);
-            await expectTouchTarget(page.getByLabel("Origen", { exact: true }), { axis: "height" });
-            await expectTouchTarget(page.getByLabel("Dirección", { exact: true }), { axis: "height" });
-            await expectTouchTarget(page.getByLabel("Persona", { exact: true }), { axis: "height" });
-            await expectTouchTarget(page.getByTestId("person-link").first(), { axis: "height" });
-            await expectTouchTarget(lines(page).first().getByRole("link"), { axis: "height" });
+            await expectTouchTarget(page.getByLabel("Origen", { exact: true }), { axis: "height", minimum });
+            await expectTouchTarget(page.getByLabel("Dirección", { exact: true }), { axis: "height", minimum });
+            await expectTouchTarget(page.getByLabel("Persona", { exact: true }), { axis: "height", minimum });
+            await expectTouchTarget(page.getByTestId("person-link").first(), { axis: "height", minimum });
+            await expectTouchTarget(lines(page).first().getByRole("link"), { axis: "height", minimum });
             const lineAmount = lines(page).first().getByTestId("line-amount");
             const lineColors = await lineAmount.evaluate((el) => ({
                 color: getComputedStyle(el).color,
@@ -414,12 +444,49 @@ test.describe("aspecto y movimiento", () => {
 
             await tab(page, "Mi parte").focus();
             await page.keyboard.press("ArrowLeft");
+            await expect(tab(page, "Balances y plan")).toBeFocused();
+            await expect(page).toHaveURL("/balances/mi-parte");
+            await page.keyboard.press("Enter");
             await expect(page).toHaveURL("/balances");
             await expect(tab(page, "Balances y plan")).toHaveAttribute("aria-selected", "true");
-            await expect(tab(page, "Balances y plan")).toBeFocused();
+            await tab(page, "Balances y plan").focus();
             await page.keyboard.press("ArrowRight");
+            await expect(tab(page, "Mi parte")).toBeFocused();
+            await page.keyboard.press("Enter");
             await expect(page).toHaveURL("/balances/mi-parte");
         });
+    }
+
+    for (const [label, size] of [
+        ["móvil", { width: 360, height: 800 }],
+        ["escritorio", { width: 1280, height: 800 }],
+    ] as const) {
+        for (const dark of [false, true]) {
+            test(`Balances y Mi parte no desbordan con nombres de 200 caracteres en ${label}, tema ${dark ? "oscuro" : "claro"}`, async ({
+                page,
+                request,
+            }) => {
+                await page.setViewportSize(size);
+                const s = await seedBalancesScenario(request, page, {
+                    groupName: "H".repeat(120),
+                    withExpenses: false,
+                });
+                await s.expenses.ana.create({
+                    groupId: s.group.id,
+                    categoryId: s.categories["Alimentos"] ?? "",
+                    description: "D".repeat(200),
+                    amountInCents: 123_456,
+                    participants: [s.ana.id, s.luis.id, s.mariana.id],
+                });
+                await useTheme(page, dark);
+                await open(page, s.luis, "/balances");
+                await expect(cards(page)).toHaveCount(4);
+                expect(await overflow(page)).toBeLessThanOrEqual(0);
+                await tab(page, "Mi parte").click();
+                await expect(lines(page)).toHaveCount(1);
+                expect(await overflow(page)).toBeLessThanOrEqual(0);
+            });
+        }
     }
 
     test("con movimiento reducido no quedan elementos retenidos al actualizar y cambiar de pestaña", async ({
@@ -436,7 +503,8 @@ test.describe("aspecto y movimiento", () => {
         await expect(page.getByTestId("my-share-headline")).toBeVisible();
         await page.getByTestId("person-link").first().click();
         await expect(page).toHaveURL(/persona=/);
-        await page.getByRole("button", { name: "Limpiar filtros" }).first().click();
+        await page.getByLabel("Persona", { exact: true }).selectOption({ label: "Todas" });
+        await expect(page).toHaveURL("/balances/mi-parte");
         await tab(page, "Balances y plan").click();
         await expect(planRows(page)).toHaveCount(2);
         await expect(page.locator(".zx-item-out, .zx-pane-out-backward, .zx-pane-out-forward")).toHaveCount(0);

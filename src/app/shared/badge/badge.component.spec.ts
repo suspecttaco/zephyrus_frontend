@@ -5,11 +5,12 @@ import { BadgeComponent, type BadgeTone } from "./badge.component";
 
 @Component({
     imports: [BadgeComponent],
-    template: `<zx-badge [tone]="tone()" [icon]="icon()">En 3 días</zx-badge>`,
+    template: `<zx-badge [tone]="tone()" [icon]="icon()" [compact]="compact()">En 3 días</zx-badge>`,
 })
 class HostComponent {
     readonly tone = signal<BadgeTone>("neutral");
     readonly icon = signal<string | undefined>("schedule");
+    readonly compact = signal(false);
 }
 
 function setup() {
@@ -56,5 +57,31 @@ describe("BadgeComponent", () => {
         expect(badge().classList.contains(background)).toBe(true);
         expect(badge().classList.contains(color)).toBe(true);
         expect(badge().classList.contains("rounded-full")).toBe(true);
+    });
+
+    it("por defecto mide label-md con icono body-md y neutro en on-surface", () => {
+        const { badge } = setup();
+        expect(badge().classList.contains("text-label-md")).toBe(true);
+        expect(badge().classList.contains("text-on-surface")).toBe(true);
+        expect(query(badge(), ".material-symbols-outlined").classList.contains("text-body-md")).toBe(true);
+    });
+
+    it("compacto calca el mockup: label-sm, icono de 14 px y neutro en on-surface-variant", () => {
+        const { fixture, host, badge } = setup();
+        host.compact.set(true);
+        fixture.detectChanges();
+        expect(badge().classList.contains("text-label-sm")).toBe(true);
+        expect(badge().classList.contains("text-label-md")).toBe(false);
+        expect(badge().classList.contains("text-on-surface-variant")).toBe(true);
+        expect(badge().classList.contains("text-on-surface")).toBe(false);
+        expect(query(badge(), ".material-symbols-outlined").classList.contains("text-[14px]")).toBe(true);
+    });
+
+    it("compacto conserva los tonos con color propio", () => {
+        const { fixture, host, badge } = setup();
+        host.compact.set(true);
+        host.tone.set("success");
+        fixture.detectChanges();
+        expect(badge().classList.contains("text-on-success-container")).toBe(true);
     });
 });

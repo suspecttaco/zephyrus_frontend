@@ -283,3 +283,68 @@ test.describe("hogar: medidas de grupos y miembros", () => {
         info.annotations.push({ type: "medidas", description: report.join(" | ") });
     });
 });
+
+// Topes = medida (con el vínculo «Volver al grupo» desde 768 px) + 5 %, redondeado hacia arriba.
+const VOLUME_CAPS = {
+    gastos3: { content: { 412: 592, 768: 627, 1280: 627, 1440: 627, 1920: 627 } },
+    detalle: { content: { 412: 599, 768: 642, 1280: 642, 1440: 642, 1920: 642 } },
+    gastos25: { doc: { 412: 2276, 768: 2318, 1280: 2234, 1440: 2234, 1920: 2234 } },
+    balances25: { doc: { 412: 1921, 768: 1734, 1280: 1192, 1440: 1192, 1920: 1192 } },
+    balances30: { doc: { 412: 1961, 768: 1774, 1280: 1192, 1440: 1192, 1920: 1192 } },
+    miParte30: { doc: { 412: 2981, 768: 2977, 1280: 2679, 1440: 2679, 1920: 2679 } },
+} satisfies Record<string, Caps>;
+
+test.describe("hogar: medidas de gastos y balances con volumen", () => {
+    test("alto de la lista, el detalle, Balances y Mi parte con 3, 25 y 30 gastos de tres participantes", async ({
+        page,
+        request,
+        browser,
+    }, info) => {
+        test.skip(info.project.name !== "desktop", "Cada ancho se fija con setViewportSize en un solo proyecto");
+        test.setTimeout(900_000);
+        const report: string[] = [];
+        const seedExpenses = async (s: Scenario, count: number) => {
+            for (let index = 1; index <= count; index++) {
+                await s.expenses.ana.create({
+                    groupId: s.group.id,
+                    categoryId: s.categories["Alimentos"] ?? "",
+                    description: `Gasto ${String(index).padStart(2, "0")}`,
+                    amountInCents: 1000,
+                    participants: [s.ana.id, s.luis.id, s.mariana.id],
+                });
+            }
+        };
+        const measureAs = async (user: TestUser, surfaces: Surface[]) => {
+            const context = await browser.newContext({ baseURL: info.project.use.baseURL });
+            const target = await context.newPage();
+            await mockUnreadCount(target, 0);
+            await signIn(target, user);
+            await measureSurfaces(target, surfaces, report);
+            await context.close();
+        };
+
+        const few = await seedBalancesScenario(request, page, { withExpenses: false });
+        await seedExpenses(few, 3);
+        const first = (await few.expenses.ana.list(few.group.id)).data[0];
+        await measureAs(few.luis, [
+            { name: "gastos-3", url: "/gastos-grupo", ready: mainContent, caps: VOLUME_CAPS.gastos3 },
+            { name: "detalle", url: `/gastos-grupo/${first.id}`, ready: mainContent, caps: VOLUME_CAPS.detalle },
+        ]);
+
+        const many = await seedBalancesScenario(request, page, { withExpenses: false });
+        await seedExpenses(many, 25);
+        await measureAs(many.luis, [
+            { name: "gastos-25", url: "/gastos-grupo", ready: mainContent, caps: VOLUME_CAPS.gastos25 },
+            { name: "balances-25", url: "/balances", ready: mainContent, caps: VOLUME_CAPS.balances25 },
+        ]);
+
+        const triangle = await seedBalancesScenario(request, page, { withExpenses: false });
+        await seedExpenses(triangle, 30);
+        await seedTriangle(triangle);
+        await measureAs(triangle.luis, [
+            { name: "balances-30", url: "/balances", ready: mainContent, caps: VOLUME_CAPS.balances30 },
+            { name: "mi-parte-30", url: "/balances/mi-parte", ready: mainContent, caps: VOLUME_CAPS.miParte30 },
+        ]);
+        info.annotations.push({ type: "medidas", description: report.join(" | ") });
+    });
+});

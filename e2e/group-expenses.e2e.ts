@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockUnreadCount, selectHousehold, signIn } from "./support/access";
 import { contrast } from "./support/contrast";
 import { categoryIds, expensesApi, mexicoToday, noonMexico, previousMonthDay } from "./support/expenses";
-import { expectTouchTarget } from "./support/geometry";
+import { controlMin, expectTouchTarget } from "./support/geometry";
 import { groupsApi, idOf, type GroupRole } from "./support/groups";
 import { newUser, registerViaApi, type TestUser } from "./support/users";
 
@@ -74,7 +74,8 @@ test.describe("gastos del grupo: alta y lectura", () => {
     }) => {
         const { ana, luis, rea, group, ana_api } = await home(request, page);
         await open(page, ana, "/gastos-grupo");
-        await expect(page.getByRole("heading", { name: "Gastos del grupo · Familia Gómez", level: 1 })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Gastos del grupo", level: 1 })).toBeAttached();
+        await expect(page.getByTestId("expenses-kicker")).toHaveText("Hogar · Familia Gómez");
         await expect(
             page.getByText("Cuando alguien registre un gasto").or(page.getByText("Registra el primer gasto")),
         ).toBeVisible();
@@ -105,7 +106,16 @@ test.describe("gastos del grupo: alta y lectura", () => {
         await expect(row).toContainText("Pagaste tú");
         await expect(row).toContainText("Tu parte: $33.34");
         await expect(row).toContainText("$100.00");
-        await expect(page.getByTestId("period-total")).toHaveText("Total del mes: $100.00");
+        await expect(page.getByTestId("period-total")).toHaveText("$100.00");
+        await expect(page.getByTestId("total-label")).toHaveText("Total del mes:");
+    });
+
+    test("«Volver al grupo» de la lista lleva al panel del hogar activo", async ({ page, request }) => {
+        test.skip(test.info().project.name === "mobile", "En móvil el regreso es la flecha de la cabecera");
+        const { ana, group } = await home(request, page);
+        await open(page, ana, "/gastos-grupo");
+        await page.getByTestId("back-to-group").click();
+        await expect(page).toHaveURL(`/grupo/${group.id}`);
     });
 
     test("personalizada: la suma incorrecta se explica y no envía; al corregirla se registra", async ({
@@ -335,18 +345,19 @@ test.describe("gastos del grupo: filtros, total y paginación", () => {
         await expect(rows(page)).toHaveCount(2);
         const current = await ana_api.list(group.id, { mes: mexicoToday().slice(0, 7) });
         const sum = current.data.reduce((total, item) => total + item.amountInCents, 0);
-        await expect(page.getByTestId("period-total")).toHaveText(`Total del mes: ${money(sum)}`);
+        await expect(page.getByTestId("period-total")).toHaveText(money(sum));
 
         await page.getByLabel("Categoría", { exact: true }).selectOption({ label: "Renta" });
         await expect(rows(page)).toHaveCount(1);
-        await expect(page.getByTestId("period-total")).toHaveText("Total de Renta: $6,000.00");
+        await expect(page.getByTestId("period-total")).toHaveText("$6,000.00");
+        await expect(page.getByTestId("total-label")).toHaveText("Total de Renta:");
         await page.getByLabel("Categoría", { exact: true }).selectOption({ label: "Todas" });
 
         await page.getByRole("button", { name: "Mes anterior" }).click();
         await expect(page).toHaveURL(`/gastos-grupo?mes=${previous.month}`);
         await expect(rowOf(page, "Renta vieja")).toBeVisible();
         await expect(rows(page)).toHaveCount(1);
-        await expect(page.getByTestId("period-total")).toHaveText("Total del mes: $5,000.00");
+        await expect(page.getByTestId("period-total")).toHaveText("$5,000.00");
 
         await page.getByRole("button", { name: "Todos", exact: true }).click();
         await expect(page.getByTestId("period-total")).toHaveText("3 gastos");
@@ -366,11 +377,11 @@ test.describe("gastos del grupo: filtros, total y paginación", () => {
         }
         await open(page, ana, "/gastos-grupo");
         await expect(rows(page)).toHaveCount(20);
-        await expect(page.getByTestId("period-total")).toHaveText("Total del mes: $231.00");
+        await expect(page.getByTestId("period-total")).toHaveText("$231.00");
         await page.getByRole("button", { name: /^Siguiente/ }).click();
         await expect(page).toHaveURL("/gastos-grupo?pagina=2");
         await expect(rows(page)).toHaveCount(1);
-        await expect(page.getByTestId("period-total")).toHaveText("Total del mes: $231.00");
+        await expect(page.getByTestId("period-total")).toHaveText("$231.00");
     });
 
     test("el cambio de hogar activo recarga la lista", async ({ page, request }) => {
@@ -384,10 +395,10 @@ test.describe("gastos del grupo: filtros, total y paginación", () => {
             participants: [ana.id],
         });
         await open(page, ana, "/gastos-grupo");
-        await expect(page.getByRole("heading", { name: "Gastos del grupo · Familia Gómez", level: 1 })).toBeVisible();
+        await expect(page.getByTestId("expenses-kicker")).toHaveText("Hogar · Familia Gómez");
         await expect(page.getByText("No hay gastos en")).toBeVisible();
         await selectHousehold(page, beta.id);
-        await expect(page.getByRole("heading", { name: "Gastos del grupo · Zeta", level: 1 })).toBeVisible();
+        await expect(page.getByTestId("expenses-kicker")).toHaveText("Hogar · Zeta");
         await expect(rowOf(page, "Solo en Zeta")).toBeVisible();
     });
 
@@ -432,7 +443,7 @@ test.describe("gastos del grupo: aspecto y movimiento", () => {
                 page.getByLabel("Categoría", { exact: true }),
                 page.getByRole("link", { name: "Agregar gasto" }),
             ]) {
-                await expectTouchTarget(control, { axis: "height" });
+                await expectTouchTarget(control, { axis: "height", minimum: controlMin(test.info().project.name) });
             }
             const row = rows(page);
             const colors = await row.evaluate((el) => {
@@ -470,6 +481,43 @@ test.describe("gastos del grupo: aspecto y movimiento", () => {
             await expect(page.getByRole("radio", { name: "Partes iguales" })).toHaveAttribute("aria-checked", "true");
             await expect(page.getByTestId("share")).toHaveCount(2);
         });
+    }
+
+    for (const [label, size] of [
+        ["móvil", { width: 360, height: 800 }],
+        ["escritorio", { width: 1280, height: 800 }],
+    ] as const) {
+        for (const dark of [false, true]) {
+            test(`la lista y el detalle no desbordan con nombres de 200 caracteres en ${label}, tema ${dark ? "oscuro" : "claro"}`, async ({
+                page,
+                request,
+            }) => {
+                await page.setViewportSize(size);
+                const ana = await register(request, "A".repeat(60));
+                const luis = await register(request, "L".repeat(60));
+                const api = await groupsApi(request, ana);
+                const group = await api.create("H".repeat(120));
+                await api.addMember(group.id, luis.id);
+                const categories = await categoryIds(request, ana);
+                const expenses = await expensesApi(request, luis);
+                await expenses.create({
+                    groupId: group.id,
+                    categoryId: categories["Alimentos"] ?? "",
+                    description: "D".repeat(200),
+                    amountInCents: 123_456,
+                    participants: [ana.id, luis.id],
+                });
+                await mockUnreadCount(page, 0);
+                await useTheme(page, dark);
+                await open(page, ana, "/gastos-grupo");
+                await expect(rows(page)).toBeVisible();
+                expect(await overflow(page)).toBeLessThanOrEqual(0);
+                await rows(page).getByRole("link").click();
+                await expect(page.getByTestId("expense-folio")).toBeVisible();
+                await expect(page.getByTestId("participation-row").first()).toBeVisible();
+                expect(await overflow(page)).toBeLessThanOrEqual(0);
+            });
+        }
     }
 
     test("con movimiento reducido no quedan elementos retenidos al cambiar de modo y desmarcar", async ({

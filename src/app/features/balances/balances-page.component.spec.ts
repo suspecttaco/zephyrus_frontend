@@ -23,7 +23,7 @@ afterEach(() => {
 const cards = (env: Env) => [...env.el.querySelectorAll("zx-member-balance-card")];
 const planRowsOf = (env: Env) => [...env.el.querySelectorAll("zx-payment-plan li")];
 const block = (env: Env, id: string): HTMLElement => {
-    const section = query(env.el, `#${id}`).closest("section");
+    const section = query(env.el, `#${id}`).closest<HTMLElement>("section, aside");
     if (section === null) {
         throw new Error(`Sin bloque ${id}`);
     }
@@ -60,6 +60,17 @@ describe("balance neto por miembro (R3)", () => {
         expect(avatars[0]).toContain("bg-primary");
         expect(avatars[1]).toContain("bg-surface-container");
         expect(query(cards(env)[0], "zx-avatar").textContent.trim()).toBe("AG");
+        expect(query(cards(env)[1], "zx-avatar").textContent.trim()).toBe("E5");
+    });
+
+    it("la tarjeta calca el mockup: avatar de 40 px, nombre con quiebre de palabras y monto en una línea", async () => {
+        const env = await open();
+        const card = cards(env)[0];
+        expect(card.classList.contains("rounded-lg")).toBe(true);
+        expect(query(card, "zx-avatar").className).toContain("w-10");
+        expect(query(card, "[data-testid='member-name']").classList.contains("[overflow-wrap:anywhere]")).toBe(true);
+        expect(query(card, "[data-testid='net-amount']").classList.contains("whitespace-nowrap")).toBe(true);
+        expect(query(env.el, "#net-heading ~ ul").classList.contains("md:grid-cols-2")).toBe(true);
     });
 
     it("usa el nombre recordado de un miembro con avatar de iniciales", async () => {
@@ -180,7 +191,7 @@ describe("plan mínimo de pagos (R4)", () => {
         await settle(env.fixture);
         await answer(env, { direct: "hold" });
         expect(marks()).toEqual(before);
-        expect(env.el.querySelector("zx-payment-plan zx-skeleton")).toBeNull();
+        expect(env.el.querySelector("zx-payment-plan zx-balances-skeleton")).toBeNull();
     });
 
     it("pinta el sondeo con titular, filas del servidor, marcas y la nota fija", async () => {
@@ -199,11 +210,12 @@ describe("plan mínimo de pagos (R4)", () => {
         );
     });
 
-    it("la persona de la sesión aparece como «Tú» y su fila se resalta", async () => {
+    it("la persona de la sesión aparece como «Tú» y las filas no se resaltan: el mockup no lo trae", async () => {
         const env = await open({}, {});
         const pairs = [...env.el.querySelectorAll("[data-testid='plan-pair']")].map(text);
         expect(pairs).toEqual(["Miembro ·7a8b → Tú", "Miembro ·c3d4 → Tú"]);
-        expect(planRowsOf(env).every((li) => li.classList.contains("border-primary"))).toBe(true);
+        expect(planRowsOf(env).some((li) => li.classList.contains("border-primary"))).toBe(false);
+        expect(planRowsOf(env).every((li) => li.classList.contains("bg-surface-container-low"))).toBe(true);
     });
 
     it("«Tú» también como deudor", async () => {
@@ -281,7 +293,7 @@ describe("resumen del hogar (R2)", () => {
         expect(categories).toHaveLength(1);
         expect(categories[0]).toContain("Alimentos");
         expect(categories[0]).toContain("$150.00");
-        expect(categories[0]).toContain("100 %");
+        expect(categories[0]).toContain("100%");
         const payers = [...env.el.querySelectorAll("[data-testid='payer-row']")].map(text);
         expect(payers[0]).toContain("Tú");
         expect(payers[0]).toContain("$120.00");
@@ -300,7 +312,7 @@ describe("resumen del hogar (R2)", () => {
         const env = await open();
         const bar = query(env.el, "[data-testid='category-row'] [role='progressbar']");
         expect(bar.getAttribute("aria-valuenow")).toBe("100");
-        expect(bar.getAttribute("aria-label")).toBe("Alimentos: 100 % del total");
+        expect(bar.getAttribute("aria-label")).toBe("Alimentos: 100% del total");
     });
 
     it("sin pagos pendientes lo dice y un solo gasto va en singular", async () => {
@@ -393,9 +405,9 @@ describe("resumen del hogar (R2)", () => {
         );
         const rows = [...env.el.querySelectorAll("[data-testid='category-row']")].map(text);
         expect(rows[0]).toContain("Servicios");
-        expect(rows[0]).toContain("34 %");
-        expect(rows[1]).toContain("33 %");
-        expect(rows[2]).toContain("33 %");
+        expect(rows[0]).toContain("34%");
+        expect(rows[1]).toContain("33%");
+        expect(rows[2]).toContain("33%");
         expect(env.el.textContent).not.toContain("NaN");
         const payers = [...env.el.querySelectorAll("[data-testid='payer-row']")].map(text);
         expect(payers[0]).toContain("Tú");
@@ -433,7 +445,7 @@ describe("estados por bloque (R5)", () => {
         for (const id of ["net-heading", "plan-heading", "summary-heading"]) {
             const section = block(env, id);
             expect(section.getAttribute("aria-busy")).toBe("true");
-            expect(section.querySelector("zx-skeleton")).not.toBeNull();
+            expect(section.querySelector("zx-balances-skeleton")).not.toBeNull();
         }
     });
 

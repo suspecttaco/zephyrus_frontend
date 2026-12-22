@@ -1,6 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import { ActiveGroup } from "@app/core/groups";
-import { group, OTHER_GROUP_ID } from "@app/core/groups/group-fixtures";
+import { group, GROUP_ID, OTHER_GROUP_ID } from "@app/core/groups/group-fixtures";
+import { HeaderContext } from "@app/shared";
 import { query } from "@app/testing/dom";
 import {
     answer,
@@ -23,13 +24,61 @@ const tab = (env: Env, label: string) =>
 const refresh = (env: Env) => query(env.el, "[data-testid='refresh']");
 
 describe("BalancesLayoutComponent: marco", () => {
-    it("muestra el h1, la ayuda con el nombre del hogar y el subtítulo", async () => {
+    it("muestra el kicker del hogar, el h1 y la descripción completa con el nombre del hogar", async () => {
         const env = await open();
         expect(text(query(env.el, "h1"))).toBe("Balances y plan");
+        expect(text(query(env.el, "[data-testid='balances-kicker']"))).toBe("Hogar · Familia Gómez");
         expect(text(query(env.el, "[data-testid='help']"))).toBe(
-            "Quién tiene saldo a favor o en contra en Familia Gómez y transferencias mínimas para saldar.",
+            "Sin cuentas privadas visibles. Quién tiene saldo a favor o en contra en Familia Gómez y transferencias mínimas para saldar.",
         );
-        expect(env.el.textContent).toContain("Sin cuentas privadas visibles.");
+    });
+
+    it("la apertura calca el mockup: título solo para lectores en móvil, h2 visual y «Actualizar» solo en escritorio", async () => {
+        const env = await open();
+        const opening = query(env.el, "[data-testid='balances-opening']");
+        expect(opening.classList.contains("rounded-lg")).toBe(true);
+        expect(opening.classList.contains("md:p-gutter-xl")).toBe(true);
+        expect(query(opening, "h1").classList.contains("max-md:sr-only")).toBe(true);
+        expect(query(opening, "h2").classList.contains("text-display-lg-mobile")).toBe(true);
+        expect(query(opening, "h2").classList.contains("md:hidden")).toBe(true);
+        const refreshButton = refresh(env);
+        expect(text(refreshButton)).toBe("Actualizar");
+        expect(refreshButton.classList.contains("max-md:hidden")).toBe(true);
+    });
+
+    it("la barra de dos enlaces es la píldora del mockup y reemplaza a zx-tabs", async () => {
+        const env = await open();
+        expect(env.el.querySelector("zx-tabs")).toBeNull();
+        const bar = query(env.el, "[data-testid='section-tabs']");
+        expect(bar.classList.contains("grid-cols-2")).toBe(true);
+        expect(bar.classList.contains("rounded-full")).toBe(true);
+        expect(bar.classList.contains("p-1")).toBe(true);
+        const active = tab(env, "Balances y plan");
+        expect(active.classList.contains("bg-surface")).toBe(true);
+        expect(active.classList.contains("shadow-sm")).toBe(true);
+        expect(active.getAttribute("aria-current")).toBe("page");
+        expect(active.getAttribute("href")).toBe("/balances");
+        const other = tab(env, "Mi parte");
+        expect(other.classList.contains("shadow-sm")).toBe(false);
+        expect(other.getAttribute("aria-current")).toBeNull();
+        expect(other.getAttribute("href")).toBe("/balances/mi-parte");
+        expect(other.classList.contains("min-h-11")).toBe(true);
+        expect(other.classList.contains("md:py-2")).toBe(true);
+    });
+
+    it("la cabecera móvil lleva el regreso a Hogar, el título y «Actualizar» como botón de icono", async () => {
+        const env = await open();
+        const header = TestBed.inject(HeaderContext).value();
+        expect(header).toMatchObject({
+            title: "Balances y plan",
+            backLabel: "Volver a hogar",
+            backLink: `/grupo/${GROUP_ID}`,
+            action: { label: "Actualizar", icon: "refresh" },
+        });
+        header?.action?.run?.();
+        await settle(env.fixture);
+        const urls = env.http.match(() => true).map((r) => r.request.url);
+        expect(urls.sort()).toEqual([URLS.direct, URLS.nets, URLS.plan, URLS.summary].sort());
     });
 
     it("las dos pestañas siguen a la URL en ambos sentidos", async () => {
@@ -48,13 +97,35 @@ describe("BalancesLayoutComponent: marco", () => {
         expect(tab(env, "Mi parte").getAttribute("aria-selected")).toBe("true");
     });
 
-    it("quien cambia de pestaña desde las pestañas conserva el foco en la pestaña elegida", async () => {
+    it("las flechas mueven el foco entre pestañas sin navegar y solo la activa entra por Tab", async () => {
         const env = await open();
-        tab(env, "Balances y plan").focus();
-        tab(env, "Mi parte").click();
+        const main = tab(env, "Balances y plan");
+        const mine = tab(env, "Mi parte");
+        expect(main.getAttribute("tabindex")).toBe("0");
+        expect(mine.getAttribute("tabindex")).toBe("-1");
+        main.focus();
+        main.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+        expect(document.activeElement).toBe(mine);
+        expect(env.router.url).toBe("/balances");
+        mine.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+        expect(document.activeElement).toBe(main);
+        main.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+        expect(document.activeElement).toBe(mine);
+        mine.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }));
+        expect(document.activeElement).toBe(main);
+    });
+
+    it("«Volver al grupo» va antes de la apertura y lleva al panel del hogar activo, en las dos pestañas", async () => {
+        const env = await open();
+        const back = query(env.el, "[data-testid='back-to-group']");
+        expect(back.getAttribute("href")).toBe(`/grupo/${GROUP_ID}`);
+        expect(text(back)).toBe("Volver al grupo");
+        expect(back.compareDocumentPosition(query(env.el, "[data-testid='balances-opening']"))).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+        await env.router.navigateByUrl("/balances/mi-parte");
         await settle(env.fixture);
-        expect(env.router.url).toBe("/balances/mi-parte");
-        expect(document.activeElement).toBe(tab(env, "Mi parte"));
+        expect(query(env.el, "[data-testid='back-to-group']").getAttribute("href")).toBe(`/grupo/${GROUP_ID}`);
     });
 
     it("el panel de pestañas lo describe la pestaña activa", async () => {
@@ -81,7 +152,7 @@ describe("BalancesLayoutComponent: marco", () => {
 describe("BalancesLayoutComponent: estados globales", () => {
     it("mientras ActiveGroup carga muestra el esqueleto y no las pestañas", async () => {
         const env = await setup();
-        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(env.el.querySelector("zx-balances-skeleton")).not.toBeNull();
         expect(env.el.querySelector("[role='tablist']")).toBeNull();
         expect(env.el.querySelector("[data-testid='refresh']")).toBeNull();
         env.http.match((r) => r.url === GROUPS_URL);
@@ -107,8 +178,9 @@ describe("BalancesLayoutComponent: estados globales", () => {
         const env = await setup();
         await flushGroups(env, []);
         expect(text(env.el)).toContain("Todavía no tienes un hogar");
-        const link = query(env.el, "a[href='/grupo']");
+        const link = query(env.el, "a[href='/grupo']:not([data-testid='back-to-group'])");
         expect(text(link)).toBe("Ir a Grupo familiar");
+        expect(query(env.el, "[data-testid='back-to-group']").getAttribute("href")).toBe("/grupo");
         expect(env.el.querySelector("[role='tablist']")).toBeNull();
         expect(env.http.match((r) => r.url.includes("/grupos/"))).toHaveLength(0);
     });

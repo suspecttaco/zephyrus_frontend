@@ -96,4 +96,18 @@ describe("PaymentsTabsComponent", () => {
         expect(document.activeElement).toBe(first);
         el.remove();
     });
+
+    it("las flechas parten de la pestaña que tiene el foco, no de la activa", () => {
+        const { el } = setup("cortes");
+        document.body.append(el);
+        const first = query(el, "#payments-tab-cortes");
+        const second = query(el, "#payments-tab-recurrentes");
+        second.focus();
+        press(second, "ArrowRight");
+        expect(document.activeElement).toBe(first);
+        second.focus();
+        press(second, "ArrowLeft");
+        expect(document.activeElement).toBe(first);
+        el.remove();
+    });
 });

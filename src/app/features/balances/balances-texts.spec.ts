@@ -40,4 +40,21 @@ describe("BALANCE_TEXTS", () => {
             "Es un plan sugerido para saldar con pocas transferencias. No crea liquidaciones ni mueve dinero.",
         );
     });
+
+    it("las frases del mockup por ancho", () => {
+        expect(T.kicker("Familia Gómez")).toBe("Hogar · Familia Gómez");
+        expect(T.lineOwedDesktop("Miembro ·6f85")).toBe("Miembro ·6f85 te debe");
+        expect(T.lineOwedMobile("·6f85")).toBe("Te debe ·6f85");
+        expect(T.lineOweDesktop("Miembro ·30ad")).toBe("Le debes a Miembro ·30ad");
+        expect(T.lineOweMobile("Miembro ·30ad")).toBe("A Miembro ·30ad");
+        expect(T.linePaidToMe("Miembro ·30ad")).toBe("Miembro ·30ad te pagó");
+        expect(T.linePaidToMeMobile("·30ad")).toBe("Te pagó ·30ad");
+        expect(T.linePaidByMe("Ana")).toBe("Le pagaste a Ana");
+        expect(T.originSplit("$80.00", "$0.00")).toBe("Te deben $80.00 · Debes $0.00");
+        expect(T.originCountWithNote("1 movimiento", T.paymentOriginNote)).toBe(
+            "1 movimiento · Pagos reúne abonos y liquidaciones que reducen deudas.",
+        );
+        expect(T.percent(57)).toBe("57%");
+        expect(T.categoryProgress("Alimentos", 57)).toBe("Alimentos: 57% del total");
+    });
 });

@@ -15,6 +15,9 @@ describe("initials", () => {
         [undefined, "?"],
         ["álvaro núñez", "ÁN"],
         ["😀 Ana", "😀A"],
+        ["Miembro ·30ad", "30"],
+        ["Miembro ·E5F6", "E5"],
+        ["Miembro Lopez", "ML"],
     ])("%j → %s", (name, expected) => {
         expect(initials(name)).toBe(expected);
     });
@@ -53,6 +56,7 @@ describe("AvatarComponent", () => {
         ["sm", "w-7", "h-7"],
         ["md", "w-8", "h-8"],
         ["lg", "w-11", "h-11"],
+        ["xl", "w-10", "h-10"],
     ] as const)("tamaño %s", (size, width, height) => {
         const { fixture, host, avatar } = setup();
         host.size.set(size);
@@ -69,5 +73,17 @@ describe("AvatarComponent", () => {
         expect(avatar.classList.contains("bg-surface-container")).toBe(true);
         expect(avatar.classList.contains("bg-primary")).toBe(false);
         expect(avatar.textContent.trim()).toBe("?");
+    });
+
+    it.each([
+        ["muted", "bg-surface-container", "text-on-surface-variant"],
+        ["container", "bg-primary-container", "text-on-primary-container"],
+    ] as const)("tono %s", (tone, background, color) => {
+        const { fixture, host, avatar } = setup();
+        host.tone.set(tone);
+        fixture.detectChanges();
+        expect(avatar.classList.contains(background)).toBe(true);
+        expect(avatar.classList.contains(color)).toBe(true);
+        expect(avatar.classList.contains("bg-primary")).toBe(false);
     });
 });

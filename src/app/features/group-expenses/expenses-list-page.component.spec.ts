@@ -18,7 +18,7 @@ import {
 import { RealtimeClient } from "@app/core/realtime";
 import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
 import { fakeRealtime } from "@app/core/realtime/realtime-testing";
-import { ToastService } from "@app/shared";
+import { HeaderContext, ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
 import {
     categoryId,
@@ -131,17 +131,57 @@ describe("ExpensesListPageComponent", () => {
         });
         list.flush(expensePage([]));
         await settle(env.fixture);
-        expect(text(query(env.el, "h1"))).toBe("Gastos del grupo · Familia Gómez");
+        expect(text(query(env.el, "h1"))).toBe("Gastos del grupo");
+        expect(text(query(env.el, "[data-testid='expenses-kicker']"))).toBe("Hogar · Familia Gómez");
         expect(env.el.textContent).toContain("Sin cuentas privadas visibles.");
+    });
+
+    it("la apertura es la tarjeta del mockup: título solo para lectores en móvil, h2 visual y botón solo en escritorio", async () => {
+        const env = await setup();
+        await load(env);
+        const opening = query(env.el, "[data-testid='expenses-opening']");
+        expect(opening.classList.contains("rounded-lg")).toBe(true);
+        expect(opening.classList.contains("md:p-gutter-xl")).toBe(true);
+        expect(query(opening, "h1").classList.contains("max-md:sr-only")).toBe(true);
+        const mobileTitle = query(opening, "h2");
+        expect(text(mobileTitle)).toBe("Gastos del grupo");
+        expect(mobileTitle.classList.contains("text-display-lg-mobile")).toBe(true);
+        expect(mobileTitle.classList.contains("md:hidden")).toBe(true);
+        const add = query(opening, "[data-testid='add-expense']");
+        expect(add.classList.contains("max-md:hidden")).toBe(true);
+        expect(text(add)).toMatch(/Agregar gasto$/);
+    });
+
+    it("la cabecera móvil lleva el regreso a Hogar, el título y «Agregar gasto» solo con permiso de escribir", async () => {
+        const env = await setup();
+        await load(env);
+        const header = TestBed.inject(HeaderContext).value();
+        expect(header).toMatchObject({
+            title: "Gastos del grupo",
+            backLabel: "Volver a hogar",
+            backLink: `/grupo/${GROUP_ID}`,
+            action: { label: "Agregar gasto", icon: "add", link: "/gastos-grupo/nuevo" },
+        });
+    });
+
+    it("la cabecera móvil de un lector no lleva acción", async () => {
+        const env = await setup("READER");
+        await load(env);
+        expect(TestBed.inject(HeaderContext).value()).toMatchObject({
+            title: "Gastos del grupo",
+            backLink: `/grupo/${GROUP_ID}`,
+        });
+        expect(TestBed.inject(HeaderContext).value()?.action).toBeUndefined();
     });
 
     it("mientras llega la página muestra el esqueleto con aria-busy", async () => {
         const env = await setup();
-        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
-        expect(query(env.el, "section").getAttribute("aria-busy")).toBe("true");
+        const history = () => query(env.el, "section[aria-label='Historial cronológico']");
+        expect(query(env.el, "zx-expenses-skeleton").getAttribute("aria-busy")).toBe("true");
+        expect(history().getAttribute("aria-busy")).toBe("true");
         await load(env);
-        expect(env.el.querySelector("zx-skeleton")).toBeNull();
-        expect(query(env.el, "section").getAttribute("aria-busy")).toBe("false");
+        expect(env.el.querySelector("zx-expenses-skeleton")).toBeNull();
+        expect(history().getAttribute("aria-busy")).toBe("false");
     });
 
     it("cada fila muestra icono, descripción, fecha, quién pagó, categoría, monto y «Tu parte»", async () => {
@@ -155,6 +195,7 @@ describe("ExpensesListPageComponent", () => {
         expect(text(rent)).toContain("$12,000.00");
         expect(text(rent)).toContain("Tu parte: $4,000.00");
         expect(rent.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("home");
+        expect(text(query(rent, "[data-testid='expense-meta-desktop']"))).toMatch(/ · Pagaste tú · Renta$/);
         expect(text(groceries)).toContain("Pagó Miembro ·c3d4");
         expect(text(groceries)).toContain("Alimentos");
         expect(text(groceries)).toContain("$1,860.00");
@@ -162,6 +203,45 @@ describe("ExpensesListPageComponent", () => {
         expect(groceries.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("shopping_bag");
         expect(text(gift)).toContain("No participas");
         expect(text(gift)).toContain("$500.00");
+    });
+
+    it("en móvil la fila nombra a quien pagó sin «Pagó» ni categoría, salvo cuando pagaste tú", async () => {
+        const env = await setup();
+        await load(env);
+        const [rent, groceries] = rows(env);
+        expect(text(query(rent as HTMLElement, "[data-testid='expense-meta-mobile']"))).toMatch(
+            /^(Hoy|Ayer|\d+ \w+) · Pagaste tú · Renta$/,
+        );
+        expect(text(query(groceries as HTMLElement, "[data-testid='expense-meta-mobile']"))).toMatch(
+            /^(Hoy|Ayer|\d+ \w+) · Miembro ·c3d4$/,
+        );
+        expect(text(query(groceries as HTMLElement, "[data-testid='expense-meta-desktop']"))).toMatch(
+            /^(Hoy|Ayer|\d+ \w+) · Pagó Miembro ·c3d4 · Alimentos$/,
+        );
+    });
+
+    it("la fila calca el mockup: icono de 44 px, título truncado y «Tu parte» en primario solo si pagaste tú", async () => {
+        const env = await setup();
+        await load(env);
+        const [rent, groceries] = rows(env);
+        const icon = query(rent, "span.rounded-full");
+        expect(icon.classList.contains("h-11")).toBe(true);
+        expect(icon.classList.contains("w-11")).toBe(true);
+        expect(query(rent as HTMLElement, "[data-testid='expense-title']").classList.contains("truncate")).toBe(true);
+        expect(query(rent as HTMLElement, "[data-testid='share']").classList.contains("text-primary")).toBe(true);
+        expect(
+            query(groceries as HTMLElement, "[data-testid='share']").classList.contains("text-on-surface-variant"),
+        ).toBe(true);
+    });
+
+    it("una descripción de 200 caracteres sin espacios no ensancha la fila", async () => {
+        const env = await setup();
+        await load(env, { expenses: [expense({ description: "x".repeat(200) })] });
+        const row = rows(env)[0] as HTMLElement;
+        expect(query(row, "[data-testid='expense-title']").classList.contains("truncate")).toBe(true);
+        expect(query(row, "a > div").classList.contains("min-w-0")).toBe(true);
+        expect(row.classList.contains("min-w-0")).toBe(true);
+        expect(query(env.el, "li.zx-item-in").classList.contains("min-w-0")).toBe(true);
     });
 
     it("cada fila enlaza al detalle del gasto", async () => {
@@ -215,9 +295,11 @@ describe("ExpensesListPageComponent", () => {
             page: { total: 45, totalPages: 3 },
             report: distributionReport(1_445_900),
         });
-        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("Total del mes: $14,459.00");
-        expect(env.el.querySelector("zx-pagination")).not.toBeNull();
-        expect(query(env.el, "zx-pagination").textContent).toContain("Página 1 de 3");
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("$14,459.00");
+        expect(text(query(env.el, "[data-testid='total-label']"))).toBe("Total del mes:");
+        expect(text(query(env.el, "[data-testid='total-label-mobile']"))).toBe("Total del mes");
+        expect(env.el.querySelector("zx-pagination")).toBeNull();
+        expect(query(env.el, "zx-movements-pager").textContent).toContain("Página 1 de 3");
     });
 
     it("«Mes anterior» cambia la URL y repite la lista y el reporte con mes=2026-11", async () => {
@@ -252,7 +334,12 @@ describe("ExpensesListPageComponent", () => {
     it("la categoría añade categoria a la consulta y el total sale de byCategory", async () => {
         const env = await setup();
         await load(env, { report: distributionReport(1_250_000, [{ id: RENTA_ID, name: "Renta", total: 1_200_000 }]) });
-        const select = query(env.el, "zx-select-field select") as HTMLSelectElement;
+        const select = query(env.el, "[data-testid='category-select']") as HTMLSelectElement;
+        const labels = [...select.options].map((option) => option.textContent.trim());
+        expect(labels[0]).toBe("Todas");
+        expect(labels).toContain("Renta");
+        expect(select.getAttribute("id")).toBe("expenses-category");
+        expect(query(env.el, "label[for='expenses-category']").textContent.trim()).toBe("Categoría");
         select.value = RENTA_ID;
         select.dispatchEvent(new Event("change"));
         await settle(env.fixture);
@@ -262,7 +349,9 @@ describe("ExpensesListPageComponent", () => {
         expect(reportRequests(env.http)).toHaveLength(0);
         list.flush(expensePage([probeExpenses()[0]]));
         await settle(env.fixture);
-        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("Total de Renta: $12,000.00");
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("$12,000.00");
+        expect(text(query(env.el, "[data-testid='total-label']"))).toBe("Total de Renta:");
+        expect(text(query(env.el, "[data-testid='total-label-mobile']"))).toBe("Total de Renta");
     });
 
     it("una categoría que no está en el catálogo se descarta", async () => {
@@ -275,14 +364,14 @@ describe("ExpensesListPageComponent", () => {
         const env = await setup();
         await load(env, { report: "fail" });
         expect(text(query(env.el, "[data-testid='period-total']"))).toBe("—");
-        expect(env.el.textContent).toContain("No se pudo calcular el total.");
+        expect(text(query(env.el, "[data-testid='total-failed']"))).toBe("No se pudo calcular el total.");
         expect(rows(env)).toHaveLength(3);
     });
 
     it("un solo reporte por mes: cambiar de página no lo repite", async () => {
         const env = await setup();
         await load(env, { page: { total: 45, totalPages: 3 } });
-        query(env.el, "zx-pagination button:last-of-type").click();
+        query(env.el, "[data-testid='pager-next']").click();
         await settle(env.fixture);
         expect(env.router.url).toBe("/gastos-grupo?pagina=2");
         expect(reportRequests(env.http)).toHaveLength(0);
@@ -290,7 +379,7 @@ describe("ExpensesListPageComponent", () => {
         expect(list.request.params.get("page")).toBe("2");
         list.flush(expensePage(probeExpenses(), { page: 2, total: 45, totalPages: 3 }));
         await settle(env.fixture);
-        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("Total del mes: $12,500.00");
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("$12,500.00");
     });
 
     it("una página mayor que la última redirige a la última", async () => {
@@ -304,8 +393,24 @@ describe("ExpensesListPageComponent", () => {
     it("sin hogar activo muestra «Todavía no tienes un hogar» con el enlace a /grupo", async () => {
         const env = await setup("MEMBER", "/gastos-grupo", []);
         expect(env.el.textContent).toContain("Todavía no tienes un hogar");
-        expect(query(env.el, "a[href='/grupo']").textContent.trim()).toBe("Ir a Grupo familiar");
+        expect(query(env.el, "a[href='/grupo']:not([data-testid='back-to-group'])").textContent.trim()).toBe(
+            "Ir a Grupo familiar",
+        );
+        expect(query(env.el, "[data-testid='back-to-group']").getAttribute("href")).toBe("/grupo");
+        expect(TestBed.inject(HeaderContext).value()?.backLink).toBe("/grupo");
         env.http.expectNone((r) => r.url === EXPENSES_URL);
+    });
+
+    it("«Volver al grupo» abre antes que la apertura y lleva al panel del hogar activo, también en la cabecera móvil", async () => {
+        const env = await setup();
+        await load(env);
+        const back = query(env.el, "[data-testid='back-to-group']");
+        expect(back.getAttribute("href")).toBe(`/grupo/${GROUP_ID}`);
+        expect(text(back)).toMatch(/Volver al grupo$/);
+        expect(back.compareDocumentPosition(query(env.el, "[data-testid='expenses-opening']"))).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+        expect(TestBed.inject(HeaderContext).value()?.backLink).toBe(`/grupo/${GROUP_ID}`);
     });
 
     it("con ActiveGroup cargando muestra el esqueleto y con error su reintento llama a refresh", async () => {
@@ -323,7 +428,7 @@ describe("ExpensesListPageComponent", () => {
         const el = harness.fixture.nativeElement as HTMLElement;
         TestBed.tick();
         await settle(harness.fixture);
-        expect(el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(el.querySelector("zx-expenses-skeleton")).not.toBeNull();
         const { body, init } = failure(500, "internal_server_error");
         http.match((r) => r.url === GROUPS_URL)[0]?.flush(body, init);
         await settle(harness.fixture);
@@ -434,7 +539,7 @@ describe("ExpensesListPageComponent", () => {
     it("el administrador del grupo ve «Agregar gasto» en la cabecera", async () => {
         const env = await setup();
         await load(env);
-        expect(text(query(env.el, "a[href='/gastos-grupo/nuevo']"))).toBe("add Agregar gasto");
+        expect(text(query(env.el, "a[href='/gastos-grupo/nuevo']"))).toMatch(/Agregar gasto$/);
     });
 
     it("las filas entran escalonadas con zx-item-in y --zx-index", async () => {
@@ -482,7 +587,7 @@ describe("ExpensesListPageComponent: recarga en vivo", () => {
         const lists = listRequests(env.http);
         expect(lists).toHaveLength(1);
         expect(params(lists[0] as never)).toMatchObject({ grupo: GROUP_ID, page: "1" });
-        expect(env.el.querySelector("zx-skeleton")).toBeNull();
+        expect(env.el.querySelector("zx-expenses-skeleton")).toBeNull();
         expect(rows(env)).toHaveLength(before);
         const reports = reportRequests(env.http);
         expect(reports).toHaveLength(1);

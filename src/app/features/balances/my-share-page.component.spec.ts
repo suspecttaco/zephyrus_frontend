@@ -38,6 +38,40 @@ describe("Mi parte: resumen personal (R6)", () => {
         );
     });
 
+    it("el origen lleva el desglose «Te deben … · Debes …» en escritorio y en móvil, con el mismo texto", async () => {
+        const env = await open({ url: URL }, NO_LINES);
+        const desktop = query(env.el, "[data-testid='origin-split']");
+        const mobile = query(env.el, "[data-testid='origin-split-mobile']");
+        expect(text(desktop)).toBe("Te deben $80.00 · Debes $0.00");
+        expect(text(mobile)).toBe("Te deben $80.00 · Debes $0.00");
+        expect(desktop.classList.contains("hidden")).toBe(true);
+        expect(desktop.classList.contains("md:block")).toBe(true);
+        expect(mobile.classList.contains("md:hidden")).toBe(true);
+        expect(query(env.el, "[data-testid='origin-link'] .material-symbols-outlined").textContent.trim()).toBe(
+            "receipt_long",
+        );
+    });
+
+    it("las secciones calcan el mockup: titular en span, tarjetas redondeadas y filas con avatar", async () => {
+        const env = await open({ url: URL }, NO_LINES);
+        const headline = query(env.el, "[data-testid='my-share-headline']");
+        expect(headline.tagName).toBe("SPAN");
+        expect(headline.classList.contains("text-display-lg-mobile")).toBe(true);
+        expect(headline.classList.contains("md:text-headline-lg")).toBe(true);
+        const person = query(env.el, "[data-testid='person-link']");
+        expect(person.querySelector("zx-avatar")).not.toBeNull();
+        expect(query(env.el, "section[aria-label='Por persona']").classList.contains("rounded-lg")).toBe(true);
+        expect(query(env.el, "section[aria-label='Por origen']").classList.contains("rounded-lg")).toBe(true);
+        expect(query(env.el, "#by-person-heading").tagName).toBe("H2");
+    });
+
+    it("un nombre de 200 caracteres sin espacios se parte en las filas de persona", async () => {
+        const env = await open({ url: URL }, NO_LINES);
+        const label = query(env.el, "[data-testid='person-link'] span.font-label");
+        expect(label.classList.contains("[overflow-wrap:anywhere]")).toBe(true);
+        expect(query(env.el, "[data-testid='person-link'] > span").classList.contains("min-w-0")).toBe(true);
+    });
+
     it("Luis: «Debes $25.00», «Le debes $40.00 a …», «… te debe $15.00» y «Debes pagar $25.00 a …»", async () => {
         const env = await open(
             { url: URL, me: LUIS_ID, name: "Luis Pérez" },
@@ -179,7 +213,7 @@ describe("Mi parte: resumen personal (R6)", () => {
 describe("Mi parte: estados y permisos (R5, R8)", () => {
     it("mientras llega el resumen muestra el esqueleto", async () => {
         const env = await open({ url: URL }, { mine: "hold", detail: "hold" });
-        expect(env.el.querySelector("zx-my-share-summary zx-skeleton")).not.toBeNull();
+        expect(env.el.querySelector("zx-my-share-summary zx-balances-skeleton")).not.toBeNull();
     });
 
     it("un 500 muestra el error del resumen con «Reintentar» que repite solo ese pedido", async () => {

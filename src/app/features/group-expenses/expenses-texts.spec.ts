@@ -65,4 +65,17 @@ describe("EXPENSE_TEXTS", () => {
         );
         expect(EXPENSE_TEXTS.householdChanged).toBe("Cambiaste de hogar: revisa quién paga y cómo se divide.");
     });
+
+    it("los textos de la lista y el detalle calcados del mockup", () => {
+        expect(EXPENSE_TEXTS.listKicker("Familia Gómez")).toBe("Hogar · Familia Gómez");
+        expect(EXPENSE_TEXTS.listTitle).toBe("Gastos del grupo");
+        expect(EXPENSE_TEXTS.backToHome).toBe("Volver a hogar");
+        expect(EXPENSE_TEXTS.totalMonthDesktop).toBe("Total del mes:");
+        expect(EXPENSE_TEXTS.totalMonthMobile).toBe("Total del mes");
+        expect(EXPENSE_TEXTS.totalOfCategory("Renta")).toBe("Total de Renta");
+        expect(EXPENSE_TEXTS.totalCount(1)).toBe("1 gasto");
+        expect(EXPENSE_TEXTS.totalCount(45)).toBe("45 gastos");
+        expect(EXPENSE_TEXTS.detailShellTitle).toBe("Detalle del gasto");
+        expect(EXPENSE_TEXTS.participationsRegion).toBe("Participaciones");
+    });
 });

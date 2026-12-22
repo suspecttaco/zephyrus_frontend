@@ -13,7 +13,7 @@ import {
     REA_ID,
     trio,
 } from "@app/core/groups/group-fixtures";
-import { ToastService } from "@app/shared";
+import { HeaderContext, ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
 import { ExpenseDetailPageComponent } from "./expense-detail-page.component";
 import { expense } from "./expense-fixtures";
@@ -23,7 +23,6 @@ import {
     EXPENSES_URL,
     failure,
     GROUPS_URL,
-    flushActive,
     resetBody,
     settle,
     testAuth,
@@ -36,7 +35,7 @@ const CASA = group({ id: OTHER_GROUP_ID, name: "Casa de playa" });
 async function setup(
     url = `/gastos-grupo/${ID}`,
     me = ANA_ID,
-    groups = [FAMILIA],
+    _groups = [FAMILIA],
     role: GlobalRole = "MEMBER",
     confirm = vi.fn().mockResolvedValue(true),
 ) {
@@ -53,7 +52,6 @@ async function setup(
     document.body.append(harness.fixture.nativeElement as HTMLElement);
     const http = TestBed.inject(HttpTestingController);
     await harness.navigateByUrl(url);
-    await flushActive(http, groups);
     await settle(harness.fixture);
     return { harness, http, confirm, fixture: harness.fixture, el: harness.fixture.nativeElement as HTMLElement };
 }
@@ -88,44 +86,81 @@ afterEach(() => {
 });
 
 describe("ExpenseDetailPageComponent", () => {
-    it("muestra descripción, folio, fecha, categoría con icono, total, pagador y «Tu parte»", async () => {
+    it("muestra folio con fecha, descripción, categoría con icono, total, pagador y «Tu parte»", async () => {
         const env = await setup();
-        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(env.el.querySelector("zx-expenses-skeleton")).not.toBeNull();
         await arrive(env, expense({ notes: "Quincena" }));
         expect(text(query(env.el, "h1"))).toBe("Despensa");
-        expect(env.el.textContent).toContain("GAS-000001");
-        expect(env.el.textContent).toContain("12 dic");
-        expect(env.el.textContent).toContain("Alimentos");
-        expect(env.el.querySelector("section .material-symbols-outlined")?.textContent.trim()).toBe("shopping_bag");
-        expect(env.el.textContent).toContain("$1,860.00");
-        expect(text(query(env.el, "dl"))).toContain("Pagó Miembro ·c3d4");
-        expect(text(query(env.el, "[data-testid='my-share']"))).toBe("$465.00");
-        expect(text(query(env.el, "[data-testid='notes']"))).toBe("Quincena");
+        expect(text(query(env.el, "[data-testid='expense-folio']"))).toMatch(/^GAS-000001 · 12 dic/);
+        const summary = query(env.el, "section[aria-label='Resumen del gasto']");
+        expect(text(query(summary, "[data-testid='expense-category']"))).toBe("Alimentos");
+        expect(query(summary, ".material-symbols-outlined").textContent.trim()).toBe("shopping_bag");
+        expect(text(query(summary, "[data-testid='expense-amount']"))).toBe("$1,860.00");
+        expect(text(query(summary, "[data-testid='payer']"))).toBe("Miembro ·c3d4");
+        expect(text(query(summary, "[data-testid='my-share']"))).toBe("$465.00");
     });
 
-    it("sin nota no hay bloque de nota", async () => {
+    it("la apertura y el resumen calcan las tarjetas del mockup", async () => {
         const env = await setup();
         await arrive(env);
+        const opening = query(env.el, "[data-testid='expense-opening']");
+        expect(opening.classList.contains("rounded-lg")).toBe(true);
+        expect(opening.classList.contains("sm:p-gutter-xl")).toBe(true);
+        expect(query(opening, "h1").classList.contains("text-headline-lg")).toBe(true);
+        expect(query(env.el, "[data-testid='expense-folio']").classList.contains("font-mono")).toBe(true);
+        const summary = query(env.el, "section[aria-label='Resumen del gasto']");
+        expect(summary.classList.contains("p-gutter-lg")).toBe(true);
+        expect(query(summary, "span.rounded-full").classList.contains("h-12")).toBe(true);
+        expect(query(env.el, "section[aria-label='Participaciones'] h2").textContent.trim()).toBe("Participaciones");
+    });
+
+    it("la nota del gasto ya no se muestra: el mockup no la dibuja", async () => {
+        const env = await setup();
+        await arrive(env, expense({ notes: "Quincena" }));
+        expect(env.el.textContent).not.toContain("Quincena");
         expect(env.el.querySelector("[data-testid='notes']")).toBeNull();
+    });
+
+    it("la cabecera móvil lleva el regreso a la lista y el título del detalle, sin acciones", async () => {
+        const env = await setup();
+        await arrive(env);
+        expect(TestBed.inject(HeaderContext).value()).toEqual({
+            title: "Detalle del gasto",
+            backLabel: "Volver a gastos",
+            backLink: "/gastos-grupo",
+        });
+        expect(
+            query(env.el, "[data-testid='back-to-expenses']").parentElement?.classList.contains("max-md:hidden"),
+        ).toBe(true);
+    });
+
+    it("una descripción de 200 caracteres sin espacios se parte en el título y no ensancha la tarjeta", async () => {
+        const env = await setup();
+        await arrive(env, expense({ description: "x".repeat(200) }));
+        const title = query(env.el, "h1");
+        expect(title.classList.contains("[overflow-wrap:anywhere]")).toBe(true);
+        expect(title.parentElement?.classList.contains("min-w-0")).toBe(true);
     });
 
     it("lista las participaciones en el orden del servidor con (pagó) y (tú) donde corresponde y la suma igual al total", async () => {
         const env = await setup();
         await arrive(env);
-        const items = [...env.el.querySelectorAll("ul[aria-label='Participaciones del gasto'] > li")];
+        const items = [...env.el.querySelectorAll("[data-testid='participation-row']")];
+        expect(items).toHaveLength(3);
         expect(text(items[0])).toMatch(/Ana Gómez\s*\(tú\)\s*\$465\.00$/);
         expect(text(items[1])).toMatch(/Miembro ·c3d4\s*\(pagó\)\s*\$465\.00$/);
         expect(text(items[2])).toMatch(/Miembro ·e5f6\s*\$930\.00$/);
         expect(items[2]?.textContent).not.toContain("(pagó)");
         expect(items[2]?.textContent).not.toContain("(tú)");
         expect(text(query(env.el, "[data-testid='participations-total']"))).toMatch(/^Total\s*\$1,860\.00$/);
-        expect(env.el.querySelectorAll("[data-testid='neutral-avatar']")).toHaveLength(2);
+        expect(text(query(items[1] as HTMLElement, "zx-avatar"))).toBe("C3");
+        expect(text(query(items[0] as HTMLElement, "zx-avatar"))).toBe("AG");
     });
 
     it("quien pagó es la persona de la sesión: «Tú»", async () => {
         const env = await setup();
         await arrive(env, expense({ paidBy: ANA_ID }));
-        expect(text(query(env.el, "dl"))).toContain("Tú");
+        expect(text(query(env.el, "[data-testid='payer']"))).toBe("Tú");
         expect(env.el.textContent).toMatch(/Ana Gómez\s*\(pagó\)\s*\(tú\)/);
     });
 
@@ -184,10 +219,11 @@ describe("ExpenseDetailPageComponent", () => {
         expect(text(query(env.el, "h1"))).toBe("Despensa");
     });
 
-    it("un gasto de otro hogar se muestra con el nombre de su hogar", async () => {
+    it("un gasto de otro hogar no añade la línea «Hogar: …»: el mockup no la trae", async () => {
         const env = await setup(`/gastos-grupo/${ID}`, ANA_ID, [CASA, FAMILIA]);
         await arrive(env, expense({ groupId: GROUP_ID }));
-        expect(text(query(env.el, "[data-testid='household']"))).toBe("Hogar: Familia Gómez");
+        expect(env.el.querySelector("[data-testid='household']")).toBeNull();
+        expect(env.el.textContent).not.toContain("Hogar: Familia Gómez");
     });
 
     it("sin acciones de escritura ni consulta de usuarios; con enlace «Volver a gastos»", async () => {

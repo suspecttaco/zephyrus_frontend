@@ -196,6 +196,29 @@ describe("AppHeaderComponent", () => {
             expect(right).toEqual(["A", "ZX-NOTIFICATION-BELL"]);
         });
 
+        it("una acción con run es un botón redondo de solo icono con nombre accesible que la ejecuta", () => {
+            const { fixture, root } = setup();
+            const run = vi.fn();
+            TestBed.inject(HeaderContext).connect({
+                ...detail,
+                action: { label: "Actualizar", icon: "refresh", run },
+            });
+            fixture.detectChanges();
+            const bar = query(root, "[data-testid='header-context']");
+            const action = query(bar, "[data-testid='header-action']");
+            expect(action.tagName).toBe("BUTTON");
+            expect(action.getAttribute("type")).toBe("button");
+            expect(action.getAttribute("aria-label")).toBe("Actualizar");
+            expect(action.textContent.trim()).toBe("refresh");
+            for (const name of ["h-11", "w-11", "rounded-full", "border", "bg-surface"]) {
+                expect(action.classList.contains(name), name).toBe(true);
+            }
+            action.click();
+            expect(run).toHaveBeenCalledOnce();
+            const right = [...bar.querySelectorAll(":scope > div:last-child > *")].map((child) => child.tagName);
+            expect(right).toEqual(["BUTTON", "ZX-NOTIFICATION-BELL"]);
+        });
+
         it("una acción que abre un modal cuelga de la raíz como salida auxiliar", () => {
             const { fixture, root } = setup();
             TestBed.inject(HeaderContext).connect({

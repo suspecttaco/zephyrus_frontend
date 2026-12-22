@@ -348,7 +348,7 @@ test.describe("grupo familiar: hogar activo", () => {
         await page.getByRole("link", { name: "Ver gastos del grupo", exact: true }).click();
         await expect(page).toHaveURL("/gastos-grupo");
         await expect(toast(page, "Hogar activo: Beta")).toBeVisible();
-        await expect(page.getByRole("heading", { name: "Gastos del grupo · Beta", level: 1 })).toBeVisible();
+        await expect(page.getByTestId("expenses-kicker")).toHaveText("Hogar · Beta");
     });
 
     test("ninguna vista del hogar queda sin hogar activo aunque no se abra ningún grupo", async ({ page, request }) => {
@@ -357,7 +357,7 @@ test.describe("grupo familiar: hogar activo", () => {
         await api.create("Beta");
         await signIn(page, ana);
         await page.goto("/gastos-grupo");
-        await expect(page.getByRole("heading", { name: "Gastos del grupo · Alfa", level: 1 })).toBeVisible();
+        await expect(page.getByTestId("expenses-kicker")).toHaveText("Hogar · Alfa");
         await expect(page.getByText("Todavía no tienes un hogar")).toHaveCount(0);
         await page.goto("/balances");
         await expect(page.getByTestId("help")).toContainText("Alfa");

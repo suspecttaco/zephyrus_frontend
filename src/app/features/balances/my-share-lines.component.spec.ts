@@ -55,6 +55,34 @@ describe("Mi parte: detalle (R7)", () => {
         expect(text(query(cinema, "[data-testid='line-amount']"))).toBe("-$15.00");
     });
 
+    it("en móvil la frase se acorta como en el mockup, sin cambiar la de escritorio", async () => {
+        const env = await openLines(
+            URL,
+            detail([
+                line({ direction: "owed_to_me" }),
+                line({ direction: "i_owe", counterpartyUserId: LUIS_ID }),
+                settlementLine({ direction: "i_owe" }),
+                settlementLine({ direction: "owed_to_me", refId: CINEMA_EXPENSE_ID }),
+            ]),
+        );
+        const mobile = rowsOf(env).map((row) => text(query(row, "[data-testid='line-sentence-mobile']")));
+        expect(mobile).toEqual(["Te debe ·a1b2", "A Miembro ·c3d4", "Te pagó ·c3d4", "Le pagaste a Miembro ·c3d4"]);
+        const sentence = query(rowsOf(env)[0], "[data-testid='line-sentence']");
+        expect(sentence.classList.contains("hidden")).toBe(true);
+        expect(sentence.classList.contains("md:block")).toBe(true);
+        expect(query(rowsOf(env)[0], "[data-testid='line-sentence-mobile']").classList.contains("md:hidden")).toBe(
+            true,
+        );
+    });
+
+    it("el título se trunca y un texto de 200 caracteres no ensancha la fila", async () => {
+        const env = await openLines(URL, detail([line({ description: "x".repeat(200) })]));
+        const title = query(rowsOf(env)[0], "[data-testid='line-description']");
+        expect(title.classList.contains("truncate")).toBe(true);
+        expect(title.parentElement?.classList.contains("min-w-0")).toBe(true);
+        expect(query(env.el, "ul[aria-label='Movimientos de tu parte'] > li").classList.contains("min-w-0")).toBe(true);
+    });
+
     it("lo que te deben va con «+» y tono de éxito", async () => {
         const env = await openLines(URL, detail([line({ direction: "owed_to_me", description: "Cena" })]));
         const amount = query(rowsOf(env)[0], "[data-testid='line-amount']");
@@ -126,7 +154,7 @@ describe("Mi parte: detalle (R7)", () => {
         expect(text(query(rowsOf(env)[0], "[data-testid='line-description']"))).toBe("Abono de préstamo");
     });
 
-    it("las insignias de estado salen solo cuando hay estado y la lista de compras con su nombre", async () => {
+    it("el estado va como texto en la línea de meta, sin insignia ni «Lista: …»", async () => {
         const env = await openLines(
             URL,
             detail([
@@ -158,11 +186,13 @@ describe("Mi parte: detalle (R7)", () => {
             ]),
         );
         const rows = rowsOf(env);
-        expect(text(query(rows[0], "[data-testid='line-status']"))).toBe("En disputa");
-        expect(text(query(rows[1], "[data-testid='line-status']"))).toBe("Pagado");
-        expect(rows[2].querySelector("[data-testid='line-status']")).toBeNull();
-        expect(text(rows[2])).toContain("Lista: Despensa semanal");
-        expect(text(query(rows[3], "[data-testid='line-status']"))).toBe("ARCHIVED");
+        const meta = (row: Element) => text(query(row, "[data-testid='line-meta']"));
+        expect(meta(rows[0])).toMatch(/· En disputa$/);
+        expect(meta(rows[1])).toMatch(/· Pagado$/);
+        expect(meta(rows[2])).toBe("Gasto · 12 dic");
+        expect(meta(rows[3])).toMatch(/· ARCHIVED$/);
+        expect(env.el.querySelector("[data-testid='line-status']")).toBeNull();
+        expect(env.el.textContent).not.toContain("Lista: Despensa semanal");
     });
 
     it("un origen o tipo desconocido no rompe la pantalla", async () => {
@@ -231,21 +261,27 @@ describe("Mi parte: filtros y URL (R7)", () => {
         expect([...env.el.querySelectorAll("button")].some((b) => text(b) === "Limpiar filtros")).toBe(false);
     });
 
-    it("«Limpiar filtros» solo aparece con algún filtro y los deja todos en «Todos»", async () => {
+    it("con filtros y resultados no hay botón fijo «Limpiar filtros»: el mockup solo trae los tres selectores", async () => {
         const env = await openLines(`${URL}?origen=PAYMENT`);
-        const clear = [...env.el.querySelectorAll("button")].find((b) => text(b) === "Limpiar filtros");
-        expect(clear).toBeDefined();
-        clear?.click();
-        await settle(env.fixture);
-        expect(env.router.url).toBe(URL);
-        expect(pending(env)[0].params).toEqual({ page: "1", limit: "20" });
-        await settle(env.fixture);
         expect([...env.el.querySelectorAll("button")].some((b) => text(b) === "Limpiar filtros")).toBe(false);
+        expect(env.el.querySelectorAll("zx-my-share-lines select")).toHaveLength(3);
+        expect((query(env.el, "#share-origin") as HTMLSelectElement).value).toBe("PAYMENT");
+    });
+
+    it("los filtros calcan el mockup: etiqueta sobre selector, dirección y persona lado a lado en móvil", async () => {
+        const env = await openLines(URL);
+        const group = query(env.el, "[role='group'][aria-label='Filtros del detalle']");
+        expect(group.classList.contains("md:grid-cols-3")).toBe(true);
+        expect(query(group, "label[for='share-origin']").textContent.trim()).toBe("Origen");
+        expect(query(group, "#share-direction").parentElement?.parentElement?.classList.contains("grid-cols-2")).toBe(
+            true,
+        );
+        expect(query(group, "#share-person").classList.contains("min-h-11")).toBe(true);
     });
 
     it("el filtro de persona conserva a quien viene en la URL aunque no esté en el resumen", async () => {
         const env = await openLines(`${URL}?persona=${REA}`);
-        const select = query(env.el, "zx-my-share-lines zx-select-field:last-of-type select") as HTMLSelectElement;
+        const select = query(env.el, "#share-person") as HTMLSelectElement;
         expect(select.value).toBe(REA);
         expect([...select.options].map((o) => o.textContent.trim())).toContain("Miembro ·e5f6");
     });
@@ -256,7 +292,7 @@ describe("Mi parte: estados del detalle (R7, R5)", () => {
         const env = await openLines(URL, { detail: "hold" });
         const section = query(env.el, "zx-my-share-lines section");
         expect(section.getAttribute("aria-busy")).toBe("true");
-        expect(section.querySelector("zx-skeleton")).not.toBeNull();
+        expect(section.querySelector("zx-balances-skeleton")).not.toBeNull();
     });
 
     it("vacío sin filtros", async () => {
@@ -288,18 +324,15 @@ describe("Mi parte: estados del detalle (R7, R5)", () => {
 
     it("sin paginación con una sola página y con paginación si hay más", async () => {
         const one = await openLines(URL, detail());
-        expect(one.el.querySelector("zx-pagination")).toBeNull();
+        expect(one.el.querySelector("zx-movements-pager")).toBeNull();
         resetBody();
         const many = await openLines(URL, detail(marianaLines(), { total: 45, totalPages: 3 }));
-        expect(text(query(many.el, "zx-pagination"))).toContain("Página 1 de 3");
+        expect(text(query(many.el, "[data-testid='detail-pager']"))).toContain("Página 1 de 3");
     });
 
     it("el botón «Siguiente» va a la página 2 en la URL y en la consulta y devuelve el foco al encabezado", async () => {
         const env = await openLines(URL, detail(marianaLines(), { total: 45, totalPages: 3 }));
-        const next = [...env.el.querySelectorAll<HTMLElement>("zx-pagination button")].find((b) =>
-            text(b).includes("Siguiente"),
-        );
-        next?.click();
+        query(env.el, "[data-testid='pager-next']").click();
         await settle(env.fixture);
         expect(env.router.url).toBe(`${URL}?pagina=2`);
         const [after] = pending(env);
@@ -342,7 +375,7 @@ describe("Mi parte: estados del detalle (R7, R5)", () => {
         [...env.el.querySelectorAll("button")].find((b) => text(b) === "Actualizar")?.click();
         await settle(env.fixture);
         expect(rowsOf(env)).toHaveLength(2);
-        expect(env.el.querySelector("zx-my-share-lines zx-skeleton")).toBeNull();
+        expect(env.el.querySelector("zx-my-share-lines zx-balances-skeleton")).toBeNull();
         const [request] = pending(env);
         request.request.flush(linePage([line({ description: "Nueva" })]));
         await settle(env.fixture);
