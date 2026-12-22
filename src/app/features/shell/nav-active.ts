@@ -7,6 +7,15 @@ function pathOf(url: string): string {
 // Inicio y los destinos exactos siguen activos con cualquier query (`?dias=7`), pero no en `/movimientos/nuevo`.
 export function itemMatches(item: NavItem, url: string): boolean {
     const path = pathOf(url).replace(/\/+$/, "");
+    if (item.also?.some((extra) => path === `/${extra}` || path.startsWith(`/${extra}/`)) === true) {
+        return true;
+    }
+    if (item.query !== undefined) {
+        const params = new URLSearchParams(url.split("?")[1]?.split("#")[0] ?? "");
+        if (Object.entries(item.query).some(([key, value]) => params.get(key) !== value)) {
+            return false;
+        }
+    }
     const own = `/${item.path}`.replace(/\/+$/, "");
     if (item.path === "" || item.exact === true) {
         return path === own;

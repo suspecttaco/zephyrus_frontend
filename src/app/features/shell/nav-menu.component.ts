@@ -59,6 +59,7 @@ export interface NavMenuGroup {
                             "
                             [attr.aria-current]="activeIds().has(item.id) ? 'page' : null"
                             [routerLink]="'/' + item.path"
+                            [queryParams]="item.query"
                             (click)="open.set(false)"
                         >
                             <span

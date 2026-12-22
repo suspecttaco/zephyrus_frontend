@@ -1,6 +1,7 @@
 import type { GlobalRole } from "@app/core/auth";
 
-export type NavZone = "top" | "pagos" | "hogar" | "seguimiento" | "cuenta";
+// «sheet»: destinos que solo viven en la hoja «Más» y no cuelgan de ningún menú de la cabecera.
+export type NavZone = "top" | "sheet" | "pagos" | "hogar" | "seguimiento" | "cuenta";
 export type SheetSection = "pagos" | "hogar" | "seguimiento" | "cuenta";
 
 export interface NavItem {
@@ -14,6 +15,10 @@ export interface NavItem {
     // Pestaña de la barra inferior móvil.
     tab?: boolean;
     exact?: boolean;
+    // Parámetros de consulta del destino: dos entradas pueden compartir ruta y distinguirse por ellos.
+    query?: Readonly<Record<string, string>>;
+    // Rutas que también cuentan como este destino (el detalle de una compra cuelga de /tarjetas).
+    also?: readonly string[];
     roles?: readonly GlobalRole[];
 }
 
@@ -29,7 +34,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
         tab: true,
         exact: true,
     },
-    { id: "cards", path: "tarjetas", label: "Tarjetas y plazos", icon: "credit_card", zone: "pagos", sheet: "pagos" },
+    {
+        id: "cards",
+        path: "movimientos",
+        query: { vista: "plazos" },
+        also: ["tarjetas"],
+        label: "Tarjetas y plazos",
+        icon: "credit_card",
+        zone: "sheet",
+        sheet: "pagos",
+    },
     {
         id: "cutoffs",
         path: "cortes",

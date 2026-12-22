@@ -67,6 +67,7 @@ const EXIT_MS = 150;
                                     [attr.aria-current]="active().ids.has(item.id) ? 'page' : null"
                                     [attr.aria-label]="item.id === 'notifications' ? notificationsLabel() : null"
                                     [routerLink]="'/' + item.path"
+                                    [queryParams]="item.query"
                                     (click)="close()"
                                 >
                                     <span class="flex min-w-0 items-center gap-gutter-sm">
