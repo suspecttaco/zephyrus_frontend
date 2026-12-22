@@ -77,12 +77,12 @@ export const ORIGIN_LABELS = {
 } satisfies Record<MyShareOrigin, string>;
 
 export const ORIGIN_ICONS = {
-    EXPENSE: "payments",
+    EXPENSE: "receipt_long",
     SHOPPING_LIST: "shopping_cart",
     UTILITY: "bolt",
-    HOUSEHOLD_DEBT: "account_balance",
+    HOUSEHOLD_DEBT: "home",
     LOAN: "trending_up",
-    PAYMENT: "handshake",
+    PAYMENT: "payments",
 } satisfies Record<MyShareOrigin, string>;
 
 export const TYPE_LABELS = {

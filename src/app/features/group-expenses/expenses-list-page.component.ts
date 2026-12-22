@@ -15,17 +15,17 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
+import { BackToGroupComponent } from "../groups/back-to-group.component";
+import { GroupPanelLink } from "../groups/group-panel-link.service";
 import { liveRefresh } from "@app/core/realtime";
 import {
     buttonClasses,
     EmptyStateComponent,
     ErrorStateComponent,
     formatMoney,
+    HeaderContext,
     leaveItem,
     NOW,
-    PageHeaderComponent,
-    PaginationComponent,
-    SkeletonComponent,
     TIME_ZONE,
     todayCivil,
     ValueFlashDirective,
@@ -33,7 +33,9 @@ import {
 import { firstValueFrom } from "rxjs";
 import { ExpenseCategories } from "@app/core/expense-categories";
 import { canRegisterExpense, type Expense } from "./expense-model";
+import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { ExpenseRowComponent } from "./expense-row.component";
+import { ExpensesSkeletonComponent } from "./expenses-skeleton.component";
 import { ExpensesFiltersComponent } from "./expenses-filters.component";
 import { ExpensesApi, type PeriodTotal } from "./expenses-api.service";
 import {
@@ -63,130 +65,199 @@ type TotalState =
     selector: "zx-expenses-list-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        BackToGroupComponent,
         EmptyStateComponent,
         ErrorStateComponent,
         ExpenseRowComponent,
         ExpensesFiltersComponent,
-        PageHeaderComponent,
-        PaginationComponent,
+        ExpensesSkeletonComponent,
+        MovementsPagerComponent,
         RouterLink,
-        SkeletonComponent,
         ValueFlashDirective,
     ],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo que incluye ese relleno.
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        <zx-page-header [title]="title()" [subtitle]="texts.listSubtitle">
-            @if (canWrite()) {
-                <a zxPageActions [class]="primaryClasses" routerLink="/gastos-grupo/nuevo">
-                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
-                    {{ texts.addExpense }}
-                </a>
-            }
-        </zx-page-header>
-
-        @if (active.status() === "error") {
-            <zx-error-state (retry)="active.refresh()" />
-        } @else if (active.status() === "idle" || active.status() === "loading") {
-            <zx-skeleton kind="card" [rows]="3" />
-        } @else if (active.activeId() === null) {
-            <zx-empty-state icon="family_restroom" [title]="texts.noHouseTitle" [message]="texts.noHouseMessage">
-                <a [class]="secondaryClasses" routerLink="/grupo">{{ texts.goToGroup }}</a>
-            </zx-empty-state>
-        } @else {
-            <zx-expenses-filters
-                [month]="params().month"
-                [currentMonth]="currentMonth"
-                [categoryId]="params().categoryId"
-                [categories]="categories.categories() ?? []"
-                (monthChange)="changeFilters({ month: $event })"
-                (categoryChange)="changeFilters({ categoryId: $event })"
-            />
-
-            <section aria-labelledby="expenses-heading" [attr.aria-busy]="data() === null && error() === null">
-                <div class="mb-gutter-sm flex flex-wrap items-baseline justify-between gap-gutter-sm">
-                    <h2
-                        #heading
-                        id="expenses-heading"
-                        tabindex="-1"
-                        class="font-headline text-title-lg text-on-surface focus:outline-none"
-                    >
-                        {{ texts.history }}
-                    </h2>
-                    <p class="flex flex-col items-end gap-gutter-xs">
+        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
+            <zx-back-to-group />
+            @if (active.status() === "idle" || active.status() === "loading") {
+                <zx-expenses-skeleton kind="page" />
+            } @else {
+                <section
+                    class="flex flex-col gap-gutter-xs rounded-lg border border-outline-variant bg-surface p-gutter-md md:flex-row md:items-center md:justify-between md:gap-gutter-md md:p-gutter-xl"
+                    data-testid="expenses-opening"
+                >
+                    <div class="flex min-w-0 flex-col gap-gutter-xs">
                         <span
-                            class="font-mono text-mono-md tabular-nums text-on-surface"
-                            aria-live="polite"
-                            data-testid="period-total"
-                            [zxValueFlash]="totalText()"
-                            >{{ totalText() }}</span
+                            class="font-label text-label-md uppercase tracking-wider text-on-surface-variant [overflow-wrap:anywhere]"
+                            data-testid="expenses-kicker"
+                            >{{ kicker() }}</span
                         >
-                        @if (totalFailed()) {
-                            <span class="font-label text-label-md text-on-surface-variant">{{
-                                texts.totalFailed
-                            }}</span>
-                        }
-                    </p>
-                </div>
-                @if (error() !== null) {
-                    <zx-error-state [error]="error()" (retry)="load()" />
-                } @else if (data(); as page) {
-                    @if (page.expenses.length === 0) {
-                        @if (filtered()) {
-                            <zx-empty-state
-                                icon="filter_alt_off"
-                                [title]="texts.emptyFilteredTitle"
-                                [message]="texts.emptyFilteredMessage"
+                        <h1 class="font-headline text-headline-lg text-balance text-on-surface max-md:sr-only">
+                            {{ texts.listTitle }}
+                        </h1>
+                        <h2
+                            class="font-headline text-display-lg-mobile text-balance text-on-surface md:hidden"
+                            aria-hidden="true"
+                        >
+                            {{ texts.listTitle }}
+                        </h2>
+                        <p class="font-body text-body-md text-pretty text-on-surface-variant">
+                            {{ texts.listSubtitle }}
+                        </p>
+                    </div>
+                    @if (canWrite()) {
+                        <a
+                            class="inline-flex min-h-11 shrink-0 items-center justify-center gap-gutter-xs self-start whitespace-nowrap rounded-full bg-primary px-gutter-md font-label text-label-lg text-on-primary transition duration-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 max-md:hidden md:self-center"
+                            routerLink="/gastos-grupo/nuevo"
+                            data-testid="add-expense"
+                        >
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                            <span>{{ texts.addExpense }}</span>
+                        </a>
+                    }
+                </section>
+
+                @if (active.status() === "error") {
+                    <zx-error-state (retry)="active.refresh()" />
+                } @else if (active.activeId() === null) {
+                    <zx-empty-state
+                        icon="family_restroom"
+                        [title]="texts.noHouseTitle"
+                        [message]="texts.noHouseMessage"
+                    >
+                        <a [class]="secondaryClasses" routerLink="/grupo">{{ texts.goToGroup }}</a>
+                    </zx-empty-state>
+                } @else {
+                    <zx-expenses-filters
+                        [month]="params().month"
+                        [currentMonth]="currentMonth"
+                        [categoryId]="params().categoryId"
+                        [categories]="categories.categories() ?? []"
+                        (monthChange)="changeFilters({ month: $event })"
+                        (categoryChange)="changeFilters({ categoryId: $event })"
+                    />
+
+                    <section
+                        class="min-w-0 overflow-hidden rounded-lg border border-outline-variant bg-surface"
+                        [attr.aria-label]="texts.history"
+                        [attr.aria-busy]="data() === null && error() === null"
+                    >
+                        <div
+                            class="flex items-center justify-between gap-gutter-sm border-b border-outline-variant px-gutter-md py-gutter-md md:gap-gutter-xs md:px-gutter-lg"
+                        >
+                            <h2
+                                #heading
+                                id="expenses-heading"
+                                tabindex="-1"
+                                class="font-headline text-title-lg text-on-surface focus:outline-none"
                             >
-                                <button type="button" [class]="secondaryClasses" (click)="clearFilters()">
-                                    {{ texts.clearFilters }}
-                                </button>
-                            </zx-empty-state>
-                        } @else {
-                            <zx-empty-state
-                                icon="payments"
-                                [title]="emptyTitle()"
-                                [message]="canWrite() ? texts.emptyMessage : texts.emptyReaderMessage"
-                            >
-                                @if (canWrite()) {
-                                    <a [class]="primaryClasses" routerLink="/gastos-grupo/nuevo">
-                                        <span class="material-symbols-outlined text-title-md" aria-hidden="true"
-                                            >add</span
-                                        >
-                                        {{ texts.addExpense }}
-                                    </a>
+                                {{ texts.history }}
+                            </h2>
+                            <div class="flex min-w-0 flex-col items-end gap-gutter-xs">
+                                <div class="flex flex-col items-end md:flex-row md:items-center md:gap-gutter-xs">
+                                    <span
+                                        class="font-label text-label-sm text-on-surface-variant md:hidden"
+                                        data-testid="total-label-mobile"
+                                        >{{ totalLabel().mobile }}</span
+                                    >
+                                    <span
+                                        class="hidden font-body text-body-md text-on-surface-variant md:inline"
+                                        data-testid="total-label"
+                                        >{{ totalLabel().desktop }}</span
+                                    >
+                                    <span
+                                        class="whitespace-nowrap font-mono text-title-md font-medium tabular-nums text-on-surface"
+                                        aria-live="polite"
+                                        data-testid="period-total"
+                                        [zxValueFlash]="totalText()"
+                                        >{{ totalText() }}</span
+                                    >
+                                </div>
+                                @if (totalFailed()) {
+                                    <span
+                                        class="font-label text-label-md text-on-surface-variant"
+                                        data-testid="total-failed"
+                                        >{{ texts.totalFailed }}</span
+                                    >
                                 }
-                            </zx-empty-state>
-                        }
-                    } @else {
-                        <ul
-                            class="zx-content-in m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
-                            [attr.aria-label]="texts.listRegion"
-                        >
-                            @for (expense of page.expenses; track expense.id; let index = $index) {
-                                <li
-                                    class="zx-item-in"
-                                    [style.--zx-index]="stagger(index)"
-                                    (animate.leave)="leave($event)"
+                            </div>
+                        </div>
+                        @if (error() !== null) {
+                            <div class="p-gutter-md md:p-gutter-lg">
+                                <zx-error-state [error]="error()" (retry)="load()" />
+                            </div>
+                        } @else if (data(); as page) {
+                            @if (page.expenses.length === 0) {
+                                <div class="zx-content-in p-gutter-md md:p-gutter-lg">
+                                    @if (filtered()) {
+                                        <zx-empty-state
+                                            icon="filter_alt_off"
+                                            [title]="texts.emptyFilteredTitle"
+                                            [message]="texts.emptyFilteredMessage"
+                                        >
+                                            <button type="button" [class]="secondaryClasses" (click)="clearFilters()">
+                                                {{ texts.clearFilters }}
+                                            </button>
+                                        </zx-empty-state>
+                                    } @else {
+                                        <zx-empty-state
+                                            icon="payments"
+                                            [title]="emptyTitle()"
+                                            [message]="canWrite() ? texts.emptyMessage : texts.emptyReaderMessage"
+                                        >
+                                            @if (canWrite()) {
+                                                <a [class]="primaryClasses" routerLink="/gastos-grupo/nuevo">
+                                                    <span
+                                                        class="material-symbols-outlined text-title-md"
+                                                        aria-hidden="true"
+                                                        >add</span
+                                                    >
+                                                    {{ texts.addExpense }}
+                                                </a>
+                                            }
+                                        </zx-empty-state>
+                                    }
+                                </div>
+                            } @else {
+                                <ul
+                                    class="zx-content-in m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
+                                    [attr.aria-label]="texts.listRegion"
                                 >
-                                    <zx-expense-row [expense]="expense" [myId]="myId()" [isMember]="isMember()" />
-                                </li>
+                                    @for (expense of page.expenses; track expense.id; let index = $index) {
+                                        <li
+                                            class="zx-item-in min-w-0"
+                                            [style.--zx-index]="stagger(index)"
+                                            (animate.leave)="leave($event)"
+                                        >
+                                            <zx-expense-row
+                                                [expense]="expense"
+                                                [myId]="myId()"
+                                                [isMember]="isMember()"
+                                            />
+                                        </li>
+                                    }
+                                </ul>
                             }
-                        </ul>
+                        } @else {
+                            <zx-expenses-skeleton kind="rows" />
+                        }
+                    </section>
+
+                    @if (data(); as page) {
                         @if (page.totalPages > 1) {
-                            <zx-pagination
-                                class="mt-gutter-lg"
-                                [page]="page.page"
-                                [totalPages]="page.totalPages"
-                                [label]="texts.paginationLabel"
-                                (pageChange)="goToPage($event)"
-                            />
+                            <div class="flex justify-end" data-testid="expenses-pager">
+                                <zx-movements-pager
+                                    [page]="page.page"
+                                    [totalPages]="page.totalPages"
+                                    (pageChange)="goToPage($event)"
+                                />
+                            </div>
                         }
                     }
-                } @else {
-                    <zx-skeleton kind="list" [rows]="4" />
                 }
-            </section>
-        }
+            }
+        </div>
     `,
 })
 export class ExpensesListPageComponent {
@@ -198,6 +269,8 @@ export class ExpensesListPageComponent {
     private readonly heading = viewChild<ElementRef<HTMLElement>>("heading");
     private readonly now = inject(NOW);
     private readonly timeZone = inject(TIME_ZONE);
+    private readonly headerContext = inject(HeaderContext);
+    private readonly panel = inject(GroupPanelLink);
     private attempt = 0;
     private focusOnArrival = false;
     private lastGroup: string | null = null;
@@ -234,9 +307,9 @@ export class ExpensesListPageComponent {
         const roster = this.roster();
         return canRegisterExpense(this.auth.role(), roster?.status === "ready" ? roster.role : null);
     });
-    protected readonly title = computed(() => {
+    protected readonly kicker = computed(() => {
         const name = this.active.active()?.name;
-        return name === undefined ? this.texts.listFallbackTitle : this.texts.listTitle(name);
+        return name === undefined ? this.texts.listKickerFallback : this.texts.listKicker(name);
     });
     protected readonly filtered = computed(() => this.params().categoryId !== null);
     protected readonly emptyTitle = computed(() =>
@@ -245,6 +318,17 @@ export class ExpensesListPageComponent {
             : this.texts.emptyTitle(monthLabel(this.params().month)),
     );
     protected readonly totalFailed = computed(() => this.totalState().status === "failed");
+    protected readonly totalLabel = computed(() => {
+        const { month, categoryId } = this.params();
+        if (month === ALL_PERIODS) {
+            return { mobile: this.texts.totalAll, desktop: `${this.texts.totalAll}:` };
+        }
+        if (categoryId === null) {
+            return { mobile: this.texts.totalMonthMobile, desktop: this.texts.totalMonthDesktop };
+        }
+        const label = this.texts.totalOfCategory(this.categories.byId(categoryId)?.name ?? "");
+        return { mobile: label, desktop: `${label}:` };
+    });
     protected readonly totalText = computed(() => {
         const { month, categoryId } = this.params();
         if (month === ALL_PERIODS) {
@@ -256,15 +340,27 @@ export class ExpensesListPageComponent {
             return this.texts.totalUnavailable;
         }
         if (categoryId === null) {
-            return this.texts.totalOfMonth(formatMoney(state.value.totalInCents));
+            return formatMoney(state.value.totalInCents);
         }
         const entry = state.value.byCategory.find((item) => item.categoryId === categoryId);
-        const name = this.categories.byId(categoryId)?.name ?? entry?.categoryName ?? "";
-        return this.texts.totalOfCategory(name, formatMoney(entry?.totalInCents ?? 0));
+        return formatMoney(entry?.totalInCents ?? 0);
     });
 
     constructor() {
         this.categories.load();
+        effect((onCleanup) => {
+            const canWrite = this.canWrite();
+            onCleanup(
+                this.headerContext.connect({
+                    title: EXPENSE_TEXTS.shellTitle,
+                    backLabel: EXPENSE_TEXTS.backToHome,
+                    backLink: this.panel.url(),
+                    ...(canWrite
+                        ? { action: { label: EXPENSE_TEXTS.addExpense, icon: "add", link: "/gastos-grupo/nuevo" } }
+                        : {}),
+                }),
+            );
+        });
         effect(() => {
             const id = this.active.activeId();
             if (id !== null) {

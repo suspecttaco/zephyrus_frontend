@@ -1,24 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from "@angular/core";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { ActiveGroup, isUuid, MemberDirectory } from "@app/core/groups";
+import { isUuid, MemberDirectory } from "@app/core/groups";
 import { statusMeta } from "@app/core/household-debts";
 import {
     AlertComponent,
     AvatarComponent,
     BadgeComponent,
-    ButtonComponent,
     buttonClasses,
-    CardDirective,
     ConfirmDialogService,
     ErrorStateComponent,
     formatDate,
     formatMoney,
+    HeaderContext,
     MoneyPipe,
     NOW,
-    PageHeaderComponent,
-    SkeletonComponent,
     TIME_ZONE,
     ToastService,
     ValueFlashDirective,
@@ -28,11 +25,18 @@ import { categoryIcon, ExpenseCategories } from "@app/core/expense-categories";
 import { canManageExpense, myShareOf, type Expense } from "./expense-model";
 import { ExpenseMutations } from "./expense-mutations.service";
 import { ExpensesApi } from "./expenses-api.service";
+import { ExpensesSkeletonComponent } from "./expenses-skeleton.component";
 import { EXPENSE_TEXTS } from "./expenses-texts";
 
 const BACK_LINK =
-    "inline-flex min-h-11 w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-on-surface-variant " +
-    "hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    "inline-flex min-h-10 w-fit items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant transition duration-state-change hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const ACTION =
+    "inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full px-gutter-md font-label text-label-lg transition duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60";
+const ACTION_SECONDARY = `${ACTION} border border-outline-variant bg-surface text-on-surface hover:bg-surface-container`;
+const ACTION_PRIMARY = `${ACTION} bg-primary-container text-on-primary-container hover:opacity-90`;
+const ACTION_DESTRUCTIVE = `${ACTION} border border-error/40 bg-surface text-error hover:bg-error-container`;
+const SECTION = "min-w-0 overflow-hidden rounded-lg border border-outline-variant bg-surface";
+const SECTION_HEAD = "border-b border-outline-variant px-gutter-lg py-gutter-md";
 
 function isMissing(error: unknown): boolean {
     return error instanceof ApiError && (error.status === 403 || error.status === 404);
@@ -45,235 +49,247 @@ function isMissing(error: unknown): boolean {
         AlertComponent,
         AvatarComponent,
         BadgeComponent,
-        ButtonComponent,
-        CardDirective,
         ErrorStateComponent,
+        ExpensesSkeletonComponent,
         MoneyPipe,
-        PageHeaderComponent,
         RouterLink,
-        SkeletonComponent,
         ValueFlashDirective,
     ],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo que incluye ese relleno.
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        <a [class]="backClasses" routerLink="/gastos-grupo">
-            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
-            {{ texts.backToList }}
-        </a>
+        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
+            <div class="max-md:hidden">
+                <a [class]="backClasses" routerLink="/gastos-grupo" data-testid="back-to-expenses">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+                    <span>{{ texts.backToList }}</span>
+                </a>
+            </div>
 
-        @if (missing()) {
-            <zx-error-state
-                icon="search_off"
-                [title]="texts.notFoundTitle"
-                [message]="texts.notFoundMessage"
-                [retryable]="false"
-            >
-                <a [class]="secondaryClasses" routerLink="/gastos-grupo">{{ texts.backToList }}</a>
-            </zx-error-state>
-        } @else if (error() !== null) {
-            <zx-error-state [error]="error()" (retry)="load()" />
-        } @else if (expense(); as data) {
-            <div class="zx-item-in flex flex-col gap-gutter-xs">
-                <zx-page-header [title]="data.description" [subtitle]="subtitle()" />
-                @if (canManage()) {
-                    <div
-                        class="flex flex-wrap items-center gap-gutter-sm"
-                        role="group"
-                        [attr.aria-label]="texts.actionsRegion"
-                    >
-                        <a
-                            [class]="secondaryClasses"
-                            [routerLink]="['/gastos-grupo', data.id, 'editar']"
-                            data-testid="edit-expense"
+            @if (missing()) {
+                <zx-error-state
+                    icon="search_off"
+                    [title]="texts.notFoundTitle"
+                    [message]="texts.notFoundMessage"
+                    [retryable]="false"
+                >
+                    <a [class]="secondaryClasses" routerLink="/gastos-grupo">{{ texts.backToList }}</a>
+                </zx-error-state>
+            } @else if (error() !== null) {
+                <zx-error-state [error]="error()" (retry)="load()" />
+            } @else if (expense(); as data) {
+                <section
+                    class="zx-item-in flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg sm:p-gutter-xl lg:flex-row lg:items-center lg:justify-between"
+                    data-testid="expense-opening"
+                >
+                    <div class="flex min-w-0 flex-col gap-gutter-xs lg:flex-1">
+                        <span
+                            class="font-mono text-label-md font-normal tabular-nums text-on-surface-variant"
+                            data-testid="expense-folio"
+                            >{{ subtitle() }}</span
                         >
-                            <span class="material-symbols-outlined text-title-md" aria-hidden="true">edit</span>
-                            {{ texts.editAction }}
-                        </a>
-                        <a
-                            [class]="secondaryClasses"
-                            routerLink="/deudas/nueva"
-                            [queryParams]="{ gasto: data.id }"
-                            data-testid="register-debt"
+                        <h1
+                            class="font-headline text-headline-lg text-balance text-on-surface [overflow-wrap:anywhere]"
                         >
-                            <span class="material-symbols-outlined text-title-md" aria-hidden="true"
-                                >request_quote</span
-                            >
-                            {{ texts.registerDebtAction }}
-                        </a>
-                        <button
-                            zxButton
-                            type="button"
-                            variant="destructive"
-                            [loading]="removing()"
-                            [loadingLabel]="texts.deleting"
-                            data-testid="delete-expense"
-                            (click)="confirmRemove(data)"
-                        >
-                            <span class="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
-                            {{ texts.deleteAction }}
-                        </button>
+                            {{ data.description }}
+                        </h1>
                     </div>
-                }
+                    @if (canManage()) {
+                        <div
+                            class="flex min-w-0 flex-wrap items-center gap-gutter-sm lg:shrink-0"
+                            role="group"
+                            [attr.aria-label]="texts.actionsRegion"
+                        >
+                            <a
+                                [class]="secondaryActionClasses"
+                                [routerLink]="['/gastos-grupo', data.id, 'editar']"
+                                data-testid="edit-expense"
+                            >
+                                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit</span>
+                                <span>{{ texts.editAction }}</span>
+                            </a>
+                            <a
+                                [class]="primaryActionClasses"
+                                routerLink="/deudas/nueva"
+                                [queryParams]="{ gasto: data.id }"
+                                data-testid="register-debt"
+                            >
+                                <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
+                                    >account_balance_wallet</span
+                                >
+                                <span>{{ texts.registerDebtAction }}</span>
+                            </a>
+                            <button
+                                type="button"
+                                [class]="destructiveActionClasses"
+                                [disabled]="removing()"
+                                [attr.aria-busy]="removing() ? 'true' : null"
+                                data-testid="delete-expense"
+                                (click)="confirmRemove(data)"
+                            >
+                                <span
+                                    class="material-symbols-outlined text-[18px]"
+                                    [class.animate-spin]="removing()"
+                                    [class.motion-reduce:animate-none]="removing()"
+                                    aria-hidden="true"
+                                    >{{ removing() ? "progress_activity" : "delete" }}</span
+                                >
+                                <span>{{ removing() ? texts.deleting : texts.deleteAction }}</span>
+                            </button>
+                        </div>
+                    }
+                </section>
                 @if (actionError(); as message) {
                     <zx-alert variant="error" data-testid="action-error">{{ message }}</zx-alert>
                 }
-                @if (otherHousehold(); as name) {
-                    <p class="font-label text-label-md text-on-surface-variant" data-testid="household">
-                        {{ texts.household(name) }}
-                    </p>
-                }
-            </div>
 
-            <section
-                zxCard
-                class="zx-item-in flex flex-col gap-gutter-md"
-                style="--zx-index: 1"
-                [attr.aria-label]="data.description"
-            >
-                <div class="flex flex-wrap items-center justify-between gap-gutter-md">
-                    <span class="flex min-w-0 items-center gap-gutter-sm">
+                <section
+                    class="zx-item-in flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg sm:flex-row sm:items-center sm:justify-between"
+                    style="--zx-index: 1"
+                    [attr.aria-label]="texts.summaryRegion"
+                >
+                    <div class="flex min-w-0 items-center gap-gutter-md">
                         <span
-                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-surface-container text-on-surface"
+                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary-container"
                             aria-hidden="true"
                         >
-                            <span class="material-symbols-outlined text-title-md">{{ icon() }}</span>
+                            <span class="material-symbols-outlined text-[24px]">{{ icon() }}</span>
                         </span>
-                        <span class="font-label text-label-lg text-on-surface-variant">{{ categoryName() }}</span>
-                    </span>
-                    <span class="font-mono text-headline-md tabular-nums text-on-surface">{{
-                        data.amountInCents | zxMoney
-                    }}</span>
-                </div>
-                <dl class="m-0 grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
-                    <div class="flex flex-col gap-gutter-xs">
-                        <dt class="font-label text-label-md text-on-surface-variant">{{ texts.paidByLabel }}</dt>
-                        <dd class="m-0 font-title text-title-md text-on-surface [overflow-wrap:anywhere]">
-                            {{ payerName() }}
-                        </dd>
+                        <div class="flex min-w-0 flex-col gap-0.5">
+                            <span
+                                class="font-label text-label-md text-on-surface-variant [overflow-wrap:anywhere]"
+                                data-testid="expense-category"
+                                >{{ categoryName() }}</span
+                            >
+                            <span
+                                class="font-mono text-headline-md font-medium tabular-nums text-on-surface"
+                                data-testid="expense-amount"
+                                >{{ data.amountInCents | zxMoney }}</span
+                            >
+                        </div>
                     </div>
-                    <div class="flex flex-col gap-gutter-xs">
-                        <dt class="font-label text-label-md text-on-surface-variant">{{ texts.yourShareLabel }}</dt>
-                        <dd class="m-0 font-title text-title-md text-on-surface" data-testid="my-share">
-                            @if (share() !== null) {
-                                <span class="font-mono tabular-nums" [zxValueFlash]="share()">{{
-                                    share() | zxMoney
-                                }}</span>
-                            } @else {
-                                {{ texts.notParticipatingHere }}
-                            }
-                        </dd>
-                    </div>
-                </dl>
-                @if (data.notes; as notes) {
-                    <div class="flex flex-col gap-gutter-xs">
-                        <span class="font-label text-label-md text-on-surface-variant">{{ texts.notesLabel }}</span>
-                        <p class="m-0 text-body-md text-on-surface [overflow-wrap:anywhere]" data-testid="notes">
-                            {{ notes }}
-                        </p>
-                    </div>
-                }
-            </section>
-
-            <section
-                aria-labelledby="participations-heading"
-                class="zx-item-in flex flex-col gap-gutter-md"
-                style="--zx-index: 2"
-            >
-                <h2 id="participations-heading" class="font-headline text-title-lg text-on-surface">
-                    {{ texts.participationsTitle }}
-                </h2>
-                <ul
-                    class="m-0 flex list-none flex-col gap-gutter-sm p-0"
-                    [attr.aria-label]="texts.participationsRegion"
-                >
-                    @for (row of rows(); track row.id; let index = $index) {
-                        <li
-                            class="zx-item-in flex items-center justify-between gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-md"
-                            [style.--zx-index]="index"
-                        >
-                            <span class="flex min-w-0 items-center gap-gutter-md">
-                                @if (row.known) {
-                                    <zx-avatar size="lg" [name]="row.name" />
-                                } @else {
-                                    <span
-                                        class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface-variant"
-                                        aria-hidden="true"
-                                        data-testid="neutral-avatar"
-                                    >
-                                        <span class="material-symbols-outlined text-title-lg">person</span>
-                                    </span>
-                                }
-                                <span
-                                    class="min-w-0 truncate font-title text-title-md text-on-surface"
-                                    [title]="row.name"
-                                >
-                                    {{ row.name }}
-                                    @if (row.paid) {
-                                        <span class="ml-gutter-xs font-label text-label-md text-on-surface-variant">{{
-                                            texts.paidTag
-                                        }}</span>
-                                    }
-                                    @if (row.mine) {
-                                        <span class="ml-gutter-xs font-label text-label-md text-on-surface-variant">{{
-                                            texts.youTag
-                                        }}</span>
-                                    }
-                                </span>
-                            </span>
-                            <span class="shrink-0 font-mono text-mono-md tabular-nums text-on-surface">{{
-                                row.amountInCents | zxMoney
+                    <div class="flex min-w-0 flex-wrap items-center gap-gutter-lg sm:text-right">
+                        <div class="flex min-w-0 flex-col gap-0.5">
+                            <span class="font-label text-label-sm text-on-surface-variant">{{
+                                texts.paidByLabel
                             }}</span>
-                        </li>
-                    }
-                </ul>
-                <p
-                    class="m-0 flex items-center justify-between gap-gutter-md border-t border-outline-variant pt-gutter-md font-title text-title-md text-on-surface"
-                    data-testid="participations-total"
-                >
-                    <span>{{ texts.total }}</span>
-                    <span class="font-mono tabular-nums">{{ partsTotal() | zxMoney }}</span>
-                </p>
-            </section>
-
-            @if (debtRows().length > 0) {
-                <section
-                    aria-labelledby="expense-debts-heading"
-                    class="zx-item-in flex flex-col gap-gutter-md"
-                    style="--zx-index: 3"
-                    data-testid="expense-debts"
-                >
-                    <h2 id="expense-debts-heading" class="font-headline text-title-lg text-on-surface">
-                        {{ texts.debtsTitle }}
-                    </h2>
-                    <ul class="m-0 flex list-none flex-col gap-gutter-sm p-0" [attr.aria-label]="texts.debtsRegion">
-                        @for (row of debtRows(); track row.id; let index = $index) {
-                            <li class="zx-item-in" [style.--zx-index]="index">
-                                <a
-                                    class="flex min-h-11 flex-wrap items-center justify-between gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-md transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                    [routerLink]="['/deudas', row.id]"
-                                    data-testid="expense-debt-link"
-                                >
+                            <span
+                                class="font-label text-label-lg text-on-surface [overflow-wrap:anywhere]"
+                                data-testid="payer"
+                                >{{ payerName() }}</span
+                            >
+                        </div>
+                        <div class="flex min-w-0 flex-col gap-0.5">
+                            <span class="font-label text-label-sm text-on-surface-variant">{{
+                                texts.yourShareLabel
+                            }}</span>
+                            <span class="font-label text-label-lg text-on-surface" data-testid="my-share">
+                                @if (share() !== null) {
                                     <span
-                                        class="min-w-0 font-title text-title-md text-on-surface [overflow-wrap:anywhere]"
-                                        >{{ row.name }}</span
+                                        class="font-mono text-title-md font-medium tabular-nums text-primary"
+                                        [zxValueFlash]="share()"
+                                        >{{ share() | zxMoney }}</span
                                     >
-                                    <span class="flex items-center gap-gutter-sm">
-                                        <span class="font-mono text-mono-md tabular-nums text-on-surface">{{
-                                            row.amountInCents | zxMoney
-                                        }}</span>
-                                        <zx-badge [tone]="row.meta.tone" [icon]="row.meta.icon">{{
-                                            row.meta.label
-                                        }}</zx-badge>
-                                    </span>
-                                </a>
-                            </li>
-                        }
-                    </ul>
+                                } @else {
+                                    {{ texts.notParticipatingHere }}
+                                }
+                            </span>
+                        </div>
+                    </div>
                 </section>
+
+                <div class="grid grid-cols-1 items-start gap-gutter-lg lg:grid-cols-2">
+                    <section
+                        [class]="sectionClasses + ' zx-item-in'"
+                        style="--zx-index: 2"
+                        [attr.aria-label]="texts.participationsRegion"
+                    >
+                        <div [class]="sectionHead">
+                            <h2 class="font-headline text-title-lg text-on-surface">
+                                {{ texts.participationsTitle }}
+                            </h2>
+                        </div>
+                        <ul class="m-0 flex list-none flex-col divide-y divide-outline-variant p-0">
+                            @for (row of rows(); track row.id; let index = $index) {
+                                <li
+                                    class="zx-item-in flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md"
+                                    [style.--zx-index]="index"
+                                    data-testid="participation-row"
+                                >
+                                    <div class="flex min-w-0 items-center gap-gutter-sm">
+                                        <zx-avatar
+                                            size="md"
+                                            [name]="row.name"
+                                            [tone]="row.mine ? 'container' : 'muted'"
+                                        />
+                                        <span
+                                            class="min-w-0 font-body text-body-md text-on-surface [overflow-wrap:anywhere]"
+                                            data-testid="participation-name"
+                                            >{{ row.label }}</span
+                                        >
+                                    </div>
+                                    <span class="shrink-0 font-mono text-body-md tabular-nums text-on-surface">{{
+                                        row.amountInCents | zxMoney
+                                    }}</span>
+                                </li>
+                            }
+                        </ul>
+                        <div
+                            class="flex items-center justify-between border-t border-outline-variant bg-surface-container-low px-gutter-lg py-gutter-md"
+                            data-testid="participations-total"
+                        >
+                            <span class="font-label text-label-lg text-on-surface">{{ texts.total }}</span>
+                            <span class="font-mono text-title-md font-medium tabular-nums text-on-surface">{{
+                                partsTotal() | zxMoney
+                            }}</span>
+                        </div>
+                    </section>
+
+                    @if (debtRows().length > 0) {
+                        <section
+                            [class]="sectionClasses + ' zx-item-in'"
+                            style="--zx-index: 3"
+                            [attr.aria-label]="texts.debtsRegion"
+                            data-testid="expense-debts"
+                        >
+                            <div [class]="sectionHead">
+                                <h2 class="font-headline text-title-lg text-on-surface">{{ texts.debtsTitle }}</h2>
+                            </div>
+                            <ul class="m-0 flex list-none flex-col divide-y divide-outline-variant p-0">
+                                @for (row of debtRows(); track row.id; let index = $index) {
+                                    <li class="zx-item-in" [style.--zx-index]="index">
+                                        <a
+                                            class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md transition duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                                            [routerLink]="['/deudas', row.id]"
+                                            data-testid="expense-debt-link"
+                                        >
+                                            <div class="flex min-w-0 items-center gap-gutter-sm">
+                                                <zx-avatar size="md" [name]="row.name" tone="muted" />
+                                                <div class="flex min-w-0 flex-col gap-0.5">
+                                                    <span
+                                                        class="font-label text-label-lg text-on-surface [overflow-wrap:anywhere]"
+                                                        >{{ row.name }}</span
+                                                    >
+                                                    <span
+                                                        class="font-mono text-label-md font-normal tabular-nums text-on-surface-variant"
+                                                        >{{ row.amountInCents | zxMoney }}</span
+                                                    >
+                                                </div>
+                                            </div>
+                                            <zx-badge class="shrink-0" [tone]="row.meta.tone" [icon]="row.meta.icon">{{
+                                                row.meta.label
+                                            }}</zx-badge>
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
+                        </section>
+                    }
+                </div>
+            } @else {
+                <zx-expenses-skeleton kind="detail" />
             }
-        } @else {
-            <zx-skeleton kind="card" [rows]="3" />
-        }
+        </div>
     `,
 })
 export class ExpenseDetailPageComponent {
@@ -285,7 +301,7 @@ export class ExpenseDetailPageComponent {
     private readonly dialog = inject(ConfirmDialogService);
     private readonly toasts = inject(ToastService);
     private readonly router = inject(Router);
-    private readonly active = inject(ActiveGroup);
+    private readonly headerContext = inject(HeaderContext);
     private readonly now = inject(NOW);
     private readonly timeZone = inject(TIME_ZONE);
     private readonly expenseId = inject(ActivatedRoute).snapshot.paramMap.get("id") ?? "";
@@ -294,6 +310,11 @@ export class ExpenseDetailPageComponent {
     protected readonly texts = EXPENSE_TEXTS;
     protected readonly backClasses = BACK_LINK;
     protected readonly secondaryClasses = buttonClasses("secondary");
+    protected readonly secondaryActionClasses = ACTION_SECONDARY;
+    protected readonly primaryActionClasses = ACTION_PRIMARY;
+    protected readonly destructiveActionClasses = ACTION_DESTRUCTIVE;
+    protected readonly sectionClasses = SECTION;
+    protected readonly sectionHead = SECTION_HEAD;
     protected readonly expense = signal<Expense | null>(null);
     protected readonly error = signal<unknown>(null);
     protected readonly gone = signal(!isUuid(this.expenseId));
@@ -330,23 +351,20 @@ export class ExpenseDetailPageComponent {
         const data = this.expense();
         return data === null ? undefined : `${data.folio} · ${this.date(data.date)}`;
     });
-    protected readonly otherHousehold = computed(() => {
-        const data = this.expense();
-        if (data === null || data.groupId === this.active.activeId()) {
-            return null;
-        }
-        return this.active.groups()?.find((group) => group.id === data.groupId)?.name ?? null;
-    });
     protected readonly rows = computed(() => {
         const data = this.expense();
-        return (data?.participations ?? []).map((part) => ({
-            id: part.id,
-            name: this.directory.nameOf(part.userId),
-            known: this.directory.knownName(part.userId) !== null,
-            paid: part.userId === data?.paidBy,
-            mine: part.userId === this.myId(),
-            amountInCents: part.amountInCents,
-        }));
+        return (data?.participations ?? []).map((part) => {
+            const name = this.directory.nameOf(part.userId);
+            const paid = part.userId === data?.paidBy;
+            const mine = part.userId === this.myId();
+            return {
+                id: part.id,
+                name,
+                label: `${name}${paid ? ` ${this.texts.paidTag}` : ""}${mine ? ` ${this.texts.youTag}` : ""}`,
+                mine,
+                amountInCents: part.amountInCents,
+            };
+        });
     });
     protected readonly debtRows = computed(() =>
         (this.expense()?.debts ?? []).map((debt) => ({
@@ -361,6 +379,15 @@ export class ExpenseDetailPageComponent {
     );
 
     constructor() {
+        effect((onCleanup) => {
+            onCleanup(
+                this.headerContext.connect({
+                    title: EXPENSE_TEXTS.detailShellTitle,
+                    backLabel: EXPENSE_TEXTS.backToList,
+                    backLink: "/gastos-grupo",
+                }),
+            );
+        });
         this.categories.load();
         if (!this.gone()) {
             this.load();
