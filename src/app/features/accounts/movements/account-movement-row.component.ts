@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { DatePipe, formatMoney, MoneyPipe } from "@app/shared";
+import { DatePipe, formatMoney, modalLink, MoneyPipe } from "@app/shared";
 import {
     CATEGORY_LABELS,
     describeGlobalMovement,
@@ -162,9 +162,9 @@ const CHIP = "items-center rounded-full px-gutter-sm py-0.5 font-label text-labe
                             <a
                                 class="min-h-11 text-primary underline md:min-h-0 md:text-on-surface md:no-underline md:hover:text-primary"
                                 [class]="action"
-                                [routerLink]="editPath()"
-                                [queryParams]="editParams()"
-                                [state]="editState()"
+                                [routerLink]="editLink()"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 [attr.aria-label]="texts.editLabel + ': ' + view().title"
                                 data-testid="edit-movement"
                             >
@@ -236,7 +236,6 @@ export class AccountMovementRowComponent {
     readonly mobileActions = input(true);
     // En el ciclo de una tarjeta el abono que llega por transferencia se pinta como ingreso.
     readonly incomingAsIncome = input(false);
-    readonly editQuery = input<Readonly<Record<string, string>>>({});
     readonly removeRequested = output<Movement | GlobalMovement>();
 
     protected readonly texts = MOVEMENT_TEXTS;
@@ -366,8 +365,8 @@ export class AccountMovementRowComponent {
         cuenta: this.movement().accountId,
     }));
     protected readonly reasonId = computed(() => `movement-reason-${this.movement().id}`);
-    protected readonly editPath = computed(() => ["/movimientos", this.movement().id, "editar"]);
     // La ruta del PUT lleva la cuenta dueña del movimiento, también al editarlo desde la cuenta destino de una transferencia.
-    protected readonly editParams = computed(() => ({ cuenta: this.movement().accountId, ...this.editQuery() }));
-    protected readonly editState = computed(() => ({ movement: this.movement() }));
+    protected readonly editLink = computed(() =>
+        modalLink("movimiento", this.movement().id, "editar", { cuenta: this.movement().accountId }),
+    );
 }

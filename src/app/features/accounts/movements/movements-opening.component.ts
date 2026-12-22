@@ -40,8 +40,9 @@ const SECONDARY =
                         <div class="flex shrink-0 flex-wrap items-center gap-gutter-sm max-md:hidden">
                             <a
                                 [class]="primary"
-                                [routerLink]="newPath"
-                                [queryParams]="registerParams()"
+                                [routerLink]="registerLink"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 data-testid="register-movement"
                             >
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
@@ -49,8 +50,9 @@ const SECONDARY =
                             </a>
                             <a
                                 [class]="secondary"
-                                [routerLink]="newPath"
-                                [queryParams]="transferParams()"
+                                [routerLink]="transferLink"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 data-testid="transfer-movement"
                             >
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">swap_horiz</span>
@@ -83,12 +85,11 @@ export class MovementsOpeningComponent {
     readonly kicker = input.required<string>();
     readonly tab = input<"movimientos" | "plazos">("movimientos");
     readonly canWrite = input(false);
-    readonly registerParams = input<Readonly<Record<string, string>>>({});
-    readonly transferParams = input<Readonly<Record<string, string>>>({});
 
     protected readonly texts = MOVEMENT_TEXTS;
     protected readonly primary = PRIMARY;
     protected readonly secondary = SECONDARY;
-    protected readonly newPath = ["/movimientos", "nuevo"];
+    protected readonly registerLink = modalLink("movimiento", "nuevo");
+    protected readonly transferLink = modalLink("movimiento", "nuevo", { tipo: "TRANSFERENCIA" });
     protected readonly purchaseLink = modalLink("compras", "nueva");
 }

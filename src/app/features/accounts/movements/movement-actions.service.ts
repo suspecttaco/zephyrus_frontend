@@ -1,6 +1,6 @@
 import { Injectable, inject } from "@angular/core";
 import { ApiError, describeApiError } from "@app/core/api";
-import { ConfirmDialogService, formatMoney, ToastService } from "@app/shared";
+import { ConfirmDialogService, formatMoney, ModalOutcome, ToastService } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import {
     CATEGORY_LABELS,
@@ -27,6 +27,7 @@ export class MovementActions {
     private readonly api = inject(MovementsApi);
     private readonly dialog = inject(ConfirmDialogService);
     private readonly toasts = inject(ToastService);
+    private readonly outcome = inject(ModalOutcome);
     private readonly running = new Set<string>();
 
     async remove(movement: Movement): Promise<RemoveOutcome> {
@@ -50,6 +51,7 @@ export class MovementActions {
             }
             await firstValueFrom(this.api.remove(movement.accountId, movement.id));
             this.toasts.show({ variant: "success", message: MOVEMENT_TEXTS.deleted });
+            this.outcome.emit({ type: "movement-removed", id: movement.id });
             return "deleted";
         } catch (error) {
             this.toasts.show({ variant: "error", message: this.errorText(error) });

@@ -3,6 +3,7 @@ import { anonymousGuard, authGuard } from "@app/core/auth";
 import { accountModalRoutes } from "@app/features/accounts/account-modal.routes";
 import { paymentModalRoutes } from "@app/features/accounts/cutoffs/payment-modal.routes";
 import { installmentModalRoutes } from "@app/features/accounts/installments/installment-modal.routes";
+import { movementModalRoutes } from "@app/features/accounts/movements/movement-modal.routes";
 
 export const routes: Routes = [
     {
@@ -18,6 +19,7 @@ export const routes: Routes = [
         children: [
             ...accountModalRoutes,
             ...installmentModalRoutes,
+            ...movementModalRoutes,
             ...paymentModalRoutes,
             {
                 path: "",

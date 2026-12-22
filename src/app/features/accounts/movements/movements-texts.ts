@@ -10,14 +10,8 @@ const TYPE_INVALID = "Elige el tipo de movimiento.";
 
 export const MOVEMENT_TEXTS = {
     routeTitles: {
-        create: "Nuevo movimiento · Zephyrus",
-        edit: "Editar movimiento · Zephyrus",
         all: "Movimientos · Zephyrus",
     },
-    discardTitle: "¿Descartar el movimiento?",
-    discardMessage: "Los datos del movimiento no se han guardado.",
-    discardConfirm: "Descartar",
-    discardCancel: "Seguir editando",
 
     sectionTitle: (name: string) => `Movimientos de ${name}`,
     count: (total: number) => (total === 1 ? "1 movimiento" : `${String(total)} movimientos`),
@@ -137,9 +131,12 @@ export const MOVEMENT_TEXTS = {
     amount: "Monto",
     description: "Descripción",
     descriptionHint: "Opcional.",
+    descriptionPlaceholder: "Ej. Supermercado, nómina",
+    descriptionPlaceholderPhone: "Ej. Súper semanal, Cena con amigos",
+    typeLabelPhone: "Tipo",
     origin: "Cuenta de origen",
+    originPhone: "Cuenta",
     destination: "Cuenta de destino",
-    destinationPlaceholder: "Elige una cuenta",
     formCategory: "Categoría",
     noCategory: "Sin categoría",
     date: "Fecha",
@@ -157,7 +154,6 @@ export const MOVEMENT_TEXTS = {
     noAccountsTitle: "Primero crea una cuenta",
     noAccountsMessage: "Necesitas al menos una cuenta para registrar movimientos.",
     createAccount: "Crear cuenta",
-    backToAccounts: "Volver a cuentas",
 
     get amountRequired() {
         return amountInvalid();
@@ -210,7 +206,6 @@ export const MOVEMENT_TEXTS = {
     editBlockedMessage: "Un cobro de deuda se administra desde la deuda que lo originó.",
     editNotFoundTitle: "No encontramos este movimiento",
     editNotFoundMessage: "Puede que ya no exista, que sea muy antiguo o que no tengas acceso a él.",
-    backToMovements: "Volver a movimientos",
     conflictEdit: "Este movimiento no se puede modificar por una regla del negocio (compra a plazos, deuda o cobro).",
     conflictDelete:
         "Este movimiento no se puede eliminar por una regla del negocio (compra a plazos, deuda o transferencia).",

@@ -52,7 +52,6 @@ import { InstallmentsPanelComponent } from "../installments/installments-panel.c
 import { InstallmentsApi } from "../installments/installments-api.service";
 import { toSummaryView, type InstallmentsSummaryView } from "../installments/installments-summary";
 import { MovementsApi } from "./movements-api.service";
-import { originParams } from "./return-target";
 import { MOVEMENT_TEXTS } from "./movements-texts";
 
 const MAX_STAGGER = 6;
@@ -135,13 +134,7 @@ const QUERY_FIELDS = ["q"];
             </div>
         } @else {
             <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
-                <zx-movements-opening
-                    [kicker]="kicker()"
-                    [tab]="tab()"
-                    [canWrite]="canWrite()"
-                    [registerParams]="registerParams()"
-                    [transferParams]="transferParams()"
-                >
+                <zx-movements-opening [kicker]="kicker()" [tab]="tab()" [canWrite]="canWrite()">
                     <zx-movements-tabs
                         [active]="tab()"
                         [movements]="page()?.total ?? null"
@@ -252,8 +245,9 @@ const QUERY_FIELDS = ["q"];
                                                     @if (canWrite()) {
                                                         <a
                                                             [class]="primaryClasses"
-                                                            [routerLink]="newPath"
-                                                            [queryParams]="registerParams()"
+                                                            [routerLink]="registerLink"
+                                                            [relativeTo]="null"
+                                                            queryParamsHandling="preserve"
                                                         >
                                                             {{ texts.register }}
                                                         </a>
@@ -275,7 +269,6 @@ const QUERY_FIELDS = ["q"];
                                                         [movement]="movement"
                                                         [index]="stagger(i)"
                                                         [canWrite]="canWrite()"
-                                                        [editQuery]="registerParams()"
                                                         (removeRequested)="onRemove($event)"
                                                     />
                                                 }
@@ -363,7 +356,7 @@ export class AllMovementsPageComponent {
     private plansAttempt = 0;
 
     protected readonly texts = MOVEMENT_TEXTS;
-    protected readonly newPath = ["/movimientos", "nuevo"];
+    protected readonly registerLink = modalLink("movimiento", "nuevo");
     protected readonly primaryClasses = buttonClasses("primary");
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly canWrite = computed(() => this.auth.role() !== "READER");
@@ -389,8 +382,6 @@ export class AllMovementsPageComponent {
     protected readonly filters = computed<GlobalFilters>(() =>
         this.accounts() === null ? EMPTY_GLOBAL_FILTERS : parseGlobalFilters(this.params(), this.validIds()),
     );
-    protected readonly registerParams = computed(() => originParams("movimientos", this.filters()));
-    protected readonly transferParams = computed(() => ({ ...this.registerParams(), tipo: "TRANSFERENCIA" }));
     protected readonly active = computed(() => hasActiveGlobalFilters(this.filters()));
     protected readonly rangeInvalid = computed(() => rangeError(this.filters()) !== null);
     protected readonly pages = computed(() => lastReachablePage(this.page()?.totalPages ?? 0));
@@ -435,6 +426,11 @@ export class AllMovementsPageComponent {
         });
         void this.loadAccounts();
         onModalOutcome(["card-paid", "purchase-created"], () => {
+            void this.loadPlans(true);
+        });
+        // Quitar un movimiento ya recarga la lista desde `onRemove`; guardar llega desde el modal.
+        onModalOutcome(["movement-saved"], () => {
+            this.reloads.update((value) => value + 1);
             void this.loadPlans(true);
         });
     }

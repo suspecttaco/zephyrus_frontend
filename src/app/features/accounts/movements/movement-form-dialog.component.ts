@@ -1,47 +1,51 @@
+import { DIALOG_DATA } from "@angular/cdk/dialog";
 import {
+    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     computed,
     effect,
     inject,
+    Injector,
     signal,
     untracked,
     type AnimationCallbackEvent,
 } from "@angular/core";
 import { disabled, form, FormField, submit, validate, type FieldTree } from "@angular/forms/signals";
-import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { ApiError, describeApiError, translateValidationMessage } from "@app/core/api";
 import {
     AlertComponent,
     bindServerErrors,
     ButtonComponent,
     buttonClasses,
-    CardDirective,
     DateFieldComponent,
     EmptyStateComponent,
     ErrorStateComponent,
     isCivilDate,
     leavePane,
+    modalLink,
+    ModalFrameComponent,
     MoneyFieldComponent,
     NOW,
-    PageHeaderComponent,
     paneClass,
     parseMoney,
     SeenValues,
     SegmentedControlComponent,
     SelectFieldComponent,
-    SkeletonComponent,
     TextFieldComponent,
     TIME_ZONE,
     todayCivil,
     ToastService,
+    type ModalData,
     type SegmentedOption,
     type SelectOption,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { isCredit, type Account } from "../account-model";
 import { AccountsApi } from "../accounts-api.service";
-import { AccountPickerComponent } from "./account-picker.component";
+import { AccountChoiceGroupComponent } from "./account-choice-group.component";
+import { MovementFormSkeletonComponent } from "./movement-form-skeleton.component";
 import {
     buildCreateBody,
     buildUpdateBody,
@@ -59,11 +63,9 @@ import {
     type MovementFormValue,
 } from "./movement-model";
 import { MovementsApi } from "./movements-api.service";
-import { returnTarget } from "./return-target";
 import { MOVEMENT_MESSAGES, MOVEMENT_TEXTS } from "./movements-texts";
 
 const DESCRIPTION_MAX = 1000;
-const LIST_LIMIT = 100;
 const FREE_EDIT = movementEditPolicy({
     reimbursement: null,
     cashLoan: null,
@@ -77,177 +79,200 @@ const CATEGORY_OPTIONS: SelectOption[] = [
     ...MOVEMENT_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] })),
 ];
 
-function isMovement(value: unknown): value is Movement {
-    return typeof value === "object" && value !== null && "id" in value && "accountId" in value;
-}
-
 function focusFirstInvalid(root: FieldTree<unknown>): void {
     root().errorSummary().at(0)?.fieldTree().focusBoundControl();
 }
 
 @Component({
-    selector: "zx-movement-form-page",
+    selector: "zx-movement-form-dialog",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        AccountPickerComponent,
+        AccountChoiceGroupComponent,
         AlertComponent,
         ButtonComponent,
-        CardDirective,
         DateFieldComponent,
         EmptyStateComponent,
         ErrorStateComponent,
         FormField,
+        ModalFrameComponent,
         MoneyFieldComponent,
-        PageHeaderComponent,
+        MovementFormSkeletonComponent,
         RouterLink,
         SegmentedControlComponent,
         SelectFieldComponent,
-        SkeletonComponent,
         TextFieldComponent,
     ],
-    host: { class: "flex w-full max-w-3xl flex-col gap-gutter-lg" },
+    host: { class: "block" },
     template: `
-        <zx-page-header [title]="title()" [subtitle]="subtitle()" />
-
-        @if (loadError() !== null) {
-            <zx-error-state [error]="loadError()" (retry)="load()" />
-        } @else if (accounts() === null) {
-            <zx-skeleton kind="card" [rows]="4" />
-        } @else if (editBlock(); as block) {
-            <zx-error-state
-                icon="search_off"
-                [title]="block === 'missing' ? texts.editNotFoundTitle : texts.editBlockedTitle"
-                [message]="block === 'missing' ? texts.editNotFoundMessage : texts.editBlockedMessage"
-                [retryable]="false"
-            >
-                <a [class]="secondaryClasses" [routerLink]="cancelUrl()" [queryParams]="origin?.queryParams">{{
-                    texts.backToMovements
-                }}</a>
-            </zx-error-state>
-        } @else if (accounts()?.length === 0) {
-            <zx-empty-state
-                icon="account_balance_wallet"
-                [title]="texts.noAccountsTitle"
-                [message]="texts.noAccountsMessage"
-            >
-                <a [class]="primaryClasses" routerLink="/cuentas/nueva">{{ texts.createAccount }}</a>
-            </zx-empty-state>
-        } @else {
-            <form zxCard class="zx-content-in flex flex-col gap-gutter-md" novalidate (submit)="onSubmit($event)">
-                <div class="grid empty:hidden" data-testid="form-error-panel">
-                    @if (formError(); as message) {
-                        <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
-                            <div class="min-h-0">
-                                <zx-alert variant="error">{{ message }}</zx-alert>
-                            </div>
-                        </div>
-                    }
-                </div>
-                @for (note of notes(); track note) {
-                    <zx-alert variant="info" data-testid="edit-note">{{ note }}</zx-alert>
-                }
-                <div class="flex flex-col gap-gutter-xs">
-                    <span class="font-label text-label-lg text-on-surface">{{ texts.typeLabel }}</span>
-                    <zx-segmented-control
-                        [label]="texts.typeLabel"
-                        [options]="typeOptions()"
-                        [formField]="movementForm.type"
-                    />
-                    @if (!canTransfer()) {
-                        <span class="font-label text-label-md text-on-surface-variant">{{
-                            texts.transferNeedsTwo
-                        }}</span>
-                    }
-                    @if (!editing && model().type === "EXPENSE") {
-                        <span class="font-label text-label-md text-on-surface-variant" data-testid="register-debt-line">
-                            {{ texts.registerDebtHint }}
-                            <a
-                                class="inline-flex min-h-11 items-center text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                routerLink="/personas/deudas/nueva"
-                                [queryParams]="{ origen: 'gasto' }"
-                                data-testid="register-debt-link"
-                                >{{ texts.registerDebtLink }}</a
-                            >
-                        </span>
-                    }
-                </div>
-                <zx-money-field [label]="texts.amount" [large]="true" [formField]="movementForm.amount" />
-                <zx-text-field
-                    [label]="texts.description"
-                    [hint]="texts.descriptionHint"
-                    autocomplete="off"
-                    [formField]="movementForm.description"
+        <zx-modal-frame [session]="session" [title]="title" [subtitle]="subtitle">
+            @if (loadError() !== null) {
+                <zx-error-state [error]="loadError()" (retry)="load()" />
+            } @else if (accounts() === null) {
+                <zx-movement-form-skeleton />
+            } @else if (editBlock(); as block) {
+                <zx-error-state
+                    icon="search_off"
+                    [title]="block === 'missing' ? texts.editNotFoundTitle : texts.editBlockedTitle"
+                    [message]="block === 'missing' ? texts.editNotFoundMessage : texts.editBlockedMessage"
+                    [retryable]="false"
                 />
-                <zx-account-picker
-                    [label]="texts.origin"
-                    [accounts]="accountList()"
-                    [formField]="movementForm.originId"
-                />
-                <div class="grid empty:hidden" data-testid="destination-panel">
-                    @if (isTransfer()) {
-                        <div [class]="panelClass()" (animate.leave)="leaveBackward($event)">
-                            <div class="flex min-h-0 flex-col">
-                                <zx-select-field
-                                    [label]="texts.destination"
-                                    [options]="destinationOptions()"
-                                    [formField]="movementForm.destinationId"
-                                />
-                            </div>
-                        </div>
-                    }
-                </div>
-                <div class="grid empty:hidden" data-testid="category-panel">
-                    @if (!isTransfer()) {
-                        <div [class]="panelClass()" (animate.leave)="leaveBackward($event)">
-                            <div class="flex min-h-0 flex-col">
-                                <zx-select-field
-                                    [label]="texts.formCategory"
-                                    [options]="categoryOptions"
-                                    [formField]="movementForm.category"
-                                />
-                            </div>
-                        </div>
-                    }
-                </div>
-                <zx-date-field [label]="texts.date" [formField]="movementForm.date" />
-                <div class="flex flex-col-reverse gap-gutter-sm sm:flex-row sm:justify-end">
-                    <a [class]="secondaryClasses" [routerLink]="cancelUrl()" [queryParams]="origin?.queryParams">{{
-                        texts.cancel
+            } @else if (accountList().length === 0) {
+                <zx-empty-state
+                    icon="account_balance_wallet"
+                    [title]="texts.noAccountsTitle"
+                    [message]="texts.noAccountsMessage"
+                >
+                    <a [class]="primaryClasses" [routerLink]="newAccountLink" [relativeTo]="null">{{
+                        texts.createAccount
                     }}</a>
+                </zx-empty-state>
+            } @else {
+                <form
+                    [id]="formId"
+                    class="zx-content-in flex flex-col gap-gutter-md"
+                    novalidate
+                    (submit)="onSubmit($event)"
+                >
+                    <div class="grid empty:hidden" data-testid="form-error-panel">
+                        @if (formError(); as message) {
+                            <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
+                                <div class="min-h-0">
+                                    <zx-alert variant="error">{{ message }}</zx-alert>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    @for (note of notes(); track note) {
+                        <zx-alert variant="info" data-testid="edit-note">{{ note }}</zx-alert>
+                    }
+                    <div class="flex flex-col gap-gutter-xs">
+                        <span class="font-label text-label-lg text-on-surface">{{
+                            phone() ? texts.typeLabelPhone : texts.typeLabel
+                        }}</span>
+                        <zx-segmented-control
+                            [label]="texts.typeLabel"
+                            [size]="phone() ? 'md' : 'lg'"
+                            [options]="typeOptions()"
+                            [formField]="movementForm.type"
+                        />
+                        @if (!canTransfer()) {
+                            <span class="font-label text-label-md text-on-surface-variant">{{
+                                texts.transferNeedsTwo
+                            }}</span>
+                        }
+                        <div class="grid empty:hidden" data-testid="register-debt-panel">
+                            @if (!phone() && !editing && type() === "EXPENSE") {
+                                <div [class]="panelClass()" (animate.leave)="leaveBackward($event)">
+                                    <p
+                                        class="min-h-0 font-body text-body-md text-on-surface-variant text-pretty"
+                                        data-testid="register-debt-line"
+                                    >
+                                        {{ texts.registerDebtHint }}
+                                        <a
+                                            class="font-label text-label-md text-primary underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                            href="/personas/deudas/nueva?origen=gasto"
+                                            (click)="openDebtForm($event)"
+                                            data-testid="register-debt-link"
+                                            >{{ texts.registerDebtLink }}</a
+                                        >
+                                    </p>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
+                        <zx-money-field [label]="texts.amount" [large]="phone()" [formField]="movementForm.amount" />
+                        <zx-text-field
+                            [label]="texts.description"
+                            [hint]="phone() ? undefined : texts.descriptionHint"
+                            [placeholder]="phone() ? texts.descriptionPlaceholderPhone : texts.descriptionPlaceholder"
+                            autocomplete="off"
+                            [formField]="movementForm.description"
+                        />
+                    </div>
+                    <zx-account-choice-group
+                        [label]="phone() ? texts.originPhone : texts.origin"
+                        [accounts]="accountList()"
+                        [compact]="phone()"
+                        [locked]="lockedOrigin() !== null"
+                        [formField]="movementForm.originId"
+                    />
+                    <div class="grid empty:hidden" data-testid="destination-panel">
+                        @if (isTransfer()) {
+                            <div [class]="panelClass()" (animate.leave)="leaveBackward($event)">
+                                <div class="flex min-h-0 flex-col">
+                                    <zx-account-choice-group
+                                        [label]="texts.destination"
+                                        [accounts]="destinationAccounts()"
+                                        [compact]="phone()"
+                                        [formField]="movementForm.destinationId"
+                                    />
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
+                        <div class="grid empty:hidden" data-testid="category-panel">
+                            @if (!isTransfer()) {
+                                <div [class]="panelClass()" (animate.leave)="leaveBackward($event)">
+                                    <div class="flex min-h-0 flex-col">
+                                        <zx-select-field
+                                            [label]="texts.formCategory"
+                                            [options]="categoryOptions"
+                                            [formField]="movementForm.category"
+                                        />
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <zx-date-field [label]="texts.date" [formField]="movementForm.date" />
+                    </div>
+                </form>
+            }
+            @if (showForm()) {
+                <div zxModalFooter class="flex items-center justify-end gap-gutter-sm">
+                    <button type="button" [class]="cancelClasses" (click)="session.requestClose()">
+                        {{ texts.cancel }}
+                    </button>
                     <button
                         zxButton
                         type="submit"
+                        class="rounded-full! px-gutter-lg! max-sm:flex-1"
+                        [attr.form]="formId"
                         [loading]="movementForm().submitting()"
                         [loadingLabel]="editing ? texts.savingChanges : texts.submitting"
                     >
                         {{ submitLabel() }}
                     </button>
                 </div>
-            </form>
-        }
+            }
+        </zx-modal-frame>
     `,
 })
-export class MovementFormPageComponent {
+export class MovementFormDialogComponent {
     private readonly accountsApi = inject(AccountsApi);
     private readonly api = inject(MovementsApi);
-    private readonly router = inject(Router);
     private readonly toasts = inject(ToastService);
     private readonly seen = inject(SeenValues);
     private readonly now = inject(NOW);
     private readonly timeZone = inject(TIME_ZONE);
-    private readonly route = inject(ActivatedRoute);
-    private readonly query = this.route.snapshot.queryParamMap;
-    private readonly navigated: unknown = this.router.currentNavigation()?.extras.state?.["movement"];
+    private readonly injector = inject(Injector);
+    private readonly router = inject(Router);
     private attempt = 0;
-    private leaving = false;
     private initial: MovementFormValue | null = null;
 
-    protected readonly editId = this.route.snapshot.paramMap.get("movementId");
+    protected readonly session = inject<ModalData>(DIALOG_DATA).session;
+    protected readonly phone = this.session.mobile;
+    protected readonly editId = this.session.params.get("id");
     protected readonly editing = this.editId !== null;
     protected readonly texts = MOVEMENT_TEXTS;
     protected readonly categoryOptions = CATEGORY_OPTIONS;
     protected readonly primaryClasses = buttonClasses("primary");
-    protected readonly secondaryClasses = buttonClasses("secondary");
+    protected readonly cancelClasses = `${buttonClasses("secondary")} rounded-full! px-gutter-lg! max-sm:flex-1`;
+    protected readonly newAccountLink = modalLink("cuenta", "nueva");
+    protected readonly formId = "zx-movement-form";
+    protected readonly title = this.editing ? MOVEMENT_TEXTS.editTitle : MOVEMENT_TEXTS.formTitle;
+    protected readonly subtitle = this.editing ? MOVEMENT_TEXTS.editSubtitle : MOVEMENT_TEXTS.formSubtitle;
     protected readonly accounts = signal<readonly Account[] | null>(null);
     protected readonly loadError = signal<unknown>(null);
     protected readonly formError = signal<string | null>(null);
@@ -259,7 +284,7 @@ export class MovementFormPageComponent {
         return current === null ? FREE_EDIT : movementEditPolicy(current);
     });
 
-    private readonly model = signal<MovementFormValue>({
+    protected readonly model = signal<MovementFormValue>({
         type: "EXPENSE",
         amount: "",
         description: "",
@@ -271,7 +296,7 @@ export class MovementFormPageComponent {
     protected readonly movementForm = form(this.model, (path) => {
         disabled(path.type, { when: () => this.policy().descriptionOnly });
         disabled(path.amount, { when: () => this.policy().descriptionOnly });
-        disabled(path.originId, { when: () => this.policy().lockAccount });
+        disabled(path.originId, { when: () => this.policy().lockAccount || this.lockedOrigin() !== null });
         disabled(path.destinationId, { when: () => this.policy().descriptionOnly });
         disabled(path.category, { when: () => this.policy().descriptionOnly });
         disabled(path.date, { when: () => this.policy().descriptionOnly });
@@ -303,7 +328,7 @@ export class MovementFormPageComponent {
     });
 
     protected readonly accountList = computed(() => this.accounts() ?? []);
-    private readonly type = computed(() => this.model().type);
+    protected readonly type = computed(() => this.model().type);
     protected readonly isTransfer = computed(() => this.type() === "TRANSFER");
     protected readonly canTransfer = computed(() => this.accountList().length >= 2);
     protected readonly typeOptions = computed<SegmentedOption[]>(() =>
@@ -324,44 +349,39 @@ export class MovementFormPageComponent {
         }
         return this.movement() !== null && !this.policy().canEdit ? "blocked" : null;
     });
-    protected readonly title = computed(() => (this.editing ? MOVEMENT_TEXTS.editTitle : MOVEMENT_TEXTS.formTitle));
-    protected readonly subtitle = computed(() =>
-        this.editing ? MOVEMENT_TEXTS.editSubtitle : MOVEMENT_TEXTS.formSubtitle,
+    protected readonly showForm = computed(
+        () =>
+            this.loadError() === null &&
+            this.accounts() !== null &&
+            this.editBlock() === null &&
+            this.accountList().length > 0,
     );
     protected readonly notes = computed(() => {
         const policy = this.policy();
-        const notes: string[] = [];
         if (policy.descriptionOnly) {
-            notes.push(MOVEMENT_TEXTS.descriptionOnlyNote);
-        } else {
-            if (policy.warnReceivable) {
-                notes.push(MOVEMENT_TEXTS.receivableNote);
-            } else if (policy.lockTypeToExpense) {
-                notes.push(MOVEMENT_TEXTS.lockedTypeNote);
-            }
+            return [MOVEMENT_TEXTS.descriptionOnlyNote];
         }
-        return notes;
+        if (policy.warnReceivable) {
+            return [MOVEMENT_TEXTS.receivableNote];
+        }
+        return policy.lockTypeToExpense ? [MOVEMENT_TEXTS.lockedTypeNote] : [];
     });
-    protected readonly destinationOptions = computed<SelectOption[]>(() => [
-        { value: "", label: MOVEMENT_TEXTS.destinationPlaceholder },
-        ...this.accountList()
-            .filter((account) => account.id !== this.model().originId)
-            .map((account) => ({ value: account.id, label: account.name })),
-    ]);
+    protected readonly destinationAccounts = computed(() =>
+        this.accountList().filter((account) => account.id !== this.model().originId),
+    );
+    // `fija` la manda el origen que ya está en una cuenta; una cuenta ajena o desconocida cae al comportamiento normal.
+    protected readonly lockedOrigin = computed(() => {
+        if (this.editing || this.session.params.get("fija") !== "1") {
+            return null;
+        }
+        const id = this.session.params.get("cuenta");
+        return this.accountList().find((account) => account.id === id) ?? null;
+    });
     protected readonly submitLabel = computed(() =>
         this.editing ? MOVEMENT_TEXTS.saveChanges : MOVEMENT_TEXTS.submit[this.type()],
     );
+    // El primer pintado no anima: solo los cambios de tipo posteriores.
     protected readonly panelClass = computed(() => paneClass(this.animate() ? "forward" : null));
-    protected readonly origin = returnTarget(this.query);
-    protected readonly cancelUrl = computed(() => {
-        if (this.origin !== null) {
-            return [...this.origin.path];
-        }
-        const origin = this.query.get("cuenta");
-        return origin !== null && this.accountList().some((account) => account.id === origin)
-            ? ["/cuentas", origin]
-            : ["/cuentas"];
-    });
 
     constructor() {
         let seenType = false;
@@ -388,12 +408,20 @@ export class MovementFormPageComponent {
         void this.load();
     }
 
-    protected leaveBackward(event: AnimationCallbackEvent): void {
-        leavePane(event, "backward");
+    hasUnsavedChanges(): boolean {
+        return this.initial !== null && JSON.stringify(this.model()) !== JSON.stringify(this.initial);
     }
 
-    hasUnsavedChanges(): boolean {
-        return !this.leaving && this.initial !== null && JSON.stringify(this.model()) !== JSON.stringify(this.initial);
+    // Un `routerLink` absoluto dejaría el modal en la salida auxiliar sobre el formulario de deuda.
+    protected openDebtForm(event: MouseEvent): void {
+        event.preventDefault();
+        void this.router.navigate([{ outlets: { primary: ["personas", "deudas", "nueva"], modal: null } }], {
+            queryParams: { origen: "gasto" },
+        });
+    }
+
+    protected leaveBackward(event: AnimationCallbackEvent): void {
+        leavePane(event, "backward");
     }
 
     protected async load(): Promise<void> {
@@ -401,8 +429,10 @@ export class MovementFormPageComponent {
         this.loadError.set(null);
         this.accounts.set(null);
         try {
-            const accounts = await firstValueFrom(this.accountsApi.list());
-            const found = this.editing ? await this.findMovement() : null;
+            const [accounts, found] = await Promise.all([
+                firstValueFrom(this.accountsApi.list()),
+                this.editing ? this.findMovement() : Promise.resolve(null),
+            ]);
             if (current !== this.attempt) {
                 return;
             }
@@ -411,6 +441,13 @@ export class MovementFormPageComponent {
             this.initial = found === null ? this.initialValue(accounts) : toFormValue(found, this.timeZone);
             this.model.set({ ...this.initial });
             this.accounts.set(accounts);
+            afterNextRender(
+                () => {
+                    const fields = this.movementForm;
+                    (this.policy().descriptionOnly ? fields.description : fields.type)().focusBoundControl();
+                },
+                { injector: this.injector },
+            );
         } catch (error) {
             if (current === this.attempt) {
                 this.loadError.set(error);
@@ -419,17 +456,12 @@ export class MovementFormPageComponent {
     }
 
     private async findMovement(): Promise<Movement | null> {
-        const accountId = this.query.get("cuenta");
+        const accountId = this.session.params.get("cuenta");
         if (accountId === null || this.editId === null) {
             return null;
         }
-        const state = this.navigated ?? (history.state as { movement?: unknown } | null)?.movement;
-        if (isMovement(state) && state.id === this.editId && state.accountId === accountId) {
-            return state;
-        }
         try {
-            const page = await firstValueFrom(this.api.list(accountId, { page: 1, limit: LIST_LIMIT }));
-            return page.data.find((item) => item.id === this.editId) ?? null;
+            return await firstValueFrom(this.api.get(accountId, this.editId));
         } catch (error) {
             if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
                 return null;
@@ -439,11 +471,11 @@ export class MovementFormPageComponent {
     }
 
     private initialValue(accounts: readonly Account[]): MovementFormValue {
-        const requested = this.query.get("cuenta");
+        const requested = this.session.params.get("cuenta");
         const origin =
             accounts.find((account) => account.id === requested) ??
             (requested === null && accounts.length === 1 ? accounts[0] : undefined);
-        const type = typeFromUrl(this.query.get("tipo")) ?? "EXPENSE";
+        const type = typeFromUrl(this.session.params.get("tipo")) ?? "EXPENSE";
         return {
             type: type === "TRANSFER" && accounts.length < 2 ? "EXPENSE" : type,
             amount: "",
@@ -472,39 +504,26 @@ export class MovementFormPageComponent {
     private async send() {
         const value = this.model();
         const original = this.movement();
-        if (this.editing && original !== null) {
-            return this.sendUpdate(value, original);
-        }
-        const body = buildCreateBody(value, this.now(), this.timeZone);
+        let saved: Movement;
         try {
-            await firstValueFrom(this.api.create(value.originId, body));
+            if (this.editing && original !== null) {
+                saved = await firstValueFrom(
+                    this.api.update(original.accountId, original.id, buildUpdateBody(value, original, this.timeZone)),
+                );
+            } else {
+                saved = await firstValueFrom(
+                    this.api.create(value.originId, buildCreateBody(value, this.now(), this.timeZone)),
+                );
+            }
         } catch (error) {
             return this.handleError(error, value);
         }
-        this.rememberFigures(value);
-        this.toasts.show({ variant: "success", message: MOVEMENT_TEXTS.registered });
-        this.leaving = true;
-        void this.router.navigate(this.origin ? [...this.origin.path] : ["/cuentas", value.originId], {
-            replaceUrl: true,
-            queryParams: this.origin?.queryParams,
+        this.rememberFigures(value, original ?? undefined);
+        this.toasts.show({
+            variant: "success",
+            message: this.editing ? MOVEMENT_TEXTS.updated : MOVEMENT_TEXTS.registered,
         });
-        return undefined;
-    }
-
-    private async sendUpdate(value: MovementFormValue, original: Movement) {
-        const body = buildUpdateBody(value, original, this.timeZone);
-        try {
-            await firstValueFrom(this.api.update(original.accountId, original.id, body));
-        } catch (error) {
-            return this.handleError(error, value);
-        }
-        this.rememberFigures(value, original);
-        this.toasts.show({ variant: "success", message: MOVEMENT_TEXTS.updated });
-        this.leaving = true;
-        void this.router.navigate(this.origin ? [...this.origin.path] : ["/cuentas", original.accountId], {
-            replaceUrl: true,
-            queryParams: this.origin?.queryParams,
-        });
+        await this.session.complete({ type: "movement-saved", id: saved.id });
         return undefined;
     }
 

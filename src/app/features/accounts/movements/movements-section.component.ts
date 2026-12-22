@@ -13,7 +13,15 @@ import {
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
-import { buttonClasses, EmptyStateComponent, ErrorStateComponent, SHARED_TEXTS, TIME_ZONE } from "@app/shared";
+import {
+    buttonClasses,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    modalLink,
+    onModalOutcome,
+    SHARED_TEXTS,
+    TIME_ZONE,
+} from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { AccountsApi } from "../accounts-api.service";
 import { AccountMovementRowComponent } from "./account-movement-row.component";
@@ -69,8 +77,9 @@ const MAX_STAGGER = 6;
                     @if (canWrite()) {
                         <a
                             class="inline-flex min-h-11 items-center gap-gutter-xs whitespace-nowrap rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-md text-on-surface transition-colors duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                            [routerLink]="newPath"
-                            [queryParams]="{ cuenta: accountId(), tipo: 'TRANSFERENCIA' }"
+                            [routerLink]="transferLink()"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
                             data-testid="transfer-movement"
                         >
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">swap_horiz</span>
@@ -114,8 +123,9 @@ const MAX_STAGGER = 6;
                                     @if (canWrite()) {
                                         <a
                                             [class]="primaryClasses"
-                                            [routerLink]="newPath"
-                                            [queryParams]="{ cuenta: accountId() }"
+                                            [routerLink]="registerLink()"
+                                            [relativeTo]="null"
+                                            queryParamsHandling="preserve"
                                         >
                                             {{ texts.register }}
                                         </a>
@@ -196,7 +206,12 @@ export class MovementsSectionComponent {
 
     protected readonly texts = MOVEMENT_TEXTS;
     protected readonly loadingLabel = SHARED_TEXTS.loading;
-    protected readonly newPath = ["/movimientos", "nuevo"];
+    protected readonly registerLink = computed(() =>
+        modalLink("movimiento", "nuevo", { cuenta: this.accountId(), fija: "1" }),
+    );
+    protected readonly transferLink = computed(() =>
+        modalLink("movimiento", "nuevo", { cuenta: this.accountId(), fija: "1", tipo: "TRANSFERENCIA" }),
+    );
     protected readonly primaryClasses = buttonClasses("primary");
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly state = signal<MovementPage | null>(null);
@@ -232,6 +247,10 @@ export class MovementsSectionComponent {
             const page = this.currentPage();
             this.reloads();
             untracked(() => void this.load(id, filters, page));
+        });
+        onModalOutcome(["movement-saved"], () => {
+            this.reloads.update((value) => value + 1);
+            this.changed.emit();
         });
     }
 
