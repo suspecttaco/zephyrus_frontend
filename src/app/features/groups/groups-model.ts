@@ -1,5 +1,5 @@
-import type { Group, GroupBody, GroupRole } from "@app/core/groups";
-import type { BadgeTone } from "@app/shared";
+import { isLastAdmin, type Group, type GroupBody, type GroupRole, type Member } from "@app/core/groups";
+import type { GroupChipTone } from "./group-chip.component";
 import { GROUP_TEXTS } from "./groups-texts";
 
 export interface GroupFormValue {
@@ -44,15 +44,66 @@ export function memberCountLabel(count: number): string {
 export interface RoleBadge {
     label: string;
     icon: string;
-    tone: BadgeTone;
+    tone: GroupChipTone;
 }
 
 const ROLE_BADGES: Record<GroupRole, RoleBadge> = {
-    GROUP_ADMIN: { label: GROUP_TEXTS.roles.GROUP_ADMIN, icon: "bolt", tone: "info" },
+    GROUP_ADMIN: { label: GROUP_TEXTS.roles.GROUP_ADMIN, icon: "bolt", tone: "primary" },
     MEMBER: { label: GROUP_TEXTS.roles.MEMBER, icon: "person", tone: "neutral" },
     READER: { label: GROUP_TEXTS.roles.READER, icon: "visibility", tone: "neutral" },
 };
 
 export function roleBadge(role: GroupRole): RoleBadge {
     return ROLE_BADGES[role];
+}
+
+export function createdLine(createdOn: string, count: number | null): string {
+    return count === null
+        ? GROUP_TEXTS.createdOn(createdOn)
+        : GROUP_TEXTS.createdWithCount(createdOn, memberCountLabel(count));
+}
+
+export interface HeaderCardModel {
+    countLabel: string | null;
+    showActive: boolean;
+    role: RoleBadge | null;
+}
+
+export function headerCardModel(input: {
+    memberCount: number | null;
+    isActive: boolean;
+    myRole: GroupRole | null;
+}): HeaderCardModel {
+    return {
+        countLabel: input.memberCount === null ? null : memberCountLabel(input.memberCount),
+        showActive: input.isActive,
+        role: input.myRole === null ? null : roleBadge(input.myRole),
+    };
+}
+
+export interface MemberRowModel {
+    // La API no da nombres: sin nombre conocido el título es «Miembro ·xxxx» y se pinta en monoespaciada.
+    mono: boolean;
+    showYou: boolean;
+    // El único administrador no se quita ni se degrada: la fila lleva su nota en lugar de «Quitar».
+    soleAdmin: boolean;
+    canRemove: boolean;
+    role: RoleBadge;
+}
+
+export function memberRowModel(input: {
+    member: Member;
+    members: readonly Member[];
+    known: boolean;
+    isSelf: boolean;
+    canManage: boolean;
+}): MemberRowModel {
+    const soleAdmin = isLastAdmin(input.members, input.member.userId);
+    return {
+        mono: !input.known,
+        showYou: input.isSelf,
+        soleAdmin,
+        canRemove: input.canManage && !input.isSelf && !soleAdmin,
+        role: roleBadge(input.member.role),
+    };
 }

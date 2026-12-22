@@ -1,15 +1,15 @@
 import { NgTemplateOutlet } from "@angular/common";
 import { ChangeDetectionStrategy, Component, inject, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { ActiveGroup } from "@app/core/groups";
 import { GROUP_TEXTS } from "./groups-texts";
+import { HouseholdActivation } from "./household-activation.service";
 
 interface SectionLink {
     testId: string;
     icon: string;
     label: string;
     path: string;
-    // «query» lleva el hogar en `?hogar=`; «active» lo activa antes de navegar.
+    // «query» además lleva el hogar en `?hogar=`; en ambos casos abrir el enlace activa este hogar.
     carries: "query" | "active";
 }
 
@@ -76,7 +76,7 @@ export const SECTION_LINKS: readonly SectionLink[] = [
                     [routerLink]="link.path"
                     [queryParams]="link.carries === 'query' ? { hogar: groupId() } : null"
                     [attr.data-testid]="link.testId"
-                    (click)="select(link)"
+                    (click)="select()"
                 >
                     <span class="material-symbols-outlined text-[16px]" aria-hidden="true">{{ link.icon }}</span>
                     <span>{{ link.label }}</span>
@@ -97,18 +97,17 @@ export const SECTION_LINKS: readonly SectionLink[] = [
 })
 export class GroupSectionsLinksComponent {
     readonly groupId = input.required<string>();
+    readonly groupName = input.required<string>();
     readonly compact = input(false);
 
-    private readonly active = inject(ActiveGroup);
+    private readonly activation = inject(HouseholdActivation);
 
     protected readonly texts = GROUP_TEXTS;
     protected readonly sections = SECTION_LINKS;
     protected readonly desktopClass = DESKTOP;
     protected readonly compactClass = COMPACT;
 
-    protected select(link: SectionLink): void {
-        if (link.carries === "active" && this.active.activeId() !== this.groupId()) {
-            this.active.select(this.groupId());
-        }
+    protected select(): void {
+        this.activation.activate({ id: this.groupId(), name: this.groupName() });
     }
 }

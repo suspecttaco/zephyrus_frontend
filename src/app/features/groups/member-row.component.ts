@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from "@angular/common";
 import {
     ChangeDetectionStrategy,
     Component,
@@ -9,109 +10,156 @@ import {
     signal,
 } from "@angular/core";
 import { describeApiError, ERROR_MESSAGES } from "@app/core/api";
-import {
-    GROUP_ROLE_LABELS,
-    isLastAdmin,
-    MemberDirectory,
-    roleOptionsFor,
-    type GroupRole,
-    type Member,
-} from "@app/core/groups";
-import {
-    AvatarComponent,
-    BadgeComponent,
-    ConfirmDialogService,
-    DatePipe,
-    SelectFieldComponent,
-    ToastService,
-    ValueFlashDirective,
-    type SelectOption,
-} from "@app/shared";
+import { GROUP_ROLE_LABELS, MemberDirectory, roleOptionsFor, type GroupRole, type Member } from "@app/core/groups";
+import { AvatarComponent, ConfirmDialogService, DatePipe, ToastService } from "@app/shared";
+import { injectIsPhone } from "../../shared/layout/phone-query";
+import { GroupChipComponent } from "./group-chip.component";
 import { GroupMutations, type GroupOutcome } from "./groups-mutations.service";
-import { roleBadge } from "./groups-model";
+import { memberRowModel } from "./groups-model";
 import { GROUP_TEXTS } from "./groups-texts";
 
-const REMOVE_CLASSES =
-    "inline-flex min-h-11 items-center justify-center rounded px-gutter-md font-label text-label-lg text-error " +
-    "transition-colors duration-state-change hover:bg-error-container focus-visible:outline-none " +
-    "focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100";
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const SELECT = `min-h-11 rounded border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface disabled:opacity-60 focus:border-primary ${FOCUS}`;
+const REMOVE_DESKTOP = `min-h-11 px-gutter-sm font-label text-label-lg text-error hover:underline disabled:opacity-60 ${FOCUS}`;
+const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-variant px-gutter-md font-label text-label-lg text-error disabled:opacity-60 ${FOCUS}`;
 
 @Component({
     selector: "zx-member-row",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AvatarComponent, BadgeComponent, DatePipe, SelectFieldComponent, ValueFlashDirective],
-    host: { class: "block" },
+    imports: [AvatarComponent, DatePipe, GroupChipComponent, NgTemplateOutlet],
+    host: { class: "block min-w-0" },
     template: `
-        <article
-            class="flex flex-col gap-gutter-sm rounded border border-outline-variant bg-surface p-gutter-md sm:flex-row sm:items-center sm:justify-between"
-            [attr.aria-label]="name()"
-        >
-            <div class="flex min-w-0 items-center gap-gutter-md">
-                @if (known()) {
-                    <zx-avatar size="lg" [name]="name()" />
-                } @else {
-                    <span
-                        class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface-variant"
-                        aria-hidden="true"
-                        data-testid="member-neutral-avatar"
-                    >
-                        <span class="material-symbols-outlined text-title-lg">person</span>
-                    </span>
+        <ng-template #identity>
+            @if (known()) {
+                <zx-avatar size="lg" [name]="name()" />
+            } @else {
+                <span
+                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface-variant"
+                    aria-hidden="true"
+                    data-testid="member-neutral-avatar"
+                >
+                    <span class="material-symbols-outlined text-[20px]">person</span>
+                </span>
+            }
+        </ng-template>
+        <ng-template #roleSelect let-extra="extra">
+            <select
+                [class]="selectClasses + ' ' + extra"
+                [attr.aria-label]="texts.changeRoleFor(name())"
+                [disabled]="saving()"
+                (change)="changeRole($event)"
+            >
+                @for (option of options(); track option.value) {
+                    <option [value]="option.value" [selected]="option.value === shown()">{{ option.label }}</option>
                 }
-                <div class="flex min-w-0 flex-col gap-gutter-xs">
-                    <p class="flex min-w-0 items-center gap-gutter-sm font-title text-title-md text-on-surface">
-                        <span class="truncate" [title]="name()">{{ name() }}</span>
-                        @if (isSelf()) {
-                            <zx-badge tone="success">{{ texts.you }}</zx-badge>
-                        }
-                    </p>
-                    <p class="font-label text-label-md text-on-surface-variant">
-                        {{ texts.joinedOn(member().joinedAt | zxDate: "medium") }}
-                    </p>
+            </select>
+        </ng-template>
+        <ng-template #removeButton let-classes="classes">
+            @if (model().canRemove) {
+                <button
+                    type="button"
+                    [class]="classes"
+                    [attr.aria-label]="texts.removeMemberFor(name())"
+                    [disabled]="saving()"
+                    (click)="confirmRemove()"
+                >
+                    {{ texts.removeMember }}
+                </button>
+            }
+        </ng-template>
+
+        @if (phone()) {
+            <article
+                class="flex min-w-0 flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-md"
+                [attr.aria-label]="name()"
+            >
+                <div class="flex min-w-0 items-center gap-gutter-md">
+                    <ng-container *ngTemplateOutlet="identity" />
+                    <div class="flex min-w-0 flex-col gap-gutter-xs">
+                        <div class="flex flex-wrap items-center gap-gutter-xs">
+                            <span
+                                class="font-title text-title-md text-on-surface [overflow-wrap:anywhere]"
+                                [class]="model().mono ? 'font-mono tabular-nums' : ''"
+                                >{{ name() }}</span
+                            >
+                            @if (model().showYou) {
+                                <zx-group-chip tone="success">{{ texts.you }}</zx-group-chip>
+                            }
+                        </div>
+                        <span class="font-body text-body-md text-on-surface-variant tabular-nums">{{
+                            texts.joinedOn(member().joinedAt | zxDate: "medium")
+                        }}</span>
+                    </div>
                 </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-gutter-sm sm:justify-end">
                 @if (canManage()) {
-                    <div class="flex flex-col gap-gutter-xs">
-                        <zx-select-field
-                            class="min-w-44 [&>label]:sr-only"
-                            [label]="texts.changeRoleFor(name())"
-                            [options]="options()"
-                            [value]="shown()"
-                            [disabled]="saving()"
-                            (valueChange)="changeRole($event)"
-                        />
-                        @if (soleAdmin()) {
-                            <span class="font-label text-label-md text-on-surface-variant">{{
+                    @if (model().soleAdmin) {
+                        <div class="flex flex-col gap-gutter-xs">
+                            <ng-container *ngTemplateOutlet="roleSelect; context: { extra: 'w-full' }" />
+                            <span class="font-label text-label-sm text-on-surface-variant">{{
                                 texts.roleLastAdmin
                             }}</span>
-                        }
-                    </div>
-                    @if (saving()) {
-                        <span
-                            class="material-symbols-outlined animate-spin text-title-md text-on-surface-variant motion-reduce:animate-none"
-                            aria-hidden="true"
-                            >progress_activity</span
-                        >
+                        </div>
+                    } @else {
+                        <div class="flex items-center gap-gutter-sm">
+                            <ng-container *ngTemplateOutlet="roleSelect; context: { extra: 'flex-1' }" />
+                            <ng-container *ngTemplateOutlet="removeButton; context: { classes: removePhone }" />
+                        </div>
                     }
                 } @else {
-                    <span class="inline-flex" [zxValueFlash]="member().role">
-                        <zx-badge [tone]="badge().tone" [icon]="badge().icon">{{ badge().label }}</zx-badge>
-                    </span>
+                    <div>
+                        <zx-group-chip [tone]="model().role.tone" [icon]="model().role.icon">{{
+                            model().role.label
+                        }}</zx-group-chip>
+                    </div>
                 }
-                @if (canRemove()) {
-                    <button
-                        type="button"
-                        [class]="removeClasses"
-                        [attr.aria-label]="texts.removeMemberFor(name())"
-                        [disabled]="saving()"
-                        (click)="confirmRemove()"
-                    >
-                        {{ texts.removeMember }}
-                    </button>
+            </article>
+        } @else {
+            <article
+                class="flex min-w-0 flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-md sm:flex-row sm:items-center sm:justify-between sm:p-gutter-lg"
+                [attr.aria-label]="name()"
+            >
+                <div class="flex min-w-0 items-center gap-gutter-md">
+                    <ng-container *ngTemplateOutlet="identity" />
+                    <div class="flex min-w-0 flex-col gap-gutter-xs">
+                        <div class="flex flex-wrap items-center gap-gutter-xs">
+                            <span
+                                class="font-label text-title-md text-on-surface [overflow-wrap:anywhere]"
+                                [class]="model().mono ? 'font-mono tabular-nums' : ''"
+                                [title]="name()"
+                                >{{ name() }}</span
+                            >
+                            @if (model().showYou) {
+                                <zx-group-chip tone="success">{{ texts.you }}</zx-group-chip>
+                            }
+                        </div>
+                        <span class="font-body text-body-md text-on-surface-variant tabular-nums">{{
+                            texts.joinedOn(member().joinedAt | zxDate: "medium")
+                        }}</span>
+                    </div>
+                </div>
+                @if (canManage()) {
+                    @if (model().soleAdmin) {
+                        <div class="flex flex-col gap-gutter-xs sm:items-end">
+                            <ng-container *ngTemplateOutlet="roleSelect; context: { extra: 'min-w-52' }" />
+                            <span class="font-label text-label-sm text-on-surface-variant">{{
+                                texts.roleLastAdmin
+                            }}</span>
+                        </div>
+                    } @else {
+                        <div class="flex items-center gap-gutter-md">
+                            <ng-container *ngTemplateOutlet="roleSelect; context: { extra: 'min-w-44' }" />
+                            <ng-container *ngTemplateOutlet="removeButton; context: { classes: removeDesktop }" />
+                        </div>
+                    }
+                } @else {
+                    <div>
+                        <zx-group-chip [tone]="model().role.tone" [icon]="model().role.icon">{{
+                            model().role.label
+                        }}</zx-group-chip>
+                    </div>
                 }
-            </div>
-        </article>
+            </article>
+        }
     `,
 })
 export class MemberRowComponent {
@@ -130,21 +178,30 @@ export class MemberRowComponent {
     readonly removed = output<string>();
     readonly refresh = output();
 
+    protected readonly phone = injectIsPhone();
     protected readonly texts = GROUP_TEXTS;
-    protected readonly removeClasses = REMOVE_CLASSES;
+    protected readonly selectClasses = SELECT;
+    protected readonly removeDesktop = REMOVE_DESKTOP;
+    protected readonly removePhone = REMOVE_PHONE;
     protected readonly saving = signal(false);
     protected readonly shown = linkedSignal<GroupRole>(() => this.member().role);
     protected readonly name = computed(() => this.directory.nameOf(this.member().userId));
     protected readonly known = computed(() => this.directory.knownName(this.member().userId) !== null);
-    protected readonly badge = computed(() => roleBadge(this.member().role));
-    protected readonly soleAdmin = computed(() => isLastAdmin(this.members(), this.member().userId));
-    protected readonly canRemove = computed(() => this.canManage() && !this.isSelf() && !this.soleAdmin());
-    protected readonly options = computed<SelectOption[]>(() =>
+    protected readonly model = computed(() =>
+        memberRowModel({
+            member: this.member(),
+            members: this.members(),
+            known: this.known(),
+            isSelf: this.isSelf(),
+            canManage: this.canManage(),
+        }),
+    );
+    protected readonly options = computed(() =>
         roleOptionsFor(this.members(), this.member()).map((role) => ({ value: role, label: GROUP_ROLE_LABELS[role] })),
     );
 
-    protected async changeRole(value: string): Promise<void> {
-        const role = value as GroupRole;
+    protected async changeRole(event: Event): Promise<void> {
+        const role = (event.target as HTMLSelectElement).value as GroupRole;
         const previous = this.member().role;
         if (role === previous || this.saving()) {
             return;

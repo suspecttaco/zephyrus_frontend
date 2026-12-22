@@ -14,22 +14,20 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup, canCreate, GroupsApi, MemberDirectory, type Group } from "@app/core/groups";
-import {
-    buttonClasses,
-    EmptyStateComponent,
-    ErrorStateComponent,
-    leaveItem,
-    PageHeaderComponent,
-    PaginationComponent,
-    SkeletonComponent,
-} from "@app/shared";
+import { ErrorStateComponent, HeaderContext, leaveItem } from "@app/shared";
 import { firstValueFrom } from "rxjs";
+import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { GroupCardComponent } from "./group-card.component";
 import { clampPage, parseGroupsParams, serializeGroupsParams } from "./groups-params";
+import { GroupsSkeletonComponent } from "./groups-skeleton.component";
 import { GROUP_TEXTS } from "./groups-texts";
+import { HouseholdActivation } from "./household-activation.service";
 
 const PAGE_SIZE = 20;
 const MAX_STAGGER = 8;
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const NEW_GROUP = `inline-flex min-h-11 shrink-0 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full bg-primary font-label text-label-lg text-on-primary transition duration-state-change hover:opacity-95 ${FOCUS}`;
+const CHIP = `inline-flex min-h-11 shrink-0 items-center gap-gutter-xs whitespace-nowrap rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-md text-on-surface ${FOCUS}`;
 
 interface GroupsData {
     groups: Group[];
@@ -40,77 +38,158 @@ interface GroupsData {
 @Component({
     selector: "zx-groups-list-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
-        EmptyStateComponent,
-        ErrorStateComponent,
-        GroupCardComponent,
-        PageHeaderComponent,
-        PaginationComponent,
-        RouterLink,
-        SkeletonComponent,
-    ],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    imports: [ErrorStateComponent, GroupCardComponent, GroupsSkeletonComponent, MovementsPagerComponent, RouterLink],
+    // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo que incluye ese relleno.
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        <zx-page-header [title]="texts.listTitle" [subtitle]="texts.listSubtitle">
-            @if (canWrite()) {
-                <a zxPageActions [class]="newClasses" routerLink="/grupo/nuevo">
-                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
-                    {{ texts.newGroup }}
-                </a>
-            }
-        </zx-page-header>
-
-        <section aria-labelledby="groups-list-heading" [attr.aria-busy]="data() === null && error() === null">
-            <h2 #heading id="groups-list-heading" tabindex="-1" class="sr-only focus:outline-none">
-                {{ texts.listRegion }}
-            </h2>
-            @if (error() !== null) {
-                <zx-error-state [error]="error()" (retry)="load()" />
-            } @else if (data(); as page) {
-                @if (page.groups.length === 0) {
-                    <zx-empty-state
-                        icon="family_restroom"
-                        [title]="texts.emptyTitle"
-                        [message]="canWrite() ? texts.emptyMessage : texts.emptyReaderMessage"
+        <div
+            class="mx-auto flex w-full flex-col gap-gutter-lg"
+            [class]="empty() ? 'max-w-[77rem] md:gap-gutter-xl' : 'max-w-[69rem]'"
+        >
+            <section
+                class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-md md:flex-row md:justify-between"
+                [class]="
+                    empty()
+                        ? 'md:items-end md:rounded-none md:border-0 md:bg-transparent md:p-0'
+                        : 'md:items-center md:p-gutter-xl'
+                "
+                data-testid="groups-opening"
+            >
+                <div class="flex flex-col gap-gutter-xs">
+                    <span
+                        class="font-label text-label-md uppercase tracking-wider text-on-surface-variant"
+                        [class]="empty() ? 'md:hidden' : ''"
+                        >{{ texts.listKicker }}</span
                     >
-                        @if (canWrite()) {
-                            <a [class]="newClasses" routerLink="/grupo/nuevo">
-                                <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
-                                {{ texts.newGroup }}
-                            </a>
-                        }
-                    </zx-empty-state>
-                } @else {
-                    <ul
-                        class="zx-content-in m-0 grid list-none grid-cols-1 items-stretch gap-gutter-md p-0 lg:grid-cols-2"
-                        [attr.aria-label]="texts.listRegion"
+                    <h1 class="font-headline text-headline-lg text-on-surface text-balance max-md:sr-only">
+                        {{ texts.listTitle }}
+                    </h1>
+                    <h2
+                        class="font-headline text-display-lg-mobile text-on-surface text-balance md:hidden"
+                        aria-hidden="true"
                     >
-                        @for (group of page.groups; track group.id; let index = $index) {
-                            <li class="zx-item-in" [style.--zx-index]="stagger(index)" (animate.leave)="leave($event)">
-                                <zx-group-card
-                                    [group]="group"
-                                    [isActive]="group.id === active.activeId()"
-                                    [roster]="directory.rosterOf(group.id)"
-                                    [isSystemAdmin]="isSystemAdmin()"
-                                    (activate)="active.select($event.id)"
-                                />
-                            </li>
-                        }
-                    </ul>
-                    @if (page.totalPages > 1) {
-                        <zx-pagination
-                            class="mt-gutter-lg"
-                            [page]="page.page"
-                            [totalPages]="page.totalPages"
-                            [label]="texts.paginationLabel"
-                            (pageChange)="goToPage($event)"
-                        />
-                    }
+                        {{ texts.listTitle }}
+                    </h2>
+                    <p class="font-body text-body-md text-on-surface-variant text-pretty">
+                        {{ texts.listSubtitle }}
+                    </p>
+                </div>
+                @if (canWrite()) {
+                    <a
+                        [class]="newClasses"
+                        class="max-md:hidden md:self-center"
+                        [class.px-gutter-md]="!empty()"
+                        [class.px-gutter-lg]="empty()"
+                        routerLink="/grupo/nuevo"
+                        data-testid="new-group"
+                    >
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                        <span>{{ texts.newGroup }}</span>
+                    </a>
                 }
-            } @else {
-                <zx-skeleton kind="card" [rows]="3" />
-            }
-        </section>
+            </section>
+
+            <section
+                class="flex items-center gap-gutter-sm overflow-x-auto pb-1 md:hidden"
+                [attr.aria-label]="texts.householdSectionsLabel"
+            >
+                <a [class]="chipClasses" routerLink="/gastos-grupo" data-testid="household-expenses">
+                    <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true"
+                        >receipt_long</span
+                    >
+                    <span>{{ texts.householdSections.expenses }}</span>
+                </a>
+                <a [class]="chipClasses" routerLink="/balances" data-testid="household-balances">
+                    <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">balance</span>
+                    <span>{{ texts.householdSections.balances }}</span>
+                </a>
+                <a [class]="chipClasses" routerLink="/liquidaciones" data-testid="household-settlements">
+                    <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">handshake</span>
+                    <span>{{ texts.householdSections.settlements }}</span>
+                </a>
+            </section>
+
+            <section
+                class="flex flex-col gap-gutter-md"
+                aria-labelledby="groups-list-heading"
+                [attr.aria-busy]="data() === null && error() === null"
+            >
+                <h2 #heading id="groups-list-heading" tabindex="-1" class="sr-only focus:outline-none">
+                    {{ texts.listRegion }}
+                </h2>
+                @if (error() !== null) {
+                    <zx-error-state [error]="error()" (retry)="load()" />
+                } @else if (data(); as page) {
+                    @if (page.groups.length === 0) {
+                        <div class="zx-content-in flex items-center justify-center py-gutter-lg flex-1">
+                            <div
+                                class="flex w-full max-w-lg flex-col items-center gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-xl text-center"
+                                data-testid="groups-empty"
+                            >
+                                <div
+                                    class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-container text-on-primary-container"
+                                    aria-hidden="true"
+                                >
+                                    <span class="material-symbols-outlined text-[24px]">groups</span>
+                                </div>
+                                <div class="flex flex-col gap-gutter-xs">
+                                    <h2 class="font-headline text-headline-md text-on-surface text-balance">
+                                        {{ texts.emptyTitle }}
+                                    </h2>
+                                    <p class="font-body text-body-md text-on-surface-variant text-pretty">
+                                        {{ canWrite() ? texts.emptyMessage : texts.emptyReaderMessage }}
+                                    </p>
+                                </div>
+                                @if (canWrite()) {
+                                    <a
+                                        [class]="newClasses"
+                                        class="px-gutter-lg"
+                                        routerLink="/grupo/nuevo"
+                                        data-testid="new-group-empty"
+                                    >
+                                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
+                                            >add</span
+                                        >
+                                        <span>{{ texts.newGroup }}</span>
+                                    </a>
+                                }
+                            </div>
+                        </div>
+                    } @else {
+                        <ul
+                            class="zx-content-in m-0 grid list-none grid-cols-1 items-stretch gap-gutter-md p-0 md:grid-cols-2 lg:grid-cols-3"
+                            [attr.aria-label]="texts.listRegion"
+                        >
+                            @for (group of page.groups; track group.id; let index = $index) {
+                                <li
+                                    class="zx-item-in min-w-0"
+                                    [style.--zx-index]="stagger(index)"
+                                    (animate.leave)="leave($event)"
+                                >
+                                    <zx-group-card
+                                        [group]="group"
+                                        [isActive]="group.id === active.activeId()"
+                                        [roster]="directory.rosterOf(group.id)"
+                                        (activate)="activation.activate($event)"
+                                    />
+                                </li>
+                            }
+                        </ul>
+                        @if (page.totalPages > 1) {
+                            <div class="flex justify-end" data-testid="groups-pager">
+                                <zx-movements-pager
+                                    [page]="page.page"
+                                    [totalPages]="page.totalPages"
+                                    (pageChange)="goToPage($event)"
+                                />
+                            </div>
+                        }
+                    }
+                } @else {
+                    <zx-groups-skeleton kind="list" />
+                }
+            </section>
+        </div>
     `,
 })
 export class GroupsListPageComponent {
@@ -123,17 +202,30 @@ export class GroupsListPageComponent {
     private attempt = 0;
     private focusOnArrival = false;
 
+    private readonly headerContext = inject(HeaderContext);
+
     protected readonly active = inject(ActiveGroup);
+    protected readonly activation = inject(HouseholdActivation);
     protected readonly directory = inject(MemberDirectory);
     protected readonly texts = GROUP_TEXTS;
-    protected readonly newClasses = buttonClasses("primary");
+    protected readonly newClasses = NEW_GROUP;
+    protected readonly chipClasses = CHIP;
     protected readonly data = signal<GroupsData | null>(null);
     protected readonly error = signal<unknown>(null);
     protected readonly canWrite = computed(() => canCreate(this.auth.role()));
-    protected readonly isSystemAdmin = computed(() => this.auth.role() === "HOUSEHOLD_ADMIN");
+    protected readonly empty = computed(() => this.data()?.groups.length === 0);
     private readonly requestedPage = computed(() => parseGroupsParams(this.query()).page);
 
     constructor() {
+        effect((onCleanup) => {
+            const canWrite = this.canWrite();
+            onCleanup(
+                this.headerContext.connect({
+                    title: GROUP_TEXTS.shellTitle,
+                    ...(canWrite ? { action: { label: GROUP_TEXTS.newGroup, icon: "add", link: "/grupo/nuevo" } } : {}),
+                }),
+            );
+        });
         effect(() => {
             const page = this.requestedPage();
             untracked(() => void this.fetch(page));
