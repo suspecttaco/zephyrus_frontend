@@ -16,7 +16,6 @@ import { filter } from "rxjs";
 import { currentUrl } from "./current-url";
 import { activeIds } from "./nav-active";
 import { sheetSections, type NavItem } from "./nav-items";
-import { HouseholdSwitcherComponent } from "./household-switcher.component";
 import { bellLabel, SHELL_TEXTS, sheetSubtitle } from "./shell-texts";
 
 export interface MoreSheetData {
@@ -28,7 +27,7 @@ const EXIT_MS = 150;
 @Component({
     selector: "zx-more-sheet",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [HouseholdSwitcherComponent, IconButtonComponent, RouterLink, SwitchComponent],
+    imports: [IconButtonComponent, RouterLink, SwitchComponent],
     host: {
         class: "flex max-h-[78dvh] w-full flex-col rounded-t-lg border-t border-outline-variant bg-surface pb-[env(safe-area-inset-bottom)] shadow-lg",
         "[class.zx-sheet-panel]": "!closing()",
@@ -50,7 +49,6 @@ const EXIT_MS = 150;
             </button>
         </div>
         <div class="flex min-h-0 flex-col gap-gutter-md overflow-y-auto p-gutter-md">
-            <zx-household-switcher variant="sheet" />
             @for (group of sections(); track group.section) {
                 <section class="flex flex-col gap-gutter-sm" [attr.aria-label]="group.label">
                     <h3 class="font-label text-label-md text-on-surface-variant">{{ group.label }}</h3>

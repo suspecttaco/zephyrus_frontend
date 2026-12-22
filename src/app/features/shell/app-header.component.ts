@@ -3,7 +3,6 @@ import { RouterLink } from "@angular/router";
 import { HeaderContext } from "@app/shared";
 import { AccountMenuComponent } from "./account-menu.component";
 import { HeaderRefreshComponent } from "./header-refresh.component";
-import { HouseholdSwitcherComponent } from "./household-switcher.component";
 import type { NavItem } from "./nav-items";
 import { NotificationBellComponent } from "./notification-bell.component";
 import { RegisterMenuComponent } from "./register-menu.component";
@@ -20,7 +19,6 @@ const ACTION =
     imports: [
         AccountMenuComponent,
         HeaderRefreshComponent,
-        HouseholdSwitcherComponent,
         NotificationBellComponent,
         RegisterMenuComponent,
         RouterLink,
@@ -53,7 +51,6 @@ const ACTION =
                     <zx-top-nav [items]="items()" />
                 </div>
                 <div class="flex shrink-0 items-center gap-gutter-sm">
-                    <zx-household-switcher class="max-w-[8rem] xl:max-w-[12rem]" />
                     <zx-header-refresh />
                     <zx-notification-bell class="[&>button]:rounded-full" />
                     <zx-register-menu />
@@ -65,14 +62,27 @@ const ACTION =
                     data-testid="header-context"
                     class="flex h-16 items-center justify-between gap-gutter-sm px-gutter-md md:hidden"
                 >
-                    <div class="flex min-w-0 items-center gap-gutter-xs">
-                        <a
-                            [routerLink]="detail.backLink"
-                            [attr.aria-label]="detail.backLabel"
-                            class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        >
-                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
-                        </a>
+                    <div
+                        class="flex min-w-0 items-center"
+                        [class]="detail.backLink ? 'gap-gutter-xs' : 'gap-gutter-sm'"
+                    >
+                        @if (detail.backLink; as backLink) {
+                            <a
+                                [routerLink]="backLink"
+                                [attr.aria-label]="detail.backLabel"
+                                class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            >
+                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+                            </a>
+                        } @else {
+                            <a
+                                routerLink="/"
+                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary font-headline text-title-lg text-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                [attr.aria-label]="texts.homeLink"
+                                data-testid="header-context-home"
+                                >Z</a
+                            >
+                        }
                         <p
                             class="truncate font-headline text-headline-md text-on-surface"
                             aria-hidden="true"
