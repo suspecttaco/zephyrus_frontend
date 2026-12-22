@@ -8,7 +8,10 @@ export type ModalEvent =
     | { type: "card-paid"; id: string }
     | { type: "purchase-created"; id: string }
     | { type: "movement-saved"; id: string }
-    | { type: "movement-removed"; id: string };
+    | { type: "movement-removed"; id: string }
+    | { type: "recurring-saved"; id: string }
+    | { type: "recurring-removed"; id: string }
+    | { type: "recurring-confirmed"; id: string };
 
 export type ModalEventType = ModalEvent["type"];
 

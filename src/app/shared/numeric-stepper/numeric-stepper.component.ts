@@ -22,6 +22,15 @@ const BUTTON =
     "aria-disabled:bg-surface-container aria-disabled:text-on-surface-variant aria-disabled:active:scale-100";
 const DECREMENT = `${BUTTON} border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low`;
 const INCREMENT = `${BUTTON} border-primary bg-primary text-on-primary hover:opacity-95`;
+const FLAT_BUTTON =
+    "flex h-11 w-11 shrink-0 items-center justify-center rounded border border-outline-variant bg-surface-container font-label text-title-md text-on-surface " +
+    "transition-colors duration-state-change hover:bg-surface-container-high " +
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface " +
+    "active:scale-[0.98] motion-reduce:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:active:scale-100";
+const FLAT_FIELD =
+    "h-11 w-16 min-w-0 rounded border bg-surface-container-low px-gutter-sm text-center font-mono text-mono-md tabular-nums text-on-surface " +
+    "hover:border-outline focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary " +
+    "transition-colors duration-state-change disabled:cursor-not-allowed disabled:opacity-60";
 const FIELD =
     "h-11 w-20 min-w-0 rounded border bg-surface px-gutter-sm text-center font-mono text-title-lg tabular-nums text-on-surface " +
     "hover:border-outline focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary " +
@@ -33,16 +42,20 @@ const FIELD =
     host: { class: "flex flex-col gap-gutter-xs" },
     template: `
         <label [for]="inputId" class="font-label text-label-lg text-on-surface">{{ label() }}</label>
-        <div class="flex items-center gap-gutter-sm">
+        <div class="flex items-center" [class]="flat() ? 'gap-gutter-xs' : 'gap-gutter-sm'">
             <button
                 type="button"
-                [class]="decrementClasses"
+                [class]="decrementClasses()"
                 [attr.aria-label]="decrementLabel()"
                 [attr.aria-disabled]="atMinimum() ? 'true' : null"
                 [disabled]="disabled()"
                 (click)="stepBy(-step())"
             >
-                <span class="material-symbols-outlined text-title-md" aria-hidden="true">remove</span>
+                @if (flat()) {
+                    <span aria-hidden="true">−</span>
+                } @else {
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">remove</span>
+                }
             </button>
             <input
                 #control
@@ -68,17 +81,26 @@ const FIELD =
             />
             <button
                 type="button"
-                [class]="incrementClasses"
+                [class]="incrementClasses()"
                 [attr.aria-label]="incrementLabel()"
                 [attr.aria-disabled]="atMaximum() ? 'true' : null"
                 [disabled]="disabled()"
                 (click)="stepBy(step())"
             >
-                <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+                @if (flat()) {
+                    <span aria-hidden="true">+</span>
+                } @else {
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+                }
             </button>
         </div>
         @if (hint(); as text) {
-            <span [id]="hintId" class="font-label text-label-md text-on-surface-variant">{{ text }}</span>
+            <span
+                [id]="hintId"
+                class="font-label text-on-surface-variant"
+                [class]="flat() ? 'text-label-sm text-pretty' : 'text-label-md'"
+                >{{ text }}</span
+            >
         }
         @if (showErrors()) {
             @for (key of [messageKey()]; track key) {
@@ -106,6 +128,8 @@ export class NumericStepperComponent implements FormValueControl<number> {
     readonly step = input(1);
     readonly decrementLabel = input("Restar");
     readonly incrementLabel = input("Sumar");
+    // «flat» es el trazo del diseño de los modales: botones neutros con «−» y «+» y campo estrecho; «default» conserva el resto de usos.
+    readonly look = input<"default" | "flat">("default");
     readonly errors = input<readonly ValidationError.WithOptionalFieldTree[]>([]);
     readonly touched = input(false);
     readonly invalid = input(false);
@@ -117,8 +141,9 @@ export class NumericStepperComponent implements FormValueControl<number> {
     protected readonly inputId = nextFieldId();
     protected readonly hintId = `${this.inputId}-hint`;
     protected readonly errorsId = `${this.inputId}-errors`;
-    protected readonly decrementClasses = DECREMENT;
-    protected readonly incrementClasses = INCREMENT;
+    protected readonly flat = computed(() => this.look() === "flat");
+    protected readonly decrementClasses = computed(() => (this.flat() ? FLAT_BUTTON : DECREMENT));
+    protected readonly incrementClasses = computed(() => (this.flat() ? FLAT_BUTTON : INCREMENT));
     protected readonly text = linkedSignal(() => String(this.value()));
     protected readonly shaking = signal(false);
     protected readonly maxLimit = computed(() => this.maxValue() ?? null);
@@ -133,7 +158,7 @@ export class NumericStepperComponent implements FormValueControl<number> {
     protected readonly messageKey = computed(() => this.messages().join("\u0000"));
     protected readonly showErrors = computed(() => this.invalid() && this.touched() && this.messages().length > 0);
     protected readonly fieldClasses = computed(
-        () => `${FIELD} ${this.showErrors() ? "border-error" : "border-outline-variant"}`,
+        () => `${this.flat() ? FLAT_FIELD : FIELD} ${this.showErrors() ? "border-error" : "border-outline-variant"}`,
     );
     protected readonly describedBy = computed(() => {
         const ids = [this.hint() ? this.hintId : null, this.showErrors() ? this.errorsId : null].filter(
