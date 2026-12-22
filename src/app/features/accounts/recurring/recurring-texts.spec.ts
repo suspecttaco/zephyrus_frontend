@@ -51,12 +51,27 @@ describe("RECURRING_TEXTS y RECURRING_MESSAGES", () => {
     });
 
     it("los textos de interfaz usan montos y fechas ya formateados por quien los llama", () => {
-        expect(RECURRING_TEXTS.confirmedToast("Internet", "$599.00")).toBe("Pago confirmado: Internet, $599.00");
+        expect(RECURRING_TEXTS.confirmedToast("Internet")).toBe("Pago de Internet confirmado");
+        expect(RECURRING_TEXTS.confirmedShiftedToast("Internet", "15 ene 2027")).toBe(
+            "Pago de Internet confirmado. Pasa al ciclo siguiente: cuenta en el corte del 15 ene 2027.",
+        );
         expect(RECURRING_TEXTS.overdueNotice(1, false)).toBe("Tienes 1 pago vencido");
         expect(RECURRING_TEXTS.overdueNotice(3, false)).toBe("Tienes 3 pagos vencidos");
         expect(RECURRING_TEXTS.overdueNotice(2, true)).toBe("Tienes al menos 2 pagos vencidos");
         expect(RECURRING_TEXTS.processingDelay(4)).toBe("Se asienta 4 días después");
         expect(RECURRING_TEXTS.processingDelay(1)).toBe("Se asienta 1 día después");
+    });
+
+    it("los textos de los modales coinciden con el diseño", () => {
+        expect(RECURRING_TEXTS.formSubtitle).toBe("Define cada cuánto se paga y a qué cuenta se carga.");
+        expect(RECURRING_TEXTS.namePlaceholder).toBe("Ej. Internet o Renta");
+        expect(RECURRING_TEXTS.dayDown).toBe("Disminuir día de pago");
+        expect(RECURRING_TEXTS.dayUp).toBe("Aumentar día de pago");
+        expect(RECURRING_TEXTS.processingDown).toBe("Disminuir días de asiento");
+        expect(RECURRING_TEXTS.processingUp).toBe("Aumentar días de asiento");
+        expect(RECURRING_TEXTS.processingLabel).toBe("Días que tarda el banco en asentarlo");
+        expect(RECURRING_TEXTS.confirmSubtitle("Internet", "19 dic 2026")).toBe("Internet · Pago del 19 dic 2026");
+        expect(RECURRING_TEXTS.changeAccount).toBe("Para cambiarla, edita el pago.");
     });
 
     it("los textos de la calca coinciden con el diseño", () => {

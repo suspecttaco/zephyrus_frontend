@@ -291,6 +291,120 @@ describe("app.routes", () => {
         });
     });
 
+    describe("pagos recurrentes", () => {
+        const ID = "7b0f6d52-7d9c-4a45-8b7b-2d1d5b3e8c01";
+
+        it("los enlaces anteriores nuevo, :id/editar y :id/confirmar solo redirigen al modal: exigen escritura y no tienen página propia", async () => {
+            const children = routes.find((route) => route.path === "")?.children ?? [];
+            const entry = children.find((route) => route.path === "pagos-recurrentes");
+            const module = (await (entry?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":id", ":id/editar", ":id/confirmar"]);
+            for (const route of module.filter((item) =>
+                ["nuevo", ":id/editar", ":id/confirmar"].includes(item.path ?? ""),
+            )) {
+                expect(route.component).toBeUndefined();
+                expect(route.canActivate).toHaveLength(2);
+                expect(route.canActivate?.[0]).toBe(writeAccessGuard);
+                expect(route.canDeactivate).toBeUndefined();
+            }
+        });
+
+        it("las rutas auxiliares del pago recurrente llevan writeAccessGuard, la guarda de salida y el formulario de 2xl con su texto de descarte", async () => {
+            const aux = (routes.find((route) => route.path === "")?.children ?? []).filter(
+                (route) => route.outlet === "modal" && route.path?.startsWith("pago-recurrente/") === true,
+            );
+            expect(aux.map((route) => route.path)).toEqual([
+                "pago-recurrente/nuevo",
+                "pago-recurrente/:id/editar",
+                "pago-recurrente/:id/confirmar",
+            ]);
+            for (const route of aux) {
+                expect(route.canActivate).toEqual([writeAccessGuard]);
+                expect(route.canDeactivate).toEqual([modalLeaveGuard]);
+                expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(ModalRouteHostComponent);
+                expect(route.data?.["modal"]).toMatchObject({
+                    size: "2xl",
+                    discard: { discardTitle: "¿Descartar los cambios?", discardCancel: "Seguir editando" },
+                });
+            }
+        });
+
+        it("/pagos-recurrentes/nuevo abre el modal sobre la lista", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/pagos-recurrentes/nuevo", ShellComponent);
+            expect(router.url).toBe("/pagos-recurrentes(modal:pago-recurrente/nuevo)");
+            expect(dom(harness).querySelector("zx-recurring-list-page")).not.toBeNull();
+            expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
+            await vi.waitFor(async () => {
+                await settleModal();
+                expect(document.querySelector("zx-recurring-form-dialog")).not.toBeNull();
+            });
+        });
+
+        it("/pagos-recurrentes/:id/editar abre el modal sobre el detalle", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl(`/pagos-recurrentes/${ID}/editar`, ShellComponent);
+            expect(router.url).toBe(`/pagos-recurrentes/${ID}(modal:pago-recurrente/${ID}/editar)`);
+            expect(dom(harness).querySelector("zx-recurring-detail-page")).not.toBeNull();
+        });
+
+        it.each([
+            ["", `/pagos-recurrentes/${ID}`],
+            ["&origen=detalle", `/pagos-recurrentes/${ID}`],
+            ["&origen=pagos", "/pagos-recurrentes"],
+            ["&origen=inicio", "/"],
+            ["&origen=calendario", "/pagos-recurrentes?vista=calendario&mes=2026-12"],
+        ])(
+            "/confirmar con `ocurrencia` y %s pone de fondo %s y la ocurrencia en la matriz",
+            async (origin, background) => {
+                const router = setup("authenticated");
+                const harness = await RouterTestingHarness.create();
+                await harness.navigateByUrl(
+                    `/pagos-recurrentes/${ID}/confirmar?ocurrencia=2026-12-19${origin}`,
+                    ShellComponent,
+                );
+                const [path, query = ""] = background.split("?");
+                expect(router.url).toBe(
+                    `${path}(modal:pago-recurrente/${ID}/confirmar;ocurrencia=2026-12-19)${query === "" ? "" : `?${query}`}`,
+                );
+            },
+        );
+
+        it.each([
+            "/pagos-recurrentes/nuevo",
+            `/pagos-recurrentes/${ID}/editar`,
+            `/pagos-recurrentes/${ID}/confirmar`,
+            "/pagos-recurrentes(modal:pago-recurrente/nuevo)",
+        ])("un lector que abre %s vuelve a /cuentas sin modal", async (url) => {
+            const router = setup("authenticated", "READER");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl(url, ShellComponent);
+            expect(router.url).toBe("/cuentas");
+            expect(dom(harness).querySelector("zx-modal-route-host")).toBeNull();
+        });
+
+        it("sin origen (enlace directo) el modal de confirmar abre sobre Inicio", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl(
+                `/(modal:pago-recurrente/${ID}/confirmar;ocurrencia=2026-12-19)`,
+                ShellComponent,
+            );
+            expect(router.url).toBe(`/(modal:pago-recurrente/${ID}/confirmar;ocurrencia=2026-12-19)`);
+            expect(dom(harness).querySelector("zx-dashboard-page")).not.toBeNull();
+            expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
+        });
+
+        it("el modal abierto no cambia la sección activa de la cabecera", async () => {
+            setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/pagos-recurrentes(modal:pago-recurrente/nuevo)", ShellComponent);
+            expect(navEntry(harness, "/pagos-recurrentes")?.getAttribute("aria-current")).toBe("page");
+        });
+    });
+
     describe("movimientos", () => {
         it("los enlaces anteriores nuevo y :movementId/editar solo redirigen al modal: exigen escritura y no tienen página propia", async () => {
             const children = routes.find((route) => route.path === "")?.children ?? [];
@@ -762,10 +876,10 @@ describe("app.routes", () => {
             expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":id", ":id/editar", ":id/confirmar"]);
             expect(module.map((route) => route.title)).toEqual([
                 "Pagos recurrentes · Zephyrus",
-                "Nuevo pago recurrente · Zephyrus",
+                undefined,
                 "Pago recurrente · Zephyrus",
-                "Editar pago recurrente · Zephyrus",
-                "Confirmar pago · Zephyrus",
+                undefined,
+                undefined,
             ]);
             expect(module.filter((route) => route.canActivate !== undefined).map((route) => route.path)).toEqual([
                 "nuevo",
@@ -775,22 +889,22 @@ describe("app.routes", () => {
         });
 
         it("«Pagos» queda activo en /pagos-recurrentes/abc/confirmar", async () => {
-            setup("authenticated");
+            const router = setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
             expect(navEntry(harness, "/pagos-recurrentes")?.textContent).toContain("Pagos");
             await harness.navigateByUrl("/pagos-recurrentes/abc/confirmar", ShellComponent);
-            expect(dom(harness).querySelector("zx-shell main#contenido zx-confirm-form-page")).not.toBeNull();
-            expect(document.title).toBe("Confirmar pago · Zephyrus");
+            expect(router.url).toBe("/pagos-recurrentes/abc(modal:pago-recurrente/abc/confirmar)");
+            expect(document.title).toBe("Pago recurrente · Zephyrus");
             expect(navEntry(harness, "/pagos-recurrentes")?.getAttribute("aria-current")).toBe("page");
         });
 
-        it("un lector que abre /pagos-recurrentes/nuevo vuelve a /pagos-recurrentes", async () => {
+        it("un lector que abre /pagos-recurrentes/nuevo termina en /cuentas", async () => {
             const router = setup("authenticated", "READER");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/pagos-recurrentes/nuevo", ShellComponent);
-            expect(router.url).toBe("/pagos-recurrentes");
-            expect(dom(harness).querySelector("zx-recurring-form-page")).toBeNull();
+            expect(router.url).toBe("/cuentas");
+            expect(dom(harness).querySelector("zx-recurring-form-dialog")).toBeNull();
         });
 
         it("sin sesión, /pagos-recurrentes lleva a /acceso conservando el retorno", async () => {

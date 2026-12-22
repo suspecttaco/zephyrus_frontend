@@ -79,7 +79,7 @@ describe("RecurringCardComponent: escritorio", () => {
         expect(text).not.toContain("Se asienta");
     });
 
-    it("la fila de acciones lleva borde superior, «Dar de baja» a la derecha y enlaces con origen", () => {
+    it("la fila de acciones lleva borde superior, «Dar de baja» a la derecha y «Confirmar» y «Editar» abren su modal", () => {
         const v = setup();
         const detail = query(v.el, "[data-testid='card-detail']");
         const row = found(detail.parentElement?.parentElement);
@@ -87,10 +87,10 @@ describe("RecurringCardComponent: escritorio", () => {
         expect(row.classList.contains("justify-between")).toBe(true);
         expect(detail.getAttribute("href")).toBe(`/pagos-recurrentes/${INTERNET_ID}`);
         expect(query(v.el, "[data-testid='card-confirm']").getAttribute("href")).toBe(
-            `/pagos-recurrentes/${INTERNET_ID}/confirmar?ocurrencia=2027-01-12&origen=pagos`,
+            `/(modal:pago-recurrente/${INTERNET_ID}/confirmar;ocurrencia=2027-01-12)`,
         );
         expect(query(v.el, "[data-testid='card-edit']").getAttribute("href")).toBe(
-            `/pagos-recurrentes/${INTERNET_ID}/editar`,
+            `/(modal:pago-recurrente/${INTERNET_ID}/editar)`,
         );
         expect(query(v.el, "[data-testid='card-remove']").className).toContain("text-error");
     });

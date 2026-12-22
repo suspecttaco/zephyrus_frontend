@@ -6,7 +6,7 @@ import { ActiveGroup } from "@app/core/groups";
 import { UnreadCountService } from "@app/core/notifications";
 import { PreferencesService } from "@app/core/preferences";
 import { ThemeService } from "@app/core/theme";
-import { HeaderContext, HeaderRefresh } from "@app/shared";
+import { HeaderContext, HeaderRefresh, modalLink } from "@app/shared";
 import { query } from "@app/testing/dom";
 import { AppHeaderComponent } from "./app-header.component";
 import { SHELL_NAV_ITEMS, visibleNavItems } from "./nav-items";
@@ -199,6 +199,17 @@ describe("AppHeaderComponent", () => {
             expect(action.textContent).toContain("Nuevo pago");
             const right = [...bar.querySelectorAll(":scope > div:last-child > *")].map((child) => child.tagName);
             expect(right).toEqual(["A", "ZX-NOTIFICATION-BELL"]);
+        });
+
+        it("una acción que abre un modal cuelga de la raíz como salida auxiliar", () => {
+            const { fixture, root } = setup();
+            TestBed.inject(HeaderContext).connect({
+                ...detail,
+                action: { label: "Nuevo pago", icon: "add", link: modalLink("pago-recurrente", "nuevo") },
+            });
+            fixture.detectChanges();
+            const action = query(root, "[data-testid='header-action']");
+            expect(action.getAttribute("href")).toBe("/(modal:pago-recurrente/nuevo)");
         });
 
         it("la barra móvil de siempre solo se ve desde 768 px mientras haya detalle (tabletas)", () => {

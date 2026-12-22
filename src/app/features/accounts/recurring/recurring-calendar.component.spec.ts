@@ -6,7 +6,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
 import { of } from "rxjs";
-import { NOW, TIME_ZONE } from "@app/shared";
+import { ModalOutcome, NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { creditAccount } from "../account-fixtures";
 import { confirmedOccurrence, occurrence, occurrencePage, payment, paymentPage, VISA_ID } from "./recurring-fixtures";
@@ -89,6 +89,25 @@ describe("RecurringCalendarComponent", () => {
         req.flush(occurrencePage([]));
         v.paymentsReq().flush(paymentPage([]));
     });
+
+    it.each(["recurring-saved", "recurring-confirmed", "recurring-removed", "movement-removed"] as const)(
+        "%s vuelve a pedir las ocurrencias del mes y los pagos",
+        async (type) => {
+            const v = setup();
+            await settle(v.fixture);
+            v.occurrencesReq().flush(occurrencePage([occurrence({ date: "2026-12-20" })]));
+            v.paymentsReq().flush(paymentPage([payment()]));
+            await settle(v.fixture);
+            TestBed.inject(ModalOutcome).emit({ type, id: "p1" });
+            await settle(v.fixture);
+            v.occurrencesReq("2026-12-01").flush(
+                occurrencePage([occurrence({ date: "2026-12-20" }), confirmedOccurrence({ date: "2026-12-12" })]),
+            );
+            v.paymentsReq().flush(paymentPage([payment()]));
+            await settle(v.fixture);
+            expect(v.el.querySelectorAll("[data-testid='occurrence-row']")).toHaveLength(2);
+        },
+    );
 
     it("muestra el esqueleto, luego el título del mes y el conteo", async () => {
         const v = setup();

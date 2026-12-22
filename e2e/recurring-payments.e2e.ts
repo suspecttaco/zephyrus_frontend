@@ -31,10 +31,21 @@ async function setup(page: Page, request: Request) {
 const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const cards = (page: Page) => page.locator("zx-recurring-card");
-const toast = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
+const toast = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
 const calendarMark = (page: Page) => page.locator("[data-testid='month-title'], [data-testid='month-block']");
 const view = (page: Page, name: "pagos" | "calendario") => page.getByTestId(`view-${name}`);
 const today = () => civilToday();
+const modal = (page: Page) => page.getByRole("dialog");
+const newAction = (page: Page) =>
+    (page.viewportSize()?.width ?? 0) < 768
+        ? page.getByTestId("header-context").getByTestId("header-action")
+        : page.getByTestId("new-payment");
+const NEW_URL = "/pagos-recurrentes(modal:pago-recurrente/nuevo)";
+const confirmUrl = (id: string, origin = "/pagos-recurrentes") =>
+    new RegExp(
+        `${origin.replace(/[()/]/g, "\\$&")}\\(modal:pago-recurrente/${id}/confirmar;ocurrencia=\\d{4}-\\d{2}-\\d{2}\\)$`,
+    );
+const field = (page: Page, label: string) => modal(page).getByLabel(label, { exact: true });
 
 async function open(page: Page, user: Awaited<ReturnType<typeof start>>["user"], url: string) {
     await signIn(page, user);
@@ -83,7 +94,8 @@ test.describe("pagos recurrentes: lista y alta", () => {
         await expect(page.getByRole("heading", { name: "Pagos recurrentes", level: 1 })).toBeVisible();
         await expect(page.getByText("Aún no tienes pagos recurrentes")).toBeVisible();
         await page.locator("zx-empty-state").getByRole("link", { name: "Nuevo pago recurrente" }).click();
-        await expect(page).toHaveURL("/pagos-recurrentes/nuevo");
+        await expect(page).toHaveURL(NEW_URL);
+        await expect(modal(page).getByRole("heading", { name: "Nuevo pago recurrente" })).toBeVisible();
     });
 
     test("crear un pago desde el formulario lo muestra en la lista con su monto, cuenta y próxima fecha", async ({
@@ -92,16 +104,15 @@ test.describe("pagos recurrentes: lista y alta", () => {
     }) => {
         const { user } = await setup(page, request);
         await open(page, user, "/pagos-recurrentes/nuevo");
-        await page.getByLabel("Nombre").fill("Internet");
-        await page.getByLabel("Monto", { exact: true }).fill("599");
-        await page.getByLabel("Día de pago").fill("12");
-        await page.getByRole("radio", { name: /^Visa/ }).click();
-        await page.getByLabel("Categoría").selectOption("UTILITIES");
-        await page.getByRole("button", { name: "Crear pago recurrente" }).click();
+        await field(page, "Nombre").fill("Internet");
+        await field(page, "Monto").fill("599");
+        await field(page, "Día de pago").fill("12");
+        await modal(page).getByRole("radio", { name: /^Visa/ }).click();
+        await field(page, "Categoría").selectOption("UTILITIES");
+        await modal(page).getByRole("button", { name: "Crear pago recurrente" }).click();
         await expect(toast(page, "Pago recurrente creado")).toBeVisible();
-        await expect(page.getByRole("heading", { name: "Internet", level: 1 })).toBeVisible();
-        await expect(page.getByText("El día 12 de cada mes").first()).toBeVisible();
-        await page.goto("/pagos-recurrentes");
+        await expect(modal(page)).toHaveCount(0);
+        await expect(page).toHaveURL("/pagos-recurrentes");
         await expect(cards(page)).toHaveCount(1);
         await expect(cards(page).first()).toContainText("$599.00");
         await expect(cards(page).first()).toContainText("Visa");
@@ -112,22 +123,22 @@ test.describe("pagos recurrentes: lista y alta", () => {
     test("el envío vacío marca los campos y no crea nada", async ({ page, request }) => {
         const { user } = await setup(page, request);
         await open(page, user, "/pagos-recurrentes/nuevo");
-        await page.getByRole("button", { name: "Crear pago recurrente" }).click();
-        await expect(page.getByText("Escribe el nombre del pago.")).toBeVisible();
-        await expect(page.getByText("Elige la cuenta de cargo.")).toBeVisible();
-        await expect(page).toHaveURL("/pagos-recurrentes/nuevo");
+        await expect(page).toHaveURL(NEW_URL);
+        await modal(page).getByRole("button", { name: "Crear pago recurrente" }).click();
+        await expect(modal(page).getByText("Escribe el nombre del pago.")).toBeVisible();
+        await expect(modal(page).getByText("Elige la cuenta de cargo.")).toBeVisible();
+        await expect(page).toHaveURL(NEW_URL);
     });
 
-    test("el selector de frecuencia cambia los campos y el 29 de febrero avisa del 28", async ({ page, request }) => {
+    test("el selector de frecuencia cambia los campos y febrero admite hasta el 29", async ({ page, request }) => {
         const { user } = await setup(page, request);
         await open(page, user, "/pagos-recurrentes/nuevo");
-        await page.getByRole("radio", { name: "Semanal" }).click();
-        await expect(page.getByLabel("Día de la semana")).toBeVisible();
-        await expect(page.getByLabel("Día de pago")).toHaveCount(0);
-        await page.getByRole("radio", { name: "Anual" }).click();
-        await page.getByLabel("Mes", { exact: true }).selectOption("2");
-        await page.getByLabel("Día de pago").fill("29");
-        await expect(page.getByText("En años no bisiestos cae el 28")).toBeVisible();
+        await modal(page).getByRole("radio", { name: "Semanal" }).click();
+        await expect(field(page, "Día de la semana")).toBeVisible();
+        await expect(field(page, "Día de pago")).toHaveCount(0);
+        await modal(page).getByRole("radio", { name: "Anual" }).click();
+        await field(page, "Mes").selectOption("2");
+        await expect(field(page, "Día de pago")).toHaveAttribute("aria-valuemax", "29");
     });
 
     test("el alta semanal y la anual se crean desde el formulario y la lista las describe", async ({
@@ -136,26 +147,27 @@ test.describe("pagos recurrentes: lista y alta", () => {
     }) => {
         const { user } = await setup(page, request);
         await open(page, user, "/pagos-recurrentes/nuevo");
-        await page.getByLabel("Nombre").fill("Gimnasio");
-        await page.getByLabel("Monto", { exact: true }).fill("450");
-        await page.getByRole("radio", { name: "Semanal" }).click();
-        await page.getByLabel("Día de la semana").selectOption("3");
-        await page.getByRole("radio", { name: /^Visa/ }).click();
-        await page.getByRole("button", { name: "Crear pago recurrente" }).click();
+        await field(page, "Nombre").fill("Gimnasio");
+        await field(page, "Monto").fill("450");
+        await modal(page).getByRole("radio", { name: "Semanal" }).click();
+        await field(page, "Día de la semana").selectOption("3");
+        await modal(page).getByRole("radio", { name: /^Visa/ }).click();
+        await modal(page).getByRole("button", { name: "Crear pago recurrente" }).click();
         await expect(toast(page, "Pago recurrente creado")).toBeVisible();
-        await expect(page.getByText("Cada miércoles").first()).toBeVisible();
+        await expect(modal(page)).toHaveCount(0);
+        await expect(cards(page)).toHaveCount(1);
+        await expect(cards(page).first()).toContainText("Gimnasio");
 
-        await page.goto("/pagos-recurrentes/nuevo");
-        await page.getByLabel("Nombre").fill("Seguro");
-        await page.getByLabel("Monto", { exact: true }).fill("12500");
-        await page.getByRole("radio", { name: "Anual" }).click();
-        await page.getByLabel("Mes", { exact: true }).selectOption("2");
-        await page.getByLabel("Día de pago").fill("29");
-        await page.getByRole("radio", { name: /^Visa/ }).click();
-        await page.getByRole("button", { name: "Crear pago recurrente" }).click();
+        await newAction(page).click();
+        await field(page, "Nombre").fill("Seguro");
+        await field(page, "Monto").fill("12500");
+        await modal(page).getByRole("radio", { name: "Anual" }).click();
+        await field(page, "Mes").selectOption("2");
+        await field(page, "Día de pago").fill("29");
+        await modal(page).getByRole("radio", { name: /^Visa/ }).click();
+        await modal(page).getByRole("button", { name: "Crear pago recurrente" }).click();
         await expect(toast(page, "Pago recurrente creado")).toBeVisible();
-        await expect(page.getByText("Cada 29 de febrero (el 28 en años no bisiestos)").first()).toBeVisible();
-        await page.goto("/pagos-recurrentes");
+        await expect(modal(page)).toHaveCount(0);
         await expect(cards(page)).toHaveCount(2);
     });
 
@@ -175,14 +187,14 @@ test.describe("pagos recurrentes: lista y alta", () => {
         });
         expect(response.status).toBe(400);
         await open(page, user, "/pagos-recurrentes/nuevo");
-        await page.getByLabel("Nombre").fill("Imposible");
-        await page.getByLabel("Monto", { exact: true }).fill("10");
-        await page.getByRole("radio", { name: "Anual" }).click();
-        await page.getByLabel("Mes", { exact: true }).selectOption("4");
-        await page.getByLabel("Día de pago").fill("31");
-        await expect(page.getByLabel("Día de pago")).toHaveAttribute("aria-valuemax", "30");
-        await page.getByLabel("Día de pago").blur();
-        await expect(page.getByLabel("Día de pago")).toHaveValue("30");
+        await field(page, "Nombre").fill("Imposible");
+        await field(page, "Monto").fill("10");
+        await modal(page).getByRole("radio", { name: "Anual" }).click();
+        await field(page, "Mes").selectOption("4");
+        await field(page, "Día de pago").fill("31");
+        await expect(field(page, "Día de pago")).toHaveAttribute("aria-valuemax", "30");
+        await field(page, "Día de pago").blur();
+        await expect(field(page, "Día de pago")).toHaveValue("30");
     });
 
     test("con 100 pagos la alta sigue enlazada, sin leyenda, y la API rechaza el 101", async ({ page, request }) => {
@@ -207,7 +219,7 @@ test.describe("pagos recurrentes: lista y alta", () => {
         expect(extra.body.error?.code).toBe("conflict");
         await open(page, user, "/pagos-recurrentes");
         await expect(page.getByTestId("limit-legend")).toHaveCount(0);
-        await expect(page.getByTestId("new-payment")).toHaveAttribute("href", "/pagos-recurrentes/nuevo");
+        await expect(page.getByTestId("new-payment")).toHaveAttribute("href", NEW_URL);
         await expect(page.getByTestId("payment-count")).toHaveText("100 pagos recurrentes");
         await expect(cards(page)).toHaveCount(20);
         await expect(page.getByTestId("recurring-pager")).toBeVisible();
@@ -244,7 +256,7 @@ test.describe("pagos recurrentes: lista y alta", () => {
         await expect(cards(page)).toHaveCount(1);
     });
 
-    test("un lector ve la lista sin acciones de escritura y /nuevo lo devuelve a la lista", async ({
+    test("un lector ve la lista sin acciones de escritura y /nuevo lo devuelve a Cuentas", async ({
         page,
         request,
     }) => {
@@ -259,7 +271,7 @@ test.describe("pagos recurrentes: lista y alta", () => {
         await expect(page.getByRole("link", { name: /^Editar/ })).toHaveCount(0);
         await expect(page.getByRole("button", { name: /^Dar de baja/ })).toHaveCount(0);
         await page.goto("/pagos-recurrentes/nuevo");
-        await expect(page).toHaveURL("/pagos-recurrentes");
+        await expect(page).toHaveURL("/cuentas");
     });
 });
 
@@ -268,40 +280,30 @@ test.describe("pagos recurrentes: confirmar", () => {
         const { user, api, visa } = await setup(page, request);
         const payment = await seedInternet(api, visa.id);
         await open(page, user, `/pagos-recurrentes/${payment.id}/confirmar?ocurrencia=${today()}&origen=pagos`);
-        await expect(page.getByRole("heading", { name: "Confirmar pago", level: 1 })).toBeVisible();
-        await expect(page.getByLabel("Monto", { exact: true })).toHaveValue("599.00");
-        await expect(page.getByLabel("Fecha en que pagaste")).toHaveValue(today());
-        await expect(page.getByLabel("Fecha de asiento")).toHaveValue(civilToday(4));
-        await expect(page.getByText("Crédito disponible de Visa después:")).toBeVisible();
-        await page.getByRole("button", { name: "Confirmar pago", exact: true }).click();
-        await expect(toast(page, "Pago confirmado: Internet, $599.00")).toBeVisible();
-        const result = page.getByTestId("confirm-result");
-        await expect(result).toBeVisible();
-        await expect(page.locator("#confirm-result-title")).toBeFocused();
-        await expect(result).toContainText("En proceso");
-        await expect(result.getByTestId("cycle-block")).toContainText("Contará en el corte del");
-        await expect(result.getByTestId("shift-notice")).toContainText("pasa al ciclo siguiente");
-        await expect(result.getByTestId("result-figure")).toHaveText("$19,401.00");
-        await result.getByRole("link", { name: "Ver ciclo" }).click();
-        await expect(page).toHaveURL(new RegExp(`/cuentas/${visa.id}\\?corte=\\d{4}-\\d{2}-\\d{2}$`));
+        await expect(page).toHaveURL(confirmUrl(payment.id));
+        await expect(modal(page).getByRole("heading", { name: "Confirmar pago" })).toBeVisible();
+        await expect(field(page, "Monto")).toHaveValue("599.00");
+        await expect(field(page, "Fecha en que pagaste")).toHaveValue(today());
+        await expect(field(page, "Fecha de asiento")).toHaveValue(civilToday(4));
+        await expect(modal(page).getByTestId("preview-line")).toContainText("Crédito disponible de Visa después:");
+        await modal(page).getByRole("button", { name: "Confirmar pago", exact: true }).click();
+        await expect(
+            toast(page, /Pago de Internet confirmado\. Pasa al ciclo siguiente: cuenta en el corte del/),
+        ).toBeVisible();
+        await expect(modal(page)).toHaveCount(0);
+        await expect(page).toHaveURL("/pagos-recurrentes");
     });
 
-    test("la fecha de asiento se corrige desde el resultado y el aviso de ciclo desaparece", async ({
-        page,
-        request,
-    }) => {
+    test("«Igual que la fecha de pago» iguala el asiento y el envío lo manda tal cual", async ({ page, request }) => {
         const { user, api, visa } = await setup(page, request);
         const payment = await seedInternet(api, visa.id);
         await open(page, user, `/pagos-recurrentes/${payment.id}/confirmar?ocurrencia=${today()}`);
-        await page.getByRole("button", { name: "Confirmar pago", exact: true }).click();
-        const result = page.getByTestId("confirm-result");
-        await expect(result.getByTestId("shift-notice")).toBeVisible();
-        await result.getByRole("button", { name: "Corregir asiento" }).click();
-        const fix = result.getByRole("form", { name: "Corregir fecha de asiento" });
-        await fix.getByLabel("Fecha de asiento").fill(today());
-        await fix.getByRole("button", { name: "Guardar" }).click();
-        await expect(toast(page, "Fecha de asiento actualizada")).toBeVisible();
-        await expect(result.getByTestId("shift-notice")).toHaveCount(0);
+        await expect(field(page, "Fecha de asiento")).toHaveValue(civilToday(4));
+        await modal(page).getByTestId("same-posted").click();
+        await expect(field(page, "Fecha de asiento")).toHaveValue(today());
+        await modal(page).getByRole("button", { name: "Confirmar pago", exact: true }).click();
+        await expect(toast(page, /Pago de Internet confirmado/)).toBeVisible();
+        await expect(modal(page)).toHaveCount(0);
     });
 
     test("un pago de débito sin saldo suficiente avisa del disponible y se confirma al bajar el monto", async ({
@@ -318,15 +320,15 @@ test.describe("pagos recurrentes: confirmar", () => {
             payDay: dayOfMonth(today()),
         });
         await open(page, user, `/pagos-recurrentes/${payment.id}/confirmar?ocurrencia=${today()}`);
-        await page.getByLabel("Descripción (opcional)").fill("Recibo");
-        await page.getByRole("button", { name: "Confirmar pago", exact: true }).click();
-        await expect(page.getByText("Saldo insuficiente en «Cartera». Disponible: $100.00.")).toBeVisible();
-        await expect(page.getByText("El monto es mayor que el saldo disponible.")).toBeVisible();
-        await expect(page.getByLabel("Descripción (opcional)")).toHaveValue("Recibo");
-        await page.getByLabel("Monto", { exact: true }).fill("80");
-        await page.getByRole("button", { name: "Confirmar pago", exact: true }).click();
-        await expect(page.getByTestId("confirm-result")).toBeVisible();
-        await expect(page.getByTestId("confirm-result")).toContainText("$80.00");
+        await field(page, "Descripción (opcional)").fill("Recibo");
+        await modal(page).getByRole("button", { name: "Confirmar pago", exact: true }).click();
+        await expect(modal(page).getByText("Saldo insuficiente en «Cartera». Disponible: $100.00.")).toBeVisible();
+        await expect(modal(page).getByText("El monto es mayor que el saldo disponible.")).toBeVisible();
+        await expect(field(page, "Descripción (opcional)")).toHaveValue("Recibo");
+        await field(page, "Monto").fill("80");
+        await modal(page).getByRole("button", { name: "Confirmar pago", exact: true }).click();
+        await expect(toast(page, "Pago de Agua confirmado")).toBeVisible();
+        await expect(modal(page)).toHaveCount(0);
     });
 
     test("una tarjeta sin crédito suficiente avisa del límite", async ({ page, request }) => {
@@ -345,11 +347,11 @@ test.describe("pagos recurrentes: confirmar", () => {
             payDay: dayOfMonth(today()),
         });
         await open(page, user, `/pagos-recurrentes/${payment.id}/confirmar?ocurrencia=${today()}`);
-        await page.getByRole("button", { name: "Confirmar pago", exact: true }).click();
+        await modal(page).getByRole("button", { name: "Confirmar pago", exact: true }).click();
         await expect(
-            page.getByText(/Excede el límite de crédito de «Chica»\. Crédito disponible: \$500\.00\./),
+            modal(page).getByText(/Excede el límite de crédito de «Chica»\. Crédito disponible: \$500\.00\./),
         ).toBeVisible();
-        await expect(page.getByText("El monto es mayor que el crédito disponible.")).toBeVisible();
+        await expect(modal(page).getByText("El monto es mayor que el crédito disponible.")).toBeVisible();
     });
 
     test("confirmar dos veces la misma ocurrencia da un conflicto y la lista se actualiza", async ({
@@ -359,14 +361,16 @@ test.describe("pagos recurrentes: confirmar", () => {
         const { user, api, visa } = await setup(page, request);
         const payment = await seedInternet(api, visa.id, { processingDays: 0 });
         await open(page, user, `/pagos-recurrentes/${payment.id}/confirmar?ocurrencia=${today()}`);
-        await expect(page.getByLabel("Monto", { exact: true })).toBeVisible();
+        await expect(field(page, "Monto")).toBeVisible();
         const first = await api.confirmRecurring(payment.id, {
             occurrenceDate: today(),
             postedDate: today(),
         });
         expect(first.status).toBe(201);
-        await page.getByRole("button", { name: "Confirmar pago", exact: true }).click();
-        await expect(page.getByText("Esa ocurrencia ya no se puede confirmar. Actualizamos la lista.")).toBeVisible();
+        await modal(page).getByRole("button", { name: "Confirmar pago", exact: true }).click();
+        await expect(
+            modal(page).getByText("Esa ocurrencia ya no se puede confirmar. Actualizamos la lista."),
+        ).toBeVisible();
         const second = await api.confirmRecurring(payment.id, { occurrenceDate: today(), postedDate: today() });
         expect(second.status).toBe(409);
         expect(second.body.error?.code).toBe("conflict");
@@ -378,7 +382,7 @@ test.describe("pagos recurrentes: confirmar", () => {
         await signIn(page, user);
         await asReader(page);
         await page.goto(`/pagos-recurrentes/${payment.id}/confirmar?ocurrencia=${today()}`);
-        await expect(page).toHaveURL("/pagos-recurrentes");
+        await expect(page).toHaveURL("/cuentas");
     });
 });
 
@@ -389,11 +393,16 @@ test.describe("pagos recurrentes: detalle, edición y baja", () => {
         const confirmed = await api.confirmRecurring(payment.id, { occurrenceDate: today(), postedDate: today() });
         expect(confirmed.status).toBe(201);
         await open(page, user, `/pagos-recurrentes/${payment.id}/editar`);
-        await expect(page.getByLabel("Nombre")).toHaveValue("Internet");
-        await page.getByLabel("Nombre").fill("Internet fibra");
-        await page.getByLabel("Monto", { exact: true }).fill("699");
-        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        await expect(page).toHaveURL(`/pagos-recurrentes/${payment.id}(modal:pago-recurrente/${payment.id}/editar)`);
+        await expect(field(page, "Nombre")).toHaveValue("Internet");
+        await expect(modal(page).getByTestId("edit-note")).toContainText(
+            "Los cambios afectan solo a las ocurrencias futuras sin confirmar; lo ya confirmado no cambia.",
+        );
+        await field(page, "Nombre").fill("Internet fibra");
+        await field(page, "Monto").fill("699");
+        await modal(page).getByRole("button", { name: "Guardar cambios" }).click();
         await expect(toast(page, "Cambios guardados")).toBeVisible();
+        await expect(modal(page)).toHaveCount(0);
         await expect(page.getByRole("heading", { name: "Internet fibra", level: 1 })).toBeVisible();
         await expect(page.getByLabel("Datos del pago recurrente")).toContainText("$699.00");
         const movements = await api.movements(visa.id);
@@ -427,9 +436,8 @@ test.describe("pagos recurrentes: detalle, edición y baja", () => {
         await expect(page.getByRole("heading", { name: "Internet", level: 1 })).toBeVisible();
         await expect(page.locator("zx-occurrence-list [data-testid='occurrence-row']").first()).toBeVisible();
         await page.getByRole("link", { name: "Confirmar próximo pago" }).click();
-        await expect(page).toHaveURL(
-            new RegExp(`/pagos-recurrentes/${payment.id}/confirmar\\?ocurrencia=\\d{4}-\\d{2}-\\d{2}&origen=detalle$`),
-        );
+        await expect(page).toHaveURL(confirmUrl(payment.id, `/pagos-recurrentes/${payment.id}`));
+        await expect(modal(page).getByRole("heading", { name: "Confirmar pago" })).toBeVisible();
     });
 });
 
@@ -487,7 +495,7 @@ test.describe("pagos recurrentes: calendario", () => {
 });
 
 test.describe("pagos recurrentes: enlaces desde el tablero y los cortes", () => {
-    test("la agenda del tablero ofrece «Confirmar» en la fila del pago, lleva a la confirmación con origen inicio y «Cancelar» vuelve al inicio", async ({
+    test("la agenda del tablero ofrece «Confirmar» en la fila del pago, abre la confirmación sobre el inicio y «Cancelar» vuelve a él", async ({
         page,
         request,
     }) => {
@@ -499,10 +507,10 @@ test.describe("pagos recurrentes: enlaces desde el tablero y los cortes", () => 
         await expect(row.getByRole("link", { name: /^Confirmar/ })).toHaveCount(1);
         await expect(page.locator("zx-dashboard-agenda").getByRole("link", { name: /^Confirmar/ })).toHaveCount(1);
         await row.getByRole("link", { name: /^Confirmar/ }).click();
-        await expect(page).toHaveURL(
-            new RegExp(`/pagos-recurrentes/${payment.id}/confirmar\\?ocurrencia=\\d{4}-\\d{2}-\\d{2}&origen=inicio$`),
-        );
-        await page.getByRole("link", { name: "Cancelar" }).click();
+        await expect(page).toHaveURL(confirmUrl(payment.id, "/"));
+        await expect(page.locator("zx-dashboard-agenda")).toBeAttached();
+        await modal(page).getByRole("button", { name: "Cancelar" }).click();
+        await expect(modal(page)).toHaveCount(0);
         await expect(page).toHaveURL("/");
     });
 });
@@ -542,25 +550,48 @@ test.describe("pagos recurrentes: aspecto", () => {
             }
 
             await page.goto("/pagos-recurrentes/nuevo");
-            await expect(page.getByLabel("Nombre")).toBeVisible();
+            await expect(field(page, "Nombre")).toBeVisible();
             expect(await overflow(page)).toBeLessThanOrEqual(0);
             await expect
                 .poll(
                     async () =>
-                        (await page.getByRole("button", { name: "Crear pago recurrente" }).boundingBox())?.height ?? 0,
+                        (await modal(page).getByRole("button", { name: "Crear pago recurrente" }).boundingBox())
+                            ?.height ?? 0,
                 )
                 .toBeGreaterThanOrEqual(43.99);
 
             await page.goto(`/pagos-recurrentes/${payment.id}/confirmar?ocurrencia=${today()}`);
-            await expect(page.getByLabel("Monto", { exact: true })).toBeVisible();
+            await expect(field(page, "Monto")).toBeVisible();
             expect(await overflow(page)).toBeLessThanOrEqual(0);
-            const preview = page.getByTestId("preview-panel").locator("section");
-            const previewSurface = await preview.evaluate((el) => getComputedStyle(el).backgroundColor);
-            const previewColor = await page.getByTestId("preview-after").evaluate((el) => getComputedStyle(el).color);
-            expect(contrast(previewColor, previewSurface)).toBeGreaterThanOrEqual(4.5);
-            await page.getByRole("button", { name: "Confirmar pago", exact: true }).click();
-            await expect(page.getByTestId("confirm-result")).toBeVisible();
-            expect(await overflow(page)).toBeLessThanOrEqual(0);
+            const { text, surface: previewSurface } = await modal(page)
+                .getByTestId("preview-after")
+                .evaluate((el) => {
+                    const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+                    if (!ctx) {
+                        throw new Error("Sin canvas");
+                    }
+                    const rgba = (css: string): [number, number, number, number] => {
+                        ctx.clearRect(0, 0, 1, 1);
+                        ctx.fillStyle = css;
+                        ctx.fillRect(0, 0, 1, 1);
+                        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+                        return [r, g, b, a / 255];
+                    };
+                    const layers: [number, number, number, number][] = [];
+                    for (let node: Element | null = el; node; node = node.parentElement) {
+                        layers.push(rgba(getComputedStyle(node).backgroundColor));
+                    }
+                    let base: [number, number, number] = [255, 255, 255];
+                    for (const [r, g, b, a] of layers.reverse()) {
+                        base = [r * a + base[0] * (1 - a), g * a + base[1] * (1 - a), b * a + base[2] * (1 - a)];
+                    }
+                    const [tr, tg, tb] = rgba(getComputedStyle(el).color);
+                    return {
+                        text: `rgb(${String(tr)}, ${String(tg)}, ${String(tb)})`,
+                        surface: `rgb(${base.map((value) => String(Math.round(value))).join(", ")})`,
+                    };
+                });
+            expect(contrast(text, previewSurface)).toBeGreaterThanOrEqual(4.5);
         });
     }
 
@@ -579,8 +610,8 @@ test.describe("pagos recurrentes: aspecto", () => {
     test("el foco queda en un lugar útil: el primer campo inválido del alta", async ({ page, request }) => {
         const { user } = await setup(page, request);
         await open(page, user, "/pagos-recurrentes/nuevo");
-        await page.getByRole("button", { name: "Crear pago recurrente" }).click();
-        await expect(page.getByLabel("Nombre")).toBeFocused();
+        await modal(page).getByRole("button", { name: "Crear pago recurrente" }).click();
+        await expect(field(page, "Nombre")).toBeFocused();
     });
 });
 
@@ -607,7 +638,8 @@ test.describe("pagos recurrentes: móvil", () => {
         await expect(cards(page).first()).toContainText("Visa · Servicios");
         expect(await overflow(page)).toBeLessThanOrEqual(0);
         await action.click();
-        await expect(page).toHaveURL("/pagos-recurrentes/nuevo");
+        await expect(page).toHaveURL(NEW_URL);
+        await expect(modal(page).getByRole("heading", { name: "Nuevo pago recurrente" })).toBeVisible();
     });
 
     test("el calendario móvil muestra el bloque del mes con su total y filas que abren el detalle", async ({
@@ -639,8 +671,6 @@ test.describe("pagos recurrentes: móvil", () => {
         await expect(page.getByText("Asiento en el banco")).toBeVisible();
         expect(await overflow(page)).toBeLessThanOrEqual(0);
         await header.getByTestId("header-action").click();
-        await expect(page).toHaveURL(
-            new RegExp(`/pagos-recurrentes/${payment.id}/confirmar\\?ocurrencia=\\d{4}-\\d{2}-\\d{2}&origen=detalle$`),
-        );
+        await expect(page).toHaveURL(confirmUrl(payment.id, `/pagos-recurrentes/${payment.id}`));
     });
 });

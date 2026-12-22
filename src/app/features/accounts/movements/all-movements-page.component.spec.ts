@@ -685,6 +685,15 @@ describe("AllMovementsPageComponent: resultado del modal", () => {
         expect(v.text()).toContain("Recién guardado");
     });
 
+    it("`recurring-confirmed` recarga la lista: confirmar un pago crea un egreso", async () => {
+        const v = await open("/movimientos");
+        await fillList(v);
+        TestBed.inject(ModalOutcome).emit({ type: "recurring-confirmed", id: "p1" });
+        await settle(v.fixture);
+        await v.respond(v.list(), globalPage([...three(), globalMovement({ id: "m10", description: "Internet" })]));
+        expect(v.text()).toContain("Internet");
+    });
+
     it("un evento ajeno no recarga la lista", async () => {
         const v = await open();
         await fillList(v);

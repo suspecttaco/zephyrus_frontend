@@ -1,4 +1,4 @@
-import { formatDate, setFormat } from "@app/shared";
+import { formatDate, modalLink, setFormat } from "@app/shared";
 import {
     card,
     emptySummary,
@@ -228,7 +228,7 @@ describe("allAlerts", () => {
             });
         });
 
-        it("la alerta de un pago recurrente lleva «Confirmar» con la ocurrencia y origen=inicio, y «Ver pago» para un lector", () => {
+        it("la alerta de un pago recurrente lleva «Confirmar» hacia el modal con la ocurrencia, y «Ver pago» para un lector", () => {
             const summary = withUpcoming(
                 upcoming({
                     kind: "RECURRING_PAYMENT",
@@ -239,10 +239,9 @@ describe("allAlerts", () => {
                 }),
             );
             expect(allAlerts(summary, true)[0].link).toEqual({
-                commands: ["/pagos-recurrentes", "r1", "confirmar"],
+                commands: modalLink("pago-recurrente", "r1", "confirmar", { ocurrencia: "2026-12-14" }),
                 label: "Confirmar",
                 context: "Luz",
-                queryParams: { ocurrencia: "2026-12-14", origen: "inicio" },
             });
             expect(allAlerts(summary, false)[0].link).toEqual({
                 commands: ["/pagos-recurrentes", "r1"],
@@ -420,10 +419,12 @@ describe("allAlerts: pago de tarjeta con el estado al que pertenece la fecha", (
             dueDate: "2026-12-14",
         });
         expect(paymentLink(recurring, true)).toMatchObject({
-            commands: ["/pagos-recurrentes", "rec-1", "confirmar"],
+            commands: modalLink("pago-recurrente", "rec-1", "confirmar", { ocurrencia: "2026-12-14" }),
             label: "Confirmar",
-            queryParams: { ocurrencia: "2026-12-14", origen: "inicio" },
         });
+        expect(paymentLink({ ...recurring, dueDate: null }, true)?.commands).toEqual(
+            modalLink("pago-recurrente", "rec-1", "confirmar"),
+        );
         expect(paymentLink(recurring, false)?.label).toBe("Ver pago");
         const card = upcoming({ kind: "CARD_PAYMENT", sourceId: "card-1", accountName: "Visa" });
         expect(paymentLink(card, true)).toEqual({

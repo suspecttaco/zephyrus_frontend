@@ -8,7 +8,15 @@ import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { of } from "rxjs";
 import { AuthService, type GlobalRole } from "@app/core/auth";
-import { ConfirmDialogService, HeaderContext, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import {
+    ConfirmDialogService,
+    HeaderContext,
+    modalLink,
+    ModalOutcome,
+    NOW,
+    TIME_ZONE,
+    ToastService,
+} from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { creditAccount } from "../account-fixtures";
 import { confirmedOccurrence, INTERNET_ID, occurrence, occurrencePage, payment, VISA_ID } from "./recurring-fixtures";
@@ -117,15 +125,32 @@ describe("RecurringDetailPageComponent", () => {
         ).toBe(false);
     });
 
-    it("las acciones del detalle: «Confirmar próximo pago» con origen=detalle, «Editar» y «Dar de baja»", async () => {
+    it("las acciones del detalle: «Confirmar próximo pago» y «Editar» abren su modal sobre el detalle y «Dar de baja»", async () => {
         const v = await open();
         await v.load();
         expect(v.link("Confirmar próximo pago")?.getAttribute("href")).toBe(
-            `/pagos-recurrentes/${INTERNET_ID}/confirmar?ocurrencia=2027-01-12&origen=detalle`,
+            `/pagos-recurrentes/${INTERNET_ID}(modal:pago-recurrente/${INTERNET_ID}/confirmar;ocurrencia=2027-01-12)`,
         );
-        expect(v.link("Editar")?.getAttribute("href")).toBe(`/pagos-recurrentes/${INTERNET_ID}/editar`);
+        expect(v.link("Editar")?.getAttribute("href")).toBe(
+            `/pagos-recurrentes/${INTERNET_ID}(modal:pago-recurrente/${INTERNET_ID}/editar)`,
+        );
         expect([...v.el.querySelectorAll("button")].some((b) => b.textContent.includes("Dar de baja"))).toBe(true);
     });
+
+    it.each(["recurring-saved", "recurring-confirmed", "movement-removed"] as const)(
+        "%s vuelve a pedir el pago y sus ocurrencias",
+        async (type) => {
+            const v = await open();
+            await v.load();
+            TestBed.inject(ModalOutcome).emit({ type, id: INTERNET_ID });
+            await settle(v.harness.fixture);
+            v.getReq().flush(payment({ name: "Internet 500", nextDueDate: "2027-02-12" }));
+            v.accountsReq().flush([creditAccount({ id: VISA_ID, name: "Visa" })]);
+            v.occurrencesReq().flush(occurrencePage([occurrence({ date: "2027-02-12" })]));
+            await settle(v.harness.fixture);
+            expect(query(v.el, "h1").textContent.trim()).toBe("Internet 500");
+        },
+    );
 
     it("un lector no ve acciones de escritura", async () => {
         const v = await open(undefined, "READER");
@@ -288,8 +313,7 @@ describe("RecurringDetailPageComponent", () => {
         expect(value?.backLink).toBe("/pagos-recurrentes");
         expect(value?.action).toEqual({
             label: "Confirmar",
-            link: ["/pagos-recurrentes", INTERNET_ID, "confirmar"],
-            queryParams: { ocurrencia: "2027-01-12", origen: "detalle" },
+            link: modalLink("pago-recurrente", INTERNET_ID, "confirmar", { ocurrencia: "2027-01-12" }),
         });
         await v.router.navigateByUrl("/pagos-recurrentes");
         await settle(v.harness.fixture);

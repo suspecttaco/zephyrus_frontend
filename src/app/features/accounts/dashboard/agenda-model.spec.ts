@@ -1,3 +1,4 @@
+import { modalLink } from "@app/shared";
 import { buildAgenda, cutoffTargets, type CutoffAmount } from "./agenda-model";
 import {
     card,
@@ -160,8 +161,7 @@ describe("buildAgenda: acciones y roles", () => {
         const rows = buildAgenda(summaryWith(items), 30, true, day).rows;
         expect(rows[0].action).toMatchObject({
             label: "Confirmar",
-            commands: ["/pagos-recurrentes", "r1", "confirmar"],
-            queryParams: { ocurrencia: "2026-12-13", origen: "inicio" },
+            commands: modalLink("pago-recurrente", "r1", "confirmar", { ocurrencia: "2026-12-13" }),
             emphasis: "primary",
         });
         expect(rows[1].action).toBeNull();

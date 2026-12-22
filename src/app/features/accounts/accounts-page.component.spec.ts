@@ -253,7 +253,7 @@ describe("AccountsPageComponent", () => {
             expect(document.activeElement).toBe(query(env.el, "#zx-account-visa"));
         });
 
-        it.each(["movement-saved", "movement-removed"] as const)(
+        it.each(["movement-saved", "movement-removed", "recurring-confirmed"] as const)(
             "%s actualiza los saldos en su sitio, sin esqueleto y sin mover el foco",
             async (type) => {
                 const env = setup();

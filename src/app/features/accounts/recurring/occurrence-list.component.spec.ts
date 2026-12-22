@@ -31,7 +31,6 @@ import { MX, TODAY_NOW } from "./recurring-testing";
         [canWrite]="canWrite()"
         [linked]="linked()"
         [grouping]="grouping()"
-        origin="calendario"
     />`,
 })
 class HostComponent {
@@ -152,13 +151,15 @@ describe("OccurrenceListComponent", () => {
         expect(query(v.rows()[0], ".font-mono").className).toContain("text-title-lg");
     });
 
-    it("«Confirmar» solo en vencidas y la próxima; lo lejano dice «Aún no toca»", () => {
+    it("«Confirmar» solo en vencidas y la próxima, abre el modal con su ocurrencia; lo lejano dice «Aún no toca»", () => {
         const v = setup([overdue, next, far]);
         const [a, b, c] = v.rows();
         expect(v.link(a, "Confirmar")?.getAttribute("href")).toBe(
-            `/pagos-recurrentes/${INTERNET_ID}/confirmar?ocurrencia=2026-12-12&origen=calendario`,
+            `/(modal:pago-recurrente/${INTERNET_ID}/confirmar;ocurrencia=2026-12-12)`,
         );
-        expect(v.link(b, "Confirmar")?.getAttribute("href")).toContain("ocurrencia=2027-01-12");
+        expect(v.link(b, "Confirmar")?.getAttribute("href")).toBe(
+            `/(modal:pago-recurrente/${INTERNET_ID}/confirmar;ocurrencia=2027-01-12)`,
+        );
         expect(v.link(c, "Confirmar")).toBeUndefined();
         expect(spacedText(c)).toContain("Aún no toca");
     });

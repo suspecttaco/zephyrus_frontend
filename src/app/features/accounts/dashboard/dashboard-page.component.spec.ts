@@ -636,15 +636,21 @@ describe("DashboardPageComponent: layout", () => {
 });
 
 describe("DashboardPageComponent: resultado del modal", () => {
-    it.each(["account-saved", "account-removed", "card-paid", "movement-saved", "movement-removed"] as const)(
-        "%s recarga el resumen",
-        async (type) => {
-            const v = await open();
-            await v.respond(v.one(), fullSummary());
-            TestBed.inject(ModalOutcome).emit({ type, id: "x" });
-            expect(v.requests()).toHaveLength(1);
-        },
-    );
+    it.each([
+        "account-saved",
+        "account-removed",
+        "card-paid",
+        "movement-saved",
+        "movement-removed",
+        "recurring-saved",
+        "recurring-removed",
+        "recurring-confirmed",
+    ] as const)("%s recarga el resumen", async (type) => {
+        const v = await open();
+        await v.respond(v.one(), fullSummary());
+        TestBed.inject(ModalOutcome).emit({ type, id: "x" });
+        expect(v.requests()).toHaveLength(1);
+    });
 
     it("un evento ajeno no recarga", async () => {
         const v = await open();

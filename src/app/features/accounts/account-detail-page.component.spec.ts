@@ -485,6 +485,17 @@ describe("AccountDetailPageComponent: tarjeta de crédito", () => {
 });
 
 describe("AccountDetailPageComponent: movimientos guardados en el modal", () => {
+    it("`recurring-confirmed` también recarga la lista y el resumen: confirmar un pago crea un egreso", async () => {
+        const env = await open(summary());
+        TestBed.inject(ModalOutcome).emit({ type: "recurring-confirmed", id: "p1" });
+        await settle(env.fixture);
+        env.http.expectOne((r) => r.url === MOVEMENTS_URL).flush(movementPage([movement({ description: "Internet" })]));
+        await settle(env.fixture);
+        env.http.expectOne(URL).flush(summary({ balanceInCents: 1_000 }));
+        await settle(env.fixture);
+        expect(env.text()).toContain("Internet");
+    });
+
     it("en una cuenta común recarga la lista y, al avisar `changed`, vuelve a pedir el resumen", async () => {
         const env = await open(summary());
         TestBed.inject(ModalOutcome).emit({ type: "movement-saved", id: "m9" });

@@ -8,7 +8,15 @@ import { RouterTestingHarness } from "@angular/router/testing";
 import { of } from "rxjs";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole } from "@app/core/auth";
-import { ConfirmDialogService, HeaderContext, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import {
+    ConfirmDialogService,
+    HeaderContext,
+    modalLink,
+    ModalOutcome,
+    NOW,
+    TIME_ZONE,
+    ToastService,
+} from "@app/shared";
 import { query, queryButton, spacedText } from "@app/testing/dom";
 import { account, creditAccount } from "../account-fixtures";
 import type { Account } from "../account-model";
@@ -174,21 +182,25 @@ describe("RecurringListPageComponent: lista de pagos (R2)", () => {
         view.accountsReq().flush([VISA]);
     });
 
-    it("«Ver detalle», «Confirmar» y «Editar» enlazan con la próxima ocurrencia y el origen", async () => {
+    it("«Ver detalle» va al detalle y «Confirmar» y «Editar» abren su modal sobre la lista con la próxima ocurrencia", async () => {
         const view = await open();
         await view.load();
         const card = view.cards()[0];
         expect(view.link(card, "Ver detalle")?.getAttribute("href")).toBe(`/pagos-recurrentes/${INTERNET_ID}`);
         expect(view.link(card, "Confirmar")?.getAttribute("href")).toBe(
-            `/pagos-recurrentes/${INTERNET_ID}/confirmar?ocurrencia=2027-01-12&origen=pagos`,
+            `/pagos-recurrentes(modal:pago-recurrente/${INTERNET_ID}/confirmar;ocurrencia=2027-01-12)`,
         );
-        expect(view.link(card, "Editar")?.getAttribute("href")).toBe(`/pagos-recurrentes/${INTERNET_ID}/editar`);
+        expect(view.link(card, "Editar")?.getAttribute("href")).toBe(
+            `/pagos-recurrentes(modal:pago-recurrente/${INTERNET_ID}/editar)`,
+        );
     });
 
-    it("«Nuevo pago recurrente» lleva a /nuevo y con 100 pagos no se bloquea ni muestra leyenda", async () => {
+    it("«Nuevo pago recurrente» abre el modal sobre la lista y con 100 pagos no se bloquea ni muestra leyenda", async () => {
         const view = await open();
         await view.load();
-        expect(view.link(view.el, "Nuevo pago recurrente")?.getAttribute("href")).toBe("/pagos-recurrentes/nuevo");
+        expect(view.link(view.el, "Nuevo pago recurrente")?.getAttribute("href")).toBe(
+            "/pagos-recurrentes(modal:pago-recurrente/nuevo)",
+        );
 
         document.body.replaceChildren();
         TestBed.resetTestingModule();
@@ -482,7 +494,11 @@ describe("RecurringListPageComponent: móvil", () => {
         const value = context.value();
         expect(value?.title).toBe("Pagos recurrentes");
         expect(value?.backLink).toBe("/cortes");
-        expect(value?.action).toEqual({ label: "Nuevo pago", icon: "add", link: "/pagos-recurrentes/nuevo" });
+        expect(value?.action).toEqual({
+            label: "Nuevo pago",
+            icon: "add",
+            link: modalLink("pago-recurrente", "nuevo"),
+        });
         await view.router.navigateByUrl("/cortes/x");
         await settle(view.harness.fixture);
         expect(context.value()).toBeNull();
@@ -598,6 +614,39 @@ describe("RecurringListPageComponent: baja desde la lista (R9, R18)", () => {
         await settle(view.harness.fixture);
         view.http.expectNone({ method: "DELETE", url: `${API}/pagos-recurrentes/${INTERNET_ID}` });
         expect(view.cards()).toHaveLength(2);
+    });
+});
+
+describe("RecurringListPageComponent: refresco por los modales", () => {
+    it.each(["recurring-saved", "recurring-confirmed", "movement-removed"] as const)(
+        "%s vuelve a pedir la lista",
+        async (type) => {
+            const view = await open();
+            await view.load();
+            TestBed.inject(ModalOutcome).emit({ type, id: INTERNET_ID });
+            await settle(view.harness.fixture);
+            view.listReq().flush(paymentPage([payment(), agua(), gimnasio()]));
+            await settle(view.harness.fixture);
+            expect(view.cards()).toHaveLength(3);
+        },
+    );
+
+    it("recurring-removed quita la tarjeta sin volver a pedir la lista", async () => {
+        const view = await open();
+        await view.load();
+        TestBed.inject(ModalOutcome).emit({ type: "recurring-removed", id: INTERNET_ID });
+        await settle(view.harness.fixture);
+        view.http.expectNone((req) => req.url === `${API}/pagos-recurrentes`);
+        expect(view.cards()).toHaveLength(1);
+        expect(query(view.el, "[data-testid='payment-count']").textContent.trim()).toBe("1 pago recurrente");
+    });
+
+    it("en el calendario los eventos del modal no piden la lista", async () => {
+        const view = await open("/pagos-recurrentes?vista=calendario");
+        await settle(view.harness.fixture);
+        TestBed.inject(ModalOutcome).emit({ type: "recurring-saved", id: INTERNET_ID });
+        await settle(view.harness.fixture);
+        view.http.expectNone((req) => req.url === `${API}/pagos-recurrentes` && req.params.get("limit") === "20");
     });
 });
 

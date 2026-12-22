@@ -2,7 +2,7 @@ import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { errorInterceptor } from "@app/core/api";
-import { ConfirmDialogService, ToastService } from "@app/shared";
+import { ConfirmDialogService, ModalOutcome, ToastService, type ModalEvent } from "@app/shared";
 import {
     confirmation,
     confirmedOccurrence,
@@ -36,6 +36,11 @@ function setup(accepted = true) {
         http: TestBed.inject(HttpTestingController),
         dialog: confirm,
         messages: () => toasts.toasts().map((toast) => toast.message),
+        events: () => {
+            const seen: ModalEvent[] = [];
+            TestBed.inject(ModalOutcome).events.subscribe((event) => seen.push(event));
+            return seen;
+        },
     };
 }
 
@@ -58,7 +63,7 @@ async function confirmWith(
 }
 
 describe("RecurringPayments.confirm", () => {
-    it("201 devuelve la confirmación y avisa con el nombre y el monto", async () => {
+    it("201 devuelve la confirmación y no avisa: el aviso lo da el modal de confirmar", async () => {
         const { service, http, messages } = setup();
         const pending = service.confirm(PAYMENT, BODY, "Visa");
         await tick();
@@ -68,7 +73,7 @@ describe("RecurringPayments.confirm", () => {
         const result = confirmation();
         req.flush(result);
         expect(await pending).toEqual({ kind: "ok", confirmation: result });
-        expect(messages()).toEqual(["Pago confirmado: Internet, $599.00"]);
+        expect(messages()).toEqual([]);
         expect(service.isConfirming(INTERNET_ID, "2026-12-12")).toBe(false);
     });
 
@@ -244,8 +249,9 @@ describe("RecurringPayments.remove", () => {
         http.expectNone(`${BASE}/pagos-recurrentes/${INTERNET_ID}`);
     });
 
-    it("aceptar envía un solo DELETE y 204 avisa", async () => {
-        const { service, http, messages } = setup();
+    it("aceptar envía un solo DELETE y 204 avisa y emite recurring-removed", async () => {
+        const { service, http, messages, events } = setup();
+        const seen = events();
         const first = service.remove(PAYMENT);
         const second = service.remove(PAYMENT);
         await tick();
@@ -255,16 +261,19 @@ describe("RecurringPayments.remove", () => {
         expect(await first).toEqual({ kind: "removed" });
         expect(await second).toEqual({ kind: "kept" });
         expect(messages()).toEqual(["Pago recurrente dado de baja"]);
+        expect(seen).toEqual([{ type: "recurring-removed", id: INTERNET_ID }]);
     });
 
-    it("404 se trata como éxito con el aviso «El pago ya no existía»", async () => {
-        const { service, http, messages } = setup();
+    it("404 se trata como éxito con el aviso «El pago ya no existía» y emite recurring-removed", async () => {
+        const { service, http, messages, events } = setup();
+        const seen = events();
         const pending = service.remove(PAYMENT);
         await tick();
         const err = failure(404, "not_found");
         http.expectOne(`${BASE}/pagos-recurrentes/${INTERNET_ID}`).flush(err.body, err.init);
         expect(await pending).toEqual({ kind: "gone" });
         expect(messages()).toEqual(["El pago ya no existía"]);
+        expect(seen).toEqual([{ type: "recurring-removed", id: INTERNET_ID }]);
     });
 
     it("500 conserva el pago y avisa con el mensaje central", async () => {

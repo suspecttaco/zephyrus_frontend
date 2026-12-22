@@ -16,7 +16,7 @@ async function setup(role: GlobalRole = "MEMBER") {
                 { path: "cuentas", children: [] },
                 { path: "movimiento/nuevo", outlet: "modal", children: [] },
                 { path: "compras/nueva", outlet: "modal", children: [] },
-                { path: "pagos-recurrentes/nuevo", children: [] },
+                { path: "pago-recurrente/nuevo", outlet: "modal", children: [] },
                 { path: "gastos-grupo/nuevo", children: [] },
             ]),
             { provide: AuthService, useValue: { role: signal(role) } },
@@ -59,7 +59,7 @@ describe("RegisterMenuComponent", () => {
         expect([...(panel()?.querySelectorAll("a") ?? [])].map((a) => a.getAttribute("href"))).toEqual([
             "/(modal:movimiento/nuevo)",
             "/(modal:compras/nueva)",
-            "/pagos-recurrentes/nuevo",
+            "/(modal:pago-recurrente/nuevo)",
             "/gastos-grupo/nuevo",
         ]);
         expect(document.activeElement?.getAttribute("href")).toBe("/(modal:movimiento/nuevo)");
@@ -69,25 +69,26 @@ describe("RegisterMenuComponent", () => {
         const { root, flush } = await setup();
         root.querySelector("button")?.click();
         await flush();
-        panel()?.querySelector<HTMLAnchorElement>("a[href='/pagos-recurrentes/nuevo']")?.click();
+        panel()?.querySelector<HTMLAnchorElement>("a[href='/gastos-grupo/nuevo']")?.click();
         await flush();
         await wait(20);
-        expect(TestBed.inject(Router).url).toBe("/pagos-recurrentes/nuevo");
+        expect(TestBed.inject(Router).url).toBe("/gastos-grupo/nuevo");
         expect(root.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
     });
 
-    it("sobre otra vista el movimiento y la compra a plazos se abren como modal y conservan la ruta y la query", async () => {
+    it("sobre otra vista el movimiento, la compra a plazos y el pago recurrente se abren como modal y conservan la ruta y la query", async () => {
         const { root, flush } = await setup();
         await TestBed.inject(Router).navigateByUrl("/cuentas?x=1");
         await flush();
         root.querySelector("button")?.click();
         await flush();
         const hrefs = [...(panel()?.querySelectorAll("a") ?? [])].map((a) => a.getAttribute("href"));
-        expect(hrefs.slice(0, 2)).toEqual([
+        expect(hrefs.slice(0, 3)).toEqual([
             "/cuentas(modal:movimiento/nuevo)?x=1",
             "/cuentas(modal:compras/nueva)?x=1",
+            "/cuentas(modal:pago-recurrente/nuevo)?x=1",
         ]);
-        expect(hrefs.slice(2)).toEqual(["/pagos-recurrentes/nuevo", "/gastos-grupo/nuevo"]);
+        expect(hrefs.slice(3)).toEqual(["/gastos-grupo/nuevo"]);
     });
 
     it("activar «Movimiento» abre el modal sobre la vista actual y cierra el menú", async () => {
@@ -101,6 +102,20 @@ describe("RegisterMenuComponent", () => {
         await flush();
         await wait(20);
         expect(router.url).toBe("/cuentas(modal:movimiento/nuevo)");
+        expect(root.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("activar «Pago recurrente» abre el modal sobre la vista actual y cierra el menú", async () => {
+        const { root, flush } = await setup();
+        const router = TestBed.inject(Router);
+        await router.navigateByUrl("/cuentas");
+        await flush();
+        root.querySelector("button")?.click();
+        await flush();
+        panel()?.querySelector<HTMLAnchorElement>("a[href*='pago-recurrente/nuevo']")?.click();
+        await flush();
+        await wait(20);
+        expect(router.url).toBe("/cuentas(modal:pago-recurrente/nuevo)");
         expect(root.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
     });
 

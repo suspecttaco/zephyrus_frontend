@@ -201,3 +201,48 @@ describe("NumericStepperComponent", () => {
         expect(plus.classList.contains("hover:bg-primary-container")).toBe(false);
     });
 });
+
+@Component({
+    imports: [NumericStepperComponent, FormField],
+    template: `<zx-numeric-stepper
+        label="Día de pago"
+        hint="Ayuda."
+        look="flat"
+        [minValue]="1"
+        [maxValue]="31"
+        decrementLabel="Disminuir día de pago"
+        incrementLabel="Aumentar día de pago"
+        [formField]="f.day"
+    />`,
+})
+class FlatHostComponent {
+    readonly model = signal({ day: 19 });
+    readonly f = form(this.model);
+}
+
+describe("NumericStepperComponent: trazo «flat» del diseño de los modales", () => {
+    it("pinta «−» y «+» en botones neutros de 44 px, campo de 64 px sobre surface-container-low y la ayuda en label-sm", () => {
+        const fixture = TestBed.createComponent(FlatHostComponent);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        const minus = queryButton(el, "button:first-of-type");
+        const plus = queryButton(el, "button:last-of-type");
+        expect(minus.textContent.trim()).toBe("−");
+        expect(plus.textContent.trim()).toBe("+");
+        expect(minus.getAttribute("aria-label")).toBe("Disminuir día de pago");
+        for (const button of [minus, plus]) {
+            expect(button.classList.contains("h-11")).toBe(true);
+            expect(button.classList.contains("w-11")).toBe(true);
+            expect(button.classList.contains("bg-surface-container")).toBe(true);
+            expect(button.querySelector(".material-symbols-outlined")).toBeNull();
+        }
+        expect(plus.classList.contains("bg-primary")).toBe(false);
+        const input = queryInput(el, "input");
+        expect(input.classList.contains("w-16")).toBe(true);
+        expect(input.classList.contains("bg-surface-container-low")).toBe(true);
+        expect(query(el, "span.text-label-sm").textContent.trim()).toBe("Ayuda.");
+        plus.click();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.model().day).toBe(20);
+    });
+});

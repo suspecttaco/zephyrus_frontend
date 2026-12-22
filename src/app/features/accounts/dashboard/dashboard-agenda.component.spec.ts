@@ -153,7 +153,7 @@ describe("DashboardAgendaComponent: filas", () => {
             ]),
         );
         expect(query(v.rows()[0], "[data-testid='agenda-action']").getAttribute("href")).toBe(
-            "/pagos-recurrentes/rec-1/confirmar?ocurrencia=2026-12-14&origen=inicio",
+            "/(modal:pago-recurrente/rec-1/confirmar;ocurrencia=2026-12-14)",
         );
         expect(query(v.rows()[0], "span.font-title a").getAttribute("href")).toBe("/pagos-recurrentes/rec-1");
         expect(query(v.rows()[1], "span.font-title a").getAttribute("href")).toBe(`/cuentas/${VISA}`);

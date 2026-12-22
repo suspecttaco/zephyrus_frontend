@@ -53,6 +53,28 @@ describe("ModalOutcome", () => {
         ]);
     });
 
+    it("los eventos de pago recurrente llegan a quien los pide y no a quien pide solo los de movimiento", () => {
+        const recurring: ModalEvent[] = [];
+        const movements: ModalEvent[] = [];
+        TestBed.runInInjectionContext(() => {
+            onModalOutcome(["recurring-saved", "recurring-removed", "recurring-confirmed"], (event) =>
+                recurring.push(event),
+            );
+            onModalOutcome(["movement-saved"], (event) => movements.push(event));
+        });
+        const outcome = TestBed.inject(ModalOutcome);
+        outcome.emit({ type: "recurring-saved", id: "p1" });
+        outcome.emit({ type: "recurring-removed", id: "p2" });
+        outcome.emit({ type: "recurring-confirmed", id: "p3" });
+        outcome.emit({ type: "movement-saved", id: "m1" });
+        expect(recurring.map((event) => event.type)).toEqual([
+            "recurring-saved",
+            "recurring-removed",
+            "recurring-confirmed",
+        ]);
+        expect(movements).toEqual([{ type: "movement-saved", id: "m1" }]);
+    });
+
     it("al destruir el componente deja de escuchar", () => {
         const fixture = TestBed.createComponent(ListenerComponent);
         fixture.destroy();
