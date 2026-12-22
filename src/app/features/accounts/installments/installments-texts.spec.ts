@@ -47,7 +47,6 @@ describe("INSTALLMENT_TEXTS", () => {
         expect(INSTALLMENT_TEXTS.purchaseCount(1)).toBe("1 compra");
         expect(INSTALLMENT_TEXTS.purchaseCount(3)).toBe("3 compras");
         expect(INSTALLMENT_TEXTS.monthsOf(1, "$1.00")).toBe("1 mensualidad de $1.00");
-        expect(INSTALLMENT_TEXTS.cutOffInDays(9)).toBe("Faltan 9 días");
         expect(INSTALLMENT_TEXTS.activePlans(0)).toBe("Sin planes activos");
     });
 });

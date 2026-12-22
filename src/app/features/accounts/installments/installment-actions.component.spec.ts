@@ -291,3 +291,24 @@ describe("InstallmentActionsComponent", () => {
         expect(advance().getAttribute("aria-expanded")).toBe("false");
     });
 });
+
+describe("InstallmentActionsComponent: variante en línea", () => {
+    it("sin contenedor propio: el panel y la leyenda son hermanos de los botones y ocupan el ancho completo", () => {
+        const { fixture, el, advance } = setup();
+        fixture.componentRef.setInput("inline", true);
+        fixture.detectChanges();
+        expect(el.classList.contains("contents")).toBe(true);
+        expect(el.classList.contains("block")).toBe(false);
+        advance().click();
+        fixture.detectChanges();
+        const grid = query(el, `#${advance().getAttribute("aria-controls") ?? ""}`).parentElement;
+        expect(grid?.classList.contains("w-full")).toBe(true);
+        expect(grid?.parentElement?.classList.contains("contents")).toBe(true);
+    });
+
+    it("fuera de la lista el contenedor sigue siendo un bloque", () => {
+        const { el } = setup();
+        expect(el.classList.contains("block")).toBe(true);
+        expect(el.classList.contains("contents")).toBe(false);
+    });
+});

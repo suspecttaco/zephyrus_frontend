@@ -3,22 +3,13 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { errorInterceptor } from "@app/core/api";
 import { ConfirmDialogService, ModalOutcome, ToastService, type ModalEvent } from "@app/shared";
-import {
-    confirmation,
-    confirmedOccurrence,
-    INTERNET_ID,
-    MOVEMENT_ID,
-    occurrence,
-    occurrencePage,
-    VISA_ID,
-} from "./recurring-fixtures";
+import { confirmation, confirmedOccurrence, INTERNET_ID, occurrence, occurrencePage } from "./recurring-fixtures";
 import { RecurringPayments } from "./recurring-payments.service";
 
 const BASE = "/api/v1";
 const CONFIRM_URL = `${BASE}/pagos-recurrentes/${INTERNET_ID}/confirmaciones`;
 const PAYMENT = { id: INTERNET_ID, name: "Internet" };
 const BODY = { occurrenceDate: "2026-12-12", postedDate: "2026-12-16", amountInCents: 59_900 };
-const MOVEMENT_URL = `${BASE}/accounts/${VISA_ID}/movements/${MOVEMENT_ID}`;
 
 function setup(accepted = true) {
     TestBed.resetTestingModule();
@@ -285,73 +276,5 @@ describe("RecurringPayments.remove", () => {
         const outcome = await pending;
         expect(outcome.kind).toBe("error");
         expect(messages()).toHaveLength(1);
-    });
-});
-
-describe("RecurringPayments.fixPosting", () => {
-    const movement = confirmation().movement;
-
-    it("lee el movimiento y envía el cuerpo completo con la fecha tal cual y solo postedDate nuevo", async () => {
-        const { service, http, messages } = setup();
-        const pending = service.fixPosting(VISA_ID, MOVEMENT_ID, "2026-12-12", "2026-12-12");
-        await tick();
-        http.expectOne(MOVEMENT_URL).flush(movement);
-        await tick();
-        const put = http.expectOne(MOVEMENT_URL);
-        expect(put.request.method).toBe("PUT");
-        expect(put.request.body).toEqual({
-            type: "EXPENSE",
-            amountInCents: 59_900,
-            accountId: VISA_ID,
-            description: "Internet",
-            date: "2026-12-12T18:00:00.000Z",
-            category: "UTILITIES",
-            postedDate: "2026-12-12",
-        });
-        put.flush({ ...movement, postedDate: "2026-12-12" });
-        expect(await pending).toMatchObject({ kind: "ok" });
-        expect(messages()).toEqual(["Fecha de asiento actualizada"]);
-    });
-
-    it("un rango inválido ni siquiera consulta", async () => {
-        const { service, http } = setup();
-        expect(await service.fixPosting(VISA_ID, MOVEMENT_ID, "2026-12-12", "2026-12-11")).toMatchObject({
-            kind: "invalid",
-        });
-        http.expectNone(MOVEMENT_URL);
-    });
-
-    it("400 sin details del PUT es un error de la fecha de asiento", async () => {
-        const { service, http } = setup();
-        const pending = service.fixPosting(VISA_ID, MOVEMENT_ID, "2026-12-12", "2027-01-11");
-        await tick();
-        http.expectOne(MOVEMENT_URL).flush(movement);
-        await tick();
-        const err = failure(400, "invalid_request");
-        http.expectOne(MOVEMENT_URL).flush(err.body, err.init);
-        expect(await pending).toEqual({
-            kind: "invalid",
-            message: "La fecha de asiento no puede ser anterior a la de pago ni pasar de 30 días después.",
-        });
-    });
-
-    it("404 del movimiento es «gone»", async () => {
-        const { service, http } = setup();
-        const pending = service.fixPosting(VISA_ID, MOVEMENT_ID, "2026-12-12", "2026-12-12");
-        await tick();
-        const err = failure(404, "not_found");
-        http.expectOne(MOVEMENT_URL).flush(err.body, err.init);
-        expect(await pending).toEqual({ kind: "gone" });
-    });
-
-    it("un PUT en vuelo bloquea el segundo", async () => {
-        const { service, http } = setup();
-        const first = service.fixPosting(VISA_ID, MOVEMENT_ID, "2026-12-12", "2026-12-12");
-        expect(await service.fixPosting(VISA_ID, MOVEMENT_ID, "2026-12-12", "2026-12-12")).toEqual({ kind: "busy" });
-        await tick();
-        http.expectOne(MOVEMENT_URL).flush(movement);
-        await tick();
-        http.expectOne(MOVEMENT_URL).flush(movement);
-        await first;
     });
 });

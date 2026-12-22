@@ -440,6 +440,54 @@ test.describe("compras a plazos: acciones", () => {
         await expect(card(page, "Refrigerador")).toContainText("Liquidada");
     });
 
+    test("el panel de adelantar ocupa el ancho de la tarjeta debajo de las acciones a 360, 768 y 1280 px", async ({
+        page,
+        request,
+    }, info) => {
+        test.skip(info.project.name !== "desktop", "Cada ancho se fija con setViewportSize en un solo proyecto");
+        const { user, api, oro } = await start(page, request);
+        await seed(api, oro);
+        await open(page, user, "/movimientos?vista=plazos");
+        for (const width of [360, 768, 1280]) {
+            await page.setViewportSize({ width, height: 900 });
+            const item = card(page, "Refrigerador");
+            const toggle = item.getByTestId("advance");
+            if ((await toggle.getAttribute("aria-expanded")) !== "true") {
+                await toggle.click();
+            }
+            const panel = item.locator("zx-advance-panel");
+            await expect(panel).toBeVisible();
+            await page.waitForTimeout(500);
+            const boxes = await item.evaluate((host) => {
+                // El host es un bloque sin relleno: el relleno y el borde están en el article interior.
+                const article = host.querySelector("article") ?? host;
+                const rect = (el: Element | null) => el?.getBoundingClientRect();
+                const art = rect(article);
+                const style = getComputedStyle(article);
+                const inner =
+                    (art?.width ?? 0) -
+                    parseFloat(style.paddingLeft) -
+                    parseFloat(style.paddingRight) -
+                    parseFloat(style.borderLeftWidth) -
+                    parseFloat(style.borderRightWidth);
+                const panelBox = rect(article.querySelector("zx-advance-panel"));
+                const actions = rect(article.querySelector("[data-testid='advance']"));
+                return {
+                    article: art ? { left: art.left, width: art.width, inner } : null,
+                    panel: panelBox ? { left: panelBox.left, width: panelBox.width, top: panelBox.top } : null,
+                    actionsBottom: actions?.bottom ?? 0,
+                };
+            });
+            expect(boxes.panel?.width ?? 0, `ancho del panel a ${String(width)}`).toBeGreaterThanOrEqual(
+                (boxes.article?.inner ?? 0) * 0.98,
+            );
+            expect(boxes.panel?.top ?? 0, `el panel va bajo las acciones a ${String(width)}`).toBeGreaterThanOrEqual(
+                boxes.actionsBottom,
+            );
+            expect(await overflow(page), `desborde a ${String(width)}`).toBeLessThanOrEqual(0);
+        }
+    });
+
     test("adelanta por monto con el abono parcial y respeta el máximo adelantable", async ({ page, request }) => {
         const { user, api, oro } = await start(page, request);
         await api.createInstallment({

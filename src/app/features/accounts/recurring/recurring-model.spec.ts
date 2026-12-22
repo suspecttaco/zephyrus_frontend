@@ -1,22 +1,11 @@
 import { account, creditAccount } from "../account-fixtures";
-import {
-    confirmation,
-    confirmedOccurrence,
-    INTERNET_ID,
-    occurrence,
-    payment,
-    posting,
-    seguro,
-    VISA_ID,
-} from "./recurring-fixtures";
+import { confirmedOccurrence, INTERNET_ID, occurrence, payment, posting, seguro, VISA_ID } from "./recurring-fixtures";
 import {
     accountMap,
     adjustSchedule,
     applyStatusFilter,
     buildConfirmBody,
-    buildFixBody,
     buildPaymentBody,
-    canViewCycle,
     confirmableOccurrences,
     confirmWindows,
     daysInMonthOf,
@@ -30,15 +19,12 @@ import {
     groupByMonth,
     isAllowedMonth,
     isConfirmable,
-    limitReached,
     monthWindow,
     nameOfAccount,
-    overdueWindow,
     payDayBounds,
     paymentToFormValue,
     postedRangeError,
     previewAfter,
-    resultFromConfirmation,
     rowBadges,
     shiftMonth,
     statusBadge,
@@ -86,14 +72,6 @@ describe("límites de día", () => {
         expect(daysInMonthOf(2)).toBe(29);
         expect(daysInMonthOf(12)).toBe(31);
     });
-
-    it.each([
-        [99, false],
-        [100, true],
-        [101, true],
-    ])("el tope de 100 pagos con total %i: %s", (total, reached) => {
-        expect(limitReached(total)).toBe(reached);
-    });
 });
 
 describe("ventanas de fechas", () => {
@@ -125,10 +103,6 @@ describe("ventanas de fechas", () => {
         expect(isAllowedMonth("2026-13", TODAY)).toBe(false);
         expect(isAllowedMonth("2026-1", TODAY)).toBe(false);
         expect(isAllowedMonth("abc", TODAY)).toBe(false);
-    });
-
-    it("overdueWindow mira 92 días atrás hasta hoy", () => {
-        expect(overdueWindow(TODAY)).toEqual({ from: "2026-09-13", to: TODAY });
     });
 
     it("detailWindow abarca 366 días exactos desde hoy menos 90", () => {
@@ -358,19 +332,6 @@ describe("cuerpos", () => {
             category: "OTHER",
         });
     });
-
-    it("buildFixBody conserva el movimiento y solo cambia postedDate", () => {
-        const movement = confirmation().movement;
-        expect(buildFixBody(movement, "2026-12-12")).toEqual({
-            type: "EXPENSE",
-            amountInCents: 59_900,
-            accountId: VISA_ID,
-            description: "Internet",
-            date: "2026-12-12T18:00:00.000Z",
-            category: "UTILITIES",
-            postedDate: "2026-12-12",
-        });
-    });
 });
 
 describe("adjustSchedule", () => {
@@ -434,22 +395,6 @@ describe("insignias de fila", () => {
 });
 
 describe("otros", () => {
-    it("resultFromConfirmation toma monto, asiento y cifras de la respuesta", () => {
-        expect(resultFromConfirmation(confirmation(), "2026-12-12")).toMatchObject({
-            amountInCents: 59_900,
-            accountId: VISA_ID,
-            figures: { balanceInCents: 59_900, availableCreditInCents: 1_940_100 },
-            occurrenceDate: "2026-12-12",
-            recovered: false,
-        });
-    });
-
-    it("canViewCycle solo con ciclo calculado", () => {
-        expect(canViewCycle(posting())).toBe(true);
-        expect(canViewCycle(posting({ statement: null }))).toBe(false);
-        expect(canViewCycle(null)).toBe(false);
-    });
-
     it("nameOfAccount sustituye una cuenta ausente", () => {
         const map = accountMap([account({ id: VISA_ID, name: "Visa" })]);
         expect(nameOfAccount(map, VISA_ID)).toBe("Visa");

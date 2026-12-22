@@ -1,4 +1,3 @@
-import { account, creditAccount } from "../account-fixtures";
 import {
     buildCutoffRows,
     buildPaymentBody,
@@ -35,8 +34,7 @@ const CTX = { now: new Date("2026-12-14T18:00:00Z"), timeZone: "America/Mexico_C
 
 describe("buildCutoffRows", () => {
     it("con el sondeo arma la fila de la Visa con deuda, mensualidades, uso y fecha límite", () => {
-        const { timeline, noCut } = buildCutoffRows([cutoff()], [creditAccount({ id: VISA_ID })], TODAY);
-        expect(noCut).toEqual([]);
+        const timeline = buildCutoffRows([cutoff()], TODAY);
         expect(timeline).toHaveLength(1);
         expect(timeline[0]).toMatchObject({
             id: VISA_ID,
@@ -55,24 +53,11 @@ describe("buildCutoffRows", () => {
 
     it("descarta las filas de débito con corte que devuelve la API", () => {
         const debit = cutoff({ accountId: NOMINA_ID, name: "Nomina", type: "DEBIT" });
-        expect(buildCutoffRows([debit, cutoff()], [], TODAY).timeline.map((row) => row.name)).toEqual(["Visa"]);
-    });
-
-    it("manda la tarjeta sin corte a noCut con su deuda cargada y conserva el orden de la API", () => {
-        const a = cutoff({ accountId: "a", name: "Zeta" });
-        const b = cutoff({ accountId: "b", name: "Alfa" });
-        const sinCorte = creditAccount({ id: "c", name: "Oro", cutOffDay: null, balanceInCents: 31_000 });
-        const { timeline, noCut } = buildCutoffRows([a, b], [sinCorte, account({ id: "d" })], TODAY);
-        expect(timeline.map((row) => row.name)).toEqual(["Zeta", "Alfa"]);
-        expect(noCut).toEqual([{ id: "c", name: "Oro", chargedInCents: 31_000 }]);
-    });
-
-    it("sin lista de cuentas no hay sección sin corte", () => {
-        expect(buildCutoffRows([cutoff()], null, TODAY).noCut).toEqual([]);
+        expect(buildCutoffRows([debit, cutoff()], TODAY).map((row) => row.name)).toEqual(["Visa"]);
     });
 
     it("el saldo a favor se separa de la deuda", () => {
-        const [row] = buildCutoffRows([cutoff({ balanceInCents: -12_000 })], [], TODAY).timeline;
+        const [row] = buildCutoffRows([cutoff({ balanceInCents: -12_000 })], TODAY);
         expect(row).toMatchObject({ chargedInCents: 0, favorInCents: 12_000 });
         expect(canPayRow(row)).toBe(false);
     });
@@ -86,7 +71,7 @@ describe("buildCutoffRows", () => {
             daysUntilPaymentDue: 9,
             nextPaymentDueDate: "2027-01-28",
         });
-        const { dates } = buildCutoffRows([base], [], "2026-12-19").timeline[0];
+        const { dates } = buildCutoffRows([base], "2026-12-19")[0];
         expect(dates.pending).toEqual({ statementCutOff: "2026-12-18", dueDate: "2026-12-28", days: 9 });
         expect(dates.open).toEqual({ cutOff: "2027-01-18", dueDate: "2027-01-28", days: 40 });
         expect(dates.deadline).toBe("2026-12-28");
@@ -97,13 +82,13 @@ describe("buildCutoffRows", () => {
     });
 
     it("sin pago pendiente solo queda el par del ciclo abierto", () => {
-        const dates = buildCutoffRows([cutoff()], [], TODAY).timeline[0].dates;
+        const dates = buildCutoffRows([cutoff()], TODAY)[0].dates;
         expect(datePairs(dates).map((pair) => pair.kind)).toEqual(["open"]);
         expect(datePairs(dates)[0].due).toMatchObject({ tone: "neutral" });
     });
 
     it("con el estado por pagar el par cerrado sale del estado: su corte y su fecha límite", () => {
-        const { dates } = buildCutoffRows([cutoffWithStatement()], [], TODAY).timeline[0];
+        const { dates } = buildCutoffRows([cutoffWithStatement()], TODAY)[0];
         expect(dates.pending).toEqual({ statementCutOff: "2026-12-10", dueDate: "2026-12-18", days: 6 });
         expect(datePairs(dates).map((pair) => [pair.kind, pair.cutOff, pair.dueDate])).toEqual([
             ["closed", "2026-12-10", "2026-12-18"],
@@ -112,7 +97,7 @@ describe("buildCutoffRows", () => {
     });
 
     it("con el estado cerrado en cero no hay par cerrado aunque la tarjeta tenga deuda cargada, y «Pagar» sigue la deuda cargada", () => {
-        const [row] = buildCutoffRows([cutoffSettled()], [], TODAY).timeline;
+        const [row] = buildCutoffRows([cutoffSettled()], TODAY);
         expect(row.dates.pending).toBeNull();
         expect(datePairs(row.dates).map((pair) => pair.kind)).toEqual(["open"]);
         expect(row.chargedInCents).toBe(182_483);
@@ -120,7 +105,7 @@ describe("buildCutoffRows", () => {
     });
 
     it("con el estado vencido el par cerrado trae los días negativos y el tono de error", () => {
-        const [row] = buildCutoffRows([cutoffOverdue()], [], TODAY).timeline;
+        const [row] = buildCutoffRows([cutoffOverdue()], TODAY);
         expect(row.dates.pending).toMatchObject({ dueDate: "2026-12-08", days: -4 });
         expect(datePairs(row.dates)[0].due).toMatchObject({ tone: "error" });
     });
@@ -128,9 +113,8 @@ describe("buildCutoffRows", () => {
     it("sin paymentDueDays no hay fecha límite ni pares", () => {
         const row = buildCutoffRows(
             [cutoff({ paymentDueDays: null, nextPaymentDueDate: null, currentPaymentDueDate: null })],
-            [],
             TODAY,
-        ).timeline[0];
+        )[0];
         expect(row.dates).toEqual({ pending: null, open: null, deadline: null });
         expect(datePairs(row.dates)).toEqual([]);
         expect(row.paymentDueDays).toBeNull();

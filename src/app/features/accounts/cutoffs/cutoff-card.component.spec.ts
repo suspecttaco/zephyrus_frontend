@@ -15,7 +15,7 @@ function setup(card: CardCutoff, canWrite = true) {
         ],
     });
     const fixture = TestBed.createComponent(CutoffCardComponent);
-    const [row] = buildCutoffRows([card], null, "2026-12-14").timeline;
+    const [row] = buildCutoffRows([card], "2026-12-14");
     fixture.componentRef.setInput("row", row);
     fixture.componentRef.setInput("canWrite", canWrite);
     fixture.detectChanges();

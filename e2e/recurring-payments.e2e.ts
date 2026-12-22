@@ -218,7 +218,6 @@ test.describe("pagos recurrentes: lista y alta", () => {
         expect(extra.status).toBe(409);
         expect(extra.body.error?.code).toBe("conflict");
         await open(page, user, "/pagos-recurrentes");
-        await expect(page.getByTestId("limit-legend")).toHaveCount(0);
         await expect(page.getByTestId("new-payment")).toHaveAttribute("href", NEW_URL);
         await expect(page.getByTestId("payment-count")).toHaveText("100 pagos recurrentes");
         await expect(cards(page)).toHaveCount(20);

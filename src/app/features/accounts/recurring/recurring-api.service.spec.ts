@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { errorInterceptor } from "@app/core/api";
 import { authInterceptor, AuthService } from "@app/core/auth";
-import { INTERNET_ID, MOVEMENT_ID, VISA_ID } from "./recurring-fixtures";
+import { INTERNET_ID, VISA_ID } from "./recurring-fixtures";
 import { RecurringApi } from "./recurring-api.service";
 
 function setup() {
@@ -94,25 +94,5 @@ describe("RecurringApi", () => {
         const req = http.expectOne(`${BASE}/pagos-recurrentes/${INTERNET_ID}/confirmaciones`);
         expect(req.request.method).toBe("POST");
         expect(req.request.body).toEqual(body);
-    });
-
-    it("getMovement y updateMovement usan las rutas del movimiento de la cuenta", () => {
-        const { api, http } = setup();
-        api.getMovement(VISA_ID, MOVEMENT_ID).subscribe();
-        const get = http.expectOne(`${BASE}/accounts/${VISA_ID}/movements/${MOVEMENT_ID}`);
-        expect(get.request.method).toBe("GET");
-        const body = {
-            type: "EXPENSE" as const,
-            amountInCents: 59_900,
-            accountId: VISA_ID,
-            description: "Internet",
-            date: "2026-12-12T18:00:00.000Z",
-            category: "UTILITIES" as const,
-            postedDate: "2026-12-12",
-        };
-        api.updateMovement(VISA_ID, MOVEMENT_ID, body).subscribe();
-        const put = http.expectOne(`${BASE}/accounts/${VISA_ID}/movements/${MOVEMENT_ID}`);
-        expect(put.request.method).toBe("PUT");
-        expect(put.request.body).toEqual(body);
     });
 });

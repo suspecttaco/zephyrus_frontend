@@ -11,7 +11,7 @@ import { fullSummary } from "./accounts/dashboard/dashboard-fixtures";
 import { InstallmentCardComponent } from "./accounts/installments/installment-card.component";
 import { advancedPurchase } from "./accounts/installments/installment-fixtures";
 import { formatReturn } from "./accounts/loans-investments/loans-investments-model";
-import { MovementRowComponent } from "./accounts/movements/movement-row.component";
+import { AccountMovementRowComponent } from "./accounts/movements/account-movement-row.component";
 import { movement } from "./accounts/movements/movement-fixtures";
 import { describeEvent } from "./activity/activity-model";
 import { event } from "./activity/activity-fixtures";
@@ -83,14 +83,14 @@ describe("las pantallas siguen la preferencia sin cambiar cifras ni peticiones (
     });
 
     it("fila de movimiento", () => {
-        const fixture = TestBed.createComponent(MovementRowComponent);
+        const fixture = TestBed.createComponent(AccountMovementRowComponent);
         fixture.componentRef.setInput("movement", movement());
         fixture.componentRef.setInput("accountId", movement().accountId);
         fixture.componentRef.setInput("names", new Map());
         fixture.componentRef.setInput("index", 0);
         fixture.detectChanges();
         const el = fixture.nativeElement as HTMLElement;
-        const amount = () => (el.querySelector("span.font-mono")?.textContent ?? "").trim();
+        const amount = () => (el.querySelector("span.font-mono [aria-hidden='true']")?.textContent ?? "").trim();
         const before = amount();
         expect(before).toMatch(/\$[\d,]+\.\d{2}/);
         setFormat({ locale: "es-ES", currency: "EUR" });

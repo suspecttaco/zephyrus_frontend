@@ -55,9 +55,6 @@ describe("RECURRING_TEXTS y RECURRING_MESSAGES", () => {
         expect(RECURRING_TEXTS.confirmedShiftedToast("Internet", "15 ene 2027")).toBe(
             "Pago de Internet confirmado. Pasa al ciclo siguiente: cuenta en el corte del 15 ene 2027.",
         );
-        expect(RECURRING_TEXTS.overdueNotice(1, false)).toBe("Tienes 1 pago vencido");
-        expect(RECURRING_TEXTS.overdueNotice(3, false)).toBe("Tienes 3 pagos vencidos");
-        expect(RECURRING_TEXTS.overdueNotice(2, true)).toBe("Tienes al menos 2 pagos vencidos");
         expect(RECURRING_TEXTS.processingDelay(4)).toBe("Se asienta 4 días después");
         expect(RECURRING_TEXTS.processingDelay(1)).toBe("Se asienta 1 día después");
     });

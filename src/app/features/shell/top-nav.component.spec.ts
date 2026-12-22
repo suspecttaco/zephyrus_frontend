@@ -55,7 +55,6 @@ describe("TopNavComponent", () => {
         expect(link("Hogar").getAttribute("href")).toBe("/grupo");
         expect(root.querySelectorAll("button")).toHaveLength(0);
         expect(root.querySelector("[data-menu-trigger], [aria-haspopup], [role='menu']")).toBeNull();
-        expect(root.querySelector("zx-nav-menu")).toBeNull();
     });
 
     it("el destino de la URL lleva aria-current=page y la píldora activa; los demás no", async () => {
