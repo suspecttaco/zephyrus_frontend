@@ -1,33 +1,11 @@
-import {
-    ChangeDetectionStrategy,
-    Component,
-    computed,
-    inject,
-    input,
-    linkedSignal,
-    output,
-    signal,
-    type AnimationCallbackEvent,
-} from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, inject, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import {
-    BadgeComponent,
-    DatePipe,
-    leavePane,
-    MoneyPipe,
-    NOW,
-    paneClass,
-    TIME_ZONE,
-    todayCivil,
-    type BadgeTone,
-} from "@app/shared";
+import { DatePipe, MoneyPipe, NOW, TIME_ZONE, todayCivil } from "@app/shared";
+import { injectIsPhone } from "../../../shared/layout/phone-query";
 import type { Account } from "../account-model";
 import { monthLabel } from "../dashboard/dashboard-model";
 import { CATEGORY_LABELS } from "../movements/movement-model";
-import { PostingFixComponent } from "./posting-fix.component";
 import {
-    canViewCycle,
-    dueView,
     groupByDay,
     groupByMonth,
     isConfirmable,
@@ -38,131 +16,155 @@ import {
 } from "./recurring-model";
 import type { ConfirmOrigin } from "./recurring-params";
 import { RECURRING_TEXTS } from "./recurring-texts";
+import { dueChip, statusClasses } from "./recurring-view";
+
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const CONFIRM = `inline-flex min-h-11 items-center rounded font-label text-label-lg text-primary underline-offset-2 hover:underline ${FOCUS}`;
+const NAME_LINK = `font-headline text-title-lg text-primary underline-offset-2 hover:underline ${FOCUS}`;
+const CARD = "flex flex-col gap-gutter-sm rounded-lg border border-outline-variant bg-surface p-gutter-lg";
+const PHONE_CONFIRM = `inline-flex min-h-11 shrink-0 items-center rounded-md bg-primary px-4 text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 ${FOCUS}`;
+
+const PHONE_BADGE_BASE = "whitespace-nowrap rounded-full px-2.5 py-0.5 text-label-md";
+const PHONE_BADGES = {
+    today: `${PHONE_BADGE_BASE} bg-secondary-container text-on-secondary-container`,
+    success: `${PHONE_BADGE_BASE} bg-success-container text-on-success-container`,
+    error: `${PHONE_BADGE_BASE} bg-error-container text-on-error-container`,
+} as const;
 
 @Component({
     selector: "zx-occurrence-list",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [BadgeComponent, DatePipe, MoneyPipe, PostingFixComponent, RouterLink],
-    host: { class: "flex flex-col gap-gutter-md" },
+    imports: [DatePipe, MoneyPipe, RouterLink],
+    host: { class: "flex flex-col" },
     template: `
-        @for (group of groups(); track group.date; let g = $index) {
-            <section class="flex flex-col gap-gutter-xs">
-                <h3
-                    [id]="headingId(group.date)"
-                    class="font-label text-label-lg text-on-surface-variant first-letter:uppercase"
-                    data-testid="day-heading"
-                >
-                    @if (grouping() === "month") {
-                        {{ monthTitle(group.date) }}
-                    } @else {
-                        @if (group.today) {
-                            {{ texts.today }} ·
-                        }
-                        {{ group.date | zxDate: "long" }}
-                    }
-                </h3>
-                <ul
-                    role="list"
-                    class="m-0 flex list-none flex-col divide-y divide-outline-variant rounded border border-outline-variant bg-surface p-0"
-                    [attr.aria-labelledby]="headingId(group.date)"
-                >
-                    @for (item of group.items; track item.paymentId + item.date; let i = $index) {
-                        <li
-                            class="zx-item-in flex flex-col gap-gutter-sm p-gutter-md"
-                            [style.--zx-index]="stagger(g + i)"
-                            data-testid="occurrence-row"
-                        >
-                            <div class="flex items-start justify-between gap-gutter-md">
-                                <div class="flex min-w-0 flex-1 flex-col gap-gutter-xs">
-                                    @if (linked()) {
-                                        <a
-                                            class="inline-flex min-h-11 w-fit items-center rounded font-title text-title-md text-primary break-words hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                            [routerLink]="['/pagos-recurrentes', item.paymentId]"
-                                            >{{ item.name }}</a
-                                        >
-                                    } @else {
-                                        <span class="font-title text-title-md text-on-surface break-words">{{
-                                            item.name
-                                        }}</span>
-                                    }
-                                    <span class="font-label text-label-md text-on-surface-variant">
-                                        {{ accountName(item) }}
-                                        @if (categoryOf(item); as category) {
-                                            · {{ category }}
-                                        }
-                                    </span>
-                                    <span class="flex flex-wrap items-center gap-gutter-xs">
-                                        @for (badge of badgesOf(item); track badge.text) {
-                                            <zx-badge [tone]="badge.tone" [icon]="badge.icon">{{
-                                                badge.text
-                                            }}</zx-badge>
-                                        }
-                                        @if (relative(item); as when) {
-                                            <zx-badge [tone]="tones[when.tone]">{{ when.text }}</zx-badge>
-                                        }
-                                    </span>
-                                </div>
-                                <span class="shrink-0 text-right font-mono text-mono-md tabular-nums text-on-surface">{{
+        @if (phone() && grouping() === "month") {
+            <ul role="list" class="m-0 flex list-none flex-col gap-2.5 p-0">
+                @for (item of items(); track item.paymentId + item.date; let i = $index) {
+                    <li
+                        class="zx-item-in flex items-center justify-between gap-3 rounded-lg border bg-surface p-4"
+                        [class]="highlighted(item) ? 'border-secondary/40 shadow-sm' : 'border-outline-variant'"
+                        [style.--zx-index]="stagger(i)"
+                        data-testid="occurrence-row"
+                    >
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <p class="m-0 text-title-md text-on-surface">{{ monthTitle(item.date) }}</p>
+                                @for (badge of phoneBadges(item); track badge.text) {
+                                    <span [class]="badge.classes">{{ badge.text }}</span>
+                                }
+                            </div>
+                            <p class="m-0 mt-0.5 text-body-md text-on-surface-variant">
+                                @if (relativeText(item); as when) {
+                                    {{ when }} ·
+                                }
+                                <span class="whitespace-nowrap font-mono tabular-nums" [class]="amountTone(item)">{{
                                     item.amountInCents | zxMoney
                                 }}</span>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-gutter-sm">
-                                @if (canWrite() && confirmable(item)) {
-                                    <a
-                                        class="inline-flex min-h-11 items-center rounded px-gutter-xs font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                        [routerLink]="['/pagos-recurrentes', item.paymentId, 'confirmar']"
-                                        [queryParams]="{ ocurrencia: item.date, origen: origin() }"
-                                        >{{ texts.confirm }}<span class="sr-only"> {{ item.name }}</span></a
-                                    >
-                                } @else if (canWrite() && item.status !== "CONFIRMED") {
-                                    <span class="font-label text-label-md text-on-surface-variant">{{
-                                        texts.notYet
-                                    }}</span>
+                            </p>
+                        </div>
+                        @if (canWrite() && confirmable(item)) {
+                            <a
+                                [class]="phoneConfirm"
+                                [routerLink]="['/pagos-recurrentes', item.paymentId, 'confirmar']"
+                                [queryParams]="{ ocurrencia: item.date, origen: origin() }"
+                                >{{ texts.confirm }}<span class="sr-only"> {{ item.name }}</span></a
+                            >
+                        } @else if (canWrite() && item.status !== "CONFIRMED") {
+                            <span
+                                class="shrink-0 whitespace-nowrap rounded-full bg-surface-container px-3 py-1 text-label-md font-medium text-on-surface-variant"
+                                >{{ texts.notYet }}</span
+                            >
+                        }
+                    </li>
+                }
+            </ul>
+        } @else {
+            <div class="flex flex-col" [class]="grouping() === 'month' ? 'gap-gutter-md' : 'gap-gutter-lg'">
+                @for (group of groups(); track group.date; let g = $index) {
+                    <section class="flex flex-col gap-gutter-xs">
+                        <h3
+                            [id]="headingId(group.date)"
+                            class="font-label text-label-lg text-on-surface-variant first-letter:uppercase"
+                            data-testid="day-heading"
+                        >
+                            @if (grouping() === "month") {
+                                {{ monthTitle(group.date) }}
+                            } @else {
+                                @if (group.today) {
+                                    {{ texts.today }} ·
                                 }
-                                @if (item.status === "CONFIRMED") {
-                                    @if (cycleLink(item); as corte) {
-                                        <a
-                                            class="inline-flex min-h-11 items-center rounded px-gutter-xs font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                            [routerLink]="['/cuentas', item.accountId]"
-                                            [queryParams]="{ corte: corte }"
-                                            >{{ texts.viewCycle }}<span class="sr-only"> {{ item.name }}</span></a
-                                        >
-                                    }
-                                    @if (canWrite() && item.movementId !== null) {
-                                        <button
-                                            type="button"
-                                            class="inline-flex min-h-11 items-center rounded px-gutter-xs font-label text-label-lg text-primary transition-colors duration-state-change hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100"
-                                            [attr.aria-expanded]="fixing() === keyOf(item) ? 'true' : 'false'"
-                                            (click)="toggleFix(item)"
-                                        >
-                                            {{ texts.fixPosting }}<span class="sr-only"> {{ item.name }}</span>
-                                        </button>
-                                    }
-                                }
-                            </div>
-                            <div class="grid empty:hidden">
-                                @if (fixing() === keyOf(item) && item.movementId !== null && item.posting !== null) {
-                                    <div [class]="panelClass" (animate.leave)="leaveBackward($event)">
-                                        <div class="min-h-0">
-                                            <zx-posting-fix
-                                                [paymentId]="item.paymentId"
-                                                [date]="item.date"
-                                                [accountId]="item.accountId"
-                                                [movementId]="item.movementId"
-                                                [paidDate]="item.posting.paidDate"
-                                                [postedDate]="item.posting.postedDate"
-                                                (saved)="onSaved($event)"
-                                                (closed)="fixing.set(null)"
-                                                (gone)="onGone()"
-                                            />
+                                {{ group.date | zxDate: "long" }}
+                            }
+                        </h3>
+                        <ul
+                            role="list"
+                            class="m-0 flex list-none flex-col gap-gutter-sm p-0"
+                            [attr.aria-labelledby]="headingId(group.date)"
+                        >
+                            @for (item of group.items; track item.paymentId + item.date; let i = $index) {
+                                <li class="zx-item-in" [style.--zx-index]="stagger(g + i)" data-testid="occurrence-row">
+                                    <article [class]="card">
+                                        <div class="flex items-start justify-between gap-gutter-md">
+                                            <div class="flex min-w-0 flex-col gap-gutter-xs">
+                                                @if (linked()) {
+                                                    <a
+                                                        [class]="nameLink"
+                                                        [routerLink]="['/pagos-recurrentes', item.paymentId]"
+                                                        >{{ item.name }}</a
+                                                    >
+                                                } @else {
+                                                    <span class="font-headline text-title-lg text-on-surface">{{
+                                                        item.name
+                                                    }}</span>
+                                                }
+                                                <p class="m-0 font-label text-label-md text-on-surface-variant">
+                                                    {{ placement(item) }}
+                                                </p>
+                                            </div>
+                                            <span
+                                                class="shrink-0 font-mono tabular-nums text-on-surface"
+                                                [class]="grouping() === 'day' ? 'text-headline-md' : 'text-title-lg'"
+                                                >{{ item.amountInCents | zxMoney }}</span
+                                            >
                                         </div>
-                                    </div>
-                                }
-                            </div>
-                        </li>
-                    }
-                </ul>
-            </section>
+                                        <div class="flex flex-wrap items-center gap-gutter-sm">
+                                            @for (badge of badgesOf(item); track badge.text) {
+                                                <span [class]="badge.classes">
+                                                    @if (badge.icon; as icon) {
+                                                        <span
+                                                            class="material-symbols-outlined text-[14px]"
+                                                            aria-hidden="true"
+                                                            >{{ icon }}</span
+                                                        >
+                                                    }
+                                                    {{ badge.text }}
+                                                </span>
+                                            }
+                                            @if (relative(item); as when) {
+                                                <span [class]="when.classes">{{ when.text }}</span>
+                                            }
+                                        </div>
+                                        @if (canWrite() && confirmable(item)) {
+                                            <div class="pt-gutter-xs">
+                                                <a
+                                                    [class]="confirm"
+                                                    [routerLink]="['/pagos-recurrentes', item.paymentId, 'confirmar']"
+                                                    [queryParams]="{ ocurrencia: item.date, origen: origin() }"
+                                                    >{{ texts.confirm }}<span class="sr-only"> {{ item.name }}</span></a
+                                                >
+                                            </div>
+                                        } @else if (canWrite() && item.status !== "CONFIRMED") {
+                                            <span class="font-label text-label-md text-on-surface-variant">{{
+                                                texts.notYet
+                                            }}</span>
+                                        }
+                                    </article>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+            </div>
         }
     `,
 })
@@ -177,22 +179,18 @@ export class OccurrenceListComponent {
     readonly origin = input<ConfirmOrigin>("calendario");
     readonly linked = input(true);
     readonly grouping = input<"day" | "month">("day");
-    readonly refresh = output();
 
+    protected readonly phone = injectIsPhone();
     protected readonly texts = RECURRING_TEXTS;
-    protected readonly panelClass = paneClass("forward");
-    protected readonly fixing = signal<string | null>(null);
-    private readonly local = linkedSignal<readonly Occurrence[]>(() => this.items());
+    protected readonly card = CARD;
+    protected readonly confirm = CONFIRM;
+    protected readonly nameLink = NAME_LINK;
+    protected readonly phoneConfirm = PHONE_CONFIRM;
 
     protected readonly today = computed(() => todayCivil(this.now(), this.timeZone));
     protected readonly groups = computed(() =>
-        this.grouping() === "month" ? groupByMonth(this.local()) : groupByDay(this.local(), this.today()),
+        this.grouping() === "month" ? groupByMonth(this.items()) : groupByDay(this.items(), this.today()),
     );
-    protected readonly tones: Record<"neutral" | "warning" | "error", BadgeTone> = {
-        neutral: "neutral",
-        warning: "warning",
-        error: "error",
-    };
 
     protected monthTitle(date: string): string {
         return monthLabel(date.slice(0, 7));
@@ -202,59 +200,50 @@ export class OccurrenceListComponent {
         return `occurrence-day-${date}`;
     }
 
-    protected keyOf(item: Occurrence): string {
-        return `${item.paymentId}:${item.date}`;
-    }
-
     protected stagger(index: number): number {
         return Math.min(index, 6);
     }
 
-    protected accountName(item: Occurrence): string {
-        return nameOfAccount(this.accounts(), item.accountId);
-    }
-
-    protected categoryOf(item: Occurrence): string | null {
-        return item.category === null ? null : CATEGORY_LABELS[item.category];
+    protected placement(item: Occurrence): string {
+        const account = nameOfAccount(this.accounts(), item.accountId);
+        return item.category === null ? account : `${account} · ${CATEGORY_LABELS[item.category]}`;
     }
 
     protected badgesOf(item: Occurrence) {
-        return rowBadges(item, { now: this.now(), timeZone: this.timeZone });
+        return rowBadges(item, { now: this.now(), timeZone: this.timeZone }).map((badge) => ({
+            text: badge.text,
+            icon: badge.icon,
+            classes: statusClasses(badge.tone),
+        }));
+    }
+
+    protected phoneBadges(item: Occurrence) {
+        if (item.status === "CONFIRMED") {
+            return [{ text: RECURRING_TEXTS.statusConfirmed, classes: PHONE_BADGES.success }];
+        }
+        if (item.status === "OVERDUE") {
+            return [{ text: RECURRING_TEXTS.statusOverdue, classes: PHONE_BADGES.error }];
+        }
+        return this.highlighted(item) ? [{ text: RECURRING_TEXTS.statusUpcoming, classes: PHONE_BADGES.today }] : [];
     }
 
     protected relative(item: Occurrence) {
-        return item.status === "CONFIRMED" ? null : dueView(item.date, this.today());
+        return item.status === "CONFIRMED" ? null : dueChip(item.date, this.today(), false);
+    }
+
+    protected relativeText(item: Occurrence): string | null {
+        return item.status === "CONFIRMED" ? null : (dueChip(item.date, this.today(), true)?.text ?? null);
+    }
+    protected highlighted(item: Occurrence): boolean {
+        return item.status !== "CONFIRMED" && item.date <= this.today();
+    }
+
+    protected amountTone(item: Occurrence): string {
+        return this.highlighted(item) ? "font-semibold text-on-surface" : "";
     }
 
     protected confirmable(item: Occurrence): boolean {
         const next = this.payments()?.get(item.paymentId)?.nextDueDate;
         return next === undefined ? item.status === "OVERDUE" : isConfirmable(item, next);
-    }
-
-    protected cycleLink(item: Occurrence): string | null {
-        return canViewCycle(item.posting) ? (item.posting?.statement?.cutOffDate ?? null) : null;
-    }
-
-    protected toggleFix(item: Occurrence): void {
-        const key = this.keyOf(item);
-        this.fixing.update((current) => (current === key ? null : key));
-    }
-
-    protected leaveBackward(event: AnimationCallbackEvent): void {
-        leavePane(event, "backward");
-    }
-
-    protected onSaved(occurrence: Occurrence): void {
-        this.local.update((items) =>
-            items.map((item) =>
-                item.paymentId === occurrence.paymentId && item.date === occurrence.date ? occurrence : item,
-            ),
-        );
-        this.fixing.set(null);
-    }
-
-    protected onGone(): void {
-        this.fixing.set(null);
-        this.refresh.emit();
     }
 }

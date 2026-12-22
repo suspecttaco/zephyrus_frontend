@@ -52,7 +52,7 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
         </div>
         @if (layout() === "responsive") {
             <div
-                class="grid grid-cols-2 rounded-2xl border border-outline-variant bg-surface-container p-1 md:hidden"
+                class="grid grid-cols-2 rounded-lg border border-outline-variant bg-surface-container p-1 md:hidden"
                 role="tablist"
                 [attr.aria-label]="texts.tabsLabel"
                 data-testid="payments-tabs-segmented"
@@ -66,7 +66,7 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
                         [attr.aria-controls]="panelId"
                         [attr.tabindex]="item.selected ? 0 : -1"
                         [attr.data-testid]="'payments-segment-' + item.tab"
-                        class="flex min-h-11 items-center justify-center rounded-xl font-label text-label-lg transition-colors duration-state-change"
+                        class="flex min-h-11 items-center justify-center rounded-md font-label text-label-lg transition-colors duration-state-change"
                         [class]="
                             (item.selected
                                 ? 'border border-outline-variant/60 bg-surface font-semibold text-on-surface shadow-sm'

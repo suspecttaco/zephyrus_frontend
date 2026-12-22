@@ -14,28 +14,21 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import {
-    BadgeComponent,
-    ButtonComponent,
-    buttonClasses,
-    CardDirective,
-    ChipGroupComponent,
     DatePipe,
     EmptyStateComponent,
     ErrorStateComponent,
+    HeaderContext,
     MoneyPipe,
     NOW,
-    PageHeaderComponent,
-    PaginationComponent,
-    SkeletonComponent,
     TIME_ZONE,
     todayCivil,
-    type BadgeTone,
-    type ChipOption,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
+import { injectIsPhone } from "../../../shared/layout/phone-query";
 import type { Account } from "../account-model";
 import { AccountsApi } from "../accounts-api.service";
 import { CATEGORY_LABELS } from "../movements/movement-model";
+import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { OccurrenceListComponent } from "./occurrence-list.component";
 import { RecurringApi } from "./recurring-api.service";
 import {
@@ -43,7 +36,6 @@ import {
     applyStatusFilter,
     describeSchedule,
     detailWindow,
-    dueView,
     nameOfAccount,
     PAGE_SIZE,
     type OccurrencePage,
@@ -52,168 +44,318 @@ import {
 } from "./recurring-model";
 import { clampPage, isPaymentId, parseRecurringParams, serializeRecurringParams } from "./recurring-params";
 import { RecurringPayments } from "./recurring-payments.service";
+import { RecurringSkeletonComponent } from "./recurring-skeleton.component";
 import { RECURRING_TEXTS } from "./recurring-texts";
+import { chipClasses, dueChip } from "./recurring-view";
 
-const STATUS_OPTIONS: ChipOption[] = [
+const STATUS_OPTIONS: readonly { value: StatusFilter; label: string }[] = [
     { value: "todos", label: RECURRING_TEXTS.statusAll },
     { value: "pendientes", label: RECURRING_TEXTS.statusPending },
     { value: "confirmados", label: RECURRING_TEXTS.statusDone },
 ];
 
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const BACK = `inline-flex min-h-11 items-center gap-gutter-xs rounded font-label text-label-lg text-on-surface-variant transition-colors duration-state-change hover:text-primary ${FOCUS}`;
+const CONFIRM = `inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-primary px-gutter-md font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 active:scale-[0.98] motion-reduce:active:scale-100 ${FOCUS}`;
+const OUTLINE = `inline-flex min-h-11 items-center justify-center rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-lg transition-colors duration-state-change active:scale-[0.98] motion-reduce:active:scale-100 ${FOCUS}`;
+const PHONE_CONFIRM = `col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-4 text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 active:scale-[0.98] motion-reduce:active:scale-100 ${FOCUS}`;
+const PHONE_EDIT = `inline-flex min-h-11 items-center justify-center rounded-md bg-surface-container px-3 text-label-lg text-on-surface transition-colors duration-state-change hover:bg-surface-container-high active:scale-[0.98] motion-reduce:active:scale-100 ${FOCUS}`;
+const PHONE_REMOVE = `inline-flex min-h-11 items-center justify-center rounded-md bg-error-container px-3 text-label-lg text-on-error-container transition-opacity duration-state-change hover:opacity-90 active:scale-[0.98] motion-reduce:active:scale-100 ${FOCUS}`;
+const LABEL = "font-label text-label-md text-on-surface-variant";
+
 @Component({
     selector: "zx-recurring-detail-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        BadgeComponent,
-        ButtonComponent,
-        CardDirective,
-        ChipGroupComponent,
         DatePipe,
         EmptyStateComponent,
         ErrorStateComponent,
         MoneyPipe,
+        MovementsPagerComponent,
         OccurrenceListComponent,
-        PageHeaderComponent,
-        PaginationComponent,
+        RecurringSkeletonComponent,
         RouterLink,
-        SkeletonComponent,
     ],
-    host: { class: "flex w-full flex-col gap-gutter-lg" },
+    // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el max-w-6xl que incluye ese relleno.
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        @if (notFound()) {
-            <zx-empty-state icon="search_off" [title]="texts.notFoundTitle" [message]="texts.notFoundMessage">
-                <a [class]="secondaryClasses" routerLink="/pagos-recurrentes">{{ texts.backToList }}</a>
-            </zx-empty-state>
-        } @else if (loadError() !== null) {
-            <zx-error-state [error]="loadError()" (retry)="reload()" />
-        } @else if (payment(); as current) {
-            <zx-page-header [title]="current.name" [subtitle]="schedule()">
-                @if (canWrite()) {
-                    <ng-container ngProjectAs="[zxPageActions]">
-                        <a
-                            [class]="primaryClasses"
-                            [routerLink]="['/pagos-recurrentes', current.id, 'confirmar']"
-                            [queryParams]="{ ocurrencia: current.nextDueDate, origen: 'detalle' }"
-                            >{{ texts.confirmNext }}</a
-                        >
-                        <a [class]="secondaryClasses" [routerLink]="['/pagos-recurrentes', current.id, 'editar']">{{
-                            texts.edit
-                        }}</a>
-                        <button
-                            zxButton
-                            type="button"
-                            variant="secondary"
-                            [loading]="removing()"
-                            [loadingLabel]="texts.removing"
-                            (click)="remove(current)"
-                        >
-                            {{ texts.remove }}
-                        </button>
-                    </ng-container>
-                }
-            </zx-page-header>
-
-            <section zxCard class="zx-content-in flex flex-col gap-gutter-md" [attr.aria-label]="texts.dataRegion">
-                <dl class="m-0 grid gap-gutter-md sm:grid-cols-2">
-                    <div class="flex flex-col gap-gutter-xs">
-                        <dt class="font-label text-label-md text-on-surface-variant">{{ texts.amount }}</dt>
-                        <dd class="m-0 font-mono text-mono-lg tabular-nums text-on-surface">
-                            {{ current.amountInCents | zxMoney }}
-                        </dd>
+        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-5 md:gap-gutter-lg">
+            @if (notFound()) {
+                <zx-empty-state icon="search_off" [title]="texts.notFoundTitle" [message]="texts.notFoundMessage">
+                    <a [class]="outline + ' text-on-surface'" routerLink="/pagos-recurrentes">{{ texts.backToList }}</a>
+                </zx-empty-state>
+            } @else if (loadError() !== null) {
+                <zx-error-state [error]="loadError()" (retry)="reload()" />
+            } @else if (payment(); as current) {
+                @if (!phone()) {
+                    <div class="zx-item-in">
+                        <a [class]="back" routerLink="/pagos-recurrentes" data-testid="back-to-list">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+                            <span>{{ texts.backToList }}</span>
+                        </a>
                     </div>
-                    <div class="flex flex-col gap-gutter-xs">
-                        <dt class="font-label text-label-md text-on-surface-variant">{{ texts.nextDue }}</dt>
-                        <dd class="m-0 flex flex-wrap items-center gap-gutter-xs text-body-md text-on-surface">
-                            {{ current.nextDueDate | zxDate: "medium" }}
-                            @if (due(); as when) {
-                                <zx-badge [tone]="tones[when.tone]">{{ when.text }}</zx-badge>
-                            }
-                        </dd>
-                    </div>
-                    <div class="flex flex-col gap-gutter-xs">
-                        <dt class="font-label text-label-md text-on-surface-variant">{{ texts.chargeAccount }}</dt>
-                        <dd class="m-0 text-body-md text-on-surface">{{ accountName() }}</dd>
-                    </div>
-                    <div class="flex flex-col gap-gutter-xs">
-                        <dt class="font-label text-label-md text-on-surface-variant">{{ texts.category }}</dt>
-                        <dd class="m-0 text-body-md text-on-surface">{{ category() }}</dd>
-                    </div>
-                    <div class="flex flex-col gap-gutter-xs">
-                        <dt class="font-label text-label-md text-on-surface-variant">{{ texts.startDate }}</dt>
-                        <dd class="m-0 text-body-md text-on-surface">{{ current.startDate | zxDate: "medium" }}</dd>
-                    </div>
-                    <div class="flex flex-col gap-gutter-xs">
-                        <dt class="font-label text-label-md text-on-surface-variant">{{ texts.processing }}</dt>
-                        <dd class="m-0 text-body-md text-on-surface">{{ processing() }}</dd>
-                    </div>
-                </dl>
-            </section>
-
-            <section class="flex flex-col gap-gutter-md" aria-labelledby="recurring-occurrences-title">
-                <div class="flex flex-col gap-gutter-sm sm:flex-row sm:items-center sm:justify-between">
-                    <h2
-                        #heading
-                        id="recurring-occurrences-title"
-                        tabindex="-1"
-                        class="font-headline text-title-lg text-on-surface focus:outline-none"
+                    <section
+                        class="zx-item-in flex flex-col gap-gutter-lg rounded-lg border border-outline-variant bg-surface p-gutter-lg sm:p-gutter-xl"
+                        [style.--zx-index]="1"
+                        [attr.aria-label]="texts.dataRegion"
                     >
-                        {{ texts.occurrencesTitle }}
-                    </h2>
-                    <zx-chip-group
-                        [label]="texts.statusLabel"
-                        [options]="statusOptions"
-                        [value]="params().status"
-                        (valueChange)="setStatus($event)"
-                    />
-                </div>
-                <div
-                    role="region"
-                    aria-labelledby="recurring-occurrences-title"
-                    [attr.aria-busy]="loadingOccurrences() ? 'true' : null"
-                >
-                    @if (occurrencesError() !== null) {
-                        <zx-error-state [error]="occurrencesError()" (retry)="reloadOccurrences()" />
-                    } @else if (occurrences(); as page) {
-                        @if (visible().length === 0) {
-                            <p
-                                class="rounded bg-surface-container-low p-gutter-md text-body-md text-on-surface-variant"
-                            >
-                                {{ page.data.length === 0 ? texts.occurrencesEmpty : texts.calendarFilteredEmpty }}
-                            </p>
-                        } @else {
-                            @for (key of [shownKey()]; track key) {
-                                <zx-occurrence-list
-                                    class="zx-content-in"
-                                    [items]="visible()"
-                                    [payments]="paymentMap()"
-                                    [accounts]="accountLookup()"
-                                    [canWrite]="canWrite()"
-                                    [linked]="false"
-                                    grouping="month"
-                                    origin="detalle"
-                                    (refresh)="reload()"
-                                />
+                        <div class="flex flex-col gap-gutter-md sm:flex-row sm:items-start sm:justify-between">
+                            <div class="flex flex-col gap-gutter-xs">
+                                <span
+                                    class="font-label text-label-md uppercase tracking-wider text-on-surface-variant"
+                                    >{{ texts.detailKicker(category()) }}</span
+                                >
+                                <h1 class="font-headline text-headline-lg text-on-surface text-balance">
+                                    {{ current.name }}
+                                </h1>
+                                <p class="m-0 font-body text-body-md text-on-surface-variant tabular-nums">
+                                    {{ schedule() }}
+                                </p>
+                            </div>
+                            @if (canWrite()) {
+                                <div class="flex flex-wrap items-center gap-gutter-sm">
+                                    <a
+                                        [class]="confirm"
+                                        [routerLink]="confirmLink()"
+                                        [queryParams]="confirmParams()"
+                                        data-testid="confirm-next"
+                                        >{{ texts.confirmNext }}</a
+                                    >
+                                    <a
+                                        [class]="outline + ' text-on-surface hover:bg-surface-container'"
+                                        [routerLink]="['/pagos-recurrentes', current.id, 'editar']"
+                                        data-testid="edit-payment"
+                                        >{{ texts.edit }}</a
+                                    >
+                                    <button
+                                        type="button"
+                                        [class]="outline + ' text-error hover:bg-error-container/40'"
+                                        [attr.aria-busy]="removing() ? 'true' : null"
+                                        data-testid="remove-payment"
+                                        (click)="remove(current)"
+                                    >
+                                        {{ texts.remove }}
+                                    </button>
+                                </div>
                             }
+                        </div>
+                        <dl
+                            class="m-0 grid grid-cols-1 gap-gutter-md border-t border-outline-variant pt-gutter-md sm:grid-cols-2 lg:grid-cols-3"
+                        >
+                            <div class="flex flex-col gap-gutter-xs">
+                                <dt [class]="label">{{ texts.amount }}</dt>
+                                <dd class="m-0 font-mono text-title-lg tabular-nums text-on-surface">
+                                    {{ current.amountInCents | zxMoney }}
+                                </dd>
+                            </div>
+                            <div class="flex flex-col gap-gutter-xs">
+                                <dt [class]="label">{{ texts.nextDue }}</dt>
+                                <dd class="m-0 flex flex-wrap items-center gap-gutter-sm">
+                                    <span class="font-mono text-body-md tabular-nums text-on-surface">{{
+                                        current.nextDueDate | zxDate: "medium"
+                                    }}</span>
+                                    @if (due(); as when) {
+                                        <span [class]="when.classes">{{ when.text }}</span>
+                                    }
+                                </dd>
+                            </div>
+                            <div class="flex flex-col gap-gutter-xs">
+                                <dt [class]="label">{{ texts.chargeAccount }}</dt>
+                                <dd class="m-0 font-body text-body-md text-on-surface">{{ accountName() }}</dd>
+                            </div>
+                            <div class="flex flex-col gap-gutter-xs">
+                                <dt [class]="label">{{ texts.category }}</dt>
+                                <dd class="m-0 font-body text-body-md text-on-surface">{{ category() }}</dd>
+                            </div>
+                            <div class="flex flex-col gap-gutter-xs">
+                                <dt [class]="label">{{ texts.startDate }}</dt>
+                                <dd class="m-0 font-mono text-body-md tabular-nums text-on-surface">
+                                    {{ current.startDate | zxDate: "medium" }}
+                                </dd>
+                            </div>
+                            <div class="flex flex-col gap-gutter-xs">
+                                <dt [class]="label">{{ texts.processing }}</dt>
+                                <dd class="m-0 font-body text-body-md tabular-nums text-on-surface">
+                                    {{ processing() }}
+                                </dd>
+                            </div>
+                        </dl>
+                    </section>
+                } @else {
+                    <section
+                        class="zx-item-in flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-5 shadow-sm"
+                        [attr.aria-label]="texts.dataRegion"
+                    >
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <p class="m-0 text-label-md uppercase tracking-wider text-on-surface-variant">
+                                    {{ texts.detailKicker(category()) }}
+                                </p>
+                                <h1 class="m-0 mt-1 font-headline text-display-lg-mobile text-on-surface">
+                                    {{ current.name }}
+                                </h1>
+                                <p class="m-0 text-body-md text-on-surface-variant">{{ schedule() }}</p>
+                            </div>
+                            @if (due(); as when) {
+                                <span [class]="when.classes">{{ when.text }}</span>
+                            }
+                        </div>
+                        <div class="flex items-baseline justify-between border-t border-outline-variant pt-2">
+                            <span class="text-body-md text-on-surface-variant">{{ texts.amount }}</span>
+                            <span
+                                class="whitespace-nowrap font-mono text-display-lg-mobile tabular-nums text-on-surface"
+                                >{{ current.amountInCents | zxMoney }}</span
+                            >
+                        </div>
+                        @if (canWrite()) {
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <a
+                                    [class]="phoneConfirm"
+                                    [routerLink]="confirmLink()"
+                                    [queryParams]="confirmParams()"
+                                    data-testid="confirm-next"
+                                >
+                                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
+                                        >check_circle</span
+                                    >
+                                    <span>{{ texts.confirmNext }}</span>
+                                </a>
+                                <a
+                                    [class]="phoneEdit"
+                                    [routerLink]="['/pagos-recurrentes', current.id, 'editar']"
+                                    data-testid="edit-payment"
+                                    >{{ texts.edit }}</a
+                                >
+                                <button
+                                    type="button"
+                                    [class]="phoneRemove"
+                                    [attr.aria-busy]="removing() ? 'true' : null"
+                                    data-testid="remove-payment"
+                                    (click)="remove(current)"
+                                >
+                                    {{ texts.remove }}
+                                </button>
+                            </div>
                         }
-                    } @else {
-                        <zx-skeleton kind="list" [rows]="3" />
-                    }
-                </div>
-                @if (occurrences(); as page) {
-                    @if (page.totalPages > 1) {
-                        <zx-pagination
-                            [page]="page.page"
-                            [totalPages]="page.totalPages"
-                            [busy]="loadingOccurrences()"
-                            [label]="texts.paginationLabel"
-                            (pageChange)="goToPage($event)"
-                        />
-                    }
+                    </section>
+                    <section
+                        class="zx-item-in flex flex-col gap-3 rounded-lg border border-outline-variant bg-surface p-4"
+                        [style.--zx-index]="1"
+                    >
+                        <h2 class="m-0 font-headline text-title-lg text-on-surface">{{ texts.settingsTitle }}</h2>
+                        <dl class="m-0 grid grid-cols-2 gap-3 text-body-md">
+                            <div class="rounded-md bg-surface-container-low p-3">
+                                <dt class="text-label-md text-on-surface-variant">{{ texts.nextDue }}</dt>
+                                <dd class="m-0 mt-0.5 font-semibold text-on-surface">
+                                    {{ current.nextDueDate | zxDate: "medium" }}
+                                    @if (due(); as when) {
+                                        <span class="font-normal text-secondary">({{ when.text }})</span>
+                                    }
+                                </dd>
+                            </div>
+                            <div class="rounded-md bg-surface-container-low p-3">
+                                <dt class="text-label-md text-on-surface-variant">{{ texts.chargeAccount }}</dt>
+                                <dd class="m-0 mt-0.5 font-semibold text-on-surface">{{ accountName() }}</dd>
+                            </div>
+                            <div class="rounded-md bg-surface-container-low p-3">
+                                <dt class="text-label-md text-on-surface-variant">{{ texts.category }}</dt>
+                                <dd class="m-0 mt-0.5 font-semibold text-on-surface">{{ category() }}</dd>
+                            </div>
+                            <div class="rounded-md bg-surface-container-low p-3">
+                                <dt class="text-label-md text-on-surface-variant">{{ texts.startDate }}</dt>
+                                <dd class="m-0 mt-0.5 font-semibold text-on-surface">
+                                    {{ current.startDate | zxDate: "medium" }}
+                                </dd>
+                            </div>
+                            <div class="col-span-2 rounded-md bg-surface-container-low p-3">
+                                <dt class="text-label-md text-on-surface-variant">{{ texts.processing }}</dt>
+                                <dd class="m-0 mt-0.5 font-semibold text-on-surface">{{ processing() }}</dd>
+                            </div>
+                        </dl>
+                    </section>
                 }
-            </section>
-        } @else {
-            <zx-skeleton kind="card" [rows]="4" />
-        }
+
+                <section
+                    class="zx-item-in flex flex-col gap-3 md:gap-gutter-md"
+                    [style.--zx-index]="2"
+                    aria-labelledby="recurring-occurrences-title"
+                >
+                    <div class="flex flex-col gap-gutter-sm sm:flex-row sm:items-center sm:justify-between">
+                        <h2
+                            #heading
+                            id="recurring-occurrences-title"
+                            tabindex="-1"
+                            class="m-0 font-headline text-title-lg text-on-surface focus:outline-none md:text-headline-md"
+                        >
+                            {{ texts.occurrencesTitle }}
+                        </h2>
+                        <div
+                            class="flex flex-wrap items-center gap-gutter-sm max-md:flex-nowrap max-md:gap-2 max-md:overflow-x-auto max-md:pb-1 no-scrollbar"
+                            role="group"
+                            [attr.aria-label]="texts.statusLabel"
+                        >
+                            @for (option of statusOptions; track option.value) {
+                                <button
+                                    type="button"
+                                    [class]="chip(option.value === params().status)"
+                                    [attr.aria-pressed]="option.value === params().status ? 'true' : 'false'"
+                                    [attr.data-testid]="'status-' + option.value"
+                                    (click)="setStatus(option.value)"
+                                >
+                                    {{ option.label }}
+                                </button>
+                            }
+                        </div>
+                    </div>
+                    <div
+                        role="region"
+                        aria-labelledby="recurring-occurrences-title"
+                        [attr.aria-busy]="loadingOccurrences() ? 'true' : null"
+                    >
+                        @if (occurrencesError() !== null) {
+                            <zx-error-state [error]="occurrencesError()" (retry)="reloadOccurrences()" />
+                        } @else if (occurrences(); as page) {
+                            @if (visible().length === 0) {
+                                <p
+                                    class="rounded bg-surface-container-low p-gutter-md text-body-md text-on-surface-variant"
+                                >
+                                    {{ page.data.length === 0 ? texts.occurrencesEmpty : texts.calendarFilteredEmpty }}
+                                </p>
+                            } @else {
+                                @for (key of [shownKey()]; track key) {
+                                    <zx-occurrence-list
+                                        class="zx-content-in"
+                                        [items]="visible()"
+                                        [payments]="paymentMap()"
+                                        [accounts]="accountLookup()"
+                                        [canWrite]="canWrite()"
+                                        [linked]="false"
+                                        grouping="month"
+                                        origin="detalle"
+                                    />
+                                }
+                            }
+                        } @else {
+                            <zx-recurring-skeleton kind="detail" />
+                        }
+                    </div>
+                    @if (occurrences(); as page) {
+                        @if (page.totalPages > 1) {
+                            <div class="flex justify-end">
+                                <zx-movements-pager
+                                    [page]="page.page"
+                                    [totalPages]="page.totalPages"
+                                    [busy]="loadingOccurrences()"
+                                    (pageChange)="goToPage($event)"
+                                />
+                            </div>
+                        }
+                    }
+                </section>
+            } @else {
+                <zx-recurring-skeleton kind="page" />
+            }
+        </div>
     `,
 })
 export class RecurringDetailPageComponent {
@@ -232,15 +374,16 @@ export class RecurringDetailPageComponent {
     private occurrencesAttempt = 0;
     private focusOnArrival = false;
 
+    protected readonly phone = injectIsPhone();
     protected readonly texts = RECURRING_TEXTS;
     protected readonly statusOptions = STATUS_OPTIONS;
-    protected readonly primaryClasses = buttonClasses("primary");
-    protected readonly secondaryClasses = buttonClasses("secondary");
-    protected readonly tones: Record<"neutral" | "warning" | "error", BadgeTone> = {
-        neutral: "neutral",
-        warning: "warning",
-        error: "error",
-    };
+    protected readonly back = BACK;
+    protected readonly confirm = CONFIRM;
+    protected readonly outline = OUTLINE;
+    protected readonly phoneConfirm = PHONE_CONFIRM;
+    protected readonly phoneEdit = PHONE_EDIT;
+    protected readonly phoneRemove = PHONE_REMOVE;
+    protected readonly label = LABEL;
     protected readonly payment = signal<RecurringPayment | null>(null);
     protected readonly accounts = signal<readonly Account[] | null>(null);
     protected readonly loadError = signal<unknown>(null);
@@ -281,8 +424,13 @@ export class RecurringDetailPageComponent {
     });
     protected readonly due = computed(() => {
         const current = this.payment();
-        return current === null ? null : dueView(current.nextDueDate, this.today());
+        return current === null ? null : dueChip(current.nextDueDate, this.today(), this.phone(), "detail");
     });
+    protected readonly confirmLink = computed(() => ["/pagos-recurrentes", this.payment()?.id ?? "", "confirmar"]);
+    protected readonly confirmParams = computed(() => ({
+        ocurrencia: this.payment()?.nextDueDate ?? "",
+        origen: "detalle",
+    }));
     protected readonly visible = computed(() => {
         const status = this.params().status;
         const items = applyStatusFilter(this.occurrences()?.data ?? [], status);
@@ -293,6 +441,29 @@ export class RecurringDetailPageComponent {
     );
 
     constructor() {
+        const headerContext = inject(HeaderContext);
+        effect((onCleanup) => {
+            const current = this.payment();
+            if (current !== null) {
+                const canWrite = this.canWrite();
+                onCleanup(
+                    headerContext.connect({
+                        title: current.name,
+                        backLabel: RECURRING_TEXTS.backToList,
+                        backLink: "/pagos-recurrentes",
+                        ...(canWrite
+                            ? {
+                                  action: {
+                                      label: RECURRING_TEXTS.confirm,
+                                      link: ["/pagos-recurrentes", current.id, "confirmar"],
+                                      queryParams: { ocurrencia: current.nextDueDate, origen: "detalle" },
+                                  },
+                              }
+                            : {}),
+                    }),
+                );
+            }
+        });
         effect(() => {
             const id = this.id();
             this.reloads();
@@ -320,8 +491,11 @@ export class RecurringDetailPageComponent {
         this.occurrenceReloads.update((value) => value + 1);
     }
 
-    protected setStatus(value: string): void {
-        const status: StatusFilter = value === "pendientes" || value === "confirmados" ? value : "todos";
+    protected chip(selected: boolean): string {
+        return chipClasses(selected, this.phone());
+    }
+
+    protected setStatus(status: StatusFilter): void {
         void this.navigate({ ...this.params(), status });
     }
 

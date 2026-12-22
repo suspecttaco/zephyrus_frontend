@@ -9,17 +9,11 @@ import {
     signal,
     untracked,
 } from "@angular/core";
-import {
-    ChipGroupComponent,
-    EmptyStateComponent,
-    ErrorStateComponent,
-    NOW,
-    PaginationComponent,
-    SkeletonComponent,
-    TIME_ZONE,
-    todayCivil,
-    type ChipOption,
-} from "@app/shared";
+import { DatePipe, EmptyStateComponent, ErrorStateComponent, MoneyPipe, NOW, TIME_ZONE, todayCivil } from "@app/shared";
+import { RouterLink } from "@angular/router";
+import { injectIsPhone } from "../../../shared/layout/phone-query";
+import { MovementsPagerComponent } from "../movements/movements-pager.component";
+import { RecurringSkeletonComponent } from "./recurring-skeleton.component";
 import { firstValueFrom } from "rxjs";
 import type { Account } from "../account-model";
 import { monthLabel } from "../dashboard/dashboard-model";
@@ -29,81 +23,114 @@ import {
     applyStatusFilter,
     currentMonth,
     monthWindow,
+    nameOfAccount,
     OCCURRENCES_LIMIT,
     PAGE_SIZE,
     shiftMonth,
+    type Occurrence,
     type OccurrencePage,
     type RecurringPayment,
     type StatusFilter,
 } from "./recurring-model";
 import { clampPage } from "./recurring-params";
 import { RECURRING_TEXTS } from "./recurring-texts";
+import { chipClasses, dueChip } from "./recurring-view";
 
-const STATUS_OPTIONS: ChipOption[] = [
+const STATUS_OPTIONS: readonly { value: StatusFilter; label: string }[] = [
     { value: "todos", label: RECURRING_TEXTS.statusAll },
     { value: "pendientes", label: RECURRING_TEXTS.statusPending },
     { value: "confirmados", label: RECURRING_TEXTS.statusDone },
 ];
 
-const NAV_BUTTON =
-    "inline-flex min-h-11 min-w-11 items-center justify-center gap-gutter-xs rounded border border-outline-variant bg-surface px-gutter-sm font-label text-label-lg text-on-surface transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:bg-surface-container aria-disabled:text-on-surface-variant aria-disabled:active:scale-100";
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const NAV_BUTTON = `inline-flex h-11 w-11 items-center justify-center rounded-md border border-outline-variant bg-surface text-on-surface transition-colors duration-state-change hover:bg-surface-container active:scale-[0.98] motion-reduce:active:scale-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100 ${FOCUS}`;
+const TODAY_BUTTON = `inline-flex min-h-11 items-center rounded-md border border-outline-variant bg-surface px-gutter-md font-label text-label-lg text-on-surface transition-colors duration-state-change hover:bg-surface-container active:scale-[0.98] motion-reduce:active:scale-100 ${FOCUS}`;
+const ROW = "flex items-center justify-between gap-3 rounded-md border p-3";
 
 @Component({
     selector: "zx-recurring-calendar",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        ChipGroupComponent,
+        DatePipe,
         EmptyStateComponent,
         ErrorStateComponent,
+        MoneyPipe,
+        MovementsPagerComponent,
         OccurrenceListComponent,
-        PaginationComponent,
-        SkeletonComponent,
+        RecurringSkeletonComponent,
+        RouterLink,
     ],
-    host: { class: "flex flex-col gap-gutter-md" },
+    host: { class: "flex flex-col gap-5 md:gap-gutter-lg" },
     template: `
-        <div class="flex flex-col gap-gutter-sm sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex items-center gap-gutter-sm" role="group" [attr.aria-label]="texts.monthNav">
-                <button
-                    type="button"
-                    [class]="navClass"
-                    [attr.aria-label]="texts.previousMonth"
-                    [attr.aria-disabled]="previous() === null ? 'true' : null"
-                    (click)="go(previous())"
-                >
-                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_left</span>
-                </button>
-                @for (key of [month()]; track key) {
-                    <h2
-                        class="zx-content-in min-w-0 flex-1 text-center font-headline text-title-lg first-letter:uppercase text-on-surface sm:min-w-44"
-                        aria-live="polite"
-                        data-testid="month-title"
+        <section class="flex flex-col gap-gutter-md max-md:contents">
+            <ng-content />
+            @if (!phone()) {
+                <div class="zx-item-in flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between">
+                    <div
+                        class="flex flex-wrap items-center gap-gutter-sm"
+                        role="group"
+                        [attr.aria-label]="texts.monthNav"
                     >
-                        {{ title() }}
-                    </h2>
+                        <button
+                            type="button"
+                            [class]="navClass"
+                            [attr.aria-label]="texts.previousMonth"
+                            [attr.aria-disabled]="previous() === null ? 'true' : null"
+                            (click)="go(previous())"
+                        >
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+                        </button>
+                        @for (key of [month()]; track key) {
+                            <h2
+                                class="zx-content-in px-gutter-xs font-headline text-headline-md text-on-surface first-letter:uppercase"
+                                aria-live="polite"
+                                data-testid="month-title"
+                            >
+                                {{ title() }}
+                            </h2>
+                        }
+                        <button
+                            type="button"
+                            [class]="navClass"
+                            [attr.aria-label]="texts.nextMonth"
+                            [attr.aria-disabled]="next() === null ? 'true' : null"
+                            (click)="go(next())"
+                        >
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+                        </button>
+                        <button type="button" [class]="todayClass" (click)="today()">{{ texts.thisMonth }}</button>
+                    </div>
+                    <div
+                        class="flex flex-wrap items-center gap-gutter-sm"
+                        role="group"
+                        [attr.aria-label]="texts.statusLabel"
+                    >
+                        @for (option of statusOptions; track option.value) {
+                            <button
+                                type="button"
+                                [class]="chip(option.value === status())"
+                                [attr.aria-pressed]="option.value === status() ? 'true' : 'false'"
+                                [attr.data-testid]="'status-' + option.value"
+                                (click)="statusChange.emit(option.value)"
+                            >
+                                {{ option.label }}
+                            </button>
+                        }
+                    </div>
+                </div>
+                @if (data(); as page) {
+                    @if (page.data.length > 0) {
+                        <span
+                            class="zx-item-in font-label text-label-md text-on-surface-variant tabular-nums"
+                            [style.--zx-index]="1"
+                            aria-live="polite"
+                            data-testid="month-count"
+                            >{{ texts.monthCount(page.total) }}</span
+                        >
+                    }
                 }
-                <button
-                    type="button"
-                    [class]="navClass"
-                    [attr.aria-label]="texts.nextMonth"
-                    [attr.aria-disabled]="next() === null ? 'true' : null"
-                    (click)="go(next())"
-                >
-                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_right</span>
-                </button>
-                <button type="button" [class]="navClass" (click)="today()">{{ texts.thisMonth }}</button>
-            </div>
-            <zx-chip-group
-                [label]="texts.statusLabel"
-                [options]="statusOptions"
-                [value]="status()"
-                (valueChange)="statusChange.emit(toStatus($event))"
-            />
-        </div>
-        @if (previous() === null || next() === null) {
-            <p class="font-label text-label-md text-on-surface-variant" data-testid="month-limit">
-                {{ previous() === null ? texts.monthLimitPast : texts.monthLimitFuture }}
-            </p>
-        }
+            }
+        </section>
 
         @if (error() !== null) {
             <zx-error-state [error]="error()" (retry)="reload()" />
@@ -114,13 +141,45 @@ const NAV_BUTTON =
                     [title]="texts.calendarEmptyTitle"
                     [message]="texts.calendarEmptyMessage"
                 />
+            } @else if (phone()) {
+                <section
+                    class="zx-content-in flex flex-col gap-3 rounded-lg border border-outline-variant bg-surface p-4"
+                    data-testid="month-block"
+                >
+                    <div class="flex items-center justify-between">
+                        <h2 class="m-0 font-headline text-title-lg text-on-surface">{{ phoneTitle() }}</h2>
+                        <span class="text-label-md text-primary" data-testid="month-total">{{
+                            texts.monthTotal(total() | zxMoney)
+                        }}</span>
+                    </div>
+                    <ul role="list" class="m-0 flex list-none flex-col gap-2.5 p-0">
+                        @for (item of page.data; track item.paymentId + item.date; let i = $index) {
+                            <li class="zx-item-in" [style.--zx-index]="stagger(i)" data-testid="occurrence-row">
+                                <a [routerLink]="['/pagos-recurrentes', item.paymentId]" [class]="rowClass(item)">
+                                    <span class="min-w-0">
+                                        <span
+                                            class="m-0 block text-label-md"
+                                            [class]="
+                                                highlighted(item)
+                                                    ? 'text-on-secondary-container'
+                                                    : 'text-on-surface-variant'
+                                            "
+                                            >{{ item.date | zxDate: "day" }} · {{ whenText(item) }}</span
+                                        >
+                                        <span class="m-0 block text-body-md font-semibold text-on-surface"
+                                            >{{ item.name }} · {{ accountOf(item) }}</span
+                                        >
+                                    </span>
+                                    <span
+                                        class="whitespace-nowrap font-mono text-title-md tabular-nums text-on-surface"
+                                        >{{ item.amountInCents | zxMoney }}</span
+                                    >
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </section>
             } @else {
-                <p class="font-label text-label-md text-on-surface-variant" aria-live="polite">
-                    {{ texts.monthCount(page.total) }}
-                    @if (visible().length < page.data.length) {
-                        · {{ texts.showingOf(visible().length, page.data.length) }}
-                    }
-                </p>
                 @for (key of [shownKey()]; track key) {
                     @if (visible().length === 0) {
                         <p
@@ -136,22 +195,22 @@ const NAV_BUTTON =
                             [accounts]="accounts()"
                             [canWrite]="canWrite()"
                             origin="calendario"
-                            (refresh)="reload()"
                         />
                     }
                 }
-                @if (page.totalPages > 1) {
-                    <zx-pagination
+            }
+            @if (page.totalPages > 1 && !phone()) {
+                <div class="flex justify-end">
+                    <zx-movements-pager
                         [page]="page.page"
                         [totalPages]="page.totalPages"
                         [busy]="loading()"
-                        [label]="texts.paginationLabel"
                         (pageChange)="pageChange.emit($event)"
                     />
-                }
+                </div>
             }
         } @else {
-            <zx-skeleton kind="list" [rows]="3" />
+            <zx-recurring-skeleton kind="calendar" />
         }
     `,
 })
@@ -163,7 +222,6 @@ export class RecurringCalendarComponent {
     private paymentsAttempt = 0;
     private paymentsLoaded = false;
 
-    readonly active = input(false);
     readonly monthParam = input("");
     readonly status = input<StatusFilter>("todos");
     readonly page = input(1);
@@ -173,8 +231,10 @@ export class RecurringCalendarComponent {
     readonly statusChange = output<StatusFilter>();
     readonly pageChange = output<number>();
 
+    protected readonly phone = injectIsPhone();
     protected readonly texts = RECURRING_TEXTS;
     protected readonly navClass = NAV_BUTTON;
+    protected readonly todayClass = TODAY_BUTTON;
     protected readonly statusOptions = STATUS_OPTIONS;
     protected readonly data = signal<OccurrencePage | null>(null);
     protected readonly error = signal<unknown>(null);
@@ -183,7 +243,16 @@ export class RecurringCalendarComponent {
     private readonly reloads = signal(0);
 
     protected readonly todayDate = computed(() => todayCivil(this.now(), this.timeZone));
-    protected readonly month = computed(() => this.monthParam() || currentMonth(this.todayDate()));
+    protected readonly month = computed(() =>
+        this.phone() ? currentMonth(this.todayDate()) : this.monthParam() || currentMonth(this.todayDate()),
+    );
+    protected readonly phoneTitle = computed(() => {
+        const [year, month] = this.month().split("-");
+        return `${RECURRING_TEXTS.months[Number(month) - 1]} ${year}`;
+    });
+    protected readonly total = computed(() =>
+        (this.data()?.data ?? []).reduce((sum, item) => sum + item.amountInCents, 0),
+    );
     protected readonly title = computed(() => monthLabel(this.month()));
     protected readonly previous = computed(() => shiftMonth(this.month(), -1, this.todayDate()));
     protected readonly next = computed(() => shiftMonth(this.month(), 1, this.todayDate()));
@@ -192,25 +261,49 @@ export class RecurringCalendarComponent {
 
     constructor() {
         effect(() => {
-            const active = this.active();
             const month = this.month();
-            const page = this.page();
+            const page = this.phone() ? 1 : this.page();
+            const limit = this.phone() ? OCCURRENCES_LIMIT : PAGE_SIZE;
             this.reloads();
-            if (active) {
-                untracked(() => void this.load(month, page));
-            }
+            untracked(() => void this.load(month, page, limit));
         });
         effect(() => {
             this.reloads();
-            if (this.active() && !this.paymentsLoaded) {
+            if (!this.phone() && !this.paymentsLoaded) {
                 this.paymentsLoaded = true;
                 untracked(() => void this.loadPayments());
             }
         });
     }
 
-    protected toStatus(value: string): StatusFilter {
-        return value === "pendientes" || value === "confirmados" ? value : "todos";
+    protected chip(selected: boolean): string {
+        return chipClasses(selected, false);
+    }
+
+    protected stagger(index: number): number {
+        return Math.min(index, 6);
+    }
+
+    protected accountOf(item: Occurrence): string {
+        return nameOfAccount(this.accounts(), item.accountId);
+    }
+    protected highlighted(item: Occurrence): boolean {
+        return item.status !== "CONFIRMED" && item.date <= this.todayDate();
+    }
+
+    protected whenText(item: Occurrence): string {
+        if (item.status === "CONFIRMED") {
+            return RECURRING_TEXTS.statusConfirmed;
+        }
+        return dueChip(item.date, this.todayDate(), true)?.text ?? "";
+    }
+
+    protected rowClass(item: Occurrence): string {
+        return `${ROW} ${
+            this.highlighted(item)
+                ? "border-secondary/30 bg-secondary-container/40"
+                : "border-outline-variant bg-surface-container-low"
+        }`;
     }
 
     protected go(target: string | null): void {
@@ -230,13 +323,13 @@ export class RecurringCalendarComponent {
         this.reloads.update((value) => value + 1);
     }
 
-    private async load(month: string, page: number): Promise<void> {
+    private async load(month: string, page: number, limit: number): Promise<void> {
         const current = ++this.attempt;
         const { from, to } = monthWindow(month);
         this.loading.set(true);
         this.error.set(null);
         try {
-            const data = await firstValueFrom(this.api.occurrences({ from, to, page, limit: PAGE_SIZE }));
+            const data = await firstValueFrom(this.api.occurrences({ from, to, page, limit }));
             if (current !== this.attempt) {
                 return;
             }
