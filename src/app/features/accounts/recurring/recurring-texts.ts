@@ -34,7 +34,6 @@ export const RECURRING_TEXTS = {
     tabCalendar: "Calendario",
     listTitle: "Tus pagos",
     listRegion: "Lista de pagos recurrentes",
-    paginationLabel: "Paginación de pagos recurrentes",
     paymentCount: (total: number) => plural(total, "pago recurrente", "pagos recurrentes"),
     accountsFailed: "No pudimos cargar tus cuentas; algunos nombres no están disponibles.",
     accountUnavailable: "Cuenta no disponible",
@@ -108,15 +107,11 @@ export const RECURRING_TEXTS = {
     statusOverdue: "Vencido",
     statusUpcoming: "Por confirmar",
     notYet: "Aún no toca",
-    viewCycle: "Ver ciclo",
-    fixPosting: "Corregir asiento",
 
     monthNav: "Navegación de mes",
     previousMonth: "Mes anterior",
     nextMonth: "Mes siguiente",
     thisMonth: "Este mes",
-    monthLimitPast: "Solo se puede consultar hasta 12 meses atrás.",
-    monthLimitFuture: "Solo se puede consultar hasta 12 meses adelante.",
     statusLabel: "Estado",
     statusAll: "Todos",
     statusPending: "Por confirmar",
@@ -125,11 +120,6 @@ export const RECURRING_TEXTS = {
     calendarEmptyMessage: "Los pagos recurrentes que caen en este mes aparecerán aquí.",
     calendarFilteredEmpty: "Ningún pago de esta página tiene ese estado.",
     monthCount: (total: number) => plural(total, "pago en el mes", "pagos en el mes"),
-    showingOf: (shown: number, total: number) => `Mostrando ${String(shown)} de ${String(total)}`,
-
-    overdueNotice: (count: number, atLeast: boolean) =>
-        `Tienes ${atLeast ? "al menos " : ""}${count === 1 ? "1 pago vencido" : `${String(count)} pagos vencidos`}`,
-    viewOverdue: "Ver vencidos",
 
     notFoundTitle: "No encontramos este pago",
     notFoundMessage: "Puede que se haya dado de baja o que el enlace no sea correcto.",
@@ -200,13 +190,10 @@ export const RECURRING_TEXTS = {
     staleOccurrence: "Esa fecha ya no se puede confirmar",
     occurrence: "Pago a confirmar",
     confirmSubtitle: (name: string, date: string) => `${name} · Pago del ${date}`,
-    occurrenceOption: (date: string, overdue: boolean) => `${date} · ${overdue ? "Vencido" : "Próximo"}`,
     changeAccount: "Para cambiarla, edita el pago.",
     accountBefore: (name: string, type: string, credit: boolean) =>
         `${name} · ${type} · ${credit ? "Crédito disponible" : "Saldo"}:`,
     amountReference: (amount: string) => `Monto del pago: ${amount}`,
-    amountNote: "Este monto no cambia el del pago",
-    previewTitle: "Después de confirmar",
     previewLine: (credit: boolean, name: string) => `${credit ? "Crédito disponible" : "Saldo"} de ${name} después:`,
     paidDate: "Fecha en que pagaste",
     postedDate: "Fecha de asiento",
@@ -225,29 +212,6 @@ export const RECURRING_TEXTS = {
     confirmedToast: (name: string) => `Pago de ${name} confirmado`,
     confirmedShiftedToast: (name: string, cutOff: string) =>
         `Pago de ${name} confirmado. Pasa al ciclo siguiente: cuenta en el corte del ${cutOff}.`,
-
-    resultTitle: "Pago confirmado",
-    recovered: "Tu pago sí se confirmó",
-    accountAfter: (name: string, type: string, credit: boolean) =>
-        `${name} · ${type} · ${credit ? "Crédito disponible ahora" : "Saldo ahora"}:`,
-    inProcess: "En proceso",
-    posted: "Asentado",
-    paidOn: (date: string) => `Pagaste el ${date}`,
-    postsOn: (date: string) => `Se asienta el ${date}`,
-    countsIn: "Contará en el corte del",
-    paymentDue: "Fecha límite de pago:",
-    shiftNotice: (date: string) =>
-        `Con la fecha en que pagaste habría contado en el corte del ${date}; como el banco lo asienta después, pasa al ciclo siguiente.`,
-    shiftHint: "Si tu banco ya lo asentó antes, corrige la fecha de asiento.",
-    back: "Volver",
-    viewPayment: "Ver el pago",
-
-    fixTitle: "Corregir fecha de asiento",
-    fixPaidOn: "Fecha de pago:",
-    fixSave: "Guardar",
-    fixRefreshFailed: "Guardamos el cambio, pero no pudimos actualizar la lista. Recarga la página.",
-    postingFixed: "Fecha de asiento actualizada",
-    postingGone: "Este pago ya no está confirmado",
 } as const;
 
 export const RECURRING_MESSAGES: ValidationMessageSet = {

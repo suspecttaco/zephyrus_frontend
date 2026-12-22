@@ -1,6 +1,6 @@
 import { Injectable, inject } from "@angular/core";
 import { ApiClient, type paths } from "@app/core/api";
-import type { ConfirmBody, FixedMovementBody, PaymentBody } from "./recurring-model";
+import type { ConfirmBody, PaymentBody } from "./recurring-model";
 
 export type ListQuery = NonNullable<paths["/pagos-recurrentes"]["get"]["parameters"]["query"]>;
 
@@ -57,18 +57,5 @@ export class RecurringApi {
 
     confirm(id: string, body: ConfirmBody) {
         return this.api.post("/pagos-recurrentes/{id}/confirmaciones", { params: { path: { id } }, body });
-    }
-
-    getMovement(accountId: string, movementId: string) {
-        return this.api.get("/accounts/{accountId}/movements/{movementId}", {
-            params: { path: { accountId, movementId } },
-        });
-    }
-
-    updateMovement(accountId: string, movementId: string, body: FixedMovementBody) {
-        return this.api.put("/accounts/{accountId}/movements/{movementId}", {
-            params: { path: { accountId, movementId } },
-            body,
-        });
     }
 }

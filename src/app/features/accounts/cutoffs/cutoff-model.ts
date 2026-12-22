@@ -1,6 +1,6 @@
 import type { ApiError, components } from "@app/core/api";
 import { civilNoonIso, formatDate, parseMoney, todayCivil, type BadgeTone } from "@app/shared";
-import { chargedDebt, isCredit, sortByName, usagePercent, type Account, type AccountSummary } from "../account-model";
+import { chargedDebt, isCredit, usagePercent, type AccountSummary } from "../account-model";
 import { cardDates, type CardDates } from "../card-dates";
 import { ALERT_DAYS, describeDue, type DueView } from "../dashboard/dashboard-model";
 import { CUTOFF_TEXTS } from "./cutoffs-texts";
@@ -37,23 +37,8 @@ export interface CutoffRow {
     dates: CardDates;
 }
 
-export interface NoCutRow {
-    id: string;
-    name: string;
-    chargedInCents: number;
-}
-
-export interface CutoffRows {
-    timeline: CutoffRow[];
-    noCut: NoCutRow[];
-}
-
-export function buildCutoffRows(
-    cutoffs: readonly CardCutoff[],
-    accounts: readonly Account[] | null,
-    today: string,
-): CutoffRows {
-    const timeline = cutoffs
+export function buildCutoffRows(cutoffs: readonly CardCutoff[], today: string): CutoffRow[] {
+    return cutoffs
         .filter((cutoff) => isCredit(cutoff.type))
         .map((cutoff): CutoffRow => {
             return {
@@ -70,15 +55,6 @@ export function buildCutoffRows(
                 dates: cardDates(cutoff, today),
             };
         });
-    const withCutoff = new Set(cutoffs.map((cutoff) => cutoff.accountId));
-    const noCut = sortByName(
-        (accounts ?? []).filter((account) => isCredit(account.type) && !withCutoff.has(account.id)),
-    ).map((account) => ({
-        id: account.id,
-        name: account.name,
-        chargedInCents: chargedDebt(account.balanceInCents),
-    }));
-    return { timeline, noCut };
 }
 
 export interface DaysBadge {

@@ -100,7 +100,7 @@ const QUERY_FIELDS = ["q"];
                     data-testid="movements-empty-accounts"
                 >
                     <div
-                        class="flex w-full max-w-lg flex-col items-center gap-gutter-md rounded-xl border border-outline-variant bg-surface p-gutter-xl text-center"
+                        class="flex w-full max-w-lg flex-col items-center gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-xl text-center"
                     >
                         <div
                             class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-container text-on-primary-container"

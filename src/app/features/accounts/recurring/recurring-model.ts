@@ -26,7 +26,6 @@ export type OccurrenceStatus = Occurrence["status"];
 export type PaymentCategory = NonNullable<RecurringPayment["category"]>;
 
 export const FREQUENCIES: readonly Frequency[] = ["WEEKLY", "MONTHLY", "YEARLY"];
-export const MAX_PAYMENTS = 100;
 export const PAGE_SIZE = 20;
 export const OCCURRENCES_LIMIT = 100;
 export const MONTHS_AROUND = 12;
@@ -78,10 +77,6 @@ export function describeSchedule(payment: Pick<RecurringPayment, "frequency" | "
     );
 }
 
-export function limitReached(total: number): boolean {
-    return total >= MAX_PAYMENTS;
-}
-
 export function frequencyIcon(frequency: Frequency): string {
     return frequency === "WEEKLY" ? "event_repeat" : frequency === "MONTHLY" ? "autorenew" : "calendar_month";
 }
@@ -125,10 +120,6 @@ export function monthWindow(month: string): DateWindow {
 export function shiftMonth(month: string, delta: number, today: string): string | null {
     const target = monthFromIndex(monthIndex(month) + delta);
     return isAllowedMonth(target, today) ? target : null;
-}
-
-export function overdueWindow(today: string): DateWindow {
-    return { from: addCivilDays(today, -OVERDUE_LOOKBACK_DAYS), to: today };
 }
 
 export function detailWindow(today: string): DateWindow {
@@ -368,57 +359,6 @@ export function rowBadges(item: Pick<Occurrence, "status" | "posting">, ctx: Dat
         badges.push(...postingBadges(item.posting, ctx));
     }
     return badges;
-}
-
-export function canViewCycle(posting: Posting | null): boolean {
-    return posting?.statement !== null && posting?.statement !== undefined;
-}
-
-export interface ConfirmResultView {
-    amountInCents: number;
-    posting: Posting;
-    accountId: string;
-    figures: { balanceInCents: number; availableCreditInCents: number | null } | null;
-    movementId: string | null;
-    occurrenceDate: string;
-    recovered: boolean;
-}
-
-export function resultFromConfirmation(confirmation: Confirmation, occurrenceDate: string): ConfirmResultView {
-    return {
-        amountInCents: confirmation.movement.amountInCents,
-        posting: confirmation.posting,
-        accountId: confirmation.account.accountId,
-        figures: {
-            balanceInCents: confirmation.account.balanceInCents,
-            availableCreditInCents: confirmation.account.availableCreditInCents,
-        },
-        movementId: confirmation.movement.id,
-        occurrenceDate,
-        recovered: false,
-    };
-}
-
-export interface FixedMovementBody {
-    type: components["schemas"]["Movement"]["type"];
-    amountInCents: number;
-    accountId: string;
-    description: string;
-    date: string;
-    category: components["schemas"]["Movement"]["category"];
-    postedDate: string;
-}
-
-export function buildFixBody(movement: components["schemas"]["Movement"], postedDate: string): FixedMovementBody {
-    return {
-        type: movement.type,
-        amountInCents: movement.amountInCents,
-        accountId: movement.accountId,
-        description: movement.description,
-        date: movement.date,
-        category: movement.category,
-        postedDate,
-    };
 }
 
 export function nameOfAccount(accounts: ReadonlyMap<string, Account> | null, id: string): string {

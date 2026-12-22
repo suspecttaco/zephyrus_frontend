@@ -10,15 +10,9 @@ import {
 import { ConfirmDialogService, addCivilDays, ModalOutcome, ToastService } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { isUnknownResult } from "../cutoffs/cutoff-model";
-import { fundsMessage, type Movement } from "../movements/movement-model";
+import { fundsMessage } from "../movements/movement-model";
 import { RecurringApi } from "./recurring-api.service";
-import {
-    buildFixBody,
-    postedRangeError,
-    type ConfirmBody,
-    type Confirmation,
-    type Occurrence,
-} from "./recurring-model";
+import type { ConfirmBody, Confirmation, Occurrence } from "./recurring-model";
 import { RECURRING_MESSAGES, RECURRING_TEXTS } from "./recurring-texts";
 
 export type PaymentOutcome =
@@ -37,13 +31,6 @@ export type ResolveOutcome = { kind: "confirmed"; occurrence: Occurrence } | { k
 export type RemoveOutcome =
     { kind: "removed" } | { kind: "gone" } | { kind: "kept" } | { kind: "error"; message: string };
 
-export type FixOutcome =
-    | { kind: "ok"; movement: Movement }
-    | { kind: "invalid"; message: string }
-    | { kind: "gone" }
-    | { kind: "busy" }
-    | { kind: "error"; message: string };
-
 const BODY_FIELDS = ["occurrenceDate", "paidAt", "postedDate", "amountInCents", "description"];
 
 @Injectable({ providedIn: "root" })
@@ -54,7 +41,6 @@ export class RecurringPayments {
     private readonly outcome = inject(ModalOutcome);
     private readonly confirming = signal<ReadonlySet<string>>(new Set());
     private readonly removing = signal<ReadonlySet<string>>(new Set());
-    private readonly fixing = signal<ReadonlySet<string>>(new Set());
 
     isConfirming(paymentId: string, occurrenceDate: string): boolean {
         return this.confirming().has(`${paymentId}:${occurrenceDate}`);
@@ -138,46 +124,6 @@ export class RecurringPayments {
             this.removing.update((ids) => {
                 const next = new Set(ids);
                 next.delete(payment.id);
-                return next;
-            });
-        }
-    }
-
-    isFixing(movementId: string): boolean {
-        return this.fixing().has(movementId);
-    }
-
-    async fixPosting(accountId: string, movementId: string, paidDate: string, postedDate: string): Promise<FixOutcome> {
-        if (this.fixing().has(movementId)) {
-            return { kind: "busy" };
-        }
-        const range = postedRangeError(paidDate, postedDate);
-        if (range !== null) {
-            return { kind: "invalid", message: range };
-        }
-        this.fixing.update((ids) => new Set(ids).add(movementId));
-        try {
-            const current = await firstValueFrom(this.api.getMovement(accountId, movementId));
-            const movement = await firstValueFrom(
-                this.api.updateMovement(accountId, movementId, buildFixBody(current, postedDate)),
-            );
-            this.toasts.show({ variant: "success", message: RECURRING_TEXTS.postingFixed });
-            return { kind: "ok", movement };
-        } catch (error) {
-            if (error instanceof ApiError) {
-                if (error.status === 404) {
-                    return { kind: "gone" };
-                }
-                if (error.status === 400) {
-                    return { kind: "invalid", message: RECURRING_TEXTS.postedRange };
-                }
-                return { kind: "error", message: describeApiError(error) };
-            }
-            return { kind: "error", message: describeApiError(error) };
-        } finally {
-            this.fixing.update((ids) => {
-                const next = new Set(ids);
-                next.delete(movementId);
                 return next;
             });
         }

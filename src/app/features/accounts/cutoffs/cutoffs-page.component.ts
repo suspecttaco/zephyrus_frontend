@@ -69,7 +69,7 @@ import { CUTOFF_TEXTS } from "./cutoffs-texts";
                         <h2 id="cutoff-timeline-title" class="font-headline text-headline-md text-on-surface">
                             {{ texts.timelineTitle }}
                         </h2>
-                        @if (rows().timeline.length === 0) {
+                        @if (rows().length === 0) {
                             <p
                                 class="m-0 rounded-lg border border-outline-variant bg-surface p-gutter-lg text-body-md text-on-surface-variant"
                             >
@@ -81,7 +81,7 @@ import { CUTOFF_TEXTS } from "./cutoffs-texts";
                                 class="m-0 flex list-none flex-col gap-gutter-md p-0"
                                 [attr.aria-label]="texts.timelineRegion"
                             >
-                                @for (row of rows().timeline; track row.id; let i = $index) {
+                                @for (row of rows(); track row.id; let i = $index) {
                                     <li class="zx-item-in" [style.--zx-index]="stagger(i)">
                                         <zx-cutoff-card [row]="row" [canWrite]="canWrite()" />
                                     </li>
@@ -111,7 +111,7 @@ export class CutoffsPageComponent {
 
     protected readonly canWrite = computed(() => this.auth.role() !== "READER");
     protected readonly rows = computed(() =>
-        buildCutoffRows(this.cutoffs() ?? [], this.accounts(), todayCivil(this.now(), this.timeZone)),
+        buildCutoffRows(this.cutoffs() ?? [], todayCivil(this.now(), this.timeZone)),
     );
     protected readonly isEmpty = computed(() => {
         if (this.accountsFailed()) {

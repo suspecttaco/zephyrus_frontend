@@ -7,8 +7,6 @@ export const SHELL_TEXTS = {
     more: "Más",
     moreSections: "Más secciones",
     closeMoreSheet: "Cerrar menú Más",
-    menuPayments: "Menú Pagos",
-    menuHousehold: "Menú Hogar",
     payments: "Pagos",
     household: "Hogar",
     tracking: "Seguimiento",
