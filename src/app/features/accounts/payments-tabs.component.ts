@@ -103,7 +103,12 @@ export class PaymentsTabsComponent {
 
     // Activación manual: las flechas solo mueven el foco; Enter sigue el enlace.
     protected onKey(event: KeyboardEvent): void {
-        const current = TABS.findIndex((item) => item.tab === this.active());
+        const origin = event.currentTarget as HTMLElement;
+        const focused = origin.getAttribute("data-testid") ?? "";
+        const current = Math.max(
+            TABS.findIndex((item) => focused.endsWith(`-${item.tab}`)),
+            0,
+        );
         const last = TABS.length - 1;
         const next =
             event.key === "ArrowRight"
@@ -120,7 +125,7 @@ export class PaymentsTabsComponent {
             return;
         }
         event.preventDefault();
-        const list = (event.currentTarget as HTMLElement).parentElement;
+        const list = origin.parentElement;
         list?.querySelector<HTMLElement>(`[data-testid$="-${target.tab}"]`)?.focus();
     }
 }
