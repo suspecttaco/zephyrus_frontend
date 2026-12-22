@@ -32,7 +32,8 @@ const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const cards = (page: Page) => page.locator("zx-recurring-card");
 const toast = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
-const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
+const calendarMark = (page: Page) => page.locator("[data-testid='month-title'], [data-testid='month-block']");
+const view = (page: Page, name: "pagos" | "calendario") => page.getByTestId(`view-${name}`);
 const today = () => civilToday();
 
 async function open(page: Page, user: Awaited<ReturnType<typeof start>>["user"], url: string) {
@@ -105,7 +106,7 @@ test.describe("pagos recurrentes: lista y alta", () => {
         await expect(cards(page).first()).toContainText("$599.00");
         await expect(cards(page).first()).toContainText("Visa");
         await expect(cards(page).first()).toContainText("Servicios");
-        await expect(cards(page).first()).toContainText("Próximo pago:");
+        await expect(cards(page).first()).toContainText("Próximo pago");
     });
 
     test("el envío vacío marca los campos y no crea nada", async ({ page, request }) => {
@@ -184,7 +185,7 @@ test.describe("pagos recurrentes: lista y alta", () => {
         await expect(page.getByLabel("Día de pago")).toHaveValue("30");
     });
 
-    test("con 100 pagos el botón de alta queda inactivo y la API rechaza el 101", async ({ page, request }) => {
+    test("con 100 pagos la alta sigue enlazada, sin leyenda, y la API rechaza el 101", async ({ page, request }) => {
         const { user, api, visa } = await setup(page, request);
         for (let index = 0; index < 100; index++) {
             await api.createRecurring({
@@ -205,8 +206,11 @@ test.describe("pagos recurrentes: lista y alta", () => {
         expect(extra.status).toBe(409);
         expect(extra.body.error?.code).toBe("conflict");
         await open(page, user, "/pagos-recurrentes");
-        await expect(page.getByTestId("limit-legend")).toHaveText("Llegaste al máximo de 100 pagos recurrentes");
-        await expect(page.getByTestId("new-payment")).toHaveAttribute("aria-disabled", "true");
+        await expect(page.getByTestId("limit-legend")).toHaveCount(0);
+        await expect(page.getByTestId("new-payment")).toHaveAttribute("href", "/pagos-recurrentes/nuevo");
+        await expect(page.getByTestId("payment-count")).toHaveText("100 pagos recurrentes");
+        await expect(cards(page)).toHaveCount(20);
+        await expect(page.getByTestId("recurring-pager")).toBeVisible();
     });
 
     test("el pago de otro usuario responde 404 y el detalle dice que no lo encuentra", async ({ page, request }) => {
@@ -215,7 +219,7 @@ test.describe("pagos recurrentes: lista y alta", () => {
         const other = await registerViaApi(request, newUser("Otra Persona"));
         await open(page, other, `/pagos-recurrentes/${payment.id}`);
         await expect(page.getByText("No encontramos este pago")).toBeVisible();
-        await expect(page.getByRole("link", { name: "Volver a pagos recurrentes" })).toBeVisible();
+        await expect(page.getByRole("link", { name: "Volver a Pagos recurrentes" })).toBeVisible();
     });
 
     test("un error 500 simulado muestra el error y «Reintentar» recupera la lista", async ({ page, request }) => {
@@ -429,11 +433,8 @@ test.describe("pagos recurrentes: detalle, edición y baja", () => {
     });
 });
 
-test.describe("pagos recurrentes: calendario y vencidos aviso", () => {
-    test("un pago vencido avisa en la lista y el aviso lleva al calendario del mes con pendientes", async ({
-        page,
-        request,
-    }) => {
+test.describe("pagos recurrentes: calendario", () => {
+    test("un pago vencido aparece como pendiente en el calendario del mes", async ({ page, request }) => {
         const { user, api, visa } = await setup(page, request);
         const past = civilToday(-3);
         await api.createRecurring({
@@ -443,18 +444,18 @@ test.describe("pagos recurrentes: calendario y vencidos aviso", () => {
             payDay: dayOfMonth(past),
             startDate: past,
         });
-        await open(page, user, "/pagos-recurrentes");
-        const notice = page.locator("zx-overdue-notice");
-        await expect(notice).toContainText("Tienes 1 pago vencido");
-        await notice.getByRole("link", { name: "Ver vencidos" }).click();
-        await expect(page).toHaveURL(/vista=calendario/);
-        await expect(page).toHaveURL(/estado=pendientes/);
-        await expect(tab(page, "Calendario")).toHaveAttribute("aria-selected", "true");
-        await expect(page.locator("zx-occurrence-list [data-testid='occurrence-row']")).toHaveCount(1);
-        await expect(page.getByText("Vencido", { exact: true })).toBeVisible();
+        await open(page, user, "/pagos-recurrentes?vista=calendario&estado=pendientes");
+        await expect(view(page, "calendario")).toHaveAttribute("aria-current", "page");
+        const rows = page.locator("[data-testid='occurrence-row']");
+        await expect(rows).toHaveCount(1);
+        await expect(rows.first()).toContainText(/Venc/);
     });
 
-    test("el calendario navega de mes, vuelve con «Este mes» y no pasa de 12 meses", async ({ page, request }) => {
+    test("el calendario navega de mes, vuelve con «Este mes» y no pasa de 12 meses", async ({
+        page,
+        request,
+    }, info) => {
+        test.skip(info.project.name !== "desktop", "El calendario móvil no navega de mes");
         const { user, api, visa } = await setup(page, request);
         await seedInternet(api, visa.id);
         await open(page, user, "/pagos-recurrentes?vista=calendario");
@@ -469,19 +470,18 @@ test.describe("pagos recurrentes: calendario y vencidos aviso", () => {
             await page.getByRole("button", { name: "Mes siguiente" }).click();
         }
         await expect(page.getByRole("button", { name: "Mes siguiente" })).toHaveAttribute("aria-disabled", "true");
-        await expect(page.getByTestId("month-limit")).toContainText("12 meses adelante");
     });
 
-    test("cambiar de pestaña nunca deja dos contenidos a la vez", async ({ page, request }) => {
+    test("cambiar de vista nunca deja dos contenidos a la vez", async ({ page, request }) => {
         const { user, api, visa } = await setup(page, request);
         await seedInternet(api, visa.id);
         await open(page, user, "/pagos-recurrentes");
         await expect(cards(page)).toHaveCount(1);
-        await tab(page, "Calendario").click();
-        await expect(page.locator("#recurring-panel-pagos")).toBeHidden();
-        await expect(page.locator("#recurring-panel-calendario")).toBeVisible();
-        await tab(page, "Pagos").click();
-        await expect(page.locator("#recurring-panel-calendario")).toBeHidden();
+        await view(page, "calendario").click();
+        await expect(calendarMark(page)).toBeVisible();
+        await expect(cards(page)).toHaveCount(0);
+        await view(page, "pagos").click();
+        await expect(calendarMark(page)).toHaveCount(0);
         await expect(cards(page)).toHaveCount(1);
     });
 });
@@ -525,7 +525,7 @@ test.describe("pagos recurrentes: aspecto", () => {
             const surface = await card.locator("article").evaluate((el) => getComputedStyle(el).backgroundColor);
             const name = await card.locator("h3").evaluate((el) => getComputedStyle(el).color);
             expect(contrast(name, surface)).toBeGreaterThanOrEqual(4.5);
-            const badge = card.locator("zx-badge").first();
+            const badge = card.locator("span.rounded-full").first();
             const pill = await badge.evaluate((el) => ({
                 color: getComputedStyle(el).color,
                 background: getComputedStyle(el).backgroundColor,
@@ -536,7 +536,7 @@ test.describe("pagos recurrentes: aspecto", () => {
                 card.getByRole("link", { name: /^Confirmar/ }),
                 card.getByRole("link", { name: /^Editar/ }),
                 card.getByRole("button", { name: /^Dar de baja/ }),
-                tab(page, "Calendario"),
+                view(page, "calendario"),
             ]) {
                 await expect.poll(async () => (await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.99);
             }
@@ -570,10 +570,10 @@ test.describe("pagos recurrentes: aspecto", () => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await open(page, user, "/pagos-recurrentes");
         await expect(cards(page)).toHaveCount(1);
-        const item = page.locator("zx-recurring-list-page ul > li").first();
+        const item = page.locator("zx-recurring-list-page ul[role='list'] > li").first();
         expect(await item.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
-        await tab(page, "Calendario").click();
-        await expect(page.getByTestId("month-title")).toBeVisible();
+        await view(page, "calendario").click();
+        await expect(calendarMark(page)).toBeVisible();
     });
 
     test("el foco queda en un lugar útil: el primer campo inválido del alta", async ({ page, request }) => {
@@ -581,5 +581,66 @@ test.describe("pagos recurrentes: aspecto", () => {
         await open(page, user, "/pagos-recurrentes/nuevo");
         await page.getByRole("button", { name: "Crear pago recurrente" }).click();
         await expect(page.getByLabel("Nombre")).toBeFocused();
+    });
+});
+
+test.describe("pagos recurrentes: móvil", () => {
+    test.use({ viewport: { width: 412, height: 900 } });
+
+    test("la cabecera trae la flecha, «Nuevo pago» y la lista calca la tarjeta móvil sin desbordar", async ({
+        page,
+        request,
+    }) => {
+        const { user, api, visa } = await setup(page, request);
+        await seedInternet(api, visa.id);
+        await open(page, user, "/pagos-recurrentes");
+        const header = page.getByTestId("header-context");
+        await expect(header.getByTestId("header-context-title")).toHaveText("Pagos recurrentes");
+        const action = header.getByTestId("header-action");
+        await expect(action).toHaveText(/Nuevo pago/);
+        await expect.poll(async () => (await action.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.99);
+        await expect(page.getByRole("heading", { name: "Pagos recurrentes", level: 1 })).toBeAttached();
+        await expect(page.getByText("Pagos · Pagos periódicos")).toBeVisible();
+        await expect(page.getByTestId("more-filters")).toHaveCount(0);
+        await expect(cards(page)).toHaveCount(1);
+        await expect(cards(page).first()).toContainText("Cuenta · Categoría");
+        await expect(cards(page).first()).toContainText("Visa · Servicios");
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await action.click();
+        await expect(page).toHaveURL("/pagos-recurrentes/nuevo");
+    });
+
+    test("el calendario móvil muestra el bloque del mes con su total y filas que abren el detalle", async ({
+        page,
+        request,
+    }) => {
+        const { user, api, visa } = await setup(page, request);
+        const payment = await seedInternet(api, visa.id);
+        await open(page, user, "/pagos-recurrentes");
+        await view(page, "calendario").click();
+        const block = page.getByTestId("month-block");
+        await expect(block).toBeVisible();
+        await expect(block.getByTestId("month-total")).toContainText("Total: $");
+        await expect(page.getByRole("button", { name: "Mes siguiente" })).toHaveCount(0);
+        await block.getByTestId("occurrence-row").first().getByRole("link").click();
+        await expect(page).toHaveURL(`/pagos-recurrentes/${payment.id}`);
+    });
+
+    test("el detalle móvil trae «Confirmar» en la cabecera y la ficha con sus filas de ocurrencia", async ({
+        page,
+        request,
+    }) => {
+        const { user, api, visa } = await setup(page, request);
+        const payment = await seedInternet(api, visa.id);
+        await open(page, user, `/pagos-recurrentes/${payment.id}`);
+        const header = page.getByTestId("header-context");
+        await expect(header.getByTestId("header-context-title")).toHaveText("Internet");
+        await expect(page.getByText("Configuración del pago")).toBeVisible();
+        await expect(page.getByText("Asiento en el banco")).toBeVisible();
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await header.getByTestId("header-action").click();
+        await expect(page).toHaveURL(
+            new RegExp(`/pagos-recurrentes/${payment.id}/confirmar\\?ocurrencia=\\d{4}-\\d{2}-\\d{2}&origen=detalle$`),
+        );
     });
 });

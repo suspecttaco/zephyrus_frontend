@@ -1,12 +1,14 @@
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { BreakpointObserver } from "@angular/cdk/layout";
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
+import { of } from "rxjs";
 import { AuthService, type GlobalRole } from "@app/core/auth";
-import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { ConfirmDialogService, HeaderContext, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { creditAccount } from "../account-fixtures";
 import { confirmedOccurrence, INTERNET_ID, occurrence, occurrencePage, payment, VISA_ID } from "./recurring-fixtures";
@@ -14,7 +16,7 @@ import type { RecurringPayment } from "./recurring-model";
 import { RecurringDetailPageComponent } from "./recurring-detail-page.component";
 import { API, failure, found, MX, settle, TODAY_NOW } from "./recurring-testing";
 
-async function open(url = `/pagos-recurrentes/${INTERNET_ID}`, role: GlobalRole = "MEMBER") {
+async function open(url = `/pagos-recurrentes/${INTERNET_ID}`, role: GlobalRole = "MEMBER", phone = false) {
     const confirm = vi.fn().mockResolvedValue(true);
     TestBed.configureTestingModule({
         providers: [
@@ -28,6 +30,7 @@ async function open(url = `/pagos-recurrentes/${INTERNET_ID}`, role: GlobalRole 
             provideHttpClientTesting(),
             { provide: AuthService, useValue: { status: signal("authenticated"), role: signal(role) } },
             { provide: ConfirmDialogService, useValue: { confirm } },
+            { provide: BreakpointObserver, useValue: { observe: () => of({ matches: phone, breakpoints: {} }) } },
             { provide: NOW, useValue: () => TODAY_NOW },
             { provide: TIME_ZONE, useValue: MX },
         ],
@@ -70,7 +73,7 @@ afterEach(() => {
 describe("RecurringDetailPageComponent", () => {
     it("muestra el esqueleto y luego los datos del pago con su cuenta, categoría y demora", async () => {
         const v = await open();
-        expect(v.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(v.el.querySelector("zx-recurring-skeleton")).not.toBeNull();
         await v.load();
         expect(query(v.el, "h1").textContent.trim()).toBe("Internet");
         const text = v.text();
@@ -153,7 +156,7 @@ describe("RecurringDetailPageComponent", () => {
         const bad = await open("/pagos-recurrentes/abc");
         expect(bad.text()).toContain("No encontramos este pago");
         bad.http.expectNone(`${API}/pagos-recurrentes/abc`);
-        expect(bad.link("Volver a pagos recurrentes")?.getAttribute("href")).toBe("/pagos-recurrentes");
+        expect(bad.link("Volver a Pagos recurrentes")?.getAttribute("href")).toBe("/pagos-recurrentes");
         document.body.replaceChildren();
         TestBed.resetTestingModule();
 
@@ -216,11 +219,102 @@ describe("RecurringDetailPageComponent", () => {
             payment(),
             occurrencePage([confirmedOccurrence({ date: "2026-11-12" }), occurrence({ date: "2027-01-12" })]),
         );
-        [...v.el.querySelectorAll<HTMLButtonElement>("zx-chip-group button")]
-            .find((b) => b.textContent.trim() === "Confirmados")
-            ?.click();
+        query(v.el, "[data-testid='status-confirmados']").click();
         await settle(v.harness.fixture);
         expect(v.router.url).toBe(`/pagos-recurrentes/${INTERNET_ID}?estado=confirmados`);
         expect(v.el.querySelectorAll("[data-testid='occurrence-row']")).toHaveLength(1);
+    });
+
+    it("la ficha de escritorio trae migas, kicker, nombre, esquema, seis cifras y las tres acciones como botones redondeados", async () => {
+        const v = await open();
+        await v.load();
+        expect(spacedText(query(v.el, "[data-testid='back-to-list']"))).toBe("Volver a Pagos recurrentes");
+        const card = query(v.el, "section[aria-label='Datos del pago recurrente']");
+        expect(spacedText(card)).toContain("Pago recurrente · Servicios");
+        const labels = [...card.querySelectorAll("dt")].map((dt) => dt.textContent.trim());
+        expect(labels).toEqual([
+            "Monto",
+            "Próximo pago",
+            "Cuenta de cargo",
+            "Categoría",
+            "Fecha de inicio",
+            "Asiento en el banco",
+        ]);
+        const values = [...card.querySelectorAll("dd")].map((dd) => spacedText(dd));
+        expect(values).toEqual([
+            "$599.00",
+            "12 ene 2027 En 29 días",
+            "Visa",
+            "Servicios",
+            "12 nov 2026",
+            "Se asienta 4 días después",
+        ]);
+        expect(query(card, "dd .font-mono, dd.font-mono").className).toContain("text-title-lg");
+        for (const id of ["confirm-next", "edit-payment", "remove-payment"]) {
+            expect(query(card, `[data-testid='${id}']`).classList.contains("rounded-full"), id).toBe(true);
+        }
+        expect(query(card, "[data-testid='confirm-next']").className).toContain("bg-primary");
+        expect(query(card, "[data-testid='remove-payment']").className).toContain("text-error");
+        expect(query(card, "dl").className).toContain("lg:grid-cols-3");
+    });
+
+    it("«Ocurrencias» trae los chips «Todos / Por confirmar / Confirmados» de 44 px y el paginador solo con varias páginas", async () => {
+        const v = await open();
+        await v.load(payment(), occurrencePage([occurrence({ date: "2027-01-12" })], { totalPages: 2, total: 21 }));
+        expect(query(v.el, "#recurring-occurrences-title").textContent.trim()).toBe("Ocurrencias");
+        const chips = [...v.el.querySelectorAll<HTMLElement>("[data-testid^='status-']")];
+        expect(chips.map((chip) => chip.textContent.trim())).toEqual(["Todos", "Por confirmar", "Confirmados"]);
+        expect(chips[0].getAttribute("aria-pressed")).toBe("true");
+        expect(chips.every((chip) => chip.classList.contains("min-h-11"))).toBe(true);
+        expect(v.el.querySelector("zx-movements-pager")).not.toBeNull();
+    });
+
+    it("las secciones de la ficha entran escalonadas", async () => {
+        const v = await open();
+        await v.load();
+        const indexes = [...v.el.querySelectorAll<HTMLElement>(".zx-item-in")]
+            .filter((node) => node.style.getPropertyValue("--zx-index") !== "")
+            .map((node) => node.style.getPropertyValue("--zx-index"));
+        expect(indexes).toContain("1");
+        expect(indexes).toContain("2");
+    });
+
+    it("en móvil conecta la cabecera con el nombre y «Confirmar» enlazado a la próxima ocurrencia", async () => {
+        const v = await open(undefined, "MEMBER", true);
+        await v.load();
+        const value = TestBed.inject(HeaderContext).value();
+        expect(value?.title).toBe("Internet");
+        expect(value?.backLabel).toBe("Volver a Pagos recurrentes");
+        expect(value?.backLink).toBe("/pagos-recurrentes");
+        expect(value?.action).toEqual({
+            label: "Confirmar",
+            link: ["/pagos-recurrentes", INTERNET_ID, "confirmar"],
+            queryParams: { ocurrencia: "2027-01-12", origen: "detalle" },
+        });
+        await v.router.navigateByUrl("/pagos-recurrentes");
+        await settle(v.harness.fixture);
+        expect(TestBed.inject(HeaderContext).value()).toBeNull();
+    });
+
+    it("en móvil la ficha trae hero, «Configuración del pago» y las ocurrencias como filas", async () => {
+        const v = await open(undefined, "MEMBER", true);
+        await v.load();
+        expect(v.el.querySelector("[data-testid='back-to-list']")).toBeNull();
+        const text = v.text();
+        expect(text).toContain("Pago recurrente · Servicios");
+        expect(text).toContain("Monto");
+        expect(text).toContain("Confirmar próximo pago");
+        expect(text).toContain("Configuración del pago");
+        expect(text).toContain("12 ene 2027 (En 29 días)");
+        expect(text).toContain("Asiento en el banco");
+        expect(text).toContain("enero de 2027 En 29 días · $599.00 Confirmar");
+        expect(query(v.el, "[data-testid='remove-payment']").className).toContain("bg-error-container");
+        expect(query(v.el, "h1").className).toContain("text-display-lg-mobile");
+    });
+
+    it("un lector no tiene acción en la cabecera móvil", async () => {
+        const v = await open(undefined, "READER", true);
+        await v.load();
+        expect(TestBed.inject(HeaderContext).value()?.action).toBeUndefined();
     });
 });

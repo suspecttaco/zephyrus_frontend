@@ -181,6 +181,26 @@ describe("AppHeaderComponent", () => {
             expect(right).toEqual(["ZX-REGISTER-MENU", "ZX-NOTIFICATION-BELL"]);
         });
 
+        it("con una acción como enlace la pinta de 44 px a la izquierda de la campana y sin el menú Registrar", () => {
+            const { fixture, root } = setup();
+            TestBed.inject(HeaderContext).connect({
+                ...detail,
+                action: { label: "Nuevo pago", icon: "add", link: "/pagos-recurrentes/nuevo" },
+            });
+            fixture.detectChanges();
+            const bar = query(root, "[data-testid='header-context']");
+            const action = query(bar, "[data-testid='header-action']");
+            expect(action.tagName).toBe("A");
+            expect(action.getAttribute("href")).toBe("/pagos-recurrentes/nuevo");
+            for (const name of ["min-h-11", "rounded-full", "bg-primary", "text-on-primary", "px-3.5", "gap-1.5"]) {
+                expect(action.classList.contains(name), name).toBe(true);
+            }
+            expect(action.textContent).toContain("add");
+            expect(action.textContent).toContain("Nuevo pago");
+            const right = [...bar.querySelectorAll(":scope > div:last-child > *")].map((child) => child.tagName);
+            expect(right).toEqual(["A", "ZX-NOTIFICATION-BELL"]);
+        });
+
         it("la barra móvil de siempre solo se ve desde 768 px mientras haya detalle (tabletas)", () => {
             const { fixture, root } = setup();
             TestBed.inject(HeaderContext).connect(detail);

@@ -1,9 +1,11 @@
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { BreakpointObserver } from "@angular/cdk/layout";
 import { Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
+import { of } from "rxjs";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { creditAccount } from "../account-fixtures";
@@ -15,7 +17,6 @@ import { API, failure, MX, settle, TODAY_NOW } from "./recurring-testing";
 @Component({
     imports: [RecurringCalendarComponent],
     template: `<zx-recurring-calendar
-        [active]="active()"
         [monthParam]="month()"
         [status]="status()"
         [page]="page()"
@@ -27,7 +28,6 @@ import { API, failure, MX, settle, TODAY_NOW } from "./recurring-testing";
     />`,
 })
 class HostComponent {
-    readonly active = signal(true);
     readonly month = signal("");
     readonly status = signal<StatusFilter>("todos");
     readonly page = signal(1);
@@ -37,10 +37,11 @@ class HostComponent {
     readonly pages: number[] = [];
 }
 
-function setup(configure: (host: HostComponent) => void = () => undefined) {
+function setup(configure: (host: HostComponent) => void = () => undefined, phone = false) {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([]),
+            { provide: BreakpointObserver, useValue: { observe: () => of({ matches: phone, breakpoints: {} }) } },
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
             { provide: NOW, useValue: () => TODAY_NOW },
@@ -67,6 +68,10 @@ function setup(configure: (host: HostComponent) => void = () => undefined) {
         paymentsReq: () =>
             http.expectOne((r) => r.url === `${API}/pagos-recurrentes` && r.params.get("limit") === "100"),
         nav: (label: string) => query(el, `button[aria-label='${label}']`) as HTMLButtonElement,
+        status: (name: string) =>
+            [...el.querySelectorAll<HTMLButtonElement>("[data-testid^='status-']")].find(
+                (b) => b.textContent.trim() === name,
+            ),
     };
 }
 
@@ -75,13 +80,8 @@ afterEach(() => {
 });
 
 describe("RecurringCalendarComponent", () => {
-    it("inactivo no pide nada y al activarse pide el mes actual y los pagos con límite 100", async () => {
-        const v = setup((host) => {
-            host.active.set(false);
-        });
-        await settle(v.fixture);
-        v.http.expectNone((r) => r.url.startsWith(`${API}/pagos-recurrentes`));
-        v.host.active.set(true);
+    it("al montarse pide el mes actual con límite 20 y los pagos con límite 100", async () => {
+        const v = setup();
         await settle(v.fixture);
         const req = v.occurrencesReq("2026-12-01");
         expect(req.request.params.get("to")).toBe("2027-01-01");
@@ -93,15 +93,15 @@ describe("RecurringCalendarComponent", () => {
     it("muestra el esqueleto, luego el título del mes y el conteo", async () => {
         const v = setup();
         await settle(v.fixture);
-        expect(v.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(v.el.querySelector("zx-recurring-skeleton")).not.toBeNull();
         v.occurrencesReq().flush(
             occurrencePage([occurrence({ date: "2026-12-20" }), confirmedOccurrence({ date: "2026-12-12" })]),
         );
         v.paymentsReq().flush(paymentPage([payment()]));
         await settle(v.fixture);
-        expect(v.el.querySelector("zx-skeleton")).toBeNull();
+        expect(v.el.querySelector("zx-recurring-skeleton")).toBeNull();
         expect(query(v.el, "[data-testid='month-title']").textContent.trim()).toBe("diciembre de 2026");
-        expect(spacedText(v.el)).toContain("2 pagos en el mes");
+        expect(query(v.el, "[data-testid='month-count']").textContent.trim()).toBe("2 pagos en el mes");
         expect(v.el.querySelectorAll("[data-testid='occurrence-row']")).toHaveLength(2);
     });
 
@@ -143,9 +143,7 @@ describe("RecurringCalendarComponent", () => {
         expect(v.nav("Mes siguiente").getAttribute("aria-disabled")).toBe("true");
         v.nav("Mes siguiente").click();
         expect(v.host.months).toEqual([]);
-        expect(query(v.el, "[data-testid='month-limit']").textContent.trim()).toBe(
-            "Solo se puede consultar hasta 12 meses adelante.",
-        );
+        expect(v.el.querySelector("[data-testid='month-limit']")).toBeNull();
     });
 
     it("sin ocurrencias muestra el vacío del mes", async () => {
@@ -157,7 +155,7 @@ describe("RecurringCalendarComponent", () => {
         expect(spacedText(query(v.el, "zx-empty-state"))).toContain("No hay pagos este mes");
     });
 
-    it("el filtro de estado actúa sobre la página y dice «Mostrando X de Y»", async () => {
+    it("el filtro de estado actúa sobre la página y el conteo sigue siendo el del mes", async () => {
         const v = setup((host) => {
             host.status.set("confirmados");
         });
@@ -166,12 +164,47 @@ describe("RecurringCalendarComponent", () => {
         v.paymentsReq().flush(paymentPage([payment()]));
         await settle(v.fixture);
         expect(v.el.querySelectorAll("[data-testid='occurrence-row']")).toHaveLength(1);
-        expect(spacedText(v.el)).toContain("Mostrando 1 de 2");
-        const chip = [...v.el.querySelectorAll<HTMLButtonElement>("zx-chip-group button")].find(
-            (b) => b.textContent.trim() === "Por confirmar",
-        );
-        chip?.click();
+        expect(spacedText(v.el)).toContain("2 pagos en el mes");
+        expect(v.status("Confirmados")?.getAttribute("aria-pressed")).toBe("true");
+        v.status("Por confirmar")?.click();
         expect(v.host.statuses).toEqual(["pendientes"]);
+    });
+
+    it("la cabecera del mes calca el diseño: flechas de 44 px, título headline-md, «Este mes» y chips de 44 px", async () => {
+        const v = setup();
+        await settle(v.fixture);
+        v.occurrencesReq().flush(occurrencePage([occurrence({ date: "2026-12-20" })]));
+        v.paymentsReq().flush(paymentPage([payment()]));
+        await settle(v.fixture);
+        for (const label of ["Mes anterior", "Mes siguiente"]) {
+            for (const name of ["h-11", "w-11", "rounded-md", "border"]) {
+                expect(v.nav(label).classList.contains(name), `${label} ${name}`).toBe(true);
+            }
+        }
+        const title = query(v.el, "[data-testid='month-title']");
+        expect(title.tagName).toBe("H2");
+        expect(title.classList.contains("text-headline-md")).toBe(true);
+        const names = [...v.el.querySelectorAll("[data-testid^='status-']")].map((b) => b.textContent.trim());
+        expect(names).toEqual(["Todos", "Por confirmar", "Confirmados"]);
+        expect(v.status("Todos")?.className).toContain("bg-primary");
+        expect(v.status("Todos")?.classList.contains("min-h-11")).toBe(true);
+    });
+
+    it("agrupa por día con «Hoy · …» en el día actual y el nombre enlaza al detalle", async () => {
+        const v = setup();
+        await settle(v.fixture);
+        v.occurrencesReq().flush(
+            occurrencePage([occurrence({ date: "2026-12-14" }), occurrence({ date: "2026-12-20" })]),
+        );
+        v.paymentsReq().flush(paymentPage([payment({ nextDueDate: "2026-12-14" })]));
+        await settle(v.fixture);
+        const headings = [...v.el.querySelectorAll("[data-testid='day-heading']")].map((h) => spacedText(h));
+        expect(headings).toEqual(["Hoy · Lunes, 14 de diciembre", "Domingo, 20 de diciembre"]);
+        const row = query(v.el, "[data-testid='occurrence-row']");
+        expect(query(row, "a").getAttribute("href")).toBe("/pagos-recurrentes/7b0f6d52-7d9c-4a45-8b7b-2d1d5b3e8c01");
+        expect(spacedText(row)).toContain("Visa · Servicios");
+        expect(spacedText(row)).toContain("Por confirmar");
+        expect(spacedText(row)).toContain("Hoy");
     });
 
     it("si el filtro deja la página vacía lo dice sin vaciar la lista de otras páginas", async () => {
@@ -183,7 +216,7 @@ describe("RecurringCalendarComponent", () => {
         v.paymentsReq().flush(paymentPage([payment()]));
         await settle(v.fixture);
         expect(spacedText(v.el)).toContain("Ningún pago de esta página tiene ese estado.");
-        expect(v.el.querySelector("zx-pagination")).not.toBeNull();
+        expect(v.el.querySelector("zx-movements-pager")).not.toBeNull();
     });
 
     it("un error 500 muestra el estado de error y «Reintentar» vuelve a pedir", async () => {
@@ -213,5 +246,41 @@ describe("RecurringCalendarComponent", () => {
         v.paymentsReq().flush(paymentPage([]));
         await settle(v.fixture);
         expect(v.host.pages).toEqual([2]);
+    });
+
+    it("en móvil pide un solo bloque de hasta 100 ocurrencias y no pide los pagos", async () => {
+        const v = setup(undefined, true);
+        await settle(v.fixture);
+        const req = v.occurrencesReq("2026-12-01");
+        expect(req.request.params.get("limit")).toBe("100");
+        req.flush(occurrencePage([]));
+        v.http.expectNone((r) => r.url === `${API}/pagos-recurrentes`);
+    });
+
+    it("en móvil pinta «Diciembre 2026», el total y filas enlazadas sin navegación de mes ni chips", async () => {
+        const v = setup((host) => {
+            host.month.set("2027-02");
+        }, true);
+        await settle(v.fixture);
+        v.occurrencesReq("2026-12-01").flush(
+            occurrencePage([
+                occurrence({ date: "2026-12-14", amountInCents: 59_900 }),
+                occurrence({ date: "2026-12-20", amountInCents: 850_000, name: "Renta" }),
+            ]),
+        );
+        await settle(v.fixture);
+        const block = query(v.el, "[data-testid='month-block']");
+        expect(block.querySelector("h2")?.textContent.trim()).toBe("Diciembre 2026");
+        expect(query(block, "[data-testid='month-total']").textContent.trim()).toBe("Total: $9,099.00");
+        const rows = [...block.querySelectorAll("[data-testid='occurrence-row'] a")];
+        expect(rows.map((row) => spacedText(row))).toEqual([
+            "14 dic · Hoy Internet · Visa $599.00",
+            "20 dic · En 6 días Renta · Visa $8,500.00",
+        ]);
+        expect(rows[0].getAttribute("href")).toBe("/pagos-recurrentes/7b0f6d52-7d9c-4a45-8b7b-2d1d5b3e8c01");
+        expect(rows[0].className).toContain("bg-secondary-container/40");
+        expect(rows[1].className).toContain("bg-surface-container-low");
+        expect(v.el.querySelector("button[aria-label='Mes anterior']")).toBeNull();
+        expect(v.el.querySelector("[data-testid^='status-']")).toBeNull();
     });
 });

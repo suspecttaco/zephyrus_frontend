@@ -60,17 +60,17 @@ describe("PaymentsTabsComponent", () => {
         expect(el.querySelector("[data-testid='payments-tabs-segmented']")).toBeNull();
     });
 
-    it("con el diseño «responsive» la barra se oculta bajo 768 px y el control rounded-2xl de dos columnas solo se ve ahí", () => {
+    it("con el diseño «responsive» la barra se oculta bajo 768 px y el control rounded-lg de dos columnas solo se ve ahí", () => {
         const { el, bar } = setup("recurrentes", "responsive");
         expect(bar().classList.contains("max-md:hidden")).toBe(true);
         const segmented = query(el, "[data-testid='payments-tabs-segmented']");
-        for (const name of ["grid", "grid-cols-2", "p-1", "rounded-2xl", "md:hidden", "bg-surface-container"]) {
+        for (const name of ["grid", "grid-cols-2", "p-1", "rounded-lg", "md:hidden", "bg-surface-container"]) {
             expect(segmented.classList.contains(name), name).toBe(true);
         }
         expect(segmented.getAttribute("aria-label")).toBe("Subsecciones de pagos");
         const active = query(segmented, "#payments-segment-recurrentes");
         const inactive = query(segmented, "#payments-segment-cortes");
-        for (const name of ["min-h-11", "rounded-xl", "bg-surface", "shadow-sm", "font-semibold"]) {
+        for (const name of ["min-h-11", "rounded-md", "bg-surface", "shadow-sm", "font-semibold"]) {
             expect(active.classList.contains(name), name).toBe(true);
         }
         expect(inactive.classList.contains("text-on-surface-variant")).toBe(true);

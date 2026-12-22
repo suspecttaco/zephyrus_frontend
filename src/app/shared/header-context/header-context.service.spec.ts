@@ -26,4 +26,11 @@ describe("HeaderContext", () => {
         first();
         expect(context.value()).toBe(second);
     });
+
+    it("conserva la acción de la vista conectada", () => {
+        const context = TestBed.inject(HeaderContext);
+        const action = { label: "Nuevo pago", icon: "add", link: "/pagos-recurrentes/nuevo" };
+        context.connect({ ...detail, action });
+        expect(context.value()?.action).toBe(action);
+    });
 });

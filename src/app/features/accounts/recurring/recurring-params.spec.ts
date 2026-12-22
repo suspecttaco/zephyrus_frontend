@@ -151,3 +151,23 @@ describe("isPaymentId", () => {
         expect(isPaymentId(null)).toBe(false);
     });
 });
+
+describe("serializeRecurringParams: selector de vista", () => {
+    it("cambiar de vista deja los demás parámetros y reinicia la página", () => {
+        const parsed = parseRecurringParams(
+            new URLSearchParams("mes=2027-02&estado=pendientes&pagina=3&frecuencia=WEEKLY"),
+            "2026-12-14",
+        );
+        expect(serializeRecurringParams({ ...parsed, view: "calendario", page: 1 })).toEqual({
+            vista: "calendario",
+            mes: "2027-02",
+            estado: "pendientes",
+            pagina: null,
+            frecuencia: "WEEKLY",
+            cuenta: null,
+            categoria: null,
+            orden: null,
+        });
+        expect(serializeRecurringParams({ ...parsed, view: "pagos", page: 1 })["vista"]).toBeNull();
+    });
+});

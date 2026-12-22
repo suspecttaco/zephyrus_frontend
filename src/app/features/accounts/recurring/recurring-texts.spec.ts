@@ -58,4 +58,16 @@ describe("RECURRING_TEXTS y RECURRING_MESSAGES", () => {
         expect(RECURRING_TEXTS.processingDelay(4)).toBe("Se asienta 4 días después");
         expect(RECURRING_TEXTS.processingDelay(1)).toBe("Se asienta 1 día después");
     });
+
+    it("los textos de la calca coinciden con el diseño", () => {
+        expect(RECURRING_TEXTS.kicker).toBe("Pagos · Pagos periódicos");
+        expect(RECURRING_TEXTS.newPaymentShort).toBe("Nuevo pago");
+        expect(RECURRING_TEXTS.backToList).toBe("Volver a Pagos recurrentes");
+        expect(RECURRING_TEXTS.detailKicker("Servicios")).toBe("Pago recurrente · Servicios");
+        expect(RECURRING_TEXTS.monthTotal("$9,598.00")).toBe("Total: $9,598.00");
+        expect(RECURRING_TEXTS.settingsTitle).toBe("Configuración del pago");
+        expect(RECURRING_TEXTS.accountAndCategory).toBe("Cuenta · Categoría");
+        expect(RECURRING_TEXTS.monthCount(3)).toBe("3 pagos en el mes");
+        expect(RECURRING_TEXTS.paymentCount(1)).toBe("1 pago recurrente");
+    });
 });

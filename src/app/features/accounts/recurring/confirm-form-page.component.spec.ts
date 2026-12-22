@@ -359,7 +359,7 @@ describe("ConfirmFormPageComponent: envío", () => {
         v.http.expectOne(`${API}/accounts`).flush([VISA]);
         await settle(v.harness.fixture);
         expect(v.formError()).toContain("Este pago o su cuenta ya no existen.");
-        expect(v.formError()).toContain("Volver a pagos recurrentes");
+        expect(v.formError()).toContain("Volver a Pagos recurrentes");
     });
 
     it("400 sin details marca la fecha de asiento", async () => {

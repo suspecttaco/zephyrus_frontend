@@ -1,13 +1,15 @@
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { BreakpointObserver } from "@angular/cdk/layout";
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
+import { of } from "rxjs";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole } from "@app/core/auth";
-import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
-import { query, spacedText } from "@app/testing/dom";
+import { ConfirmDialogService, HeaderContext, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { query, queryButton, spacedText } from "@app/testing/dom";
 import { account, creditAccount } from "../account-fixtures";
 import type { Account } from "../account-model";
 import {
@@ -30,6 +32,7 @@ const DEBITO = account({ id: DEBITO_ID, name: "Nómina" });
 interface Options {
     role?: GlobalRole;
     confirm?: boolean;
+    phone?: boolean;
 }
 
 async function open(url = "/pagos-recurrentes", options: Options = {}) {
@@ -49,6 +52,10 @@ async function open(url = "/pagos-recurrentes", options: Options = {}) {
                 useValue: { status: signal("authenticated"), role: signal(options.role ?? "MEMBER") },
             },
             { provide: ConfirmDialogService, useValue: { confirm } },
+            {
+                provide: BreakpointObserver,
+                useValue: { observe: () => of({ matches: options.phone ?? false, breakpoints: {} }) },
+            },
             { provide: NOW, useValue: () => TODAY_NOW },
             { provide: TIME_ZONE, useValue: MX },
         ],
@@ -71,7 +78,6 @@ async function open(url = "/pagos-recurrentes", options: Options = {}) {
                 (req) => req.url === `${API}/pagos-recurrentes` && match(new URLSearchParams(req.params.toString())),
             ),
         accountsReq: () => http.expectOne(`${API}/accounts`),
-        overdueReq: () => http.expectOne((req) => req.url === `${API}/pagos-recurrentes/ocurrencias`),
         async load(
             payments: RecurringPayment[] = [payment(), agua()],
             accounts: Account[] = [VISA, DEBITO],
@@ -79,14 +85,13 @@ async function open(url = "/pagos-recurrentes", options: Options = {}) {
         ) {
             view.listReq().flush(paymentPage(payments, extra));
             view.accountsReq().flush(accounts);
-            view.overdueReq().flush(occurrencePage([]));
             await settle(harness.fixture);
         },
         cards: () => [...el.querySelectorAll("zx-recurring-card")] as HTMLElement[],
         link: (root: ParentNode, name: string) =>
             [...root.querySelectorAll("a")].find((a) => spacedText(a).startsWith(name)),
         chip: (name: string) =>
-            [...el.querySelectorAll<HTMLButtonElement>("zx-chip-group button")].find(
+            [...el.querySelectorAll<HTMLButtonElement>("zx-recurring-filters [aria-pressed]")].find(
                 (button) => button.textContent.trim() === name,
             ),
         toasts: () =>
@@ -122,19 +127,21 @@ describe("RecurringListPageComponent: lista de pagos (R2)", () => {
         expect(waterText).not.toContain("Se asienta");
     });
 
-    it("la urgencia es de aviso a 3 días o menos y neutra después", async () => {
+    it("la urgencia es de aviso a 3 días o menos y neutra después, con las clases del diseño", async () => {
         const view = await open();
         await view.load([
             payment({ nextDueDate: "2026-12-17" }),
             agua({ nextDueDate: "2026-12-18" }),
             payment({ id: "a", nextDueDate: "2026-12-14" }),
         ]);
-        const badges = view.cards().map((card) => [...card.querySelectorAll("zx-badge")].map((b) => b as HTMLElement));
-        expect(badges[0][0].textContent.trim()).toBe("En 3 días");
-        expect(badges[0][0].className).toContain("bg-warning-container");
-        expect(badges[1][0].textContent.trim()).toBe("En 4 días");
-        expect(badges[1][0].className).toContain("bg-surface-container ");
-        expect(badges[2][0].textContent.trim()).toBe("Hoy");
+        const badges = view.cards().map((card) => query(card, "span.rounded-full"));
+        expect(badges[0].textContent.trim()).toBe("En 3 días");
+        expect(badges[0].className).toContain("bg-warning-container");
+        expect(badges[1].textContent.trim()).toBe("En 4 días");
+        expect(badges[1].className).toContain("bg-surface-container");
+        expect(badges[1].className).toContain("text-on-surface-variant");
+        expect(badges[2].textContent.trim()).toBe("Hoy");
+        expect(badges[2].className).toContain("text-on-warning-container");
     });
 
     it("la consulta usa limit 20, orden por nombre y sin filtros por omisión", async () => {
@@ -147,7 +154,6 @@ describe("RecurringListPageComponent: lista de pagos (R2)", () => {
         expect(req.request.params.has("frequency")).toBe(false);
         req.flush(paymentPage([payment()]));
         view.accountsReq().flush([VISA]);
-        view.overdueReq().flush(occurrencePage([]));
     });
 
     it("los filtros de la URL viajan en la consulta", async () => {
@@ -166,7 +172,6 @@ describe("RecurringListPageComponent: lista de pagos (R2)", () => {
         });
         req.flush(paymentPage([gimnasio()], { page: 2, totalPages: 2, total: 21 }));
         view.accountsReq().flush([VISA]);
-        view.overdueReq().flush(occurrencePage([]));
     });
 
     it("«Ver detalle», «Confirmar» y «Editar» enlazan con la próxima ocurrencia y el origen", async () => {
@@ -180,28 +185,17 @@ describe("RecurringListPageComponent: lista de pagos (R2)", () => {
         expect(view.link(card, "Editar")?.getAttribute("href")).toBe(`/pagos-recurrentes/${INTERNET_ID}/editar`);
     });
 
-    it("«Nuevo pago recurrente» lleva a /nuevo y con 100 pagos queda inactivo con la leyenda", async () => {
+    it("«Nuevo pago recurrente» lleva a /nuevo y con 100 pagos no se bloquea ni muestra leyenda", async () => {
         const view = await open();
         await view.load();
         expect(view.link(view.el, "Nuevo pago recurrente")?.getAttribute("href")).toBe("/pagos-recurrentes/nuevo");
-        expect(view.el.querySelector("[data-testid='limit-legend']")).toBeNull();
 
         document.body.replaceChildren();
         TestBed.resetTestingModule();
         const full = await open();
         await full.load([payment()], [VISA], { total: 100, totalPages: 5 });
-        const button = query(full.el, "[data-testid='new-payment']");
-        expect(button.tagName).toBe("BUTTON");
-        expect(button.getAttribute("aria-disabled")).toBe("true");
-        expect(query(full.el, "[data-testid='limit-legend']").textContent.trim()).toBe(
-            "Llegaste al máximo de 100 pagos recurrentes",
-        );
-    });
-
-    it("con 99 pagos el botón sigue activo", async () => {
-        const view = await open();
-        await view.load([payment()], [VISA], { total: 99, totalPages: 5 });
-        expect(query(view.el, "[data-testid='new-payment']").tagName).toBe("A");
+        expect(query(full.el, "[data-testid='new-payment']").tagName).toBe("A");
+        expect(full.el.querySelector("[data-testid='limit-legend']")).toBeNull();
     });
 
     it("un lector ve la lista y el detalle pero no «Nuevo», «Confirmar», «Editar» ni «Dar de baja»", async () => {
@@ -219,12 +213,11 @@ describe("RecurringListPageComponent: lista de pagos (R2)", () => {
 describe("RecurringListPageComponent: estados (R3)", () => {
     it("muestra un esqueleto accesible mientras carga", async () => {
         const view = await open();
-        const skeleton = query(view.el, "zx-skeleton");
+        const skeleton = query(view.el, "zx-recurring-skeleton");
         expect(skeleton.getAttribute("role")).toBe("status");
         expect(skeleton.textContent).toContain("Cargando…");
         view.listReq().flush(paymentPage([]));
         view.accountsReq().flush([]);
-        view.overdueReq().flush(occurrencePage([]));
     });
 
     it("sin pagos: vacío con la acción de alta para quien escribe y solo texto para un lector", async () => {
@@ -263,7 +256,6 @@ describe("RecurringListPageComponent: estados (R3)", () => {
         const err = failure(500, "unexpected_error");
         view.listReq().flush(err.body, err.init);
         view.accountsReq().flush([VISA]);
-        view.overdueReq().flush(occurrencePage([]));
         await settle(view.harness.fixture);
         expect(view.el.querySelector("zx-error-state")).not.toBeNull();
         const retry = [...view.el.querySelectorAll("zx-error-state button")].find((b) =>
@@ -283,7 +275,6 @@ describe("RecurringListPageComponent: estados (R3)", () => {
         view.listReq().flush(paymentPage([payment()]));
         const err = failure(500, "unexpected_error");
         view.accountsReq().flush(err.body, err.init);
-        view.overdueReq().flush(occurrencePage([]));
         await settle(view.harness.fixture);
         expect(spacedText(view.cards()[0])).toContain("Cuenta no disponible");
         const alert = query(view.el, "zx-alert");
@@ -302,7 +293,6 @@ describe("RecurringListPageComponent: estados (R3)", () => {
             paymentPage([], { page: 9, totalPages: 2, total: 21 }),
         );
         view.accountsReq().flush([VISA]);
-        view.overdueReq().flush(occurrencePage([]));
         await settle(view.harness.fixture);
         expect(view.router.url).toBe("/pagos-recurrentes?pagina=2");
         view.listReq((params) => params.get("page") === "2").flush(
@@ -363,13 +353,12 @@ describe("RecurringListPageComponent: filtros y paginación en la URL", () => {
         expect(view.router.url).toBe("/pagos-recurrentes?orden=monto");
     });
 
-    it("la paginación usa zx-pagination y cambia pagina en la URL", async () => {
+    it("la paginación de 20 en 20 usa el paginador de movimientos y cambia pagina en la URL", async () => {
         const view = await open();
         await view.load([payment()], [VISA], { totalPages: 3, total: 41 });
-        const next = [...view.el.querySelectorAll<HTMLButtonElement>("zx-pagination button")].find((b) =>
-            b.textContent.includes("Siguiente"),
-        );
-        next?.click();
+        expect(view.el.querySelector("zx-pagination")).toBeNull();
+        expect(query(view.el, "[data-testid='payment-count']").textContent.trim()).toBe("41 pagos recurrentes");
+        queryButton(view.el, "zx-movements-pager [data-testid='pager-next']").click();
         await settle(view.harness.fixture);
         expect(view.router.url).toBe("/pagos-recurrentes?pagina=2");
         view.listReq((params) => params.get("page") === "2").flush(
@@ -377,36 +366,53 @@ describe("RecurringListPageComponent: filtros y paginación en la URL", () => {
         );
         await settle(view.harness.fixture);
     });
-});
 
-describe("RecurringListPageComponent: pestañas (R4)", () => {
-    it("la barra «Subsecciones de pagos» tiene Pagos recurrentes activa y enlaza a /cortes", async () => {
+    it("con una sola página no hay paginador", async () => {
         const view = await open();
         await view.load();
-        const bar = query(view.el, "[data-testid='payments-tabs-bar']");
+        expect(view.el.querySelector("zx-movements-pager")).toBeNull();
+    });
+});
+
+describe("RecurringListPageComponent: apertura, barra y selector de vista", () => {
+    it("la tarjeta de apertura trae kicker, h1, subtítulo, acción y la barra «Subsecciones de pagos»", async () => {
+        const view = await open();
+        await view.load();
+        const opening = query(view.el, "section");
+        expect(spacedText(opening)).toContain("Pagos · Pagos periódicos");
+        expect(query(opening, "h1").textContent.trim()).toBe("Pagos recurrentes");
+        expect(spacedText(opening)).toContain(
+            "Recordatorios de pagos que se repiten: confirmas cada uno cuando lo pagas.",
+        );
+        for (const name of ["rounded-lg", "border", "bg-surface", "p-gutter-lg", "sm:p-gutter-xl"]) {
+            expect(opening.classList.contains(name), name).toBe(true);
+        }
+        expect(query(opening, "[data-testid='new-payment']").classList.contains("max-md:hidden")).toBe(true);
+        const bar = query(opening, "[data-testid='payments-tabs-bar']");
         expect(query(bar, "[aria-selected='true']").textContent.trim()).toBe("Pagos recurrentes");
         expect(query(bar, "a[href='/cortes']").textContent.trim()).toBe("Cortes y pagos");
         expect(query(view.el, "#payments-panel").getAttribute("role")).toBe("tabpanel");
     });
 
-    it("usa roles de pestañas con aria-selected y aria-controls, y el panel inactivo queda oculto", async () => {
+    it("el selector «Pagos / Calendario» es un control de dos columnas con el activo marcado", async () => {
         const view = await open();
         await view.load();
-        const tabs = [...view.el.querySelectorAll<HTMLElement>("zx-tabs [role='tab']")];
-        expect(tabs.map((tab) => tab.textContent.trim())).toEqual(["Pagos", "Calendario"]);
-        expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false"]);
-        expect(tabs.map((tab) => tab.getAttribute("aria-controls"))).toEqual([
-            "recurring-panel-pagos",
-            "recurring-panel-calendario",
-        ]);
-        expect(query(view.el, "#recurring-panel-pagos").hidden).toBe(false);
-        expect(query(view.el, "#recurring-panel-calendario").hidden).toBe(true);
-        expect(query(view.el, "#recurring-panel-calendario").getAttribute("role")).toBe("tabpanel");
+        const nav = query(view.el, "[data-testid='recurring-views']");
+        for (const name of ["grid", "grid-cols-2", "rounded-lg", "bg-surface-container", "p-gutter-xs"]) {
+            expect(nav.classList.contains(name), name).toBe(true);
+        }
+        const links = [...nav.querySelectorAll("a")];
+        expect(links.map((link) => link.textContent.trim())).toEqual(["Pagos", "Calendario"]);
+        expect(links.map((link) => link.getAttribute("aria-current"))).toEqual(["page", null]);
+        expect(links[0].classList.contains("shadow-sm")).toBe(true);
+        expect(links[0].classList.contains("min-h-11")).toBe(true);
+        expect(links[1].getAttribute("href")).toBe("/pagos-recurrentes?vista=calendario");
     });
 
-    it("con «Pagos» activo no se piden las ocurrencias del calendario ni la lectura de pagos extra", async () => {
-        const view = await open();
+    it("una vista inválida cae en «Pagos» y no se pide el calendario ni la lectura de pagos extra", async () => {
+        const view = await open("/pagos-recurrentes?vista=otra");
         await view.load();
+        expect(query(view.el, "[data-testid='view-pagos']").getAttribute("aria-current")).toBe("page");
         view.http.expectNone(
             (req) =>
                 req.url === `${API}/pagos-recurrentes/ocurrencias` && req.params.get("from")?.endsWith("-01") === true,
@@ -414,35 +420,135 @@ describe("RecurringListPageComponent: pestañas (R4)", () => {
         view.http.expectNone((req) => req.url === `${API}/pagos-recurrentes` && req.params.get("limit") === "100");
     });
 
-    it("una vista inválida cae en «Pagos»", async () => {
-        const view = await open("/pagos-recurrentes?vista=otra");
-        await view.load();
-        expect(query(view.el, "#recurring-panel-pagos").hidden).toBe(false);
-    });
-
-    it("cambiar a «Calendario» conserva mes y estado y reinicia la página", async () => {
+    it("cambiar a «Calendario» conserva mes y estado, reinicia la página y pide el mes", async () => {
         const view = await open("/pagos-recurrentes?mes=2027-02&estado=pendientes&pagina=3");
         await view.load([payment()], [VISA], { page: 3, totalPages: 3, total: 41 });
-        const calendar = [...view.el.querySelectorAll<HTMLButtonElement>("zx-tabs [role='tab']")][1];
-        calendar.click();
+        query(view.el, "[data-testid='view-calendario']").click();
         await settle(view.harness.fixture);
         expect(Object.fromEntries(new URL(view.router.url, "http://x").searchParams)).toEqual({
             vista: "calendario",
             mes: "2027-02",
             estado: "pendientes",
         });
-        expect(query(view.el, "#recurring-panel-calendario").hidden).toBe(false);
-        expect(query(view.el, "#recurring-panel-pagos").hidden).toBe(true);
+        expect(view.el.querySelector("zx-recurring-filters")).toBeNull();
+        expect(query(view.el, "[data-testid='view-calendario']").getAttribute("aria-current")).toBe("page");
         const req = view.http.expectOne(
             (r) => r.url === `${API}/pagos-recurrentes/ocurrencias` && r.params.get("from") === "2027-02-01",
         );
         expect(req.request.params.get("to")).toBe("2027-03-01");
+        expect(req.request.params.get("limit")).toBe("20");
         req.flush(occurrencePage([]));
         view.http
             .match((r) => r.url === `${API}/pagos-recurrentes` && r.params.get("limit") === "100")
             .forEach((r) => {
                 r.flush(paymentPage([]));
             });
+    });
+});
+
+describe("RecurringListPageComponent: chips de frecuencia y «Más filtros»", () => {
+    it("los chips miden 44 px, marcan el activo con aria-pressed y «Más filtros» va en la misma fila", async () => {
+        const view = await open("/pagos-recurrentes?frecuencia=MONTHLY");
+        await view.load();
+        const names = [...view.el.querySelectorAll("zx-recurring-filters [aria-pressed]")].map((button) =>
+            button.textContent.trim(),
+        );
+        expect(names).toEqual(["Todas", "Semanal", "Mensual", "Anual"]);
+        expect(view.chip("Mensual")?.getAttribute("aria-pressed")).toBe("true");
+        expect(view.chip("Mensual")?.className).toContain("bg-primary");
+        expect(view.chip("Todas")?.getAttribute("aria-pressed")).toBe("false");
+        for (const name of ["Todas", "Semanal", "Mensual", "Anual"]) {
+            expect(view.chip(name)?.classList.contains("min-h-11"), name).toBe(true);
+            expect(view.chip(name)?.classList.contains("rounded-full"), name).toBe(true);
+        }
+        const more = query(view.el, "[data-testid='more-filters']");
+        expect(more.classList.contains("text-primary")).toBe(true);
+        expect(more.parentElement).toBe(view.chip("Todas")?.parentElement);
+        expect(spacedText(more)).toBe("Más filtros");
+    });
+
+    it("no hay «Limpiar filtros» suelto: solo vive en el estado sin resultados", async () => {
+        const view = await open("/pagos-recurrentes?frecuencia=WEEKLY");
+        await view.load([gimnasio()]);
+        expect(view.text()).not.toContain("Limpiar filtros");
+    });
+});
+
+describe("RecurringListPageComponent: móvil", () => {
+    it("conecta la cabecera con la flecha, el título y la acción «Nuevo pago», y la suelta al salir", async () => {
+        const view = await open("/pagos-recurrentes", { phone: true });
+        await view.load();
+        const context = TestBed.inject(HeaderContext);
+        const value = context.value();
+        expect(value?.title).toBe("Pagos recurrentes");
+        expect(value?.backLink).toBe("/cortes");
+        expect(value?.action).toEqual({ label: "Nuevo pago", icon: "add", link: "/pagos-recurrentes/nuevo" });
+        await view.router.navigateByUrl("/cortes/x");
+        await settle(view.harness.fixture);
+        expect(context.value()).toBeNull();
+    });
+
+    it("un lector no tiene acción en la cabecera", async () => {
+        const view = await open("/pagos-recurrentes", { phone: true, role: "READER" });
+        await view.load();
+        expect(TestBed.inject(HeaderContext).value()?.action).toBeUndefined();
+    });
+
+    it("la tarjeta móvil trae título, insignia, importe, recuadro, «Confirmar» y «Ver detalle» y bajo el borde «Editar» y «Dar de baja»", async () => {
+        const view = await open("/pagos-recurrentes", { phone: true });
+        await view.load();
+        const card = query(view.cards()[0], "article");
+        for (const name of ["rounded-lg", "p-4", "shadow-sm", "gap-3.5"]) {
+            expect(card.classList.contains(name), name).toBe(true);
+        }
+        const text = spacedText(card);
+        expect(text).toContain("Internet");
+        expect(text).toContain("En 29 días");
+        expect(text).toContain("$599.00");
+        expect(text).toContain("Cuenta · Categoría");
+        expect(text).toContain("Visa · Servicios");
+        expect(text).toContain("Próximo pago");
+        expect(text).toContain("12 ene 2027");
+        expect(text).toContain("Asiento");
+        expect(text).toContain("Se asienta 4 días después");
+        expect(spacedText(query(card, "[data-testid='card-confirm']"))).toContain("Confirmar");
+        expect(spacedText(query(card, "[data-testid='card-detail']"))).toContain("Ver detalle");
+        const footer = found(query(card, "[data-testid='card-edit']").parentElement);
+        expect(footer.classList.contains("border-t")).toBe(true);
+        expect(footer.classList.contains("justify-end")).toBe(true);
+        expect(footer.textContent).toContain("Dar de baja");
+        expect(card.querySelector(".font-mono")?.className).toContain("text-title-lg");
+    });
+
+    it("sin retraso de asiento la tarjeta móvil no pinta la fila «Asiento»", async () => {
+        const view = await open("/pagos-recurrentes", { phone: true });
+        await view.load([agua()]);
+        expect(spacedText(view.cards()[0])).not.toContain("Asiento");
+    });
+
+    it("las insignias móviles distinguen hoy, la semana próxima y lo lejano", async () => {
+        const view = await open("/pagos-recurrentes", { phone: true });
+        await view.load([
+            payment({ nextDueDate: "2026-12-14" }),
+            agua({ nextDueDate: "2026-12-18" }),
+            gimnasio({ nextDueDate: "2027-01-12" }),
+        ]);
+        const chips = view.cards().map((card) => query(card, "h3").nextElementSibling as HTMLElement);
+        expect(chips[0].className).toContain("bg-secondary-container");
+        expect(chips[1].className).toContain("bg-primary-container");
+        expect(chips[2].className).toContain("bg-surface-container");
+    });
+
+    it("el selector es una píldora, los chips no traen «Más filtros» y el h1 solo es legible por lectores", async () => {
+        const view = await open("/pagos-recurrentes", { phone: true });
+        await view.load();
+        const nav = query(view.el, "[data-testid='recurring-views']");
+        expect(nav.classList.contains("inline-flex")).toBe(true);
+        expect(nav.classList.contains("rounded-full")).toBe(true);
+        expect(query(nav, "[data-testid='view-pagos']").className).toContain("bg-primary");
+        expect(view.el.querySelector("[data-testid='more-filters']")).toBeNull();
+        expect(view.chip("Anual")?.className).toContain("px-4");
+        expect(query(view.el, "h1").classList.contains("max-md:sr-only")).toBe(true);
     });
 });
 
@@ -496,15 +602,13 @@ describe("RecurringListPageComponent: baja desde la lista (R9, R18)", () => {
 });
 
 describe("RecurringListPageComponent: movimiento y accesibilidad (R18, R19)", () => {
-    it("las tarjetas entran escalonadas y el contenido con zx-content-in", async () => {
+    it("las tarjetas entran escalonadas después del filtro y del encabezado", async () => {
         const view = await open();
         await view.load();
         const items = [...view.el.querySelectorAll<HTMLElement>("ul[aria-label='Lista de pagos recurrentes'] > li")];
         expect(items.map((item) => item.classList.contains("zx-item-in"))).toEqual([true, true]);
-        expect(items.map((item) => item.style.getPropertyValue("--zx-index"))).toEqual(["0", "1"]);
-        expect(query(view.el, "ul[aria-label='Lista de pagos recurrentes']").classList.contains("zx-content-in")).toBe(
-            true,
-        );
+        expect(items.map((item) => item.style.getPropertyValue("--zx-index"))).toEqual(["2", "3"]);
+        expect(query(view.el, "zx-recurring-filters").classList.contains("zx-item-in")).toBe(true);
     });
 
     it("la lista tiene nombre accesible y los enlaces de cada tarjeta nombran el pago", async () => {
@@ -512,6 +616,15 @@ describe("RecurringListPageComponent: movimiento y accesibilidad (R18, R19)", ()
         await view.load();
         expect(query(view.el, "ul[role='list']").getAttribute("aria-label")).toBe("Lista de pagos recurrentes");
         expect(spacedText(view.link(view.cards()[1], "Ver detalle") as HTMLElement)).toBe("Ver detalle Agua");
-        expect(query(view.el, "[role='region']").getAttribute("aria-labelledby")).toBe("recurring-list-title");
+        expect(query(view.el, "section[role='region']").getAttribute("aria-labelledby")).toBe("recurring-list-title");
+    });
+
+    it("el encabezado «Tus pagos» lleva el conteo con aria-live", async () => {
+        const view = await open();
+        await view.load();
+        const count = query(view.el, "[data-testid='payment-count']");
+        expect(count.textContent.trim()).toBe("2 pagos recurrentes");
+        expect(count.getAttribute("aria-live")).toBe("polite");
+        expect(query(view.el, "#recurring-list-title").textContent.trim()).toBe("Tus pagos");
     });
 });

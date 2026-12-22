@@ -344,7 +344,7 @@ describe("RecurringFormPageComponent: alta", () => {
         v.http.expectOne(`${API}/accounts`).flush([NOMINA]);
         await settle(v.harness.fixture);
         expect(v.formError()).toContain("Esa cuenta o este pago ya no está disponible.");
-        expect(v.formError()).toContain("Volver a pagos recurrentes");
+        expect(v.formError()).toContain("Volver a Pagos recurrentes");
     });
 
     it("500 muestra el mensaje central y deja reintentar", async () => {
