@@ -14,17 +14,19 @@ export interface LegacyModalTarget {
 }
 
 // Enlaces anteriores a los modales: abren el modal sobre un fondo razonable en lugar de una página aparte.
-// `dropQuery` quita los parámetros que ya solo servían para elegir ese fondo.
+// `dropQuery` quita los parámetros que ya solo servían para elegir ese fondo y `addQuery` los traduce a la query del fondo.
 export function redirectToModal(
     build: (route: ActivatedRouteSnapshot) => LegacyModalTarget,
     dropQuery: readonly string[] = [],
+    addQuery?: (route: ActivatedRouteSnapshot) => Record<string, string>,
 ): CanActivateFn {
     return (route): UrlTree => {
         const target = build(route);
         const tree = inject(Router).parseUrl(`${target.primary}(modal:${target.modal})`);
-        tree.queryParams = Object.fromEntries(
-            Object.entries(route.queryParams).filter(([key]) => !dropQuery.includes(key)),
-        );
+        tree.queryParams = {
+            ...Object.fromEntries(Object.entries(route.queryParams).filter(([key]) => !dropQuery.includes(key))),
+            ...addQuery?.(route),
+        };
         return tree;
     };
 }
