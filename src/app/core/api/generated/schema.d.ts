@@ -2044,8 +2044,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar las compras a plazos de una cuenta propia, de la más nueva a la más vieja
-         * @description `cuenta` es obligatoria; `activa` filtra por compras vigentes. La cuenta ajena o inexistente responde 404.
+         * Listar las compras a plazos de una tarjeta propia o de todas las propias, con el nombre de la tarjeta
+         * @description Con `cuenta` lista las compras de esa cuenta propia (ajena o inexistente responde 404 igual). Sin `cuenta` lista las de todas las cuentas de crédito del usuario autenticado y de ninguna otra, tampoco para el administrador global: sin tarjetas responde 200 con `data: []`, nunca 404. `activa=true` deja las vigentes y `activa=false` las liquidadas o canceladas. Paginación con `page` y `limit` (máximo 100) sobre el conjunto ya filtrado y ordenado. Orden por defecto: `createdAt` descendente, con y sin `cuenta`. `sortBy=nextChargeDate` con `order=asc` pone primero las vigentes por fecha del próximo cargo ascendente (las vigentes sin fecha, de datos previos, al final de las vigentes), después las terminadas; el desempate es el alta (`createdAt`) y su orden de registro, y `order=desc` es el inverso exacto. Cada elemento trae `accountName`, el nombre de su tarjeta.
          */
         get: operations["listInstallmentPurchases"];
         put?: never;
@@ -2054,6 +2054,26 @@ export interface paths {
          * @description `monthlyPaymentInCents` debe ser igual a `ceil(totalAmountInCents / totalInstallments)` y `totalInstallments` va de 1 a 120. Registrar la compra no mueve el saldo ni crea movimientos: reserva el crédito por la deuda total (`installmentReservedInCents` de la tarjeta; si no cabe en el crédito disponible responde 409 `credit_limit_exceeded` con `details[0].availableInCents` y sin escribir nada) y agenda el primer cargo automático en `nextChargeDate` según `cutOffDay` y `cutOffDayPurchaseCycle` de la tarjeta (sin `cutOffDay`, el día de la compra). Cada mensualidad se carga sola en su corte como un movimiento EXPENSE con la fecha del corte (sin tocar el crédito disponible, que ya la reservaba); `pagar` y `adelantar` son adelantos manuales. Una cuenta ajena, inexistente o que no es de crédito responde 422.
          */
         post: operations["createInstallmentPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras-plazos/resumen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumen de las compras a plazos de todas las tarjetas propias
+         * @description Cifras globales sobre las compras vigentes de todas las cuentas de crédito del usuario autenticado (y de ninguna otra, tampoco para el administrador global); no admite parámetros y no depende de la paginación ni de los filtros del listado. Sin tarjetas o sin compras responde 200 con ceros y `null`, nunca 404. `totalDebtInCents` suma la deuda restante (con abono parcial) de las vigentes; `activePlans` y `activeCards` cuentan compras vigentes y tarjetas distintas con al menos una. Mensualidades del mes: `monthDueInCents` suma el próximo cargo de las vigentes cuya `nextChargeDate` es menor o igual al último día del mes calendario de hoy en la zona horaria del usuario (incluye cargos atrasados aún sin procesar y excluye las de datos previos sin calendario); `monthPlans` cuenta esas compras y `month` es `AAAA-MM`. Un cargo ya aplicado mueve la fecha al mes siguiente y deja de contar. `nextCharge` es el cargo más próximo (fecha, alta, id) y `followingCharge` el de la siguiente compra distinta, o `null`. `coveredInstallments` (pagadas más adelantadas) y `totalInstallments` suman solo vigentes. `counts` da compras y tarjetas distintas por filtro del listado: `active`, `finished` (liquidadas o canceladas) y `all`.
+         */
+        get: operations["getInstallmentPurchasesSummary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4614,11 +4634,79 @@ export interface components {
             reconciled: boolean;
         };
         InstallmentPurchasePage: {
-            data: components["schemas"]["InstallmentPurchase"][];
+            data: components["schemas"]["InstallmentPurchaseListItem"][];
             page: number;
             limit: number;
             total: number;
             totalPages: number;
+        };
+        /** @description Compra a plazos con el nombre de su tarjeta; solo los elementos del listado lo llevan. */
+        InstallmentPurchaseListItem: components["schemas"]["InstallmentPurchase"] & {
+            /** @description Nombre de la cuenta (`accountId`). */
+            accountName: string;
+        };
+        InstallmentChargeRef: {
+            /** Format: uuid */
+            purchaseId: string;
+            /** Format: uuid */
+            accountId: string;
+            accountName: string;
+            description: string;
+            /**
+             * Format: date
+             * @description Fecha civil YYYY-MM-DD del cargo.
+             */
+            date: string;
+            amountInCents: number;
+        };
+        InstallmentCountPair: {
+            purchases: number;
+            /** @description Tarjetas distintas con al menos una de esas compras. */
+            cards: number;
+        };
+        InstallmentPurchaseSummary: {
+            totalDebtInCents: number;
+            activePlans: number;
+            activeCards: number;
+            /** @description Mes calendario de hoy, AAAA-MM. */
+            month: string;
+            monthDueInCents: number;
+            monthPlans: number;
+            nextCharge: {
+                /** Format: uuid */
+                purchaseId: string;
+                /** Format: uuid */
+                accountId: string;
+                accountName: string;
+                description: string;
+                /**
+                 * Format: date
+                 * @description Fecha civil YYYY-MM-DD del cargo.
+                 */
+                date: string;
+                amountInCents: number;
+            } | null;
+            followingCharge: {
+                /** Format: uuid */
+                purchaseId: string;
+                /** Format: uuid */
+                accountId: string;
+                accountName: string;
+                description: string;
+                /**
+                 * Format: date
+                 * @description Fecha civil YYYY-MM-DD del cargo.
+                 */
+                date: string;
+                amountInCents: number;
+            } | null;
+            coveredInstallments: number;
+            totalInstallments: number;
+            counts: {
+                active: components["schemas"]["InstallmentCountPair"];
+                finished: components["schemas"]["InstallmentCountPair"];
+                all: components["schemas"]["InstallmentCountPair"];
+            };
         };
         CreateInstallmentPurchaseRequest: {
             /** Format: uuid */
@@ -11122,13 +11210,13 @@ export interface operations {
     };
     listInstallmentPurchases: {
         parameters: {
-            query: {
+            query?: {
                 page?: number;
                 limit?: number;
-                cuenta: string;
+                cuenta?: string;
                 activa?: "true" | "false";
                 /** @description Campo de ordenamiento. */
-                sortBy?: "id" | "createdAt" | "startDate" | "totalAmountInCents" | "monthlyPaymentInCents";
+                sortBy?: "id" | "createdAt" | "startDate" | "totalAmountInCents" | "monthlyPaymentInCents" | "nextChargeDate";
                 /** @description Dirección del ordenamiento: ASC o DESC. */
                 order?: "ASC" | "DESC" | "asc" | "desc";
             };
@@ -11190,6 +11278,33 @@ export interface operations {
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["UnprocessableEntity"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getInstallmentPurchasesSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumen global */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: saldos y contadores cambian con cada pago y no pasan por la caché de lectura. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallmentPurchaseSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
             default: components["responses"]["UnexpectedError"];
         };
     };
