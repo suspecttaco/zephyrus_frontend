@@ -13,7 +13,12 @@ const ENTRIES = [
         label: SHELL_TEXTS.registerInstallment,
         icon: "credit_card",
     },
-    { id: "recurring", link: "/pagos-recurrentes/nuevo", label: SHELL_TEXTS.registerRecurring, icon: "autorenew" },
+    {
+        id: "recurring",
+        link: modalLink("pago-recurrente", "nuevo"),
+        label: SHELL_TEXTS.registerRecurring,
+        icon: "autorenew",
+    },
     { id: "group-expense", link: "/gastos-grupo/nuevo", label: SHELL_TEXTS.registerGroupExpense, icon: "payments" },
 ] as const;
 

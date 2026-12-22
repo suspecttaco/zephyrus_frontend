@@ -199,7 +199,9 @@ const OPTIONS: ChipOption[] = WINDOW_DAYS.map((days) => ({
                         <a
                             [class]="actionClass(action.emphasis)"
                             [routerLink]="action.commands"
+                            [relativeTo]="null"
                             [queryParams]="action.queryParams"
+                            [queryParamsHandling]="action.queryParams ? '' : 'preserve'"
                             data-testid="agenda-action"
                             >{{ action.label }}<span class="sr-only"> {{ action.context }}</span></a
                         >

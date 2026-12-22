@@ -163,11 +163,14 @@ function recurringLink(item: LinkSource, canWrite: boolean): AlertLink {
     const context = item.description;
     return canWrite
         ? {
-              commands: ["/pagos-recurrentes", item.sourceId, "confirmar"],
+              commands: modalLink(
+                  "pago-recurrente",
+                  item.sourceId,
+                  "confirmar",
+                  ...(item.dueDate === null ? [] : [{ ocurrencia: item.dueDate }]),
+              ),
               label: DASHBOARD_TEXTS.alertConfirm,
               context,
-              queryParams:
-                  item.dueDate === null ? { origen: "inicio" } : { ocurrencia: item.dueDate, origen: "inicio" },
           }
         : { commands: ["/pagos-recurrentes", item.sourceId], label: DASHBOARD_TEXTS.alertViewPayment, context };
 }

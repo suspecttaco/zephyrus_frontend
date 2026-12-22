@@ -429,7 +429,7 @@ export class AllMovementsPageComponent {
             void this.loadPlans(true);
         });
         // Quitar un movimiento ya recarga la lista desde `onRemove`; guardar llega desde el modal.
-        onModalOutcome(["movement-saved"], () => {
+        onModalOutcome(["movement-saved", "recurring-confirmed"], () => {
             this.reloads.update((value) => value + 1);
             void this.loadPlans(true);
         });

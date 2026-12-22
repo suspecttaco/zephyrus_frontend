@@ -86,7 +86,9 @@ const ACTION =
                             <a
                                 [class]="actionClasses"
                                 [routerLink]="action.link"
+                                [relativeTo]="null"
                                 [queryParams]="action.queryParams"
+                                [queryParamsHandling]="isModal(action.link) ? 'preserve' : ''"
                                 data-testid="header-action"
                             >
                                 @if (action.icon; as icon) {
@@ -135,4 +137,10 @@ export class AppHeaderComponent {
 
     protected readonly texts = SHELL_TEXTS;
     protected readonly actionClasses = ACTION;
+
+    // Las acciones que abren un modal conservan la query del origen y cuelgan de la raíz, no de la ruta que las contiene.
+    protected isModal(link: string | readonly unknown[]): boolean {
+        const first = typeof link === "string" ? null : link[0];
+        return typeof first === "object" && first !== null && "outlets" in first;
+    }
 }

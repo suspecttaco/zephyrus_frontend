@@ -248,7 +248,7 @@ export class MovementsSectionComponent {
             this.reloads();
             untracked(() => void this.load(id, filters, page));
         });
-        onModalOutcome(["movement-saved"], () => {
+        onModalOutcome(["movement-saved", "recurring-confirmed"], () => {
             this.reloads.update((value) => value + 1);
             this.changed.emit();
         });
