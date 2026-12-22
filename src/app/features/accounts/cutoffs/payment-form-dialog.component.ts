@@ -108,9 +108,12 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                             texts.viewCycleLink
                         }}</a>
                         @if ((summary()?.installmentDebtInCents ?? 0) > 0) {
-                            <a [class]="secondaryClasses" routerLink="/tarjetas" [queryParams]="{ cuenta: cardId() }">{{
-                                texts.viewInstallments
-                            }}</a>
+                            <a
+                                [class]="secondaryClasses"
+                                routerLink="/movimientos"
+                                [queryParams]="{ vista: 'plazos' }"
+                                >{{ texts.viewInstallments }}</a
+                            >
                         }
                     </div>
                 </zx-empty-state>

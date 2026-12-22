@@ -129,6 +129,8 @@ export class InstallmentActionsComponent {
     readonly pill = input(false);
     // En el detalle de la compra, la leyenda y el próximo cargo se proyectan a la izquierda de los botones.
     readonly detail = input(false);
+    // La lista de todas las tarjetas deja los tres botones en una fila que envuelve, a todos los anchos.
+    readonly inline = input(false);
     readonly changed = output<InstallmentPurchase>();
     readonly gone = output();
 
@@ -143,13 +145,13 @@ export class InstallmentActionsComponent {
         this.detail() ? "flex flex-col justify-between gap-gutter-md lg:flex-row lg:items-center" : "flex flex-col",
     );
     protected readonly buttonsClasses = computed(() =>
-        this.detail()
+        this.detail() || this.inline()
             ? "flex flex-wrap items-center gap-gutter-sm"
             : "flex flex-col gap-gutter-sm sm:flex-row sm:flex-wrap sm:justify-end",
     );
-    protected readonly buttonClasses = computed(() => (this.detail() ? "" : "w-full sm:w-auto"));
+    protected readonly buttonClasses = computed(() => (this.detail() || this.inline() ? "" : "w-full sm:w-auto"));
     protected readonly cancelClasses = computed(() =>
-        this.detail() ? "hover:bg-error-container!" : "w-full sm:w-auto",
+        this.detail() || this.inline() ? "hover:bg-error-container!" : "w-full sm:w-auto",
     );
     protected readonly iconClasses = computed(() => "text-[18px]");
     protected readonly panelId = computed(() => `advance-${this.purchase().id}`);

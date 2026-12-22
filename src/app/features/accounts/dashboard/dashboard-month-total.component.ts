@@ -100,9 +100,13 @@ import { buildOwesMonth, monthSplit } from "./owes-month";
             </div>
             <div class="flex items-center justify-between pt-gutter-xs md:pt-1">
                 @if (month().installments) {
-                    <a [class]="link" routerLink="/tarjetas" data-testid="view-installments">{{
-                        texts.installmentsDetail
-                    }}</a>
+                    <a
+                        [class]="link"
+                        routerLink="/movimientos"
+                        [queryParams]="{ vista: 'plazos' }"
+                        data-testid="view-installments"
+                        >{{ texts.installmentsDetail }}</a
+                    >
                 }
                 <zx-disclosure class="ml-auto" [label]="texts.howCalculated">
                     <div

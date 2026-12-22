@@ -86,6 +86,28 @@ export const INSTALLMENT_TEXTS = {
     emptyAllMessage: "Registra una compra a meses para empezar.",
     emptyReaderMessage: "Cuando haya compras a plazos, aparecerán aquí.",
 
+    allRegion: "Resumen de compras a plazos",
+    allTotalDebt: "Deuda a plazos total",
+    allActiveCards: (count: number) => (count === 1 ? "En 1 tarjeta activa" : `En ${String(count)} tarjetas activas`),
+    allMonthTitle: "Mensualidades del mes",
+    allMonthPlans: (count: number) => (count === 1 ? "1 plan este mes" : `${String(count)} planes este mes`),
+    allNextTitle: "Próximo cargo",
+    allNoNextCharge: "Sin próximo cargo",
+    allNextLine: (amount: string, following: { date: string; amount: string } | null) =>
+        following === null ? amount : `${amount} · después ${following.date} (${following.amount})`,
+    allProgressTitle: "Avance acumulado",
+    allProgressValue: (done: number, total: number) => `${String(done)} de ${String(total)}`,
+    allProgressNote: "Mensualidades cubiertas",
+    allSummaryErrorTitle: "No pudimos cargar el resumen de compras a plazos",
+    allListTitle: "Todas las compras a plazos (Meses sin intereses)",
+    allCount: (purchases: number, cards: number) =>
+        `${String(purchases)} ${plural(purchases, "compra", "compras")} en ${String(cards)} ${plural(cards, "tarjeta", "tarjetas")}`,
+    allFilterLabel: "Filtrar compras a plazos",
+    allEmptyActiveTitle: "No tienes compras a plazos activas",
+    allEmptyFinishedTitle: "Aún no hay compras terminadas",
+    allEmptyAllTitle: "Aún no tienes compras a plazos",
+    allNoCardsTitle: "Primero crea una tarjeta de crédito",
+
     monthsOf: (count: number, monthly: string) =>
         `${String(count)} ${plural(count, "mensualidad", "mensualidades")} de ${monthly}`,
     covered: (done: number, total: number) => `Cubiertas ${String(done)} de ${String(total)}`,

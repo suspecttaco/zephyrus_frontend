@@ -11,6 +11,10 @@ export class InstallmentsApi {
         return this.api.get("/compras-plazos", { params: { query } });
     }
 
+    summary() {
+        return this.api.get("/compras-plazos/resumen");
+    }
+
     get(id: string) {
         return this.api.get("/compras-plazos/{id}", { params: { path: { id } } });
     }

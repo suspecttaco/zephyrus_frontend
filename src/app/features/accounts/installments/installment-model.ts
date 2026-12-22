@@ -3,7 +3,10 @@ import { addCivilDays, parseMoney, type BadgeTone } from "@app/shared";
 import { nextChargeAfter } from "./installment-schedule";
 
 export type InstallmentPurchase = components["schemas"]["InstallmentPurchase"];
-export type InstallmentPurchasePage = components["schemas"]["InstallmentPurchasePage"];
+export type InstallmentListPage = components["schemas"]["InstallmentPurchasePage"];
+export type InstallmentListItem = InstallmentListPage["data"][number];
+// Las vistas por tarjeta no usan `accountName` del listado global.
+export type InstallmentPurchasePage = Omit<InstallmentListPage, "data"> & { data: InstallmentPurchase[] };
 export type InstallmentPaymentResult = components["schemas"]["InstallmentPaymentResult"];
 export type CreateInstallmentBody = components["schemas"]["CreateInstallmentPurchaseRequest"];
 export type AdvanceInstallmentsBody = components["schemas"]["AdvanceInstallmentsRequest"];

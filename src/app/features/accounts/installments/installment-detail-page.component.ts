@@ -68,7 +68,9 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
         @if (error() !== null) {
             @if (notFound()) {
                 <zx-error-state [error]="error()" [retryable]="false">
-                    <a [class]="secondaryClasses" routerLink="/tarjetas">{{ texts.backToList }}</a>
+                    <a [class]="secondaryClasses" routerLink="/movimientos" [queryParams]="{ vista: 'plazos' }">{{
+                        texts.backToList
+                    }}</a>
                 </zx-error-state>
             } @else {
                 <zx-error-state [error]="error()" (retry)="load()" />
@@ -288,8 +290,7 @@ export class InstallmentDetailPageComponent {
         if (card !== undefined) {
             return { path: ["/cuentas", card], query: { vista: "plazos" } };
         }
-        const accountId = this.purchase()?.accountId;
-        return { path: ["/tarjetas"], query: accountId === undefined ? {} : { cuenta: accountId } };
+        return { path: ["/movimientos"], query: { vista: "plazos" } };
     });
 
     constructor() {
@@ -325,7 +326,7 @@ export class InstallmentDetailPageComponent {
     }
 
     protected onGone(): void {
-        void this.router.navigate(["/tarjetas"], { replaceUrl: true });
+        void this.router.navigate(["/movimientos"], { queryParams: { vista: "plazos" }, replaceUrl: true });
     }
 
     private async loadSummary(accountId: string): Promise<void> {

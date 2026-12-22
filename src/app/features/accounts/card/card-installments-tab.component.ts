@@ -94,8 +94,8 @@ const FILTER_LABELS: Record<StatusFilter, string> = {
                     <a
                         class="inline-flex min-h-11 items-center gap-gutter-xs px-gutter-sm font-label text-label-md text-primary underline-offset-2 hover:underline"
                         [class]="focus"
-                        routerLink="/tarjetas"
-                        [queryParams]="{ cuenta: summary().accountId }"
+                        routerLink="/movimientos"
+                        [queryParams]="{ vista: 'plazos' }"
                         data-testid="all-cards-link"
                     >
                         <span>{{ cardTexts.viewAllCards }}</span>
