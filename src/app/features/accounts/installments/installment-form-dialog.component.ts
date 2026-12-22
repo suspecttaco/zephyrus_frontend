@@ -109,13 +109,12 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                             </div>
                         }
                     </div>
-                    @if (fixedCard() === null) {
-                        <zx-installment-card-choice
-                            [label]="texts.cardLabel"
-                            [cards]="cards()"
-                            [formField]="purchaseForm.accountId"
-                        />
-                    }
+                    <zx-installment-card-choice
+                        [label]="texts.cardLabel"
+                        [cards]="cards()"
+                        [locked]="fixedCard() !== null"
+                        [formField]="purchaseForm.accountId"
+                    />
                     <div class="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
                         <div class="flex flex-col gap-gutter-xs" data-autofocus>
                             <label [for]="descriptionId" class="font-label text-label-lg text-on-surface">{{
