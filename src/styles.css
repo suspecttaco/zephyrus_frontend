@@ -16,6 +16,16 @@ html {
     }
 }
 
+/* Filas de chips que se desplazan en horizontal sin barra visible, como en los mockups móviles. */
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
 /* Los toasts suben sobre la barra inferior móvil solo mientras el shell la muestra. */
 :root {
     --zx-bottom-bar: 0px;

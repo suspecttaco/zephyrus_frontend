@@ -10,6 +10,9 @@ import { RegisterMenuComponent } from "./register-menu.component";
 import { SHELL_TEXTS } from "./shell-texts";
 import { TopNavComponent } from "./top-nav.component";
 
+const ACTION =
+    "inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
+
 // La cabecera de escritorio mide lo mismo en todas las rutas (max-w-content) aunque el contenido de la página sea más ancho; en móvil es una barra compacta con el título del destino.
 @Component({
     selector: "zx-app-header",
@@ -78,8 +81,24 @@ import { TopNavComponent } from "./top-nav.component";
                             {{ detail.title }}
                         </p>
                     </div>
-                    <div class="flex shrink-0 items-center gap-gutter-xs">
-                        <zx-register-menu />
+                    <div class="flex shrink-0 items-center" [class]="detail.action ? 'gap-1.5' : 'gap-gutter-xs'">
+                        @if (detail.action; as action) {
+                            <a
+                                [class]="actionClasses"
+                                [routerLink]="action.link"
+                                [queryParams]="action.queryParams"
+                                data-testid="header-action"
+                            >
+                                @if (action.icon; as icon) {
+                                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{
+                                        icon
+                                    }}</span>
+                                }
+                                <span>{{ action.label }}</span>
+                            </a>
+                        } @else {
+                            <zx-register-menu />
+                        }
                         <zx-notification-bell class="[&>button]:rounded-full" />
                     </div>
                 </div>
@@ -115,4 +134,5 @@ export class AppHeaderComponent {
     protected readonly context = inject(HeaderContext).value;
 
     protected readonly texts = SHELL_TEXTS;
+    protected readonly actionClasses = ACTION;
 }

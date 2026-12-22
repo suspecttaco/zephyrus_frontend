@@ -2,7 +2,7 @@ export { AlertComponent, type AlertVariant } from "./alert/alert.component";
 export { AvatarComponent, initials, type AvatarSize, type AvatarTone } from "./avatar/avatar.component";
 export { BadgeComponent, type BadgeTone } from "./badge/badge.component";
 export { ButtonComponent, buttonClasses, type ButtonVariant } from "./button/button.component";
-export { HeaderContext, type HeaderContextValue } from "./header-context/header-context.service";
+export { HeaderContext, type HeaderAction, type HeaderContextValue } from "./header-context/header-context.service";
 export { HeaderRefresh, type HeaderRefreshAction } from "./header-refresh/header-refresh.service";
 export { IconButtonComponent } from "./button/icon-button.component";
 export { CardDirective } from "./card/card.directive";

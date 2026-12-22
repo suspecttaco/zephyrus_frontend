@@ -1,9 +1,17 @@
 import { Injectable, signal } from "@angular/core";
 
+export interface HeaderAction {
+    label: string;
+    icon?: string;
+    link: string | readonly unknown[];
+    queryParams?: Readonly<Record<string, string>>;
+}
+
 export interface HeaderContextValue {
     title: string;
     backLabel: string;
     backLink: string;
+    action?: HeaderAction;
 }
 
 // En móvil las vistas de detalle ponen en la cabecera el regreso y su título; la cabecera del shell no conoce la vista, la vista se conecta mientras está en pantalla.
