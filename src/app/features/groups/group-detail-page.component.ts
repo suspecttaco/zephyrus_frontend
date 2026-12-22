@@ -26,6 +26,8 @@ import {
     ToastService,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
+import { injectIsPhone } from "../../shared/layout/phone-query";
+import { GroupSectionsLinksComponent } from "./group-sections-links.component";
 import { GroupMutations } from "./groups-mutations.service";
 import { memberCountLabel, roleBadge } from "./groups-model";
 import { GROUP_TEXTS } from "./groups-texts";
@@ -48,6 +50,7 @@ function isMissing(error: unknown): boolean {
         ButtonComponent,
         DatePipe,
         ErrorStateComponent,
+        GroupSectionsLinksComponent,
         MemberListComponent,
         PageHeaderComponent,
         RouterLink,
@@ -124,24 +127,9 @@ function isMissing(error: unknown): boolean {
                             {{ texts.makeActive }}
                         </button>
                     }
-                    <a
-                        [class]="secondaryClasses"
-                        routerLink="/balances"
-                        data-testid="view-balances"
-                        (click)="selectForBalances()"
-                    >
-                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">balance</span>
-                        {{ texts.viewBalances }}
-                    </a>
-                    <a
-                        [class]="secondaryClasses"
-                        routerLink="/prestamos"
-                        [queryParams]="{ hogar: data.id }"
-                        data-testid="view-loans"
-                    >
-                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">trending_up</span>
-                        {{ texts.viewLoans }}
-                    </a>
+                    @if (!phone()) {
+                        <zx-group-sections-links [groupId]="data.id" />
+                    }
                     @if (myBadge(); as mine) {
                         <zx-badge [tone]="mine.tone" [icon]="mine.icon">{{ mine.label }}</zx-badge>
                     }
@@ -160,6 +148,15 @@ function isMissing(error: unknown): boolean {
                     </p>
                 }
             </div>
+
+            @if (phone()) {
+                <zx-group-sections-links
+                    class="zx-item-in"
+                    style="--zx-index: 1"
+                    [groupId]="data.id"
+                    [compact]="true"
+                />
+            }
 
             <section
                 aria-labelledby="group-members"
@@ -205,6 +202,7 @@ export class GroupDetailPageComponent {
     private groupAttempt = 0;
     private membersAttempt = 0;
 
+    protected readonly phone = injectIsPhone();
     protected readonly active = inject(ActiveGroup);
     protected readonly texts = GROUP_TEXTS;
     protected readonly backClasses = BACK_LINK;
@@ -264,12 +262,6 @@ export class GroupDetailPageComponent {
 
     protected makeActive(): void {
         this.active.select(this.groupId);
-    }
-
-    protected selectForBalances(): void {
-        if (!this.isActive()) {
-            this.makeActive();
-        }
     }
 
     protected onUpdated(member: Member): void {
