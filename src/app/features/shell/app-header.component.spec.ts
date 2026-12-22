@@ -80,13 +80,8 @@ describe("AppHeaderComponent", () => {
         expect(brand.textContent).toContain("Zephyrus");
         expect(desktop.querySelector("nav[aria-label='Navegación principal']")).not.toBeNull();
         const right = [...query(desktop, ":scope > div:last-child").children].map((child) => child.tagName);
-        expect(right).toEqual([
-            "ZX-HOUSEHOLD-SWITCHER",
-            "ZX-HEADER-REFRESH",
-            "ZX-NOTIFICATION-BELL",
-            "ZX-REGISTER-MENU",
-            "ZX-ACCOUNT-MENU",
-        ]);
+        expect(right).toEqual(["ZX-HEADER-REFRESH", "ZX-NOTIFICATION-BELL", "ZX-REGISTER-MENU", "ZX-ACCOUNT-MENU"]);
+        expect(desktop.querySelector("zx-household-switcher, select")).toBeNull();
     });
 
     it("el contenido de escritorio mide siempre max-w-content con el mismo relleno, sin variante ancha", () => {
@@ -210,6 +205,40 @@ describe("AppHeaderComponent", () => {
             fixture.detectChanges();
             const action = query(root, "[data-testid='header-action']");
             expect(action.getAttribute("href")).toBe("/(modal:pago-recurrente/nuevo)");
+        });
+
+        it("una vista de nivel superior sin regreso lleva la «Z» a inicio, su título y la acción antes de la campana", () => {
+            const { fixture, root } = setup();
+            TestBed.inject(HeaderContext).connect({
+                title: "Hogar",
+                action: { label: "Nuevo grupo", icon: "add", link: "/grupo/nuevo" },
+            });
+            fixture.detectChanges();
+            const bar = query(root, "[data-testid='header-context']");
+            expect(bar.querySelector("a[aria-label^='Volver']")).toBeNull();
+            expect(bar.querySelector(".material-symbols-outlined")?.textContent).not.toBe("arrow_back");
+            const home = query(bar, "[data-testid='header-context-home']");
+            expect(home.getAttribute("href")).toBe("/");
+            expect(home.textContent.trim()).toBe("Z");
+            for (const name of ["h-8", "w-8", "rounded-full", "bg-primary", "text-on-primary"]) {
+                expect(home.classList.contains(name), name).toBe(true);
+            }
+            expect(query(bar, "[data-testid='header-context-title']").textContent.trim()).toBe("Hogar");
+            expect(bar.querySelector("div")?.classList.contains("gap-gutter-sm")).toBe(true);
+            const action = query(bar, "[data-testid='header-action']");
+            expect(action.textContent).toContain("Nuevo grupo");
+            expect(action.getAttribute("href")).toBe("/grupo/nuevo");
+            const right = [...bar.querySelectorAll(":scope > div:last-child > *")].map((child) => child.tagName);
+            expect(right).toEqual(["A", "ZX-NOTIFICATION-BELL"]);
+        });
+
+        it("con regreso la «Z» no aparece y el hueco vuelve a ser gap-gutter-xs", () => {
+            const { fixture, root } = setup();
+            TestBed.inject(HeaderContext).connect(detail);
+            fixture.detectChanges();
+            const bar = query(root, "[data-testid='header-context']");
+            expect(bar.querySelector("[data-testid='header-context-home']")).toBeNull();
+            expect(bar.querySelector("div")?.classList.contains("gap-gutter-xs")).toBe(true);
         });
 
         it("la barra móvil de siempre solo se ve desde 768 px mientras haya detalle (tabletas)", () => {

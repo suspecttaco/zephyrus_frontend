@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectHousehold, expectNavCurrent, selectHousehold, signIn } from "./support/access";
+import { expectNavCurrent, selectHousehold, signIn } from "./support/access";
 import { accountsApi } from "./support/accounts";
 import {
     anonymous,
@@ -324,7 +324,7 @@ test.describe("privacidad y hogar activo", () => {
         const s = await seedBalancesScenario(request, page);
         await s.groups.create("Zona norte");
         await open(page, s.ana, "/balances");
-        await expectHousehold(page, "Familia Gómez");
+        await expect(page.getByTestId("help")).toContainText("Familia Gómez");
         await expect(cards(page)).toHaveCount(4);
         await selectHousehold(page, { label: "Zona norte" });
         await expect(page.getByTestId("help")).toContainText("Zona norte");
@@ -345,11 +345,11 @@ test.describe("privacidad y hogar activo", () => {
         const s = await seedBalancesScenario(request, page, { groupName: "Zeta familia" });
         await s.groups.create("Alfa casa");
         await open(page, s.ana, `/grupo/${s.group.id}`);
-        await expectHousehold(page, "Alfa casa");
+        await expect(page.getByTestId("group-header")).not.toContainText("Activo");
         await page.getByRole("link", { name: "Ver balances y plan" }).click();
         await expect(page).toHaveURL("/balances");
+        await expect(page.getByRole("status").filter({ hasText: "Hogar activo: Zeta familia" })).toBeVisible();
         await expect(page.getByTestId("help")).toContainText("Zeta familia");
-        await expectHousehold(page, "Zeta familia");
         await expect(cards(page)).toHaveCount(4);
     });
 });

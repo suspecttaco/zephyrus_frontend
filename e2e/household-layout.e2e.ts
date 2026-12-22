@@ -3,20 +3,30 @@ import { mockUnreadCount, signIn } from "./support/access";
 import { accountsApi } from "./support/accounts";
 import { seedBalancesScenario, seedTriangle, type Scenario } from "./support/balances";
 import type { SeededExpense } from "./support/expenses";
+import { groupsApi, idOf } from "./support/groups";
 import { createDebtViaApi } from "./support/household-debts";
 import { peopleApi } from "./support/people";
 import { createViaApi } from "./support/settlements";
 import { shoppingApi } from "./support/shopping-lists";
-import { newUser, registerViaApi } from "./support/users";
+import { newUser, registerViaApi, type TestUser } from "./support/users";
 
 type Request = Parameters<typeof registerViaApi>[0];
 
 const WIDTHS = [412, 768, 1280, 1440, 1920];
 
+type WidthCaps = Partial<Record<number, number>>;
+
+// `content` compara el alto del primer al último texto de `main`: con poco contenido `docHeight` es el piso del viewport (900 px) y oculta el crecimiento.
+interface Caps {
+    doc?: WidthCaps;
+    content?: WidthCaps;
+}
+
 interface Surface {
     name: string;
     url: string;
     ready: (page: Page) => Locator;
+    caps?: Caps;
 }
 
 const mainContent = (page: Page) => page.locator("main");
@@ -72,6 +82,7 @@ async function measure(page: Page) {
         const left = Math.min(...rects.map((box) => box.left), viewport);
         const right = Math.max(...rects.map((box) => box.right), 0);
         return {
+            contentHeight: Math.round(reach - (rects[0]?.top ?? 0)),
             docHeight: root.scrollHeight,
             overflow: root.scrollWidth - viewport,
             leftBand: Math.round(left),
@@ -79,6 +90,35 @@ async function measure(page: Page) {
             widestGap: Math.round(widestGap),
         };
     });
+}
+
+async function measureSurfaces(target: Page, surfaces: Surface[], report: string[]) {
+    for (const surface of surfaces) {
+        for (const width of WIDTHS) {
+            await target.setViewportSize({ width, height: 900 });
+            await target.goto(surface.url);
+            await expect(surface.ready(target).first()).toBeVisible();
+            await target.waitForLoadState("networkidle");
+            await target.waitForTimeout(500);
+            const data = await measure(target);
+            const line = `${surface.name} ${String(width)}: alto ${String(data.docHeight)}, contenido ${String(data.contentHeight)}, banda ${String(data.leftBand)}/${String(data.rightBand)}, hueco ${String(data.widestGap)}, desborde ${String(data.overflow)}`;
+            report.push(line);
+            console.log(`MEDIDA ${line}`);
+            const docCap = surface.caps?.doc?.[width];
+            if (docCap !== undefined) {
+                expect(data.docHeight, `${surface.name} a ${String(width)} px (documento)`).toBeLessThanOrEqual(docCap);
+            }
+            const contentCap = surface.caps?.content?.[width];
+            if (contentCap !== undefined) {
+                expect(data.contentHeight, `${surface.name} a ${String(width)} px (contenido)`).toBeLessThanOrEqual(
+                    contentCap,
+                );
+            }
+            if (surface.caps) {
+                expect(data.overflow, `${surface.name} a ${String(width)} px`).toBeLessThanOrEqual(0);
+            }
+        }
+    }
 }
 
 async function seedHousehold(page: Page, request: Request) {
@@ -162,21 +202,7 @@ test.describe("hogar: línea base de geometría", () => {
             { name: "formulario-deuda-personal", url: "/personas/deudas/nueva", ready: mainContent },
         ];
         const report: string[] = [];
-        const measureAll = async (target: Page, list_: Surface[]) => {
-            for (const surface of list_) {
-                for (const width of WIDTHS) {
-                    await target.setViewportSize({ width, height: 900 });
-                    await target.goto(surface.url);
-                    await expect(surface.ready(target).first()).toBeVisible();
-                    await target.waitForLoadState("networkidle");
-                    await target.waitForTimeout(500);
-                    const data = await measure(target);
-                    const line = `${surface.name} ${String(width)}: alto ${String(data.docHeight)}, banda ${String(data.leftBand)}/${String(data.rightBand)}, hueco ${String(data.widestGap)}, desborde ${String(data.overflow)}`;
-                    report.push(line);
-                    console.log(`MEDIDA ${line}`);
-                }
-            }
-        };
+        const measureAll = (target: Page, list_: Surface[]) => measureSurfaces(target, list_, report);
         await signIn(page, s.ana);
         await measureAll(page, surfaces);
 
@@ -184,9 +210,76 @@ test.describe("hogar: línea base de geometría", () => {
         const other = await second.newPage();
         await mockUnreadCount(other, 0);
         await signIn(other, empty);
-        await measureAll(other, [{ name: "grupos-vacio", url: "/grupo", ready: mainContent }]);
+        await measureAll(other, [{ name: "grupos-vacio", url: "/grupo", ready: mainContent, caps: EMPTY_CAPS }]);
         await second.close();
 
+        info.annotations.push({ type: "medidas", description: report.join(" | ") });
+    });
+});
+
+// Topes = medida + 5 %. Documento donde crece sobre el viewport; contenido donde el documento mide solo 900 px.
+const LIST_CAPS: Record<number, Caps> = {
+    1: { content: { 412: 378, 768: 317, 1280: 317, 1440: 317, 1920: 317 } },
+    3: {
+        doc: { 412: 1076 },
+        content: { 412: 826, 768: 544, 1280: 317, 1440: 317, 1920: 317 },
+    },
+    25: { doc: { 412: 4941, 768: 2717, 1280: 1949, 1440: 1949, 1920: 1949 } },
+};
+const EMPTY_CAPS: Caps = { content: { 412: 485, 768: 348, 1280: 348, 1440: 348, 1920: 348 } };
+const DETAIL_CAPS: Record<"four" | "thirty", Caps> = {
+    four: { doc: { 412: 1305, 768: 1168, 1280: 994, 1440: 994, 1920: 994 } },
+    thirty: { doc: { 412: 5345, 768: 4007, 1280: 3833, 1440: 3833, 1920: 3833 } },
+};
+
+test.describe("hogar: medidas de grupos y miembros", () => {
+    test("alto de /grupo con 1, 3 y 25 grupos y de /grupo/:id con 4 y 30 miembros, con topes", async ({
+        request,
+        browser,
+    }, info) => {
+        test.skip(info.project.name !== "desktop", "Cada ancho se fija con setViewportSize en un solo proyecto");
+        test.setTimeout(900_000);
+        const report: string[] = [];
+        const roster: { user: TestUser; id: string }[] = [];
+        for (let index = 1; index <= 29; index++) {
+            const user = await registerViaApi(request, newUser(`Miembro ${String(index)}`));
+            roster.push({ user, id: await idOf(request, user) });
+        }
+        const lists: [number, string][] = [
+            [1, "grupos-1"],
+            [3, "grupos-3"],
+            [25, "grupos-25"],
+        ];
+        const measureAs = async (user: TestUser, surfaces: Surface[]) => {
+            const context = await browser.newContext({ baseURL: info.project.use.baseURL });
+            const target = await context.newPage();
+            await mockUnreadCount(target, 0);
+            await signIn(target, user);
+            await measureSurfaces(target, surfaces, report);
+            await context.close();
+        };
+        for (const [count, name] of lists) {
+            const owner = await registerViaApi(request, newUser(`Dueña ${String(count)}`));
+            const api = await groupsApi(request, owner);
+            for (let index = 1; index <= count; index++) {
+                await api.create(`Grupo ${String(index).padStart(2, "0")}`);
+            }
+            await measureAs(owner, [{ name, url: "/grupo", ready: mainContent, caps: LIST_CAPS[count] }]);
+        }
+        const owner = await registerViaApi(request, newUser("Dueña de miembros"));
+        const api = await groupsApi(request, owner);
+        const four = await api.create("Cuatro miembros");
+        const thirty = await api.create("Treinta miembros");
+        for (const [index, member] of roster.entries()) {
+            await api.addMember(thirty.id, member.id);
+            if (index < 3) {
+                await api.addMember(four.id, member.id);
+            }
+        }
+        await measureAs(owner, [
+            { name: "grupo-4", url: `/grupo/${four.id}`, ready: mainContent, caps: DETAIL_CAPS.four },
+            { name: "grupo-30", url: `/grupo/${thirty.id}`, ready: mainContent, caps: DETAIL_CAPS.thirty },
+        ]);
         info.annotations.push({ type: "medidas", description: report.join(" | ") });
     });
 });

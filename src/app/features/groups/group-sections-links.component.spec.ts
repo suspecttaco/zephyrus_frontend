@@ -1,13 +1,17 @@
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { ActiveGroup } from "@app/core/groups";
+import { ToastService } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { GroupSectionsLinksComponent, SECTION_LINKS } from "./group-sections-links.component";
 
 const GROUP = "0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c21";
 
-function setup(compact = false, activeId: string | null = null) {
-    const select = vi.fn();
+function setup(compact = false, initial: string | null = null) {
+    let activeId = initial;
+    const select = vi.fn((id: string) => {
+        activeId = id;
+    });
     TestBed.configureTestingModule({
         providers: [
             provideRouter([{ path: "**", children: [] }]),
@@ -16,11 +20,20 @@ function setup(compact = false, activeId: string | null = null) {
     });
     const fixture = TestBed.createComponent(GroupSectionsLinksComponent);
     fixture.componentRef.setInput("groupId", GROUP);
+    fixture.componentRef.setInput("groupName", "Familia Gómez");
     fixture.componentRef.setInput("compact", compact);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    return { fixture, el, select, links: () => [...el.querySelectorAll("a")] };
+    const toasts = () =>
+        TestBed.inject(ToastService)
+            .toasts()
+            .map((toast) => toast.message);
+    return { fixture, el, select, toasts, links: () => [...el.querySelectorAll("a")] };
 }
+
+afterEach(() => {
+    TestBed.inject(ToastService).clear();
+});
 
 describe("GroupSectionsLinksComponent", () => {
     it("lista los ocho enlaces del mockup en su orden y, al final, «Ver reportes» y «Ver categorías»", () => {
@@ -107,20 +120,28 @@ describe("GroupSectionsLinksComponent", () => {
         }
     });
 
-    it("un enlace sin consulta activa este grupo si había otro y no lo repite si ya es el activo", () => {
-        const other = setup(false, "otro");
-        other.links()[1]?.click();
-        expect(other.select).toHaveBeenCalledWith(GROUP);
-        TestBed.resetTestingModule();
-        const same = setup(false, GROUP);
-        same.links()[1]?.click();
-        expect(same.select).not.toHaveBeenCalled();
+    it("cada uno de los diez enlaces activa este grupo si había otro y avisa «Hogar activo: {grupo}»", () => {
+        for (let index = 0; index < SECTION_LINKS.length; index++) {
+            TestBed.resetTestingModule();
+            const env = setup(false, "otro");
+            env.links()[index]?.click();
+            expect(env.select, SECTION_LINKS[index]?.testId).toHaveBeenCalledWith(GROUP);
+            expect(env.toasts(), SECTION_LINKS[index]?.testId).toEqual(["Hogar activo: Familia Gómez"]);
+        }
     });
 
-    it("préstamos e inversiones no activan el grupo: viajan en la URL", () => {
-        const { links, select } = setup(false, "otro");
+    it("con este hogar ya activo el clic solo navega: ni selecciona ni avisa", () => {
+        const { links, select, toasts } = setup(false, GROUP);
+        links()[1]?.click();
         links()[3]?.click();
-        links()[4]?.click();
         expect(select).not.toHaveBeenCalled();
+        expect(toasts()).toEqual([]);
+    });
+
+    it("en móvil los chips activan igual que las píldoras de escritorio", () => {
+        const { links, select, toasts } = setup(true, "otro");
+        links()[0]?.click();
+        expect(select).toHaveBeenCalledWith(GROUP);
+        expect(toasts()).toEqual(["Hogar activo: Familia Gómez"]);
     });
 });

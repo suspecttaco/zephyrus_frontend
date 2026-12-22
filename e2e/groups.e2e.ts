@@ -1,20 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import {
-    HOUSEHOLD_SELECT,
-    expectHousehold,
-    goToNav,
-    goToProfile,
-    isDesktop,
-    mockUnreadCount,
-    openMoreSheet,
-    selectHousehold,
-    signIn,
-    signOut,
-    withHouseholdSwitcher,
-} from "./support/access";
+import { goToNav, goToProfile, isDesktop, mockUnreadCount, openMoreSheet, signIn, signOut } from "./support/access";
 import { contrast } from "./support/contrast";
-import { expectTouchTarget } from "./support/geometry";
+import { controlMin, expectTouchTarget } from "./support/geometry";
 import { groupsApi, idOf } from "./support/groups";
 import { newUser, registerViaApi, type TestUser } from "./support/users";
 
@@ -41,7 +29,7 @@ const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 const toast = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
-const switcher = (page: Page) => page.getByRole("combobox", { name: HOUSEHOLD_SELECT });
+const selectors = (page: Page) => page.getByRole("combobox", { name: "Hogar activo:" });
 const dialog = (page: Page) => page.getByRole("alertdialog");
 const suffix = (id: string) => id.slice(-4).toLowerCase();
 const anonymous = (id: string) => `Miembro ·${suffix(id)}`;
@@ -64,10 +52,10 @@ test.describe("grupo familiar: lista y alta", () => {
         await expect(page).toHaveTitle("Grupo familiar · Zephyrus");
         await expect(page.getByRole("heading", { name: "Grupo familiar", level: 1 })).toBeVisible();
         await expect(page.getByText("Todavía no perteneces a ningún grupo")).toBeVisible();
-        await withHouseholdSwitcher(page, (select) => expect(select).toHaveCount(0));
+        await expect(selectors(page)).toHaveCount(0);
     });
 
-    test("crear un grupo lo muestra en el detalle, en la lista y en el selector, y lo deja activo", async ({
+    test("crear un grupo lo muestra en el detalle y en la lista y lo deja como hogar activo", async ({
         page,
         request,
     }) => {
@@ -83,14 +71,13 @@ test.describe("grupo familiar: lista y alta", () => {
         await expect(page.getByRole("heading", { name: "Familia Gómez", level: 1 })).toBeVisible();
         await expect(page.getByText("1 miembro", { exact: true })).toBeVisible();
         await expect(page.getByRole("article", { name: "Ana Gómez" })).toContainText("Tú");
-        await withHouseholdSwitcher(page, (select) => expect(select).toBeVisible());
-        await expectHousehold(page, "Familia Gómez");
+        await expect(page.getByTestId("group-header")).toContainText("Activo");
         await page.goto("/grupo");
         const card = page.getByRole("article", { name: "Familia Gómez" });
         await expect(card).toContainText("Activo");
         await expect(card).toContainText("Administrador");
-        await expect(card).toContainText("1 miembro");
-        await expect(card).toContainText("Gastos de la casa");
+        await expect(card).toContainText("· 1 miembro");
+        await expect(card).not.toContainText("Gastos de la casa");
     });
 
     test("un nombre vacío no llama a la API y los nombres repetidos se aceptan", async ({ page, request }) => {
@@ -145,7 +132,6 @@ test.describe("grupo familiar: edición y baja", () => {
         await expect(toast(page, "Grupo actualizado.")).toBeVisible();
         await expect(page.getByRole("heading", { name: "Hogar", level: 1 })).toBeVisible();
         expect(patches).toEqual([{ name: "Hogar", description: null }]);
-        await expectHousehold(page, "Hogar");
 
         await page.getByRole("button", { name: "Eliminar grupo" }).click();
         await expect(dialog(page).getByText("¿Eliminar Hogar?")).toBeVisible();
@@ -153,7 +139,6 @@ test.describe("grupo familiar: edición y baja", () => {
         await expect(toast(page, "Grupo eliminado.")).toBeVisible();
         await expect(page).toHaveURL("/grupo");
         await expect(page.getByText("Todavía no perteneces a ningún grupo")).toBeVisible();
-        await withHouseholdSwitcher(page, (select) => expect(select).toHaveCount(0));
         expect(await api.status(group.id)).toBe(404);
     });
 });
@@ -255,13 +240,12 @@ test.describe("grupo familiar: miembros", () => {
         await expect(own).toContainText("Nombra a otro administrador antes de cambiar este rol.");
     });
 
-    test("un miembro abandona el grupo y este desaparece de su lista y de su selector", async ({ page, request }) => {
+    test("un miembro abandona el grupo y este desaparece de su lista", async ({ page, request }) => {
         const { api } = await start(page, request);
         const luis = await register(request, "Luis Pérez");
         const group = await api.create("Familia Gómez");
         await api.addMember(group.id, luis.id);
         await open(page, luis, `/grupo/${group.id}`);
-        await withHouseholdSwitcher(page, (select) => expect(select).toBeVisible());
         await expect(page.getByRole("button", { name: /^Quitar/ })).toHaveCount(0);
         await page.getByRole("button", { name: "Abandonar grupo" }).click();
         await expect(dialog(page).getByText("¿Abandonar Familia Gómez?")).toBeVisible();
@@ -269,7 +253,6 @@ test.describe("grupo familiar: miembros", () => {
         await expect(toast(page, "Saliste del grupo.")).toBeVisible();
         await expect(page).toHaveURL("/grupo");
         await expect(page.getByText("Todavía no perteneces a ningún grupo")).toBeVisible();
-        await withHouseholdSwitcher(page, (select) => expect(select).toHaveCount(0));
         expect(await api.members(group.id)).toHaveLength(1);
     });
 });
@@ -319,70 +302,131 @@ test.describe("grupo familiar: lector y autorización", () => {
 });
 
 test.describe("grupo familiar: hogar activo", () => {
-    test("persiste tras recargar y cada usuario guarda el suyo", async ({ page, request }) => {
+    const groupCard = (page: Page, name: string) => page.getByRole("article", { name, exact: true });
+
+    test("«Ver detalle» cambia el hogar activo con aviso, persiste tras recargar y ya no hay «Hacer activo»", async ({
+        page,
+        request,
+    }) => {
         const { ana, api } = await start(page, request);
-        const first = await api.create("Alfa");
+        await api.create("Alfa");
         const second = await api.create("Beta");
         await open(page, ana, "/grupo");
-        await expectHousehold(page, "Alfa");
-        await selectHousehold(page, second.id);
-        await expectHousehold(page, "Beta");
-        await page.reload();
-        await expectHousehold(page, "Beta");
-        await expect(page.getByRole("article", { name: "Beta" })).toContainText("Activo");
-        await expect(page.getByRole("article", { name: "Alfa" })).not.toContainText("Activo");
-        await page
-            .getByRole("article", { name: "Alfa" })
-            .getByRole("button", { name: /^Hacer activo/ })
+        await expect(groupCard(page, "Alfa")).toContainText("Activo");
+        await expect(groupCard(page, "Beta")).not.toContainText("Activo");
+        await expect(page.getByRole("button", { name: /Hacer activo/ })).toHaveCount(0);
+        await groupCard(page, "Beta")
+            .getByRole("link", { name: /^Ver detalle/ })
             .click();
-        await expectHousehold(page, "Alfa");
-        expect(first.id).not.toBe(second.id);
+        await expect(page).toHaveURL(`/grupo/${second.id}`);
+        await expect(toast(page, "Hogar activo: Beta")).toBeVisible();
+        await expect(page.getByTestId("group-header")).toContainText("Activo");
+        await page.goto("/grupo");
+        await expect(groupCard(page, "Beta")).toContainText("Activo");
+        await expect(groupCard(page, "Alfa")).not.toContainText("Activo");
+        await page.reload();
+        await expect(groupCard(page, "Beta")).toContainText("Activo");
     });
 
-    test("en móvil el selector está en la hoja «Más» con etiqueta visible, recibe el toque y mide 44 px a 360 px", async ({
+    test("«Ver detalle» del grupo que ya es el activo no avisa", async ({ page, request }) => {
+        const { ana, api } = await start(page, request);
+        await api.create("Alfa");
+        await open(page, ana, "/grupo");
+        await groupCard(page, "Alfa")
+            .getByRole("link", { name: /^Ver detalle/ })
+            .click();
+        await expect(page.getByRole("heading", { name: "Alfa", level: 1 })).toBeVisible();
+        await expect(toast(page, /Hogar activo/)).toHaveCount(0);
+    });
+
+    test("abrir un enlace de sección del detalle activa ese hogar y avisa", async ({ page, request }) => {
+        const { ana, api } = await start(page, request);
+        await api.create("Alfa");
+        const second = await api.create("Beta");
+        await open(page, ana, `/grupo/${second.id}`);
+        await expect(page.getByTestId("group-header")).not.toContainText("Activo");
+        await page.getByRole("link", { name: "Ver gastos del grupo", exact: true }).click();
+        await expect(page).toHaveURL("/gastos-grupo");
+        await expect(toast(page, "Hogar activo: Beta")).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Gastos del grupo · Beta", level: 1 })).toBeVisible();
+    });
+
+    test("ninguna vista del hogar queda sin hogar activo aunque no se abra ningún grupo", async ({ page, request }) => {
+        const { ana, api } = await start(page, request);
+        await api.create("Alfa");
+        await api.create("Beta");
+        await signIn(page, ana);
+        await page.goto("/gastos-grupo");
+        await expect(page.getByRole("heading", { name: "Gastos del grupo · Alfa", level: 1 })).toBeVisible();
+        await expect(page.getByText("Todavía no tienes un hogar")).toHaveCount(0);
+        await page.goto("/balances");
+        await expect(page.getByTestId("help")).toContainText("Alfa");
+        await page.goto("/liquidaciones");
+        await expect(page.getByText("Hogar: Alfa")).toBeVisible();
+    });
+
+    test("en la cabecera de escritorio y en la hoja «Más» ya no hay selector de hogar", async ({ page, request }) => {
+        const { ana, api } = await start(page, request);
+        await api.create("Alfa");
+        await api.create("Beta");
+        await open(page, ana, "/grupo");
+        await expect(page.getByRole("article", { name: "Alfa" })).toBeVisible();
+        await expect(selectors(page)).toHaveCount(0);
+        await expect(page.locator("header").getByRole("combobox")).toHaveCount(0);
+        if (!isDesktop(page)) {
+            const sheet = await openMoreSheet(page);
+            await expect(sheet.getByRole("combobox")).toHaveCount(0);
+            await expect(sheet.locator("label", { hasText: "Hogar activo:" })).toHaveCount(0);
+            await page.keyboard.press("Escape");
+        }
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+});
+
+test.describe("grupo familiar: móvil y escritorio", () => {
+    test("la cabecera calca el mockup: «Nuevo grupo» en la tarjeta de escritorio y en la barra del shell en móvil", async ({
+        page,
+        request,
+    }) => {
+        const { ana, api } = await start(page, request);
+        await api.create("Alfa");
+        await open(page, ana, "/grupo");
+        const create = page.getByRole("link", { name: "Nuevo grupo" });
+        await expect(create).toHaveCount(1);
+        if (isDesktop(page)) {
+            await expect(page.getByTestId("groups-opening").getByTestId("new-group")).toBeVisible();
+            await expect(page.getByRole("region", { name: "Secciones del hogar" })).toBeHidden();
+        } else {
+            await expect(page.getByTestId("header-action")).toHaveText(/Nuevo grupo/);
+            await expect(page.getByTestId("header-context-title")).toHaveText("Hogar");
+            const chips = page.getByRole("region", { name: "Secciones del hogar" }).getByRole("link");
+            await expect(chips).toHaveText([/Gastos del grupo$/, /Balances$/, /Liquidaciones$/]);
+            for (const chip of await chips.all()) {
+                await expectTouchTarget(chip, { axis: "height" });
+            }
+        }
+        await expect(page.getByRole("heading", { name: "Grupo familiar", level: 1 })).toBeVisible();
+    });
+
+    test("el detalle en móvil trae «Miembro» en la barra del shell y los enlaces de sección bajo la tarjeta", async ({
         page,
         request,
     }) => {
         test.skip(isDesktop(page), "solo móvil");
         const { ana, api } = await start(page, request);
-        await api.create("Alfa");
-        const second = await api.create("Beta");
-        await page.setViewportSize({ width: 360, height: 740 });
-        await open(page, ana, "/grupo");
-        await expect(switcher(page)).toHaveCount(0);
-        const sheet = await openMoreSheet(page);
-        const control = sheet.getByRole("combobox", { name: "Hogar activo:" });
-        await expect(control).toBeVisible();
-        await expect(sheet.locator("label", { hasText: "Hogar activo:" })).toBeVisible();
-        await expect
-            .poll(async () => {
-                const box = await control.boundingBox();
-                return page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName ?? null, {
-                    x: (box?.x ?? 0) + (box?.width ?? 0) / 2,
-                    y: (box?.y ?? 0) + (box?.height ?? 0) / 2,
-                });
-            })
-            .toBe("SELECT");
-        await expectTouchTarget(control, { axis: "height" });
-        await control.selectOption(second.id);
-        await expect(control.locator("option:checked")).toHaveText("Beta");
-        await page.keyboard.press("Escape");
-        expect(await overflow(page)).toBeLessThanOrEqual(0);
-    });
-
-    test("en escritorio el selector está en la cabecera, compacto (hasta 12 rem) y de 44 px, con la etiqueta solo para lectores de pantalla", async ({
-        page,
-        request,
-    }) => {
-        test.skip(!isDesktop(page), "solo escritorio");
-        const { ana, api } = await start(page, request);
-        await api.create("Alfa");
-        await open(page, ana, "/grupo");
-        const control = switcher(page);
-        await expect(page.locator("header").getByRole("combobox", { name: "Hogar activo:" })).toBeVisible();
-        await expectTouchTarget(control, { axis: "height" });
-        expect((await control.boundingBox())?.width ?? 0).toBeLessThanOrEqual(12 * 16);
-        await expect(page.locator("label", { hasText: "Hogar activo:" })).toHaveClass(/sr-only/);
+        const group = await api.create("Alfa");
+        await open(page, ana, `/grupo/${group.id}`);
+        await expect(page.getByTestId("header-context-title")).toHaveText("Alfa");
+        await expect(page.getByTestId("header-action")).toHaveText(/Miembro/);
+        await page.getByTestId("header-action").click();
+        await expect(page).toHaveURL(`/grupo/${group.id}/miembros/nuevo`);
+        await page.goBack();
+        const card = page.getByTestId("group-header");
+        const sections = page.getByRole("region", { name: "Secciones del grupo" });
+        await expect(sections).toBeVisible();
+        const cardBox = await card.boundingBox();
+        const sectionsBox = await sections.boundingBox();
+        expect((sectionsBox?.y ?? 0) >= (cardBox?.y ?? 0) + (cardBox?.height ?? 0)).toBe(true);
     });
 });
 
@@ -406,14 +450,17 @@ test.describe("grupo familiar: aspecto", () => {
             const name = await card.locator("h2").evaluate((el) => getComputedStyle(el).color);
             expect(contrast(name, surface)).toBeGreaterThanOrEqual(4.5);
             const pill = await card
-                .locator("zx-badge")
+                .locator("zx-group-chip")
                 .first()
                 .evaluate((el) => ({
                     color: getComputedStyle(el).color,
                     background: getComputedStyle(el).backgroundColor,
                 }));
             expect(contrast(pill.color, pill.background)).toBeGreaterThanOrEqual(4.5);
-            await expectTouchTarget(card.getByRole("link", { name: /^Ver detalle/ }), { axis: "height" });
+            await expectTouchTarget(card.getByRole("link", { name: /^Ver detalle/ }), {
+                axis: "height",
+                minimum: controlMin(test.info().project.name),
+            });
 
             await page.goto(`/grupo/${group.id}`);
             await expect(page.getByRole("article", { name: "Ana Gómez" })).toBeVisible();
@@ -432,7 +479,7 @@ test.describe("grupo familiar: aspecto", () => {
                 .evaluate((el) => getComputedStyle(el).backgroundColor);
             const rowName = await page
                 .getByRole("article", { name: "Ana Gómez" })
-                .locator("p")
+                .locator("span.text-title-md")
                 .first()
                 .evaluate((el) => getComputedStyle(el).color);
             expect(contrast(rowName, rowSurface)).toBeGreaterThanOrEqual(4.5);

@@ -73,4 +73,40 @@ describe("GROUP_TEXTS", () => {
         expect(GROUP_TEXTS.memberCount(1)).toBe("1 miembro");
         expect(GROUP_TEXTS.memberCount(3)).toBe("3 miembros");
     });
+
+    it("lista, vacío y detalle coinciden con las cadenas del mockup, incluidas las variantes por ancho", () => {
+        expect(GROUP_TEXTS.listKicker).toBe("Hogar · Grupos");
+        expect(GROUP_TEXTS.detailKicker).toBe("Hogar · Grupo familiar");
+        expect(GROUP_TEXTS.listTitle).toBe("Grupo familiar");
+        expect(GROUP_TEXTS.listSubtitle).toBe("Tus grupos y los roles que tienes en cada uno.");
+        expect(GROUP_TEXTS.listRegion).toBe("Lista de grupos");
+        expect(GROUP_TEXTS.shellTitle).toBe("Hogar");
+        expect(GROUP_TEXTS.householdSectionsLabel).toBe("Secciones del hogar");
+        expect(GROUP_TEXTS.householdSections).toEqual({
+            expenses: "Gastos del grupo",
+            balances: "Balances",
+            settlements: "Liquidaciones",
+        });
+        expect(GROUP_TEXTS.sectionsLabel).toBe("Secciones del grupo");
+        expect(GROUP_TEXTS.memberAction).toBe("Miembro");
+        expect(GROUP_TEXTS.emptyTitle).toBe("Todavía no perteneces a ningún grupo");
+        expect(GROUP_TEXTS.emptyMessage).toBe(
+            "Crea tu primer grupo para compartir gastos con tu familia o con quienes vives.",
+        );
+        expect(GROUP_TEXTS.viewDetail).toBe("Ver detalle");
+        expect(GROUP_TEXTS.createdOn("19 dic 2026")).toBe("Creado el 19 dic 2026");
+        expect(GROUP_TEXTS.createdWithCount("19 dic 2026", "4 miembros")).toBe("Creado el 19 dic 2026 · 4 miembros");
+        expect(GROUP_TEXTS.joinedOn("19 dic 2026")).toBe("Desde 19 dic 2026");
+        expect(GROUP_TEXTS.roleLastAdmin).toBe("Nombra a otro administrador antes de cambiar este rol.");
+        expect(GROUP_TEXTS.onlyAdminHelp).toBe("Nombra a otro administrador antes de salir, o elimina el grupo.");
+        expect(GROUP_TEXTS.changeRoleFor("Miembro ·30ad")).toBe("Rol de Miembro ·30ad");
+        expect(GROUP_TEXTS.householdActivated("Familia Gómez")).toBe("Hogar activo: Familia Gómez");
+    });
+
+    it("«Hacer activo» y las leyendas del administrador del sistema ya no existen", () => {
+        const keys = Object.keys(GROUP_TEXTS);
+        for (const key of ["makeActive", "makeActiveFor", "systemAdminLegend", "systemAdminNote"]) {
+            expect(keys, key).not.toContain(key);
+        }
+    });
 });

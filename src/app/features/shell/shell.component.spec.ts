@@ -269,21 +269,23 @@ describe("ShellComponent: hogar activo", () => {
         return { root: harness.fixture.nativeElement as HTMLElement, request };
     }
 
-    it("pide los grupos del usuario al montar (100 por nombre) y pone el selector en la cabecera", async () => {
+    it("pide los grupos del usuario al montar (100 por nombre) aunque la cabecera ya no tenga selector", async () => {
         const { root, request } = await setupHousehold([group({ name: "Familia Gómez" })]);
         expect(request.request.params.get("limit")).toBe("100");
         expect(request.request.params.get("sortBy")).toBe("name");
         const desktop = query(root, "[data-testid='header-desktop']");
-        expect(desktop.querySelector("zx-household-switcher select")).not.toBeNull();
-        expect(desktop.textContent).toContain("Familia Gómez");
-    });
-
-    it("sin grupos la cabecera no muestra selector", async () => {
-        const { root } = await setupHousehold([]);
+        expect(desktop.querySelector("zx-household-switcher")).toBeNull();
+        expect(desktop.querySelector("select")).toBeNull();
         expect(root.querySelector("select")).toBeNull();
     });
 
-    it("la cabecera móvil no lleva selector: vive en la hoja «Más»", async () => {
+    it("ni con grupos ni sin ellos hay selector de hogar en la cabecera", async () => {
+        const { root } = await setupHousehold([]);
+        expect(root.querySelector("select")).toBeNull();
+        expect(root.querySelector("zx-household-switcher")).toBeNull();
+    });
+
+    it("la cabecera móvil tampoco lleva selector", async () => {
         const { root } = await setupHousehold([group()]);
         expect(query(root, "[data-testid='header-mobile']").querySelector("select")).toBeNull();
     });

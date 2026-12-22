@@ -142,28 +142,17 @@ export async function expectNavCurrent(page: Page, label: string): Promise<void>
     }
 }
 
-export const HOUSEHOLD_SELECT = "Hogar activo:";
-
-// El selector de hogar vive en la cabecera (escritorio) o en la hoja «Más» (móvil): en móvil se abre la hoja y se cierra al terminar.
-export async function withHouseholdSwitcher<T>(page: Page, action: (select: Locator) => Promise<T>): Promise<T> {
-    if (isDesktop(page)) {
-        return action(page.getByRole("combobox", { name: HOUSEHOLD_SELECT }));
-    }
-    const sheet = await openMoreSheet(page);
-    try {
-        return await action(sheet.getByRole("combobox", { name: HOUSEHOLD_SELECT }));
-    } finally {
-        await page.keyboard.press("Escape");
-        await expect(page.getByRole("dialog")).toHaveCount(0);
-    }
-}
-
+// Sin selector de hogar, el hogar activo cambia al abrir el detalle de un grupo desde la lista; después vuelve a la vista de origen para comprobar que muestra el otro hogar.
 export async function selectHousehold(page: Page, option: string | { label: string }): Promise<void> {
-    await withHouseholdSwitcher(page, (select) => select.selectOption(option));
-}
-
-export async function expectHousehold(page: Page, name: string): Promise<void> {
-    await withHouseholdSwitcher(page, (select) => expect(select.locator("option:checked")).toHaveText(name));
+    const origin = new URL(page.url());
+    await page.goto("/grupo");
+    const link =
+        typeof option === "string"
+            ? page.locator(`a[data-testid="group-detail-link"][href$="/grupo/${option}"]`)
+            : page.getByRole("article", { name: option.label, exact: true }).getByTestId("group-detail-link");
+    await link.click();
+    await expect(page).toHaveURL(/\/grupo\/[0-9a-f-]{36}$/);
+    await page.goto(`${origin.pathname}${origin.search}`);
 }
 
 export async function goToNav(page: Page, label: string): Promise<void> {
