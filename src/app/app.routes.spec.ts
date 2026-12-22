@@ -85,7 +85,7 @@ describe("app.routes", () => {
         const paths = children
             .map((child) => child.path)
             .filter((path): path is string => path !== undefined && path !== "**");
-        const cataloged = [...NAV_ITEMS, ADMIN_NAV_ITEM].map((item) => item.path);
+        const cataloged = [...NAV_ITEMS, ADMIN_NAV_ITEM].flatMap((item) => [item.path, ...(item.also ?? [])]);
         expect(paths.filter((path) => !cataloged.includes(path))).toEqual([]);
         expect(cataloged.filter((path) => !paths.includes(path))).toEqual([]);
         for (const item of [...NAV_ITEMS, ADMIN_NAV_ITEM]) {
@@ -426,47 +426,46 @@ describe("app.routes", () => {
             }
         });
 
-        it("el catálogo no cambia y «Tarjetas y plazos» aparece con la ruta, activo también en /tarjetas/abc", async () => {
-            expect(NAV_ITEMS.filter((item) => item.path === "tarjetas")).toHaveLength(1);
+        it("el catálogo no cambia y «Tarjetas y plazos» apunta a la pestaña de plazos, sin colgar de la cabecera", async () => {
+            const cards = NAV_ITEMS.find((item) => item.id === "cards");
+            expect(cards).toMatchObject({ path: "movimientos", zone: "sheet", also: ["tarjetas"] });
             expect(NAV_ITEMS).toHaveLength(21);
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
-            const link = navEntry(harness, "/tarjetas");
-            expect(link?.textContent).toContain("Tarjetas y plazos");
+            expect(dom(harness).querySelector("zx-top-nav a[href='/tarjetas']")).toBeNull();
             await harness.navigateByUrl("/tarjetas/abc", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-installment-detail-page")).not.toBeNull();
             expect(document.title).toBe("Compra a plazos · Zephyrus");
-            expect(navEntry(harness, "/tarjetas")?.getAttribute("aria-current")).toBe("page");
         });
 
-        it.each([["/tarjetas", "zx-installments-page", "Tarjetas y compras a plazos · Zephyrus"]])(
-            "con sesión %s carga su pantalla dentro del shell con su título",
-            async (url, selector, title) => {
-                setup("authenticated");
-                const harness = await RouterTestingHarness.create();
-                await harness.navigateByUrl(url, ShellComponent);
-                expect(dom(harness).querySelector(`zx-shell main#contenido ${selector}`)).not.toBeNull();
-                expect(document.title).toBe(title);
-                expect(navEntry(harness, "/tarjetas")?.getAttribute("aria-current")).toBe("page");
-            },
-        );
+        it("con sesión /tarjetas redirige a la pestaña de plazos de /movimientos", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/tarjetas", ShellComponent);
+            expect(router.url).toBe("/movimientos?vista=plazos");
+        });
 
-        it("el enlace anterior /tarjetas/nueva?cuenta=abc abre el modal de esa tarjeta sobre /tarjetas y conserva la consulta", async () => {
+        it("el enlace anterior /tarjetas/nueva?cuenta=abc abre el modal de esa tarjeta sobre la pestaña de plazos", async () => {
             const router = setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/tarjetas/nueva?cuenta=abc", ShellComponent);
-            expect(router.url).toBe("/tarjetas(modal:tarjeta/abc/nueva-compra)?cuenta=abc");
-            expect(dom(harness).querySelector("zx-installments-page")).not.toBeNull();
+            expect(router.url).toBe("/movimientos(modal:tarjeta/abc/nueva-compra)?vista=plazos");
             expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
-            expect(document.title).toBe("Tarjetas y compras a plazos · Zephyrus");
         });
 
         it("sin cuenta, /tarjetas/nueva abre el modal con la lista de tarjetas", async () => {
             const router = setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/tarjetas/nueva", ShellComponent);
-            expect(router.url).toBe("/tarjetas(modal:compras/nueva)");
+            expect(router.url).toBe("/movimientos(modal:compras/nueva)?vista=plazos");
+        });
+
+        it("un enlace anterior /tarjetas(modal:…) conserva el modal al redirigir", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/tarjetas(modal:compras/nueva)", ShellComponent);
+            expect(router.url).toBe("/movimientos(modal:compras/nueva)?vista=plazos");
         });
 
         it("un lector que abre /tarjetas/nueva vuelve a /cuentas", async () => {

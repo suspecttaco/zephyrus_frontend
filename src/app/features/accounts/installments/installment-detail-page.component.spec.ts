@@ -48,6 +48,7 @@ async function open(
             provideRouter([
                 { path: "tarjetas/:id", component: InstallmentDetailPageComponent },
                 { path: "tarjetas", children: [] },
+                { path: "movimientos", children: [] },
                 { path: "cuentas/:id", children: [] },
             ]),
             provideHttpClient(withInterceptors([errorInterceptor])),
@@ -123,7 +124,7 @@ describe("InstallmentDetailPageComponent", () => {
         await view.load(purchase());
         const back = query(view.el, "[data-testid='back-link']");
         expect(back.textContent).toContain("Volver a compras a plazos");
-        expect(back.getAttribute("href")).toBe(`/tarjetas?cuenta=${CARD_ID}`);
+        expect(back.getAttribute("href")).toBe("/movimientos?vista=plazos");
         const links = [...view.el.querySelectorAll("a")].filter(
             (a) => a.getAttribute("href") === `/cuentas/${CARD_ID}`,
         );
@@ -208,7 +209,7 @@ describe("InstallmentDetailPageComponent", () => {
         expect(cancelled.el.querySelector("zx-installment-actions button")).toBeNull();
     });
 
-    it("un 404 muestra el aviso sin reintento y con enlace a /tarjetas", async () => {
+    it("un 404 muestra el aviso sin reintento y con enlace a las compras a plazos", async () => {
         const view = await open();
         view.http
             .expectOne(`${API}/compras-plazos/${PURCHASE_ID}`)
@@ -217,7 +218,7 @@ describe("InstallmentDetailPageComponent", () => {
         const state = query(view.el, "zx-error-state");
         expect(state.textContent).toContain("No encontramos lo que buscas.");
         expect(state.querySelector("button")).toBeNull();
-        expect(state.querySelector("a")?.getAttribute("href")).toBe("/tarjetas");
+        expect(state.querySelector("a")?.getAttribute("href")).toBe("/movimientos?vista=plazos");
     });
 
     it("otro error ofrece «Reintentar», que vuelve a pedir la compra", async () => {
@@ -270,7 +271,7 @@ describe("InstallmentDetailPageComponent", () => {
         expect(remaining().classList.contains("zx-value-flash")).toBe(true);
     });
 
-    it("al desaparecer la compra (404 al actuar) vuelve a /tarjetas", async () => {
+    it("al desaparecer la compra (404 al actuar) vuelve a la pestaña de compras a plazos", async () => {
         const view = await open();
         await view.load(purchase());
         query(view.el, "[data-testid='cancel-plan']").click();
@@ -280,7 +281,7 @@ describe("InstallmentDetailPageComponent", () => {
             .flush({ error: { code: "not_found", message: "x" } }, { status: 404, statusText: "e" });
         await settle(view.fixture);
         await view.fixture.whenStable();
-        expect(view.router.url).toBe("/tarjetas");
+        expect(view.router.url).toBe("/movimientos?vista=plazos");
     });
 
     it("un lector ve el detalle, el próximo cargo y el calendario sin acciones", async () => {

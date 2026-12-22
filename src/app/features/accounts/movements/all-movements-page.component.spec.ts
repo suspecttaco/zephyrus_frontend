@@ -7,12 +7,13 @@ import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
-import { query, queryInput, spacedText } from "@app/testing/dom";
+import { query, queryButton, queryInput, spacedText } from "@app/testing/dom";
 import { account } from "../account-fixtures";
 import type { Account } from "../account-model";
 import { AllMovementsPageComponent } from "./all-movements-page.component";
 import { globalMovement, globalPage, totals } from "./movement-fixtures";
 import type { GlobalMovement } from "./movement-model";
+import { summaryDto } from "../installments/installment-fixtures";
 
 const A1 = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
 const A2 = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb";
@@ -21,6 +22,8 @@ const ACCOUNTS = [account({ id: A1, name: "Nómina" }), account({ id: A2, name: 
 
 const ACCOUNTS_URL = "/api/v1/accounts";
 const LIST_URL = "/api/v1/movimientos";
+const SUMMARY_URL = "/api/v1/compras-plazos/resumen";
+const PLANS_URL = "/api/v1/compras-plazos";
 
 const role = signal<"MEMBER" | "READER">("MEMBER");
 const confirm = vi.fn();
@@ -74,8 +77,15 @@ async function open(
                 });
             }
             await settle(harness.fixture);
+            const summaries = http.match((r) => r.url === SUMMARY_URL);
+            if (summaries.length > 0) {
+                for (const summary of summaries) {
+                    summary.flush(summaryDto());
+                }
+                await settle(harness.fixture);
+            }
         },
-        rows: () => [...el.querySelectorAll("zx-movement-row")],
+        rows: () => [...el.querySelectorAll("zx-account-movement-row")],
         text: () => spacedText(el),
         query: () => router.parseUrl(router.url).queryParams,
         button: (label: string) =>
@@ -157,34 +167,40 @@ describe("AllMovementsPageComponent: carga", () => {
 
     it("muestra un esqueleto con aria-busy mientras llegan las cuentas y luego mientras llega la lista", async () => {
         const v = await open("/movimientos", { accounts: "pending" });
-        expect(v.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(v.el.querySelector("zx-movements-global-skeleton[aria-busy='true']")).not.toBeNull();
         expect(v.lists()).toHaveLength(0);
         await v.respond(v.http.expectOne(ACCOUNTS_URL), ACCOUNTS);
-        expect(v.el.querySelector("[role='region'][aria-busy='true'] zx-skeleton")).not.toBeNull();
+        expect(v.el.querySelector("zx-movements-global-skeleton")).toBeNull();
+        expect(v.el.querySelector("[role='region'][aria-busy='true'] zx-movement-rows-skeleton")).not.toBeNull();
         await v.respond(v.list(), globalPage(three()));
-        expect(v.el.querySelector("zx-skeleton")).toBeNull();
+        expect(v.el.querySelector("zx-movement-rows-skeleton")).toBeNull();
         expect(v.el.querySelector("[role='region'][aria-busy='true']")).toBeNull();
     });
 
-    it("tiene h1 «Movimientos», lista semántica y región con nombre", async () => {
+    it("tiene h1 «Movimientos y compras a plazos», lista semántica y región con nombre", async () => {
         const v = await open();
         await fillList(v);
-        expect(query(v.el, "h1").textContent.trim()).toBe("Movimientos");
+        expect(query(v.el, "h1").textContent.trim()).toBe("Movimientos y compras a plazos");
         const list = query(v.el, "ul[role='list']");
         expect(list.getAttribute("aria-label")).toBe("Lista de movimientos");
         expect(list.classList.contains("zx-content-in")).toBe(true);
         expect(query(v.el, "[role='region']").getAttribute("aria-labelledby")).toBe("all-movements-title");
     });
 
-    it("el contador dice «N movimientos» sin filtros y «N resultados» con filtros", async () => {
+    it("el contador y el kicker siguen el total de la consulta, con y sin filtros", async () => {
         const v = await open();
         await fillList(v, three(), { total: 57 });
-        expect(query(v.el, "p[aria-live='polite']").textContent.trim()).toBe("57 movimientos");
+        expect(query(v.el, "span[aria-live='polite']").textContent.trim()).toBe("57 movimientos");
+        expect(query(v.el, "[data-testid='movements-kicker']").textContent.trim()).toBe(
+            "57 movimientos · 2 compras a plazos activas",
+        );
+        expect(query(v.el, "#tab-movimientos").textContent.trim()).toBe("Movimientos (57)");
+        expect(query(v.el, "#tab-plazos").textContent.trim()).toBe("Compras a plazos (2)");
         TestBed.resetTestingModule();
         document.body.replaceChildren();
         const filtered = await open("/movimientos?tipo=EGRESO");
         await fillList(filtered, three(), { total: 1 });
-        expect(query(filtered.el, "p[aria-live='polite']").textContent.trim()).toBe("1 resultado");
+        expect(query(filtered.el, "span[aria-live='polite']").textContent.trim()).toBe("1 movimiento");
     });
 
     it("muestra los totales del filtro completo y no de la página", async () => {
@@ -194,15 +210,19 @@ describe("AllMovementsPageComponent: carga", () => {
             totalPages: 5,
             totals: totals({ incomeInCents: 9_900_000, incomeCount: 40 }),
         });
-        const section = query(v.el, "zx-movement-totals");
-        expect(spacedText(section)).toContain("Ingresos $99,000.00 40 movimientos");
-        expect(spacedText(section)).toContain("Transferencias $10.00 1 movimiento");
+        const section = query(v.el, "zx-movements-summary section");
+        expect(section.getAttribute("aria-label")).toBe("Resumen de movimientos");
+        expect(spacedText(query(section, "[data-testid='total-income']"))).toContain("$99,000.00");
+        expect(spacedText(query(section, "[data-testid='total-income']"))).toContain("40 movimientos");
+        expect(spacedText(query(section, "[data-testid='total-net']"))).toContain("Ingresos menos egresos");
+        expect(spacedText(query(section, "[data-testid='total-transfer']"))).toContain("1 movimiento");
     });
 
     it("sin `totals` en la respuesta oculta el bloque sin error", async () => {
         const v = await open();
         await fillList(v, three(), { totals: undefined });
-        expect(v.el.querySelector("zx-movement-totals section")).toBeNull();
+        expect(v.el.querySelector("zx-movements-summary section")).toBeNull();
+        expect(v.el.querySelector(".zx-skeleton-block")).toBeNull();
         expect(v.rows()).toHaveLength(3);
     });
 
@@ -210,7 +230,7 @@ describe("AllMovementsPageComponent: carga", () => {
         const v = await open();
         await fillList(v);
         expect(v.rows()).toHaveLength(3);
-        expect(spacedText(v.rows()[0])).toContain("Nómina · Hoy");
+        expect(spacedText(v.rows()[0])).toContain("Nómina");
         expect(spacedText(v.rows()[1])).toContain("Ahorro");
         expect(spacedText(v.rows()[2])).toContain("Nómina → Ahorro");
         expect(v.rows().filter((row) => spacedText(row).includes("Transferencia"))).toHaveLength(1);
@@ -238,7 +258,7 @@ describe("AllMovementsPageComponent: paginación y ventana", () => {
     it("pagina de 20 en 20: «Página 1 de 3», «Siguiente» pide page=2, atenúa y mantiene las filas hasta la respuesta", async () => {
         const v = await open();
         await fillList(v, three(), { total: 60, totalPages: 3 });
-        expect(query(v.el, "zx-pagination").textContent).toContain("Página 1 de 3");
+        expect(query(v.el, "zx-movements-pager").textContent).toContain("Página 1 de 3");
         await v.press("Siguiente");
         const next = v.list();
         expect(next.request.params.get("page")).toBe("2");
@@ -248,14 +268,14 @@ describe("AllMovementsPageComponent: paginación y ventana", () => {
         expect(query(v.el, "[role='region']").getAttribute("aria-busy")).toBe("true");
         await v.respond(next, globalPage([globalMovement({ id: "n1" })], { page: 2, total: 60, totalPages: 3 }));
         expect(v.rows()).toHaveLength(1);
-        expect(query(v.el, "zx-pagination").textContent).toContain("Página 2 de 3");
+        expect(query(v.el, "zx-movements-pager").textContent).toContain("Página 2 de 3");
         expect(document.activeElement?.id).toBe("all-movements-title");
     });
 
     it("con una sola página no hay paginación", async () => {
         const v = await open();
         await fillList(v);
-        expect(v.el.querySelector("zx-pagination")).toBeNull();
+        expect(v.el.querySelector("zx-movements-pager")).toBeNull();
     });
 
     it("recargar con `pagina=2` pide la página 2", async () => {
@@ -272,26 +292,23 @@ describe("AllMovementsPageComponent: paginación y ventana", () => {
         const retry = v.list();
         expect(retry.request.params.get("page")).toBe("3");
         await v.respond(retry, globalPage(three(), { page: 3, total: 60, totalPages: 3 }));
-        expect(query(v.el, "zx-pagination").textContent).toContain("Página 3 de 3");
+        expect(query(v.el, "zx-movements-pager").textContent).toContain("Página 3 de 3");
     });
 
     it("con 1500 páginas limita la navegación a 1001 y avisa de la ventana", async () => {
         const v = await open("/movimientos?pagina=1001");
         await v.respond(v.list(), globalPage(three(), { page: 1001, total: 30_000, totalPages: 1500 }));
-        expect(query(v.el, "zx-pagination").textContent).toContain("Página 1001 de 1001");
+        expect(query(v.el, "zx-movements-pager").textContent).toContain("Página 1001 de 1001");
         expect(v.el.textContent).toContain(
             "Solo se pueden recorrer los primeros 20 020 resultados; acota con fechas o filtros.",
         );
-        const next = [...v.el.querySelectorAll("zx-pagination button")].find((b) =>
-            b.textContent.includes("Siguiente"),
-        );
-        expect(next?.getAttribute("aria-disabled")).toBe("true");
+        expect(queryButton(v.el, "[data-testid='pager-next']").disabled).toBe(true);
     });
 
     it("con 1500 páginas desde la página 1 avisa y deja «Siguiente» activo", async () => {
         const v = await open();
         await v.respond(v.list(), globalPage(three(), { total: 30_000, totalPages: 1500 }));
-        expect(query(v.el, "zx-pagination").textContent).toContain("Página 1 de 1001");
+        expect(query(v.el, "zx-movements-pager").textContent).toContain("Página 1 de 1001");
         expect(v.el.textContent).toContain("Solo se pueden recorrer los primeros 20 020 resultados");
     });
 
@@ -452,8 +469,10 @@ describe("AllMovementsPageComponent: estados", () => {
     it("sin cuentas muestra «Primero crea una cuenta» con «Crear cuenta» y no pide movimientos", async () => {
         const v = await open("/movimientos", { accounts: [] });
         expect(v.lists()).toHaveLength(0);
-        expect(query(v.el, "zx-empty-state h2").textContent.trim()).toBe("Primero crea una cuenta");
-        expect(v.button("Crear cuenta")?.getAttribute("href")).toBe("/cuentas/nueva");
+        expect(query(v.el, "[data-testid='movements-empty-accounts'] h2").textContent.trim()).toBe(
+            "Primero crea una cuenta",
+        );
+        expect(v.button("Crear cuenta")?.getAttribute("href")).toMatch(/modal:cuenta(\/|%2F)nueva/);
         expect(v.button("Registrar movimiento")).toBeUndefined();
     });
 
@@ -586,5 +605,68 @@ describe("AllMovementsPageComponent: editar y eliminar", () => {
         await fillList(v);
         expect(v.el.querySelector("[data-testid='edit-movement']")).toBeNull();
         expect(v.el.querySelector("[data-testid='delete-movement']")).toBeNull();
+    });
+});
+
+describe("AllMovementsPageComponent: pestañas", () => {
+    it("abre en Movimientos con la barra «Vistas unificadas…» y no pide la lista de plazos", async () => {
+        const v = await open();
+        await fillList(v);
+        const bar = query(v.el, "[role='tablist']");
+        expect(bar.getAttribute("aria-label")).toBe("Vistas unificadas de movimientos y compras a plazos");
+        expect(query(v.el, "#tab-movimientos").getAttribute("aria-selected")).toBe("true");
+        expect(query(v.el, "#tab-plazos").getAttribute("aria-selected")).toBe("false");
+        expect(query(v.el, "#tab-plazos").getAttribute("tabindex")).toBe("-1");
+        const panel = query(v.el, "[role='tabpanel']");
+        expect(panel.id).toBe("panel-movimientos");
+        expect(panel.getAttribute("aria-labelledby")).toBe("tab-movimientos");
+        v.http.expectNone((request) => request.url === PLANS_URL);
+    });
+
+    it("elegir «Compras a plazos» pone vista=plazos en la URL y conserva los filtros de movimientos", async () => {
+        const v = await open("/movimientos?tipo=EGRESO");
+        await fillList(v);
+        query(v.el, "#tab-plazos").click();
+        await settle(v.fixture);
+        expect(v.query()).toEqual({ tipo: "EGRESO", vista: "plazos" });
+        expect(query(v.el, "[role='tabpanel']").id).toBe("panel-plazos");
+        expect(query(v.el, "#tab-plazos").getAttribute("aria-selected")).toBe("true");
+        query(v.el, "#tab-movimientos").click();
+        await settle(v.fixture);
+        expect(v.query()).toEqual({ tipo: "EGRESO" });
+    });
+
+    it("las flechas del teclado, Inicio y Fin cambian de pestaña", async () => {
+        const v = await open();
+        await fillList(v);
+        query(v.el, "#tab-movimientos").dispatchEvent(
+            new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+        );
+        await settle(v.fixture);
+        expect(v.query()["vista"]).toBe("plazos");
+        query(v.el, "#tab-plazos").dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+        await settle(v.fixture);
+        expect(v.query()["vista"]).toBeUndefined();
+    });
+
+    it("con vista=plazos pide la lista de todas las tarjetas, sin cuenta y por próximo cargo", async () => {
+        const v = await open("/movimientos?vista=plazos");
+        await v.respond(v.list(), globalPage(three()));
+        const request = v.http.expectOne((r) => r.url === PLANS_URL);
+        expect(request.request.params.has("cuenta")).toBe(false);
+        expect(request.request.params.get("sortBy")).toBe("nextChargeDate");
+        expect(request.request.params.get("activa")).toBe("true");
+        expect(request.request.params.get("limit")).toBe("20");
+        expect(query(v.el, "h2#installments-all-title").textContent.trim()).toBe(
+            "Todas las compras a plazos (Meses sin intereses)",
+        );
+        expect(v.text()).not.toContain("Próximamente");
+    });
+
+    it("el aviso «Nueva compra a plazos» abre el modal y reemplaza a las acciones de movimientos", async () => {
+        const v = await open("/movimientos?vista=plazos");
+        await v.respond(v.list(), globalPage(three()));
+        expect(v.el.querySelector("[data-testid='register-movement']")).toBeNull();
+        expect(spacedText(query(v.el, "[data-testid='new-purchase']"))).toContain("Nueva compra a plazos");
     });
 });

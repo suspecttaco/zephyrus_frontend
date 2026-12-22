@@ -1,5 +1,14 @@
 import { CARD_ID } from "./installment-fixtures";
-import { clampPage, PAGE_SIZE, parseListParams, serializeListParams, toListQuery } from "./installment-filters";
+import {
+    clampPage,
+    PAGE_SIZE,
+    parseGlobalListParams,
+    parseListParams,
+    serializeGlobalListParams,
+    serializeListParams,
+    toGlobalListQuery,
+    toListQuery,
+} from "./installment-filters";
 
 const params = (entries: Record<string, string>) => ({ get: (name: string) => entries[name] ?? null });
 
@@ -60,5 +69,52 @@ describe("serializeListParams, toListQuery y clampPage", () => {
         expect(clampPage(99, 4)).toBe(4);
         expect(clampPage(2, 4)).toBe(2);
         expect(clampPage(3, 0)).toBe(1);
+    });
+});
+
+describe("filtros de la lista de todas las tarjetas", () => {
+    const source = (values: Record<string, string>) => ({ get: (name: string) => values[name] ?? null });
+
+    it("lee estado y pagina-plazos, con «activas» y página 1 por defecto y sin mezclar `pagina` de movimientos", () => {
+        expect(parseGlobalListParams(source({}))).toEqual({ status: "activas", page: 1 });
+        expect(parseGlobalListParams(source({ estado: "terminadas", "pagina-plazos": "3" }))).toEqual({
+            status: "terminadas",
+            page: 3,
+        });
+        expect(parseGlobalListParams(source({ pagina: "9", estado: "x", "pagina-plazos": "0" }))).toEqual({
+            status: "activas",
+            page: 1,
+        });
+    });
+
+    it("serializa solo lo que difiere del defecto", () => {
+        expect(serializeGlobalListParams({ status: "activas", page: 1 })).toEqual({
+            estado: null,
+            "pagina-plazos": null,
+        });
+        expect(serializeGlobalListParams({ status: "todas", page: 2 })).toEqual({
+            estado: "todas",
+            "pagina-plazos": "2",
+        });
+    });
+
+    it("Activas va por próximo cargo ascendente y activa=true, sin `cuenta`", () => {
+        expect(toGlobalListQuery({ status: "activas", page: 2 })).toEqual({
+            page: 2,
+            limit: 20,
+            sortBy: "nextChargeDate",
+            order: "asc",
+            activa: "true",
+        });
+    });
+
+    it("Todas va por próximo cargo sin filtro de activa y Terminadas usa el orden del contrato con activa=false", () => {
+        expect(toGlobalListQuery({ status: "todas", page: 1 })).toEqual({
+            page: 1,
+            limit: 20,
+            sortBy: "nextChargeDate",
+            order: "asc",
+        });
+        expect(toGlobalListQuery({ status: "terminadas", page: 1 })).toEqual({ page: 1, limit: 20, activa: "false" });
     });
 });

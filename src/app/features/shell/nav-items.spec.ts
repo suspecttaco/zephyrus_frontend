@@ -13,7 +13,7 @@ import {
 const labels = (items: readonly { label: string }[]) => items.map((item) => item.label);
 
 describe("catálogo de navegación", () => {
-    it("tiene 21 destinos con rutas únicas, el orden del diseño y «Contactos» sobre /personas", () => {
+    it("tiene 21 destinos con destinos únicos (ruta y consulta), el orden del diseño y «Contactos» sobre /personas", () => {
         expect(labels(NAV_ITEMS)).toEqual([
             "Inicio",
             "Cuentas",
@@ -37,7 +37,7 @@ describe("catálogo de navegación", () => {
             "Notificaciones",
             "Perfil",
         ]);
-        expect(new Set(NAV_ITEMS.map((item) => item.path)).size).toBe(21);
+        expect(new Set(NAV_ITEMS.map((item) => `${item.path}?${JSON.stringify(item.query ?? {})}`)).size).toBe(21);
         expect(NAV_ITEMS.find((item) => item.id === "people")?.path).toBe("personas");
     });
 
@@ -83,12 +83,8 @@ describe("derivados de navegación", () => {
         expect(labels(trailing)).toEqual(["Contactos"]);
     });
 
-    it("el menú Pagos tiene tres entradas y el menú Hogar seis más seis de «Seguimiento»", () => {
-        expect(labels(menuOf(NAV_ITEMS, "pagos"))).toEqual([
-            "Tarjetas y plazos",
-            "Cortes y pagos",
-            "Pagos recurrentes",
-        ]);
+    it("el menú Pagos tiene dos entradas y el menú Hogar seis más seis de «Seguimiento»", () => {
+        expect(labels(menuOf(NAV_ITEMS, "pagos"))).toEqual(["Cortes y pagos", "Pagos recurrentes"]);
         expect(labels(menuOf(NAV_ITEMS, "hogar"))).toEqual([
             "Grupo familiar",
             "Gastos del grupo",
@@ -128,5 +124,18 @@ describe("derivados de navegación", () => {
         const member = sheetSections(visibleNavItems(SHELL_NAV_ITEMS, "MEMBER"));
         expect(labels(member.at(-1)?.items ?? [])).toEqual(["Contactos", "Notificaciones", "Perfil"]);
         expect(sheetSections(availableNavItems(NAV_ITEMS, ["", "cuentas"]))).toEqual([]);
+    });
+});
+
+describe("entrada «Tarjetas y plazos»", () => {
+    it("apunta a la pestaña de compras a plazos de /movimientos y sigue contando /tarjetas como suyo", () => {
+        const cards = NAV_ITEMS.find((item) => item.id === "cards");
+        expect(cards).toMatchObject({ path: "movimientos", query: { vista: "plazos" }, also: ["tarjetas"] });
+    });
+
+    it("vive solo en la hoja «Más» (zona sheet), con `vista=plazos`, y no cuelga del menú Pagos", () => {
+        const cards = SHELL_NAV_ITEMS.find((item) => item.id === "cards");
+        expect(cards).toMatchObject({ zone: "sheet", sheet: "pagos", query: { vista: "plazos" } });
+        expect(labels(menuOf(SHELL_NAV_ITEMS, "pagos"))).not.toContain("Tarjetas y plazos");
     });
 });

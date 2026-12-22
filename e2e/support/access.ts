@@ -63,7 +63,7 @@ export async function openUserMenu(page: Page, user: TestUser): Promise<void> {
 }
 
 const DESKTOP_LINKS = ["Inicio", "Cuentas", "Movimientos", "Contactos"];
-const PAYMENTS_MENU = ["Tarjetas y plazos", "Cortes y pagos", "Pagos recurrentes"];
+const PAYMENTS_MENU = ["Cortes y pagos", "Pagos recurrentes"];
 const HOUSEHOLD_MENU = [
     "Grupo familiar",
     "Gastos del grupo",

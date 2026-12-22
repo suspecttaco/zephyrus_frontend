@@ -96,12 +96,12 @@ describe("TopNavComponent", () => {
         expect(trigger("Pagos").getAttribute("aria-expanded")).toBe("true");
     });
 
-    it("Pagos lista Tarjetas y plazos, Cortes y pagos y Pagos recurrentes y enfoca la primera entrada", async () => {
+    it("Pagos lista Cortes y pagos y Pagos recurrentes y enfoca la primera entrada", async () => {
         const { trigger, flush } = await setup();
         trigger("Pagos").click();
         await flush();
-        expect(panelLinks()).toEqual(["Tarjetas y plazos", "Cortes y pagos", "Pagos recurrentes"]);
-        expect(spacedText(required(document.activeElement))).toBe("Tarjetas y plazos");
+        expect(panelLinks()).toEqual(["Cortes y pagos", "Pagos recurrentes"]);
+        expect(spacedText(required(document.activeElement))).toBe("Cortes y pagos");
         expect(panel()?.getAttribute("aria-label")).toBe("Menú Pagos");
     });
 
@@ -146,12 +146,13 @@ describe("TopNavComponent", () => {
         await flush();
         const active = () => spacedText(required(document.activeElement));
         key(required(document.activeElement), "ArrowDown");
+        expect(active()).toBe("Pagos recurrentes");
+        key(required(document.activeElement), "ArrowDown");
         expect(active()).toBe("Cortes y pagos");
-        key(required(document.activeElement), "ArrowUp");
         key(required(document.activeElement), "ArrowUp");
         expect(active()).toBe("Pagos recurrentes");
         key(required(document.activeElement), "Home");
-        expect(active()).toBe("Tarjetas y plazos");
+        expect(active()).toBe("Cortes y pagos");
         key(required(document.activeElement), "End");
         expect(active()).toBe("Pagos recurrentes");
     });

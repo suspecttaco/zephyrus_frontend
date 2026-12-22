@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectNavCurrent, goToNav, mockUnreadCount, signIn } from "./support/access";
+import { expectNavCurrent, goToNav, isDesktop, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, type AccountsApiSession, type SeededAccount } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { newUser, registerViaApi } from "./support/users";
@@ -21,8 +21,9 @@ async function open(page: Page, user: Awaited<ReturnType<typeof start>>["user"],
 
 const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const rows = (page: Page) => page.locator("zx-all-movements-page zx-movement-row");
-const counter = (page: Page) => page.locator("zx-all-movements-page p[aria-live='polite']").first();
+const rows = (page: Page) => page.locator("zx-all-movements-page zx-account-movement-row");
+const counter = (page: Page) =>
+    page.locator("zx-all-movements-page #panel-movimientos span[aria-live='polite']").first();
 const chip = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const moreFilters = (page: Page) => page.getByRole("button", { name: /^Más filtros/ });
 
@@ -82,22 +83,25 @@ test.describe("movimientos globales", () => {
         await expect(rows(page)).toHaveCount(4);
         await chip(page, "Egresos").click();
         await expect(rows(page)).toHaveCount(1);
-        await expect(counter(page)).toHaveText("1 resultado");
+        await expect(counter(page)).toHaveText("1 movimiento");
         await expect(page).toHaveURL(/tipo=EGRESO/);
         await chip(page, "Todos").click();
         await expect(rows(page)).toHaveCount(4);
         await page.getByLabel("Buscar en la descripción").fill("quincena");
         await expect(rows(page)).toHaveCount(1);
         await expect(page).toHaveURL(/q=quincena/);
-        await page.getByRole("button", { name: "Limpiar filtros" }).click();
+        await page.getByLabel("Buscar en la descripción").fill("");
         await expect(rows(page)).toHaveCount(4);
-        await moreFilters(page).click();
-        await page.getByRole("checkbox", { name: "Ahorro" }).uncheck();
-        await expect(page).toHaveURL(new RegExp(`cuentas=${nomina.id}`));
-        await expect(rows(page)).toHaveCount(3);
-        await page.reload();
-        await expect(rows(page)).toHaveCount(3);
-        await expect(moreFilters(page)).toContainText("(1)");
+        if (isDesktop(page)) {
+            await moreFilters(page).click();
+            await page.getByRole("checkbox", { name: "Ahorro" }).uncheck();
+            await expect(page).toHaveURL(new RegExp(`cuentas=${nomina.id}`));
+            await expect(rows(page)).toHaveCount(3);
+            await page.reload();
+            await expect(rows(page)).toHaveCount(3);
+        } else {
+            await expect(moreFilters(page)).toBeHidden();
+        }
     });
 
     test("una cuenta ajena en la URL se descarta sin error", async ({ page, request }) => {
@@ -114,11 +118,11 @@ test.describe("movimientos globales", () => {
         await seed(api, 22);
         await open(page, user);
         await expect(rows(page)).toHaveCount(20);
-        await expect(page.locator("zx-pagination")).toContainText("Página 1 de 2");
-        await page.getByRole("button", { name: /Siguiente/ }).click();
+        await expect(page.getByTestId("movements-footer")).toContainText("Mostrando 20 de 25 movimientos");
+        await page.getByTestId("pager-next").click();
         await expect(page).toHaveURL(/pagina=2/);
         await expect(rows(page)).toHaveCount(5);
-        await expect(page.locator("zx-pagination")).toContainText("Página 2 de 2");
+        await expect(page.getByTestId("movements-footer")).toContainText("Mostrando 5 de 25 movimientos");
         await page.reload();
         await expect(rows(page)).toHaveCount(5);
     });
@@ -149,6 +153,7 @@ test.describe("movimientos globales", () => {
     });
 
     test("el alta desde /movimientos conserva los filtros al guardar y al cancelar", async ({ page, request }) => {
+        test.skip(!isDesktop(page), "las acciones de la cabecera no se dibujan bajo 768 px");
         const { user, api } = await start(page, request);
         await seed(api);
         await open(page, user, "/movimientos?tipo=EGRESO");
@@ -189,8 +194,10 @@ test.describe("movimientos globales", () => {
             );
             await open(page, user);
             await expect(rows(page)).toHaveCount(3);
-            await moreFilters(page).click();
-            await expect(page.getByRole("checkbox", { name: "Ahorro" })).toBeVisible();
+            if (isDesktop(page)) {
+                await moreFilters(page).click();
+                await expect(page.getByRole("checkbox", { name: "Ahorro" })).toBeVisible();
+            }
             expect(await overflow(page)).toBeLessThanOrEqual(0);
             const surface = await rows(page)
                 .first()
@@ -206,13 +213,13 @@ test.describe("movimientos globales", () => {
                 const color = await amount.evaluate((el) => getComputedStyle(el).color);
                 expect(contrast(color, surface)).toBeGreaterThanOrEqual(4.5);
             }
-            for (const control of [
-                chip(page, "Egresos"),
-                moreFilters(page),
-                page.getByLabel("Buscar en la descripción"),
-            ]) {
-                await expectTouchTarget(control, { axis: "height" });
+            // Los chips y «Más filtros» miden 40 px desde 768 px por el diseño; el buscador conserva 44 px.
+            const filterHeight = isDesktop(page) ? 40 : 44;
+            await expectTouchTarget(chip(page, "Egresos"), { axis: "height", minimum: filterHeight });
+            if (isDesktop(page)) {
+                await expectTouchTarget(moreFilters(page), { axis: "height", minimum: filterHeight });
             }
+            await expectTouchTarget(page.getByLabel("Buscar en la descripción"), { axis: "height" });
         });
     }
 });

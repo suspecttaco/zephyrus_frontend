@@ -183,7 +183,7 @@ describe("BottomNavComponent", () => {
         const { more, flush } = await setup();
         more().click();
         await flush();
-        expect(document.activeElement?.getAttribute("href")).toBe("/tarjetas");
+        expect(document.activeElement?.getAttribute("href")).toBe("/movimientos?vista=plazos");
         const close = sheet()?.querySelector("button[aria-label='Cerrar menú Más']");
         expect(close?.classList.contains("h-11")).toBe(true);
         expect(close?.classList.contains("w-11")).toBe(true);

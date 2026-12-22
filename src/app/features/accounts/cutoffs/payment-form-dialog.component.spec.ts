@@ -322,7 +322,7 @@ describe("PaymentFormDialogComponent: estados", () => {
         expect(view.el.querySelector("form")).toBeNull();
         expect(view.el.querySelector("footer button")).toBeNull();
         expect(view.link("Ver ciclo")?.getAttribute("href")).toBe(`/cuentas/${VISA_ID}`);
-        expect(view.link("Ver compras a plazos")?.getAttribute("href")).toBe(`/tarjetas?cuenta=${VISA_ID}`);
+        expect(view.link("Ver compras a plazos")?.getAttribute("href")).toBe("/movimientos?vista=plazos");
     });
 
     it("sin reserva de compras a meses no ofrece el enlace a plazos", async () => {

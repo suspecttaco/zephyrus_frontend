@@ -465,26 +465,6 @@ test.describe("cortes y pagos: pagar desde otras pantallas", () => {
         await expect(page.locator("zx-card-payments-tab ul > li").first()).toContainText("Pago del historial");
     });
 
-    test("el resumen de la tarjeta de «Tarjetas y plazos» enlaza «Cortes y pagos» y la mensualidad proyectada enlaza la compra", async ({
-        page,
-        request,
-    }) => {
-        const { user, api, visa } = await start(page, request);
-        await api.createInstallment({
-            accountId: visa.id,
-            description: "Laptop",
-            totalAmountInCents: 300_000,
-            totalInstallments: 6,
-        });
-        await open(page, user, `/tarjetas?cuenta=${visa.id}`);
-        await page
-            .locator("zx-card-summary")
-            .getByRole("link", { name: /^Cortes y pagos/ })
-            .click();
-        await expect(page).toHaveURL(new RegExp(`/cuentas/${visa.id}$`));
-        await expect(page.getByRole("tab", { name: /^Compras a plazos/ })).toBeVisible();
-    });
-
     test("en móvil el modal es una hoja inferior y en escritorio un diálogo centrado", async ({ page, request }) => {
         const { user, api, visa } = await start(page, request);
         await spend(api, visa.id, 88_000);

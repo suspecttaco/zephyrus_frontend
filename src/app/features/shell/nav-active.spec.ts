@@ -13,6 +13,8 @@ describe("activeIds", () => {
         ["/movimientos", ["movements"]],
         ["/movimientos?tipo=EGRESO", ["movements"]],
         ["/movimientos/nuevo", []],
+        ["/movimientos?vista=plazos", ["cards", "movements"]],
+        ["/movimientos?vista=plazos&estado=todas", ["cards", "movements"]],
         ["/tarjetas/abc", ["cards"]],
         ["/cortes/abc/pagar", ["cutoffs"]],
         ["/grupo/abc/miembros/nuevo", ["household"]],
@@ -30,7 +32,9 @@ describe("activeIds", () => {
     it("los menús Pagos y Hogar se marcan con cualquiera de sus entradas, incluidas las de Seguimiento", () => {
         const menus = (url: string) => [...activeIds(SHELL_NAV_ITEMS, url).menus].sort();
         expect(menus("/cortes")).toEqual(["pagos"]);
-        expect(menus("/tarjetas?estado=todas")).toEqual(["pagos"]);
+        expect(menus("/movimientos?vista=plazos")).toEqual([]);
+        expect(menus("/tarjetas/abc")).toEqual([]);
+        expect(menus("/movimientos")).toEqual([]);
         expect(menus("/balances/mi-parte")).toEqual(["hogar"]);
         for (const path of ["prestamos", "inversiones", "presupuestos", "reportes", "categorias", "actividad"]) {
             expect(menus(`/${path}`), path).toEqual(["hogar"]);
@@ -46,8 +50,8 @@ describe("activeIds", () => {
         expect(tab("/movimientos?x=1")).toBe("movements");
         expect(tab("/grupo")).toBe("household");
         expect(tab("/liquidaciones")).toBe("household");
+        expect(tab("/movimientos?vista=plazos")).toBe("movements");
         for (const url of [
-            "/tarjetas",
             "/pagos-recurrentes",
             "/inversiones",
             "/actividad",

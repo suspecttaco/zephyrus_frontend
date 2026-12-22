@@ -6,7 +6,7 @@ const ROUTES = [
     "/",
     "/cuentas",
     "/movimientos",
-    "/tarjetas",
+    "/movimientos?vista=plazos",
     "/cortes",
     "/pagos-recurrentes",
     "/grupo",

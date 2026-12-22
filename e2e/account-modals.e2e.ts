@@ -259,6 +259,8 @@ test.describe("alta y edición de cuentas como modales", () => {
         const modal = page.getByRole("dialog");
         await expect(modal).toBeVisible();
         await page.waitForTimeout(600);
+        await page.getByLabel("Nombre de la cuenta").fill("Cuenta de prueba");
+        await page.waitForTimeout(600);
         const debit = await modal.boundingBox();
         await page.getByRole("radio", { name: "Crédito" }).click();
         await expect(page.getByLabel("Límite de crédito")).toBeVisible();

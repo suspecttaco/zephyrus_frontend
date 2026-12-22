@@ -101,12 +101,42 @@ describe("InstallmentCardComponent", () => {
 
     it("la deuda restante resalta solo al cambiar y la barra anima su ancho", () => {
         const { fixture, el } = setup(purchase());
-        const figure = query(el, "span.font-headline");
+        const figure = query(el, "span.font-mono");
         expect(figure.classList.contains("zx-value-flash")).toBe(false);
         fixture.componentRef.setInput("purchase", purchase({ paidInstallments: 1, remainingDebtInCents: 250_000 }));
         fixture.detectChanges();
         expect(figure.classList.contains("zx-value-flash")).toBe(true);
         expect(figure.textContent.trim()).toBe("$2,500.00");
         expect(query(el, "zx-progress-bar > div").classList.contains("transition-[width]")).toBe(true);
+    });
+});
+
+describe("InstallmentCardComponent: lista de todas las tarjetas", () => {
+    it("con `accountName` dibuja la pastilla con el nombre de la tarjeta junto al título", () => {
+        const { fixture, el } = setup(purchase());
+        expect(el.querySelector("[data-testid='card-pill']")).toBeNull();
+        fixture.componentRef.setInput("accountName", "Mastercard Azul");
+        fixture.detectChanges();
+        const pill = query(el, "[data-testid='card-pill']");
+        expect(pill.textContent.replace(/\s+/g, " ").trim()).toBe("credit_card Mastercard Azul");
+        expect(pill.className).toContain("rounded-full");
+        expect(pill.closest("div")?.querySelector("h3")?.textContent.trim()).toBe("Refrigerador");
+    });
+
+    it("calca el cuerpo del mockup: importe mono de 22 px, barra y fila inferior con «Ver detalle» y tres píldoras", () => {
+        const { el, text } = setup(purchase());
+        expect(query(el, "span.font-mono").className).toContain("text-headline-md");
+        expect(text()).toContain("Deuda restante");
+        const footer = query(el, "[data-testid='view-detail']").closest("div") as HTMLElement;
+        expect(footer.className).toContain("border-t");
+        expect(footer.className).toContain("pt-gutter-md");
+        const buttons = [...footer.querySelectorAll("button")];
+        expect(buttons.map((button) => button.textContent.replace(/\s+/g, " ").trim())).toEqual([
+            expect.stringContaining("Pagar mensualidad"),
+            expect.stringContaining("Adelantar"),
+            expect.stringContaining("Cancelar plan"),
+        ]);
+        expect(buttons.every((button) => button.className.includes("rounded-full"))).toBe(true);
+        expect(query(footer, "zx-installment-actions [class*='flex-wrap']").className).not.toContain("flex-col");
     });
 });

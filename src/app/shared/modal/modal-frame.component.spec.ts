@@ -67,7 +67,7 @@ describe("ModalFrameComponent", () => {
 
     it("el cuerpo desplaza y el pie queda aparte; sin pie el contenedor se oculta (empty:hidden)", () => {
         const { el, host, fixture } = setup();
-        expect(query(el, "#body").parentElement?.className).toContain("overflow-y-auto");
+        expect(query(el, "#body").parentElement?.parentElement?.className).toContain("overflow-y-auto");
         expect(query(el, "footer").contains(query(el, "#footer"))).toBe(true);
         host.withFooter.set(false);
         fixture.detectChanges();
@@ -107,10 +107,12 @@ describe("ModalFrameComponent", () => {
     describe("hoja adaptable", () => {
         let inner = 200;
         const observers: (() => void)[] = [];
+        const disconnected: boolean[] = [];
 
         beforeEach(() => {
             inner = 200;
             observers.length = 0;
+            disconnected.length = 0;
             vi.stubGlobal(
                 "ResizeObserver",
                 class {
@@ -121,7 +123,7 @@ describe("ModalFrameComponent", () => {
                         return undefined;
                     }
                     disconnect() {
-                        return undefined;
+                        disconnected.push(true);
                     }
                 },
             );
@@ -161,6 +163,17 @@ describe("ModalFrameComponent", () => {
             }
             fixture.detectChanges();
             expect(frame.style.height).toBe("210px");
+        });
+
+        it("al destruir el marco desconecta el observador sin errores de contexto de inyección", async () => {
+            const { fixture } = setup((host) => {
+                host.session.mobile.set(true);
+            });
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(disconnected).toHaveLength(0);
+            fixture.destroy();
+            expect(disconnected).toHaveLength(1);
         });
 
         it("en escritorio no fija altura ni lleva la transición de la hoja", async () => {

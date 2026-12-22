@@ -30,7 +30,6 @@ const DESTINATIONS: [string, string][] = [
     ["Inicio", "/"],
     ["Cuentas", "/cuentas"],
     ["Movimientos", "/movimientos"],
-    ["Tarjetas y plazos", "/tarjetas"],
     ["Cortes y pagos", "/cortes"],
     ["Pagos recurrentes", "/pagos-recurrentes"],
     ["Grupo familiar", "/grupo"],
@@ -83,6 +82,26 @@ test.describe("shell: navegación", () => {
         await goToNav(page, "Contactos");
         await expect(page).toHaveURL("/personas");
         await expect(page).toHaveTitle("Personas · Zephyrus");
+    });
+
+    test("en la pestaña de plazos se ilumina Movimientos y el botón Pagos no", async ({ page, request }) => {
+        await loggedIn(page, request);
+        await page.goto("/movimientos?vista=plazos");
+        if (isDesktop(page)) {
+            await expect(mainNav(page).getByRole("link", { name: "Movimientos", exact: true })).toHaveAttribute(
+                "aria-current",
+                "page",
+            );
+            await expect(mainNav(page).getByRole("button", { name: "Pagos" })).not.toHaveAttribute(
+                "aria-current",
+                "true",
+            );
+        } else {
+            await expect(mobileNav(page).getByRole("link", { name: "Movimientos" })).toHaveAttribute(
+                "aria-current",
+                "page",
+            );
+        }
     });
 
     test("el destino activo lleva aria-current en la cabecera o la barra y /movimientos/nuevo no activa Movimientos", async ({
@@ -182,10 +201,10 @@ test.describe("shell: menús de escritorio", () => {
         const menu = page.getByRole("dialog", { name: "Menú Pagos" });
         await expect(menu).toBeVisible();
         await expect(trigger).toHaveAttribute("aria-expanded", "true");
-        await expect(menu.getByRole("link")).toHaveText([/Tarjetas y plazos/, /Cortes y pagos/, /Pagos recurrentes/]);
-        await expect(menu.getByRole("link", { name: "Tarjetas y plazos" })).toBeFocused();
-        await page.keyboard.press("ArrowDown");
+        await expect(menu.getByRole("link")).toHaveText([/Cortes y pagos/, /Pagos recurrentes/]);
         await expect(menu.getByRole("link", { name: "Cortes y pagos" })).toBeFocused();
+        await page.keyboard.press("ArrowDown");
+        await expect(menu.getByRole("link", { name: "Pagos recurrentes" })).toBeFocused();
         await page.keyboard.press("ArrowUp");
         await page.keyboard.press("ArrowUp");
         await expect(menu.getByRole("link", { name: "Pagos recurrentes" })).toBeFocused();
