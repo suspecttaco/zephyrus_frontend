@@ -10,8 +10,6 @@ import { anonymousGuard, authGuard, AuthService, type AuthStatus, type GlobalRol
 import { writeAccessGuard } from "@app/features/accounts/accounts.guards";
 import { modalLeaveGuard, ModalRouteHostComponent } from "@app/shared";
 import { AllMovementsPageComponent } from "@app/features/accounts/movements/all-movements-page.component";
-import { MovementFormPageComponent } from "@app/features/accounts/movements/movement-form-page.component";
-import { unsavedMovementChangesGuard } from "@app/features/accounts/movements/movements.guards";
 import { ADMIN_NAV_ITEM, availableNavItems, NAV_ITEMS } from "@app/features/shell/nav-items";
 import { AccessPageComponent } from "@app/features/auth/access-page.component";
 import { ShellComponent } from "@app/features/shell/shell.component";
@@ -23,7 +21,7 @@ function navEntry(harness: RouterTestingHarness, href: string): HTMLElement | nu
     const item = NAV_ITEMS.find((entry) => `/${entry.path}` === href);
     const target =
         item?.zone === "pagos" ? "/cortes" : item?.zone === "hogar" || item?.zone === "seguimiento" ? "/grupo" : href;
-    return dom(harness).querySelector<HTMLElement>(`zx-top-nav a[href='${target}']`);
+    return dom(harness).querySelector<HTMLElement>(`zx-top-nav a[href^='${target}']`);
 }
 
 const settleModal = async () => {
@@ -294,46 +292,109 @@ describe("app.routes", () => {
     });
 
     describe("movimientos", () => {
-        it("movimientos/nuevo existe antes de ** con título, writeAccessGuard y la guarda de salida", async () => {
+        it("los enlaces anteriores nuevo y :movementId/editar solo redirigen al modal: exigen escritura y no tienen página propia", async () => {
             const children = routes.find((route) => route.path === "")?.children ?? [];
             const index = children.findIndex((route) => route.path === "movimientos");
             expect(index).toBeGreaterThan(-1);
             expect(index).toBeLessThan(children.findIndex((route) => route.path === "**"));
             const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
-            const create = module.find((route) => route.path === "nuevo");
-            expect(create?.title).toBe("Nuevo movimiento · Zephyrus");
-            expect(create?.canActivate).toEqual([writeAccessGuard]);
-            expect(create?.canDeactivate).toEqual([unsavedMovementChangesGuard]);
-            expect(create?.component).toBe(MovementFormPageComponent);
+            expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":movementId/editar"]);
+            for (const route of module.slice(1)) {
+                expect(route.component).toBeUndefined();
+                expect(route.canActivate).toHaveLength(2);
+                expect(route.canActivate?.[0]).toBe(writeAccessGuard);
+                expect(route.canDeactivate).toBeUndefined();
+            }
         });
 
-        it("con sesión /movimientos/nuevo carga el formulario dentro del shell con su título", async () => {
-            setup("authenticated");
-            const harness = await RouterTestingHarness.create();
-            await harness.navigateByUrl("/movimientos/nuevo?cuenta=zz&tipo=XX", ShellComponent);
-            expect(dom(harness).querySelector("zx-shell main#contenido zx-movement-form-page")).not.toBeNull();
-            expect(document.title).toBe("Nuevo movimiento · Zephyrus");
+        it("las rutas auxiliares del movimiento llevan writeAccessGuard, la guarda de salida y el formulario de 2xl sin altura fija", async () => {
+            const aux = (routes.find((route) => route.path === "")?.children ?? []).filter(
+                (route) => route.outlet === "modal" && route.path?.startsWith("movimiento/") === true,
+            );
+            expect(aux.map((route) => route.path)).toEqual(["movimiento/nuevo", "movimiento/:id/editar"]);
+            for (const route of aux) {
+                expect(route.canActivate).toEqual([writeAccessGuard]);
+                expect(route.canDeactivate).toEqual([modalLeaveGuard]);
+                expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(ModalRouteHostComponent);
+                const data = route.data?.["modal"] as { size: string; tall?: boolean };
+                expect(data.size).toBe("2xl");
+                expect(data.tall).toBeUndefined();
+                expect(route.data?.["modal"]).toMatchObject({
+                    discard: { discardTitle: "¿Descartar el movimiento?", discardCancel: "Seguir editando" },
+                });
+            }
         });
 
-        it("un lector que abre /movimientos/nuevo vuelve a /cuentas", async () => {
-            const router = setup("authenticated", "READER");
+        it("el enlace anterior /movimientos/nuevo abre el modal sobre la lista y la ruta no tiene página propia", async () => {
+            const router = setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/movimientos/nuevo", ShellComponent);
-            expect(router.url).toBe("/cuentas");
-            expect(dom(harness).querySelector("zx-movement-form-page")).toBeNull();
+            expect(router.url).toBe("/movimientos(modal:movimiento/nuevo)");
+            expect(dom(harness).querySelector("zx-all-movements-page")).not.toBeNull();
+            expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
+            expect(document.title).toBe("Movimientos · Zephyrus");
+            await vi.waitFor(async () => {
+                await settleModal();
+                expect(document.querySelector("zx-movement-form-dialog")).not.toBeNull();
+            });
         });
 
-        it("el catálogo de navegación incluye «Movimientos» y /movimientos/nuevo no lo marca activo", async () => {
+        it("`cuenta` y `tipo` pasan a parámetros de matriz y la cuenta pasa a ser el fondo", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/movimientos/nuevo?cuenta=abc&tipo=TRANSFERENCIA", ShellComponent);
+            expect(router.url).toBe("/cuentas/abc(modal:movimiento/nuevo;cuenta=abc;tipo=TRANSFERENCIA)");
+            expect(dom(harness).querySelector("zx-account-detail-page")).not.toBeNull();
+        });
+
+        it("`origen=inicio` deja Inicio de fondo y `origen=movimientos` traduce `volver` a la query de la lista", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/movimientos/nuevo?origen=inicio", ShellComponent);
+            expect(router.url).toBe("/(modal:movimiento/nuevo)");
+            expect(dom(harness).querySelector("zx-dashboard-page")).not.toBeNull();
+            await harness.navigateByUrl(
+                "/movimientos/nuevo?origen=movimientos&volver=tipo%3DEGRESO%26pagina%3D2",
+                ShellComponent,
+            );
+            expect(router.url).toBe("/movimientos(modal:movimiento/nuevo)?tipo=EGRESO&pagina=2");
+        });
+
+        it("el enlace anterior /movimientos/:id/editar conserva la cuenta como parámetro de matriz", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/movimientos/m1/editar?cuenta=abc", ShellComponent);
+            expect(router.url).toBe("/cuentas/abc(modal:movimiento/m1/editar;cuenta=abc)");
+        });
+
+        it.each(["/movimientos/nuevo", "/movimientos/m1/editar?cuenta=abc", "/movimientos(modal:movimiento/nuevo)"])(
+            "un lector que abre %s vuelve a /cuentas sin modal",
+            async (url) => {
+                const router = setup("authenticated", "READER");
+                const harness = await RouterTestingHarness.create();
+                await harness.navigateByUrl(url, ShellComponent);
+                expect(router.url).toBe("/cuentas");
+                expect(dom(harness).querySelector("zx-modal-route-host")).toBeNull();
+            },
+        );
+
+        it("sin origen (enlace directo) el modal de movimiento abre sobre Inicio", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/(modal:movimiento/nuevo)", ShellComponent);
+            expect(router.url).toBe("/(modal:movimiento/nuevo)");
+            expect(dom(harness).querySelector("zx-dashboard-page")).not.toBeNull();
+            expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
+        });
+
+        it("el catálogo de navegación incluye «Movimientos» y el modal no cambia la sección activa", async () => {
             const item = NAV_ITEMS.find((entry) => entry.path === "movimientos");
             expect(item?.label).toBe("Movimientos");
             expect(NAV_ITEMS.some((entry) => entry.path.startsWith("movimientos/"))).toBe(false);
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
-            await harness.navigateByUrl("/movimientos/nuevo", ShellComponent);
-            expect(navEntry(harness, "/movimientos/nuevo")).toBeNull();
-            const link = navEntry(harness, "/movimientos");
-            expect(link).not.toBeNull();
-            expect(link?.getAttribute("aria-current")).toBeNull();
+            await harness.navigateByUrl("/movimientos(modal:movimiento/nuevo)", ShellComponent);
+            expect(navEntry(harness, "/movimientos")?.getAttribute("aria-current")).toBe("page");
         });
 
         it("/movimientos existe como hoja sin writeAccessGuard, con título y la página global", async () => {

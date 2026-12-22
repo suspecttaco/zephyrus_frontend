@@ -291,8 +291,8 @@ test.describe("detalle de crédito: cabecera unificada", () => {
         const { user, visa } = await seed(request);
         await open(page, user, `/cuentas/${visa.id}`);
         await page.locator("zx-card-header").getByRole("link", { name: "Registrar movimiento" }).click();
-        await expect(page).toHaveURL(new RegExp(`/movimientos/nuevo\\?cuenta=${visa.id}`));
-        await expect(page).toHaveTitle("Nuevo movimiento · Zephyrus");
+        await expect(page).toHaveURL(`/cuentas/${visa.id}(modal:movimiento/nuevo;cuenta=${visa.id};fija=1)`);
+        await expect(page.getByRole("dialog", { name: "Nuevo movimiento" })).toBeVisible();
     });
 
     test("un lector ve la cabecera con corte pero sin acciones", async ({ page, request }, testInfo) => {

@@ -322,7 +322,7 @@ test.describe("inicio rediseñado: estados", () => {
         await expect(card.getByRole("heading", { name: "Empieza creando una cuenta" })).toBeVisible();
         await expect(card.getByRole("link", { name: "Crear cuenta" })).toBeVisible();
         await expect(page.getByTestId("body-refresh")).toBeVisible();
-        await expect(page.getByTestId("register-movement")).toHaveAttribute("href", "/movimientos/nuevo?origen=inicio");
+        await expect(page.getByTestId("register-movement")).toHaveAttribute("href", "/(modal:movimiento/nuevo)");
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 

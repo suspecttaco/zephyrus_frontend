@@ -9,12 +9,7 @@ import type { GlobalMovement } from "./movement-model";
 
 @Component({
     imports: [AccountMovementRowComponent],
-    template: `<zx-account-movement-row
-        scope="global"
-        [movement]="movement()"
-        [canWrite]="canWrite()"
-        [editQuery]="{ origen: 'movimientos' }"
-    />`,
+    template: `<zx-account-movement-row scope="global" [movement]="movement()" [canWrite]="canWrite()" />`,
 })
 class HostComponent {
     readonly movement = input.required<GlobalMovement>();
@@ -112,13 +107,13 @@ describe("AccountMovementRowComponent: alcance global", () => {
         expect(query(view.row, "[data-testid='debt-chip-compact']").textContent.trim()).toBe("Préstamo en efectivo");
     });
 
-    it("acciones: «Editar» con origen, «Registrar deuda» y «Eliminar» bloqueado con su nota; en móvil «Eliminar» y la nota quedan ocultos", () => {
+    it("acciones: «Editar» como modal, «Registrar deuda» y «Eliminar» bloqueado con su nota; en móvil «Eliminar» y la nota quedan ocultos", () => {
         const view = render(
             globalMovement({ receivable: [{ debtId: DEBT, contactName: "Ana" } as never], description: "Cena" }),
         );
         const edit = query(view.row, "[data-testid='edit-movement']");
-        expect(edit.getAttribute("href")).toContain("/movimientos/");
-        expect(edit.getAttribute("href")).toContain("origen=movimientos");
+        expect(edit.getAttribute("href")).toContain(`(modal:movimiento/${globalMovement().id}/editar;cuenta=`);
+        expect(edit.getAttribute("href")).not.toContain("origen=");
         expect(view.text(query(view.row, "[data-testid='register-debt']"))).toBe("receipt_long Registrar deuda");
         const remove = query(view.row, "[data-testid='delete-movement']");
         expect((remove as HTMLButtonElement).disabled).toBe(true);

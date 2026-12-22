@@ -14,8 +14,8 @@ async function setup(role: GlobalRole = "MEMBER") {
         providers: [
             provideRouter([
                 { path: "cuentas", children: [] },
-                { path: "movimientos/nuevo", children: [] },
-                { path: "tarjetas/nueva", children: [] },
+                { path: "movimiento/nuevo", outlet: "modal", children: [] },
+                { path: "compras/nueva", outlet: "modal", children: [] },
                 { path: "pagos-recurrentes/nuevo", children: [] },
                 { path: "gastos-grupo/nuevo", children: [] },
             ]),
@@ -57,12 +57,12 @@ describe("RegisterMenuComponent", () => {
         await flush();
         expect(button?.getAttribute("aria-expanded")).toBe("true");
         expect([...(panel()?.querySelectorAll("a") ?? [])].map((a) => a.getAttribute("href"))).toEqual([
-            "/movimientos/nuevo?origen=inicio",
-            "/tarjetas/nueva",
+            "/(modal:movimiento/nuevo)",
+            "/(modal:compras/nueva)",
             "/pagos-recurrentes/nuevo",
             "/gastos-grupo/nuevo",
         ]);
-        expect(document.activeElement?.getAttribute("href")).toBe("/movimientos/nuevo?origen=inicio");
+        expect(document.activeElement?.getAttribute("href")).toBe("/(modal:movimiento/nuevo)");
     });
 
     it("activar una acción navega y cierra el menú", async () => {
@@ -76,13 +76,32 @@ describe("RegisterMenuComponent", () => {
         expect(root.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
     });
 
-    it("fuera de Inicio el movimiento no lleva origen", async () => {
+    it("sobre otra vista el movimiento y la compra a plazos se abren como modal y conservan la ruta y la query", async () => {
         const { root, flush } = await setup();
-        await TestBed.inject(Router).navigateByUrl("/cuentas");
+        await TestBed.inject(Router).navigateByUrl("/cuentas?x=1");
         await flush();
         root.querySelector("button")?.click();
         await flush();
-        expect(panel()?.querySelector("a")?.getAttribute("href")).toBe("/movimientos/nuevo");
+        const hrefs = [...(panel()?.querySelectorAll("a") ?? [])].map((a) => a.getAttribute("href"));
+        expect(hrefs.slice(0, 2)).toEqual([
+            "/cuentas(modal:movimiento/nuevo)?x=1",
+            "/cuentas(modal:compras/nueva)?x=1",
+        ]);
+        expect(hrefs.slice(2)).toEqual(["/pagos-recurrentes/nuevo", "/gastos-grupo/nuevo"]);
+    });
+
+    it("activar «Movimiento» abre el modal sobre la vista actual y cierra el menú", async () => {
+        const { root, flush } = await setup();
+        const router = TestBed.inject(Router);
+        await router.navigateByUrl("/cuentas");
+        await flush();
+        root.querySelector("button")?.click();
+        await flush();
+        panel()?.querySelector<HTMLAnchorElement>("a[href*='movimiento/nuevo']")?.click();
+        await flush();
+        await wait(20);
+        expect(router.url).toBe("/cuentas(modal:movimiento/nuevo)");
+        expect(root.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
     });
 
     it("un lector no ve el botón (no puede registrar)", async () => {

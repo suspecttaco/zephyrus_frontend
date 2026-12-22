@@ -97,12 +97,12 @@ describe("DashboardRecentComponent", () => {
         expect(link?.getAttribute("href")).toBe("/movimientos");
     });
 
-    it("vacío con escritura: «Aún no tienes movimientos» y «Registrar movimiento» con origen=inicio", () => {
+    it("vacío con escritura: «Aún no tienes movimientos» y «Registrar movimiento» como modal", () => {
         const v = setup([], true);
         expect(query(v.el, "zx-empty-state h2").textContent.trim()).toBe("Aún no tienes movimientos");
         const action = query(v.el, "zx-empty-state a");
         expect(action.textContent.trim()).toBe("Registrar movimiento");
-        expect(action.getAttribute("href")).toBe("/movimientos/nuevo?origen=inicio");
+        expect(action.getAttribute("href")).toContain("(modal:movimiento/nuevo)");
     });
 
     it("vacío de un lector: sin acción de registro", () => {

@@ -6,7 +6,7 @@ import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { ConfirmDialogService, ModalOutcome, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { query, queryButton, queryInput, spacedText } from "@app/testing/dom";
 import { account } from "../account-fixtures";
 import type { Account } from "../account-model";
@@ -488,7 +488,7 @@ describe("AllMovementsPageComponent: estados", () => {
         expect(query(v.el, "zx-empty-state h2").textContent.trim()).toBe("Aún no tienes movimientos");
         const action = query(v.el, "zx-empty-state a");
         expect(action.textContent.trim()).toBe("Registrar movimiento");
-        expect(action.getAttribute("href")).toBe("/movimientos/nuevo?origen=movimientos");
+        expect(action.getAttribute("href")).toContain("(modal:movimiento/nuevo)");
     });
 
     it("un lector sin movimientos no ve la acción", async () => {
@@ -535,25 +535,24 @@ describe("AllMovementsPageComponent: estados", () => {
 });
 
 describe("AllMovementsPageComponent: acciones", () => {
-    it("«Registrar movimiento» y «Transferir» apuntan al formulario con origen=movimientos", async () => {
+    it("«Registrar movimiento» y «Transferir» abren el modal sobre la lista", async () => {
         const v = await open();
         await fillList(v);
         expect(v.el.querySelector("[data-testid='register-movement']")?.getAttribute("href")).toBe(
-            "/movimientos/nuevo?origen=movimientos",
+            "/movimientos(modal:movimiento/nuevo)",
         );
         expect(v.el.querySelector("[data-testid='transfer-movement']")?.getAttribute("href")).toBe(
-            "/movimientos/nuevo?origen=movimientos&tipo=TRANSFERENCIA",
+            "/movimientos(modal:movimiento/nuevo;tipo=TRANSFERENCIA)",
         );
         expect(v.button("Pagar tarjeta")).toBeUndefined();
     });
 
-    it("con filtros activos los anidan en `volver` para regresar a la misma vista", async () => {
+    it("con filtros activos el modal conserva la query de la lista y no añade parámetros de retorno", async () => {
         const v = await open("/movimientos?tipo=EGRESO&pagina=2");
         await fillList(v, three(), { page: 2, total: 60, totalPages: 3 });
         const href = v.el.querySelector("[data-testid='register-movement']")?.getAttribute("href") ?? "";
-        const url = new URL(href, "http://localhost");
-        expect(url.searchParams.get("origen")).toBe("movimientos");
-        expect(new URLSearchParams(url.searchParams.get("volver") ?? "").get("tipo")).toBe("EGRESO");
+        expect(href).toBe("/movimientos(modal:movimiento/nuevo)?tipo=EGRESO&pagina=2");
+        expect(href).not.toContain("origen");
     });
 
     it("un lector no ve las acciones", async () => {
@@ -565,15 +564,13 @@ describe("AllMovementsPageComponent: acciones", () => {
 });
 
 describe("AllMovementsPageComponent: editar y eliminar", () => {
-    it("«Editar» lleva a la ruta de edición con la cuenta dueña, el origen y los filtros activos", async () => {
+    it("«Editar» abre el modal con la cuenta dueña y deja intactos los filtros activos de la lista", async () => {
         const v = await open("/movimientos?tipo=EGRESO");
         await fillList(v);
         const href = v.el.querySelector("[data-testid='edit-movement']")?.getAttribute("href") ?? "";
-        const url = new URL(href, "http://localhost");
-        expect(url.pathname).toBe("/movimientos/m1/editar");
-        expect(url.searchParams.get("cuenta")).toBe("0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11");
-        expect(url.searchParams.get("origen")).toBe("movimientos");
-        expect(new URLSearchParams(url.searchParams.get("volver") ?? "").get("tipo")).toBe("EGRESO");
+        expect(href).toBe(
+            "/movimientos(modal:movimiento/m1/editar;cuenta=0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11)?tipo=EGRESO",
+        );
     });
 
     it("eliminar confirma, borra y recarga la lista con los mismos filtros", async () => {
@@ -668,5 +665,31 @@ describe("AllMovementsPageComponent: pestañas", () => {
         await v.respond(v.list(), globalPage(three()));
         expect(v.el.querySelector("[data-testid='register-movement']")).toBeNull();
         expect(spacedText(query(v.el, "[data-testid='new-purchase']"))).toContain("Nueva compra a plazos");
+    });
+});
+
+describe("AllMovementsPageComponent: resultado del modal", () => {
+    it("`movement-saved` recarga la lista con los mismos filtros, sin esqueleto, y el resumen de plazos", async () => {
+        const v = await open("/movimientos?tipo=EGRESO");
+        await fillList(v);
+        TestBed.inject(ModalOutcome).emit({ type: "movement-saved", id: "m9" });
+        await settle(v.fixture);
+        expect(v.el.querySelector("zx-movements-global-skeleton")).toBeNull();
+        const request = v.list();
+        expect(request.request.params.get("type")).toBe("EXPENSE");
+        await v.respond(
+            request,
+            globalPage([...three(), globalMovement({ id: "m9", description: "Recién guardado" })]),
+        );
+        expect(v.rows()).toHaveLength(4);
+        expect(v.text()).toContain("Recién guardado");
+    });
+
+    it("un evento ajeno no recarga la lista", async () => {
+        const v = await open();
+        await fillList(v);
+        TestBed.inject(ModalOutcome).emit({ type: "account-saved", id: "a" });
+        await settle(v.fixture);
+        expect(v.lists()).toHaveLength(0);
     });
 });

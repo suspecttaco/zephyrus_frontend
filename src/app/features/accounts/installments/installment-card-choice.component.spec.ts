@@ -11,10 +11,16 @@ const AZUL = creditAccount({ id: "a5", name: "Azul", availableCreditInCents: 900
 @Component({
     selector: "zx-choice-host",
     imports: [FormField, InstallmentCardChoiceComponent],
-    template: `<zx-installment-card-choice label="Tarjeta" [cards]="cards" [formField]="choice.accountId" />`,
+    template: `<zx-installment-card-choice
+        label="Tarjeta"
+        [cards]="cards"
+        [locked]="locked()"
+        [formField]="choice.accountId"
+    />`,
 })
 class HostComponent {
     cards = [AZUL, ORO];
+    locked = signal(false);
     model = signal({ accountId: "" });
     choice = form(this.model);
 }
@@ -69,5 +75,21 @@ describe("InstallmentCardChoiceComponent", () => {
         radios()[1]?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
         fixture.detectChanges();
         expect(host.model().accountId).toBe("a5");
+    });
+});
+
+describe("InstallmentCardChoiceComponent: bloqueada", () => {
+    it("muestra solo la tarjeta elegida como grupo de lectura, sin radios ni botones", () => {
+        const { fixture, host, el, radios } = mount();
+        host.model.set({ accountId: "a3" });
+        host.locked.set(true);
+        fixture.detectChanges();
+        const locked = query(el, "[data-testid='locked-card']");
+        expect(locked.getAttribute("role")).toBe("group");
+        expect(locked.children).toHaveLength(1);
+        expect(locked.textContent).toContain("Oro");
+        expect(locked.textContent).toContain("$2,500.00");
+        expect(radios()).toHaveLength(0);
+        expect(el.querySelector("button")).toBeNull();
     });
 });

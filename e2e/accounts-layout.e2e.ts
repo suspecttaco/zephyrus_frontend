@@ -147,7 +147,8 @@ async function surfaces(page: Page, request: Request): Promise<Surface[]> {
             name: "nueva compra a plazos",
             url: `/movimientos(modal:tarjeta/${visa.id}/nueva-compra)?vista=plazos`,
             ready: (p) => p.getByRole("heading", { name: "Nueva compra a plazos" }).first(),
-            dialogCap: 470,
+            // Mide 560 px porque la tarjeta fija se dibuja en lectura (antes no se pintaba); tope = medida + 5 %.
+            dialogCap: 590,
         },
         {
             name: "pagar tarjeta",

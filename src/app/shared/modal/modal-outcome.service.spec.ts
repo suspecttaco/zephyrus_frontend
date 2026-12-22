@@ -31,9 +31,25 @@ describe("ModalOutcome", () => {
         outcome.emit({ type: "account-saved", id: "a" });
         outcome.emit({ type: "account-removed", id: "b" });
         outcome.emit({ type: "card-paid", id: "c" });
+        outcome.emit({ type: "movement-saved", id: "m" });
         expect(seen).toEqual([
             { type: "account-saved", id: "a" },
             { type: "card-paid", id: "c" },
+        ]);
+    });
+
+    it("los eventos de movimiento llegan a quien los pide y no a quien pide solo los de cuenta", () => {
+        const received: ModalEvent[] = [];
+        TestBed.runInInjectionContext(() => {
+            onModalOutcome(["movement-saved", "movement-removed"], (event) => received.push(event));
+        });
+        const outcome = TestBed.inject(ModalOutcome);
+        outcome.emit({ type: "account-saved", id: "a" });
+        outcome.emit({ type: "movement-saved", id: "m1" });
+        outcome.emit({ type: "movement-removed", id: "m2" });
+        expect(received).toEqual([
+            { type: "movement-saved", id: "m1" },
+            { type: "movement-removed", id: "m2" },
         ]);
     });
 

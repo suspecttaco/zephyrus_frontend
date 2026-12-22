@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { ConfirmDialogService, ToastService } from "@app/shared";
+import { ConfirmDialogService, ModalOutcome, ToastService } from "@app/shared";
 import { movement, OTHER_ID } from "./movement-fixtures";
 import { MovementActions } from "./movement-actions.service";
 
@@ -101,5 +101,23 @@ describe("MovementActions.remove", () => {
         await first;
         expect(second).toBe("cancelled");
         expect(confirm).toHaveBeenCalledOnce();
+    });
+});
+
+describe("MovementActions.remove: aviso a las vistas abiertas", () => {
+    it("tras borrar emite `movement-removed` con el id del movimiento", async () => {
+        const { actions, http } = setup();
+        const target = movement();
+        const result = actions.remove(target);
+        await tick();
+        http.expectOne(URL(target.id, target.accountId)).flush(null, { status: 204, statusText: "No Content" });
+        expect(await result).toBe("deleted");
+        expect(TestBed.inject(ModalOutcome).last()).toEqual({ type: "movement-removed", id: target.id });
+    });
+
+    it("si se cancela la confirmación o falla el borrado no emite nada", async () => {
+        const cancelled = setup(false);
+        expect(await cancelled.actions.remove(movement())).toBe("cancelled");
+        expect(TestBed.inject(ModalOutcome).last()).toBeNull();
     });
 });

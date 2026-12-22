@@ -104,7 +104,7 @@ test.describe("shell: navegación", () => {
         }
     });
 
-    test("el destino activo lleva aria-current en la cabecera o la barra y /movimientos/nuevo no activa Movimientos", async ({
+    test("el destino activo lleva aria-current en la cabecera o la barra y un modal de movimiento sobre Inicio no activa Movimientos", async ({
         page,
         request,
     }) => {
@@ -112,9 +112,10 @@ test.describe("shell: navegación", () => {
         await expectNavCurrent(page, "Inicio");
         await goToNav(page, "Movimientos");
         await expectNavCurrent(page, "Movimientos");
-        await page.goto("/movimientos/nuevo");
-        const bar = isDesktop(page) ? mainNav(page) : mobileNav(page);
-        await expect(bar.getByRole("link", { name: "Movimientos", exact: true })).not.toHaveAttribute(
+        await page.goto("/(modal:movimiento/nuevo)");
+        // Con el modal abierto el fondo queda aria-hidden y no se encuentra por rol: se localiza por CSS.
+        const label = isDesktop(page) ? "Navegación principal" : "Navegación móvil";
+        await expect(page.locator(`nav[aria-label="${label}"] a[href^="/movimientos"]`).first()).not.toHaveAttribute(
             "aria-current",
             "page",
         );
@@ -343,7 +344,7 @@ test.describe("shell: móvil", () => {
         request,
     }) => {
         await loggedIn(page, request);
-        await page.goto("/movimientos/nuevo");
+        await page.goto("/personas/deudas/nueva");
         await expect(mobileNav(page)).toBeVisible();
         await goToProfile(page);
         await page.getByLabel("Nombre completo").fill("Nombre con aviso");

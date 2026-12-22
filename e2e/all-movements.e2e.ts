@@ -159,8 +159,8 @@ test.describe("movimientos globales", () => {
         await open(page, user, "/movimientos?tipo=EGRESO");
         await expect(rows(page)).toHaveCount(1);
         await page.getByTestId("register-movement").click();
-        await expect(page).toHaveURL(/origen=movimientos/);
-        await page.getByRole("link", { name: "Cancelar" }).click();
+        await expect(page).toHaveURL("/movimientos(modal:movimiento/nuevo)?tipo=EGRESO");
+        await page.getByRole("button", { name: "Cancelar" }).click();
         await expect(page).toHaveURL("/movimientos?tipo=EGRESO");
         await page.getByTestId("register-movement").click();
         await page.getByLabel("Monto").fill("10");
@@ -237,7 +237,9 @@ test.describe("movimientos globales: edición y eliminación", () => {
             .first()
             .getByRole("link", { name: /^Editar movimiento/ })
             .click();
-        await expect(page).toHaveURL(/\/movimientos\/[0-9a-f-]{36}\/editar\?cuenta=.*origen=movimientos/);
+        await expect(page).toHaveURL(
+            /\/movimientos\(modal:movimiento\/[0-9a-f-]{36}\/editar;cuenta=[0-9a-f-]{36}\)\?tipo=EGRESO$/,
+        );
         await page.getByLabel("Monto").fill("1,500");
         await page.getByRole("button", { name: "Guardar cambios" }).click();
         await expect(page).toHaveURL("/movimientos?tipo=EGRESO");

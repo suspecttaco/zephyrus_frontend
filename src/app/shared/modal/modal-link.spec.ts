@@ -78,4 +78,21 @@ describe("redirectToModal", () => {
         const tree = TestBed.runInInjectionContext(() => guard(route, undefined as never)) as UrlTree;
         expect(TestBed.inject(Router).serializeUrl(tree)).toBe("/(modal:tarjeta/abc/pagar)?vista=pagos");
     });
+
+    it("`addQuery` suma a la query del fondo lo que el enlace anterior traía en otro formato", () => {
+        TestBed.configureTestingModule({ providers: [provideRouter([])] });
+        const guard = redirectToModal(
+            () => ({ primary: "/movimientos", modal: "movimiento/nuevo" }),
+            ["origen", "volver"],
+            () => ({ tipo: "EGRESO" }),
+        );
+        const route = {
+            paramMap: { get: () => null },
+            queryParams: { origen: "movimientos", volver: "tipo=EGRESO", vista: "plazos" },
+        } as unknown as ActivatedRouteSnapshot;
+        const tree = TestBed.runInInjectionContext(() => guard(route, undefined as never)) as UrlTree;
+        expect(TestBed.inject(Router).serializeUrl(tree)).toBe(
+            "/movimientos(modal:movimiento/nuevo)?vista=plazos&tipo=EGRESO",
+        );
+    });
 });

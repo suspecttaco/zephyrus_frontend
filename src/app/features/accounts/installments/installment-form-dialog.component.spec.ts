@@ -183,10 +183,14 @@ describe("InstallmentFormDialogComponent: textos y campos del diseño", () => {
         expect(view.requestClose).toHaveBeenCalledTimes(1);
     });
 
-    it("abierto desde una tarjeta la trae elegida y no muestra la lista de tarjetas", async () => {
+    it("abierto desde una tarjeta la trae fija: solo esa tarjeta, en lectura y sin opciones", async () => {
         const view = await open({ id: "a5" });
         expect(view.cards()).toHaveLength(0);
-        expect(view.el.querySelector("zx-installment-card-choice")).toBeNull();
+        const locked = query(view.el, "[data-testid='locked-card']");
+        expect(locked.getAttribute("role")).toBe("group");
+        expect(locked.children).toHaveLength(1);
+        expect(locked.textContent).toContain("Azul");
+        expect(locked.querySelector("button, [role='radio']")).toBeNull();
         view.type("Descripción", "Laptop");
         view.type("Monto total", "6,000");
         await view.send();

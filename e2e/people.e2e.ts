@@ -482,11 +482,13 @@ test.describe("deudas: los cuatro orígenes", () => {
     test("el enlace «Regístralo como deuda» del alta de un egreso lleva al formulario de deuda", async ({
         page,
         request,
-    }) => {
+    }, info) => {
+        test.skip(info.project.name === "mobile", "El mockup móvil del movimiento no trae la línea de deuda");
         const { user } = await start(page, request);
         await open(page, user, "/movimientos/nuevo");
         await page.getByTestId("register-debt-link").click();
-        await expect(page).toHaveURL(/\/personas\/deudas\/nueva\?origen=gasto/);
+        await expect(page).toHaveURL(/\/personas\/deudas\/nueva\?origen=gasto$/);
+        await expect(page.getByRole("dialog", { name: "Nuevo movimiento" })).toHaveCount(0);
     });
 });
 

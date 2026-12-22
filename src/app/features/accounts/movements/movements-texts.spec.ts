@@ -68,7 +68,8 @@ describe("MOVEMENT_TEXTS", () => {
         expect(MOVEMENT_TEXTS.transferNeedsTwo).toBe("Necesitas al menos dos cuentas para transferir.");
         expect(MOVEMENT_TEXTS.accountGone).toBe("La cuenta ya no existe.");
         expect(MOVEMENT_TEXTS.reviewData).toBe("Revisa los datos e inténtalo de nuevo.");
-        expect(MOVEMENT_TEXTS.routeTitles.create).toBe("Nuevo movimiento · Zephyrus");
+        expect(MOVEMENT_TEXTS.formTitle).toBe("Nuevo movimiento");
+        expect(MOVEMENT_TEXTS.editTitle).toBe("Editar movimiento");
     });
 
     it("los contadores distinguen singular y plural", () => {

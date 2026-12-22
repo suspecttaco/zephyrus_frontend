@@ -332,9 +332,9 @@ describe("AccountDetailPageComponent: movimientos", () => {
         const register = el.querySelectorAll("[data-testid='register-movement']");
         expect(register).toHaveLength(1);
         expect(register[0].closest("zx-plain-account-summary")).not.toBeNull();
-        expect(register[0].getAttribute("href")).toBe(`/movimientos/nuevo?cuenta=${ID}`);
-        expect(query(el, "zx-movements-section [data-testid='transfer-movement']").getAttribute("href")).toBe(
-            `/movimientos/nuevo?cuenta=${ID}&tipo=TRANSFERENCIA`,
+        expect(register[0].getAttribute("href")).toContain(`(modal:movimiento/nuevo;cuenta=${ID};fija=1)`);
+        expect(query(el, "zx-movements-section [data-testid='transfer-movement']").getAttribute("href")).toContain(
+            `(modal:movimiento/nuevo;cuenta=${ID};fija=1;tipo=TRANSFERENCIA)`,
         );
         expect(el.querySelector("zx-movements-section [data-testid='register-movement']")).toBeNull();
     });
@@ -481,5 +481,27 @@ describe("AccountDetailPageComponent: tarjeta de crédito", () => {
             backLabel: "Volver a cuentas",
             backLink: "/cuentas",
         });
+    });
+});
+
+describe("AccountDetailPageComponent: movimientos guardados en el modal", () => {
+    it("en una cuenta común recarga la lista y, al avisar `changed`, vuelve a pedir el resumen", async () => {
+        const env = await open(summary());
+        TestBed.inject(ModalOutcome).emit({ type: "movement-saved", id: "m9" });
+        await settle(env.fixture);
+        env.http.expectOne((r) => r.url === MOVEMENTS_URL).flush(movementPage([movement({ description: "Nuevo" })]));
+        await settle(env.fixture);
+        env.http.expectOne(URL).flush(summary({ balanceInCents: 1_000 }));
+        await settle(env.fixture);
+        expect(env.el.querySelector("zx-account-detail-skeleton")).toBeNull();
+        expect(env.text()).toContain("Nuevo");
+    });
+
+    it("`movement-removed` no recarga: quien elimina ya recargó por su cuenta", async () => {
+        const env = await open(summary());
+        TestBed.inject(ModalOutcome).emit({ type: "movement-removed", id: "m9" });
+        await settle(env.fixture);
+        env.http.expectNone((r) => r.url === MOVEMENTS_URL);
+        env.http.expectNone(URL);
     });
 });

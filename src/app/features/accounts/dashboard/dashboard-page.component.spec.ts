@@ -210,8 +210,8 @@ describe("DashboardPageComponent: error", () => {
         expect(labels).toContain("Reintentar");
         expect(query(v.el, "[data-testid='error-retry']").className).toContain("bg-primary");
         expect(query(v.el, "[data-testid='body-refresh']").className).not.toContain("bg-primary");
-        expect(query(v.el, "[data-testid='register-movement']").getAttribute("href")).toBe(
-            "/movimientos/nuevo?origen=inicio",
+        expect(query(v.el, "[data-testid='register-movement']").getAttribute("href")).toContain(
+            "(modal:movimiento/nuevo)",
         );
     });
 
@@ -470,8 +470,8 @@ describe("DashboardPageComponent: vacíos y roles", () => {
         expect(v.el.querySelectorAll("zx-dashboard-state-card")).toHaveLength(1);
         expect(v.el.querySelector("zx-dashboard-accounts")).toBeNull();
         expect(spacedText(query(v.el, "[data-testid='body-refresh']"))).toBe("Actualizar");
-        expect(query(v.el, "[data-testid='register-movement']").getAttribute("href")).toBe(
-            "/movimientos/nuevo?origen=inicio",
+        expect(query(v.el, "[data-testid='register-movement']").getAttribute("href")).toContain(
+            "(modal:movimiento/nuevo)",
         );
         expect(query(v.el, "zx-page-header").textContent).toContain("Actualizado a las 12:05");
     });
@@ -636,12 +636,15 @@ describe("DashboardPageComponent: layout", () => {
 });
 
 describe("DashboardPageComponent: resultado del modal", () => {
-    it.each(["account-saved", "account-removed", "card-paid"] as const)("%s recarga el resumen", async (type) => {
-        const v = await open();
-        await v.respond(v.one(), fullSummary());
-        TestBed.inject(ModalOutcome).emit({ type, id: "x" });
-        expect(v.requests()).toHaveLength(1);
-    });
+    it.each(["account-saved", "account-removed", "card-paid", "movement-saved", "movement-removed"] as const)(
+        "%s recarga el resumen",
+        async (type) => {
+            const v = await open();
+            await v.respond(v.one(), fullSummary());
+            TestBed.inject(ModalOutcome).emit({ type, id: "x" });
+            expect(v.requests()).toHaveLength(1);
+        },
+    );
 
     it("un evento ajeno no recarga", async () => {
         const v = await open();

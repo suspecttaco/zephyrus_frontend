@@ -184,7 +184,9 @@ describe("AccountMovementRowComponent", () => {
         const view = render(movement());
         expect(view.actions()).toEqual(["edit Editar", "receipt_long Registrar deuda", "delete Eliminar"]);
         const edit = query(view.row, "[data-testid='edit-movement']");
-        expect(edit.getAttribute("href")).toContain("/editar");
+        expect(edit.getAttribute("href")).toContain(
+            `(modal:movimiento/${movement().id}/editar;cuenta=${movement().accountId})`,
+        );
         expect(edit.classList.contains("min-h-11")).toBe(true);
         expect(edit.classList.contains("md:min-h-0")).toBe(true);
         expect(query(view.row, "[data-testid='register-debt']").getAttribute("href")).toContain(

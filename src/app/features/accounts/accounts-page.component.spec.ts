@@ -253,6 +253,22 @@ describe("AccountsPageComponent", () => {
             expect(document.activeElement).toBe(query(env.el, "#zx-account-visa"));
         });
 
+        it.each(["movement-saved", "movement-removed"] as const)(
+            "%s actualiza los saldos en su sitio, sin esqueleto y sin mover el foco",
+            async (type) => {
+                const env = setup();
+                await load(env, [A]);
+                (document.activeElement as HTMLElement | null)?.blur();
+                TestBed.inject(ModalOutcome).emit({ type, id: "m1" });
+                env.fixture.detectChanges();
+                expect(env.el.querySelector("zx-accounts-skeleton")).toBeNull();
+                await load(env, [{ ...A, balanceInCents: 1_000 }]);
+                await settle(env.fixture);
+                expect(env.el.textContent).toContain("$10.00");
+                expect(document.activeElement).not.toBe(query(env.el, "#zx-account-a"));
+            },
+        );
+
         it("otros eventos del modal no recargan la lista", async () => {
             const env = setup();
             await load(env, [A]);

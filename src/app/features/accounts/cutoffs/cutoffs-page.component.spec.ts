@@ -335,6 +335,20 @@ describe("CutoffsPageComponent: tras pagar en el modal", () => {
         view.http.verify();
     });
 
+    it.each(["movement-saved", "movement-removed"] as const)(
+        "«%s» también vuelve a pedir cortes y cuentas: un cargo cambia la deuda cargada",
+        async (type) => {
+            const view = await open();
+            await view.load([cutoff()]);
+            TestBed.inject(ModalOutcome).emit({ type, id: "m1" });
+            await settle(view.harness.fixture);
+            expect(view.el.querySelector("zx-cutoffs-skeleton")).toBeNull();
+            await view.load([cutoff({ balanceInCents: 30_000 })]);
+            expect(view.text()).toContain("$300.00");
+            view.http.verify();
+        },
+    );
+
     it("si la recarga falla conserva la lista que ya tenía", async () => {
         const view = await open();
         await view.load([cutoff()]);

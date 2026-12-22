@@ -6,12 +6,7 @@ import { MovementsOpeningComponent } from "./movements-opening.component";
 
 @Component({
     imports: [MovementsOpeningComponent],
-    template: `<zx-movements-opening
-        [kicker]="kicker()"
-        [tab]="tab()"
-        [canWrite]="canWrite()"
-        [registerParams]="{ origen: 'movimientos' }"
-        [transferParams]="{ origen: 'movimientos', tipo: 'TRANSFERENCIA' }"
+    template: `<zx-movements-opening [kicker]="kicker()" [tab]="tab()" [canWrite]="canWrite()"
         ><span data-testid="projected">barra</span></zx-movements-opening
     >`,
 })
@@ -61,16 +56,16 @@ describe("MovementsOpeningComponent", () => {
         expect(actions.classList.contains("max-md:hidden")).toBe(true);
     });
 
-    it("pestaña Movimientos: «Registrar movimiento» (primario) y «Transferir» (borde) con origen", () => {
+    it("pestaña Movimientos: «Registrar movimiento» (primario) y «Transferir» (borde) como modal", () => {
         const { el } = setup();
         const register = query(el, "[data-testid='register-movement']");
         const transfer = query(el, "[data-testid='transfer-movement']");
         expect(register.textContent.replace(/\s+/g, " ").trim()).toBe("add Registrar movimiento");
-        expect(register.getAttribute("href")).toBe("/movimientos/nuevo?origen=movimientos");
+        expect(register.getAttribute("href")).toContain("(modal:movimiento/nuevo)");
         expect(register.className).toContain("bg-primary");
         expect(register.className).toContain("min-h-11");
         expect(transfer.textContent.replace(/\s+/g, " ").trim()).toBe("swap_horiz Transferir");
-        expect(transfer.getAttribute("href")).toBe("/movimientos/nuevo?origen=movimientos&tipo=TRANSFERENCIA");
+        expect(transfer.getAttribute("href")).toContain("(modal:movimiento/nuevo;tipo=TRANSFERENCIA)");
         expect(transfer.className).toContain("border");
         expect(el.querySelector("[data-testid='new-purchase']")).toBeNull();
     });

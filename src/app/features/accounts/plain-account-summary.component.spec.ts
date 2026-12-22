@@ -115,12 +115,12 @@ describe("PlainAccountSummaryComponent", () => {
         }
     });
 
-    it("quien escribe ve «Registrar movimiento» hacia el formulario con la cuenta, «Editar {nombre}» como modal y «Eliminar {nombre}»", () => {
+    it("quien escribe ve «Registrar movimiento» como modal con la cuenta, «Editar {nombre}» como modal y «Eliminar {nombre}»", () => {
         const { el, host } = setup(summary({ accountId: "acc-1", name: "Nómina Ana" }));
         const register = query(el, "[data-testid='register-movement']");
         expect(spacedText(register)).toBe("Registrar movimiento");
         expect(query(register, ".material-symbols-outlined").textContent).toBe("add");
-        expect(register.getAttribute("href")).toBe("/movimientos/nuevo?cuenta=acc-1");
+        expect(register.getAttribute("href")).toContain("(modal:movimiento/nuevo;cuenta=acc-1;fija=1)");
         expect(register.classList.contains("hidden")).toBe(true);
         expect(register.classList.contains("md:inline-flex")).toBe(true);
         const edit = query(el, "a[aria-label='Editar Nómina Ana']");

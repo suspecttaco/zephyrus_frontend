@@ -49,6 +49,12 @@ function recordAnimations(page: Page) {
     });
 }
 
+const modalOf = (accountId: string, params = `;cuenta=${accountId}`) =>
+    `/cuentas/${accountId}(modal:movimiento/nuevo${params})`;
+const destinationGroup = (page: Page) => page.getByRole("radiogroup", { name: "Cuenta de destino" });
+const destination = (page: Page, name: string) => destinationGroup(page).getByRole("radio", { name: new RegExp(name) });
+const cancel = (page: Page) => page.getByRole("button", { name: "Cancelar" });
+
 const animations = (page: Page) => page.evaluate(() => (window as unknown as { __anim: string[] }).__anim);
 
 test.describe("movimientos", () => {
@@ -62,9 +68,9 @@ test.describe("movimientos", () => {
         await expect(page.getByRole("heading", { name: "Movimientos de Nómina", level: 2 })).toBeVisible();
         await expect(page.getByText("Esta cuenta aún no tiene movimientos")).toBeVisible();
         await page.locator("zx-empty-state").getByRole("link", { name: "Registrar movimiento" }).click();
-        await expect(page).toHaveURL(`/movimientos/nuevo?cuenta=${nomina.id}`);
-        await expect(page).toHaveTitle("Nuevo movimiento · Zephyrus");
-        await expect(page.getByRole("radio", { name: /Nómina/ })).toHaveAttribute("aria-checked", "true");
+        await expect(page).toHaveURL(modalOf(nomina.id, `;cuenta=${nomina.id};fija=1`));
+        await expect(page.getByRole("dialog", { name: "Nuevo movimiento" })).toBeVisible();
+        await expect(page.getByTestId("locked-account")).toContainText("Nómina");
         await expect(page.getByRole("radio", { name: "Egreso", exact: true })).toHaveAttribute("aria-checked", "true");
         await expect(page.getByLabel("Fecha")).not.toHaveValue("");
         expect(await overflow(page)).toBeLessThanOrEqual(0);
@@ -118,13 +124,13 @@ test.describe("movimientos", () => {
         await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 500_000, description: "Fondeo" });
         await open(page, user, `/cuentas/${nomina.id}`);
         await page.getByRole("link", { name: "Transferir" }).click();
-        await expect(page).toHaveURL(`/movimientos/nuevo?cuenta=${nomina.id}&tipo=TRANSFERENCIA`);
+        await expect(page).toHaveURL(modalOf(nomina.id, `;cuenta=${nomina.id};fija=1;tipo=TRANSFERENCIA`));
         await expect(page.getByRole("radio", { name: "Transferencia", exact: true })).toHaveAttribute(
             "aria-checked",
             "true",
         );
         await expect(page.getByLabel("Categoría")).toHaveCount(0);
-        await page.getByLabel("Cuenta de destino").selectOption({ label: "Ahorro" });
+        await destination(page, "Ahorro").click();
         await page.getByLabel("Monto").fill("1,200");
         await page.getByRole("button", { name: "Registrar transferencia" }).click();
         await expect(toast(page, "Movimiento registrado.")).toBeVisible();
@@ -157,7 +163,7 @@ test.describe("movimientos", () => {
         await expect(page.getByText("El monto es mayor que el saldo disponible.")).toBeVisible();
         await expect(amount).toHaveValue("5,000");
         await expect(page.getByLabel("Descripción")).toHaveValue("Compra grande");
-        await expect(page).toHaveURL(/\/movimientos\/nuevo/);
+        await expect(page).toHaveURL(/\(modal:movimiento\/nuevo/);
         await amount.fill("500");
         await page.getByRole("button", { name: "Registrar egreso" }).click();
         await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
@@ -188,7 +194,7 @@ test.describe("movimientos", () => {
         await api.create({ name: "Ahorro", type: "DEBIT" });
         await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 100_000, description: "Fondeo" });
         await open(page, user, `/movimientos/nuevo?cuenta=${nomina.id}&tipo=TRANSFERENCIA`);
-        await page.getByLabel("Cuenta de destino").selectOption({ label: "Ahorro" });
+        await destination(page, "Ahorro").click();
         await page.getByLabel("Monto").fill("5,000");
         await page.getByRole("button", { name: "Registrar transferencia" }).click();
         await expect(page.getByRole("alert")).toHaveText(/Saldo insuficiente en «Nómina». Disponible: \$1,000.00./);
@@ -221,9 +227,9 @@ test.describe("movimientos", () => {
     test("sin cuentas el formulario invita a crear una", async ({ page, request }) => {
         const { user } = await start(page, request);
         await open(page, user, "/movimientos/nuevo");
-        await expect(page.getByText("Primero crea una cuenta")).toBeVisible();
+        await expect(page.getByRole("dialog").getByText("Primero crea una cuenta")).toBeVisible();
         await page.getByRole("link", { name: "Crear cuenta" }).click();
-        await expect(page).toHaveURL("/cuentas(modal:cuenta/nueva)");
+        await expect(page).toHaveURL("/movimientos(modal:cuenta/nueva)");
     });
 
     test("con una sola cuenta «Transferencia» no está disponible", async ({ page, request }) => {
@@ -239,12 +245,13 @@ test.describe("movimientos", () => {
         const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
         await open(page, user, `/movimientos/nuevo?cuenta=${nomina.id}`);
         await page.getByLabel("Monto").fill("10");
-        await page.getByRole("link", { name: "Cancelar" }).click();
+        await cancel(page).click();
         const dialog = page.getByRole("alertdialog");
         await expect(dialog).toContainText("¿Descartar el movimiento?");
         await dialog.getByRole("button", { name: "Seguir editando" }).click();
-        await expect(page).toHaveURL(/\/movimientos\/nuevo/);
-        await page.getByRole("link", { name: "Cancelar" }).click();
+        await expect(page).toHaveURL(/\(modal:movimiento\/nuevo/);
+        await expect(page.getByLabel("Monto")).toHaveValue("10");
+        await cancel(page).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "Descartar" }).click();
         await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
     });
@@ -448,7 +455,7 @@ test.describe("movimientos: movimiento y temas", () => {
         await page.getByLabel("Monto").fill("100");
         await page.getByRole("button", { name: "Registrar egreso" }).click();
         await expect(page.getByRole("alert")).toBeVisible();
-        await page.getByRole("link", { name: "Cancelar" }).click();
+        await cancel(page).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "Descartar" }).click();
         await expect(metrics(page)).toContainText("$0.00");
         expect(await animations(page)).not.toContain("zx-value-flash");
@@ -526,7 +533,7 @@ test.describe("movimientos: movimiento y temas", () => {
         await expect(rows(page)).toHaveCount(1);
 
         await page.getByRole("link", { name: "Transferir" }).click();
-        await page.getByLabel("Cuenta de destino").selectOption({ label: "Ahorro" });
+        await destination(page, "Ahorro").click();
         await page.getByLabel("Monto").fill("100");
         await page.getByRole("button", { name: "Registrar transferencia" }).click();
         await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
@@ -602,7 +609,9 @@ test.describe("movimientos: movimiento y temas", () => {
             await page.goto(`/movimientos/nuevo?cuenta=${nomina.id}&tipo=TRANSFERENCIA`);
             await expect(page.getByLabel("Cuenta de destino")).toBeVisible();
             expect(await overflow(page)).toBeLessThanOrEqual(0);
-            const card = page.getByRole("radio", { name: /Tarjeta Oro/ });
+            const card = page
+                .getByRole("radiogroup", { name: /^Cuenta( de origen)?$/ })
+                .getByRole("radio", { name: /Tarjeta Oro/ });
             const cardColors = await card.evaluate((el) => ({
                 color: getComputedStyle(el).color,
                 background: getComputedStyle(el).backgroundColor,
@@ -692,16 +701,16 @@ test.describe("movimientos: contrato de errores", () => {
             );
         await reply("destinationAccountId", "The destination account is not valid for this movement.");
         await open(page, user, `/movimientos/nuevo?cuenta=${nomina.id}&tipo=TRANSFERENCIA`);
-        await page.getByLabel("Cuenta de destino").selectOption({ label: "Ahorro" });
+        await destination(page, "Ahorro").click();
         await page.getByLabel("Monto").fill("10");
         await page.getByRole("button", { name: "Registrar transferencia" }).click();
         await expect(page.getByText("Elige una cuenta de destino distinta de la de origen.")).toBeVisible();
-        await expect(page.getByLabel("Cuenta de destino")).toHaveAttribute("aria-invalid", "true");
-        await expect(page.getByLabel("Cuenta de destino")).toBeFocused();
+        await expect(destinationGroup(page)).toHaveAttribute("aria-invalid", "true");
+        await expect(destination(page, "Ahorro")).toBeFocused();
 
         await page.unroute(`**/api/v1/accounts/${nomina.id}/movements`);
         await reply("category", "A transfer cannot have a category.");
-        await page.getByLabel("Cuenta de destino").selectOption({ label: "Reserva" });
+        await destination(page, "Reserva").click();
         await page.getByRole("button", { name: "Registrar transferencia" }).click();
         await expect(page.getByRole("alert")).toHaveText(/Una transferencia no puede llevar categoría\./);
         await expect(page.locator("[aria-invalid='true']")).toHaveCount(0);
@@ -799,9 +808,10 @@ test.describe("movimientos: edición y eliminación", () => {
         await rowOf(page, "Súper")
             .getByRole("link", { name: /^Editar movimiento/ })
             .click();
-        await expect(page).toHaveURL(new RegExp(`/movimientos/[0-9a-f-]{36}/editar\\?cuenta=${nomina.id}$`));
-        await expect(page).toHaveTitle("Editar movimiento · Zephyrus");
-        await expect(page.getByRole("heading", { name: "Editar movimiento", level: 1 })).toBeVisible();
+        await expect(page).toHaveURL(
+            new RegExp(`/cuentas/${nomina.id}\\(modal:movimiento/[0-9a-f-]{36}/editar;cuenta=${nomina.id}\\)$`),
+        );
+        await expect(page.getByRole("dialog", { name: "Editar movimiento" })).toBeVisible();
         await expect(page.getByLabel("Monto")).toHaveValue("200.00");
         await expect(page.getByLabel("Descripción")).toHaveValue("Súper");
         await page.getByLabel("Monto").fill("300");
@@ -850,7 +860,7 @@ test.describe("movimientos: edición y eliminación", () => {
         await expect(notice).toContainText("Saldo insuficiente en «Nómina»");
         await expect(notice).toContainText("Disponible: $1,000.00.");
         await expect(page.getByLabel("Monto")).toHaveValue("5,000");
-        await expect(page).toHaveURL(/\/editar\?cuenta=/);
+        await expect(page).toHaveURL(/\(modal:movimiento\/[0-9a-f-]{36}\/editar;cuenta=/);
     });
 
     test("eliminar confirma, actualiza la lista y el saldo; cancelar no borra", async ({ page, request }, info) => {
@@ -910,10 +920,14 @@ test.describe("movimientos: edición y eliminación", () => {
         test.skip(info.project.name === "mobile", MOBILE_HIDES_ACTIONS);
         const { user, nomina } = await seed(page, request);
         await open(page, user, `/cuentas/${nomina.id}`);
-        await page.route(`**/api/v1/accounts/${nomina.id}/movements?*`, async (route) => {
+        await page.route(`**/api/v1/accounts/${nomina.id}/movements**`, async (route) => {
+            if (route.request().method() !== "GET") {
+                await route.fallback();
+                return;
+            }
             const response = await route.fetch();
-            const body = (await response.json()) as { data: Record<string, unknown>[] };
-            for (const item of body.data) {
+            const body = (await response.json()) as { data?: Record<string, unknown>[] } & Record<string, unknown>;
+            for (const item of body.data ?? [body]) {
                 if (item["description"] === "Súper") {
                     item["cashLoan"] = { debtId: "11111111-1111-4111-8111-111111111111" };
                 }
@@ -952,6 +966,10 @@ test.describe("movimientos: edición y eliminación", () => {
         const { user, nomina } = await seed(page, request);
         await open(page, user, `/cuentas/${nomina.id}`);
         await page.route(`**/api/v1/accounts/${nomina.id}/movements/*`, async (route) => {
+            if (!["DELETE", "PUT"].includes(route.request().method())) {
+                await route.fallback();
+                return;
+            }
             await route.fulfill({
                 status: 409,
                 json: { error: { code: "conflict", message: "installment purchase" } },
@@ -990,7 +1008,7 @@ test.describe("movimientos: edición y eliminación", () => {
         await expect(page.getByLabel("Descripción")).toHaveValue("Súper");
         await page.goto(`/movimientos/00000000-0000-4000-8000-000000000000/editar?cuenta=${nomina.id}`);
         await expect(page.getByText("No encontramos este movimiento")).toBeVisible();
-        await page.getByRole("link", { name: "Volver a movimientos" }).click();
+        await page.getByRole("dialog").getByRole("button", { name: "Cerrar" }).click();
         await expect(page).toHaveURL(`/cuentas/${nomina.id}`);
     });
 });

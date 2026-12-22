@@ -191,7 +191,7 @@ test.describe("estructura del shell", () => {
         }
     });
 
-    test("«Registrar» abre un menú con las cuatro acciones y la primera lleva a /movimientos/nuevo", async ({
+    test("«Registrar» abre un menú con las cuatro acciones y la primera abre el modal de movimiento", async ({
         page,
         request,
     }) => {
@@ -212,7 +212,7 @@ test.describe("estructura del shell", () => {
         await expect(trigger).toBeFocused();
         await trigger.click();
         await menu.getByRole("link", { name: "Movimiento" }).click();
-        await expect(page).toHaveURL("/movimientos/nuevo?origen=inicio");
+        await expect(page).toHaveURL("/(modal:movimiento/nuevo)");
     });
 
     test("sin desbordamiento horizontal en inicio, perfil y 404", async ({ page, request }) => {

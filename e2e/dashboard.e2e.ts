@@ -152,7 +152,7 @@ test.describe("inicio: tablero", () => {
         await signIn(page, user);
         await page.getByTestId("register-menu").filter({ visible: true }).click();
         await page.getByRole("link", { name: "Movimiento", exact: true }).click();
-        await expect(page).toHaveURL("/movimientos/nuevo?origen=inicio");
+        await expect(page).toHaveURL("/(modal:movimiento/nuevo)");
         await page.getByLabel("Monto").fill("100");
         await page.getByRole("radio", { name: /Nómina/ }).click();
         await page.getByRole("button", { name: "Registrar egreso" }).click();

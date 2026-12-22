@@ -7,7 +7,7 @@ import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { By } from "@angular/platform-browser";
-import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { ConfirmDialogService, ModalOutcome, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { query, queryButton } from "@app/testing/dom";
 import { account, ID } from "../account-fixtures";
 import { movement, movementPage, OTHER_ID } from "./movement-fixtures";
@@ -377,7 +377,9 @@ describe("MovementsSectionComponent: estados", () => {
         expect(v.text()).toContain("Esta cuenta aún no tiene movimientos");
         const empty = query(v.el, "zx-empty-state");
         expect(empty.textContent).toContain("Registrar movimiento");
-        expect(empty.querySelector("a")?.getAttribute("href")).toBe(`/movimientos/nuevo?cuenta=${ID}`);
+        expect(empty.querySelector("a")?.getAttribute("href")).toContain(
+            `(modal:movimiento/nuevo;cuenta=${ID};fija=1)`,
+        );
     });
 
     it("un lector ve el vacío sin acción", async () => {
@@ -484,12 +486,14 @@ describe("MovementsSectionComponent: nombres de transferencias", () => {
 });
 
 describe("MovementsSectionComponent: accesos al alta", () => {
-    it("«Transferir» apunta al formulario con la cuenta y el tipo; «Registrar movimiento» ya no está en el encabezado", async () => {
+    it("«Transferir» abre el modal con la cuenta y el tipo; «Registrar movimiento» ya no está en el encabezado", async () => {
         const v = await open();
         await v.respond(v.list(), movementPage(three()));
         expect(v.button("Registrar movimiento")).toBeUndefined();
         expect(v.el.querySelector("[data-testid='register-movement']")).toBeNull();
-        expect(v.button("Transferir")?.getAttribute("href")).toBe(`/movimientos/nuevo?cuenta=${ID}&tipo=TRANSFERENCIA`);
+        expect(v.button("Transferir")?.getAttribute("href")).toContain(
+            `(modal:movimiento/nuevo;cuenta=${ID};fija=1;tipo=TRANSFERENCIA)`,
+        );
         expect(v.text()).not.toContain("Pagar tarjeta");
     });
 
@@ -568,5 +572,32 @@ describe("MovementsSectionComponent: acciones por fila", () => {
         expect(v.rows()).toHaveLength(3);
         expect(v.lists()).toHaveLength(0);
         expect(TestBed.inject(ToastService).toasts()[0]?.message).toContain("no se puede eliminar");
+    });
+});
+
+describe("MovementsSectionComponent: resultado del modal", () => {
+    it("`movement-saved` recarga la lista de la cuenta con los mismos filtros y avisa con `changed`", async () => {
+        const v = await open(`/cuentas/${ID}?tipo=EGRESO`);
+        await v.respond(v.list(), movementPage(three()));
+        const changed = vi.fn();
+        (
+            v.fixture.debugElement.query(By.directive(MovementsSectionComponent))
+                .componentInstance as MovementsSectionComponent
+        ).changed.subscribe(changed);
+        TestBed.inject(ModalOutcome).emit({ type: "movement-saved", id: "m9" });
+        await settle(v.fixture);
+        const request = v.list();
+        expect(request.request.params.get("type")).toBe("EXPENSE");
+        await v.respond(request, movementPage([...three(), movement({ id: "m9", description: "Recién guardado" })]));
+        expect(v.text()).toContain("Recién guardado");
+        expect(changed).toHaveBeenCalledOnce();
+    });
+
+    it("otros eventos del modal no recargan", async () => {
+        const v = await open();
+        await v.respond(v.list(), movementPage(three()));
+        TestBed.inject(ModalOutcome).emit({ type: "card-paid", id: ID });
+        await settle(v.fixture);
+        expect(v.lists()).toHaveLength(0);
     });
 });
