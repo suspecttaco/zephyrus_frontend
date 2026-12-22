@@ -96,7 +96,7 @@ import { INSTALLMENT_TEXTS } from "./installments-texts";
                 }
             </div>
             <div
-                class="flex flex-col justify-between gap-gutter-md border-t border-outline-variant pt-gutter-md sm:flex-row sm:items-center"
+                class="flex flex-col justify-between gap-gutter-md border-t border-outline-variant pt-gutter-md sm:flex-row sm:flex-wrap sm:items-center"
             >
                 <a
                     class="inline-flex w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"

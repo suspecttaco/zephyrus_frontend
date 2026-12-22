@@ -72,7 +72,7 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
             </div>
 
             <div
-                class="flex flex-col justify-between gap-gutter-md border-t border-outline-variant pt-gutter-md sm:flex-row sm:items-center"
+                class="flex flex-col justify-between gap-gutter-md border-t border-outline-variant pt-gutter-md sm:flex-row sm:flex-wrap sm:items-center"
             >
                 <a
                     class="inline-flex w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-primary underline-offset-2 hover:underline"
@@ -86,8 +86,8 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span></a
                 >
                 <zx-installment-actions
-                    class="sm:ml-auto"
                     [pill]="true"
+                    [inline]="true"
                     [purchase]="purchase()"
                     [cardName]="cardName()"
                     [cycleConflict]="cycleConflict()"

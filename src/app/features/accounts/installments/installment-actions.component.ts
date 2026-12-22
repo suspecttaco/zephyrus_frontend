@@ -14,10 +14,10 @@ export const cycleLegendId = (purchaseId: string) => `cycle-${purchaseId}`;
     selector: "zx-installment-actions",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [AdvancePanelComponent, ButtonComponent, DatePipe],
-    host: { class: "block" },
+    host: { "[class.block]": "!inline()", "[class.contents]": "inline()" },
     template: `
         @if (visible() || detail()) {
-            <div class="flex flex-col" [class]="detail() ? 'gap-gutter-md' : 'gap-gutter-sm'">
+            <div [class]="rootClasses()">
                 <div [class]="rowClasses()">
                     @if (detail()) {
                         <div class="flex flex-col gap-gutter-xs"><ng-content /></div>
@@ -88,7 +88,8 @@ export const cycleLegendId = (purchaseId: string) => `cycle-${purchaseId}`;
                     @if (conflict !== null && purchase().nextChargeDate; as date) {
                         @for (reason of [conflict]; track reason) {
                             <p
-                                class="zx-content-in text-body-md text-on-surface-variant sm:text-right"
+                                class="zx-content-in text-body-md text-on-surface-variant"
+                                [class]="inline() ? 'w-full' : 'sm:text-right'"
                                 [id]="legendId()"
                                 [attr.data-reason]="reason"
                                 data-testid="cycle-legend"
@@ -98,7 +99,7 @@ export const cycleLegendId = (purchaseId: string) => `cycle-${purchaseId}`;
                         }
                     }
                 }
-                <div class="grid empty:hidden">
+                <div class="grid empty:hidden" [class.w-full]="inline()">
                     @if (panelOpen()) {
                         <div [class]="panelClass" [id]="panelId()" (animate.leave)="leaveBackward($event)">
                             <div class="min-h-0">
@@ -141,8 +142,16 @@ export class InstallmentActionsComponent {
     protected readonly visible = computed(() => this.canWrite() && this.purchase().active);
     protected readonly busy = computed(() => this.actions.isBusy(this.purchase().id));
     protected readonly legendId = computed(() => cycleLegendId(this.purchase().id));
+    // En la lista el contenedor desaparece: los botones comparten la fila de la tarjeta y la leyenda y el panel ocupan su ancho completo.
+    protected readonly rootClasses = computed(() =>
+        this.inline() ? "contents" : `flex flex-col ${this.detail() ? "gap-gutter-md" : "gap-gutter-sm"}`,
+    );
     protected readonly rowClasses = computed(() =>
-        this.detail() ? "flex flex-col justify-between gap-gutter-md lg:flex-row lg:items-center" : "flex flex-col",
+        this.inline()
+            ? "contents"
+            : this.detail()
+              ? "flex flex-col justify-between gap-gutter-md lg:flex-row lg:items-center"
+              : "flex flex-col",
     );
     protected readonly buttonsClasses = computed(() =>
         this.detail() || this.inline()
