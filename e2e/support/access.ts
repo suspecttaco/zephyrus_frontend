@@ -62,22 +62,21 @@ export async function openUserMenu(page: Page, user: TestUser): Promise<void> {
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
 }
 
-const DESKTOP_LINKS = ["Inicio", "Cuentas", "Movimientos", "Contactos"];
-const PAYMENTS_MENU = ["Cortes y pagos", "Pagos recurrentes"];
-const HOUSEHOLD_MENU = [
-    "Grupo familiar",
-    "Gastos del grupo",
-    "Balances",
-    "Liquidaciones",
-    "Deudas del hogar",
-    "Listas compartidas",
-    "Préstamos",
-    "Inversiones",
-    "Presupuestos",
-    "Reportes",
-    "Categorías",
-    "Actividad",
-];
+const DESKTOP_LINKS = ["Inicio", "Cuentas", "Movimientos", "Pagos", "Hogar", "Contactos"];
+// «Pagos» y «Hogar» son un solo enlace de la barra; el resto de sus vistas se alcanza desde ellos.
+const HOUSEHOLD_PATHS: Partial<Record<string, string>> = {
+    "Gastos del grupo": "/gastos-grupo",
+    Balances: "/balances",
+    Liquidaciones: "/liquidaciones",
+    "Deudas del hogar": "/deudas",
+    "Listas compartidas": "/listas",
+    Préstamos: "/prestamos",
+    Inversiones: "/inversiones",
+    Presupuestos: "/presupuestos",
+    Reportes: "/reportes",
+    Categorías: "/categorias",
+    Actividad: "/actividad",
+};
 const MOBILE_TABS: Record<string, string> = {
     Inicio: "Inicio",
     Cuentas: "Cuentas",
@@ -96,17 +95,23 @@ export async function openMoreSheet(page: Page): Promise<Locator> {
     return sheet;
 }
 
-// El enlace de un destino por la navegación real: cabecera y menús en escritorio, barra y hoja «Más» en móvil.
-// Abre el menú o la hoja que lo contiene (quedan abiertos hasta que el caso navegue o los cierre).
+// El enlace de un destino por la navegación real: la barra y las pestañas de Pagos en escritorio; la barra y la hoja «Más» en móvil.
+// Las vistas del hogar cuelgan del enlace «Hogar» (se activa en todas ellas); `goToNav` las abre por su ruta y los pills del detalle de grupo se recorren en `household-access`.
 export async function navLink(page: Page, label: string): Promise<Locator> {
     if (isDesktop(page)) {
         if (DESKTOP_LINKS.includes(label)) {
             return mainNav(page).getByRole("link", { name: label, exact: true });
         }
-        const menu = PAYMENTS_MENU.includes(label) ? "Pagos" : HOUSEHOLD_MENU.includes(label) ? "Hogar" : null;
-        if (menu !== null) {
-            await mainNav(page).getByRole("button", { name: menu }).click();
-            return page.getByRole("dialog", { name: `Menú ${menu}` }).getByRole("link", { name: label, exact: true });
+        if (label === "Cortes y pagos") {
+            return mainNav(page).getByRole("link", { name: "Pagos", exact: true });
+        }
+        if (label === "Pagos recurrentes") {
+            await mainNav(page).getByRole("link", { name: "Pagos", exact: true }).click();
+            await expect(page).toHaveURL("/cortes");
+            return page.getByRole("tab", { name: "Pagos recurrentes" }).filter({ visible: true });
+        }
+        if (label === "Grupo familiar" || label in HOUSEHOLD_PATHS) {
+            return mainNav(page).getByRole("link", { name: "Hogar", exact: true });
         }
         if (label === "Perfil" || label === "Administración") {
             await page.getByRole("button", { name: /^Menú de cuenta de / }).click();
@@ -162,6 +167,11 @@ export async function expectHousehold(page: Page, name: string): Promise<void> {
 }
 
 export async function goToNav(page: Page, label: string): Promise<void> {
+    const path = HOUSEHOLD_PATHS[label];
+    if (isDesktop(page) && path !== undefined) {
+        await page.goto(path);
+        return;
+    }
     await (await navLink(page, label)).click();
 }
 

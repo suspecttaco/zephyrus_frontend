@@ -1,7 +1,9 @@
+import { BreakpointObserver } from "@angular/cdk/layout";
 import { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
+import { of } from "rxjs";
 import type { GlobalRole } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import {
@@ -16,7 +18,7 @@ import {
 } from "@app/core/groups/group-fixtures";
 import type { Member } from "@app/core/groups";
 import { ToastService } from "@app/shared";
-import { query, spacedText } from "@app/testing/dom";
+import { query, required, spacedText } from "@app/testing/dom";
 import { GroupDetailPageComponent } from "./group-detail-page.component";
 import { baseProviders, failure, flushActive, GROUPS_URL, resetBody, settle, testAuth } from "./groups-testing";
 
@@ -32,6 +34,7 @@ interface Options {
     me?: string;
     members?: Member[];
     id?: string;
+    phone?: boolean;
 }
 
 async function setup(options: Options = {}) {
@@ -41,12 +44,16 @@ async function setup(options: Options = {}) {
             provideRouter([
                 { path: "grupo", children: [] },
                 { path: "balances", children: [] },
+                { path: "prestamos", children: [] },
                 { path: "grupo/:id", component: GroupDetailPageComponent },
             ]),
             ...baseProviders(
                 testAuth(options.role ?? "MEMBER", options.me ?? ANA_ID, NAMES[options.me ?? ANA_ID] ?? "Sistema"),
                 confirm,
             ),
+            ...(options.phone === true
+                ? [{ provide: BreakpointObserver, useValue: { observe: () => of({ matches: true, breakpoints: {} }) } }]
+                : []),
         ],
     });
     const harness = await RouterTestingHarness.create();
@@ -258,6 +265,7 @@ describe("GroupDetailPageComponent: enlace a balances", () => {
         const env = await open();
         expect(spacedText(link(env)).trim()).toBe("Ver balances y plan");
         expect(link(env).getAttribute("href")).toBe("/balances");
+        expect(link(env).getAttribute("data-testid")).toBe("view-balances");
     });
 
     it("con otro hogar activo, el clic selecciona este grupo y navega", async () => {
@@ -578,11 +586,89 @@ describe("GroupDetailPageComponent: quitar miembros", () => {
     });
 });
 
-describe("GroupDetailPageComponent: enlace a préstamos e inversiones", () => {
-    it("«Ver préstamos e inversiones» apunta a /prestamos con ?hogar= del grupo", async () => {
+describe("GroupDetailPageComponent: enlaces a las secciones del grupo", () => {
+    const EXPECTED: [string, string, string][] = [
+        ["view-expenses", "Ver gastos del grupo", "/gastos-grupo"],
+        ["view-balances", "Ver balances y plan", "/balances"],
+        ["view-debts", "Ver deudas del hogar", "/deudas"],
+        ["view-loans", "Ver préstamos", `/prestamos?hogar=${GROUP_ID}`],
+        ["view-investments", "Ver inversiones", `/inversiones?hogar=${GROUP_ID}`],
+        ["view-budgets", "Ver presupuestos", "/presupuestos"],
+        ["view-lists", "Ver listas compartidas", "/listas"],
+        ["view-activity", "Ver actividad", "/actividad"],
+        ["view-reports", "Ver reportes", "/reportes"],
+        ["view-categories", "Ver categorías", "/categorias"],
+    ];
+    const pills = (env: Env) => [...env.el.querySelectorAll("a[data-testid^='view-']")];
+
+    it("escritorio: los diez enlaces van en la fila de metadatos, en orden, con sus textos, destinos y iconos de 16 px", async () => {
         const env = await open();
-        const link = query(env.el, "a[data-testid='view-loans']");
-        expect(spacedText(link).trim()).toContain("Ver préstamos e inversiones");
-        expect(link.getAttribute("href")).toBe(`/prestamos?hogar=${GROUP_ID}`);
+        expect(
+            pills(env).map((a) => [a.getAttribute("data-testid"), spacedText(a).trim(), a.getAttribute("href")]),
+        ).toEqual(EXPECTED);
+        for (const a of pills(env)) {
+            expect(
+                a.querySelector(".material-symbols-outlined")?.className,
+                a.getAttribute("data-testid") ?? "",
+            ).toContain("text-[16px]");
+            expect(a.classList.contains("min-h-9")).toBe(true);
+            expect(a.classList.contains("rounded-full")).toBe(true);
+        }
+        expect(env.el.querySelector("section[aria-label='Secciones del grupo']")).toBeNull();
+    });
+
+    it("escritorio: los enlaces van tras la insignia «Activo» y antes de la insignia de rol y de «Creado el»", async () => {
+        const env = await open();
+        const meta = required(pills(env)[0]?.closest("zx-group-sections-links")?.parentElement);
+        const text = meta.textContent.replace(/\s+/g, " ");
+        expect(text.indexOf("Activo")).toBeLessThan(text.indexOf("Ver gastos del grupo"));
+        expect(text.indexOf("Ver categorías")).toBeLessThan(text.indexOf("Administrador"));
+        expect(text.indexOf("Administrador")).toBeLessThan(text.indexOf("Creado el"));
+    });
+
+    it("móvil: una sección «Secciones del grupo» con desplazamiento horizontal y chips de 44 px, fuera de la fila de metadatos", async () => {
+        const env = await open({ phone: true });
+        const section = query(env.el, "section[aria-label='Secciones del grupo']");
+        for (const name of ["flex", "items-center", "gap-gutter-sm", "overflow-x-auto", "pb-1"]) {
+            expect(section.classList.contains(name), name).toBe(true);
+        }
+        const chips = [...section.querySelectorAll("a")];
+        expect(chips.map((a) => [a.getAttribute("data-testid"), spacedText(a).trim(), a.getAttribute("href")])).toEqual(
+            EXPECTED,
+        );
+        for (const chip of chips) {
+            for (const name of ["min-h-11", "px-gutter-md", "shrink-0"]) {
+                expect(chip.classList.contains(name), name).toBe(true);
+            }
+        }
+        expect(pills(env)).toHaveLength(10);
+        expect(query(env.el, "section[aria-labelledby='group-members']")).toBeDefined();
+    });
+
+    it("sin el rol de administrador los diez enlaces siguen visibles (son de lectura)", async () => {
+        const env = await open({ me: REA_ID, members: trio() });
+        expect(pills(env)).toHaveLength(10);
+    });
+
+    it("«Ver préstamos» e «Ver inversiones» llevan ?hogar= sin activar el grupo", async () => {
+        const env = await open();
+        await flushActive(env.http, [group({ id: OTHER_GROUP_ID, name: "Alfa" }), group()]);
+        await settle(env.fixture);
+        const active = TestBed.inject(ActiveGroup);
+        const select = vi.spyOn(active, "select");
+        query(env.el, "a[data-testid='view-loans']").click();
+        await settle(env.fixture);
+        expect(select).not.toHaveBeenCalled();
+    });
+
+    it("el resto de los enlaces activa el hogar de este grupo si había otro activo", async () => {
+        const env = await open();
+        await flushActive(env.http, [group({ id: OTHER_GROUP_ID, name: "Alfa" }), group()]);
+        await settle(env.fixture);
+        const active = TestBed.inject(ActiveGroup);
+        expect(active.activeId()).toBe(OTHER_GROUP_ID);
+        query(env.el, "a[data-testid='view-balances']").click();
+        await settle(env.fixture);
+        expect(active.activeId()).toBe(GROUP_ID);
     });
 });

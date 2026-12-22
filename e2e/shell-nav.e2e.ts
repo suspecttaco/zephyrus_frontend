@@ -84,7 +84,7 @@ test.describe("shell: navegación", () => {
         await expect(page).toHaveTitle("Personas · Zephyrus");
     });
 
-    test("en la pestaña de plazos se ilumina Movimientos y el botón Pagos no", async ({ page, request }) => {
+    test("en la pestaña de plazos se ilumina Movimientos y el enlace Pagos no", async ({ page, request }) => {
         await loggedIn(page, request);
         await page.goto("/movimientos?vista=plazos");
         if (isDesktop(page)) {
@@ -92,9 +92,9 @@ test.describe("shell: navegación", () => {
                 "aria-current",
                 "page",
             );
-            await expect(mainNav(page).getByRole("button", { name: "Pagos" })).not.toHaveAttribute(
+            await expect(mainNav(page).getByRole("link", { name: "Pagos", exact: true })).not.toHaveAttribute(
                 "aria-current",
-                "true",
+                "page",
             );
         } else {
             await expect(mobileNav(page).getByRole("link", { name: "Movimientos" })).toHaveAttribute(
@@ -185,73 +185,68 @@ test.describe("shell: navegación", () => {
     });
 });
 
-test.describe("shell: menús de escritorio", () => {
+test.describe("shell: barra de escritorio sin menús", () => {
     test.beforeEach(({ page }) => {
         test.skip(!isDesktop(page), "solo escritorio");
     });
 
-    test("Pagos: Enter abre, enfoca la primera entrada, las flechas recorren y Escape devuelve el foco", async ({
+    test("«Pagos» y «Hogar» son enlaces simples a /cortes y /grupo, sin disparadores ni menús", async ({
         page,
         request,
     }) => {
         await loggedIn(page, request);
-        const trigger = mainNav(page).getByRole("button", { name: "Pagos" });
-        await trigger.focus();
-        await page.keyboard.press("Enter");
-        const menu = page.getByRole("dialog", { name: "Menú Pagos" });
-        await expect(menu).toBeVisible();
-        await expect(trigger).toHaveAttribute("aria-expanded", "true");
-        await expect(menu.getByRole("link")).toHaveText([/Cortes y pagos/, /Pagos recurrentes/]);
-        await expect(menu.getByRole("link", { name: "Cortes y pagos" })).toBeFocused();
-        await page.keyboard.press("ArrowDown");
-        await expect(menu.getByRole("link", { name: "Pagos recurrentes" })).toBeFocused();
-        await page.keyboard.press("ArrowUp");
-        await page.keyboard.press("ArrowUp");
-        await expect(menu.getByRole("link", { name: "Pagos recurrentes" })).toBeFocused();
-        for (const link of await menu.getByRole("link").all()) {
-            await expectTouchTarget(link, { axis: "height" });
+        const nav = mainNav(page);
+        await expect(nav.locator("button")).toHaveCount(0);
+        await expect(page.locator("[data-menu-trigger]")).toHaveCount(0);
+        await expect(page.getByRole("menu")).toHaveCount(0);
+        await expect(nav.getByRole("link", { name: "Pagos", exact: true })).toHaveAttribute("href", "/cortes");
+        await expect(nav.getByRole("link", { name: "Hogar", exact: true })).toHaveAttribute("href", "/grupo");
+        await expect(nav.locator(":scope > ul > li")).toHaveText([
+            "Inicio",
+            "Cuentas",
+            "Movimientos",
+            "Pagos",
+            "Hogar",
+            "Contactos",
+        ]);
+        await nav.getByRole("link", { name: "Pagos", exact: true }).click();
+        await expect(page).toHaveURL("/cortes");
+        await nav.getByRole("link", { name: "Hogar", exact: true }).click();
+        await expect(page).toHaveURL("/grupo");
+    });
+
+    test("«Pagos» se ilumina en /cortes y /pagos-recurrentes y «Hogar» en cada ruta del hogar, y solo uno a la vez", async ({
+        page,
+        request,
+    }) => {
+        test.setTimeout(120_000);
+        await loggedIn(page, request);
+        const nav = mainNav(page);
+        const pagos = nav.getByRole("link", { name: "Pagos", exact: true });
+        const hogar = nav.getByRole("link", { name: "Hogar", exact: true });
+        for (const url of ["/cortes", "/pagos-recurrentes"]) {
+            await page.goto(url);
+            await expect(pagos, url).toHaveAttribute("aria-current", "page");
+            await expect(hogar, url).not.toHaveAttribute("aria-current", "page");
         }
-        await page.keyboard.press("Escape");
-        await expect(menu).toBeHidden();
-        await expect(trigger).toBeFocused();
-        await expect(trigger).toHaveAttribute("aria-expanded", "false");
-    });
-
-    test("Hogar lista seis entradas más el grupo «Seguimiento»; abrir uno cierra el otro y un clic fuera cierra", async ({
-        page,
-        request,
-    }) => {
-        await loggedIn(page, request);
-        const pagos = mainNav(page).getByRole("button", { name: "Pagos" });
-        const hogar = mainNav(page).getByRole("button", { name: "Hogar" });
-        await pagos.click();
-        await hogar.click();
-        await expect(pagos).toHaveAttribute("aria-expanded", "false");
-        await expect(hogar).toHaveAttribute("aria-expanded", "true");
-        const menu = page.getByRole("dialog", { name: "Menú Hogar" });
-        await expect(menu.getByRole("link")).toHaveCount(12);
-        await expect(menu.getByText("Seguimiento", { exact: true })).toBeVisible();
-        await page.getByRole("main").click({ position: { x: 5, y: 300 } });
-        await expect(menu).toBeHidden();
-        await expect(hogar).toHaveAttribute("aria-expanded", "false");
-    });
-
-    test("activar una entrada navega, cierra el menú y marca el menú y la entrada hija como activos", async ({
-        page,
-        request,
-    }) => {
-        await loggedIn(page, request);
-        const hogar = mainNav(page).getByRole("button", { name: "Hogar" });
-        await hogar.click();
-        await page.getByRole("dialog", { name: "Menú Hogar" }).getByRole("link", { name: "Inversiones" }).click();
-        await expect(page).toHaveURL("/inversiones");
-        await expect(hogar).toHaveAttribute("aria-expanded", "false");
-        await expect(hogar).toHaveAttribute("aria-current", "true");
-        await expect(mainNav(page).getByRole("button", { name: "Pagos" })).not.toHaveAttribute("aria-current", "true");
-        await hogar.click();
-        await expect(
-            page.getByRole("dialog", { name: "Menú Hogar" }).getByRole("link", { name: "Inversiones" }),
-        ).toHaveAttribute("aria-current", "page");
+        for (const url of [
+            "/grupo",
+            "/gastos-grupo",
+            "/balances",
+            "/liquidaciones",
+            "/deudas",
+            "/listas",
+            "/prestamos",
+            "/inversiones",
+            "/presupuestos",
+            "/reportes",
+            "/categorias",
+            "/actividad",
+        ]) {
+            await page.goto(url);
+            await expect(hogar, url).toHaveAttribute("aria-current", "page");
+            await expect(pagos, url).not.toHaveAttribute("aria-current", "page");
+        }
     });
 
     test("a 1024, 1280 y 1920 px los seis destinos y las acciones caben sin desbordar ni partir línea", async ({
@@ -284,17 +279,6 @@ test.describe("shell: menús de escritorio", () => {
         await expect
             .poll(async () => (await page.locator("zx-app-header header").boundingBox())?.y ?? 0)
             .toBeGreaterThanOrEqual(39);
-    });
-
-    test("con movimiento reducido el menú aparece con un fundido", async ({ page, request }) => {
-        await page.emulateMedia({ reducedMotion: "reduce" });
-        await loggedIn(page, request);
-        await mainNav(page).getByRole("button", { name: "Pagos" }).click();
-        const panel = page.getByRole("dialog", { name: "Menú Pagos" });
-        const name = await panel.evaluate((el) => getComputedStyle(el).animationName);
-        expect(["zx-fade-in", "none"]).toContain(name);
-        const duration = await panel.evaluate((el) => getComputedStyle(el).animationDuration);
-        expect(Number.parseFloat(duration)).toBeLessThanOrEqual(0.2);
     });
 
     test("el menú de cuenta muestra nombre, rol y hogar y el miembro no ve «Administración»", async ({

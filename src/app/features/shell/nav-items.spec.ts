@@ -1,6 +1,7 @@
 import {
     ADMIN_NAV_ITEM,
     availableNavItems,
+    barLinks,
     bottomTabs,
     menuOf,
     NAV_ITEMS,
@@ -137,5 +138,26 @@ describe("entrada «Tarjetas y plazos»", () => {
         const cards = SHELL_NAV_ITEMS.find((item) => item.id === "cards");
         expect(cards).toMatchObject({ zone: "sheet", sheet: "pagos", query: { vista: "plazos" } });
         expect(labels(menuOf(SHELL_NAV_ITEMS, "pagos"))).not.toContain("Tarjetas y plazos");
+    });
+});
+
+describe("barLinks", () => {
+    it("«Pagos» lleva a Cortes y pagos y «Hogar» a Grupo familiar, en ese orden", () => {
+        expect(barLinks(NAV_ITEMS)).toEqual([
+            { id: "pagos", label: "Pagos", path: "cortes" },
+            { id: "hogar", label: "Hogar", path: "grupo" },
+        ]);
+    });
+
+    it("sin Cortes y pagos apunta a la primera vista de la zona; sin zona no hay enlace", () => {
+        const withoutCutoffs = NAV_ITEMS.filter((item) => item.id !== "cutoffs");
+        expect(barLinks(withoutCutoffs)[0]).toEqual({ id: "pagos", label: "Pagos", path: "pagos-recurrentes" });
+        expect(barLinks(NAV_ITEMS.filter((item) => item.zone !== "pagos")).map((link) => link.id)).toEqual(["hogar"]);
+        expect(barLinks(NAV_ITEMS.filter((item) => item.zone !== "hogar")).map((link) => link.id)).toEqual(["pagos"]);
+    });
+
+    it("«Tarjetas y plazos» no cuelga de Pagos: vive solo en la hoja «Más»", () => {
+        expect(menuOf(NAV_ITEMS, "pagos").map((item) => item.label)).toEqual(["Cortes y pagos", "Pagos recurrentes"]);
+        expect(NAV_ITEMS.find((item) => item.id === "cards")?.zone).toBe("sheet");
     });
 });

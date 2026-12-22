@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { goToNav, mockUnreadCount, signIn } from "./support/access";
+import { goToNav, isDesktop, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, civilNoon, civilToday, dayOfMonth, type AccountsApiSession } from "./support/accounts";
 import { newUser, registerViaApi } from "./support/users";
 
@@ -33,15 +33,18 @@ async function spend(api: AccountsApiSession, cardId: string, amountInCents: num
 
 const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const rows = (page: Page) => page.locator("zx-cutoff-timeline ol > li");
+const rows = (page: Page) => page.locator("zx-cutoffs-page ol > li");
 const toast = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
 
 test.describe("cortes y pagos: lista", () => {
-    test("el menú lleva a /cortes y sin tarjetas muestra el vacío con la acción de alta", async ({ page, request }) => {
+    test("«Pagos» de la barra lleva a /cortes y sin tarjetas muestra el vacío con la acción de alta", async ({
+        page,
+        request,
+    }) => {
         const user = await registerViaApi(request, newUser());
         await mockUnreadCount(page, 0);
         await signIn(page, user);
-        await goToNav(page, "Cortes y pagos");
+        await goToNav(page, isDesktop(page) ? "Pagos" : "Cortes y pagos");
         await expect(page).toHaveURL("/cortes");
         await expect(page).toHaveTitle("Cortes y pagos de tarjeta · Zephyrus");
         await expect(page.getByRole("heading", { name: "Cortes y pagos de tarjeta", level: 1 })).toBeVisible();
@@ -50,7 +53,7 @@ test.describe("cortes y pagos: lista", () => {
         await expect(page).toHaveURL("/cuentas(modal:cuenta/nueva)");
     });
 
-    test("muestra la tarjeta con su corte mañana, su deuda y sus mensualidades, y la tarjeta sin corte aparte", async ({
+    test("muestra la tarjeta con su corte mañana, su deuda y sus mensualidades; la tarjeta sin corte no se lista", async ({
         page,
         request,
     }) => {
@@ -73,14 +76,10 @@ test.describe("cortes y pagos: lista", () => {
         await expect(row).toContainText("Deuda cargada");
         await expect(row).toContainText("Mensualidades en el corte: $500.00");
         await expect(row.getByRole("progressbar")).toHaveAttribute("aria-label", /Uso del límite \(\d+ %\)/);
-        const noCut = page.locator("section[aria-labelledby='cutoff-nocut-title']");
-        await expect(noCut).toContainText("Tarjetas sin día de corte");
-        await expect(noCut).toContainText("Oro");
-        await expect(noCut.getByRole("link", { name: /^Configurar corte/ })).toBeVisible();
-        const disabledPay = noCut.getByRole("link", { name: /^Pagar/ });
-        await expect(disabledPay).toHaveAttribute("aria-disabled", "true");
-        await expect(noCut).toContainText("Sin deuda cargada");
-        await expect(noCut.getByRole("link", { name: /^Ver ciclo/ })).toHaveCount(0);
+        await expect(page.getByText("Pagos · Fechas de corte")).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Próximos cortes por tarjeta", level: 2 })).toBeVisible();
+        await expect(page.locator("zx-cutoffs-page")).not.toContainText("Oro");
+        await expect(page.getByText("Tarjetas sin día de corte")).toHaveCount(0);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
@@ -125,6 +124,24 @@ test.describe("cortes y pagos: lista", () => {
         failing = false;
         await page.getByRole("button", { name: "Reintentar" }).click();
         await expect(rows(page)).toHaveCount(1);
+    });
+});
+
+test.describe("cortes y pagos: barra de pagos", () => {
+    test("la barra «Subsecciones de pagos» lleva a Pagos recurrentes y de vuelta, con la pestaña activa marcada", async ({
+        page,
+        request,
+    }) => {
+        const { user } = await start(page, request);
+        await open(page, user, "/cortes");
+        const bar = page.getByRole("tablist", { name: "Subsecciones de pagos" }).filter({ visible: true });
+        await expect(bar.getByRole("tab", { name: "Cortes y pagos" })).toHaveAttribute("aria-selected", "true");
+        await bar.getByRole("tab", { name: "Pagos recurrentes" }).click();
+        await expect(page).toHaveURL("/pagos-recurrentes");
+        const next = page.getByRole("tablist", { name: "Subsecciones de pagos" }).filter({ visible: true });
+        await expect(next.getByRole("tab", { name: "Pagos recurrentes" })).toHaveAttribute("aria-selected", "true");
+        await next.getByRole("tab", { name: "Cortes y pagos" }).click();
+        await expect(page).toHaveURL("/cortes");
     });
 });
 
@@ -400,7 +417,8 @@ test.describe("cortes y pagos: pagar desde otras pantallas", () => {
         await expect(cutoff.getByRole("link", { name: /^Ver ciclo/ })).toHaveAttribute("href", `/cuentas/${visa.id}`);
         await card.getByRole("link", { name: /^Pagar/ }).click();
         await expect(page).toHaveURL(`/(modal:tarjeta/${visa.id}/pagar)`);
-        await expect(page.getByRole("region", { name: "Resumen de tus finanzas" })).toBeVisible();
+        // Con el diálogo abierto el fondo queda aria-hidden y no sale por rol: se busca por su etiqueta.
+        await expect(page.locator("[role='region'][aria-label='Resumen de tus finanzas']")).toBeVisible();
         await modal(page).getByLabel("Monto").fill("100");
         await modal(page).getByRole("button", { name: "Confirmar pago" }).click();
         await expect(toast(page, "Pago de $100.00 registrado")).toBeVisible();

@@ -43,6 +43,29 @@ describe("activeIds", () => {
         expect(menus("/personas")).toEqual([]);
     });
 
+    it("el enlace «Hogar» de la barra cubre todas las rutas del hogar y «Pagos» las dos de pagos", () => {
+        const menus = (url: string) => [...activeIds(SHELL_NAV_ITEMS, url).menus];
+        for (const url of [
+            "/grupo",
+            "/grupo/abc",
+            "/gastos-grupo",
+            "/balances",
+            "/liquidaciones",
+            "/deudas",
+            "/listas",
+            "/prestamos",
+            "/inversiones",
+            "/presupuestos",
+            "/reportes",
+            "/categorias",
+            "/actividad",
+        ]) {
+            expect(menus(url), url).toEqual(["hogar"]);
+        }
+        expect(menus("/cortes")).toEqual(["pagos"]);
+        expect(menus("/pagos-recurrentes")).toEqual(["pagos"]);
+    });
+
     it("la pestaña activa de la barra es el destino, Hogar para su sección y Más para lo que solo vive en la hoja", () => {
         const tab = (url: string) => activeIds(SHELL_NAV_ITEMS, url).tab;
         expect(tab("/")).toBe("home");

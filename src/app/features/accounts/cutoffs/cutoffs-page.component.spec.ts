@@ -75,7 +75,9 @@ describe("CutoffsPageComponent: línea de tiempo", () => {
         const view = await open();
         await view.load([cutoff()]);
         expect(query(view.el, "h1").textContent.trim()).toBe("Cortes y pagos de tarjeta");
+        expect(view.text()).toContain("Pagos · Fechas de corte");
         expect(view.text()).toContain("Próximos cortes, fecha límite de pago y pagos de tus tarjetas.");
+        expect(query(view.el, "h2").textContent.trim()).toBe("Próximos cortes por tarjeta");
         const [row] = view.rows();
         const text = row.textContent.replace(/\s+/g, " ");
         expect(text).toContain("Visa");
@@ -85,7 +87,7 @@ describe("CutoffsPageComponent: línea de tiempo", () => {
         expect(text).toContain("$880.00");
         expect(text).toContain("Deuda cargada");
         expect(text).toContain("Mensualidades en el corte: $500.00");
-        expect(query(row, "zx-progress-bar").getAttribute("aria-label")).toBe("Uso del límite (22 %)");
+        expect(query(row, "[role='progressbar']").getAttribute("aria-label")).toBe("Uso del límite (22 %)");
         expect(row.classList.contains("zx-item-in")).toBe(true);
         expect(query(view.el, "ol").tagName).toBe("OL");
     });
@@ -96,12 +98,12 @@ describe("CutoffsPageComponent: línea de tiempo", () => {
             cutoff({ accountId: "a", name: "Tres", daysUntilCutOff: 3 }),
             cutoff({ accountId: "b", name: "Cuatro", daysUntilCutOff: 4 }),
         ]);
-        const [three, four] = view.rows().map((row) => query(row, "zx-badge"));
+        const [three, four] = view.rows().map((row) => query(row, "[data-testid='cutoff-badge']"));
         expect(three.textContent).toContain("Faltan 3 días");
         expect(three.className).toContain("bg-warning-container");
         expect(three.querySelector(".material-symbols-outlined")?.textContent).toBe("notifications_active");
         expect(four.className).toContain("bg-surface-container ");
-        expect(four.querySelector(".material-symbols-outlined")?.textContent).toBe("event");
+        expect(four.querySelector(".material-symbols-outlined")?.textContent).toBe("calendar_today");
     });
 
     it("con pago pendiente muestra primero el estado cerrado y luego el ciclo abierto, cada pago con su corte", async () => {
@@ -117,21 +119,21 @@ describe("CutoffsPageComponent: línea de tiempo", () => {
         expect(text).not.toContain("Pago límite: 30 dic");
     });
 
-    it("sin paymentDueDays dice «Sin fecha límite de pago» y enlaza a editar la tarjeta", async () => {
+    it("sin paymentDueDays la línea dice «sin fecha límite de pago» y no ofrece configurarla", async () => {
         const view = await open();
         await view.load([cutoff({ paymentDueDays: null, nextPaymentDueDate: null, currentPaymentDueDate: null })]);
         const row = view.rows()[0];
-        expect(row.textContent).toContain("Sin fecha límite de pago");
-        expect(view.link(row, "Configurar fecha límite")?.getAttribute("href")).toBe(`/cuentas/${VISA_ID}/editar`);
+        expect(row.textContent.replace(/\s+/g, " ")).toContain("Corte 15 dic · sin fecha límite de pago");
+        expect(view.link(row, "Configurar fecha límite")).toBeUndefined();
     });
 
-    it("saldo a favor muestra el importe positivo con la leyenda «Saldo a favor»", async () => {
+    it("con saldo a favor la tarjeta muestra $0.00 con la leyenda «Deuda cargada»", async () => {
         const view = await open();
         await view.load([cutoff({ balanceInCents: -12_000 })]);
         const text = view.rows()[0].textContent.replace(/\s+/g, " ");
-        expect(text).toContain("$120.00");
-        expect(text).toContain("Saldo a favor");
-        expect(text).not.toContain("Deuda cargada");
+        expect(text).toContain("$0.00");
+        expect(text).toContain("Deuda cargada");
+        expect(text).not.toContain("Saldo a favor");
     });
 
     it("descarta la fila de débito con corte y conserva el orden de la API", async () => {
@@ -165,62 +167,69 @@ describe("CutoffsPageComponent: línea de tiempo", () => {
         expect(pay?.getAttribute("aria-disabled")).toBe("true");
         expect(pay?.getAttribute("href")).toBeNull();
         expect(row.textContent).toContain("Sin deuda cargada");
-        expect(pay?.getAttribute("aria-describedby")).not.toBeNull();
+        expect(pay?.getAttribute("aria-describedby")).toBe(`cutoff-legend-${VISA_ID}`);
     });
 
-    it("un lector ve «Ver ciclo» pero no «Pagar» ni «Configurar corte»", async () => {
+    it("un lector ve «Ver ciclo» pero no «Pagar»", async () => {
         const view = await open("READER");
         await view.load([cutoff()], [creditAccount({ id: "c2", name: "Oro", cutOffDay: null })]);
         expect(view.link(view.rows()[0], "Ver ciclo")).toBeDefined();
         expect(view.link(view.el, "Pagar")).toBeUndefined();
-        expect(view.link(view.el, "Configurar corte")).toBeUndefined();
     });
 });
 
 describe("CutoffsPageComponent: tarjetas sin día de corte", () => {
     const oro = creditAccount({ id: "c2", name: "Oro", cutOffDay: null, balanceInCents: 31_000 });
 
-    it("la tarjeta sin corte va en su sección con deuda, «Configurar corte» y «Pagar», sin «Ver ciclo»", async () => {
+    it("la tarjeta sin corte no se lista y no hay sección aparte", async () => {
         const view = await open();
         await view.load([cutoff()], [creditAccount({ id: VISA_ID, name: "Visa" }), oro]);
         expect(view.rows()).toHaveLength(1);
-        const section = query(view.el, "section[aria-labelledby='cutoff-nocut-title']");
-        expect(query(section, "h2").textContent.trim()).toBe("Tarjetas sin día de corte");
-        expect(section.textContent).toContain("Agrega el día de corte para ver sus ciclos.");
-        const item = query(section, "li");
-        expect(item.textContent.replace(/\s+/g, " ")).toContain("Oro $310.00 Deuda cargada");
-        expect(view.link(item, "Configurar corte")?.getAttribute("href")).toBe("/cuentas/c2/editar");
-        expect(view.link(item, "Pagar")?.getAttribute("href")).toBe("/cortes(modal:tarjeta/c2/pagar)");
-        expect(view.link(item, "Ver ciclo")).toBeUndefined();
+        expect(view.text()).not.toContain("Oro");
+        expect(view.text()).not.toContain("Tarjetas sin día de corte");
+        expect(view.link(view.el, "Configurar corte")).toBeUndefined();
     });
 
-    it("la sección falta cuando todas tienen corte", async () => {
-        const view = await open();
-        await view.load([cutoff()]);
-        expect(view.el.querySelector("section[aria-labelledby='cutoff-nocut-title']")).toBeNull();
-    });
-
-    it("con tarjetas pero ninguna con corte la línea de tiempo lo dice y la sección sigue debajo", async () => {
+    it("con tarjetas pero ninguna con corte la lista lo dice y no hay filas", async () => {
         const view = await open();
         await view.load([], [oro]);
         expect(view.text()).toContain("Ninguna de tus tarjetas tiene día de corte");
         expect(view.el.querySelector("ol")).toBeNull();
-        expect(view.text()).toContain("Tarjetas sin día de corte");
+        expect(view.text()).not.toContain("Primero crea una tarjeta de crédito");
+    });
+});
+
+describe("CutoffsPageComponent: barra de pagos", () => {
+    it("la tarjeta de apertura lleva la barra «Subsecciones de pagos» con Cortes y pagos activa y el panel enlazado", async () => {
+        const view = await open();
+        await view.load([cutoff()]);
+        const bar = query(view.el, "[data-testid='payments-tabs-bar']");
+        expect(bar.getAttribute("aria-label")).toBe("Subsecciones de pagos");
+        const active = query(bar, "[aria-selected='true']");
+        expect(active.textContent.trim()).toBe("Cortes y pagos");
+        expect(query(view.el, "#payments-panel").getAttribute("role")).toBe("tabpanel");
+        expect(query(view.el, "#payments-panel").getAttribute("aria-labelledby")).toBe(active.id);
+        expect(query(bar, "a[href='/pagos-recurrentes']").textContent.trim()).toBe("Pagos recurrentes");
     });
 
-    it("la tarjeta sin corte y sin deuda deshabilita «Pagar»", async () => {
+    it("la apertura y las tarjetas usan p-lg sm:p-xl y el contenedor calca max-w-6xl", async () => {
         const view = await open();
-        await view.load([], [{ ...oro, balanceInCents: 0 }]);
-        expect(view.link(view.el, "Pagar")?.getAttribute("aria-disabled")).toBe("true");
+        await view.load([cutoff()]);
+        const opening = query(view.el, "section");
+        for (const name of ["p-gutter-lg", "sm:p-gutter-xl", "rounded-lg", "gap-gutter-lg"]) {
+            expect(opening.classList.contains(name), name).toBe(true);
+        }
+        expect(query(view.el, "div.mx-auto").className).toContain("max-w-[69rem]");
     });
 });
 
 describe("CutoffsPageComponent: estados", () => {
     it("mientras carga muestra un esqueleto con aria-busy", async () => {
         const view = await open();
-        expect(query(view.el, "zx-skeleton").getAttribute("aria-busy")).toBe("true");
+        expect(query(view.el, "zx-cutoffs-skeleton").getAttribute("aria-busy")).toBe("true");
+        expect(query(view.el, "h1").textContent.trim()).toBe("Cortes y pagos de tarjeta");
         await view.load([cutoff()]);
-        expect(view.el.querySelector("zx-skeleton")).toBeNull();
+        expect(view.el.querySelector("zx-cutoffs-skeleton")).toBeNull();
         expect(view.el.querySelector(".zx-content-in")).not.toBeNull();
     });
 
@@ -255,7 +264,7 @@ describe("CutoffsPageComponent: estados", () => {
         view.http.verify();
     });
 
-    it("si falla solo la lista de cuentas muestra la línea de tiempo con un aviso y «Reintentar»", async () => {
+    it("si falla solo la lista de cuentas la lista de cortes se muestra igual y sin aviso", async () => {
         const view = await open();
         view.cutoffsReq().flush([cutoff()]);
         view.accountsReq().flush(
@@ -264,16 +273,7 @@ describe("CutoffsPageComponent: estados", () => {
         );
         await settle(view.harness.fixture);
         expect(view.rows()).toHaveLength(1);
-        expect(view.text()).toContain("No pudimos cargar las tarjetas sin corte");
-        [...view.el.querySelectorAll("button")].find((b) => b.textContent.trim() === "Reintentar")?.click();
-        await settle(view.harness.fixture);
-        view.accountsReq().flush([
-            creditAccount({ id: VISA_ID }),
-            creditAccount({ id: "c2", name: "Oro", cutOffDay: null }),
-        ]);
-        await settle(view.harness.fixture);
-        expect(view.text()).not.toContain("No pudimos cargar las tarjetas sin corte");
-        expect(view.text()).toContain("Tarjetas sin día de corte");
+        expect(view.el.querySelector("zx-alert")).toBeNull();
         view.http.verify();
     });
 
@@ -328,7 +328,7 @@ describe("CutoffsPageComponent: tras pagar en el modal", () => {
         expect(view.text()).toContain("$880.00");
         TestBed.inject(ModalOutcome).emit({ type: "card-paid", id: VISA_ID });
         await settle(view.harness.fixture);
-        expect(view.el.querySelector("zx-skeleton")).toBeNull();
+        expect(view.el.querySelector("zx-cutoffs-skeleton")).toBeNull();
         await view.load([cutoff({ balanceInCents: 30_000 })]);
         expect(view.text()).toContain("$300.00");
         expect(view.text()).not.toContain("$880.00");

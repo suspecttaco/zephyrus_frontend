@@ -90,11 +90,13 @@ test.describe("estructura del shell", () => {
             /Contactos$/,
         ]);
         await expect(page.getByRole("link", { name: "Zephyrus, ir al inicio" })).toBeVisible();
-        for (const name of ["Pagos", "Hogar"]) {
-            const trigger = mainNav(page).getByRole("button", { name });
-            await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
-            await expect(trigger).toHaveAttribute("aria-expanded", "false");
-            await expectTouchTarget(trigger, { axis: "height" });
+        for (const [name, href] of [
+            ["Pagos", "/cortes"],
+            ["Hogar", "/grupo"],
+        ]) {
+            const link = mainNav(page).getByRole("link", { name, exact: true });
+            await expect(link).toHaveAttribute("href", href);
+            await expect(link).not.toHaveAttribute("aria-haspopup");
         }
         for (const link of await mainNav(page).getByRole("link").all()) {
             await expectTouchTarget(link, { axis: "height" });

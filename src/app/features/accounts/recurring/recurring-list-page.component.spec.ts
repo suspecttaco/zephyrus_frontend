@@ -380,10 +380,19 @@ describe("RecurringListPageComponent: filtros y paginación en la URL", () => {
 });
 
 describe("RecurringListPageComponent: pestañas (R4)", () => {
+    it("la barra «Subsecciones de pagos» tiene Pagos recurrentes activa y enlaza a /cortes", async () => {
+        const view = await open();
+        await view.load();
+        const bar = query(view.el, "[data-testid='payments-tabs-bar']");
+        expect(query(bar, "[aria-selected='true']").textContent.trim()).toBe("Pagos recurrentes");
+        expect(query(bar, "a[href='/cortes']").textContent.trim()).toBe("Cortes y pagos");
+        expect(query(view.el, "#payments-panel").getAttribute("role")).toBe("tabpanel");
+    });
+
     it("usa roles de pestañas con aria-selected y aria-controls, y el panel inactivo queda oculto", async () => {
         const view = await open();
         await view.load();
-        const tabs = [...view.el.querySelectorAll<HTMLElement>("[role='tab']")];
+        const tabs = [...view.el.querySelectorAll<HTMLElement>("zx-tabs [role='tab']")];
         expect(tabs.map((tab) => tab.textContent.trim())).toEqual(["Pagos", "Calendario"]);
         expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false"]);
         expect(tabs.map((tab) => tab.getAttribute("aria-controls"))).toEqual([
@@ -414,7 +423,7 @@ describe("RecurringListPageComponent: pestañas (R4)", () => {
     it("cambiar a «Calendario» conserva mes y estado y reinicia la página", async () => {
         const view = await open("/pagos-recurrentes?mes=2027-02&estado=pendientes&pagina=3");
         await view.load([payment()], [VISA], { page: 3, totalPages: 3, total: 41 });
-        const calendar = [...view.el.querySelectorAll<HTMLButtonElement>("[role='tab']")][1];
+        const calendar = [...view.el.querySelectorAll<HTMLButtonElement>("zx-tabs [role='tab']")][1];
         calendar.click();
         await settle(view.harness.fixture);
         expect(Object.fromEntries(new URL(view.router.url, "http://x").searchParams)).toEqual({

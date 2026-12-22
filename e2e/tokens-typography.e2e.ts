@@ -199,7 +199,7 @@ test.describe("botón primario y contraste del shell", () => {
             const checks: string[] = ["header"];
             if (isDesktop(page)) {
                 checks.push("nav[aria-label='Navegación principal'] a[aria-current='page']");
-                checks.push("nav[aria-label='Navegación principal'] button");
+                checks.push("nav[aria-label='Navegación principal'] a:not([aria-current='page'])");
             } else {
                 checks.push("nav[aria-label='Navegación móvil'] a[aria-current='page']");
                 checks.push("nav[aria-label='Navegación móvil'] button");

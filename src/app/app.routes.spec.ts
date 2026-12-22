@@ -18,31 +18,12 @@ import { ShellComponent } from "@app/features/shell/shell.component";
 
 const dom = (harness: RouterTestingHarness) => harness.fixture.nativeElement as HTMLElement;
 
-const MENU_TITLES = { pagos: "Pagos", hogar: "Hogar", seguimiento: "Hogar" } as const;
-
-// Destino de la cabecera: enlace directo o, si vive en un menú (cerrado), su disparador con el estado activo del menú.
-function navEntry(
-    harness: RouterTestingHarness,
-    href: string,
-): Pick<HTMLElement, "textContent" | "getAttribute"> | null {
-    const root = dom(harness);
-    const direct = root.querySelector<HTMLElement>(`zx-top-nav a[href='${href}']`);
-    if (direct) {
-        return direct;
-    }
+// Destino de la cabecera: enlace directo o, si cuelga de Pagos u Hogar, el enlace simple de su zona.
+function navEntry(harness: RouterTestingHarness, href: string): HTMLElement | null {
     const item = NAV_ITEMS.find((entry) => `/${entry.path}` === href);
-    const title = item && item.zone in MENU_TITLES ? MENU_TITLES[item.zone as keyof typeof MENU_TITLES] : null;
-    const trigger = [...root.querySelectorAll<HTMLElement>("zx-top-nav button")].find((button) =>
-        button.textContent.includes(title ?? "\0"),
-    );
-    if (!item || !trigger) {
-        return null;
-    }
-    return {
-        textContent: item.label,
-        getAttribute: (name: string) =>
-            name === "aria-current" && trigger.getAttribute("aria-current") === "true" ? "page" : null,
-    };
+    const target =
+        item?.zone === "pagos" ? "/cortes" : item?.zone === "hogar" || item?.zone === "seguimiento" ? "/grupo" : href;
+    return dom(harness).querySelector<HTMLElement>(`zx-top-nav a[href='${target}']`);
 }
 
 const settleModal = async () => {
@@ -520,13 +501,13 @@ describe("app.routes", () => {
             }
         });
 
-        it("el catálogo tiene 21, «Cortes y pagos» aparece con la ruta y «Cuentas» queda activa en /cortes/abc/pagar", async () => {
+        it("el catálogo tiene 21, «Pagos» lleva a /cortes y «Cuentas» queda activa en /cortes/abc/pagar", async () => {
             expect(NAV_ITEMS.filter((item) => item.path === "cortes")).toHaveLength(1);
             expect(NAV_ITEMS).toHaveLength(21);
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
-            expect(navEntry(harness, "/cortes")?.textContent).toContain("Cortes y pagos");
+            expect(navEntry(harness, "/cortes")?.textContent).toContain("Pagos");
             await harness.navigateByUrl("/cortes/abc/pagar", ShellComponent);
             const current = dom(harness).querySelector("zx-top-nav a[aria-current='page']");
             expect(current?.textContent).toContain("Cuentas");
@@ -601,11 +582,11 @@ describe("app.routes", () => {
             ]);
         });
 
-        it("«Grupo familiar» aparece en el menú y queda activo en /grupo/abc/miembros/nuevo", async () => {
+        it("«Hogar» queda activo en /grupo/abc/miembros/nuevo", async () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
-            expect(navEntry(harness, "/grupo")?.textContent).toContain("Grupo familiar");
+            expect(navEntry(harness, "/grupo")?.textContent).toContain("Hogar");
             await harness.navigateByUrl("/grupo/abc/miembros/nuevo", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-member-form-page")).not.toBeNull();
             expect(document.title).toBe("Agregar miembro · Zephyrus");
@@ -649,11 +630,11 @@ describe("app.routes", () => {
             ]);
         });
 
-        it("«Gastos del grupo» aparece en el menú y queda activo en /gastos-grupo/abc", async () => {
+        it("«Hogar» queda activo en /gastos-grupo/abc", async () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
-            expect(navEntry(harness, "/gastos-grupo")?.textContent).toContain("Gastos del grupo");
+            expect(navEntry(harness, "/gastos-grupo")?.textContent).toContain("Hogar");
             await harness.navigateByUrl("/gastos-grupo/abc", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-expense-detail-page")).not.toBeNull();
             expect(document.title).toBe("Detalle del gasto · Zephyrus");
@@ -688,11 +669,11 @@ describe("app.routes", () => {
             expect(module[0]?.children?.map((route) => route.path)).toEqual(["", "mi-parte", "**"]);
         });
 
-        it("«Balances» aparece en el menú sin editar nav-items.ts y queda activo en /balances/mi-parte", async () => {
+        it("«Hogar» queda activo en /balances/mi-parte", async () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
-            expect(navEntry(harness, "/balances")?.textContent).toContain("Balances");
+            expect(navEntry(harness, "/balances")?.textContent).toContain("Hogar");
             await harness.navigateByUrl("/balances/mi-parte", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-balances-layout")).not.toBeNull();
             expect(document.title).toBe("Mi parte · Zephyrus");
@@ -732,11 +713,11 @@ describe("app.routes", () => {
             ]);
         });
 
-        it("«Pagos recurrentes» aparece con la ruta y activo en /pagos-recurrentes/abc/confirmar", async () => {
+        it("«Pagos» queda activo en /pagos-recurrentes/abc/confirmar", async () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
-            expect(navEntry(harness, "/pagos-recurrentes")?.textContent).toContain("Pagos recurrentes");
+            expect(navEntry(harness, "/pagos-recurrentes")?.textContent).toContain("Pagos");
             await harness.navigateByUrl("/pagos-recurrentes/abc/confirmar", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-confirm-form-page")).not.toBeNull();
             expect(document.title).toBe("Confirmar pago · Zephyrus");
@@ -793,7 +774,7 @@ describe("app.routes", () => {
             expect(dom(harness).querySelector("[data-testid='header-title']")?.textContent.trim()).toBe(
                 "Notificaciones",
             );
-            expect(navEntry(harness, "/actividad")?.textContent).toContain("Actividad");
+            expect(navEntry(harness, "/actividad")?.textContent).toContain("Hogar");
             await harness.navigateByUrl("/actividad", ShellComponent);
             expect(navEntry(harness, "/actividad")?.getAttribute("aria-current")).toBe("page");
         });

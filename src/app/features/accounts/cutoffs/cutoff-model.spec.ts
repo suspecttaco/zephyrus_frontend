@@ -142,7 +142,7 @@ describe("cutOffBadge", () => {
         [0, "Hoy", "warning", "notifications_active"],
         [1, "Mañana", "warning", "notifications_active"],
         [3, "Faltan 3 días", "warning", "notifications_active"],
-        [4, "Faltan 4 días", "neutral", "event"],
+        [4, "Faltan 4 días", "neutral", "calendar_today"],
     ])("a %i días: %s con tono %s", (days, text, tone, icon) => {
         expect(cutOffBadge(days)).toEqual({ text, tone, icon });
     });

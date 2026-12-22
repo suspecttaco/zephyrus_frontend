@@ -1,7 +1,7 @@
 import { ApplicationRef, Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
-import { query, required, spacedText } from "@app/testing/dom";
+import { query, required } from "@app/testing/dom";
 import { NAV_ITEMS, SHELL_NAV_ITEMS, visibleNavItems } from "./nav-items";
 import { TopNavComponent } from "./top-nav.component";
 
@@ -10,14 +10,14 @@ class HostComponent {
     readonly items = signal(visibleNavItems(SHELL_NAV_ITEMS, "MEMBER"));
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 async function setup(url = "/") {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([
                 ...NAV_ITEMS.map((item) => ({ path: item.path, children: [] })),
                 { path: "movimientos/nuevo", children: [] },
+                { path: "grupo/abc", children: [] },
+                { path: "pagos-recurrentes/abc", children: [] },
             ]),
         ],
     });
@@ -25,33 +25,18 @@ async function setup(url = "/") {
     const fixture = TestBed.createComponent(HostComponent);
     document.body.append(fixture.nativeElement as HTMLElement);
     fixture.detectChanges();
-    const app = TestBed.inject(ApplicationRef);
-    const flush = async () => {
-        app.tick();
-        await wait(0);
-        app.tick();
-    };
-    await flush();
+    TestBed.inject(ApplicationRef).tick();
     const root = fixture.nativeElement as HTMLElement;
-    const trigger = (name: string) =>
+    const link = (name: string) =>
         required(
-            [...root.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent.includes(name)),
+            [...root.querySelectorAll("a")].find((a) => a.textContent.trim() === name),
             name,
         );
-    return { fixture, host: fixture.componentInstance, root, flush, trigger };
+    return { fixture, host: fixture.componentInstance, root, link };
 }
-
-const panel = () => document.querySelector<HTMLElement>("[data-popover-panel]");
-const panelLinks = () => [...(panel()?.querySelectorAll("a") ?? [])].map((a) => spacedText(a));
-const key = (target: Element, name: string) => {
-    target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
-};
 
 describe("TopNavComponent", () => {
     afterEach(() => {
-        document.querySelectorAll(".cdk-overlay-container").forEach((node) => {
-            node.replaceChildren();
-        });
         document.body.replaceChildren();
     });
 
@@ -59,11 +44,18 @@ describe("TopNavComponent", () => {
         const { root } = await setup();
         expect(root.querySelectorAll("nav")).toHaveLength(1);
         expect(query(root, "nav").getAttribute("aria-label")).toBe("Navegación principal");
-        const entries = [...root.querySelectorAll("nav > ul > li")].map((li) =>
-            li.textContent.replace(/expand_more/, "").trim(),
-        );
+        const entries = [...root.querySelectorAll("nav > ul > li")].map((li) => li.textContent.trim());
         expect(entries).toEqual(["Inicio", "Cuentas", "Movimientos", "Pagos", "Hogar", "Contactos"]);
         expect(root.querySelector("a[href='/personas']")?.textContent.trim()).toBe("Contactos");
+    });
+
+    it("«Pagos» y «Hogar» son enlaces simples a /cortes y /grupo: sin botones, menús ni disparadores", async () => {
+        const { root, link } = await setup();
+        expect(link("Pagos").getAttribute("href")).toBe("/cortes");
+        expect(link("Hogar").getAttribute("href")).toBe("/grupo");
+        expect(root.querySelectorAll("button")).toHaveLength(0);
+        expect(root.querySelector("[data-menu-trigger], [aria-haspopup], [role='menu']")).toBeNull();
+        expect(root.querySelector("zx-nav-menu")).toBeNull();
     });
 
     it("el destino de la URL lleva aria-current=page y la píldora activa; los demás no", async () => {
@@ -75,120 +67,73 @@ describe("TopNavComponent", () => {
         expect(root.querySelector("a[href='/']")?.getAttribute("aria-current")).toBeNull();
     });
 
-    it("/movimientos/nuevo no activa «Movimientos» y /inversiones activa el menú Hogar", async () => {
+    it.each(["/cortes", "/pagos-recurrentes", "/pagos-recurrentes/abc"])(
+        "%s ilumina «Pagos» y no «Hogar»",
+        async (url) => {
+            const { link, root } = await setup(url);
+            expect(link("Pagos").getAttribute("aria-current")).toBe("page");
+            expect(link("Pagos").className).toContain("bg-surface-container");
+            expect(link("Hogar").getAttribute("aria-current")).toBeNull();
+            expect(root.querySelectorAll("a[aria-current='page']")).toHaveLength(1);
+        },
+    );
+
+    it.each([
+        "/grupo",
+        "/grupo/abc",
+        "/gastos-grupo",
+        "/balances",
+        "/liquidaciones",
+        "/deudas",
+        "/listas",
+        "/prestamos",
+        "/inversiones",
+        "/presupuestos",
+        "/reportes",
+        "/categorias",
+        "/actividad",
+    ])("%s ilumina «Hogar» y no «Pagos»", async (url) => {
+        const { link, root } = await setup(url);
+        expect(link("Hogar").getAttribute("aria-current")).toBe("page");
+        expect(link("Pagos").getAttribute("aria-current")).toBeNull();
+        expect(root.querySelectorAll("a[aria-current='page']")).toHaveLength(1);
+    });
+
+    it("/movimientos/nuevo no activa «Movimientos» y la pestaña de plazos tampoco ilumina «Pagos»", async () => {
         const first = await setup("/movimientos/nuevo");
         expect(first.root.querySelector("a[aria-current='page']")).toBeNull();
         TestBed.resetTestingModule();
-        const second = await setup("/inversiones");
-        expect(second.trigger("Hogar").getAttribute("aria-current")).toBe("true");
-        expect(second.trigger("Pagos").getAttribute("aria-current")).toBeNull();
+        document.body.replaceChildren();
+        const second = await setup("/movimientos?vista=plazos");
+        expect(second.link("Movimientos").getAttribute("aria-current")).toBe("page");
+        expect(second.link("Pagos").getAttribute("aria-current")).toBeNull();
     });
 
-    it("«Pagos» y «Hogar» son botones con aria-haspopup y aria-expanded", async () => {
-        const { trigger, flush } = await setup();
-        for (const name of ["Pagos", "Hogar"]) {
-            expect(trigger(name).tagName).toBe("BUTTON");
-            expect(trigger(name).getAttribute("aria-haspopup")).toBe("dialog");
-            expect(trigger(name).getAttribute("aria-expanded")).toBe("false");
-        }
-        trigger("Pagos").click();
-        await flush();
-        expect(trigger("Pagos").getAttribute("aria-expanded")).toBe("true");
-    });
-
-    it("Pagos lista Cortes y pagos y Pagos recurrentes y enfoca la primera entrada", async () => {
-        const { trigger, flush } = await setup();
-        trigger("Pagos").click();
-        await flush();
-        expect(panelLinks()).toEqual(["Cortes y pagos", "Pagos recurrentes"]);
-        expect(spacedText(required(document.activeElement))).toBe("Cortes y pagos");
-        expect(panel()?.getAttribute("aria-label")).toBe("Menú Pagos");
-    });
-
-    it("Hogar lista sus seis entradas y, tras el separador «Seguimiento», las seis de seguimiento; todas de al menos 44 px", async () => {
-        const { trigger, flush } = await setup();
-        trigger("Hogar").click();
-        await flush();
-        expect(panelLinks()).toEqual([
-            "Grupo familiar",
-            "Gastos del grupo",
-            "Balances",
-            "Liquidaciones",
-            "Deudas del hogar",
-            "Listas compartidas",
-            "Préstamos",
-            "Inversiones",
-            "Presupuestos",
-            "Reportes",
-            "Categorías",
-            "Actividad",
-        ]);
-        expect(panel()?.textContent).toContain("Seguimiento");
-        for (const link of panel()?.querySelectorAll("a") ?? []) {
-            expect(link.classList.contains("min-h-11")).toBe(true);
-        }
-    });
-
-    it("Escape cierra el menú y devuelve el foco al disparador", async () => {
-        const { trigger, flush } = await setup();
-        trigger("Pagos").click();
-        await flush();
-        key(required(document.activeElement), "Escape");
-        await flush();
-        await wait(250);
-        expect(trigger("Pagos").getAttribute("aria-expanded")).toBe("false");
-        expect(document.activeElement).toBe(trigger("Pagos"));
-    });
-
-    it("las flechas recorren las entradas con vuelta y Home/End saltan a los extremos", async () => {
-        const { trigger, flush } = await setup();
-        trigger("Pagos").click();
-        await flush();
-        const active = () => spacedText(required(document.activeElement));
-        key(required(document.activeElement), "ArrowDown");
-        expect(active()).toBe("Pagos recurrentes");
-        key(required(document.activeElement), "ArrowDown");
-        expect(active()).toBe("Cortes y pagos");
-        key(required(document.activeElement), "ArrowUp");
-        expect(active()).toBe("Pagos recurrentes");
-        key(required(document.activeElement), "Home");
-        expect(active()).toBe("Cortes y pagos");
-        key(required(document.activeElement), "End");
-        expect(active()).toBe("Pagos recurrentes");
-    });
-
-    it("abrir un menú cierra el otro y activar una entrada navega y cierra", async () => {
-        const { trigger, flush } = await setup();
-        trigger("Pagos").click();
-        await flush();
-        trigger("Hogar").click();
-        await flush();
-        expect(trigger("Pagos").getAttribute("aria-expanded")).toBe("false");
-        expect(trigger("Hogar").getAttribute("aria-expanded")).toBe("true");
-        document.querySelector<HTMLAnchorElement>("[aria-label='Menú Hogar'] a[href='/balances']")?.click();
-        await flush();
-        await wait(50);
-        expect(TestBed.inject(Router).url).toBe("/balances");
-        expect(trigger("Hogar").getAttribute("aria-expanded")).toBe("false");
-        expect(trigger("Hogar").getAttribute("aria-current")).toBe("true");
-    });
-
-    it("la entrada hija activa lleva aria-current=page dentro del menú", async () => {
-        const { trigger, flush } = await setup("/cortes");
-        trigger("Pagos").click();
-        await flush();
-        const current = panel()?.querySelectorAll("a[aria-current='page']");
-        expect(current).toHaveLength(1);
-        expect(spacedText(required(current?.[0]))).toBe("Cortes y pagos");
-    });
-
-    it("sin las rutas de un menú no pinta su disparador", async () => {
+    it("sin las rutas de pagos no pinta «Pagos» y sin las del hogar no pinta «Hogar»", async () => {
         const { host, fixture, root } = await setup();
         host.items.set(host.items().filter((item) => item.zone !== "pagos"));
         fixture.detectChanges();
-        expect(
-            [...root.querySelectorAll("button")].map((b) => b.textContent.trim().replace("expand_more", "").trim()),
-        ).toEqual(["Hogar"]);
-        expect(query(root, "nav")).not.toBeNull();
+        expect([...root.querySelectorAll("nav > ul > li")].map((li) => li.textContent.trim())).toEqual([
+            "Inicio",
+            "Cuentas",
+            "Movimientos",
+            "Hogar",
+            "Contactos",
+        ]);
+        host.items.set(host.items().filter((item) => item.zone !== "hogar" && item.zone !== "seguimiento"));
+        fixture.detectChanges();
+        expect([...root.querySelectorAll("nav > ul > li")].map((li) => li.textContent.trim())).toEqual([
+            "Inicio",
+            "Cuentas",
+            "Movimientos",
+            "Contactos",
+        ]);
+    });
+
+    it("los enlaces miden al menos 44 px de alto (min-h-11)", async () => {
+        const { root } = await setup();
+        for (const anchor of root.querySelectorAll("nav a")) {
+            expect(anchor.classList.contains("min-h-11")).toBe(true);
+        }
     });
 });
