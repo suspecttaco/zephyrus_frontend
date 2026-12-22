@@ -17,12 +17,10 @@ import { AuthService } from "@app/core/auth";
 import {
     AlertComponent,
     buttonClasses,
-    CardDirective,
     EmptyStateComponent,
     ErrorStateComponent,
-    PageHeaderComponent,
-    PaginationComponent,
-    SkeletonComponent,
+    modalLink,
+    onModalOutcome,
     TIME_ZONE,
 } from "@app/shared";
 import { firstValueFrom, type Subscription } from "rxjs";
@@ -43,8 +41,16 @@ import { rangeError, type MovementFilters } from "./movement-filters";
 import { MovementFiltersComponent } from "./movement-filters.component";
 import type { GlobalMovement, GlobalMovementPage, Movement } from "./movement-model";
 import { MovementActions } from "./movement-actions.service";
-import { MovementRowComponent } from "./movement-row.component";
-import { MovementTotalsComponent } from "./movement-totals.component";
+import { AccountMovementRowComponent } from "./account-movement-row.component";
+import { MovementsGlobalSkeletonComponent } from "./movements-global-skeleton.component";
+import { MovementsOpeningComponent } from "./movements-opening.component";
+import { MovementsPagerComponent } from "./movements-pager.component";
+import { MovementsSummaryComponent } from "./movements-summary.component";
+import { MovementsTabsComponent, type MovementsTab } from "./movements-tabs.component";
+import { MovementRowsSkeletonComponent } from "./movement-rows-skeleton.component";
+import { InstallmentsPanelComponent } from "../installments/installments-panel.component";
+import { InstallmentsApi } from "../installments/installments-api.service";
+import { toSummaryView, type InstallmentsSummaryView } from "../installments/installments-summary";
 import { MovementsApi } from "./movements-api.service";
 import { originParams } from "./return-target";
 import { MOVEMENT_TEXTS } from "./movements-texts";
@@ -56,178 +62,291 @@ const QUERY_FIELDS = ["q"];
     selector: "zx-all-movements-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AccountMovementRowComponent,
         AlertComponent,
-        CardDirective,
         EmptyStateComponent,
         ErrorStateComponent,
+        InstallmentsPanelComponent,
         MovementFiltersComponent,
-        MovementRowComponent,
-        MovementTotalsComponent,
-        PageHeaderComponent,
-        PaginationComponent,
+        MovementRowsSkeletonComponent,
+        MovementsGlobalSkeletonComponent,
+        MovementsOpeningComponent,
+        MovementsPagerComponent,
+        MovementsSummaryComponent,
+        MovementsTabsComponent,
         RouterLink,
-        SkeletonComponent,
     ],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el max-w-6xl que incluye ese relleno.
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        <zx-page-header [title]="texts.allTitle" [subtitle]="texts.allSubtitle">
-            @if (canWrite() && accountList().length > 0) {
-                <ng-container ngProjectAs="[zxPageActions]">
-                    <a
-                        [class]="primaryClasses"
-                        [routerLink]="newPath"
-                        [queryParams]="registerParams()"
-                        data-testid="register-movement"
-                    >
-                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
-                        {{ texts.register }}
-                    </a>
-                    <a
-                        [class]="secondaryClasses"
-                        [routerLink]="newPath"
-                        [queryParams]="transferParams()"
-                        data-testid="transfer-movement"
-                    >
-                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">swap_horiz</span>
-                        {{ texts.transfer }}
-                    </a>
-                </ng-container>
-            }
-        </zx-page-header>
-
         @if (accountsError() !== null) {
-            <zx-error-state [error]="accountsError()" (retry)="retry()" />
+            <div class="mx-auto w-full max-w-[69rem]">
+                <zx-error-state [error]="accountsError()" (retry)="retry()" />
+            </div>
         } @else if (accounts() === null) {
-            <zx-skeleton kind="list" [rows]="5" />
+            <div class="mx-auto w-full max-w-[69rem]">
+                <zx-movements-global-skeleton />
+            </div>
         } @else if (accountList().length === 0) {
-            <zx-empty-state
-                icon="account_balance_wallet"
-                [title]="texts.createAccountFirst"
-                [message]="texts.noAccountsMessage"
-            >
-                @if (canWrite()) {
-                    <a [class]="primaryClasses" routerLink="/cuentas/nueva">{{ texts.createAccount }}</a>
-                }
-            </zx-empty-state>
-        } @else {
-            <section zxCard class="zx-content-in flex flex-col gap-gutter-md" aria-labelledby="all-movements-title">
-                <div class="flex min-w-0 flex-col gap-gutter-xs">
-                    <h2
-                        #heading
-                        id="all-movements-title"
-                        tabindex="-1"
-                        class="font-headline text-title-lg text-on-surface break-words focus:outline-none"
-                    >
-                        {{ texts.allListTitle }}
-                    </h2>
-                    <p class="font-label text-label-md text-on-surface-variant" aria-live="polite">
-                        {{ counter() }}
+            <div class="mx-auto flex w-full max-w-[77rem] flex-col gap-gutter-xl">
+                <section class="flex flex-col gap-gutter-xs">
+                    <h1 class="font-headline text-headline-lg text-on-surface text-balance">{{ texts.allTitle }}</h1>
+                    <p class="m-0 font-body text-body-md text-on-surface-variant text-pretty">
+                        {{ texts.allSubtitle }}
                     </p>
-                </div>
-
-                <zx-movement-totals [totals]="page()?.totals" />
-
-                <zx-movement-filters
-                    [filters]="filters()"
-                    [accounts]="accountOptions()"
-                    [selectedIds]="filters().accounts"
-                    [query]="filters().q"
-                    [searchError]="searchError()"
-                    (changed)="onFilterChange($event)"
-                    (accountsChanged)="onAccounts($event)"
-                    (searchChanged)="onSearch($event)"
-                    (cleared)="clear()"
-                />
-
-                @if (fieldMessages().length > 0) {
-                    <div class="flex flex-col gap-gutter-xs">
-                        @for (message of fieldMessages(); track message) {
-                            <zx-alert variant="error">{{ message }}</zx-alert>
+                </section>
+                <section
+                    aria-labelledby="empty-movements-title"
+                    class="zx-content-in flex flex-1 items-center justify-center py-gutter-lg"
+                    data-testid="movements-empty-accounts"
+                >
+                    <div
+                        class="flex w-full max-w-lg flex-col items-center gap-gutter-md rounded-xl border border-outline-variant bg-surface p-gutter-xl text-center"
+                    >
+                        <div
+                            class="flex h-12 w-12 items-center justify-center rounded-full bg-primary-container text-on-primary-container"
+                            aria-hidden="true"
+                        >
+                            <span class="material-symbols-outlined text-[24px]">receipt_long</span>
+                        </div>
+                        <div class="flex flex-col gap-gutter-xs">
+                            <h2
+                                id="empty-movements-title"
+                                class="font-headline text-headline-md text-on-surface text-balance"
+                            >
+                                {{ texts.createAccountFirst }}
+                            </h2>
+                            <p class="m-0 font-body text-body-md text-on-surface-variant text-pretty">
+                                {{ texts.noAccountsMessage }}
+                            </p>
+                        </div>
+                        @if (canWrite()) {
+                            <a
+                                class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-gutter-lg font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                                [routerLink]="newAccountLink"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
+                                data-testid="create-account"
+                                >{{ texts.createAccount }}</a
+                            >
                         }
                     </div>
-                }
+                </section>
+            </div>
+        } @else {
+            <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
+                <zx-movements-opening
+                    [kicker]="kicker()"
+                    [tab]="tab()"
+                    [canWrite]="canWrite()"
+                    [registerParams]="registerParams()"
+                    [transferParams]="transferParams()"
+                >
+                    <zx-movements-tabs
+                        [active]="tab()"
+                        [movements]="page()?.total ?? null"
+                        [plans]="plans()?.activePlans ?? null"
+                        (selected)="selectTab($event)"
+                    />
+                </zx-movements-opening>
 
-                <div role="region" aria-labelledby="all-movements-title" [attr.aria-busy]="loading() ? 'true' : null">
-                    @if (error() !== null) {
-                        <zx-error-state [error]="error()" (retry)="retry()" />
-                    } @else if (page(); as data) {
-                        @if (data.data.length === 0) {
-                            @if (active()) {
-                                <zx-empty-state
-                                    icon="filter_alt_off"
-                                    [title]="texts.noResultsTitle"
-                                    [message]="texts.noResultsMessage"
-                                >
-                                    <button [class]="secondaryClasses" type="button" (click)="clear()">
-                                        {{ texts.clearFilters }}
-                                    </button>
-                                </zx-empty-state>
-                            } @else {
-                                <zx-empty-state
-                                    icon="receipt_long"
-                                    [title]="texts.allEmptyTitle"
-                                    [message]="canWrite() ? texts.allEmptyMessage : texts.emptyReaderMessage"
-                                >
-                                    @if (canWrite()) {
-                                        <a
-                                            [class]="primaryClasses"
-                                            [routerLink]="newPath"
-                                            [queryParams]="registerParams()"
-                                        >
-                                            {{ texts.register }}
-                                        </a>
-                                    }
-                                </zx-empty-state>
-                            }
-                        } @else {
-                            @for (key of [shownKey()]; track key) {
-                                <ul
-                                    role="list"
-                                    class="zx-content-in m-0 flex list-none flex-col divide-y divide-outline-variant p-0 transition-opacity duration-base"
-                                    [class.opacity-60]="loading()"
-                                    [attr.aria-label]="texts.listRegion"
-                                >
-                                    @for (movement of data.data; track movement.id; let i = $index) {
-                                        <zx-movement-row
-                                            [movement]="movement"
-                                            scope="global"
-                                            [index]="stagger(i)"
-                                            [canWrite]="canWrite()"
-                                            [editQuery]="registerParams()"
-                                            (removeRequested)="onRemove($event)"
-                                        />
-                                    }
-                                </ul>
-                            }
+                @if (tab() === "movimientos") {
+                    <div
+                        role="tabpanel"
+                        id="panel-movimientos"
+                        aria-labelledby="tab-movimientos"
+                        tabindex="0"
+                        class="zx-content-in flex flex-col gap-gutter-lg"
+                    >
+                        @if (page()?.totals; as totals) {
+                            <zx-movements-summary class="zx-item-in" [totals]="totals" />
+                        } @else if (page() === null && error() === null && !rangeInvalid()) {
+                            <div
+                                class="zx-item-in grid grid-cols-2 gap-gutter-sm rounded-lg border border-outline-variant bg-surface p-gutter-md md:gap-gutter-md md:p-gutter-lg lg:grid-cols-4"
+                                aria-hidden="true"
+                            >
+                                @for (tile of tiles; track tile) {
+                                    <div
+                                        class="zx-skeleton-block h-[76px] rounded-md bg-surface-container-high md:h-[98px]"
+                                    ></div>
+                                }
+                            </div>
                         }
-                    } @else if (rangeInvalid()) {
-                        <p class="text-body-md text-on-surface-variant">{{ texts.rangeInvalid }}</p>
-                    } @else {
-                        <zx-skeleton kind="list" [rows]="5" />
-                    }
-                </div>
 
-                @if (windowLimited()) {
-                    <zx-alert variant="warning" icon="info">{{ texts.windowLimit }}</zx-alert>
-                }
+                        <section
+                            aria-labelledby="all-movements-title"
+                            style="--zx-index: 1"
+                            class="zx-item-in overflow-hidden rounded-lg border border-outline-variant bg-surface"
+                        >
+                            <div
+                                class="flex flex-col gap-gutter-sm border-b border-outline-variant p-gutter-md md:gap-gutter-md md:px-gutter-lg md:py-gutter-md"
+                            >
+                                <div class="flex items-center justify-between gap-gutter-sm">
+                                    <h2
+                                        #heading
+                                        id="all-movements-title"
+                                        tabindex="-1"
+                                        class="font-title text-title-lg text-on-surface focus:outline-none"
+                                    >
+                                        {{ texts.allListTitle }}
+                                    </h2>
+                                    <span
+                                        class="font-label text-label-md text-on-surface-variant tabular-nums"
+                                        aria-live="polite"
+                                        >{{ counter() }}</span
+                                    >
+                                </div>
 
-                @if (page(); as data) {
-                    @if (pages() > 1 && error() === null) {
-                        <zx-pagination
-                            [page]="data.page"
-                            [totalPages]="pages()"
-                            [busy]="loading()"
-                            [label]="texts.paginationLabel"
-                            (pageChange)="goToPage($event)"
+                                <zx-movement-filters
+                                    design="global"
+                                    [filters]="filters()"
+                                    [accounts]="accountOptions()"
+                                    [selectedIds]="filters().accounts"
+                                    [query]="filters().q"
+                                    [searchError]="searchError()"
+                                    (changed)="onFilterChange($event)"
+                                    (accountsChanged)="onAccounts($event)"
+                                    (searchChanged)="onSearch($event)"
+                                    (cleared)="clear()"
+                                />
+
+                                @if (fieldMessages().length > 0) {
+                                    <div class="flex flex-col gap-gutter-xs">
+                                        @for (message of fieldMessages(); track message) {
+                                            <zx-alert variant="error">{{ message }}</zx-alert>
+                                        }
+                                    </div>
+                                }
+                            </div>
+
+                            <div
+                                role="region"
+                                aria-labelledby="all-movements-title"
+                                [attr.aria-busy]="loading() ? 'true' : null"
+                            >
+                                @if (error() !== null) {
+                                    <div class="p-gutter-md md:p-gutter-lg">
+                                        <zx-error-state [error]="error()" (retry)="retry()" />
+                                    </div>
+                                } @else if (page(); as data) {
+                                    @if (data.data.length === 0) {
+                                        <div class="p-gutter-md md:p-gutter-lg">
+                                            @if (active()) {
+                                                <zx-empty-state
+                                                    icon="filter_alt_off"
+                                                    [title]="texts.noResultsTitle"
+                                                    [message]="texts.noResultsMessage"
+                                                >
+                                                    <button [class]="secondaryClasses" type="button" (click)="clear()">
+                                                        {{ texts.clearFilters }}
+                                                    </button>
+                                                </zx-empty-state>
+                                            } @else {
+                                                <zx-empty-state
+                                                    icon="receipt_long"
+                                                    [title]="texts.allEmptyTitle"
+                                                    [message]="
+                                                        canWrite() ? texts.allEmptyMessage : texts.emptyReaderMessage
+                                                    "
+                                                >
+                                                    @if (canWrite()) {
+                                                        <a
+                                                            [class]="primaryClasses"
+                                                            [routerLink]="newPath"
+                                                            [queryParams]="registerParams()"
+                                                        >
+                                                            {{ texts.register }}
+                                                        </a>
+                                                    }
+                                                </zx-empty-state>
+                                            }
+                                        </div>
+                                    } @else {
+                                        @for (key of [shownKey()]; track key) {
+                                            <ul
+                                                role="list"
+                                                class="zx-content-in m-0 list-none divide-y divide-outline-variant p-0 transition-opacity duration-base"
+                                                [class.opacity-60]="loading()"
+                                                [attr.aria-label]="texts.listRegion"
+                                            >
+                                                @for (movement of data.data; track movement.id; let i = $index) {
+                                                    <zx-account-movement-row
+                                                        scope="global"
+                                                        [movement]="movement"
+                                                        [index]="stagger(i)"
+                                                        [canWrite]="canWrite()"
+                                                        [editQuery]="registerParams()"
+                                                        (removeRequested)="onRemove($event)"
+                                                    />
+                                                }
+                                            </ul>
+                                        }
+                                    }
+                                } @else if (rangeInvalid()) {
+                                    <p class="p-gutter-md text-body-md text-on-surface-variant md:p-gutter-lg">
+                                        {{ texts.rangeInvalid }}
+                                    </p>
+                                } @else {
+                                    <div role="status" aria-busy="true">
+                                        <span class="sr-only">{{ texts.loadingPage }}</span>
+                                        <zx-movement-rows-skeleton [rows]="5" />
+                                    </div>
+                                }
+                            </div>
+
+                            @if (windowLimited()) {
+                                <div class="p-gutter-md md:px-gutter-lg">
+                                    <zx-alert variant="warning" icon="info">{{ texts.windowLimit }}</zx-alert>
+                                </div>
+                            }
+
+                            @if (page(); as data) {
+                                @if (data.data.length > 0 && error() === null) {
+                                    <div
+                                        class="flex items-center justify-center gap-gutter-sm border-t border-outline-variant bg-surface-container-low p-gutter-md md:justify-between md:px-gutter-lg"
+                                        [class.max-md:hidden]="pages() <= 1"
+                                        data-testid="movements-footer"
+                                    >
+                                        <span
+                                            class="hidden font-label text-label-md text-on-surface-variant tabular-nums md:inline"
+                                            >{{ texts.shownOfGlobal(data.data.length, data.total) }}</span
+                                        >
+                                        @if (pages() > 1) {
+                                            <zx-movements-pager
+                                                [page]="data.page"
+                                                [totalPages]="pages()"
+                                                [busy]="loading()"
+                                                (pageChange)="goToPage($event)"
+                                            />
+                                        }
+                                    </div>
+                                }
+                            }
+                        </section>
+                    </div>
+                } @else {
+                    <div
+                        role="tabpanel"
+                        id="panel-plazos"
+                        aria-labelledby="tab-plazos"
+                        tabindex="0"
+                        class="zx-content-in flex flex-col gap-gutter-lg"
+                    >
+                        <zx-installments-panel
+                            [summary]="plans()"
+                            [summaryError]="plansError()"
+                            (changed)="loadPlans(true)"
+                            (retrySummary)="loadPlans(false)"
                         />
-                    }
+                    </div>
                 }
-            </section>
+            </div>
         }
     `,
 })
 export class AllMovementsPageComponent {
     private readonly api = inject(MovementsApi);
+    private readonly installments = inject(InstallmentsApi);
     private readonly actions = inject(MovementActions);
     private readonly accountsApi = inject(AccountsApi);
     private readonly auth = inject(AuthService);
@@ -241,6 +360,7 @@ export class AllMovementsPageComponent {
     private attempt = 0;
     private focusOnArrival = false;
     private retriedAfterMissing = false;
+    private plansAttempt = 0;
 
     protected readonly texts = MOVEMENT_TEXTS;
     protected readonly newPath = ["/movimientos", "nuevo"];
@@ -283,11 +403,18 @@ export class AllMovementsPageComponent {
     );
     protected readonly counter = computed(() => {
         const data = this.page();
-        if (data === null) {
-            return "";
-        }
-        return this.active() ? MOVEMENT_TEXTS.resultCount(data.total) : MOVEMENT_TEXTS.count(data.total);
+        return data === null ? "" : MOVEMENT_TEXTS.count(data.total);
     });
+    protected readonly tab = computed<MovementsTab>(() =>
+        this.params().get("vista") === "plazos" ? "plazos" : "movimientos",
+    );
+    protected readonly plans = signal<InstallmentsSummaryView | null>(null);
+    protected readonly plansError = signal<unknown>(null);
+    protected readonly kicker = computed(() =>
+        MOVEMENT_TEXTS.unifiedKicker(this.page()?.total ?? null, this.plans()?.activePlans ?? null),
+    );
+    protected readonly tiles = [0, 1, 2, 3];
+    protected readonly newAccountLink = modalLink("cuenta", "nueva");
 
     constructor() {
         effect(() => {
@@ -301,7 +428,43 @@ export class AllMovementsPageComponent {
         this.destroyRef.onDestroy(() => {
             this.subscription?.unsubscribe();
         });
+        effect(() => {
+            if (this.accountList().length > 0) {
+                untracked(() => void this.loadPlans(false));
+            }
+        });
         void this.loadAccounts();
+        onModalOutcome(["card-paid", "purchase-created"], () => {
+            void this.loadPlans(true);
+        });
+    }
+
+    protected selectTab(tab: MovementsTab): void {
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { vista: tab === "plazos" ? "plazos" : null },
+            queryParamsHandling: "merge",
+        });
+    }
+
+    // `quiet` conserva las cifras mientras se recargan y no muestra el error si falla.
+    protected async loadPlans(quiet: boolean): Promise<void> {
+        const current = ++this.plansAttempt;
+        if (!quiet) {
+            this.plans.set(null);
+            this.plansError.set(null);
+        }
+        try {
+            const data = toSummaryView(await firstValueFrom(this.installments.summary()));
+            if (current === this.plansAttempt) {
+                this.plans.set(data);
+                this.plansError.set(null);
+            }
+        } catch (error) {
+            if (current === this.plansAttempt && !quiet) {
+                this.plansError.set(error);
+            }
+        }
     }
 
     protected stagger(index: number): number {

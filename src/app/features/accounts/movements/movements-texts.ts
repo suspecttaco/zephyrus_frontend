@@ -99,6 +99,35 @@ export const MOVEMENT_TEXTS = {
     transferGlobalOf: (amount: string, from: string, to: string) => `Transferencia de ${amount} de ${from} a ${to}`,
     createAccountFirst: "Primero crea una cuenta",
 
+    unifiedTitle: "Movimientos y compras a plazos",
+    unifiedSubtitle:
+        "Consulta tus ingresos, egresos y transferencias, o revisa todas tus compras a meses sin intereses en todas tus tarjetas.",
+    unifiedKicker: (movements: number | null, plans: number | null) => {
+        const first = movements === null ? "" : movements === 1 ? "1 movimiento" : `${String(movements)} movimientos`;
+        const second =
+            plans === null
+                ? ""
+                : plans === 1
+                  ? "1 compra a plazos activa"
+                  : `${String(plans)} compras a plazos activas`;
+        return [first, second].filter((part) => part !== "").join(" · ");
+    },
+    tabsLabel: "Vistas unificadas de movimientos y compras a plazos",
+    tabMovements: (count: number | null) => (count === null ? "Movimientos" : `Movimientos (${String(count)})`),
+    tabInstallments: (count: number | null) =>
+        count === null ? "Compras a plazos" : `Compras a plazos (${String(count)})`,
+    newInstallmentPurchase: "Nueva compra a plazos",
+    summaryLabel: "Resumen de movimientos",
+    netBalance: "Balance neto",
+    netNote: "Ingresos menos egresos",
+    metricWithCount: (label: string, count: number) => `${label} (${String(count)})`,
+    searchAria: "Buscar en la descripción",
+    searchPlaceholderDesktop: "Buscar en la descripción (ej. súper, renta, quincena)",
+    searchPlaceholderPhone: "Buscar (ej. súper, renta, quincena)",
+    shownOfGlobal: (shown: number, total: number) =>
+        `Mostrando ${String(shown)} de ${String(total)} ${total === 1 ? "movimiento" : "movimientos"}`,
+    loadingPage: "Cargando movimientos",
+
     formTitle: "Nuevo movimiento",
     formSubtitle: "Registra un ingreso, un egreso o una transferencia entre tus cuentas.",
     typeLabel: "Tipo de movimiento",

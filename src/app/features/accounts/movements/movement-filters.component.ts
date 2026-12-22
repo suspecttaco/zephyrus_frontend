@@ -30,6 +30,7 @@ import { cleanSearch, SEARCH_MAX } from "./all-movements-filters";
 import { countHiddenFilters, hasActiveFilters, rangeError, type MovementFilters } from "./movement-filters";
 import { CATEGORY_LABELS, MOVEMENT_CATEGORIES } from "./movement-model";
 import { MOVEMENT_TEXTS } from "./movements-texts";
+import { injectIsPhone } from "../../../shared/layout/phone-query";
 
 const TYPE_OPTIONS: ChipOption[] = [
     { value: "", label: MOVEMENT_TEXTS.filterAll },
@@ -51,9 +52,34 @@ let nextPanelId = 0;
     selector: "zx-movement-filters",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [AccountMultiFilterComponent, ChipGroupComponent, DateFieldComponent, RouterLink, SelectFieldComponent],
-    host: { class: "flex flex-col gap-gutter-md" },
+    host: { class: "flex flex-col gap-gutter-md", "[class.max-md:gap-gutter-sm]": 'design() === "global"' },
     template: `
-        @if (accounts() !== null) {
+        @if (accounts() !== null && design() === "global") {
+            <div class="flex flex-col gap-gutter-xs">
+                <div class="relative">
+                    <span
+                        class="material-symbols-outlined pointer-events-none absolute left-gutter-md top-1/2 -translate-y-1/2 text-[18px] text-outline"
+                        aria-hidden="true"
+                        >search</span
+                    >
+                    <input
+                        [id]="searchId"
+                        type="search"
+                        autocomplete="off"
+                        [class]="globalSearchClasses"
+                        [attr.maxlength]="searchMax"
+                        [attr.aria-label]="texts.searchAria"
+                        [attr.placeholder]="phone() ? texts.searchPlaceholderPhone : texts.searchPlaceholderDesktop"
+                        [value]="searchText()"
+                        [attr.aria-invalid]="searchError() ? 'true' : null"
+                        (input)="onSearch($event)"
+                    />
+                </div>
+                @if (searchError(); as message) {
+                    <p class="zx-error-msg font-label text-label-md text-error">{{ message }}</p>
+                }
+            </div>
+        } @else if (accounts() !== null) {
             <div class="flex flex-col gap-gutter-xs">
                 <label [for]="searchId" class="font-label text-label-lg text-on-surface">{{ texts.searchLabel }}</label>
                 <div class="relative">
@@ -79,7 +105,7 @@ let nextPanelId = 0;
                 }
             </div>
         }
-        @if (design() === "account") {
+        @if (design() !== "default") {
             <div class="flex items-center md:flex-wrap md:justify-between md:gap-gutter-sm">
                 <div
                     role="group"
@@ -148,7 +174,7 @@ let nextPanelId = 0;
                 </div>
             </div>
         }
-        <div class="grid empty:hidden" [class.max-md:hidden]="design() === 'account'" [id]="panelId">
+        <div class="grid empty:hidden" [class.max-md:hidden]="design() !== 'default'" [id]="panelId">
             @if (open()) {
                 <div [class]="panelClass()" (animate.leave)="leaveBackward($event)">
                     <div
@@ -192,7 +218,7 @@ export class MovementFiltersComponent implements OnInit {
     readonly filters = input.required<MovementFilters>();
     readonly changed = output<Partial<MovementFilters>>();
     readonly cleared = output();
-    readonly design = input<"default" | "account">("default");
+    readonly design = input<"default" | "account" | "global">("default");
     // En el ciclo de una tarjeta los filtros finos viven en Movimientos: «Más filtros» enlaza allí en vez de abrir el panel.
     readonly moreLink = input<{ commands: readonly string[]; query: Record<string, string> } | null>(null);
     readonly accounts = input<readonly AccountOption[] | null>(null);
@@ -215,6 +241,11 @@ export class MovementFiltersComponent implements OnInit {
         "hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
         "active:scale-[0.98] motion-reduce:active:scale-100";
 
+    protected readonly phone = injectIsPhone();
+    protected readonly globalSearchClasses =
+        "w-full min-h-11 rounded border border-outline-variant bg-surface-container-low py-gutter-sm pl-10 pr-gutter-md font-body text-body-md " +
+        "text-on-surface placeholder:text-outline hover:border-outline focus:border-primary focus:outline-none focus:ring-0 " +
+        "transition-colors duration-state-change";
     protected readonly searchId = `movement-search-${String(nextPanelId++)}`;
     protected readonly searchMax = SEARCH_MAX;
     protected readonly searchClasses =

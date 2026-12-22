@@ -3,9 +3,11 @@ import { RouterLink } from "@angular/router";
 import { DatePipe, formatMoney, MoneyPipe } from "@app/shared";
 import {
     CATEGORY_LABELS,
+    describeGlobalMovement,
     describeMovement,
     movementDeletePolicy,
     movementEditPolicy,
+    type GlobalMovement,
     type Movement,
     type MovementKind,
     type MovementTone,
@@ -32,6 +34,17 @@ const ACCESSIBLE: Record<MovementKind, (amount: string) => string> = {
     "transfer-out": MOVEMENT_TEXTS.transferSentOf,
     "transfer-in": MOVEMENT_TEXTS.transferReceivedOf,
 };
+
+interface RowChip {
+    id: string;
+    text: string;
+    classes: string;
+    icon: string | null;
+    link: readonly string[] | null;
+    label: string | null;
+}
+
+const PRIMARY_CHIP = "bg-primary-container text-on-primary-container";
 
 const ACTION = `inline-flex items-center gap-gutter-xs font-label text-label-md ${FOCUS}`;
 const CHIP = "items-center rounded-full px-gutter-sm py-0.5 font-label text-label-sm";
@@ -61,36 +74,69 @@ const CHIP = "items-center rounded-full px-gutter-sm py-0.5 font-label text-labe
                             <h3 class="font-title text-title-md text-on-surface [overflow-wrap:anywhere]">
                                 {{ view().title }}
                             </h3>
-                            @if (debtChip(); as text) {
-                                <span
-                                    class="hidden bg-primary-container text-on-primary-container md:inline-flex md:gap-gutter-xs"
-                                    [class]="chip"
-                                    data-testid="debt-chip"
-                                >
-                                    <span class="material-symbols-outlined text-[13px]" aria-hidden="true">person</span>
-                                    {{ text }}
-                                </span>
-                            }
-                            @if (category(); as label) {
-                                <span
-                                    class="hidden bg-surface-container text-on-surface-variant md:inline-flex"
-                                    [class]="chip"
-                                    data-testid="category-chip"
-                                    >{{ label }}</span
-                                >
+                            @for (item of chips(); track item.id) {
+                                @if (item.link; as link) {
+                                    <a
+                                        class="hidden md:inline-flex md:gap-gutter-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                        [class]="chip + ' ' + item.classes"
+                                        [routerLink]="link"
+                                        [attr.aria-label]="item.label"
+                                        [attr.data-testid]="item.id"
+                                    >
+                                        @if (item.icon; as icon) {
+                                            <span class="material-symbols-outlined text-[13px]" aria-hidden="true">{{
+                                                icon
+                                            }}</span>
+                                        }
+                                        {{ item.text }}
+                                    </a>
+                                } @else {
+                                    <span
+                                        class="hidden md:inline-flex md:gap-gutter-xs"
+                                        [class]="chip + ' ' + item.classes"
+                                        [attr.data-testid]="item.id"
+                                    >
+                                        @if (item.icon; as icon) {
+                                            <span class="material-symbols-outlined text-[13px]" aria-hidden="true">{{
+                                                icon
+                                            }}</span>
+                                        }
+                                        {{ item.text }}
+                                    </span>
+                                }
                             }
                         </div>
                         <span class="block font-body text-body-md text-on-surface-variant"
                             ><span class="md:hidden">{{ mobilePrefix() }}</span
-                            >{{ subtitle() }}{{ movement().date | zxDate: "short" }}</span
+                            >{{ subtitle() }}<span class="md:hidden">{{ mobileInfix() }}</span
+                            >{{ movement().date | zxDate: "short" }}</span
                         >
-                        @if (debtChip(); as text) {
+                        @if (mobileChip(); as text) {
                             <span
                                 class="mt-gutter-xs inline-flex bg-primary-container text-on-primary-container md:hidden"
                                 [class]="chip"
                                 data-testid="debt-chip-compact"
                                 >{{ text }}</span
                             >
+                        }
+                        @if (receivable().length > 1 && global()) {
+                            <ul
+                                class="m-0 mt-gutter-xs flex list-none flex-wrap gap-gutter-sm p-0 font-label text-label-md"
+                                [attr.aria-label]="texts.viewReceivableMany"
+                                data-testid="receivable-links"
+                            >
+                                @for (debt of receivable(); track debt.debtId) {
+                                    <li>
+                                        <a
+                                            class="text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                            [routerLink]="['/personas/deudas', debt.debtId]"
+                                            [attr.aria-label]="texts.viewReceivableOf(debt.contactName)"
+                                            data-testid="receivable-link"
+                                            >{{ debt.contactName }}</a
+                                        >
+                                    </li>
+                                }
+                            </ul>
                         }
                     </div>
                 </div>
@@ -180,8 +226,9 @@ const CHIP = "items-center rounded-full px-gutter-sm py-0.5 font-label text-labe
     `,
 })
 export class AccountMovementRowComponent {
-    readonly movement = input.required<Movement>();
-    readonly accountId = input.required<string>();
+    readonly movement = input.required<Movement | GlobalMovement>();
+    readonly accountId = input("");
+    readonly scope = input<"account" | "global">("account");
     readonly names = input<ReadonlyMap<string, string> | null>(null);
     readonly index = input(0);
     readonly canWrite = input(false);
@@ -189,12 +236,25 @@ export class AccountMovementRowComponent {
     readonly mobileActions = input(true);
     // En el ciclo de una tarjeta el abono que llega por transferencia se pinta como ingreso.
     readonly incomingAsIncome = input(false);
-    readonly removeRequested = output<Movement>();
+    readonly editQuery = input<Readonly<Record<string, string>>>({});
+    readonly removeRequested = output<Movement | GlobalMovement>();
 
     protected readonly texts = MOVEMENT_TEXTS;
     protected readonly action = ACTION;
     protected readonly chip = CHIP;
-    protected readonly view = computed(() => describeMovement(this.movement(), this.accountId(), this.names()));
+    protected readonly global = computed(() => this.scope() === "global");
+    protected readonly receivable = computed(() => this.movement().receivable);
+    private readonly described = computed(() => {
+        const movement = this.movement();
+        if (this.global() && "accountName" in movement) {
+            const view = describeGlobalMovement(movement);
+            return { view: { ...view, sign: view.kind === "transfer" ? "" : view.sign }, accessible: view.accessible };
+        }
+        const view = describeMovement(movement, this.accountId(), this.names());
+        const accessible = ACCESSIBLE[view.kind];
+        return { view, accessible };
+    });
+    protected readonly view = computed(() => this.described().view);
     protected readonly iconClasses = computed(() => ICON_TONES[this.view().tone]);
     protected readonly amountClasses = computed(() => {
         const view = this.view();
@@ -210,8 +270,8 @@ export class AccountMovementRowComponent {
         const value = this.movement().category;
         return value === null ? null : CATEGORY_LABELS[value];
     });
-    protected readonly debtChip = computed(() => {
-        const { receivable } = this.movement();
+    protected readonly debtText = computed(() => {
+        const receivable = this.receivable();
         if (receivable.length === 0) {
             return null;
         }
@@ -219,16 +279,81 @@ export class AccountMovementRowComponent {
             ? MOVEMENT_TEXTS.receivableTo(receivable[0].contactName)
             : MOVEMENT_TEXTS.receivableToMany(receivable.length);
     });
+    protected readonly chips = computed<RowChip[]>(() => {
+        const movement = this.movement();
+        const global = this.global();
+        const chips: RowChip[] = [];
+        const debt = this.debtText();
+        if (debt !== null) {
+            const [only] = movement.receivable;
+            const link = global && movement.receivable.length === 1;
+            chips.push({
+                id: "debt-chip",
+                text: debt,
+                classes: PRIMARY_CHIP,
+                icon: "person",
+                link: link ? ["/personas/deudas", only.debtId] : null,
+                label: link ? MOVEMENT_TEXTS.viewReceivable(only.contactName) : null,
+            });
+        }
+        if (global && movement.reimbursement) {
+            chips.push({
+                id: "reimbursement-chip",
+                text: MOVEMENT_TEXTS.reimbursement,
+                classes: PRIMARY_CHIP,
+                icon: "payments",
+                link: ["/personas/deudas", movement.reimbursement.debtId],
+                label: MOVEMENT_TEXTS.viewReimbursement,
+            });
+        }
+        if (global && movement.cashLoan) {
+            chips.push({
+                id: "cash-loan-chip",
+                text: MOVEMENT_TEXTS.cashLoan,
+                classes: "bg-warning-container text-on-warning-container",
+                icon: null,
+                link: ["/personas/deudas", movement.cashLoan.debtId],
+                label: MOVEMENT_TEXTS.viewCashLoan,
+            });
+        }
+        const category = this.category();
+        if (category !== null) {
+            chips.push({
+                id: "category-chip",
+                text: category,
+                classes: "bg-surface-container text-on-surface-variant",
+                icon: null,
+                link: null,
+                label: null,
+            });
+        }
+        return chips;
+    });
+    // El móvil dibuja una sola insignia bajo la línea de cuenta: la de más peso.
+    protected readonly mobileChip = computed(() => {
+        if (!this.global()) {
+            return this.debtText();
+        }
+        const movement = this.movement();
+        if (movement.cashLoan) {
+            return MOVEMENT_TEXTS.cashLoan;
+        }
+        return movement.reimbursement ? MOVEMENT_TEXTS.reimbursement : this.debtText();
+    });
     protected readonly mobilePrefix = computed(() => {
         const label = this.category();
-        return label === null ? "" : `${label} · `;
+        return this.global() || label === null ? "" : `${label} · `;
+    });
+    protected readonly mobileInfix = computed(() => {
+        const label = this.category();
+        return this.global() && label !== null ? `${label} · ` : "";
     });
     protected readonly subtitle = computed(() => {
         const text = this.view().subtitle;
         return text === null ? "" : `${text} · `;
     });
     protected readonly accessibleAmount = computed(() =>
-        ACCESSIBLE[this.view().kind](formatMoney(this.movement().amountInCents)),
+        this.described().accessible(formatMoney(this.movement().amountInCents)),
     );
     // Los egresos de compras a meses no traen marcador: la acción se ofrece y el servidor decide.
     protected readonly canRegisterDebt = computed(() => {
@@ -243,6 +368,6 @@ export class AccountMovementRowComponent {
     protected readonly reasonId = computed(() => `movement-reason-${this.movement().id}`);
     protected readonly editPath = computed(() => ["/movimientos", this.movement().id, "editar"]);
     // La ruta del PUT lleva la cuenta dueña del movimiento, también al editarlo desde la cuenta destino de una transferencia.
-    protected readonly editParams = computed(() => ({ cuenta: this.movement().accountId }));
+    protected readonly editParams = computed(() => ({ cuenta: this.movement().accountId, ...this.editQuery() }));
     protected readonly editState = computed(() => ({ movement: this.movement() }));
 }
