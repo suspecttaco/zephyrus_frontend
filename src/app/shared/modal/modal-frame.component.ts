@@ -110,6 +110,8 @@ export class ModalFrameComponent {
         return `${String(Math.min(natural, cap))}px`;
     });
 
+    private readonly destroyRef = inject(DestroyRef);
+
     constructor() {
         const view = inject(DOCUMENT).defaultView;
         this.viewportHeight.set(view?.innerHeight ?? 0);
@@ -120,7 +122,7 @@ export class ModalFrameComponent {
             };
             sync();
             viewport.addEventListener("resize", sync);
-            inject(DestroyRef).onDestroy(() => {
+            this.destroyRef.onDestroy(() => {
                 viewport.removeEventListener("resize", sync);
             });
         }
@@ -147,7 +149,7 @@ export class ModalFrameComponent {
                 observer.observe(part.nativeElement);
             }
             measure();
-            inject(DestroyRef).onDestroy(() => {
+            this.destroyRef.onDestroy(() => {
                 observer.disconnect();
             });
         });
