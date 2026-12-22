@@ -9,10 +9,10 @@ import {
     BadgeComponent,
     ErrorStateComponent,
     formatMoney,
-    SkeletonComponent,
     ValueFlashDirective,
     type BadgeTone,
 } from "@app/shared";
+import { BalancesSkeletonComponent } from "./balances-skeleton.component";
 import type { BlockState } from "./balances-state.service";
 import { BALANCE_TEXTS } from "./balances-texts";
 
@@ -31,84 +31,94 @@ interface Mark {
         AlertComponent,
         AvatarComponent,
         BadgeComponent,
+        BalancesSkeletonComponent,
         ErrorStateComponent,
         RouterLink,
-        SkeletonComponent,
         ValueFlashDirective,
     ],
-    host: { class: "block" },
+    host: { class: "block min-w-0" },
     template: `
         <section
-            class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
-            aria-labelledby="plan-heading"
+            class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-md md:p-gutter-lg"
+            [attr.aria-label]="texts.planTitle"
             [attr.aria-busy]="plan().status === 'loading'"
         >
-            <h2 id="plan-heading" class="font-headline text-title-lg text-on-surface">{{ texts.planTitle }}</h2>
+            <div class="flex flex-col gap-0.5">
+                <h2 id="plan-heading" class="font-headline text-title-lg text-on-surface">{{ texts.planTitle }}</h2>
+                @if (rows(); as list) {
+                    @if (list.length === 0) {
+                        <span
+                            class="zx-content-in font-body text-body-md text-on-surface-variant"
+                            data-testid="plan-empty"
+                        >
+                            {{ texts.planEmpty }}
+                        </span>
+                    } @else {
+                        <span class="font-body text-body-md text-on-surface-variant" data-testid="plan-headline">
+                            {{ texts.planHeadline(list.length) }}
+                        </span>
+                    }
+                }
+            </div>
             @if (plan().status === "error") {
                 <zx-error-state [compact]="true" [error]="plan().error" (retry)="retry.emit()" />
             } @else if (rows(); as list) {
-                @if (list.length === 0) {
-                    <p class="zx-content-in font-title text-title-md text-on-surface" data-testid="plan-empty">
-                        {{ texts.planEmpty }}
-                    </p>
-                } @else {
-                    <p class="font-title text-title-md text-on-surface" data-testid="plan-headline">
-                        {{ texts.planHeadline(list.length) }}
-                    </p>
+                @if (list.length > 0) {
                     <ul class="m-0 flex list-none flex-col gap-gutter-sm p-0" [attr.aria-label]="texts.planRegion">
                         @for (row of list; track row.payment.debtorId + row.payment.creditorId; let index = $index) {
                             <li
-                                class="zx-item-in flex flex-col gap-gutter-sm rounded border p-gutter-md sm:flex-row sm:items-center sm:justify-between"
-                                [class]="
-                                    involvesMe(row.payment)
-                                        ? 'border-primary bg-surface-container-low'
-                                        : 'border-outline-variant'
-                                "
+                                class="zx-item-in grid grid-cols-[minmax(0,1fr)_auto] gap-x-gutter-sm gap-y-gutter-xs rounded-md border border-outline-variant bg-surface-container-low p-gutter-md"
                                 [style.--zx-index]="stagger(index)"
                             >
-                                <div class="flex min-w-0 items-center gap-gutter-sm">
-                                    <zx-avatar
-                                        size="sm"
-                                        [name]="known(row.payment.debtorId) ? plain(row.payment.debtorId) : null"
-                                        [tone]="known(row.payment.debtorId) ? 'primary' : 'neutral'"
-                                    />
+                                <div class="flex min-w-0 items-center gap-gutter-sm md:row-span-2 md:self-center">
+                                    <zx-avatar size="md" [name]="plain(row.payment.debtorId)" tone="muted" />
                                     <span
-                                        class="font-title text-title-md text-on-surface [overflow-wrap:anywhere]"
+                                        class="min-w-0 font-label text-label-lg text-on-surface [overflow-wrap:anywhere] max-md:truncate"
                                         data-testid="plan-pair"
                                         >{{ pair(row.payment) }}</span
                                     >
                                 </div>
-                                <div class="flex flex-col gap-gutter-xs sm:items-end">
-                                    <span
-                                        class="font-mono text-mono-md tabular-nums text-on-surface"
-                                        data-testid="plan-amount"
-                                        [zxValueFlash]="row.payment.amountInCents"
-                                        >{{ money(row.payment.amountInCents) }}</span
+                                <span
+                                    class="justify-self-end whitespace-nowrap font-mono text-title-md font-medium tabular-nums text-on-surface"
+                                    data-testid="plan-amount"
+                                    [zxValueFlash]="row.payment.amountInCents"
+                                    >{{ money(row.payment.amountInCents) }}</span
+                                >
+                                @if (markOf(row); as mark) {
+                                    <div
+                                        class="col-span-2 justify-self-start md:col-span-1 md:col-start-2 md:justify-self-end"
                                     >
-                                    @if (markOf(row); as mark) {
-                                        <zx-badge [tone]="mark.tone" [icon]="mark.icon" data-testid="plan-mark">{{
-                                            mark.text
-                                        }}</zx-badge>
-                                    }
-                                </div>
+                                        <zx-badge
+                                            [compact]="true"
+                                            [tone]="mark.tone"
+                                            [icon]="mark.icon"
+                                            data-testid="plan-mark"
+                                            >{{ mark.text }}</zx-badge
+                                        >
+                                    </div>
+                                }
                             </li>
                         }
                     </ul>
                 }
-                <p class="font-label text-label-md text-on-surface-variant" data-testid="plan-note">
+                <p class="font-body text-body-md text-pretty text-on-surface-variant" data-testid="plan-note">
                     {{ texts.planNote }}
                 </p>
-                <a
-                    class="inline-flex min-h-11 w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    data-testid="plan-settle-link"
-                    routerLink="/liquidaciones"
-                    >{{ texts.planSettleLink }}</a
-                >
+                <div>
+                    <a
+                        class="inline-flex min-h-11 items-center gap-gutter-xs font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-10"
+                        data-testid="plan-settle-link"
+                        routerLink="/liquidaciones"
+                    >
+                        <span>{{ texts.planSettleLink }}</span>
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+                    </a>
+                </div>
                 @if (direct().status === "error") {
                     <zx-alert variant="warning">{{ texts.directFailed }}</zx-alert>
                 }
             } @else {
-                <zx-skeleton kind="list" [rows]="2" />
+                <zx-balances-skeleton kind="plan" />
             }
         </section>
     `,
@@ -139,17 +149,8 @@ export class PaymentPlanComponent {
         return formatMoney(cents);
     }
 
-    protected known(userId: string): boolean {
-        return this.directory.knownName(userId) !== null;
-    }
-
     protected plain(userId: string): string {
         return this.directory.nameOf(userId);
-    }
-
-    protected involvesMe(payment: DebtPayment): boolean {
-        const me = this.auth.user()?.id;
-        return me !== undefined && (payment.debtorId === me || payment.creditorId === me);
     }
 
     protected pair(payment: DebtPayment): string {

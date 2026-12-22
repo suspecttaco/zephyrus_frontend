@@ -3,7 +3,8 @@ import { AuthService } from "@app/core/auth";
 import { sumOf, type NetBalance } from "@app/core/balances";
 import { ExpenseCategories } from "@app/core/expense-categories";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
-import { EmptyStateComponent, ErrorStateComponent, formatMoney, SkeletonComponent } from "@app/shared";
+import { EmptyStateComponent, ErrorStateComponent, formatMoney } from "@app/shared";
+import { BalancesSkeletonComponent } from "./balances-skeleton.component";
 import { BalancesState } from "./balances-state.service";
 import { BALANCE_TEXTS } from "./balances-texts";
 import { HouseholdSummaryComponent } from "./household-summary.component";
@@ -16,19 +17,19 @@ const MAX_STAGGER = 8;
     selector: "zx-balances-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        BalancesSkeletonComponent,
         EmptyStateComponent,
         ErrorStateComponent,
         HouseholdSummaryComponent,
         MemberBalanceCardComponent,
         PaymentPlanComponent,
-        SkeletonComponent,
     ],
-    host: { class: "grid gap-gutter-lg lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start" },
+    host: { class: "grid grid-cols-1 items-start gap-gutter-lg lg:grid-cols-3" },
     template: `
-        <div class="flex min-w-0 flex-col gap-gutter-lg">
+        <div class="flex min-w-0 flex-col gap-gutter-lg lg:col-span-2">
             <section
-                class="flex flex-col gap-gutter-md"
-                aria-labelledby="net-heading"
+                class="flex flex-col gap-gutter-sm"
+                [attr.aria-label]="texts.netTitle"
                 [attr.aria-busy]="state.nets.state().status === 'loading'"
             >
                 <h2 id="net-heading" class="font-headline text-title-lg text-on-surface">{{ texts.netTitle }}</h2>
@@ -39,16 +40,15 @@ const MAX_STAGGER = 8;
                         <zx-empty-state icon="balance" [title]="texts.netEmpty" [message]="texts.netEmptyMessage" />
                     } @else {
                         <ul
-                            class="m-0 grid list-none gap-gutter-md p-0 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]"
+                            class="m-0 flex list-none flex-col gap-gutter-sm p-0 md:grid md:grid-cols-2 md:gap-gutter-md"
                             [attr.aria-label]="texts.netRegion"
                         >
                             @for (row of rows; track row.userId; let index = $index) {
-                                <li class="zx-item-in" [style.--zx-index]="stagger(index)">
+                                <li class="zx-item-in min-w-0" [style.--zx-index]="stagger(index)">
                                     <zx-member-balance-card
                                         [net]="row"
                                         [name]="nameOf(row)"
                                         [isMe]="row.userId === myId()"
-                                        [known]="isKnown(row)"
                                         [paidInCents]="paidOf(row)"
                                         [former]="isFormer(row)"
                                     />
@@ -56,16 +56,16 @@ const MAX_STAGGER = 8;
                             }
                         </ul>
                         @if (balanced()) {
-                            <p
-                                class="zx-content-in font-label text-label-md text-on-surface-variant"
+                            <span
+                                class="zx-content-in font-label text-label-sm tabular-nums text-on-surface-variant"
                                 data-testid="sum-line"
                             >
                                 {{ texts.sumLine(zero) }}
-                            </p>
+                            </span>
                         }
                     }
                 } @else {
-                    <zx-skeleton kind="card" [rows]="3" />
+                    <zx-balances-skeleton kind="cards" />
                 }
             </section>
 
@@ -127,10 +127,6 @@ export class BalancesPageComponent {
 
     protected nameOf(row: NetBalance): string {
         return this.directory.nameOf(row.userId);
-    }
-
-    protected isKnown(row: NetBalance): boolean {
-        return this.directory.knownName(row.userId) !== null;
     }
 
     protected paidOf(row: NetBalance): number | null {

@@ -13,10 +13,9 @@ import {
     ErrorStateComponent,
     formatMoney,
     leaveItem,
-    ProgressBarComponent,
-    SkeletonComponent,
     ValueFlashDirective,
 } from "@app/shared";
+import { BalancesSkeletonComponent } from "./balances-skeleton.component";
 import type { BlockState } from "./balances-state.service";
 import { BALANCE_TEXTS } from "./balances-texts";
 
@@ -34,7 +33,7 @@ interface CategoryRow {
 interface PayerRow {
     id: string;
     name: string;
-    known: boolean;
+    mine: boolean;
     count: number;
     amount: string;
 }
@@ -45,21 +44,44 @@ interface PayerRow {
     imports: [
         AlertComponent,
         AvatarComponent,
+        BalancesSkeletonComponent,
         EmptyStateComponent,
         ErrorStateComponent,
-        ProgressBarComponent,
         RouterLink,
-        SkeletonComponent,
         ValueFlashDirective,
     ],
-    host: { class: "block" },
+    host: { class: "block min-w-0" },
     template: `
-        <section
-            class="flex flex-col gap-gutter-lg rounded border border-outline-variant bg-surface p-gutter-lg"
-            aria-labelledby="summary-heading"
+        <aside
+            class="flex flex-col gap-gutter-lg rounded-lg border border-outline-variant bg-surface p-gutter-md md:p-gutter-lg"
+            [attr.aria-label]="texts.summaryTitle"
             [attr.aria-busy]="state().status === 'loading'"
         >
-            <h2 id="summary-heading" class="font-headline text-title-lg text-on-surface">{{ texts.summaryTitle }}</h2>
+            <div class="flex flex-col gap-gutter-xs">
+                <h2 id="summary-heading" class="font-headline text-title-lg text-on-surface">
+                    {{ texts.summaryTitle }}
+                </h2>
+                @if (summary(); as data) {
+                    @if (data.expenses.count > 0) {
+                        <div class="zx-content-in flex flex-col gap-gutter-xs">
+                            <span class="font-label text-label-sm text-on-surface-variant">{{ texts.totalLabel }}</span>
+                            <span
+                                class="whitespace-nowrap font-mono text-headline-md font-medium tabular-nums text-on-surface"
+                                data-testid="summary-total"
+                                [zxValueFlash]="totalText()"
+                            >
+                                {{ totalText() }}
+                            </span>
+                            <span
+                                class="font-body text-body-md tabular-nums text-on-surface-variant"
+                                data-testid="summary-count"
+                            >
+                                {{ texts.expenseCount(data.expenses.count) }}
+                            </span>
+                        </div>
+                    }
+                }
+            </div>
             @if (state().status === "error") {
                 <zx-error-state [compact]="true" [error]="state().error" (retry)="retry.emit()" />
             } @else if (summary(); as data) {
@@ -72,102 +94,104 @@ interface PayerRow {
                         <a [class]="secondaryClasses" routerLink="/gastos-grupo">{{ texts.goToExpenses }}</a>
                     </zx-empty-state>
                 } @else {
-                    <div class="zx-content-in flex flex-col gap-gutter-xs">
-                        <p class="font-label text-label-md text-on-surface-variant">{{ texts.totalLabel }}</p>
-                        <p
-                            class="font-headline text-headline-md tabular-nums text-on-surface"
-                            data-testid="summary-total"
-                            [zxValueFlash]="totalText()"
-                        >
-                            {{ totalText() }}
-                        </p>
-                        <p class="font-label text-label-md text-on-surface-variant" data-testid="summary-count">
-                            {{ texts.expenseCount(data.expenses.count) }}
-                        </p>
-                    </div>
-
-                    <div class="flex flex-col gap-gutter-md">
-                        <h3 class="font-title text-title-md text-on-surface">{{ texts.byCategoryTitle }}</h3>
-                        <ul class="m-0 flex list-none flex-col gap-gutter-md p-0">
+                    <div class="flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-md">
+                        <h3 class="font-label text-label-lg text-on-surface">{{ texts.byCategoryTitle }}</h3>
+                        <ul class="m-0 flex list-none flex-col gap-gutter-sm p-0">
                             @for (row of categoryRows(); track row.id; let index = $index) {
                                 <li
-                                    class="zx-item-in flex flex-col gap-gutter-xs"
+                                    class="zx-item-in flex flex-col gap-1"
                                     data-testid="category-row"
                                     [style.--zx-index]="stagger(index)"
                                 >
                                     <div class="flex items-center justify-between gap-gutter-sm">
-                                        <span class="flex min-w-0 items-center gap-gutter-sm">
+                                        <span
+                                            class="inline-flex min-w-0 items-center gap-1.5 font-body text-body-md text-on-surface"
+                                        >
                                             <span
-                                                class="material-symbols-outlined text-title-md text-on-surface-variant"
+                                                class="material-symbols-outlined text-[16px] text-primary"
                                                 aria-hidden="true"
                                                 >{{ row.icon }}</span
                                             >
-                                            <span
-                                                class="font-label text-label-lg text-on-surface [overflow-wrap:anywhere]"
-                                                >{{ row.name }}</span
-                                            >
+                                            <span class="[overflow-wrap:anywhere]">{{ row.name }}</span>
                                         </span>
-                                        <span class="font-mono text-mono-md tabular-nums text-on-surface">{{
-                                            row.amount
-                                        }}</span>
+                                        <span
+                                            class="shrink-0 whitespace-nowrap font-mono text-body-md font-normal tabular-nums text-on-surface"
+                                            >{{ row.amount }}</span
+                                        >
                                     </div>
-                                    <zx-progress-bar
-                                        [label]="texts.categoryProgress(row.name, row.percent)"
-                                        [value]="row.percent"
-                                    />
-                                    <p class="font-label text-label-md text-on-surface-variant">
+                                    <div
+                                        class="h-2 w-full overflow-hidden rounded-full bg-surface-container"
+                                        role="progressbar"
+                                        [attr.aria-label]="texts.categoryProgress(row.name, row.percent)"
+                                        aria-valuemin="0"
+                                        aria-valuemax="100"
+                                        [attr.aria-valuenow]="row.percent"
+                                    >
+                                        <div
+                                            class="h-full rounded-full bg-primary transition-[width] duration-state-change motion-reduce:transition-none"
+                                            data-testid="category-bar"
+                                            [style.width.%]="row.percent"
+                                        ></div>
+                                    </div>
+                                    <span class="font-label text-label-sm tabular-nums text-on-surface-variant">
                                         {{ texts.expenseCount(row.count) }} · {{ texts.percent(row.percent) }}
-                                    </p>
+                                    </span>
                                 </li>
                             }
                         </ul>
                     </div>
 
-                    <div class="flex flex-col gap-gutter-md">
-                        <h3 class="font-title text-title-md text-on-surface">{{ texts.byPayerTitle }}</h3>
-                        <ul class="m-0 flex list-none flex-col gap-gutter-sm p-0">
-                            @for (row of payerRows(); track row.id; let index = $index) {
-                                <li
-                                    class="zx-item-in flex items-center justify-between gap-gutter-sm"
-                                    data-testid="payer-row"
-                                    [style.--zx-index]="stagger(index)"
+                    <div class="flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-md">
+                        <h3 class="font-label text-label-lg text-on-surface">{{ texts.byPayerTitle }}</h3>
+                        @for (row of payerRows(); track row.id; let index = $index) {
+                            <div
+                                class="zx-item-in flex items-center justify-between gap-gutter-sm"
+                                data-testid="payer-row"
+                                [style.--zx-index]="stagger(index)"
+                            >
+                                <div class="flex min-w-0 items-center gap-gutter-sm">
+                                    <zx-avatar size="sm" [name]="row.name" [tone]="row.mine ? 'primary' : 'muted'" />
+                                    <div class="flex min-w-0 flex-col">
+                                        <span
+                                            class="font-label text-label-md text-on-surface [overflow-wrap:anywhere]"
+                                            >{{ row.name }}</span
+                                        >
+                                        <span class="font-label text-label-sm tabular-nums text-on-surface-variant">{{
+                                            texts.expenseCount(row.count)
+                                        }}</span>
+                                    </div>
+                                </div>
+                                <span
+                                    class="shrink-0 whitespace-nowrap font-mono text-body-md font-normal tabular-nums text-on-surface"
+                                    >{{ row.amount }}</span
                                 >
-                                    <span class="flex min-w-0 items-center gap-gutter-sm">
-                                        <zx-avatar
-                                            size="sm"
-                                            [name]="row.known ? row.name : null"
-                                            [tone]="row.known ? 'primary' : 'neutral'"
-                                        />
-                                        <span class="flex min-w-0 flex-col">
-                                            <span
-                                                class="font-label text-label-lg text-on-surface [overflow-wrap:anywhere]"
-                                                >{{ row.name }}</span
-                                            >
-                                            <span class="font-label text-label-md text-on-surface-variant">{{
-                                                texts.expenseCount(row.count)
-                                            }}</span>
-                                        </span>
-                                    </span>
-                                    <span class="font-mono text-mono-md tabular-nums text-on-surface">{{
-                                        row.amount
-                                    }}</span>
-                                </li>
-                            }
-                        </ul>
+                            </div>
+                        }
+                        <span
+                            class="pt-gutter-xs font-label text-label-sm tabular-nums text-on-surface-variant"
+                            data-testid="summary-pending"
+                        >
+                            {{ pendingText() }}
+                        </span>
                     </div>
                 }
-                <p class="font-label text-label-md text-on-surface-variant" data-testid="summary-pending">
-                    {{ pendingText() }}
-                </p>
+                @if (data.expenses.count === 0) {
+                    <span
+                        class="font-label text-label-sm tabular-nums text-on-surface-variant"
+                        data-testid="summary-pending"
+                    >
+                        {{ pendingText() }}
+                    </span>
+                }
                 @if (data.consistency.stale) {
                     <div class="zx-item-in" (animate.leave)="leave($event)">
                         <zx-alert variant="info" icon="info">{{ texts.staleNotice }}</zx-alert>
                     </div>
                 }
             } @else {
-                <zx-skeleton kind="card" [rows]="4" />
+                <zx-balances-skeleton kind="summary" />
             }
-        </section>
+        </aside>
     `,
 })
 export class HouseholdSummaryComponent {
@@ -218,7 +242,7 @@ export class HouseholdSummaryComponent {
             .map((entry) => ({
                 id: entry.userId,
                 name: entry.userId === me ? this.texts.you : this.directory.nameOf(entry.userId),
-                known: this.directory.knownName(entry.userId) !== null,
+                mine: entry.userId === me,
                 count: entry.count,
                 amount: formatMoney(entry.totalInCents),
             }));

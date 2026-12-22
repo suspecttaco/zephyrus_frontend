@@ -11,19 +11,20 @@ import {
     type MyShareLine,
 } from "@app/core/balances";
 import { MemberDirectory } from "@app/core/groups";
-import { BadgeComponent, DatePipe, formatMoney, ValueFlashDirective } from "@app/shared";
+import { DatePipe, formatMoney, ValueFlashDirective } from "@app/shared";
 import { BALANCE_TEXTS } from "./balances-texts";
 
 const ROW =
-    "flex flex-col gap-gutter-sm rounded px-gutter-sm py-gutter-md lg:flex-row lg:items-center lg:justify-between";
+    "flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-md md:gap-gutter-md md:px-gutter-lg";
 const LINK =
-    "transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    "transition duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
+const ANONYMOUS = /^Miembro (·[0-9a-f]{4})$/i;
 
 @Component({
     selector: "zx-my-share-line-row",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [BadgeComponent, DatePipe, NgTemplateOutlet, RouterLink, ValueFlashDirective],
-    host: { class: "block" },
+    imports: [DatePipe, NgTemplateOutlet, RouterLink, ValueFlashDirective],
+    host: { class: "block min-w-0" },
     template: `
         @if (isExpense()) {
             <a [class]="linkClasses" [routerLink]="['/gastos-grupo', line().refId]">
@@ -44,42 +45,45 @@ const LINK =
         }
 
         <ng-template #content>
-            <span class="flex min-w-0 items-start gap-gutter-md">
+            <span class="flex min-w-0 items-center gap-gutter-sm md:gap-gutter-md">
                 <span
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-surface-container text-on-surface"
+                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface-variant"
                     aria-hidden="true"
                 >
-                    <span class="material-symbols-outlined text-title-md">{{ icon() }}</span>
+                    <span class="material-symbols-outlined text-[18px]">{{ icon() }}</span>
                 </span>
-                <span class="flex min-w-0 flex-col gap-gutter-xs">
+                <span class="flex min-w-0 flex-col gap-0.5">
                     <span
-                        class="font-title text-title-md text-on-surface [overflow-wrap:anywhere]"
+                        class="truncate font-label text-label-lg text-on-surface"
                         data-testid="line-description"
+                        [title]="description()"
                         >{{ description() }}</span
                     >
-                    <span class="font-label text-label-md text-on-surface-variant [overflow-wrap:anywhere]">
+                    <span class="truncate font-label text-label-sm text-on-surface-variant" data-testid="line-meta">
                         {{ typeLabel() }} · {{ line().date | zxDate: "short" }}
-                        @if (line().shoppingListName; as list) {
-                            · {{ texts.listName(list) }}
+                        @if (statusLabel(); as status) {
+                            · {{ status }}
                         }
                     </span>
-                    @if (badge(); as status) {
-                        <zx-badge [tone]="status.tone" data-testid="line-status">{{ status.label }}</zx-badge>
-                    }
                 </span>
             </span>
-            <span class="flex flex-col gap-gutter-xs pl-[3.25rem] lg:shrink-0 lg:items-end lg:pl-0 lg:text-right">
+            <span class="flex shrink-0 flex-col items-end">
                 <span
-                    class="font-mono text-mono-md tabular-nums"
+                    class="whitespace-nowrap font-mono text-body-md font-medium tabular-nums md:font-normal"
                     [class]="amountClass()"
                     data-testid="line-amount"
                     [zxValueFlash]="amountText()"
                     >{{ amountText() }}</span
                 >
                 <span
-                    class="font-label text-label-md text-on-surface-variant [overflow-wrap:anywhere]"
+                    class="hidden font-label text-label-sm text-on-surface-variant md:block"
                     data-testid="line-sentence"
-                    >{{ sentence().text }}</span
+                    >{{ sentence() }}</span
+                >
+                <span
+                    class="font-label text-label-sm text-on-surface-variant md:hidden"
+                    data-testid="line-sentence-mobile"
+                    >{{ sentenceMobile() }}</span
                 >
             </span>
         </ng-template>
@@ -105,26 +109,46 @@ export class MyShareLineRowComponent {
         }
         return line.description === "" ? this.typeLabel() : line.description;
     });
-    protected readonly sentence = computed(() =>
-        lineSentence(this.line(), this.directory.nameOf(this.line().counterpartyUserId)),
-    );
+    private readonly name = computed(() => this.directory.nameOf(this.line().counterpartyUserId));
+    private readonly tone = computed(() => lineSentence(this.line(), this.name()));
+    protected readonly sentence = computed(() => {
+        const { direction, origin } = this.line();
+        if (origin === "PAYMENT") {
+            return direction === "owed_to_me"
+                ? this.texts.linePaidByMe(this.name())
+                : this.texts.linePaidToMe(this.name());
+        }
+        return direction === "owed_to_me"
+            ? this.texts.lineOwedDesktop(this.name())
+            : this.texts.lineOweDesktop(this.name());
+    });
+    // En móvil el mockup acorta «Miembro ·6f85» a «·6f85» al decir quién debe o pagó, pero conserva «A Miembro ·30ad» al deber.
+    protected readonly sentenceMobile = computed(() => {
+        const { direction, origin } = this.line();
+        const name = this.name();
+        const short = ANONYMOUS.exec(name)?.[1] ?? name;
+        if (origin === "PAYMENT") {
+            return direction === "owed_to_me" ? this.texts.linePaidByMe(name) : this.texts.linePaidToMeMobile(short);
+        }
+        return direction === "owed_to_me" ? this.texts.lineOwedMobile(short) : this.texts.lineOweMobile(name);
+    });
+    protected readonly statusLabel = computed(() => {
+        const { status } = this.line();
+        return status === null ? null : statusBadge(status).label;
+    });
     protected readonly amountText = computed(() => {
         const { amountInCents } = this.line();
-        const { sign } = this.sentence();
+        const { sign } = this.tone();
         if (sign === "") {
             return formatMoney(amountInCents);
         }
         return formatMoney(sign === "+" ? amountInCents : -amountInCents, { sign: "always" });
     });
     protected readonly amountClass = computed(() => {
-        const { tone } = this.sentence();
+        const { tone } = this.tone();
         if (tone === "neutral") {
             return "text-on-surface";
         }
         return tone === "credit" ? "text-success" : "text-error";
-    });
-    protected readonly badge = computed(() => {
-        const { status } = this.line();
-        return status === null ? null : statusBadge(status);
     });
 }

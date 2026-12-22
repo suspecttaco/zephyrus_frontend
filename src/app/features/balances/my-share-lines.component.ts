@@ -22,17 +22,10 @@ import {
     type MyShareLinePage,
 } from "@app/core/balances";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
-import {
-    ButtonComponent,
-    EmptyStateComponent,
-    ErrorStateComponent,
-    leaveItem,
-    PaginationComponent,
-    SelectFieldComponent,
-    SkeletonComponent,
-    type SelectOption,
-} from "@app/shared";
+import { ButtonComponent, EmptyStateComponent, ErrorStateComponent, leaveItem } from "@app/shared";
 import { firstValueFrom } from "rxjs";
+import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
+import { BalancesSkeletonComponent } from "./balances-skeleton.component";
 import { BalancesState } from "./balances-state.service";
 import { BALANCE_TEXTS } from "./balances-texts";
 import { MyShareLineRowComponent } from "./my-share-line-row.component";
@@ -47,106 +40,163 @@ import {
 
 const MAX_STAGGER = 8;
 
+interface Option {
+    value: string;
+    label: string;
+}
+
+const SELECT =
+    "min-h-11 w-full min-w-0 rounded border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-10";
+const LABEL = "font-label text-label-sm text-on-surface-variant";
+
 @Component({
     selector: "zx-my-share-lines",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        BalancesSkeletonComponent,
         ButtonComponent,
         EmptyStateComponent,
         ErrorStateComponent,
+        MovementsPagerComponent,
         MyShareLineRowComponent,
-        PaginationComponent,
-        SelectFieldComponent,
-        SkeletonComponent,
     ],
-    host: { class: "flex flex-col gap-gutter-md" },
+    host: { class: "block min-w-0" },
     template: `
-        <h2
-            #heading
-            id="detail-heading"
-            tabindex="-1"
-            class="font-headline text-title-lg text-on-surface focus:outline-none"
+        <section
+            class="overflow-hidden rounded-lg border border-outline-variant bg-surface"
+            [attr.aria-label]="texts.detailTitle"
+            [attr.aria-busy]="data() === null && error() === null"
         >
-            {{ texts.detailTitle }}
-        </h2>
-        <div class="flex flex-wrap items-end gap-gutter-md" role="group" [attr.aria-label]="texts.filtersLabel">
-            <zx-select-field
-                class="min-w-40 flex-1 sm:max-w-xs"
-                [label]="texts.originFilter"
-                [options]="originOptions"
-                [value]="params().origin ?? ''"
-                (valueChange)="changeFilters({ origin: toOrigin($event) })"
-            />
-            <zx-select-field
-                class="min-w-40 flex-1 sm:max-w-xs"
-                [label]="texts.directionFilter"
-                [options]="directionOptions"
-                [value]="params().direction ?? ''"
-                (valueChange)="changeFilters({ direction: toDirection($event) })"
-            />
-            <zx-select-field
-                class="min-w-40 flex-1 sm:max-w-xs"
-                [label]="texts.personFilter"
-                [options]="personOptions()"
-                [value]="params().counterpartyId ?? ''"
-                (valueChange)="changeFilters({ counterpartyId: $event === '' ? null : $event })"
-            />
-            @if (filtered()) {
-                <div class="zx-item-in" (animate.leave)="leave($event)">
-                    <button zxButton type="button" variant="secondary" (click)="clearFilters()">
-                        {{ texts.clearFilters }}
-                    </button>
+            <div
+                class="flex flex-col gap-gutter-sm border-b border-outline-variant px-gutter-md py-gutter-md md:gap-gutter-md md:px-gutter-lg"
+            >
+                <h2
+                    #heading
+                    id="detail-heading"
+                    tabindex="-1"
+                    class="font-headline text-title-lg text-on-surface focus:outline-none"
+                >
+                    {{ texts.detailTitle }}
+                </h2>
+                <div
+                    class="flex flex-col gap-gutter-sm md:grid md:grid-cols-3 md:gap-gutter-md"
+                    role="group"
+                    [attr.aria-label]="texts.filtersLabel"
+                >
+                    <div class="flex min-w-0 flex-col gap-1">
+                        <label [class]="labelClasses" for="share-origin">{{ texts.originFilter }}</label>
+                        <select
+                            id="share-origin"
+                            [class]="selectClasses"
+                            data-testid="filter-origin"
+                            (change)="changeFilters({ origin: toOrigin(value($event)) })"
+                        >
+                            @for (option of originOptions; track option.value) {
+                                <option [value]="option.value" [selected]="option.value === (params().origin ?? '')">
+                                    {{ option.label }}
+                                </option>
+                            }
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-gutter-sm md:contents">
+                        <div class="flex min-w-0 flex-col gap-1">
+                            <label [class]="labelClasses" for="share-direction">{{ texts.directionFilter }}</label>
+                            <select
+                                id="share-direction"
+                                [class]="selectClasses"
+                                data-testid="filter-direction"
+                                (change)="changeFilters({ direction: toDirection(value($event)) })"
+                            >
+                                @for (option of directionOptions; track option.value) {
+                                    <option
+                                        [value]="option.value"
+                                        [selected]="option.value === (params().direction ?? '')"
+                                    >
+                                        {{ option.label }}
+                                    </option>
+                                }
+                            </select>
+                        </div>
+                        <div class="flex min-w-0 flex-col gap-1">
+                            <label [class]="labelClasses" for="share-person">{{ texts.personFilter }}</label>
+                            <select
+                                id="share-person"
+                                [class]="selectClasses"
+                                data-testid="filter-person"
+                                (change)="
+                                    changeFilters({ counterpartyId: value($event) === '' ? null : value($event) })
+                                "
+                            >
+                                @for (option of personOptions(); track option.value) {
+                                    <option
+                                        [value]="option.value"
+                                        [selected]="option.value === (params().counterpartyId ?? '')"
+                                    >
+                                        {{ option.label }}
+                                    </option>
+                                }
+                            </select>
+                        </div>
+                    </div>
                 </div>
-            }
-        </div>
+            </div>
 
-        <section aria-labelledby="detail-heading" [attr.aria-busy]="data() === null && error() === null">
             @if (error() !== null) {
-                <zx-error-state [error]="error()" (retry)="load()" />
+                <div class="p-gutter-md md:p-gutter-lg">
+                    <zx-error-state [error]="error()" (retry)="load()" />
+                </div>
             } @else if (data(); as page) {
                 @if (page.data.length === 0) {
-                    @if (filtered()) {
-                        <zx-empty-state
-                            icon="filter_alt_off"
-                            [title]="texts.detailFilteredTitle"
-                            [message]="texts.detailFilteredMessage"
-                        >
-                            <button zxButton type="button" variant="secondary" (click)="clearFilters()">
-                                {{ texts.clearFilters }}
-                            </button>
-                        </zx-empty-state>
-                    } @else {
-                        <zx-empty-state
-                            icon="handshake"
-                            [title]="texts.detailEmptyTitle"
-                            [message]="texts.detailEmptyMessage"
-                        />
-                    }
+                    <div class="zx-content-in p-gutter-md md:p-gutter-lg">
+                        @if (filtered()) {
+                            <zx-empty-state
+                                icon="filter_alt_off"
+                                [title]="texts.detailFilteredTitle"
+                                [message]="texts.detailFilteredMessage"
+                            >
+                                <button zxButton type="button" variant="secondary" (click)="clearFilters()">
+                                    {{ texts.clearFilters }}
+                                </button>
+                            </zx-empty-state>
+                        } @else {
+                            <zx-empty-state
+                                icon="handshake"
+                                [title]="texts.detailEmptyTitle"
+                                [message]="texts.detailEmptyMessage"
+                            />
+                        }
+                    </div>
                 } @else {
                     <ul
                         class="zx-content-in m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
                         [attr.aria-label]="texts.detailRegion"
                     >
                         @for (line of page.data; track keyOf(line); let index = $index) {
-                            <li class="zx-item-in" [style.--zx-index]="stagger(index)" (animate.leave)="leave($event)">
+                            <li
+                                class="zx-item-in min-w-0"
+                                [style.--zx-index]="stagger(index)"
+                                (animate.leave)="leave($event)"
+                            >
                                 <zx-my-share-line-row [line]="line" />
                             </li>
                         }
                     </ul>
-                    @if (page.totalPages > 1) {
-                        <zx-pagination
-                            class="mt-gutter-lg"
-                            [page]="page.page"
-                            [totalPages]="page.totalPages"
-                            [label]="texts.paginationLabel"
-                            (pageChange)="goToPage($event)"
-                        />
-                    }
                 }
             } @else {
-                <zx-skeleton kind="list" [rows]="4" />
+                <zx-balances-skeleton kind="lines" />
             }
         </section>
+        @if (data(); as page) {
+            @if (page.totalPages > 1) {
+                <div class="mt-gutter-lg flex justify-end" data-testid="detail-pager">
+                    <zx-movements-pager
+                        [page]="page.page"
+                        [totalPages]="page.totalPages"
+                        (pageChange)="goToPage($event)"
+                    />
+                </div>
+            }
+        }
     `,
 })
 export class MyShareLinesComponent {
@@ -166,20 +216,22 @@ export class MyShareLinesComponent {
     private lastLiveTick = this.state.liveTick();
 
     protected readonly texts = BALANCE_TEXTS;
+    protected readonly selectClasses = SELECT;
+    protected readonly labelClasses = LABEL;
     protected readonly data = signal<MyShareLinePage | null>(null);
     protected readonly error = signal<unknown>(null);
     protected readonly params = computed(() => parseMyShareParams(this.query()));
     protected readonly filtered = computed(() => hasFilters(this.params()));
-    protected readonly originOptions: SelectOption[] = [
+    protected readonly originOptions: Option[] = [
         { value: "", label: BALANCE_TEXTS.allMasculine },
         ...ORIGINS.map((origin) => ({ value: origin, label: ORIGIN_LABELS[origin] })),
     ];
-    protected readonly directionOptions: SelectOption[] = [
+    protected readonly directionOptions: Option[] = [
         { value: "", label: BALANCE_TEXTS.allFeminine },
         { value: "owed_to_me", label: DIRECTION_LABELS.owed_to_me },
         { value: "i_owe", label: DIRECTION_LABELS.i_owe },
     ];
-    protected readonly personOptions = computed<SelectOption[]>(() => {
+    protected readonly personOptions = computed<Option[]>(() => {
         const ids = new Set<string>([
             ...(this.state.myShare.state().data?.counterparties.map((entry) => entry.userId) ?? []),
             ...this.seen(),
@@ -246,6 +298,10 @@ export class MyShareLinesComponent {
 
     protected leave(event: AnimationCallbackEvent): void {
         leaveItem(event);
+    }
+
+    protected value(event: Event): string {
+        return (event.target as HTMLSelectElement).value;
     }
 
     protected toOrigin(value: string): MyShareParams["origin"] {
