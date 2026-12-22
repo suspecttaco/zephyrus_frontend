@@ -3,8 +3,10 @@ import { Injectable, signal } from "@angular/core";
 export interface HeaderAction {
     label: string;
     icon?: string;
-    link: string | readonly unknown[];
+    link?: string | readonly unknown[];
     queryParams?: Readonly<Record<string, string>>;
+    // Con `run` la acción es un botón redondo solo con el icono (el texto queda como nombre accesible), como el «Actualizar» de las vistas de balances.
+    run?: () => void;
 }
 
 export interface HeaderContextValue {

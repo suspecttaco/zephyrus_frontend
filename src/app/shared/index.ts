@@ -70,6 +70,7 @@ export { SplitLegendComponent } from "./progress/split-legend.component";
 export { SegmentedControlComponent, type SegmentedOption } from "./segmented-control/segmented-control.component";
 export { SkeletonComponent, type SkeletonKind } from "./states/skeleton.component";
 export { SwitchComponent } from "./switch/switch.component";
+export { SectionTabsComponent, type SectionTab } from "./section-tabs/section-tabs.component";
 export { TabsComponent, type TabOption } from "./tabs/tabs.component";
 export { ToastHostComponent } from "./toast/toast-host.component";
 export { ToastService, type Toast, type ToastOptions, type ToastVariant } from "./toast/toast.service";

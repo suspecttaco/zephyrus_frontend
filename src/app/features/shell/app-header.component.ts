@@ -9,6 +9,9 @@ import { RegisterMenuComponent } from "./register-menu.component";
 import { SHELL_TEXTS } from "./shell-texts";
 import { TopNavComponent } from "./top-nav.component";
 
+const ICON_ACTION =
+    "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-outline-variant bg-surface text-on-surface transition-colors duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+
 const ACTION =
     "inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary px-3.5 font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
 
@@ -93,21 +96,35 @@ const ACTION =
                     </div>
                     <div class="flex shrink-0 items-center" [class]="detail.action ? 'gap-1.5' : 'gap-gutter-xs'">
                         @if (detail.action; as action) {
-                            <a
-                                [class]="actionClasses"
-                                [routerLink]="action.link"
-                                [relativeTo]="null"
-                                [queryParams]="action.queryParams"
-                                [queryParamsHandling]="isModal(action.link) ? 'preserve' : ''"
-                                data-testid="header-action"
-                            >
-                                @if (action.icon; as icon) {
-                                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{
-                                        icon
+                            @if (action.run; as run) {
+                                <button
+                                    type="button"
+                                    [class]="iconActionClasses"
+                                    [attr.aria-label]="action.label"
+                                    data-testid="header-action"
+                                    (click)="run()"
+                                >
+                                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{
+                                        action.icon
                                     }}</span>
-                                }
-                                <span>{{ action.label }}</span>
-                            </a>
+                                </button>
+                            } @else {
+                                <a
+                                    [class]="actionClasses"
+                                    [routerLink]="action.link"
+                                    [relativeTo]="null"
+                                    [queryParams]="action.queryParams"
+                                    [queryParamsHandling]="isModal(action.link) ? 'preserve' : ''"
+                                    data-testid="header-action"
+                                >
+                                    @if (action.icon; as icon) {
+                                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{
+                                            icon
+                                        }}</span>
+                                    }
+                                    <span>{{ action.label }}</span>
+                                </a>
+                            }
                         } @else {
                             <zx-register-menu />
                         }
@@ -147,10 +164,11 @@ export class AppHeaderComponent {
 
     protected readonly texts = SHELL_TEXTS;
     protected readonly actionClasses = ACTION;
+    protected readonly iconActionClasses = ICON_ACTION;
 
     // Las acciones que abren un modal conservan la query del origen y cuelgan de la raíz, no de la ruta que las contiene.
-    protected isModal(link: string | readonly unknown[]): boolean {
-        const first = typeof link === "string" ? null : link[0];
+    protected isModal(link: string | readonly unknown[] | undefined): boolean {
+        const first = link === undefined || typeof link === "string" ? null : link[0];
         return typeof first === "object" && first !== null && "outlets" in first;
     }
 }
