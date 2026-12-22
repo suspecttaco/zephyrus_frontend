@@ -7,7 +7,7 @@ import {
     isFundsErrorCode,
     translateValidationMessage,
 } from "@app/core/api";
-import { ConfirmDialogService, addCivilDays, formatMoney, ToastService } from "@app/shared";
+import { ConfirmDialogService, addCivilDays, ModalOutcome, ToastService } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { isUnknownResult } from "../cutoffs/cutoff-model";
 import { fundsMessage, type Movement } from "../movements/movement-model";
@@ -51,6 +51,7 @@ export class RecurringPayments {
     private readonly api = inject(RecurringApi);
     private readonly confirmDialog = inject(ConfirmDialogService);
     private readonly toasts = inject(ToastService);
+    private readonly outcome = inject(ModalOutcome);
     private readonly confirming = signal<ReadonlySet<string>>(new Set());
     private readonly removing = signal<ReadonlySet<string>>(new Set());
     private readonly fixing = signal<ReadonlySet<string>>(new Set());
@@ -59,11 +60,7 @@ export class RecurringPayments {
         return this.confirming().has(`${paymentId}:${occurrenceDate}`);
     }
 
-    async confirm(
-        payment: { id: string; name: string },
-        body: ConfirmBody,
-        accountName: string | null,
-    ): Promise<PaymentOutcome> {
+    async confirm(payment: { id: string }, body: ConfirmBody, accountName: string | null): Promise<PaymentOutcome> {
         const key = `${payment.id}:${body.occurrenceDate}`;
         if (this.confirming().has(key)) {
             return { kind: "busy" };
@@ -71,10 +68,6 @@ export class RecurringPayments {
         this.confirming.update((keys) => new Set(keys).add(key));
         try {
             const confirmation = await firstValueFrom(this.api.confirm(payment.id, body));
-            this.toasts.show({
-                variant: "success",
-                message: RECURRING_TEXTS.confirmedToast(payment.name, formatMoney(confirmation.movement.amountInCents)),
-            });
             return { kind: "ok", confirmation };
         } catch (error) {
             return this.failedConfirm(error, accountName);
@@ -129,10 +122,12 @@ export class RecurringPayments {
             try {
                 await firstValueFrom(this.api.remove(payment.id));
                 this.toasts.show({ variant: "success", message: RECURRING_TEXTS.removed });
+                this.outcome.emit({ type: "recurring-removed", id: payment.id });
                 return { kind: "removed" };
             } catch (error) {
                 if (error instanceof ApiError && error.status === 404) {
                     this.toasts.show({ variant: "info", message: RECURRING_TEXTS.removedAlready });
+                    this.outcome.emit({ type: "recurring-removed", id: payment.id });
                     return { kind: "gone" };
                 }
                 const message = describeApiError(error);

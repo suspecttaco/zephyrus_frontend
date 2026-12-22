@@ -14,9 +14,8 @@ import {
     type Occurrence,
     type RecurringPayment,
 } from "./recurring-model";
-import type { ConfirmOrigin } from "./recurring-params";
 import { RECURRING_TEXTS } from "./recurring-texts";
-import { dueChip, statusClasses } from "./recurring-view";
+import { confirmModalLink, dueChip, statusClasses } from "./recurring-view";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const CONFIRM = `inline-flex min-h-11 items-center rounded font-label text-label-lg text-primary underline-offset-2 hover:underline ${FOCUS}`;
@@ -65,8 +64,9 @@ const PHONE_BADGES = {
                         @if (canWrite() && confirmable(item)) {
                             <a
                                 [class]="phoneConfirm"
-                                [routerLink]="['/pagos-recurrentes', item.paymentId, 'confirmar']"
-                                [queryParams]="{ ocurrencia: item.date, origen: origin() }"
+                                [routerLink]="confirmLink(item)"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 >{{ texts.confirm }}<span class="sr-only"> {{ item.name }}</span></a
                             >
                         } @else if (canWrite() && item.status !== "CONFIRMED") {
@@ -148,8 +148,9 @@ const PHONE_BADGES = {
                                             <div class="pt-gutter-xs">
                                                 <a
                                                     [class]="confirm"
-                                                    [routerLink]="['/pagos-recurrentes', item.paymentId, 'confirmar']"
-                                                    [queryParams]="{ ocurrencia: item.date, origen: origin() }"
+                                                    [routerLink]="confirmLink(item)"
+                                                    [relativeTo]="null"
+                                                    queryParamsHandling="preserve"
                                                     >{{ texts.confirm }}<span class="sr-only"> {{ item.name }}</span></a
                                                 >
                                             </div>
@@ -176,7 +177,6 @@ export class OccurrenceListComponent {
     readonly payments = input<ReadonlyMap<string, RecurringPayment> | null>(null);
     readonly accounts = input<ReadonlyMap<string, Account> | null>(null);
     readonly canWrite = input(false);
-    readonly origin = input<ConfirmOrigin>("calendario");
     readonly linked = input(true);
     readonly grouping = input<"day" | "month">("day");
 
@@ -240,6 +240,10 @@ export class OccurrenceListComponent {
 
     protected amountTone(item: Occurrence): string {
         return this.highlighted(item) ? "font-semibold text-on-surface" : "";
+    }
+
+    protected confirmLink(item: Occurrence) {
+        return confirmModalLink(item.paymentId, item.date);
     }
 
     protected confirmable(item: Occurrence): boolean {

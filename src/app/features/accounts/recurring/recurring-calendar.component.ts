@@ -9,7 +9,16 @@ import {
     signal,
     untracked,
 } from "@angular/core";
-import { DatePipe, EmptyStateComponent, ErrorStateComponent, MoneyPipe, NOW, TIME_ZONE, todayCivil } from "@app/shared";
+import {
+    DatePipe,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    MoneyPipe,
+    NOW,
+    onModalOutcome,
+    TIME_ZONE,
+    todayCivil,
+} from "@app/shared";
 import { RouterLink } from "@angular/router";
 import { injectIsPhone } from "../../../shared/layout/phone-query";
 import { MovementsPagerComponent } from "../movements/movements-pager.component";
@@ -194,7 +203,6 @@ const ROW = "flex items-center justify-between gap-3 rounded-md border p-3";
                             [payments]="payments()"
                             [accounts]="accounts()"
                             [canWrite]="canWrite()"
-                            origin="calendario"
                         />
                     }
                 }
@@ -273,6 +281,10 @@ export class RecurringCalendarComponent {
                 this.paymentsLoaded = true;
                 untracked(() => void this.loadPayments());
             }
+        });
+        onModalOutcome(["recurring-saved", "recurring-confirmed", "recurring-removed", "movement-removed"], () => {
+            this.paymentsLoaded = false;
+            this.reloads.update((value) => value + 1);
         });
     }
 

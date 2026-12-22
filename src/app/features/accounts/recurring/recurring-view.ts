@@ -1,4 +1,8 @@
+import { modalLink } from "@app/shared";
 import { daysUntil, dueView } from "./recurring-model";
+
+export const confirmModalLink = (paymentId: string, occurrenceDate: string) =>
+    modalLink("pago-recurrente", paymentId, "confirmar", { ocurrencia: occurrenceDate });
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const CHIP =

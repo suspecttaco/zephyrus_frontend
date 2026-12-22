@@ -21,7 +21,9 @@ import {
     ErrorStateComponent,
     HeaderContext,
     leaveItem,
+    modalLink,
     NOW,
+    onModalOutcome,
     SHARED_TEXTS,
     TIME_ZONE,
     todayCivil,
@@ -132,7 +134,9 @@ const PHONE_ITEM = `inline-flex min-h-11 items-center rounded-full px-5 text-lab
                         <a
                             [class]="newPaymentClass"
                             class="max-md:hidden"
-                            routerLink="/pagos-recurrentes/nuevo"
+                            [routerLink]="newLink"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
                             data-testid="new-payment"
                         >
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
@@ -229,9 +233,14 @@ const PHONE_ITEM = `inline-flex min-h-11 items-center rounded-full px-5 text-lab
                                         [message]="canWrite() ? texts.emptyMessage : texts.emptyReaderMessage"
                                     >
                                         @if (canWrite()) {
-                                            <a [class]="newPaymentClass" routerLink="/pagos-recurrentes/nuevo">{{
-                                                texts.newPayment
-                                            }}</a>
+                                            <a
+                                                [class]="newPaymentClass"
+                                                [routerLink]="newLink"
+                                                [relativeTo]="null"
+                                                queryParamsHandling="preserve"
+                                                data-testid="new-payment-empty"
+                                                >{{ texts.newPayment }}</a
+                                            >
                                         }
                                     </zx-empty-state>
                                 }
@@ -253,7 +262,6 @@ const PHONE_ITEM = `inline-flex min-h-11 items-center rounded-full px-5 text-lab
                                                     [payment]="payment"
                                                     [accountName]="nameOf(payment)"
                                                     [canWrite]="canWrite()"
-                                                    (removed)="onRemoved(payment)"
                                                 />
                                             </li>
                                         }
@@ -300,6 +308,7 @@ export class RecurringListPageComponent {
     protected readonly texts = RECURRING_TEXTS;
     protected readonly retryLabel = SHARED_TEXTS.retry;
     protected readonly newPaymentClass = NEW_PAYMENT;
+    protected readonly newLink = modalLink("pago-recurrente", "nuevo");
     protected readonly desktopSwitch = DESKTOP_SWITCH;
     protected readonly phoneSwitch = PHONE_SWITCH;
     protected readonly accounts = signal<readonly Account[] | null>(null);
@@ -351,7 +360,7 @@ export class RecurringListPageComponent {
                               action: {
                                   label: RECURRING_TEXTS.newPaymentShort,
                                   icon: "add",
-                                  link: "/pagos-recurrentes/nuevo",
+                                  link: this.newLink,
                               },
                           }
                         : {}),
@@ -364,6 +373,14 @@ export class RecurringListPageComponent {
             if ((JSON.parse(key) as [boolean])[0]) {
                 untracked(() => void this.loadList(this.params()));
             }
+        });
+        onModalOutcome(["recurring-saved", "recurring-confirmed", "movement-removed"], () => {
+            if (this.params().view === "pagos") {
+                this.reloads.update((value) => value + 1);
+            }
+        });
+        onModalOutcome(["recurring-removed"], (event) => {
+            this.onRemoved(event.id);
         });
         void this.loadAccounts();
     }
@@ -421,12 +438,12 @@ export class RecurringListPageComponent {
         this.reloads.update((value) => value + 1);
     }
 
-    protected onRemoved(payment: RecurringPayment): void {
+    private onRemoved(id: string): void {
         const data = this.list();
-        if (data === null) {
+        if (!data?.data.some((item) => item.id === id)) {
             return;
         }
-        const rows = data.data.filter((item) => item.id !== payment.id);
+        const rows = data.data.filter((item) => item.id !== id);
         const total = Math.max(0, data.total - 1);
         this.list.set({ ...data, data: rows, total });
         if (rows.length === 0 && data.totalPages > 1) {

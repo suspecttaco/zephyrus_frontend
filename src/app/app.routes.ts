@@ -4,6 +4,7 @@ import { accountModalRoutes } from "@app/features/accounts/account-modal.routes"
 import { paymentModalRoutes } from "@app/features/accounts/cutoffs/payment-modal.routes";
 import { installmentModalRoutes } from "@app/features/accounts/installments/installment-modal.routes";
 import { movementModalRoutes } from "@app/features/accounts/movements/movement-modal.routes";
+import { recurringModalRoutes } from "@app/features/accounts/recurring/recurring-modal.routes";
 
 export const routes: Routes = [
     {
@@ -21,6 +22,7 @@ export const routes: Routes = [
             ...installmentModalRoutes,
             ...movementModalRoutes,
             ...paymentModalRoutes,
+            ...recurringModalRoutes,
             {
                 path: "",
                 pathMatch: "full",

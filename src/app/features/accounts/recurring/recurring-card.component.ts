@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { DatePipe, MoneyPipe, NOW, TIME_ZONE, todayCivil } from "@app/shared";
+import { DatePipe, modalLink, MoneyPipe, NOW, TIME_ZONE, todayCivil } from "@app/shared";
 import { injectIsPhone } from "../../../shared/layout/phone-query";
 import { CATEGORY_LABELS } from "../movements/movement-model";
 import { describeSchedule, frequencyIcon, type RecurringPayment } from "./recurring-model";
@@ -68,7 +68,8 @@ const DELAY =
                         <a
                             [class]="primary"
                             [routerLink]="confirmLink()"
-                            [queryParams]="confirmParams()"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
                             data-testid="card-confirm"
                         >
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
@@ -91,7 +92,12 @@ const DELAY =
                 </div>
                 @if (canWrite()) {
                     <div class="flex items-center justify-end gap-4 border-t border-outline-variant/60 pt-1">
-                        <a [class]="quiet" [routerLink]="editLink()" data-testid="card-edit"
+                        <a
+                            [class]="quiet"
+                            [routerLink]="editLink()"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
+                            data-testid="card-edit"
                             >{{ texts.edit }}<span class="sr-only"> {{ payment().name }}</span></a
                         >
                         <button
@@ -154,11 +160,17 @@ const DELAY =
                             <a
                                 [class]="link"
                                 [routerLink]="confirmLink()"
-                                [queryParams]="confirmParams()"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 data-testid="card-confirm"
                                 >{{ texts.confirm }}<span class="sr-only"> {{ payment().name }}</span></a
                             >
-                            <a [class]="link" [routerLink]="editLink()" data-testid="card-edit"
+                            <a
+                                [class]="link"
+                                [routerLink]="editLink()"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
+                                data-testid="card-edit"
                                 >{{ texts.edit }}<span class="sr-only"> {{ payment().name }}</span></a
                             >
                         }
@@ -187,7 +199,6 @@ export class RecurringCardComponent {
     readonly payment = input.required<RecurringPayment>();
     readonly accountName = input.required<string>();
     readonly canWrite = input(false);
-    readonly removed = output();
 
     protected readonly phone = injectIsPhone();
     protected readonly texts = RECURRING_TEXTS;
@@ -209,9 +220,10 @@ export class RecurringCardComponent {
         dueChip(this.payment().nextDueDate, todayCivil(this.now(), this.timeZone), this.phone()),
     );
     protected readonly detailLink = computed(() => ["/pagos-recurrentes", this.payment().id]);
-    protected readonly editLink = computed(() => ["/pagos-recurrentes", this.payment().id, "editar"]);
-    protected readonly confirmLink = computed(() => ["/pagos-recurrentes", this.payment().id, "confirmar"]);
-    protected readonly confirmParams = computed(() => ({ ocurrencia: this.payment().nextDueDate, origen: "pagos" }));
+    protected readonly editLink = computed(() => modalLink("pago-recurrente", this.payment().id, "editar"));
+    protected readonly confirmLink = computed(() =>
+        modalLink("pago-recurrente", this.payment().id, "confirmar", { ocurrencia: this.payment().nextDueDate }),
+    );
 
     protected async remove(): Promise<void> {
         if (this.removing()) {
@@ -219,10 +231,7 @@ export class RecurringCardComponent {
         }
         this.removing.set(true);
         try {
-            const outcome = await this.payments.remove(this.payment());
-            if (outcome.kind === "removed" || outcome.kind === "gone") {
-                this.removed.emit();
-            }
+            await this.payments.remove(this.payment());
         } finally {
             this.removing.set(false);
         }

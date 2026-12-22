@@ -18,8 +18,10 @@ import {
     EmptyStateComponent,
     ErrorStateComponent,
     HeaderContext,
+    modalLink,
     MoneyPipe,
     NOW,
+    onModalOutcome,
     TIME_ZONE,
     todayCivil,
 } from "@app/shared";
@@ -46,7 +48,7 @@ import { clampPage, isPaymentId, parseRecurringParams, serializeRecurringParams 
 import { RecurringPayments } from "./recurring-payments.service";
 import { RecurringSkeletonComponent } from "./recurring-skeleton.component";
 import { RECURRING_TEXTS } from "./recurring-texts";
-import { chipClasses, dueChip } from "./recurring-view";
+import { chipClasses, confirmModalLink, dueChip } from "./recurring-view";
 
 const STATUS_OPTIONS: readonly { value: StatusFilter; label: string }[] = [
     { value: "todos", label: RECURRING_TEXTS.statusAll },
@@ -117,13 +119,16 @@ const LABEL = "font-label text-label-md text-on-surface-variant";
                                     <a
                                         [class]="confirm"
                                         [routerLink]="confirmLink()"
-                                        [queryParams]="confirmParams()"
+                                        [relativeTo]="null"
+                                        queryParamsHandling="preserve"
                                         data-testid="confirm-next"
                                         >{{ texts.confirmNext }}</a
                                     >
                                     <a
                                         [class]="outline + ' text-on-surface hover:bg-surface-container'"
-                                        [routerLink]="['/pagos-recurrentes', current.id, 'editar']"
+                                        [routerLink]="editLink()"
+                                        [relativeTo]="null"
+                                        queryParamsHandling="preserve"
                                         data-testid="edit-payment"
                                         >{{ texts.edit }}</a
                                     >
@@ -212,7 +217,8 @@ const LABEL = "font-label text-label-md text-on-surface-variant";
                                 <a
                                     [class]="phoneConfirm"
                                     [routerLink]="confirmLink()"
-                                    [queryParams]="confirmParams()"
+                                    [relativeTo]="null"
+                                    queryParamsHandling="preserve"
                                     data-testid="confirm-next"
                                 >
                                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
@@ -222,7 +228,9 @@ const LABEL = "font-label text-label-md text-on-surface-variant";
                                 </a>
                                 <a
                                     [class]="phoneEdit"
-                                    [routerLink]="['/pagos-recurrentes', current.id, 'editar']"
+                                    [routerLink]="editLink()"
+                                    [relativeTo]="null"
+                                    queryParamsHandling="preserve"
                                     data-testid="edit-payment"
                                     >{{ texts.edit }}</a
                                 >
@@ -331,7 +339,6 @@ const LABEL = "font-label text-label-md text-on-surface-variant";
                                         [canWrite]="canWrite()"
                                         [linked]="false"
                                         grouping="month"
-                                        origin="detalle"
                                     />
                                 }
                             }
@@ -426,11 +433,10 @@ export class RecurringDetailPageComponent {
         const current = this.payment();
         return current === null ? null : dueChip(current.nextDueDate, this.today(), this.phone(), "detail");
     });
-    protected readonly confirmLink = computed(() => ["/pagos-recurrentes", this.payment()?.id ?? "", "confirmar"]);
-    protected readonly confirmParams = computed(() => ({
-        ocurrencia: this.payment()?.nextDueDate ?? "",
-        origen: "detalle",
-    }));
+    protected readonly confirmLink = computed(() =>
+        confirmModalLink(this.payment()?.id ?? "", this.payment()?.nextDueDate ?? ""),
+    );
+    protected readonly editLink = computed(() => modalLink("pago-recurrente", this.payment()?.id ?? "", "editar"));
     protected readonly visible = computed(() => {
         const status = this.params().status;
         const items = applyStatusFilter(this.occurrences()?.data ?? [], status);
@@ -455,8 +461,7 @@ export class RecurringDetailPageComponent {
                             ? {
                                   action: {
                                       label: RECURRING_TEXTS.confirm,
-                                      link: ["/pagos-recurrentes", current.id, "confirmar"],
-                                      queryParams: { ocurrencia: current.nextDueDate, origen: "detalle" },
+                                      link: confirmModalLink(current.id, current.nextDueDate),
                                   },
                               }
                             : {}),
@@ -470,6 +475,10 @@ export class RecurringDetailPageComponent {
             if (isPaymentId(id)) {
                 untracked(() => void this.load(id));
             }
+        });
+        onModalOutcome(["recurring-saved", "recurring-confirmed", "movement-removed"], () => {
+            this.reload();
+            this.occurrenceReloads.update((value) => value + 1);
         });
         effect(() => {
             const id = this.id();
