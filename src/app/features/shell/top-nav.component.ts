@@ -1,12 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { currentUrl } from "./current-url";
 import { activeIds } from "./nav-active";
-import { menuOf, topLinks, type NavItem } from "./nav-items";
-import { NavMenuComponent, type NavMenuGroup } from "./nav-menu.component";
+import { barLinks, topLinks, type NavItem } from "./nav-items";
 import { SHELL_TEXTS } from "./shell-texts";
-
-type MenuName = "pagos" | "hogar";
 
 const LINK =
     "inline-flex min-h-11 items-center rounded-full px-3 font-label text-label-lg whitespace-nowrap transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -14,7 +11,7 @@ const LINK =
 @Component({
     selector: "zx-top-nav",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NavMenuComponent, RouterLink],
+    imports: [RouterLink],
     host: { class: "block min-w-0" },
     template: `
         <nav [attr.aria-label]="texts.mainNavigation">
@@ -22,43 +19,28 @@ const LINK =
                 @for (item of links().leading; track item.id) {
                     <li>
                         <a
-                            [class]="linkClass(item)"
+                            [class]="linkClass(state().ids.has(item.id))"
                             [attr.aria-current]="state().ids.has(item.id) ? 'page' : null"
                             [routerLink]="'/' + item.path"
                             >{{ item.label }}</a
                         >
                     </li>
                 }
-                @if (payments().length > 0) {
+                @for (link of bar(); track link.id) {
                     <li>
-                        <zx-nav-menu
-                            [title]="texts.payments"
-                            [label]="texts.menuPayments"
-                            [groups]="paymentGroups()"
-                            [active]="state().menus.has('pagos')"
-                            [activeIds]="state().ids"
-                            [open]="opened() === 'pagos'"
-                            (openChange)="setOpen('pagos', $event)"
-                        />
-                    </li>
-                }
-                @if (household().length > 0) {
-                    <li>
-                        <zx-nav-menu
-                            [title]="texts.household"
-                            [label]="texts.menuHousehold"
-                            [groups]="householdGroups()"
-                            [active]="state().menus.has('hogar')"
-                            [activeIds]="state().ids"
-                            [open]="opened() === 'hogar'"
-                            (openChange)="setOpen('hogar', $event)"
-                        />
+                        <a
+                            [class]="linkClass(state().menus.has(link.id))"
+                            [attr.aria-current]="state().menus.has(link.id) ? 'page' : null"
+                            [routerLink]="'/' + link.path"
+                            [attr.data-testid]="'nav-' + link.id"
+                            >{{ link.label }}</a
+                        >
                     </li>
                 }
                 @for (item of links().trailing; track item.id) {
                     <li>
                         <a
-                            [class]="linkClass(item)"
+                            [class]="linkClass(state().ids.has(item.id))"
                             [attr.aria-current]="state().ids.has(item.id) ? 'page' : null"
                             [routerLink]="'/' + item.path"
                             >{{ item.label }}</a
@@ -74,29 +56,13 @@ export class TopNavComponent {
 
     protected readonly texts = SHELL_TEXTS;
     private readonly url = currentUrl();
-    protected readonly opened = signal<MenuName | null>(null);
     protected readonly links = computed(() => topLinks(this.items()));
-    protected readonly payments = computed(() => menuOf(this.items(), "pagos"));
-    protected readonly household = computed(() => menuOf(this.items(), "hogar"));
-    protected readonly paymentGroups = computed<NavMenuGroup[]>(() => [{ items: this.payments() }]);
-    protected readonly householdGroups = computed<NavMenuGroup[]>(() => {
-        const tracking = menuOf(this.items(), "seguimiento");
-        return [
-            { items: this.household() },
-            ...(tracking.length > 0 ? [{ label: SHELL_TEXTS.tracking, items: tracking }] : []),
-        ];
-    });
+    protected readonly bar = computed(() => barLinks(this.items()));
     protected readonly state = computed(() => activeIds(this.items(), this.url()));
 
-    protected linkClass(item: NavItem): string {
+    protected linkClass(active: boolean): string {
         return `${LINK} ${
-            this.state().ids.has(item.id)
-                ? "bg-surface-container text-on-surface"
-                : "text-on-surface-variant hover:text-on-surface"
+            active ? "bg-surface-container text-on-surface" : "text-on-surface-variant hover:text-on-surface"
         }`;
-    }
-
-    protected setOpen(menu: MenuName, open: boolean): void {
-        this.opened.update((current) => (open ? menu : current === menu ? null : current));
     }
 }

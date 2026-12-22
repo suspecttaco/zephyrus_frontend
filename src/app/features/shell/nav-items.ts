@@ -197,6 +197,28 @@ export function menuOf(items: readonly NavItem[], zone: "pagos" | "hogar" | "seg
     return items.filter((item) => item.zone === zone);
 }
 
+export interface BarLink {
+    id: "pagos" | "hogar";
+    label: string;
+    path: string;
+}
+
+// «Pagos» y «Hogar» son un solo enlace de la barra: llevan a la primera vista de su zona y se marcan activos en todas las de la zona.
+export function barLinks(items: readonly NavItem[]): BarLink[] {
+    const payments = menuOf(items, "pagos");
+    const household = menuOf(items, "hogar");
+    const links: BarLink[] = [];
+    const paymentsTarget = payments.find((item) => item.id === "cutoffs") ?? payments.at(0);
+    if (paymentsTarget !== undefined) {
+        links.push({ id: "pagos", label: SECTION_LABELS.pagos, path: paymentsTarget.path });
+    }
+    const householdTarget = household.find((item) => item.id === "household") ?? household.at(0);
+    if (householdTarget !== undefined) {
+        links.push({ id: "hogar", label: SECTION_LABELS.hogar, path: householdTarget.path });
+    }
+    return links;
+}
+
 export function sheetSections(items: readonly NavItem[]): { section: SheetSection; label: string; items: NavItem[] }[] {
     const order: SheetSection[] = ["pagos", "hogar", "seguimiento", "cuenta"];
     return order
