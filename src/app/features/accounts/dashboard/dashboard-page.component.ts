@@ -26,7 +26,6 @@ import {
     SHARED_TEXTS,
     TIME_ZONE,
 } from "@app/shared";
-import { originParams } from "../movements/return-target";
 import { AgendaCutoffs } from "./agenda-cutoffs.service";
 import { cutoffTargets } from "./agenda-model";
 import { DashboardAccountsComponent } from "./dashboard-accounts.component";
@@ -189,8 +188,9 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                         @if (canWrite()) {
                             <a
                                 [class]="primaryClasses"
-                                routerLink="/movimientos/nuevo"
-                                [queryParams]="origin"
+                                [routerLink]="registerLink"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 data-testid="register-movement"
                             >
                                 <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
@@ -216,7 +216,7 @@ export class DashboardPageComponent {
 
     protected readonly texts = DASHBOARD_TEXTS;
     protected readonly retryLabel = SHARED_TEXTS.retry;
-    protected readonly origin = originParams("inicio");
+    protected readonly registerLink = modalLink("movimiento", "nuevo");
     protected readonly newAccountLink = modalLink("cuenta", "nueva");
     protected readonly primaryClasses = PILL_STATE_FILLED;
     protected readonly secondaryClasses = PILL_STATE_OUTLINED;
@@ -272,7 +272,7 @@ export class DashboardPageComponent {
             label: computed(() => (this.busy() ? DASHBOARD_TEXTS.refreshing : DASHBOARD_TEXTS.refresh)),
         });
         inject(DestroyRef).onDestroy(disconnect);
-        onModalOutcome(["account-saved", "account-removed", "card-paid"], () => {
+        onModalOutcome(["account-saved", "account-removed", "card-paid", "movement-saved", "movement-removed"], () => {
             this.store.load(this.days());
         });
         effect(() => {

@@ -104,8 +104,9 @@ const WARNING_PERCENT = 90;
                         <a
                             class="inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full bg-primary px-gutter-md py-gutter-sm text-on-primary transition-opacity duration-state-change hover:opacity-95"
                             [class]="focus"
-                            routerLink="/movimientos/nuevo"
-                            [queryParams]="{ cuenta: data().accountId }"
+                            [routerLink]="registerLink()"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
                             data-testid="register-movement"
                         >
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
@@ -501,6 +502,9 @@ export class CardHeaderComponent {
     protected readonly installmentsShort = computed(() => plainMoney(this.data().installmentDebtInCents));
     protected readonly totalDebt = computed(() => formatMoney(this.data().totalDebtInCents));
     protected readonly editLink = computed(() => modalLink("cuenta", this.data().accountId, "editar"));
+    protected readonly registerLink = computed(() =>
+        modalLink("movimiento", "nuevo", { cuenta: this.data().accountId, fija: "1" }),
+    );
     protected readonly payLink = computed(() => modalLink("tarjeta", this.data().accountId, "pagar"));
     protected readonly chip = computed(() => {
         const days = this.data().daysUntilCutOff;

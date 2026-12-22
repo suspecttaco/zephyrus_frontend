@@ -1,16 +1,20 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
-import { PopoverComponent } from "@app/shared";
-import { originParams } from "../accounts/movements/return-target";
-import { currentUrl } from "./current-url";
+import { modalLink, PopoverComponent } from "@app/shared";
 import { SHELL_TEXTS } from "./shell-texts";
 
+// Las entradas con modal lo abren sobre la vista actual; las demás navegan a su página.
 const ENTRIES = [
-    { id: "movement", path: "/movimientos/nuevo", label: SHELL_TEXTS.registerMovement, icon: "swap_vert" },
-    { id: "installment", path: "/tarjetas/nueva", label: SHELL_TEXTS.registerInstallment, icon: "credit_card" },
-    { id: "recurring", path: "/pagos-recurrentes/nuevo", label: SHELL_TEXTS.registerRecurring, icon: "autorenew" },
-    { id: "group-expense", path: "/gastos-grupo/nuevo", label: SHELL_TEXTS.registerGroupExpense, icon: "payments" },
+    { id: "movement", link: modalLink("movimiento", "nuevo"), label: SHELL_TEXTS.registerMovement, icon: "swap_vert" },
+    {
+        id: "installment",
+        link: modalLink("compras", "nueva"),
+        label: SHELL_TEXTS.registerInstallment,
+        icon: "credit_card",
+    },
+    { id: "recurring", link: "/pagos-recurrentes/nuevo", label: SHELL_TEXTS.registerRecurring, icon: "autorenew" },
+    { id: "group-expense", link: "/gastos-grupo/nuevo", label: SHELL_TEXTS.registerGroupExpense, icon: "payments" },
 ] as const;
 
 @Component({
@@ -41,8 +45,9 @@ const ENTRIES = [
                     @for (entry of entries; track entry.id) {
                         <a
                             class="flex min-h-11 items-center gap-gutter-sm rounded-md px-gutter-sm font-label text-label-lg text-on-surface transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                            [routerLink]="entry.path"
-                            [queryParams]="entry.id === 'movement' ? movementParams() : null"
+                            [routerLink]="entry.link"
+                            [relativeTo]="null"
+                            [queryParamsHandling]="isModal(entry.link) ? 'preserve' : ''"
                             (click)="open.set(false)"
                         >
                             <span
@@ -60,15 +65,14 @@ const ENTRIES = [
 })
 export class RegisterMenuComponent {
     private readonly auth = inject(AuthService);
-    private readonly url = currentUrl();
 
     protected readonly texts = SHELL_TEXTS;
     protected readonly entries = ENTRIES;
     protected readonly canWrite = computed(() => this.auth.role() !== "READER");
     protected readonly origin = viewChild.required("trigger", { read: ElementRef<HTMLElement> });
     protected readonly open = signal(false);
-    // Desde Inicio el movimiento regresa a Inicio al guardar.
-    protected readonly movementParams = computed(() =>
-        (this.url().split(/[?#]/)[0] ?? "") === "/" ? originParams("inicio") : null,
-    );
+
+    protected isModal(link: unknown): boolean {
+        return typeof link !== "string";
+    }
 }

@@ -283,6 +283,9 @@ export class AccountsPageComponent {
         onModalOutcome(["account-saved", "card-paid"], (event) => {
             void this.reload(event.id);
         });
+        onModalOutcome(["movement-saved", "movement-removed"], () => {
+            void this.refreshBalances();
+        });
     }
 
     protected stagger(index: number): number {
@@ -316,6 +319,11 @@ export class AccountsPageComponent {
                 { injector: this.injector },
             );
         }
+    }
+
+    // Los saldos cambian con el movimiento: se actualizan en su sitio, sin esqueleto ni cambio de foco.
+    private async refreshBalances(): Promise<void> {
+        await this.fetch(++this.attempt, true);
     }
 
     private async fetch(current: number, keepOnError = false): Promise<boolean> {

@@ -1,11 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { DisclosureComponent, EmptyStateComponent, TIME_ZONE, todayCivil, type ChipOption } from "@app/shared";
+import {
+    DisclosureComponent,
+    EmptyStateComponent,
+    modalLink,
+    TIME_ZONE,
+    todayCivil,
+    type ChipOption,
+} from "@app/shared";
 import type { GlobalMovement } from "../movements/movement-model";
 import { injectIsPhone } from "../../../shared/layout/phone-query";
 import { DashboardMovementRowComponent } from "./dashboard-movement-row.component";
 import { MOVEMENT_TEXTS } from "../movements/movements-texts";
-import { originParams } from "../movements/return-target";
 import { DashboardSegmentedComponent } from "./dashboard-segmented.component";
 import { BLOCK, BLOCK_TITLE, DIVIDED_LIST, PILL_ROW_FILLED, TEXT_LINK } from "./dashboard-styles";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
@@ -71,9 +77,13 @@ export function matchesRecent(movement: Pick<GlobalMovement, "type" | "receivabl
                     [message]="canWrite() ? texts.recentEmptyMessage : texts.recentEmptyReader"
                 >
                     @if (canWrite()) {
-                        <a [class]="primaryClasses" routerLink="/movimientos/nuevo" [queryParams]="origin">{{
-                            movementTexts.register
-                        }}</a>
+                        <a
+                            [class]="primaryClasses"
+                            [routerLink]="registerLink"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
+                            >{{ movementTexts.register }}</a
+                        >
                     }
                 </zx-empty-state>
             } @else {
@@ -126,7 +136,7 @@ export class DashboardRecentComponent {
 
     protected readonly texts = DASHBOARD_TEXTS;
     protected readonly movementTexts = MOVEMENT_TEXTS;
-    protected readonly origin = originParams("inicio");
+    protected readonly registerLink = modalLink("movimiento", "nuevo");
     protected readonly primaryClasses = PILL_ROW_FILLED;
     protected readonly block = BLOCK;
     protected readonly title = BLOCK_TITLE;

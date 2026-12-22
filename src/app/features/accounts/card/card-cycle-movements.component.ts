@@ -1,7 +1,7 @@
 import type { ElementRef } from "@angular/core";
 import { ChangeDetectionStrategy, Component, computed, input, output, signal, viewChild } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { buttonClasses, EmptyStateComponent } from "@app/shared";
+import { buttonClasses, EmptyStateComponent, modalLink } from "@app/shared";
 import { CUTOFF_TEXTS } from "../cutoffs/cutoffs-texts";
 import { movementNames, type CycleMovement } from "../cutoffs/cutoff-model";
 import { AccountMovementRowComponent } from "../movements/account-movement-row.component";
@@ -58,8 +58,9 @@ const MAX_STAGGER = 6;
                     @if (canWrite()) {
                         <a
                             class="inline-flex min-h-11 items-center gap-gutter-xs self-start whitespace-nowrap rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-md text-on-surface transition-colors duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary max-md:hidden md:self-auto"
-                            routerLink="/movimientos/nuevo"
-                            [queryParams]="{ cuenta: accountId(), tipo: 'TRANSFERENCIA' }"
+                            [routerLink]="transferLink()"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
                             data-testid="transfer-movement"
                         >
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">swap_horiz</span>
@@ -161,6 +162,9 @@ export class CardCycleMovementsComponent {
     protected readonly movementTexts = MOVEMENT_TEXTS;
     protected readonly cardTexts = CARD_TEXTS;
     protected readonly secondaryClasses = buttonClasses("secondary");
+    protected readonly transferLink = computed(() =>
+        modalLink("movimiento", "nuevo", { cuenta: this.accountId(), fija: "1", tipo: "TRANSFERENCIA" }),
+    );
     protected readonly filters = signal<MovementFilters>(EMPTY_FILTERS);
     protected readonly names = computed(() => movementNames(this.data()));
     protected readonly filtering = computed(() => this.filters().type !== "");

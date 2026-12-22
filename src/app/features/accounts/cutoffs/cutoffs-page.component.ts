@@ -126,7 +126,7 @@ export class CutoffsPageComponent {
 
     constructor() {
         void this.load();
-        onModalOutcome(["card-paid"], () => {
+        onModalOutcome(["card-paid", "movement-saved", "movement-removed"], () => {
             void this.reload();
         });
     }

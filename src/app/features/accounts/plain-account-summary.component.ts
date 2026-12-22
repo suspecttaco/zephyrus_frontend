@@ -39,8 +39,9 @@ const ICON_ACTION = `inline-flex h-11 w-11 items-center justify-center rounded-f
                         <a
                             class="hidden min-h-11 items-center justify-center gap-gutter-xs rounded-full bg-primary px-gutter-md py-gutter-sm whitespace-nowrap text-on-primary transition-opacity duration-state-change hover:opacity-95 md:inline-flex"
                             [class]="focus"
-                            routerLink="/movimientos/nuevo"
-                            [queryParams]="{ cuenta: data().accountId }"
+                            [routerLink]="registerLink()"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
                             data-testid="register-movement"
                         >
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
@@ -131,6 +132,9 @@ export class PlainAccountSummaryComponent {
     protected readonly editClasses = `${ICON_ACTION} text-on-surface-variant md:hover:bg-surface-container md:hover:text-on-surface`;
     protected readonly removeClasses = `${ICON_ACTION} text-error md:hover:bg-error-container`;
     protected readonly editLink = computed(() => modalLink("cuenta", this.data().accountId, "editar"));
+    protected readonly registerLink = computed(() =>
+        modalLink("movimiento", "nuevo", { cuenta: this.data().accountId, fija: "1" }),
+    );
     protected readonly typeLabel = computed(() => TYPE_LABELS[this.data().type]);
     protected readonly typeIcon = computed(() => TYPE_ICONS[this.data().type]);
     protected readonly owed = computed(() => owedOf(this.data().owedToMeInCents));
