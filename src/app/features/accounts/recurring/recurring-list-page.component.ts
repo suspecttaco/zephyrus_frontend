@@ -34,6 +34,7 @@ import { firstValueFrom } from "rxjs";
 import type { Account } from "../account-model";
 import { AccountsApi } from "../accounts-api.service";
 import { OverdueNoticeComponent } from "./overdue-notice.component";
+import { PaymentsTabsComponent } from "../payments-tabs.component";
 import { RecurringApi, type ListQuery } from "./recurring-api.service";
 import { RecurringCalendarComponent } from "./recurring-calendar.component";
 import { RecurringCardComponent } from "./recurring-card.component";
@@ -78,6 +79,7 @@ const SORT_QUERY: Record<RecurringParams["sort"], Pick<ListQuery, "sortBy" | "or
         OverdueNoticeComponent,
         PageHeaderComponent,
         PaginationComponent,
+        PaymentsTabsComponent,
         RecurringCalendarComponent,
         RecurringCardComponent,
         RecurringFiltersComponent,
@@ -110,145 +112,154 @@ const SORT_QUERY: Record<RecurringParams["sort"], Pick<ListQuery, "sortBy" | "or
             </p>
         }
 
-        <zx-overdue-notice />
-
-        <zx-tabs
-            idPrefix="recurring-tab"
-            [label]="texts.tabsLabel"
-            [options]="tabOptions"
-            [value]="params().view"
-            (valueChange)="setView($event)"
-        />
+        <zx-payments-tabs active="recurrentes" layout="responsive" />
 
         <div
-            id="recurring-panel-pagos"
+            id="payments-panel"
+            class="flex flex-col gap-gutter-lg"
             role="tabpanel"
-            aria-labelledby="recurring-tab-pagos"
-            [hidden]="params().view !== 'pagos'"
+            aria-labelledby="payments-tab-recurrentes"
         >
-            @if (params().view === "pagos") {
-                <div class="zx-content-in flex flex-col gap-gutter-md">
-                    <zx-recurring-filters
-                        [frequency]="params().frequency"
-                        [accountId]="params().accountId"
-                        [category]="params().category"
-                        [sort]="params().sort"
-                        [accounts]="accounts() ?? []"
-                        (filtersChange)="setFilters($event)"
-                        (clear)="clearFilters()"
-                    />
-                    @if (accountsFailed()) {
-                        <zx-alert variant="warning">
-                            {{ texts.accountsFailed }}
-                            <button type="button" class="ml-gutter-sm min-h-11 underline" (click)="retryAccounts()">
-                                {{ retryLabel }}
-                            </button>
-                        </zx-alert>
-                    }
-                    <h2
-                        #heading
-                        tabindex="-1"
-                        id="recurring-list-title"
-                        class="font-headline text-title-lg text-on-surface focus:outline-none"
-                    >
-                        {{ texts.listTitle }}
-                    </h2>
-                    <p class="-mt-gutter-sm font-label text-label-md text-on-surface-variant" aria-live="polite">
-                        {{ counter() }}
-                    </p>
-                    <div
-                        role="region"
-                        aria-labelledby="recurring-list-title"
-                        [attr.aria-busy]="loading() ? 'true' : null"
-                    >
-                        @if (listError() !== null) {
-                            <zx-error-state [error]="listError()" (retry)="retryList()" />
-                        } @else if (visibleList(); as data) {
-                            @if (data.data.length === 0) {
-                                @if (filtered()) {
-                                    <zx-empty-state
-                                        icon="filter_alt_off"
-                                        [title]="texts.emptyFilteredTitle"
-                                        [message]="texts.emptyFilteredMessage"
-                                    >
-                                        <button zxButton type="button" variant="secondary" (click)="clearFilters()">
-                                            {{ texts.clearFilters }}
-                                        </button>
-                                    </zx-empty-state>
+            <zx-overdue-notice />
+
+            <zx-tabs
+                idPrefix="recurring-tab"
+                [label]="texts.tabsLabel"
+                [options]="tabOptions"
+                [value]="params().view"
+                (valueChange)="setView($event)"
+            />
+
+            <div
+                id="recurring-panel-pagos"
+                role="tabpanel"
+                aria-labelledby="recurring-tab-pagos"
+                [hidden]="params().view !== 'pagos'"
+            >
+                @if (params().view === "pagos") {
+                    <div class="zx-content-in flex flex-col gap-gutter-md">
+                        <zx-recurring-filters
+                            [frequency]="params().frequency"
+                            [accountId]="params().accountId"
+                            [category]="params().category"
+                            [sort]="params().sort"
+                            [accounts]="accounts() ?? []"
+                            (filtersChange)="setFilters($event)"
+                            (clear)="clearFilters()"
+                        />
+                        @if (accountsFailed()) {
+                            <zx-alert variant="warning">
+                                {{ texts.accountsFailed }}
+                                <button type="button" class="ml-gutter-sm min-h-11 underline" (click)="retryAccounts()">
+                                    {{ retryLabel }}
+                                </button>
+                            </zx-alert>
+                        }
+                        <h2
+                            #heading
+                            tabindex="-1"
+                            id="recurring-list-title"
+                            class="font-headline text-title-lg text-on-surface focus:outline-none"
+                        >
+                            {{ texts.listTitle }}
+                        </h2>
+                        <p class="-mt-gutter-sm font-label text-label-md text-on-surface-variant" aria-live="polite">
+                            {{ counter() }}
+                        </p>
+                        <div
+                            role="region"
+                            aria-labelledby="recurring-list-title"
+                            [attr.aria-busy]="loading() ? 'true' : null"
+                        >
+                            @if (listError() !== null) {
+                                <zx-error-state [error]="listError()" (retry)="retryList()" />
+                            } @else if (visibleList(); as data) {
+                                @if (data.data.length === 0) {
+                                    @if (filtered()) {
+                                        <zx-empty-state
+                                            icon="filter_alt_off"
+                                            [title]="texts.emptyFilteredTitle"
+                                            [message]="texts.emptyFilteredMessage"
+                                        >
+                                            <button zxButton type="button" variant="secondary" (click)="clearFilters()">
+                                                {{ texts.clearFilters }}
+                                            </button>
+                                        </zx-empty-state>
+                                    } @else {
+                                        <zx-empty-state
+                                            icon="autorenew"
+                                            [title]="texts.emptyTitle"
+                                            [message]="canWrite() ? texts.emptyMessage : texts.emptyReaderMessage"
+                                        >
+                                            @if (canWrite()) {
+                                                <a [class]="primaryClasses" routerLink="/pagos-recurrentes/nuevo">{{
+                                                    texts.newPayment
+                                                }}</a>
+                                            }
+                                        </zx-empty-state>
+                                    }
                                 } @else {
-                                    <zx-empty-state
-                                        icon="autorenew"
-                                        [title]="texts.emptyTitle"
-                                        [message]="canWrite() ? texts.emptyMessage : texts.emptyReaderMessage"
-                                    >
-                                        @if (canWrite()) {
-                                            <a [class]="primaryClasses" routerLink="/pagos-recurrentes/nuevo">{{
-                                                texts.newPayment
-                                            }}</a>
-                                        }
-                                    </zx-empty-state>
+                                    @for (key of [shownKey()]; track key) {
+                                        <ul
+                                            role="list"
+                                            class="zx-content-in m-0 flex list-none flex-col gap-gutter-md p-0 transition-opacity duration-base"
+                                            [class.opacity-60]="loading()"
+                                            [attr.aria-label]="texts.listRegion"
+                                        >
+                                            @for (payment of data.data; track payment.id; let i = $index) {
+                                                <li
+                                                    class="zx-item-in"
+                                                    [style.--zx-index]="stagger(i)"
+                                                    (animate.leave)="leave($event)"
+                                                >
+                                                    <zx-recurring-card
+                                                        [payment]="payment"
+                                                        [accountName]="nameOf(payment)"
+                                                        [canWrite]="canWrite()"
+                                                        (removed)="onRemoved(payment)"
+                                                    />
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
                                 }
                             } @else {
-                                @for (key of [shownKey()]; track key) {
-                                    <ul
-                                        role="list"
-                                        class="zx-content-in m-0 flex list-none flex-col gap-gutter-md p-0 transition-opacity duration-base"
-                                        [class.opacity-60]="loading()"
-                                        [attr.aria-label]="texts.listRegion"
-                                    >
-                                        @for (payment of data.data; track payment.id; let i = $index) {
-                                            <li
-                                                class="zx-item-in"
-                                                [style.--zx-index]="stagger(i)"
-                                                (animate.leave)="leave($event)"
-                                            >
-                                                <zx-recurring-card
-                                                    [payment]="payment"
-                                                    [accountName]="nameOf(payment)"
-                                                    [canWrite]="canWrite()"
-                                                    (removed)="onRemoved(payment)"
-                                                />
-                                            </li>
-                                        }
-                                    </ul>
-                                }
+                                <zx-skeleton kind="list" [rows]="3" />
                             }
-                        } @else {
-                            <zx-skeleton kind="list" [rows]="3" />
+                        </div>
+                        @if (list(); as data) {
+                            @if (data.totalPages > 1 && listError() === null) {
+                                <zx-pagination
+                                    [page]="data.page"
+                                    [totalPages]="data.totalPages"
+                                    [busy]="loading()"
+                                    [label]="texts.paginationLabel"
+                                    (pageChange)="goToPage($event)"
+                                />
+                            }
                         }
                     </div>
-                    @if (list(); as data) {
-                        @if (data.totalPages > 1 && listError() === null) {
-                            <zx-pagination
-                                [page]="data.page"
-                                [totalPages]="data.totalPages"
-                                [busy]="loading()"
-                                [label]="texts.paginationLabel"
-                                (pageChange)="goToPage($event)"
-                            />
-                        }
-                    }
-                </div>
-            }
-        </div>
+                }
+            </div>
 
-        <div
-            id="recurring-panel-calendario"
-            role="tabpanel"
-            aria-labelledby="recurring-tab-calendario"
-            [hidden]="params().view !== 'calendario'"
-        >
-            <zx-recurring-calendar
-                [active]="params().view === 'calendario'"
-                [monthParam]="params().month"
-                [status]="params().status"
-                [page]="params().page"
-                [accounts]="accountLookup()"
-                [canWrite]="canWrite()"
-                (monthChange)="setMonth($event)"
-                (statusChange)="setStatus($event)"
-                (pageChange)="goToPage($event)"
-            />
+            <div
+                id="recurring-panel-calendario"
+                role="tabpanel"
+                aria-labelledby="recurring-tab-calendario"
+                [hidden]="params().view !== 'calendario'"
+            >
+                <zx-recurring-calendar
+                    [active]="params().view === 'calendario'"
+                    [monthParam]="params().month"
+                    [status]="params().status"
+                    [page]="params().page"
+                    [accounts]="accountLookup()"
+                    [canWrite]="canWrite()"
+                    (monthChange)="setMonth($event)"
+                    (statusChange)="setStatus($event)"
+                    (pageChange)="goToPage($event)"
+                />
+            </div>
         </div>
     `,
 })

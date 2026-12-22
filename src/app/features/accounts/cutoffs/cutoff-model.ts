@@ -96,7 +96,7 @@ export function cutOffBadge(days: number): DaysBadge {
               : CUTOFF_TEXTS.cutOffInDays(days);
     return days <= ALERT_DAYS
         ? { text, tone: "warning", icon: "notifications_active" }
-        : { text, tone: "neutral", icon: "event" };
+        : { text, tone: "neutral", icon: "calendar_today" };
 }
 
 export interface DatePair {
