@@ -31,6 +31,10 @@ const FLAT_FIELD =
     "h-11 w-16 min-w-0 rounded border bg-surface-container-low px-gutter-sm text-center font-mono text-mono-md tabular-nums text-on-surface " +
     "hover:border-outline focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary " +
     "transition-colors duration-state-change disabled:cursor-not-allowed disabled:opacity-60";
+const FLUID_FIELD =
+    "min-h-11 w-full min-w-0 flex-1 rounded border bg-surface px-gutter-sm text-center font-mono text-body-md tabular-nums text-on-surface " +
+    "hover:border-outline focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary " +
+    "transition-colors duration-state-change disabled:cursor-not-allowed disabled:opacity-60";
 const FIELD =
     "h-11 w-20 min-w-0 rounded border bg-surface px-gutter-sm text-center font-mono text-title-lg tabular-nums text-on-surface " +
     "hover:border-outline focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary " +
@@ -41,7 +45,12 @@ const FIELD =
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: "flex flex-col gap-gutter-xs" },
     template: `
-        <label [for]="inputId" class="font-label text-label-lg text-on-surface">{{ label() }}</label>
+        <label
+            [for]="inputId"
+            class="font-label text-on-surface"
+            [class]="fluid() ? 'text-label-md' : 'text-label-lg'"
+            >{{ label() }}</label
+        >
         <div class="flex items-center" [class]="flat() ? 'gap-gutter-xs' : 'gap-gutter-sm'">
             <button
                 type="button"
@@ -128,8 +137,8 @@ export class NumericStepperComponent implements FormValueControl<number> {
     readonly step = input(1);
     readonly decrementLabel = input("Restar");
     readonly incrementLabel = input("Sumar");
-    // «flat» es el trazo del diseño de los modales: botones neutros con «−» y «+» y campo estrecho; «default» conserva el resto de usos.
-    readonly look = input<"default" | "flat">("default");
+    // «flat» es el trazo del diseño de los modales: botones neutros con «−» y «+» y campo estrecho; «fluid» es el mismo con el campo a todo el ancho (formulario de las listas); «default» conserva el resto de usos.
+    readonly look = input<"default" | "flat" | "fluid">("default");
     readonly errors = input<readonly ValidationError.WithOptionalFieldTree[]>([]);
     readonly touched = input(false);
     readonly invalid = input(false);
@@ -141,7 +150,8 @@ export class NumericStepperComponent implements FormValueControl<number> {
     protected readonly inputId = nextFieldId();
     protected readonly hintId = `${this.inputId}-hint`;
     protected readonly errorsId = `${this.inputId}-errors`;
-    protected readonly flat = computed(() => this.look() === "flat");
+    protected readonly fluid = computed(() => this.look() === "fluid");
+    protected readonly flat = computed(() => this.look() !== "default");
     protected readonly decrementClasses = computed(() => (this.flat() ? FLAT_BUTTON : DECREMENT));
     protected readonly incrementClasses = computed(() => (this.flat() ? FLAT_BUTTON : INCREMENT));
     protected readonly text = linkedSignal(() => String(this.value()));
@@ -158,7 +168,8 @@ export class NumericStepperComponent implements FormValueControl<number> {
     protected readonly messageKey = computed(() => this.messages().join("\u0000"));
     protected readonly showErrors = computed(() => this.invalid() && this.touched() && this.messages().length > 0);
     protected readonly fieldClasses = computed(
-        () => `${this.flat() ? FLAT_FIELD : FIELD} ${this.showErrors() ? "border-error" : "border-outline-variant"}`,
+        () =>
+            `${this.fluid() ? FLUID_FIELD : this.flat() ? FLAT_FIELD : FIELD} ${this.showErrors() ? "border-error" : "border-outline-variant"}`,
     );
     protected readonly describedBy = computed(() => {
         const ids = [this.hint() ? this.hintId : null, this.showErrors() ? this.errorsId : null].filter(
