@@ -11,40 +11,54 @@ import { SHOPPING_TEXTS } from "./shopping-texts";
     selector: "zx-list-card",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DatePipe, ListStatusBadgeComponent, ProgressBarComponent, RouterLink, ValueFlashDirective],
-    host: { class: "block" },
+    host: { class: "block min-w-0" },
     template: `
         <a
-            class="flex min-h-11 flex-col gap-gutter-sm rounded border border-outline-variant bg-surface p-gutter-lg transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            class="flex min-w-0 flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg transition duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             [routerLink]="['/listas', list().id]"
             [attr.aria-label]="texts.open(list().name)"
             data-testid="list-card"
         >
             <span class="flex items-start justify-between gap-gutter-sm">
                 <span
-                    class="min-w-0 font-title text-title-md text-on-surface [overflow-wrap:anywhere]"
+                    class="min-w-0 font-headline text-title-lg text-on-surface [overflow-wrap:anywhere]"
                     data-testid="name"
                     >{{ list().name }}</span
                 >
                 <zx-list-status-badge [status]="list().status" />
             </span>
-            <zx-progress-bar [label]="detail.listProgressLabel" [value]="bar()" [valueText]="progress()" />
-            <span
-                class="font-label text-label-lg text-on-surface"
-                data-testid="progress"
-                [zxValueFlash]="list().purchasedCount"
-                [zxValueFlashKey]="'list:' + list().id"
-                >{{ empty() ? detail.noItemsYet : progress() }}</span
-            >
-            <span
-                class="font-label text-label-lg text-on-surface"
-                data-testid="spent"
-                [zxValueFlash]="list().spentInCents"
-                [zxValueFlashKey]="'spent:' + list().id"
-                >{{ spent() }}</span
-            >
-            <span class="text-body-md text-on-surface-variant" data-testid="created"
-                >{{ creator() }} · {{ list().createdAt | zxDate }}</span
-            >
+            <zx-progress-bar
+                [label]="detail.listProgressLabel"
+                [slim]="true"
+                [value]="bar()"
+                [valueText]="progress()"
+            />
+            <span class="flex flex-col gap-1">
+                <span
+                    class="font-label text-label-lg text-on-surface"
+                    data-testid="progress"
+                    [zxValueFlash]="list().purchasedCount"
+                    [zxValueFlashKey]="'list:' + list().id"
+                    >{{ empty() ? detail.noItemsYet : progress() }}</span
+                >
+                <span
+                    class="font-mono text-body-md font-normal tabular-nums text-on-surface"
+                    data-testid="spent"
+                    [zxValueFlash]="list().spentInCents"
+                    [zxValueFlashKey]="'spent:' + list().id"
+                    >{{ spent() }}</span
+                >
+            </span>
+            <span class="flex items-center justify-between gap-gutter-sm border-t border-outline-variant pt-gutter-sm">
+                <span
+                    class="min-w-0 font-label text-label-sm text-on-surface-variant [overflow-wrap:anywhere]"
+                    data-testid="created"
+                    >{{ creator() }} · {{ list().createdAt | zxDate }}</span
+                >
+                <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true"
+                    >chevron_right</span
+                >
+            </span>
         </a>
     `,
 })

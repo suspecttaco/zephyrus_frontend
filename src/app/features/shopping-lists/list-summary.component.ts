@@ -12,16 +12,20 @@ import { SHOPPING_TEXTS } from "./shopping-texts";
     host: { class: "block" },
     template: `
         <section
-            class="zx-content-in flex flex-col gap-gutter-sm rounded border border-outline-variant bg-surface p-gutter-lg"
+            class="zx-content-in flex flex-col gap-gutter-sm rounded-lg border border-outline-variant bg-surface p-gutter-lg"
             [attr.aria-label]="texts.status"
             data-testid="summary"
         >
             <div class="flex flex-wrap items-center gap-gutter-sm">
                 <zx-list-status-badge [status]="list().status" />
-                <span class="text-body-md text-on-surface-variant" data-testid="household">{{ household() }}</span>
+                <span
+                    class="min-w-0 font-label text-label-md text-on-surface-variant [overflow-wrap:anywhere]"
+                    data-testid="household"
+                    >{{ household() }}</span
+                >
             </div>
             <zx-progress-bar [label]="texts.listProgressLabel" [value]="bar()" [valueText]="progress()" />
-            <div class="flex flex-wrap items-baseline justify-between gap-gutter-sm">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
                 <span
                     class="font-label text-label-lg text-on-surface"
                     data-testid="progress"
@@ -29,7 +33,7 @@ import { SHOPPING_TEXTS } from "./shopping-texts";
                     >{{ list().itemCount === 0 ? texts.noItemsYet : progress() }}</span
                 >
                 <span
-                    class="font-label text-label-lg text-on-surface"
+                    class="font-mono text-title-md font-medium tabular-nums text-on-surface"
                     data-testid="spent"
                     [zxValueFlash]="list().spentInCents"
                     >{{ spent() }}</span
