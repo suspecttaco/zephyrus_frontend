@@ -234,6 +234,8 @@ test.describe("cuentas: barra de uso con deudas enormes", () => {
             // Los iconos son una fuente de ligaduras: hasta que carga, su texto da cajas de otra altura y los centros se desfasan.
             await expect(page.getByTestId("due-badge")).toHaveCount(1);
             await page.evaluate(() => document.fonts.ready.then(() => undefined));
+            // Las filas entran desplazándose: medidas a media animación, cada caja es de un instante distinto.
+            await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
             const bars = async () => {
                 const boxes: { x: number; width: number; height: number }[] = [];
                 for (const name of ["Tarjeta Chica", "Tarjeta Grande", "Tarjeta Por Pagar"]) {
