@@ -129,7 +129,7 @@ const CHIP = "items-center rounded-full px-gutter-sm py-0.5 font-label text-labe
                                     <li>
                                         <a
                                             class="text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                            [routerLink]="['/personas/deudas', debt.debtId]"
+                                            [routerLink]="['/contactos/deudas', debt.debtId]"
                                             [attr.aria-label]="texts.viewReceivableOf(debt.contactName)"
                                             data-testid="receivable-link"
                                             >{{ debt.contactName }}</a
@@ -180,7 +180,7 @@ const CHIP = "items-center rounded-full px-gutter-sm py-0.5 font-label text-labe
                             <a
                                 class="min-h-11 text-on-surface md:min-h-0 md:hover:text-primary"
                                 [class]="action"
-                                routerLink="/personas/deudas/nueva"
+                                routerLink="/contactos/deudas/nueva"
                                 [queryParams]="registerDebtParams()"
                                 [attr.aria-label]="texts.registerDebtLabel + ': ' + view().title"
                                 data-testid="register-debt"
@@ -291,7 +291,7 @@ export class AccountMovementRowComponent {
                 text: debt,
                 classes: PRIMARY_CHIP,
                 icon: "person",
-                link: link ? ["/personas/deudas", only.debtId] : null,
+                link: link ? ["/contactos/deudas", only.debtId] : null,
                 label: link ? MOVEMENT_TEXTS.viewReceivable(only.contactName) : null,
             });
         }
@@ -301,7 +301,7 @@ export class AccountMovementRowComponent {
                 text: MOVEMENT_TEXTS.reimbursement,
                 classes: PRIMARY_CHIP,
                 icon: "payments",
-                link: ["/personas/deudas", movement.reimbursement.debtId],
+                link: ["/contactos/deudas", movement.reimbursement.debtId],
                 label: MOVEMENT_TEXTS.viewReimbursement,
             });
         }
@@ -311,7 +311,7 @@ export class AccountMovementRowComponent {
                 text: MOVEMENT_TEXTS.cashLoan,
                 classes: "bg-warning-container text-on-warning-container",
                 icon: null,
-                link: ["/personas/deudas", movement.cashLoan.debtId],
+                link: ["/contactos/deudas", movement.cashLoan.debtId],
                 label: MOVEMENT_TEXTS.viewCashLoan,
             });
         }

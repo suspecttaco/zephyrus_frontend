@@ -32,7 +32,7 @@ export const MOVEMENT_TEXTS = {
     transferSentOf: (amount: string) => `Transferencia enviada de ${amount}`,
     transferReceivedOf: (amount: string) => `Transferencia recibida de ${amount}`,
     receivableTo: (name: string) => `Por cobrar a ${name}`,
-    receivableToMany: (count: number) => `Por cobrar a ${String(count)} personas`,
+    receivableToMany: (count: number) => `Por cobrar a ${String(count)} contactos`,
     reimbursement: "Cobro de deuda",
     cashLoan: "Préstamo en efectivo",
     viewReceivable: (name: string) => `Por cobrar a ${name}: ver la deuda`,

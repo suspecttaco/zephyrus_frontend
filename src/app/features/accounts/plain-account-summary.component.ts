@@ -110,7 +110,7 @@ const ICON_ACTION = `inline-flex h-11 w-11 items-center justify-center rounded-f
                             <a
                                 class="inline-flex min-h-11 items-center rounded font-label text-label-lg text-primary underline md:inline md:min-h-0 md:text-label-md md:no-underline md:hover:underline"
                                 [class]="focus"
-                                routerLink="/personas/deudas"
+                                routerLink="/contactos/deudas"
                                 [queryParams]="{ cuenta: data().accountId }"
                                 data-testid="owed-debts-link"
                                 >{{ texts.viewAccountDebts }}<span class="sr-only"> ({{ data().name }})</span></a

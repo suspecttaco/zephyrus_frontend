@@ -170,7 +170,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                                         {{ texts.registerDebtHint }}
                                         <a
                                             class="font-label text-label-md text-primary underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                            href="/personas/deudas/nueva?origen=gasto"
+                                            href="/contactos/deudas/nueva?origen=gasto"
                                             (click)="openDebtForm($event)"
                                             data-testid="register-debt-link"
                                             >{{ texts.registerDebtLink }}</a
@@ -415,7 +415,7 @@ export class MovementFormDialogComponent {
     // Un `routerLink` absoluto dejaría el modal en la salida auxiliar sobre el formulario de deuda.
     protected openDebtForm(event: MouseEvent): void {
         event.preventDefault();
-        void this.router.navigate([{ outlets: { primary: ["personas", "deudas", "nueva"], modal: null } }], {
+        void this.router.navigate([{ outlets: { primary: ["contactos", "deudas", "nueva"], modal: null } }], {
             queryParams: { origen: "gasto" },
         });
     }

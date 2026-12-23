@@ -324,7 +324,7 @@ const WARNING_PERCENT = 90;
                             <a
                                 class="w-fit rounded font-label text-label-md text-primary underline-offset-2 hover:underline"
                                 [class]="focus"
-                                routerLink="/personas/deudas"
+                                routerLink="/contactos/deudas"
                                 [queryParams]="{ cuenta: data().accountId }"
                                 data-testid="owed-debts-link"
                                 >{{ texts.viewAccountDebts }}<span class="sr-only"> ({{ data().name }})</span></a

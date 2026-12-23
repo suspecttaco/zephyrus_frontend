@@ -4,6 +4,7 @@ import { accountModalRoutes } from "@app/features/accounts/account-modal.routes"
 import { paymentModalRoutes } from "@app/features/accounts/cutoffs/payment-modal.routes";
 import { installmentModalRoutes } from "@app/features/accounts/installments/installment-modal.routes";
 import { movementModalRoutes } from "@app/features/accounts/movements/movement-modal.routes";
+import { legacyContactsRedirect } from "@app/features/accounts/people/legacy-redirect";
 import { recurringModalRoutes } from "@app/features/accounts/recurring/recurring-modal.routes";
 
 export const routes: Routes = [
@@ -13,6 +14,7 @@ export const routes: Routes = [
         canActivate: [anonymousGuard],
         loadChildren: () => import("@app/features/auth/access.routes"),
     },
+    { path: "personas", redirectTo: legacyContactsRedirect },
     {
         path: "",
         canActivate: [authGuard],
@@ -84,7 +86,7 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/activity/activity.routes"),
             },
             {
-                path: "personas",
+                path: "contactos",
                 loadChildren: () => import("@app/features/accounts/people/people.routes"),
             },
             {

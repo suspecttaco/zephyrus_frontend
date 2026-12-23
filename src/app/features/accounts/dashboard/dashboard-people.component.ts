@@ -81,7 +81,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                             @if (who.kind === "CONTACT") {
                                 <a
                                     class="flex items-center justify-between gap-gutter-sm rounded-md py-gutter-sm transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:-mx-gutter-sm md:px-gutter-sm md:py-2.5"
-                                    [routerLink]="['/personas', who.id]"
+                                    [routerLink]="['/contactos', who.id]"
                                     [attr.aria-label]="texts.viewPersonOf(who.name ?? texts.exMember)"
                                     data-testid="person-link"
                                 >

@@ -195,7 +195,7 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
                         <div class="flex items-center justify-start border-t border-outline-variant pt-gutter-sm">
                             <a
                                 [class]="debtLinkClasses"
-                                routerLink="/personas/deudas/nueva"
+                                routerLink="/contactos/deudas/nueva"
                                 [queryParams]="{ origen: 'compra', compra: data.id }"
                                 data-testid="register-debt"
                                 >{{ texts.registerDebt }}</a

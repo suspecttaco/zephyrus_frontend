@@ -142,8 +142,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
         zone: "seguimiento",
         sheet: "seguimiento",
     },
-    // La ruta sigue siendo /personas hasta la fase que rediseña la vista.
-    { id: "people", path: "personas", label: "Contactos", icon: "group", zone: "top", sheet: "cuenta" },
+    { id: "people", path: "contactos", label: "Contactos", icon: "group", zone: "top", sheet: "cuenta" },
     {
         id: "notifications",
         path: "notificaciones",
