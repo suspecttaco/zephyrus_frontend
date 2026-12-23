@@ -28,6 +28,8 @@ import {
     formatMoney,
     formatTime,
 } from "@app/shared";
+import { injectIsNarrow } from "../../shared/layout/phone-query";
+import { PROFILE_FIELDS } from "./field-classes";
 import { PREFERENCES_MESSAGES, PREFERENCES_TEXTS } from "./preferences-texts";
 
 const PREVIEW_CENTS = 1_234_567;
@@ -51,7 +53,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
     ],
     host: { class: "zx-content-in block" },
     template: `
-        <form class="flex flex-col gap-gutter-md" novalidate (submit)="onSubmit($event)">
+        <form [class]="formClasses" novalidate (submit)="onSubmit($event)">
             @if (formError(); as message) {
                 <zx-alert variant="error">{{ message }}</zx-alert>
             }
@@ -61,22 +63,26 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                     <button zxButton type="button" variant="secondary" (click)="reload()">{{ texts.retry }}</button>
                 </div>
             }
-            <ul class="m-0 flex list-none flex-col divide-y divide-outline-variant p-0">
-                <li class="py-gutter-xs first:pt-0 last:pb-0">
+            <ul
+                class="m-0 flex list-none flex-col gap-3.5 divide-y divide-outline-variant p-0 max-sm:[&>li:nth-child(n+2)]:border-b-0 sm:gap-gutter-md"
+            >
+                <li class="py-gutter-xs">
                     <zx-switch
+                        [large]="true"
                         [label]="texts.darkMode"
-                        [hint]="texts.darkModeHint"
+                        [buttonLabel]="texts.darkModeAction"
+                        [hint]="narrow() ? texts.darkModeHintNarrow : texts.darkModeHint"
                         [checked]="theme.isDark()"
                         (checkedChange)="preferences.setDark($event)"
                     />
                 </li>
-                <li class="flex flex-col gap-gutter-sm py-gutter-md" data-testid="preferences-currency">
+                <li class="flex flex-col gap-gutter-sm sm:pb-gutter-sm" data-testid="preferences-currency">
                     @if (pending("currencies")) {
                         <zx-skeleton kind="list" [rows]="1" />
                     } @else {
                         <zx-select-field
                             [label]="texts.currency"
-                            [hint]="texts.currencyHint"
+                            [hint]="narrow() ? texts.currencyHintNarrow : texts.currencyHint"
                             [options]="currencyOptions()"
                             [formField]="prefsForm.currency"
                         />
@@ -92,13 +98,13 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         }
                     }
                 </li>
-                <li class="flex flex-col gap-gutter-sm py-gutter-md last:pb-0" data-testid="preferences-locale">
+                <li class="flex flex-col gap-gutter-sm sm:pb-gutter-sm" data-testid="preferences-locale">
                     @if (pending("locales")) {
                         <zx-skeleton kind="list" [rows]="1" />
                     } @else {
                         <zx-select-field
                             [label]="texts.locale"
-                            [hint]="texts.localeHint"
+                            [hint]="narrow() ? texts.localeHintNarrow : texts.localeHint"
                             [options]="localeOptions()"
                             [formField]="prefsForm.locale"
                         />
@@ -114,29 +120,35 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         }
                     }
                 </li>
-                <li class="flex flex-col gap-gutter-sm py-gutter-md last:pb-0" data-testid="preferences-time-zone">
+                <li class="flex flex-col gap-gutter-sm" data-testid="preferences-time-zone">
                     @if (pending("timeZones")) {
                         <zx-skeleton kind="list" [rows]="1" />
                     } @else {
                         @if (zonesAvailable()) {
-                            <zx-text-field
-                                [label]="texts.zoneSearch"
-                                autocomplete="off"
-                                [(value)]="zoneQuery"
-                                (keydown.enter)="$event.preventDefault()"
-                            />
-                            <span
-                                class="font-label text-label-md text-on-surface-variant"
-                                role="status"
-                                aria-live="polite"
-                                [zxValueFlash]="zoneSummary()"
-                                data-testid="zone-results"
-                                >{{ zoneSummary() }}</span
-                            >
+                            <div class="relative flex flex-col gap-gutter-xs">
+                                <zx-text-field
+                                    type="search"
+                                    autocomplete="off"
+                                    [label]="texts.zoneSearch"
+                                    [placeholder]="
+                                        narrow() ? texts.zoneSearchPlaceholderNarrow : texts.zoneSearchPlaceholder
+                                    "
+                                    [(value)]="zoneQuery"
+                                    (keydown.enter)="$event.preventDefault()"
+                                />
+                                <span
+                                    class="font-label text-label-md tabular-nums text-on-surface-variant max-sm:absolute max-sm:top-0 max-sm:right-0 sm:text-label-sm"
+                                    role="status"
+                                    aria-live="polite"
+                                    [zxValueFlash]="zoneSummary()"
+                                    data-testid="zone-results"
+                                    >{{ zoneSummary() }}</span
+                                >
+                            </div>
                         }
                         <zx-select-field
                             [label]="texts.timeZone"
-                            [hint]="texts.timeZoneHint"
+                            [hint]="narrow() ? texts.timeZoneHintNarrow : texts.timeZoneHint"
                             [options]="zoneOptions()"
                             [formField]="prefsForm.timeZone"
                         />
@@ -156,7 +168,8 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                             <button
                                 zxButton
                                 type="button"
-                                variant="secondary"
+                                [bare]="true"
+                                class="min-h-11 text-left font-label text-label-lg text-primary sm:min-h-10 sm:rounded-full sm:border sm:border-outline-variant sm:bg-surface-container-low sm:px-gutter-md sm:text-label-md sm:text-on-surface sm:hover:bg-surface-container"
                                 [blocked]="defaultZoneBlocked()"
                                 [loading]="resettingZone()"
                                 [loadingLabel]="texts.saving"
@@ -170,14 +183,16 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
             </ul>
 
             <div
-                class="flex flex-col gap-gutter-xs rounded border border-outline-variant bg-surface-container-low p-gutter-md"
+                class="flex flex-col gap-gutter-sm rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md sm:gap-gutter-xs"
                 role="status"
                 aria-live="polite"
                 data-testid="preferences-preview"
             >
-                <span class="font-label text-label-md text-on-surface-variant">{{ texts.previewTitle }}</span>
+                <span class="font-label text-label-md text-on-surface-variant max-sm:tracking-wider max-sm:uppercase">{{
+                    texts.previewTitle
+                }}</span>
                 <span
-                    class="font-title text-title-lg tabular-nums text-on-surface"
+                    class="whitespace-nowrap font-mono text-headline-md tabular-nums text-on-surface"
                     [zxValueFlash]="previewMoney()"
                     data-testid="preview-money"
                     >{{ previewMoney() }}</span
@@ -186,17 +201,19 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                     previewDate()
                 }}</span>
                 <span
-                    class="text-body-md tabular-nums text-on-surface"
+                    class="font-label text-label-md tabular-nums text-on-surface-variant"
                     [zxValueFlash]="previewTime()"
                     data-testid="preview-time"
                     >{{ texts.previewTime }}: {{ previewTime() }}</span
                 >
             </div>
 
-            <div class="flex flex-col gap-gutter-xs">
-                <div class="flex flex-wrap items-center gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-md sm:gap-gutter-xs sm:pt-gutter-xs">
+                <div class="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-gutter-sm">
                     <button
                         zxButton
+                        [bare]="true"
+                        class="min-h-11 rounded-lg bg-primary px-gutter-md font-label text-label-lg text-on-primary hover:opacity-95 sm:rounded-full sm:px-gutter-lg"
                         type="submit"
                         [blocked]="saveBlocked()"
                         [loading]="prefsForm().submitting()"
@@ -206,8 +223,9 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                     </button>
                     <button
                         zxButton
+                        [bare]="true"
+                        class="min-h-11 rounded-lg bg-surface-container px-gutter-md font-label text-label-lg text-on-surface sm:rounded-full sm:border sm:border-outline-variant sm:bg-surface sm:px-gutter-lg sm:hover:bg-surface-container"
                         type="button"
-                        variant="secondary"
                         [blocked]="resetBlocked()"
                         [loading]="resetting()"
                         [loadingLabel]="texts.saving"
@@ -217,9 +235,11 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         {{ texts.reset }}
                     </button>
                 </div>
-                <span id="preferences-reset-hint" class="font-label text-label-md text-on-surface-variant">{{
-                    texts.resetHint
-                }}</span>
+                <span
+                    id="preferences-reset-hint"
+                    class="font-label text-label-md text-pretty text-on-surface-variant sm:text-label-sm"
+                    >{{ narrow() ? texts.resetHintNarrow : texts.resetHint }}</span
+                >
             </div>
         </form>
     `,
@@ -232,6 +252,8 @@ export class PreferencesSectionComponent {
     private readonly now = inject(NOW);
 
     protected readonly texts = PREFERENCES_TEXTS;
+    protected readonly narrow = injectIsNarrow();
+    protected readonly formClasses = `flex flex-col gap-gutter-md ${PROFILE_FIELDS}`;
     protected readonly formError = signal<string | null>(null);
     protected readonly resetting = signal(false);
     protected readonly resettingZone = signal(false);

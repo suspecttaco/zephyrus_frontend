@@ -4,6 +4,7 @@ import { ApiClient, ApiError, describeApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { AlertComponent, ButtonComponent, bindServerErrors, TextFieldComponent, ToastService } from "@app/shared";
 import { firstValueFrom } from "rxjs";
+import { PROFILE_FIELDS } from "./field-classes";
 import { PROFILE_MESSAGES, PROFILE_TEXTS } from "./profile-texts";
 
 function focusFirstInvalid(root: FieldTree<unknown>): void {
@@ -16,7 +17,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
     imports: [AlertComponent, ButtonComponent, FormField, TextFieldComponent],
     host: { class: "block" },
     template: `
-        <form class="flex flex-col gap-gutter-md" novalidate (submit)="onSubmit($event)">
+        <form [class]="formClasses" novalidate (submit)="onSubmit($event)">
             @if (formError(); as message) {
                 <zx-alert variant="error">{{ message }}</zx-alert>
             }
@@ -25,6 +26,11 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
             <div>
                 <button
                     zxButton
+                    [bare]="true"
+                    class="min-h-11 w-full rounded-lg bg-primary px-gutter-lg font-label text-label-lg text-on-primary hover:opacity-95 sm:w-auto sm:rounded-full"
+                    [class.sm:bg-primary-container]="!dirty()"
+                    [class.sm:text-on-primary-container]="!dirty()"
+                    [class.sm:hover:opacity-90]="!dirty()"
                     type="submit"
                     [blocked]="!dirty()"
                     [loading]="profileForm().submitting()"
@@ -42,6 +48,7 @@ export class ProfileFormComponent {
     private readonly toasts = inject(ToastService);
 
     protected readonly texts = PROFILE_TEXTS;
+    protected readonly formClasses = `flex flex-col gap-3.5 sm:gap-gutter-md ${PROFILE_FIELDS}`;
     protected readonly formError = signal<string | null>(null);
     private readonly model = signal({ name: this.auth.user()?.name ?? "", email: this.auth.user()?.email ?? "" });
     protected readonly profileForm = form(this.model, (path) => {

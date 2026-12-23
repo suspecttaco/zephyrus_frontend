@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectNavCurrent, mockUnreadCount, signIn } from "./support/access";
+import { expectNavCurrent, mockUnreadCount, signIn, isDesktop } from "./support/access";
+
 import { seedBalancesScenario, type Scenario } from "./support/balances";
 import { createDebtViaApi, transitionDebtViaApi } from "./support/household-debts";
 import { createInvestmentViaApi, createLoanViaApi } from "./support/loans";
@@ -372,6 +373,33 @@ test.describe("actividad", () => {
         await expect(page.getByRole("heading", { name: /^Actividad de / })).toBeVisible();
         await expectNavCurrent(page, "Actividad");
     });
+
+    test("cabecera del mockup, medidas por ancho y descripción larga sin desborde a 360 px", async ({
+        page,
+        request,
+    }) => {
+        const s = await scenario(page, request);
+        const list = await (await shoppingApi(request, s.luis)).createList(s.group.id, "x".repeat(100));
+        expect(list.id).toBeTruthy();
+        await createLoanViaApi(request, s.ana, {
+            groupId: s.group.id,
+            lenderId: s.ana.id,
+            borrowerId: s.luis.id,
+            amountInCents: 10_000,
+            description: "d".repeat(200),
+        });
+        await open(page, s.ana, "/actividad");
+        await expect(page.getByTestId("activity-event").first()).toBeVisible();
+        await expect(page.getByTestId("back-to-group")).toContainText("Volver al grupo");
+        await expect(page.getByTestId("kicker")).toContainText(s.group.name);
+        const height = async (name: string) =>
+            Math.round((await page.getByRole("button", { name, exact: true }).boundingBox())?.height ?? 0);
+        const desktop = isDesktop(page);
+        await expect.poll(() => height("Todos")).toBe(desktop ? 40 : 44);
+        await expect.poll(() => height("Últimos 7 días")).toBe(desktop ? 36 : 44);
+        await page.setViewportSize({ width: 360, height: 800 });
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
 });
 
 test.describe("actividad: préstamos, inversiones y listas", () => {
@@ -397,7 +425,7 @@ test.describe("actividad: préstamos, inversiones y listas", () => {
 
         await open(page, s.ana, "/actividad");
         await expect(page.getByTestId("type-note")).toHaveText(
-            "Las participaciones en gastos solo aparecen en “Todos”.",
+            "Las participaciones en gastos solo aparecen en «Todos».",
         );
         const links = page.getByTestId("activity-link");
         await expect(links.first()).toBeVisible();

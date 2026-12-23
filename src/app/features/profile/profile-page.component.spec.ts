@@ -61,6 +61,7 @@ describe("ProfilePageComponent", () => {
     it("muestra el h1 «Perfil» y la tarjeta de identidad con avatar, nombre, correo y fecha de alta medium", () => {
         const { el } = setup();
         expect(el.querySelector("h1")?.textContent.trim()).toBe("Perfil");
+        expect(el.querySelector("section")?.getAttribute("aria-label")).toBe("Identidad de cuenta");
         expect(el.querySelector("zx-avatar")?.textContent.trim()).toBe("AL");
         expect(el.querySelector("#profile-name")?.textContent.trim()).toBe("Ana López");
         expect(el.textContent).toContain("ana@example.com");
@@ -68,17 +69,27 @@ describe("ProfilePageComponent", () => {
     });
 
     it.each([
-        ["HOUSEHOLD_ADMIN", "Administrador del hogar", ["bg-surface-container-low", "text-primary"]],
-        ["MEMBER", "Miembro", ["bg-surface-container", "text-on-surface"]],
-        ["READER", "Lector", ["bg-surface-container-low", "text-on-surface-variant"]],
-    ] as const)("rol %s: píldora «%s» redondeada con sus clases", (role, label, classes) => {
+        ["HOUSEHOLD_ADMIN", "Administrador del hogar"],
+        ["MEMBER", "Miembro"],
+        ["READER", "Lector"],
+    ] as const)("rol %s: píldora «%s» redondeada, igual para todos los roles", (role, label) => {
         const { el } = setup({ ...USER, role });
-        const pill = [...el.querySelectorAll("span")].find((span) => span.textContent.trim() === label);
-        expect(pill).toBeDefined();
+        const pill = el.querySelector("[data-testid='profile-role']");
+        expect(pill?.textContent.trim()).toBe(label);
         expect(pill?.classList.contains("rounded-full")).toBe(true);
-        for (const name of classes) {
-            expect(pill?.classList.contains(name)).toBe(true);
-        }
+    });
+
+    it("calca del mockup: textos de ayuda por ancho, interruptor nombrado y buscador de zona", () => {
+        const { el } = setup();
+        const hint = el.querySelector("[data-testid='profile-identifier']");
+        expect(hint?.querySelector("span.max-sm\\:hidden")?.textContent).toBe(
+            "Compártelo con quien administre un grupo para que te agregue.",
+        );
+        expect(hint?.querySelector("span.sm\\:hidden")?.textContent).toBe(
+            "Compártelo si alguien te invitará a un grupo familiar o necesitarás soporte.",
+        );
+        expect(el.querySelector("button[role='switch']")?.getAttribute("aria-label")).toBe("Activar modo oscuro");
+        expect(el.querySelector("h1")?.classList.contains("max-sm:sr-only")).toBe(true);
     });
 
     it("estructura por secciones: h2 de Datos personales, Preferencias y Sesión sobre tarjetas", () => {
@@ -147,9 +158,9 @@ describe("ProfilePageComponent", () => {
         expect(el.querySelector("input[type='password']")).toBeNull();
     });
 
-    it("limita el ancho a max-w-2xl", () => {
+    it("limita el ancho al del mockup", () => {
         const { el } = setup();
-        expect(el.classList.contains("max-w-2xl")).toBe(true);
+        expect(el.querySelector("div")?.classList.contains("max-w-[53rem]")).toBe(true);
     });
 
     it("hasUnsavedChanges suma el de las preferencias y solo el tema no cuenta", async () => {

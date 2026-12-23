@@ -17,6 +17,12 @@ const VARIANTS: Record<ButtonVariant, string> = {
         "bg-error text-on-error hover:opacity-90 disabled:bg-surface-container disabled:text-on-surface-variant disabled:opacity-100",
 };
 
+// Sin aspecto propio: el que lo usa pone la forma y el color del mockup.
+const BARE =
+    "inline-flex items-center justify-center gap-gutter-xs transition-[color,background-color,border-color,opacity] duration-state-change " +
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100 " +
+    "aria-disabled:cursor-not-allowed aria-disabled:active:scale-100";
+
 const INACTIVE = "bg-surface-container text-on-surface-variant cursor-not-allowed border border-outline-variant";
 
 export function buttonClasses(variant: ButtonVariant = "primary"): string {
@@ -51,13 +57,16 @@ export class ButtonComponent {
     readonly loading = input(false);
     readonly loadingLabel = input<string>();
     readonly blocked = input(false);
+    readonly bare = input(false);
 
     protected readonly inert = computed(() => this.loading() || this.blocked());
-    protected readonly classes = computed(() =>
-        this.blocked() && !this.loading()
-            ? `${BASE} ${INACTIVE}`
-            : `${BASE} ${VARIANTS[this.variant()]}${this.loading() ? " pointer-events-none" : ""}`,
-    );
+    protected readonly classes = computed(() => {
+        const busy = this.loading() ? " pointer-events-none" : "";
+        if (this.bare()) {
+            return `${BARE}${busy}`;
+        }
+        return this.blocked() && !this.loading() ? `${BASE} ${INACTIVE}` : `${BASE} ${VARIANTS[this.variant()]}${busy}`;
+    });
 
     constructor() {
         inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(

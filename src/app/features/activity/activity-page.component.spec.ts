@@ -150,6 +150,30 @@ describe("ActivityPageComponent", () => {
         expect(env.requestRosters).toHaveBeenCalledWith([GROUP_ID]);
     });
 
+    it("calca del mockup: regreso, «Hogar · …», filtros compactos y tarjeta con «Eventos recientes» y «En vivo»", async () => {
+        const env = await setup();
+        await answer(env, eventPage(threeEvents(), { total: 45, totalPages: 3 }));
+        const back = query(env.root, "[data-testid='back-to-group']");
+        expect(text(back)).toContain("Volver al grupo");
+        expect(back.getAttribute("href")).toBe(`/grupo/${GROUP_ID}`);
+        expect(text(query(env.root, "[data-testid='kicker']"))).toBe("Hogar · Familia Gómez");
+        expect(text(query(env.root, "[data-testid='refresh']"))).toContain("Actualizar");
+        expect(env.root.querySelector("section[aria-label='Filtros de actividad']")).not.toBeNull();
+        const card = query(env.root, "section[aria-labelledby='activity-heading']");
+        expect(card.classList.contains("rounded-lg")).toBe(true);
+        expect(text(query(card, "h2"))).toBe("Eventos recientes");
+        const groups = [...env.root.querySelectorAll("zx-chip-group")];
+        expect(groups[0].querySelector("button")?.className).toContain("md:min-h-10");
+        expect(groups[1].querySelector("button")?.className).toContain("md:min-h-9");
+        const pager = query(card, "zx-pagination");
+        expect(pager.classList.contains("border-t")).toBe(true);
+        expect(text(pager)).toContain("Página 1 de 3");
+        expect([...pager.querySelectorAll("button")].map((b) => b.classList.contains("rounded-full"))).toEqual([
+            true,
+            true,
+        ]);
+    });
+
     it("la petición lleva el hogar, la página 1 y 20 por página, y ni agregado ni from sin filtros", async () => {
         const env = await setup();
         TestBed.tick();
@@ -227,7 +251,7 @@ describe("ActivityPageComponent", () => {
             "Inversiones",
         ]);
         expect(text(query(env.root, "[data-testid='type-note']"))).toBe(
-            "Las participaciones en gastos solo aparecen en “Todos”.",
+            "Las participaciones en gastos solo aparecen en «Todos».",
         );
     });
 

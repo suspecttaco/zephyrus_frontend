@@ -59,6 +59,10 @@ describe("ActivityRowComponent", () => {
         update(event({ type: "expense.deleted", actorId: ANA_ID }));
         expect(root.querySelector("a")).toBeNull();
         expect(root.textContent).toContain("Miembro ·a1b2 eliminó un gasto.");
+        const avatar = query(root, "zx-avatar");
+        expect(avatar.textContent.trim()).toBe("A1");
+        expect(avatar.classList.contains("bg-surface-container")).toBe(true);
+        expect(avatar.classList.contains("border-outline-variant")).toBe(true);
         update(
             event({
                 type: "household_debt.collected",

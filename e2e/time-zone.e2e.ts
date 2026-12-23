@@ -1,5 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fillLogin, goHome, goToProfile, mockUnreadCount, signIn, signOut, greeting } from "./support/access";
+import {
+    fillLogin,
+    goHome,
+    goToProfile,
+    isDesktop,
+    mockUnreadCount,
+    signIn,
+    signOut,
+    greeting,
+} from "./support/access";
 import { expectTouchTarget } from "./support/geometry";
 import { preferencesApi, setPreferencesViaApi, watchPreferences } from "./support/preferences";
 import {
@@ -69,7 +78,8 @@ test.describe("zona horaria: preferencias", () => {
 
         await expectTouchTarget(select, { axis: "height" });
         await expectTouchTarget(zoneSearch(page), { axis: "height" });
-        await expectTouchTarget(defaultZoneButton(page), { axis: "height" });
+        // El mockup dibuja este botón de 40 px en escritorio y de 44 px en móvil.
+        await expectTouchTarget(defaultZoneButton(page), { axis: "height", minimum: isDesktop(page) ? 40 : 44 });
         expect(await overflow(page)).toBeLessThanOrEqual(0);
 
         await select.selectOption(MAZATLAN);

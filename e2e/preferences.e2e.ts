@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { goToProfile, mockUnreadCount, signIn, signOut, greeting } from "./support/access";
+import { goToProfile, isDesktop, mockUnreadCount, signIn, signOut, greeting } from "./support/access";
 import { accountsApi } from "./support/accounts";
 import { seedBudgetScenario } from "./support/budgets";
 import { createLoanViaApi, getLoanViaApi, seedLoansScenario } from "./support/loans";
@@ -230,7 +230,10 @@ test.describe("preferencias: tema", () => {
         const user = await start(page, request);
         await toProfile(page, user);
         const traffic = watchPreferences(page);
-        await expect(page.getByText("Se guarda en tu cuenta y se aplica en todos tus dispositivos.")).toBeVisible();
+        const hint = isDesktop(page)
+            ? "Se guarda en tu cuenta y se aplica en todos tus dispositivos."
+            : "Alterna entre el tema claro y oscuro de la interfaz.";
+        await expect(page.getByText(hint)).toBeVisible();
         await expectTouchTarget(switchOf(page), { axis: "height" });
         const saved = page.waitForResponse(
             (response) => response.request().method() === "PATCH" && PREFERENCES.test(response.url()),

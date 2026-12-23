@@ -1,20 +1,25 @@
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
-import { CardDirective } from "@app/shared";
 import { nextSectionId } from "./section-id";
 
 @Component({
     selector: "zx-profile-section",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CardDirective],
     host: { class: "block" },
     template: `
-        <section zxCard class="flex flex-col gap-gutter-md" [attr.aria-labelledby]="headingId">
-            <h2 [id]="headingId" class="font-title text-title-lg text-on-surface">{{ title() }}</h2>
+        <section
+            class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-5 sm:p-gutter-lg"
+            [class.max-sm:gap-gutter-sm]="tight()"
+            [attr.aria-labelledby]="headingId"
+        >
+            <h2 [id]="headingId" class="font-headline text-title-lg text-on-surface sm:font-title sm:text-title-md">
+                {{ title() }}
+            </h2>
             <ng-content />
         </section>
     `,
 })
 export class ProfileSectionComponent {
     readonly title = input.required<string>();
+    readonly tight = input(false);
     protected readonly headingId = nextSectionId();
 }

@@ -16,7 +16,7 @@ const SOFT_CHIP =
 const SOFT_ACTIVE = "border-transparent bg-primary-container text-on-primary-container";
 const SOFT_IDLE = "border-outline-variant bg-surface text-on-surface-variant hover:text-on-surface";
 const SOLID_CHIP =
-    "min-h-11 rounded-full border px-gutter-md font-label text-label-md transition-colors duration-state-change md:min-h-10 " +
+    "min-h-11 rounded-full border px-gutter-md font-label text-label-md transition-colors duration-state-change " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100";
 const IDLE = "border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low";
 
@@ -57,6 +57,8 @@ export class ChipGroupComponent {
     readonly solid = input(false);
     // El mockup de reportes separa los chips 4 px.
     readonly tight = input(false);
+    // Fila secundaria de filtros del mockup de actividad: 36 px desde escritorio.
+    readonly short = input(false);
 
     private readonly chips = viewChildren<ElementRef<HTMLButtonElement>>("chip");
 
@@ -67,7 +69,8 @@ export class ChipGroupComponent {
     protected chipClasses(option: ChipOption): string {
         const active = option.value === this.value();
         if (this.solid()) {
-            return `${SOLID_CHIP} ${active ? ACTIVE : SOFT_IDLE}`;
+            const size = this.short() ? "md:min-h-9" : "md:min-h-10";
+            return `${SOLID_CHIP} ${size} ${active ? ACTIVE : SOFT_IDLE}`;
         }
         if (this.soft()) {
             return `${SOFT_CHIP} ${active ? SOFT_ACTIVE : SOFT_IDLE}`;

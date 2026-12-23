@@ -11,7 +11,6 @@ import {
     EmptyStateComponent,
     ErrorStateComponent,
     NOW,
-    PageHeaderComponent,
     PaginationComponent,
     SkeletonComponent,
     type BadgeTone,
@@ -58,117 +57,164 @@ function channelOf(status: RealtimeStatus): ChannelBadge {
         ChipGroupComponent,
         EmptyStateComponent,
         ErrorStateComponent,
-        PageHeaderComponent,
         PaginationComponent,
         RouterLink,
         SkeletonComponent,
     ],
     providers: [ActivityState],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    // Mismo encaje de ancho que las demás vistas rediseñadas del hogar.
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        <zx-page-header [title]="title()" [subtitle]="texts.subtitle">
-            @if (ready()) {
-                <button
-                    zxPageActions
-                    type="button"
-                    data-testid="refresh"
-                    [class]="secondaryClasses"
-                    [attr.aria-busy]="state.list.loading() ? 'true' : null"
-                    (click)="state.reload()"
+        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
+            <div>
+                <a
+                    class="inline-flex min-h-11 items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant transition duration-state-change hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-0"
+                    [routerLink]="groupLink()"
+                    data-testid="back-to-group"
                 >
-                    <span
-                        class="material-symbols-outlined text-title-md"
-                        [class.animate-spin]="state.list.loading()"
-                        [class.motion-reduce:animate-none]="state.list.loading()"
-                        aria-hidden="true"
-                        >refresh</span
-                    >
-                    {{ texts.refresh }}
-                </button>
-            }
-        </zx-page-header>
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+                    <span>{{ texts.backToGroup }}</span>
+                </a>
+            </div>
 
-        @if (active.status() === "error") {
-            <zx-error-state (retry)="active.refresh()" />
-        } @else if (active.status() === "idle" || active.status() === "loading") {
-            <zx-skeleton kind="card" [rows]="3" />
-        } @else if (active.activeId() === null) {
-            <zx-empty-state icon="family_restroom" [title]="texts.noHouseTitle" [message]="texts.noHouseMessage">
-                <a [class]="secondaryClasses" routerLink="/grupo">{{ texts.goToGroup }}</a>
-            </zx-empty-state>
-        } @else {
-            <zx-chip-group
-                [label]="texts.typeLabel"
-                [options]="typeOptions"
-                [value]="params().type"
-                (valueChange)="changeType($event)"
-            />
-            <p class="m-0 font-label text-label-md text-on-surface-variant" data-testid="type-note">
-                {{ texts.typeNote }}
-            </p>
-            <zx-chip-group
-                [label]="texts.periodLabel"
-                [options]="periodOptions"
-                [value]="params().period"
-                (valueChange)="changePeriod($event)"
-            />
-            <section aria-labelledby="activity-heading" [attr.aria-busy]="state.list.loading()">
-                <div class="mb-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
-                    <h2
-                        #heading
-                        id="activity-heading"
-                        tabindex="-1"
-                        class="font-headline text-title-lg text-on-surface focus:outline-none"
-                    >
-                        {{ texts.recent }}
-                    </h2>
-                    <span role="status" data-testid="channel-status">
-                        <zx-badge [tone]="channel().tone" [icon]="channel().icon">{{ channel().label }}</zx-badge>
-                    </span>
-                </div>
-                @if (state.list.state().status === "error") {
-                    <zx-error-state [error]="state.list.state().error" (retry)="state.reload()" />
-                } @else if (state.list.state().data; as page) {
-                    @if (page.data.length === 0) {
-                        @if (filtered()) {
-                            <zx-empty-state
-                                icon="filter_alt_off"
-                                [title]="texts.emptyFilteredTitle"
-                                [message]="texts.emptyFilteredMessage"
-                            >
-                                <button type="button" [class]="secondaryClasses" (click)="clearFilters()">
-                                    {{ texts.clearFilters }}
-                                </button>
-                            </zx-empty-state>
-                        } @else {
-                            <zx-empty-state icon="history" [title]="texts.emptyTitle" [message]="texts.emptyMessage" />
-                        }
-                    } @else {
-                        <ul
-                            class="zx-content-in m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
-                            [attr.aria-label]="texts.listRegion"
+            <section class="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex min-w-0 flex-col gap-gutter-xs">
+                    @if (kicker(); as text) {
+                        <span
+                            class="font-label text-label-md uppercase tracking-wider text-on-surface-variant [overflow-wrap:anywhere]"
+                            data-testid="kicker"
+                            >{{ text }}</span
                         >
-                            @for (item of page.data; track item.id; let index = $index) {
-                                <li class="zx-item-in" [style.--zx-index]="stagger(index)">
-                                    <zx-activity-row [event]="item" />
-                                </li>
-                            }
-                        </ul>
-                        @if (page.totalPages > 1) {
-                            <zx-pagination
-                                class="mt-gutter-lg"
-                                [page]="page.page"
-                                [totalPages]="page.totalPages"
-                                [label]="texts.paginationLabel"
-                                (pageChange)="goToPage($event)"
-                            />
-                        }
                     }
-                } @else {
-                    <zx-skeleton kind="list" [rows]="4" />
+                    <h1 class="font-headline text-headline-lg text-balance text-on-surface [overflow-wrap:anywhere]">
+                        {{ title() }}
+                    </h1>
+                    <p class="font-body text-body-md text-pretty text-on-surface-variant">{{ texts.subtitle }}</p>
+                </div>
+                @if (ready()) {
+                    <button
+                        type="button"
+                        class="inline-flex min-h-11 shrink-0 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-lg text-on-surface transition duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        data-testid="refresh"
+                        [attr.aria-busy]="state.list.loading() ? 'true' : null"
+                        (click)="state.reload()"
+                    >
+                        <span
+                            class="material-symbols-outlined text-[18px]"
+                            [class.animate-spin]="state.list.loading()"
+                            [class.motion-reduce:animate-none]="state.list.loading()"
+                            aria-hidden="true"
+                            >refresh</span
+                        >
+                        <span>{{ texts.refresh }}</span>
+                    </button>
                 }
             </section>
-        }
+
+            @if (active.status() === "error") {
+                <zx-error-state (retry)="active.refresh()" />
+            } @else if (active.status() === "idle" || active.status() === "loading") {
+                <zx-skeleton kind="card" [rows]="3" />
+            } @else if (active.activeId() === null) {
+                <zx-empty-state icon="family_restroom" [title]="texts.noHouseTitle" [message]="texts.noHouseMessage">
+                    <a [class]="secondaryClasses" routerLink="/grupo">{{ texts.goToGroup }}</a>
+                </zx-empty-state>
+            } @else {
+                <section [attr.aria-label]="texts.filtersLabel" class="flex flex-col gap-gutter-sm">
+                    <zx-chip-group
+                        [label]="texts.typeLabel"
+                        [solid]="true"
+                        [tight]="true"
+                        [options]="typeOptions"
+                        [value]="params().type"
+                        (valueChange)="changeType($event)"
+                    />
+                    <span class="font-label text-label-sm text-on-surface-variant" data-testid="type-note">{{
+                        texts.typeNote
+                    }}</span>
+                    <zx-chip-group
+                        [label]="texts.periodLabel"
+                        [solid]="true"
+                        [tight]="true"
+                        [short]="true"
+                        [options]="periodOptions"
+                        [value]="params().period"
+                        (valueChange)="changePeriod($event)"
+                    />
+                </section>
+                <section
+                    class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+                    aria-labelledby="activity-heading"
+                    [attr.aria-busy]="state.list.loading()"
+                >
+                    <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                        <h2
+                            #heading
+                            id="activity-heading"
+                            tabindex="-1"
+                            class="font-headline text-title-lg text-on-surface focus:outline-none"
+                        >
+                            {{ texts.recent }}
+                        </h2>
+                        <span role="status" data-testid="channel-status">
+                            <zx-badge
+                                class="py-0.5!"
+                                [compact]="true"
+                                [tone]="channel().tone"
+                                [icon]="channel().icon"
+                                >{{ channel().label }}</zx-badge
+                            >
+                        </span>
+                    </div>
+                    @if (state.list.state().status === "error") {
+                        <zx-error-state [error]="state.list.state().error" (retry)="state.reload()" />
+                    } @else if (state.list.state().data; as page) {
+                        @if (page.data.length === 0) {
+                            @if (filtered()) {
+                                <zx-empty-state
+                                    icon="filter_alt_off"
+                                    [title]="texts.emptyFilteredTitle"
+                                    [message]="texts.emptyFilteredMessage"
+                                >
+                                    <button type="button" [class]="secondaryClasses" (click)="clearFilters()">
+                                        {{ texts.clearFilters }}
+                                    </button>
+                                </zx-empty-state>
+                            } @else {
+                                <zx-empty-state
+                                    icon="history"
+                                    [title]="texts.emptyTitle"
+                                    [message]="texts.emptyMessage"
+                                />
+                            }
+                        } @else {
+                            <ul
+                                class="zx-content-in m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
+                                [attr.aria-label]="texts.listRegion"
+                            >
+                                @for (item of page.data; track item.id; let index = $index) {
+                                    <li class="zx-item-in" [style.--zx-index]="stagger(index)">
+                                        <zx-activity-row [event]="item" />
+                                    </li>
+                                }
+                            </ul>
+                            @if (page.totalPages > 1) {
+                                <zx-pagination
+                                    class="border-t border-outline-variant pt-gutter-sm"
+                                    [pill]="true"
+                                    [page]="page.page"
+                                    [totalPages]="page.totalPages"
+                                    [label]="texts.paginationLabel"
+                                    (pageChange)="goToPage($event)"
+                                />
+                            }
+                        }
+                    } @else {
+                        <zx-skeleton kind="list" [rows]="4" />
+                    }
+                </section>
+            }
+        </div>
     `,
 })
 export class ActivityPageComponent {
@@ -195,6 +241,14 @@ export class ActivityPageComponent {
     protected readonly params = computed(() => parseActivityParams(this.queryParams()));
     protected readonly filtered = computed(() => this.params().type !== "todos" || this.params().period !== "todo");
     protected readonly ready = computed(() => this.active.status() === "ready" && this.active.activeId() !== null);
+    protected readonly kicker = computed(() => {
+        const name = this.active.active()?.name;
+        return name === undefined ? null : ACTIVITY_TEXTS.kicker(name);
+    });
+    protected readonly groupLink = computed(() => {
+        const id = this.active.activeId();
+        return id === null ? ["/grupo"] : ["/grupo", id];
+    });
     protected readonly channel = computed(() => channelOf(this.realtime.status()));
     protected readonly title = computed(() => {
         const name = this.active.active()?.name;
