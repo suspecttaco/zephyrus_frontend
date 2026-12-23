@@ -2,7 +2,14 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { mockUnreadCount, selectHousehold, signIn } from "./support/access";
 import { contrast } from "./support/contrast";
-import { categoryIds, expensesApi, mexicoToday, noonMexico, previousMonthDay } from "./support/expenses";
+import {
+    categoryIds,
+    expensesApi,
+    mexicoToday,
+    noonMexico,
+    previousMonthDay,
+    type RawExpenseResponse,
+} from "./support/expenses";
 import { controlMin, expectTouchTarget } from "./support/geometry";
 import { groupsApi, idOf, type GroupRole } from "./support/groups";
 import { newUser, registerViaApi, type TestUser } from "./support/users";
@@ -198,7 +205,8 @@ test.describe("gastos del grupo: alta y lectura", () => {
         });
         expect(left.status()).toBe(204);
         await page.getByRole("button", { name: "Guardar gasto del grupo" }).click();
-        await expect(page.getByText("No se pudo registrar el gasto: revisa que la categoría exista")).toBeVisible();
+        await expect(page.getByText(`${anonymous(luis.id)} ya no pertenece al hogar.`)).toBeVisible();
+        await expect(page.getByTestId("split-blocking")).toBeFocused();
         await expect(page.getByRole("checkbox", { name: anonymous(luis.id) })).toHaveCount(0);
         await expect(page.getByLabel("Descripción", { exact: true })).toHaveValue("Despensa");
         await expect(page.getByLabel("Monto total")).toHaveValue("90.00");
@@ -372,7 +380,8 @@ test.describe("gastos del grupo: filtros, total y paginación", () => {
         await expect(page.getByTestId("period-total")).toHaveText("$5,000.00");
 
         await page.getByRole("button", { name: "Todos", exact: true }).click();
-        await expect(page.getByTestId("period-total")).toHaveText("3 gastos");
+        await expect(page.getByTestId("period-total")).toHaveText("$12,234.56");
+        await expect(page.getByTestId("total-label")).toHaveText("Total:");
         await expect(rows(page)).toHaveCount(3);
     });
 
@@ -709,5 +718,497 @@ test.describe("gastos del grupo: edición y eliminación", () => {
         await expect(page.getByRole("dialog").getByText("No encontramos este gasto")).toBeVisible();
         await page.goto(`/gastos-grupo/${randomUUID()}/editar`);
         await expect(page.getByRole("dialog").getByText("No encontramos este gasto")).toBeVisible();
+    });
+});
+
+const UUID_KEY = /^[A-Za-z0-9_-]{36}$/;
+const ENGLISH_MESSAGE = /\b(The|Every|Changing|does not|not a member)\b/;
+
+async function contractHome(request: Request) {
+    const ana = await register(request, "Ana Gómez");
+    const luis = await register(request, "Luis Pérez");
+    const rea = await register(request, "Rea Díaz");
+    const outsider = await register(request, "Fuera Soto");
+    const api = await groupsApi(request, ana);
+    const group = await api.create("Familia Gómez");
+    await api.addMember(group.id, luis.id, "MEMBER");
+    await api.addMember(group.id, rea.id, "MEMBER");
+    const categories = await categoryIds(request, ana);
+    const ana_api = await expensesApi(request, ana);
+    const body = (patch: object = {}) => ({
+        groupId: group.id,
+        categoryId: categories["Alimentos"] ?? "",
+        description: "Despensa",
+        amountInCents: 9000,
+        splitType: "equal",
+        participants: [{ userId: ana.id }, { userId: luis.id }],
+        ...patch,
+    });
+    return { ana, luis, rea, outsider, api, group, categories, ana_api, body };
+}
+
+const detail = (response: RawExpenseResponse) => response.body.error?.details?.[0];
+
+test.describe("gastos del grupo: contrato de repartir con clave de idempotencia", () => {
+    test("la alta responde 201; la misma clave y cuerpo, 200 con Idempotent-Replayed y el mismo gasto, sin duplicar", async ({
+        request,
+    }) => {
+        const { group, ana_api, body } = await contractHome(request);
+        const key = randomUUID();
+        const first = await ana_api.splitRaw(body(), key);
+        expect(first.status).toBe(201);
+        expect(first.headers["idempotent-replayed"]).toBeUndefined();
+        const replay = await ana_api.splitRaw(body(), key);
+        expect(replay.status).toBe(200);
+        expect(replay.headers["idempotent-replayed"]).toBe("true");
+        expect(replay.body.id).toBe(first.body.id);
+        expect(replay.body.folio).toBe(first.body.folio);
+        expect((await ana_api.list(group.id)).total).toBe(1);
+    });
+
+    test("la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409 sin detalles", async ({
+        request,
+    }) => {
+        const { ana_api, body } = await contractHome(request);
+        const key = randomUUID();
+        const first = await ana_api.splitRaw(body(), key);
+        const other = await ana_api.splitRaw(body({ amountInCents: 9100 }), key);
+        expect(other.status).toBe(409);
+        expect(other.body.error?.code).toBe("conflict");
+        expect(other.body.error?.details).toBeUndefined();
+        expect(await ana_api.remove(first.body.id ?? "")).toBe(204);
+        const deleted = await ana_api.splitRaw(body(), key);
+        expect(deleted.status).toBe(409);
+        expect(deleted.body.error?.details).toBeUndefined();
+    });
+
+    for (const [length, status] of [
+        [7, 400],
+        [8, 201],
+        [64, 201],
+        [65, 400],
+    ] as const) {
+        test(`una clave de ${String(length)} caracteres responde ${String(status)}`, async ({ request }) => {
+            const { ana_api, body } = await contractHome(request);
+            const response = await ana_api.splitRaw(body(), "k".repeat(length));
+            expect(response.status).toBe(status);
+            if (status === 400) {
+                expect(detail(response)).toEqual({ field: "Idempotency-Key", message: "The value is invalid." });
+            }
+        });
+    }
+
+    test("un carácter fuera de [A-Za-z0-9_-] responde 400 con el detalle de la cabecera", async ({ request }) => {
+        const { ana_api, body } = await contractHome(request);
+        const response = await ana_api.splitRaw(body(), "clave con espacios");
+        expect(response.status).toBe(400);
+        expect(detail(response)?.field).toBe("Idempotency-Key");
+    });
+
+    test("POST /gastos no admite la clave: la ignora aunque venga mal formada", async ({ request }) => {
+        const { ana, luis, group, categories, ana_api } = await contractHome(request);
+        const response = await ana_api.createRaw(
+            {
+                groupId: group.id,
+                categoryId: categories["Alimentos"] ?? "",
+                description: "Directo",
+                amountInCents: 1000,
+                split: [
+                    { userId: ana.id, amountInCents: 400 },
+                    { userId: luis.id, amountInCents: 600 },
+                ],
+            },
+            "mal formada!",
+        );
+        expect(response.status).toBe(201);
+    });
+
+    test("un 422 no consume la clave: el mismo valor sirve después con un cuerpo válido", async ({ request }) => {
+        const { ana_api, body } = await contractHome(request);
+        const key = randomUUID();
+        const rejected = await ana_api.splitRaw(body({ categoryId: randomUUID() }), key);
+        expect(rejected.status).toBe(422);
+        const accepted = await ana_api.splitRaw(body(), key);
+        expect(accepted.status).toBe(201);
+    });
+
+    test("los gastos traen categoryName y la lista totalInCents de todo lo filtrado", async ({ request }) => {
+        const { ana, luis, group, categories, ana_api } = await contractHome(request);
+        const previous = previousMonthDay();
+        const seed = (description: string, category: string, amountInCents: number, date?: string) =>
+            ana_api.create({
+                groupId: group.id,
+                categoryId: categories[category] ?? "",
+                description,
+                amountInCents,
+                participants: [ana.id, luis.id],
+                ...(date === undefined ? {} : { date }),
+            });
+        const renta = await seed("Renta vieja", "Renta", 500_000, noonMexico(previous.civil));
+        await seed("Renta actual", "Renta", 600_000);
+        await seed("Despensa", "Alimentos", 123_456);
+        expect(renta.categoryName).toBe("Renta");
+        const all = await ana_api.list(group.id, { limit: "1" });
+        expect(all.data).toHaveLength(1);
+        expect(all.total).toBe(3);
+        expect(all.totalInCents).toBe(1_223_456);
+        const month = await ana_api.list(group.id, { mes: mexicoToday().slice(0, 7), limit: "1" });
+        expect(month.totalInCents).toBe(723_456);
+        const byCategory = await ana_api.list(group.id, { categoria: categories["Renta"] ?? "", limit: "1" });
+        expect(byCategory.totalInCents).toBe(1_100_000);
+        const both = await ana_api.list(group.id, {
+            mes: mexicoToday().slice(0, 7),
+            categoria: categories["Renta"] ?? "",
+        });
+        expect(both.totalInCents).toBe(600_000);
+        expect(both.data.every((item) => item.categoryName === "Renta")).toBe(true);
+    });
+});
+
+test.describe("gastos del grupo: cada reason del 422 por la API", () => {
+    const expectRejection = (response: RawExpenseResponse, reason: string, field: string) => {
+        expect(response.status).toBe(422);
+        expect(response.body.error?.details).toHaveLength(1);
+        expect(detail(response)).toMatchObject({ field, reason });
+        expect(detail(response)?.message).toMatch(ENGLISH_MESSAGE);
+    };
+
+    test("split_mismatch lleva participants en repartir y split en el alta directa y en la edición", async ({
+        request,
+    }) => {
+        const { ana, luis, group, categories, ana_api, body } = await contractHome(request);
+        expectRejection(
+            await ana_api.splitRaw(
+                body({
+                    splitType: "exact",
+                    participants: [
+                        { userId: ana.id, amountInCents: 100 },
+                        { userId: luis.id, amountInCents: 100 },
+                    ],
+                }),
+            ),
+            "split_mismatch",
+            "participants",
+        );
+        const direct = {
+            groupId: group.id,
+            categoryId: categories["Alimentos"] ?? "",
+            description: "Directo",
+            amountInCents: 9000,
+            split: [{ userId: ana.id, amountInCents: 100 }],
+        };
+        expectRejection(await ana_api.createRaw(direct), "split_mismatch", "split");
+        const created = await ana_api.splitRaw(body());
+        expectRejection(
+            await ana_api.updateRaw(created.body.id ?? "", {
+                amountInCents: 9500,
+                split: [{ userId: ana.id, amountInCents: 100 }],
+            }),
+            "split_mismatch",
+            "split",
+        );
+    });
+
+    test("unknown_category lleva categoryId en repartir y en la edición", async ({ request }) => {
+        const { ana_api, body } = await contractHome(request);
+        expectRejection(await ana_api.splitRaw(body({ categoryId: randomUUID() })), "unknown_category", "categoryId");
+        const created = await ana_api.splitRaw(body());
+        expectRejection(
+            await ana_api.updateRaw(created.body.id ?? "", { categoryId: randomUUID() }),
+            "unknown_category",
+            "categoryId",
+        );
+    });
+
+    test("not_a_member lleva paidBy, participants.<i>.userId y split.<i>.userId con el índice de la lista enviada", async ({
+        request,
+    }) => {
+        const { ana, luis, outsider, ana_api, body } = await contractHome(request);
+        expectRejection(await ana_api.splitRaw(body({ paidBy: outsider.id })), "not_a_member", "paidBy");
+        expectRejection(
+            await ana_api.splitRaw(body({ participants: [{ userId: ana.id }, { userId: outsider.id }] })),
+            "not_a_member",
+            "participants.1.userId",
+        );
+        expectRejection(
+            await ana_api.splitRaw(body({ participants: [{ userId: outsider.id }, { userId: luis.id }] })),
+            "not_a_member",
+            "participants.0.userId",
+        );
+        const created = await ana_api.splitRaw(body());
+        expectRejection(
+            await ana_api.updateRaw(created.body.id ?? "", {
+                amountInCents: 9000,
+                split: [
+                    { userId: ana.id, amountInCents: 4500 },
+                    { userId: outsider.id, amountInCents: 4500 },
+                ],
+            }),
+            "not_a_member",
+            "split.1.userId",
+        );
+    });
+
+    test("group_deleted: 422 con groupId para un miembro y 403 sin detalles para quien no pertenece", async ({
+        request,
+    }) => {
+        const { luis, outsider, api, group, body } = await contractHome(request);
+        const removed = await request.delete(`/api/v1/grupohogares/${group.id}`, {
+            headers: { Authorization: `Bearer ${api.token}` },
+        });
+        expect(removed.status()).toBe(204);
+        const member = await (await expensesApi(request, luis)).splitRaw(body({ participants: [{ userId: luis.id }] }));
+        expectRejection(member, "group_deleted", "groupId");
+        const stranger = await (
+            await expensesApi(request, outsider)
+        ).splitRaw(body({ participants: [{ userId: outsider.id }] }));
+        expect(stranger.status).toBe(403);
+        expect(stranger.body.error?.details).toBeUndefined();
+    });
+
+    test("unknown_shopping_list y split_required llegan en la edición", async ({ request }) => {
+        const { ana_api, body } = await contractHome(request);
+        const created = await ana_api.splitRaw(body());
+        expectRejection(
+            await ana_api.updateRaw(created.body.id ?? "", { shoppingListId: randomUUID() }),
+            "unknown_shopping_list",
+            "shoppingListId",
+        );
+        expectRejection(
+            await ana_api.updateRaw(created.body.id ?? "", { amountInCents: 9500 }),
+            "split_required",
+            "split",
+        );
+    });
+
+    test("share_below_minimum con partes iguales: 2 centavos entre 2 se acepta; 1 entre 2 y 2 entre 3 no; 3 entre 3 se acepta", async ({
+        request,
+    }) => {
+        const { ana, luis, rea, ana_api, body } = await contractHome(request);
+        const two = [{ userId: ana.id }, { userId: luis.id }];
+        const three = [...two, { userId: rea.id }];
+        expect((await ana_api.splitRaw(body({ amountInCents: 2, participants: two }))).status).toBe(201);
+        expectRejection(
+            await ana_api.splitRaw(body({ amountInCents: 1, participants: two })),
+            "share_below_minimum",
+            "participants",
+        );
+        expectRejection(
+            await ana_api.splitRaw(body({ amountInCents: 2, participants: three })),
+            "share_below_minimum",
+            "participants",
+        );
+        expect((await ana_api.splitRaw(body({ amountInCents: 3, participants: three }))).status).toBe(201);
+    });
+
+    test("la edición con una parte de 0 responde 400 y no 422", async ({ request }) => {
+        const { ana, luis, ana_api, body } = await contractHome(request);
+        const created = await ana_api.splitRaw(body());
+        const response = await ana_api.updateRaw(created.body.id ?? "", {
+            amountInCents: 9000,
+            split: [
+                { userId: ana.id, amountInCents: 9000 },
+                { userId: luis.id, amountInCents: 0 },
+            ],
+        });
+        expect(response.status).toBe(400);
+        expect(detail(response)?.field).toBe("split.1.amountInCents");
+    });
+});
+
+test.describe("gastos del grupo: contrato en la interfaz", () => {
+    test("el total sale de totalInCents: 25 gastos en dos páginas dan la misma cifra y con categoría y mes coincide con la API", async ({
+        page,
+        request,
+    }) => {
+        const { ana, group, categories, ana_api } = await home(request, page);
+        for (let i = 1; i <= 25; i++) {
+            await ana_api.create({
+                groupId: group.id,
+                categoryId: categories[i <= 5 ? "Renta" : "Otros"] ?? "",
+                description: `Gasto ${String(i)}`,
+                amountInCents: i * 100,
+                participants: [ana.id],
+            });
+        }
+        const reportCalls: string[] = [];
+        page.on("request", (req) => {
+            if (req.url().includes("/reportes/distribucion-gastos")) {
+                reportCalls.push(req.url());
+            }
+        });
+        await open(page, ana, "/gastos-grupo");
+        await expect(rows(page)).toHaveCount(20);
+        await expect(page.getByTestId("period-total")).toHaveText("$325.00");
+        await page.getByRole("button", { name: /^Siguiente/ }).click();
+        await expect(rows(page)).toHaveCount(5);
+        await expect(page.getByTestId("period-total")).toHaveText("$325.00");
+        await page.getByLabel("Categoría", { exact: true }).selectOption({ label: "Renta" });
+        const filtered = await ana_api.list(group.id, {
+            mes: mexicoToday().slice(0, 7),
+            categoria: categories["Renta"] ?? "",
+        });
+        expect(filtered.totalInCents).toBe(1500);
+        await expect(page.getByTestId("period-total")).toHaveText("$15.00");
+        expect(reportCalls).toHaveLength(0);
+    });
+
+    test("la categoría se ve en la lista y en el detalle aunque el catálogo no responda", async ({ page, request }) => {
+        const { ana, group, categories, ana_api } = await home(request, page);
+        const expense = await ana_api.create({
+            groupId: group.id,
+            categoryId: categories["Renta"] ?? "",
+            description: "Despensa del mes",
+            amountInCents: 50_000,
+            participants: [ana.id],
+        });
+        await page.route("**/api/v1/categoriagastos**", (route) => route.abort());
+        await open(page, ana, "/gastos-grupo");
+        await expect(rowOf(page, "Despensa del mes")).toContainText("Renta");
+        await page.goto(`/gastos-grupo/${expense.id}`);
+        await expect(page.getByTestId("expense-category")).toHaveText("Renta");
+    });
+
+    test("una categoría «Unknown» del servidor no se muestra en la lista ni en el detalle", async ({
+        page,
+        request,
+    }) => {
+        const { ana, group, categories, ana_api } = await home(request, page);
+        const expense = await ana_api.create({
+            groupId: group.id,
+            categoryId: categories["Renta"] ?? "",
+            description: "Sin nombre de categoría",
+            amountInCents: 50_000,
+            participants: [ana.id],
+        });
+        await page.route(/\/api\/v1\/gastos(\/[0-9a-f-]{36})?(\?.*)?$/, async (route) => {
+            const response = await route.fetch();
+            const data = (await response.json()) as { data?: object[]; categoryName?: string };
+            const patched =
+                data.data === undefined
+                    ? { ...data, categoryName: "Unknown" }
+                    : { ...data, data: data.data.map((item) => ({ ...item, categoryName: "Unknown" })) };
+            await route.fulfill({ response, json: patched });
+        });
+        await open(page, ana, "/gastos-grupo");
+        await expect(rowOf(page, "Sin nombre de categoría")).toBeVisible();
+        await expect(page.locator("body")).not.toContainText("Unknown");
+        await page.goto(`/gastos-grupo/${expense.id}`);
+        await expect(page.getByRole("heading", { name: "Sin nombre de categoría", level: 1 })).toBeVisible();
+        await expect(page.getByTestId("expense-category")).toHaveText("");
+        await expect(page.locator("body")).not.toContainText("Unknown");
+    });
+
+    test("$0.02 entre tres personas no envía y muestra la frase; $0.03 sí envía", async ({ page, request }) => {
+        const { ana, group, ana_api } = await home(request, page);
+        await open(page, ana, "/gastos-grupo/nuevo");
+        const posts = countPosts(page);
+        await fillForm(page, "Chicle", "0.02");
+        const dialog = page.getByRole("dialog");
+        await expect(dialog.getByTestId("split-blocking")).toHaveText(/Cada persona debe recibir al menos \$0\.01\./);
+        await expect(page.getByTestId("zero-note")).toHaveCount(0);
+        await page.getByRole("button", { name: "Guardar gasto del grupo" }).click();
+        await expect(dialog.getByTestId("split-blocking")).toBeFocused();
+        expect(posts).toHaveLength(0);
+        await page.getByLabel("Monto total").fill("0.03");
+        await expect(dialog.getByTestId("split-blocking")).toHaveCount(0);
+        await page.getByRole("button", { name: "Guardar gasto del grupo" }).click();
+        await expect(toast(page, "Gasto registrado.")).toBeVisible();
+        expect(posts).toHaveLength(1);
+        expect((await ana_api.list(group.id)).data[0]?.participations.map((part) => part.amountInCents)).toEqual([
+            1, 1, 1,
+        ]);
+    });
+
+    test("un 422 unknown_category simulado enlaza el select con su texto y lo enfoca", async ({ page, request }) => {
+        const { ana } = await home(request, page);
+        await page.route("**/api/v1/gastos/repartir", (route) =>
+            route.fulfill({
+                status: 422,
+                json: {
+                    error: {
+                        code: "unprocessable_entity",
+                        message: "The request parameters could not be processed.",
+                        details: [
+                            {
+                                field: "categoryId",
+                                reason: "unknown_category",
+                                message: "The category does not exist.",
+                            },
+                        ],
+                    },
+                },
+            }),
+        );
+        await open(page, ana, "/gastos-grupo/nuevo");
+        await fillForm(page, "Cena", "90.00");
+        await page.getByRole("button", { name: "Guardar gasto del grupo" }).click();
+        const dialog = page.getByRole("dialog");
+        const select = dialog.getByLabel("Categoría", { exact: true });
+        await expect(dialog.getByText("Esa categoría ya no existe. Elige otra.")).toBeVisible();
+        await expect(select).toHaveAttribute("aria-invalid", "true");
+        await expect(select).toBeFocused();
+        await expect(dialog).not.toContainText("The category does not exist.");
+    });
+
+    test("tras perder la respuesta el reintento reutiliza la clave, el servidor devuelve el gasto y queda uno solo", async ({
+        page,
+        request,
+    }) => {
+        const { ana, group, ana_api } = await home(request, page);
+        const keys: string[] = [];
+        let attempts = 0;
+        await page.route("**/api/v1/gastos/repartir", async (route) => {
+            keys.push(route.request().headers()["idempotency-key"] ?? "");
+            attempts += 1;
+            if (attempts === 1) {
+                await route.fetch();
+                await route.abort("connectionreset");
+                return;
+            }
+            await route.continue();
+        });
+        await open(page, ana, "/gastos-grupo/nuevo");
+        await fillForm(page, "Gas", "50.00");
+        await page.getByRole("button", { name: "Guardar gasto del grupo" }).click();
+        await expect(
+            page.getByText("No pudimos confirmar si el gasto se guardó. Puedes volver a enviarlo"),
+        ).toBeVisible();
+        await page.getByRole("button", { name: "Guardar gasto del grupo" }).click();
+        await expect(toast(page, "Gasto registrado.")).toBeVisible();
+        expect(keys).toHaveLength(2);
+        expect(keys[0]).toMatch(UUID_KEY);
+        expect(keys[1]).toBe(keys[0]);
+        expect((await ana_api.list(group.id)).total).toBe(1);
+    });
+
+    test("un 409 simulado muestra el aviso y deja reenviar con otra clave", async ({ page, request }) => {
+        const { ana } = await home(request, page);
+        const keys: string[] = [];
+        let attempts = 0;
+        await page.route("**/api/v1/gastos/repartir", async (route) => {
+            keys.push(route.request().headers()["idempotency-key"] ?? "");
+            attempts += 1;
+            if (attempts === 1) {
+                await route.fulfill({
+                    status: 409,
+                    json: { error: { code: "conflict", message: "The request conflicts with the current state." } },
+                });
+                return;
+            }
+            await route.continue();
+        });
+        await open(page, ana, "/gastos-grupo/nuevo");
+        await fillForm(page, "Gas", "50.00");
+        await page.getByRole("button", { name: "Guardar gasto del grupo" }).click();
+        const dialog = page.getByRole("dialog");
+        await expect(dialog.getByText("Este envío ya se había guardado y el gasto cambió o se eliminó.")).toBeVisible();
+        await expect(page.getByRole("button", { name: "Guardar gasto del grupo" })).not.toHaveAttribute(
+            "aria-disabled",
+            "true",
+        );
+        await page.getByRole("button", { name: "Guardar gasto del grupo" }).click();
+        await expect(toast(page, "Gasto registrado.")).toBeVisible();
+        expect(keys[1]).not.toBe(keys[0]);
     });
 });

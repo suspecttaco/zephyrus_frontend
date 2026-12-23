@@ -6,6 +6,7 @@ export interface SeededExpense {
     id: string;
     folio: string;
     paidBy: string;
+    categoryName: string;
     amountInCents: number;
     participations: { userId: string; amountInCents: number }[];
 }
@@ -20,11 +21,32 @@ export interface ExpenseSeed {
     paidBy?: string;
 }
 
+export interface RawExpenseResponse {
+    status: number;
+    headers: Record<string, string>;
+    body: {
+        id?: string;
+        folio?: string;
+        error?: {
+            code: string;
+            message: string;
+            details?: { field: string; message: string; reason?: string }[];
+        };
+    };
+}
+
 export interface ExpensesApiSession {
     token: string;
     create(seed: ExpenseSeed): Promise<SeededExpense>;
     tryCreate(data: object): Promise<RawResponse>;
-    list(groupId: string, query?: Record<string, string>): Promise<{ data: SeededExpense[]; total: number }>;
+    splitRaw(data: object, key?: string): Promise<RawExpenseResponse>;
+    createRaw(data: object, key?: string): Promise<RawExpenseResponse>;
+    updateRaw(id: string, data: object): Promise<RawExpenseResponse>;
+    remove(id: string): Promise<number>;
+    list(
+        groupId: string,
+        query?: Record<string, string>,
+    ): Promise<{ data: SeededExpense[]; total: number; totalInCents: number }>;
     status(id: string): Promise<number>;
 }
 
@@ -40,8 +62,21 @@ export async function categoryIds(request: APIRequestContext, user: TestUser): P
 export async function expensesApi(request: APIRequestContext, user: TestUser): Promise<ExpensesApiSession> {
     const token = await loginViaApi(request, user);
     const headers = { Authorization: `Bearer ${token}` };
+    const raw = async (response: Awaited<ReturnType<APIRequestContext["post"]>>): Promise<RawExpenseResponse> => ({
+        status: response.status(),
+        headers: response.headers(),
+        body: (await response.json().catch(() => ({}))) as RawExpenseResponse["body"],
+    });
+    const withKey = (key?: string) => (key === undefined ? headers : { ...headers, "Idempotency-Key": key });
     return {
         token,
+        splitRaw: async (data, key) =>
+            raw(await request.post("/api/v1/gastos/repartir", { headers: withKey(key), data })),
+        createRaw: async (data, key) => raw(await request.post("/api/v1/gastos", { headers: withKey(key), data })),
+        updateRaw: async (id, data) => raw(await request.patch(`/api/v1/gastos/${id}`, { headers, data })),
+        async remove(id) {
+            return (await request.delete(`/api/v1/gastos/${id}`, { headers })).status();
+        },
         async create(seed) {
             const { participants, ...rest } = seed;
             const response = await request.post("/api/v1/gastos/repartir", {
@@ -63,7 +98,7 @@ export async function expensesApi(request: APIRequestContext, user: TestUser): P
         async list(groupId, query = {}) {
             const params = new URLSearchParams({ grupo: groupId, limit: "100", ...query });
             const response = await request.get(`/api/v1/gastos?${params.toString()}`, { headers });
-            return (await response.json()) as { data: SeededExpense[]; total: number };
+            return (await response.json()) as { data: SeededExpense[]; total: number; totalInCents: number };
         },
         async status(id) {
             return (await request.get(`/api/v1/gastos/${id}`, { headers })).status();
