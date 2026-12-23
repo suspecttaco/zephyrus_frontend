@@ -1,4 +1,4 @@
-import { type MemberDirectory } from "@app/core/groups";
+import { fallbackName, type MemberDirectory } from "@app/core/groups";
 
 export interface Person {
     id: string;
@@ -17,4 +17,9 @@ export function personOf(id: string, me: string | null, directory: MemberDirecto
         isMe,
         known: isMe || directory.knownName(id) !== null,
     };
+}
+
+// Las iniciales del avatar salen del nombre real aunque la fila diga «Tú».
+export function plainName(id: string, directory: MemberDirectory): string {
+    return directory.knownName(id) ?? fallbackName(id);
 }

@@ -1,18 +1,25 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { statusMeta } from "@app/core/household-debts";
-import { BadgeComponent } from "@app/shared";
+import { debtChipClasses, type DebtChipSize } from "@app/shared";
 
 @Component({
     selector: "zx-debt-status",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [BadgeComponent],
     host: { class: "inline-block" },
-    template: `<zx-badge [tone]="meta().tone" [icon]="meta().icon" data-testid="status-badge">{{
-        meta().label
-    }}</zx-badge>`,
+    template: `
+        <span [class]="classes()" data-testid="status-badge">
+            @if (icon()) {
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">{{ meta().icon }}</span>
+            }
+            <span>{{ meta().label }}</span>
+        </span>
+    `,
 })
 export class DebtStatusComponent {
     readonly status = input.required<string>();
+    readonly size = input<DebtChipSize>("row");
+    readonly icon = input(false);
 
     protected readonly meta = computed(() => statusMeta(this.status()));
+    protected readonly classes = computed(() => debtChipClasses(this.meta().tone, this.size()));
 }

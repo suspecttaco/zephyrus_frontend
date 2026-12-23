@@ -2,17 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, un
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ActiveGroup } from "@app/core/groups";
-import {
-    buttonClasses,
-    ChipGroupComponent,
-    EmptyStateComponent,
-    ErrorStateComponent,
-    PaginationComponent,
-    SkeletonComponent,
-    type ChipOption,
-} from "@app/shared";
+import { buttonClasses, EmptyStateComponent, ErrorStateComponent } from "@app/shared";
+import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { DebtRowComponent } from "./debt-row.component";
 import type { DebtsContext } from "./debts-context";
+import { DebtsFiltersComponent } from "./debts-filters.component";
 import {
     clampPage,
     parseListParams,
@@ -23,6 +17,7 @@ import {
     type ParticipationParam,
     type StateParam,
 } from "./debts-params";
+import { DebtsSkeletonComponent } from "./debts-skeleton.component";
 import { DebtsState } from "./debts-state.service";
 import { DEBT_TEXTS } from "./debts-texts";
 
@@ -32,33 +27,27 @@ const MAX_STAGGER = 8;
     selector: "zx-debts-list",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        ChipGroupComponent,
         DebtRowComponent,
+        DebtsFiltersComponent,
+        DebtsSkeletonComponent,
         EmptyStateComponent,
         ErrorStateComponent,
-        PaginationComponent,
+        MovementsPagerComponent,
         RouterLink,
-        SkeletonComponent,
     ],
-    host: { class: "block" },
+    host: { class: "block min-w-0" },
     template: `
         <section
-            class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
-            aria-labelledby="debts-list-heading"
+            class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+            [attr.aria-label]="texts.listTitle"
             [attr.aria-busy]="state.list.state().status === 'loading'"
         >
-            <h2 id="debts-list-heading" class="font-headline text-title-lg text-on-surface">{{ texts.listTitle }}</h2>
-            <zx-chip-group
-                [label]="texts.stateLabel"
-                [options]="stateOptions"
-                [value]="params().state"
-                (valueChange)="changeState($event)"
-            />
-            <zx-chip-group
-                [label]="texts.participationLabel"
-                [options]="participationOptions"
-                [value]="params().participation"
-                (valueChange)="changeParticipation($event)"
+            <h2 class="font-headline text-title-lg text-on-surface">{{ texts.listTitle }}</h2>
+            <zx-debts-filters
+                [state]="params().state"
+                [participation]="params().participation"
+                (stateChange)="changeState($event)"
+                (participationChange)="changeParticipation($event)"
             />
             @if (state.list.state().status === "error") {
                 <zx-error-state [compact]="true" [error]="state.list.state().error" (retry)="state.reload('list')" />
@@ -87,27 +76,27 @@ const MAX_STAGGER = 8;
                     }
                 } @else {
                     <ul
-                        class="zx-content-in m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
+                        class="zx-content-in m-0 flex list-none flex-col gap-gutter-sm p-0"
                         [attr.aria-label]="texts.listRegion"
                     >
                         @for (item of page.data; track item.id; let index = $index) {
-                            <li class="zx-item-in" [style.--zx-index]="stagger(index)">
+                            <li class="zx-item-in min-w-0" [style.--zx-index]="stagger(index)">
                                 <zx-debt-row [debt]="item" />
                             </li>
                         }
                     </ul>
                     @if (page.totalPages > 1) {
-                        <zx-pagination
-                            class="mt-gutter-lg"
-                            [page]="page.page"
-                            [totalPages]="page.totalPages"
-                            [label]="texts.paginationLabel"
-                            (pageChange)="goToPage($event)"
-                        />
+                        <div class="flex justify-end" data-testid="debts-pager">
+                            <zx-movements-pager
+                                [page]="page.page"
+                                [totalPages]="page.totalPages"
+                                (pageChange)="goToPage($event)"
+                            />
+                        </div>
                     }
                 }
             } @else {
-                <zx-skeleton kind="list" [rows]="4" />
+                <zx-debts-skeleton kind="rows" />
             }
         </section>
     `,
@@ -122,12 +111,6 @@ export class DebtsListComponent {
     protected readonly texts = DEBT_TEXTS;
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly primaryClasses = buttonClasses("primary");
-    protected readonly stateOptions: readonly ChipOption[] = (Object.keys(DEBT_TEXTS.stateOptions) as StateParam[]).map(
-        (value) => ({ value, label: DEBT_TEXTS.stateOptions[value] }),
-    );
-    protected readonly participationOptions: readonly ChipOption[] = (
-        Object.keys(DEBT_TEXTS.participationOptions) as ParticipationParam[]
-    ).map((value) => ({ value, label: DEBT_TEXTS.participationOptions[value] }));
 
     readonly ctx = input.required<DebtsContext>();
 

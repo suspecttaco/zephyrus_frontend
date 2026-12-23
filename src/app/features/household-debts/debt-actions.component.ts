@@ -40,6 +40,19 @@ import type { Person } from "./people";
 const REASON_LIMIT = 500;
 const PANELS: readonly DebtAction[] = ["collect", "dispute", "resolve"];
 
+const BUTTON =
+    "inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full font-label text-label-lg transition duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-60 active:scale-[0.98] motion-reduce:active:scale-100";
+// El mockup dibuja «Disputar» como botón de contorno; el resto sigue su estilo: primario para cobrar y resolver, error para anular.
+const BUTTONS = {
+    collect: `${BUTTON} bg-primary px-gutter-lg text-on-primary hover:opacity-95`,
+    resolve: `${BUTTON} bg-primary px-gutter-lg text-on-primary hover:opacity-95`,
+    dispute: `${BUTTON} border border-outline-variant bg-surface px-gutter-lg text-on-surface hover:bg-surface-container`,
+    withdraw: `${BUTTON} border border-outline-variant bg-surface px-gutter-lg text-on-surface hover:bg-surface-container`,
+    cancel: `${BUTTON} bg-error-container px-gutter-md text-on-error-container hover:opacity-90`,
+} satisfies Record<DebtAction, string>;
+const WEIGHT: Record<DebtAction, number> = { cancel: 0, withdraw: 1, dispute: 1, collect: 2, resolve: 2 };
+const ICONS: Partial<Record<DebtAction, string>> = { dispute: "gavel" };
+
 const VARIANTS = {
     collect: "primary",
     cancel: "destructive",
@@ -67,48 +80,73 @@ function isPanel(action: DebtAction): action is PanelAction {
     template: `
         @if (visible()) {
             <section
-                class="zx-item-in flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
-                aria-labelledby="debt-actions-heading"
+                class="zx-item-in flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+                [attr.aria-label]="texts.actionsTitle"
             >
-                <h2 id="debt-actions-heading" class="font-headline text-title-lg text-on-surface">
-                    {{ texts.actionsTitle }}
-                </h2>
-                @if (actingAsManager()) {
-                    <zx-alert variant="info" icon="manage_accounts" data-testid="acting-as-manager">{{
-                        texts.actingAsManager
-                    }}</zx-alert>
-                }
-                @if (waiting(); as text) {
-                    <p class="m-0 text-body-md text-on-surface-variant" data-testid="waiting">{{ text }}</p>
-                }
-                @if (cancelNote()) {
-                    <p class="m-0 text-body-md text-on-surface-variant" data-testid="cancel-note">
-                        {{ texts.waiting.has_collections_no_cancel() }}
-                    </p>
-                }
-                @if (actions().length > 0) {
-                    <div
-                        class="flex flex-col gap-gutter-sm sm:flex-row sm:flex-wrap"
-                        role="group"
-                        [attr.aria-label]="texts.actionsTitle"
-                    >
-                        @for (action of actions(); track action) {
-                            <button
-                                zxButton
-                                type="button"
-                                [attr.data-testid]="'action-' + action"
-                                [variant]="variantOf(action)"
-                                [loading]="busy() === action"
-                                [loadingLabel]="texts.working"
-                                [blocked]="busy() !== null && busy() !== action"
-                                [attr.aria-expanded]="isPanelAction(action) ? panel() === action : null"
-                                (click)="choose(action)"
+                <div class="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex min-w-0 flex-col gap-1">
+                        <h2 id="debt-actions-heading" class="font-headline text-title-lg text-on-surface">
+                            {{ texts.actionsTitle }}
+                        </h2>
+                        @if (actingAsManager()) {
+                            <zx-alert variant="info" icon="manage_accounts" data-testid="acting-as-manager">{{
+                                texts.actingAsManager
+                            }}</zx-alert>
+                        }
+                        @if (waiting(); as text) {
+                            <p
+                                class="m-0 font-body text-body-md text-on-surface-variant [overflow-wrap:anywhere]"
+                                data-testid="waiting"
                             >
-                                {{ texts.actionLabels[action] }}
-                            </button>
+                                {{ text }}
+                            </p>
+                        } @else if (disputeHelp()) {
+                            <p class="m-0 font-body text-body-md text-on-surface-variant" data-testid="actions-help">
+                                {{ texts.disputeHelp }}
+                            </p>
+                        }
+                        @if (cancelNote()) {
+                            <p
+                                class="m-0 font-body text-body-md text-on-surface-variant [overflow-wrap:anywhere]"
+                                data-testid="cancel-note"
+                            >
+                                {{ texts.waiting.has_collections_no_cancel() }}
+                            </p>
                         }
                     </div>
-                }
+                    @if (actions().length > 0) {
+                        <div
+                            class="flex flex-wrap items-center gap-gutter-sm sm:shrink-0"
+                            role="group"
+                            [attr.aria-label]="texts.actionsTitle"
+                        >
+                            @for (action of sorted(); track action) {
+                                <button
+                                    type="button"
+                                    [class]="buttonClasses(action)"
+                                    [attr.data-testid]="'action-' + action"
+                                    [attr.aria-disabled]="busy() !== null ? 'true' : null"
+                                    [attr.aria-busy]="busy() === action ? 'true' : null"
+                                    [attr.aria-expanded]="isPanelAction(action) ? panel() === action : null"
+                                    (click)="busy() === null && choose(action)"
+                                >
+                                    @if (busy() === action) {
+                                        <span
+                                            class="material-symbols-outlined animate-spin text-[18px] motion-reduce:animate-none"
+                                            aria-hidden="true"
+                                            >progress_activity</span
+                                        >
+                                    } @else if (iconOf(action); as icon) {
+                                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{
+                                            icon
+                                        }}</span>
+                                    }
+                                    <span>{{ busy() === action ? texts.working : texts.actionLabels[action] }}</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
                 <div class="grid empty:hidden">
                     @if (panel(); as open) {
                         <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
@@ -255,6 +293,10 @@ export class DebtActionsComponent {
 
     protected readonly texts = DEBT_TEXTS;
     protected readonly isPanelAction = isPanel;
+    protected readonly sorted = computed(() =>
+        [...this.actions()].sort((first, second) => WEIGHT[first] - WEIGHT[second]),
+    );
+    protected readonly disputeHelp = computed(() => this.actions().includes("dispute"));
     protected readonly panel = signal<PanelAction | null>(null);
     protected readonly amount = signal("");
     protected readonly reason = signal("");
@@ -316,6 +358,14 @@ export class DebtActionsComponent {
 
     protected variantOf(action: DebtAction): ButtonVariant {
         return VARIANTS[action];
+    }
+
+    protected buttonClasses(action: DebtAction): string {
+        return BUTTONS[action];
+    }
+
+    protected iconOf(action: DebtAction): string | undefined {
+        return ICONS[action];
     }
 
     protected choose(action: DebtAction): void {

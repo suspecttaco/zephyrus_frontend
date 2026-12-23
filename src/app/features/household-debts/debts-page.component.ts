@@ -3,101 +3,136 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
-import {
-    AlertComponent,
-    buttonClasses,
-    EmptyStateComponent,
-    ErrorStateComponent,
-    PageHeaderComponent,
-    SkeletonComponent,
-} from "@app/shared";
+import { AlertComponent, EmptyStateComponent, ErrorStateComponent, HeaderContext } from "@app/shared";
+import { BackToGroupComponent } from "../groups/back-to-group.component";
+import { GroupPanelLink } from "../groups/group-panel-link.service";
 import { contextFor, roleStateOf } from "./debts-context";
 import { DebtsListComponent } from "./debts-list.component";
 import { parseHogar } from "./debts-params";
+import { DebtsSkeletonComponent } from "./debts-skeleton.component";
 import { DebtsState } from "./debts-state.service";
 import { DebtsSummaryComponent } from "./debts-summary.component";
 import { DEBT_TEXTS } from "./debts-texts";
+
+const PILL =
+    "inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full font-label text-label-lg transition duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const OUTLINE = `${PILL} border border-outline-variant bg-surface px-gutter-md text-on-surface hover:bg-surface-container`;
+const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-95`;
 
 @Component({
     selector: "zx-debts-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AlertComponent,
+        BackToGroupComponent,
         DebtsListComponent,
+        DebtsSkeletonComponent,
         DebtsSummaryComponent,
         EmptyStateComponent,
         ErrorStateComponent,
-        PageHeaderComponent,
         RouterLink,
-        SkeletonComponent,
     ],
     providers: [DebtsState],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo que incluye ese relleno.
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        <zx-page-header [title]="texts.title" [subtitle]="subtitle()">
-            @if (ready()) {
-                <button
-                    zxPageActions
-                    type="button"
-                    data-testid="refresh"
-                    [class]="secondaryClasses"
-                    [attr.aria-busy]="state.busy() ? 'true' : null"
-                    (click)="state.reloadAll()"
+        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
+            <zx-back-to-group />
+            @if (active.status() === "idle" || active.status() === "loading" || consuming()) {
+                <zx-debts-skeleton kind="opening" />
+                <zx-debts-skeleton kind="summary" />
+                <zx-debts-skeleton kind="rows" />
+            } @else {
+                <section
+                    class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg sm:flex-row sm:items-center sm:justify-between sm:p-gutter-xl"
+                    data-testid="debts-opening"
                 >
-                    <span
-                        class="material-symbols-outlined text-title-md"
-                        [class.animate-spin]="state.busy()"
-                        [class.motion-reduce:animate-none]="state.busy()"
-                        aria-hidden="true"
-                        >refresh</span
-                    >
-                    {{ texts.refresh }}
-                </button>
-            }
-            @if (ready() && ctx().canWrite) {
-                <a zxPageActions [class]="primaryClasses" routerLink="/deudas/nueva" data-testid="register-debt">{{
-                    texts.registerDebt
-                }}</a>
-            }
-        </zx-page-header>
+                    <div class="flex min-w-0 flex-col gap-gutter-xs">
+                        <span
+                            class="font-label text-label-md uppercase tracking-wider text-on-surface-variant [overflow-wrap:anywhere]"
+                            data-testid="debts-kicker"
+                            >{{ kicker() }}</span
+                        >
+                        <h1 class="font-headline text-headline-lg text-balance text-on-surface">{{ texts.title }}</h1>
+                        <p class="font-body text-body-md text-pretty text-on-surface-variant" data-testid="help">
+                            {{ texts.help }}
+                        </p>
+                    </div>
+                    @if (ready()) {
+                        <div class="flex shrink-0 flex-wrap items-center gap-gutter-sm">
+                            <a [class]="outlineClasses" routerLink="/prestamos" data-testid="loans-link">
+                                <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
+                                    >trending_up</span
+                                >
+                                <span>{{ texts.loans }}</span>
+                            </a>
+                            <button
+                                type="button"
+                                [class]="outlineClasses"
+                                data-testid="refresh"
+                                [attr.aria-busy]="state.busy() ? 'true' : null"
+                                (click)="state.reloadAll()"
+                            >
+                                <span
+                                    class="material-symbols-outlined text-[18px]"
+                                    [class.animate-spin]="state.busy()"
+                                    [class.motion-reduce:animate-none]="state.busy()"
+                                    aria-hidden="true"
+                                    >refresh</span
+                                >
+                                <span>{{ texts.refresh }}</span>
+                            </button>
+                            @if (ctx().canWrite) {
+                                <a [class]="primaryClasses" routerLink="/deudas/nueva" data-testid="register-debt">
+                                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                                    <span>{{ texts.registerDebt }}</span>
+                                </a>
+                            }
+                        </div>
+                    }
+                </section>
 
-        @if (active.status() === "error") {
-            <zx-error-state (retry)="active.refresh()" />
-        } @else if (active.status() === "idle" || active.status() === "loading" || consuming()) {
-            <zx-skeleton kind="card" [rows]="3" />
-        } @else if (active.activeId() === null) {
-            <zx-empty-state icon="family_restroom" [title]="texts.noHouseTitle" [message]="texts.noHouseMessage">
-                <a [class]="secondaryClasses" routerLink="/grupo">{{ texts.goToGroup }}</a>
-            </zx-empty-state>
-        } @else {
-            <p class="m-0 text-body-md text-on-surface-variant [overflow-wrap:anywhere]" data-testid="help">
-                {{ texts.help }}
-            </p>
-            <div class="grid empty:hidden">
-                @if (readOnly()) {
-                    <div class="zx-pane zx-pane-in-forward">
-                        <div class="min-h-0">
-                            <zx-alert variant="info" icon="visibility" data-testid="read-only-note">{{
-                                texts.readOnlyNote
-                            }}</zx-alert>
-                        </div>
+                @if (active.status() === "error") {
+                    <zx-error-state (retry)="active.refresh()" />
+                } @else if (active.activeId() === null) {
+                    <zx-empty-state
+                        icon="family_restroom"
+                        [title]="texts.noHouseTitle"
+                        [message]="texts.noHouseMessage"
+                    >
+                        <a [class]="outlineClasses" routerLink="/grupo">{{ texts.goToGroup }}</a>
+                    </zx-empty-state>
+                } @else {
+                    <div class="grid empty:hidden">
+                        @if (readOnly()) {
+                            <div class="zx-pane zx-pane-in-forward">
+                                <div class="min-h-0">
+                                    <zx-alert variant="info" icon="visibility" data-testid="read-only-note">{{
+                                        texts.readOnlyNote
+                                    }}</zx-alert>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <zx-debts-summary [state]="state.summary.state()" (retry)="state.reload('summary')" />
+                    <zx-debts-list [ctx]="ctx()" />
+                    <div class="grid empty:hidden">
+                        @if (showParticipationNote()) {
+                            <div class="zx-pane zx-pane-in-forward">
+                                <div class="min-h-0">
+                                    <p
+                                        class="m-0 text-body-md text-on-surface-variant"
+                                        data-testid="participation-note"
+                                    >
+                                        {{ texts.participationNote }}
+                                    </p>
+                                </div>
+                            </div>
+                        }
                     </div>
                 }
-            </div>
-            <zx-debts-summary [state]="state.summary.state()" (retry)="state.reload('summary')" />
-            <zx-debts-list [ctx]="ctx()" />
-            <div class="grid empty:hidden">
-                @if (showParticipationNote()) {
-                    <div class="zx-pane zx-pane-in-forward">
-                        <div class="min-h-0">
-                            <p class="m-0 text-body-md text-on-surface-variant" data-testid="participation-note">
-                                {{ texts.participationNote }}
-                            </p>
-                        </div>
-                    </div>
-                }
-            </div>
-        }
+            }
+        </div>
     `,
 })
 export class DebtsPageComponent {
@@ -105,14 +140,16 @@ export class DebtsPageComponent {
     private readonly directory = inject(MemberDirectory);
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
+    private readonly headerContext = inject(HeaderContext);
+    private readonly panel = inject(GroupPanelLink);
     private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
     private consumed = false;
 
     protected readonly state = inject(DebtsState);
     protected readonly active = inject(ActiveGroup);
     protected readonly texts = DEBT_TEXTS;
-    protected readonly primaryClasses = buttonClasses("primary");
-    protected readonly secondaryClasses = buttonClasses("secondary");
+    protected readonly primaryClasses = PRIMARY;
+    protected readonly outlineClasses = OUTLINE;
     protected readonly consuming = computed(() => this.query().has("hogar"));
     protected readonly ready = computed(
         () => this.active.status() === "ready" && this.active.activeId() !== null && !this.consuming(),
@@ -123,12 +160,21 @@ export class DebtsPageComponent {
         () => this.ready() && (this.auth.role() === "READER" || (this.roleReady() && !this.ctx().canWrite)),
     );
     protected readonly showParticipationNote = computed(() => this.ready() && this.roleReady() && !this.ctx().manager);
-    protected readonly subtitle = computed(() => {
+    protected readonly kicker = computed(() => {
         const name = this.active.active()?.name;
-        return name === undefined ? undefined : this.texts.household(name);
+        return name === undefined ? this.texts.kickerFallback : this.texts.kicker(name);
     });
 
     constructor() {
+        effect((onCleanup) => {
+            onCleanup(
+                this.headerContext.connect({
+                    title: DEBT_TEXTS.shellTitle,
+                    backLabel: DEBT_TEXTS.backToHome,
+                    backLink: this.panel.url(),
+                }),
+            );
+        });
         effect(() => {
             const id = this.active.activeId();
             if (this.ready() && id !== null) {
