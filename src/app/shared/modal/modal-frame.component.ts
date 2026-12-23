@@ -34,7 +34,8 @@ const SHEET_GAP_PX = 8;
     template: `
         <header
             #head
-            class="flex shrink-0 items-start justify-between gap-gutter-md border-b border-outline-variant px-gutter-md py-gutter-md sm:px-gutter-lg"
+            class="flex shrink-0 justify-between gap-gutter-md border-b border-outline-variant px-gutter-md py-gutter-md sm:px-gutter-lg"
+            [class]="stacked() ? 'flex-col sm:flex-row sm:items-center' : 'items-start'"
         >
             <div class="flex min-w-0 flex-col gap-gutter-xs">
                 <h2
@@ -49,17 +50,24 @@ const SHEET_GAP_PX = 8;
                     </p>
                 }
             </div>
-            <button
-                zxIconButton
-                type="button"
-                class="rounded-full text-on-surface-variant! hover:text-on-surface!"
-                [label]="texts.closeModal"
-                (click)="session().requestClose()"
-            >
-                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
-            </button>
+            <div class="flex shrink-0 flex-wrap items-center gap-gutter-xs">
+                <ng-content select="[zxModalActions]" />
+                <button
+                    zxIconButton
+                    type="button"
+                    class="rounded-full text-on-surface-variant! hover:text-on-surface!"
+                    [label]="texts.closeModal"
+                    (click)="session().requestClose()"
+                >
+                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+                </button>
+            </div>
         </header>
-        <div #body class="min-h-0 flex-1 overflow-y-auto px-gutter-md py-gutter-md sm:px-gutter-lg sm:py-gutter-lg">
+        <div
+            #body
+            class="min-h-0 flex-1 overflow-y-auto"
+            [class]="flush() ? '' : 'px-gutter-md py-gutter-md sm:px-gutter-lg sm:py-gutter-lg'"
+        >
             <div #inner><ng-content /></div>
         </div>
         <footer
@@ -74,6 +82,10 @@ export class ModalFrameComponent {
     readonly session = input.required<ModalSession>();
     readonly title = input.required<string>();
     readonly subtitle = input<string>();
+    // Cabecera con acciones: por debajo de 640 px van bajo el título.
+    readonly stacked = input(false);
+    // Cuerpo sin relleno, para franjas y filas a sangre.
+    readonly flush = input(false);
 
     protected readonly texts = SHARED_TEXTS;
     // Con el teclado virtual abierto el área visible es menor que dvh; el cuerpo desplaza y el pie queda a la vista.

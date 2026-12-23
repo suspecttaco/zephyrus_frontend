@@ -1052,7 +1052,7 @@ describe("app.routes", () => {
             ["actividad", ["", "**"]],
         ])("%s existe antes de ** con carga diferida y trae su pantalla y el comodín", async (path, expected) => {
             const children = routes.find((route) => route.path === "")?.children ?? [];
-            const index = children.findIndex((route) => route.path === path);
+            const index = children.findIndex((route) => route.path === path && route.outlet === undefined);
             expect(index).toBeGreaterThan(-1);
             expect(index).toBeLessThan(children.findIndex((route) => route.path === "**"));
             expect(children[index]?.loadChildren).toBeTypeOf("function");
@@ -1060,36 +1060,27 @@ describe("app.routes", () => {
             expect(module.map((route) => route.path)).toEqual(expected);
         });
 
-        it("los títulos de las dos pantallas son «Notificaciones · Zephyrus» y «Actividad · Zephyrus»", async () => {
-            setup("authenticated");
+        it("«Actividad» trae su título y su pantalla; /notificaciones abre el modal sobre Inicio con sus valores", async () => {
+            const router = setup("authenticated");
             const harness = await RouterTestingHarness.create();
-            await harness.navigateByUrl("/notificaciones", ShellComponent);
-            expect(document.title).toBe("Notificaciones · Zephyrus");
-            expect(dom(harness).querySelector("zx-shell main#contenido zx-notifications-page")).not.toBeNull();
+            await harness.navigateByUrl("/notificaciones?estado=sin-leer", ShellComponent);
+            expect(router.url).toBe("/(modal:notificaciones;estado=sin-leer)");
             await harness.navigateByUrl("/actividad", ShellComponent);
             expect(document.title).toBe("Actividad · Zephyrus");
             expect(dom(harness).querySelector("zx-shell main#contenido zx-activity-page")).not.toBeNull();
         });
 
-        it("«Notificaciones» y «Actividad» aparecen en el menú sin editar nav-items.ts y quedan activos en su ruta", async () => {
-            setup("authenticated");
-            const harness = await RouterTestingHarness.create();
-            await harness.navigateByUrl("/notificaciones", ShellComponent);
+        it("«Notificaciones» y «Actividad» siguen en la hoja «Más»; la primera se abre como modal", () => {
             const sheetEntries = NAV_ITEMS.filter((item) => item.sheet !== undefined).map((item) => item.path);
             expect(sheetEntries).toEqual(expect.arrayContaining(["notificaciones", "actividad"]));
-            expect(dom(harness).querySelector("[data-testid='header-title']")?.textContent.trim()).toBe(
-                "Notificaciones",
-            );
-            expect(navEntry(harness, "/actividad")?.textContent).toContain("Hogar");
-            await harness.navigateByUrl("/actividad", ShellComponent);
-            expect(navEntry(harness, "/actividad")?.getAttribute("aria-current")).toBe("page");
+            expect(NAV_ITEMS.find((item) => item.id === "notifications")?.modal).toBe("notificaciones");
         });
 
         it("una ruta desconocida bajo cada pantalla vuelve a su raíz", async () => {
             const router = setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/notificaciones/zzz", ShellComponent);
-            expect(router.url).toBe("/notificaciones");
+            expect(router.url).toBe("/(modal:notificaciones)");
             await harness.navigateByUrl("/actividad/zzz", ShellComponent);
             expect(router.url).toBe("/actividad");
         });

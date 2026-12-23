@@ -1,27 +1,25 @@
+import { DIALOG_DATA } from "@angular/cdk/dialog";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
-import { Component, signal } from "@angular/core";
+import { signal } from "@angular/core";
+import { convertToParamMap } from "@angular/router";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
-import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import { group, GROUP_ID, OTHER_GROUP_ID } from "@app/core/groups/group-fixtures";
 import { NoticeWatcher, UnreadCountService } from "@app/core/notifications";
 import { manyNotifications, notification, notificationPage } from "@app/core/notifications/notifications-fixtures";
-import { NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { ModalSession, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
-import { NOTIFICATIONS_ROUTES } from "./notifications.routes";
+import { NotificationsDialogComponent } from "./notifications-dialog.component";
 
 const LIST_URL = "/api/v1/notificaciones";
 
-@Component({ template: "" })
-class StubComponent {}
-
 interface Options {
     role?: GlobalRole;
-    url?: string;
+    params?: Record<string, string>;
     count?: number | null;
     households?: number;
 }
@@ -57,15 +55,17 @@ async function setup(options: Options = {}) {
     if ((options.households ?? 1) > 1) {
         groups.push(group({ id: OTHER_GROUP_ID, name: "Casa Roma 24" }));
     }
+    const requestClose = vi.fn(() => Promise.resolve());
+    const session = new ModalSession(convertToParamMap(options.params ?? {}), "3xl", "t-id", "d-id", {
+        requestClose,
+        complete: () => Promise.resolve(),
+    });
     TestBed.configureTestingModule({
         providers: [
-            provideRouter([
-                { path: "notificaciones", children: NOTIFICATIONS_ROUTES },
-                { path: "liquidaciones/:id", component: StubComponent },
-                { path: "deudas/:id", component: StubComponent },
-            ]),
+            provideRouter([{ path: "**", children: [] }]),
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
+            { provide: DIALOG_DATA, useValue: { session } },
             { provide: AuthService, useValue: { role: signal(options.role ?? "MEMBER") } },
             { provide: ActiveGroup, useValue: { groups: signal(groups) } },
             { provide: UnreadCountService, useValue: unread },
@@ -74,21 +74,21 @@ async function setup(options: Options = {}) {
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
     });
-    const harness = await RouterTestingHarness.create();
-    document.body.append(harness.fixture.nativeElement as HTMLElement);
+    const fixture = TestBed.createComponent(NotificationsDialogComponent);
+    document.body.append(fixture.nativeElement as HTMLElement);
     const http = TestBed.inject(HttpTestingController);
-    await harness.navigateByUrl(options.url ?? "/notificaciones");
+    await Promise.resolve();
     TestBed.tick();
-    harness.fixture.detectChanges();
-    const root = harness.fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
     return {
-        harness,
         http,
         root,
         unread,
         watcher,
+        requestClose,
         router: TestBed.inject(Router),
-        fixture: harness.fixture,
+        fixture,
         toasts: () =>
             TestBed.inject(ToastService)
                 .toasts()
@@ -126,19 +126,26 @@ const THREE = [
     }),
 ];
 
-describe("NotificationsPageComponent", () => {
+const chip = (env: Env, label: string) =>
+    [...env.root.querySelectorAll<HTMLButtonElement>("[role='group'] button")].find(
+        (item) => item.textContent.trim() === label,
+    );
+const pressed = (env: Env) => text(env.root.querySelector("[aria-pressed='true']"));
+const pagerNext = (env: Env) => query(env.root, "[data-testid='pager-next']") as HTMLButtonElement;
+
+describe("NotificationsDialogComponent", () => {
     afterEach(() => {
         document.body.replaceChildren();
     });
 
     it("muestra título, esqueleto en la primera carga y luego los avisos en el orden del servidor", async () => {
         const env = await setup();
-        expect(query(env.root, "h1").textContent.trim()).toBe("Notificaciones");
+        expect(query(env.root, "h2").textContent.trim()).toBe("Notificaciones");
         expect(env.root.querySelector("zx-skeleton[aria-busy='true']")).not.toBeNull();
         expect(env.root.querySelector("[aria-label='Avisos']")).toBeNull();
         await answer(env, notificationPage(THREE));
         expect(env.root.querySelector("zx-skeleton")).toBeNull();
-        expect(rows(env).map((row) => text(row.querySelector("h3")))).toEqual([
+        expect(rows(env).map((row) => text(row.querySelector("h4")))).toEqual([
             "Liquidación pendiente de pago Sin leer",
             "Deuda del hogar registrada Sin leer",
             "Cobro registrado",
@@ -166,69 +173,53 @@ describe("NotificationsPageComponent", () => {
         [0, "No tienes avisos sin leer."],
         [1, "1 aviso sin leer."],
         [3, "3 avisos sin leer."],
-    ])("el subtítulo con %i sin leer dice «%s» y se anuncia con aria-live", async (count, expected) => {
-        const env = await setup({ count });
-        await answer(env, notificationPage(THREE));
-        const summary = query(env.root, "[data-testid='summary']");
-        expect(summary.textContent.trim()).toBe(expected);
-        expect(summary.getAttribute("aria-live")).toBe("polite");
-    });
+    ])(
+        "el subtítulo con %i sin leer empieza por «%s» y avisa que «Marcar todas» abarca todo",
+        async (count, expected) => {
+            const env = await setup({ count });
+            await answer(env, notificationPage(THREE));
+            expect(query(env.root, "#d-id").textContent.trim()).toBe(
+                `${expected} · Marca todos tus avisos, no solo los de esta página.`,
+            );
+        },
+    );
 
-    it("sin avisos muestra el estado vacío con la explicación y sin «Quitar filtro»", async () => {
-        const env = await setup({ count: 0 });
+    it.each(["todas", "sin-leer", "leidas"])("sin avisos en «%s» muestra el vacío del mockup", async (estado) => {
+        const env = await setup({ count: 0, params: { estado } });
         await answer(env, notificationPage([]));
-        expect(text(env.root)).toContain("Aún no tienes notificaciones");
-        expect(text(env.root)).toContain("liquidaciones, deudas del hogar y cortes de tarjeta");
-        expect(text(env.root)).not.toContain("Quitar filtro");
+        expect(query(env.root, "[data-testid='empty']").textContent.trim()).toBe(
+            "No hay notificaciones en esta vista.",
+        );
         expect(rows(env)).toHaveLength(0);
     });
 
-    it.each([
-        ["sin-leer", "No hay avisos sin leer"],
-        ["leidas", "No hay avisos leídos"],
-    ])("el filtro %s sin resultados dice «%s» y «Quitar filtro» vuelve a Todas", async (estado, title) => {
-        const env = await setup({ url: `/notificaciones?estado=${estado}` });
-        await answer(env, notificationPage([]));
-        expect(text(env.root)).toContain(title);
-        const clear = [...env.root.querySelectorAll("button")].find((b) => b.textContent.trim() === "Quitar filtro");
-        clear?.click();
+    it("los chips cambian la consulta, reinician a la página 1 y no tocan la URL", async () => {
+        const env = await setup({ params: { pagina: "2" } });
+        const [first] = lists(env);
+        expect(first.request.params.get("page")).toBe("2");
+        first.flush(notificationPage(THREE, { page: 2, total: 23, totalPages: 2 }));
         await settle(env.fixture);
-        expect(env.router.url).toBe("/notificaciones");
-        await answer(env, notificationPage(THREE));
-        expect(rows(env)).toHaveLength(3);
-    });
-
-    it("los chips cambian la URL y la consulta, y reinician a la página 1", async () => {
-        const env = await setup({ url: "/notificaciones?pagina=2" });
-        TestBed.tick();
-        expect(lists(env)[0]?.request.params.get("page")).toBe("2");
+        chip(env, "Sin leer")?.click();
         await settle(env.fixture);
-        const chip = [...env.root.querySelectorAll("button")].find((b) => b.textContent.trim() === "Sin leer");
-        chip?.click();
-        await settle(env.fixture);
-        expect(env.router.url).toBe("/notificaciones?estado=sin-leer");
         const request = await answer(env, notificationPage(THREE));
         expect(request.request.params.get("leida")).toBe("false");
         expect(request.request.params.get("page")).toBe("1");
+        expect(pressed(env)).toBe("Sin leer");
+        expect(env.router.url).toBe("/");
     });
 
-    it("estado=leidas y pagina viajan como leida=true y page", async () => {
-        const env = await setup({ url: "/notificaciones?estado=leidas&pagina=3" });
+    it("los parámetros de la ruta son el valor inicial: leida=true y page", async () => {
+        const env = await setup({ params: { estado: "leidas", pagina: "3" } });
         const request = await answer(env, notificationPage([], { page: 3, totalPages: 3, total: 41 }));
         expect(request.request.params.get("leida")).toBe("true");
         expect(request.request.params.get("page")).toBe("3");
     });
 
-    it("la paginación de 20 en 20 pasa a la página siguiente en la URL", async () => {
+    it("con 21 avisos o más muestra el paginador y pasa de página de 20 en 20", async () => {
         const env = await setup();
         await answer(env, notificationPage(manyNotifications(20), { total: 25, totalPages: 2 }));
-        expect(env.root.querySelector("zx-pagination")).not.toBeNull();
-        const next = [...env.root.querySelectorAll("zx-pagination button")].find((b) =>
-            b.textContent.includes("Siguiente"),
-        ) as HTMLButtonElement;
-        next.click();
+        pagerNext(env).click();
         await settle(env.fixture);
-        expect(env.router.url).toBe("/notificaciones?pagina=2");
         const request = await answer(
             env,
             notificationPage(manyNotifications(5), { page: 2, total: 25, totalPages: 2 }),
@@ -238,19 +229,18 @@ describe("NotificationsPageComponent", () => {
     });
 
     it("una página fuera de rango lleva a la última existente", async () => {
-        const env = await setup({ url: "/notificaciones?pagina=9" });
+        const env = await setup({ params: { pagina: "9" } });
         await answer(env, notificationPage([], { page: 9, total: 25, totalPages: 2 }));
-        expect(env.router.url).toBe("/notificaciones?pagina=2");
+        const request = await answer(env, notificationPage(manyNotifications(5), { page: 2, totalPages: 2 }));
+        expect(request.request.params.get("page")).toBe("2");
     });
 
-    it("un parámetro inválido se normaliza sin dejarlo en la URL", async () => {
-        const env = await setup({ url: "/notificaciones?estado=zzz&pagina=-4" });
+    it("un parámetro inválido se normaliza a «Todas» y a la página 1", async () => {
+        const env = await setup({ params: { estado: "zzz", pagina: "-4" } });
         const request = await answer(env, notificationPage(THREE));
         expect(request.request.params.has("leida")).toBe(false);
         expect(request.request.params.get("page")).toBe("1");
-        expect(text(query(env.root, "zx-chip-group [aria-pressed='true'], zx-chip-group [aria-checked='true']"))).toBe(
-            "Todas",
-        );
+        expect(pressed(env)).toBe("Todas");
     });
 
     it("un error de la primera carga muestra el estado de error con «Reintentar» que vuelve a pedir", async () => {
@@ -312,7 +302,7 @@ describe("NotificationsPageComponent", () => {
     });
 
     it("en el filtro «Sin leer» el aviso marcado permanece hasta la siguiente carga", async () => {
-        const env = await setup({ url: "/notificaciones?estado=sin-leer", count: 2 });
+        const env = await setup({ params: { estado: "sin-leer" }, count: 2 });
         await answer(env, notificationPage(THREE.slice(0, 2)));
         query(rows(env)[0], "[data-testid='mark-read']").click();
         env.http.match((request) => request.url.endsWith("/leida"))[0]?.flush({});
@@ -425,7 +415,7 @@ describe("NotificationsPageComponent", () => {
     });
 
     it("el aviso en línea de nuevos no aparece fuera de la página 1", async () => {
-        const env = await setup({ url: "/notificaciones?pagina=2" });
+        const env = await setup({ params: { pagina: "2" } });
         await answer(env, notificationPage(manyNotifications(3), { page: 2, total: 23, totalPages: 2 }));
         env.watcher.newSince.set(3);
         await settle(env.fixture);
@@ -452,12 +442,13 @@ describe("NotificationsPageComponent", () => {
         expect(query(env.root, "section").getAttribute("aria-labelledby")).toBe("notifications-heading");
     });
 
-    it("abrir un aviso de liquidación navega a su detalle y lo marca leído en segundo plano", async () => {
+    it("abrir un aviso navega a su destino sin arrastrar el modal y lo marca leído en segundo plano", async () => {
         const env = await setup({ count: 3 });
         await answer(env, notificationPage(THREE));
-        query(env.root, "[data-testid='notification-link']").click();
+        const link = query(env.root, "[data-testid='notification-link']");
+        expect(link.getAttribute("href")).toBe(`/liquidaciones/${THREE[0]?.settlementId ?? ""}`);
+        link.click();
         await settle(env.fixture);
-        expect(env.router.url).toBe(`/liquidaciones/${THREE[0]?.settlementId ?? ""}`);
         const patches = env.http.match((request) => request.url.endsWith("/leida"));
         expect(patches).toHaveLength(1);
         patches[0]?.flush({});

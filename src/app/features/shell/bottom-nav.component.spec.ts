@@ -162,8 +162,8 @@ describe("BottomNavComponent", () => {
         for (const link of sheet()?.querySelectorAll("a") ?? []) {
             expect(link.classList.contains("min-h-11")).toBe(true);
         }
-        expect(sheet()?.querySelector("a[href='/notificaciones']")?.textContent).toContain("4");
-        expect(sheet()?.querySelector("a[href='/notificaciones']")?.getAttribute("aria-label")).toBe(
+        expect(sheet()?.querySelector("a[href='/(modal:notificaciones)']")?.textContent).toContain("4");
+        expect(sheet()?.querySelector("a[href='/(modal:notificaciones)']")?.getAttribute("aria-label")).toBe(
             "Notificaciones, 4 sin leer",
         );
         expect(sheet()?.textContent).toContain("Tema oscuro");

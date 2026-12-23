@@ -7,6 +7,7 @@ import { movementModalRoutes } from "@app/features/accounts/movements/movement-m
 import { legacyContactsRedirect } from "@app/features/accounts/people/legacy-redirect";
 import { recurringModalRoutes } from "@app/features/accounts/recurring/recurring-modal.routes";
 import { householdModalRoutes } from "@app/features/household-modal.routes";
+import { notificationModalRoutes } from "@app/features/notifications/notification-modal.routes";
 
 export const routes: Routes = [
     {
@@ -27,6 +28,7 @@ export const routes: Routes = [
             ...paymentModalRoutes,
             ...recurringModalRoutes,
             ...householdModalRoutes,
+            ...notificationModalRoutes,
             {
                 path: "",
                 pathMatch: "full",

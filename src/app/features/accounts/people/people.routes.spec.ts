@@ -78,7 +78,7 @@ describe("rutas auxiliares de contactos y deuda personal", () => {
             expect(route.canDeactivate).toEqual([modalLeaveGuard]);
             const config = (route.data as { modal: ModalRouteData; readOnly: string }).modal;
             expect(config.size).toBe("lg");
-            expect(config.discard.discardTitle).toBe("¿Salir sin guardar?");
+            expect(config.discard?.discardTitle).toBe("¿Salir sin guardar?");
             expect(await config.load()).toBe(ContactFormDialogComponent);
             expect((route.data as { readOnly: string }).readOnly).toBe("person");
         }
@@ -92,7 +92,7 @@ describe("rutas auxiliares de contactos y deuda personal", () => {
         expect(route.canDeactivate).toEqual([modalLeaveGuard]);
         const config = (route.data as { modal: ModalRouteData }).modal;
         expect(config.size).toBe("2xl");
-        expect(config.discard.discardTitle).toBe("¿Salir sin registrar la deuda?");
+        expect(config.discard?.discardTitle).toBe("¿Salir sin registrar la deuda?");
         expect(await config.load()).toBe(PersonalDebtFormDialogComponent);
         expect((route.data as { readOnly: string }).readOnly).toBe("debt");
     });

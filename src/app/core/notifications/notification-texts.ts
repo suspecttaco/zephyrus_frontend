@@ -1,5 +1,4 @@
 export const NOTIFICATION_TEXTS = {
-    routeTitle: "Notificaciones · Zephyrus",
     title: "Notificaciones",
     unreadSummary: (count: number) =>
         count === 0
@@ -18,13 +17,7 @@ export const NOTIFICATION_TEXTS = {
     stateLabel: "Estado de los avisos",
     stateOptions: { todas: "Todas", "sin-leer": "Sin leer", leidas: "Leídas" },
     listRegion: "Avisos",
-    paginationLabel: "Paginación de avisos",
-    emptyTitle: "Aún no tienes notificaciones",
-    emptyMessage: "Aquí aparecerán los avisos de liquidaciones, deudas del hogar y cortes de tarjeta.",
-    emptyFilteredTitle: (state: "sin-leer" | "leidas") =>
-        state === "sin-leer" ? "No hay avisos sin leer" : "No hay avisos leídos",
-    emptyFilteredMessage: "Prueba con otro filtro para ver tus avisos.",
-    clearFilter: "Quitar filtro",
+    empty: "No hay notificaciones en esta vista.",
     reloadFailed: "No se pudo actualizar la lista. Mostramos los avisos que ya tenías.",
     retry: "Reintentar",
     readerNote: "Con tu rol de lector puedes ver tus avisos, pero no marcarlos como leídos.",
@@ -37,8 +30,5 @@ export const NOTIFICATION_TEXTS = {
     newNotices: (count: number) => (count === 1 ? "Hay 1 aviso nuevo" : `Hay ${String(count)} avisos nuevos`),
     showNew: "Mostrar",
     manyNew: (count: number) => `Tienes ${String(count)} avisos nuevos.`,
-    bell: {
-        viewAll: "Ver todas las notificaciones",
-    },
     unreadStatus: (count: number) => (count === 1 ? "1 sin leer" : `${String(count)} sin leer`),
 } as const;

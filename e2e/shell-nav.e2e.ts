@@ -45,7 +45,6 @@ const DESTINATIONS: [string, string][] = [
     ["Categorías", "/categorias"],
     ["Actividad", "/actividad"],
     ["Contactos", "/contactos"],
-    ["Notificaciones", "/notificaciones"],
     ["Perfil", "/perfil"],
 ];
 
@@ -60,7 +59,7 @@ test.describe("shell: navegación", () => {
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test("los 21 destinos se alcanzan por la navegación real y la 404 sigue dentro del shell", async ({
+    test("los 20 destinos se alcanzan por la navegación real y la 404 sigue dentro del shell", async ({
         page,
         request,
     }) => {

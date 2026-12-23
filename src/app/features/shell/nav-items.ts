@@ -20,6 +20,8 @@ export interface NavItem {
     // Rutas que también cuentan como este destino (el detalle de una compra cuelga de /tarjetas).
     also?: readonly string[];
     roles?: readonly GlobalRole[];
+    // Se abre sobre la vista actual en lugar de navegar.
+    modal?: string;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -146,6 +148,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     {
         id: "notifications",
         path: "notificaciones",
+        modal: "notificaciones",
         label: "Notificaciones",
         icon: "notifications",
         zone: "cuenta",

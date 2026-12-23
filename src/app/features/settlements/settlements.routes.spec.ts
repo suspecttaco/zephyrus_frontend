@@ -74,7 +74,7 @@ describe("settlement-modal.routes", () => {
         expect(form.canDeactivate).toEqual([modalLeaveGuard]);
         const config = (form.data as { modal: ModalRouteData }).modal;
         expect(config.size).toBe("xl");
-        expect(config.discard.discardTitle).toBe("¿Salir sin registrar el pago?");
+        expect(config.discard?.discardTitle).toBe("¿Salir sin registrar el pago?");
         expect(await config.load()).toBe(SettlementFormDialogComponent);
     });
 });

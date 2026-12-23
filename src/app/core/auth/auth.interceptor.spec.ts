@@ -42,6 +42,8 @@ function setup(token: string | null = TOKEN, resolution: UnauthorizedResolution 
     return { auth, http: TestBed.inject(HttpClient), ctrl: TestBed.inject(HttpTestingController) };
 }
 
+const ACCESS = [{ outlets: { primary: ["acceso"], modal: null } }];
+
 describe("authInterceptor", () => {
     it("adjunta Bearer a las peticiones de la API cuando hay token", () => {
         const { http, ctrl } = setup();
@@ -360,7 +362,7 @@ describe("authInterceptor con AuthService real", () => {
         const errors = (await Promise.all(results)) as ApiError[];
         expect(errors.map((e) => e.status)).toEqual([401, 401]);
         expect(router.navigate).toHaveBeenCalledTimes(1);
-        expect(router.navigate).toHaveBeenCalledWith(["/acceso"], {
+        expect(router.navigate).toHaveBeenCalledWith(ACCESS, {
             queryParams: { motivo: "terminada", retorno: "/cuentas" },
         });
         expect(auth.status()).toBe("anonymous");
@@ -377,7 +379,7 @@ describe("authInterceptor con AuthService real", () => {
         await settle();
         ctrl.expectOne("/api/v1/r").flush(body, init);
         expect(((await result) as ApiError).status).toBe(401);
-        expect(router.navigate).toHaveBeenCalledExactlyOnceWith(["/acceso"], {
+        expect(router.navigate).toHaveBeenCalledExactlyOnceWith(ACCESS, {
             queryParams: { motivo: "expirada", retorno: "/cuentas" },
         });
     });

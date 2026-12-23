@@ -118,8 +118,7 @@ export async function navLink(page: Page, label: string): Promise<Locator> {
             return page.getByRole("dialog", { name: "Menú de cuenta" }).getByRole("link", { name: label });
         }
         if (label === "Notificaciones") {
-            await page.getByRole("button", { name: /^Notificaciones/ }).click();
-            return page.getByTestId("bell-view-all");
+            return page.getByRole("button", { name: /^Notificaciones/ });
         }
         throw new Error(`Destino sin ruta de escritorio: ${label}`);
     }

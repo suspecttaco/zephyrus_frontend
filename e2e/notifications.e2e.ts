@@ -19,6 +19,9 @@ const items = (page: Page) => page.getByTestId("notification");
 const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const bellOf = (page: Page) => page.getByRole("button", { name: /^Notificaciones/ });
+// Con el modal abierto la campana sale del árbol accesible: se lee su etiqueta por el DOM.
+const bellLabelled = (page: Page) =>
+    page.locator("header button[aria-label^='Notificaciones']").filter({ visible: true });
 
 async function open(page: Page, user: TestUser, url: string) {
     await signIn(page, user);
@@ -38,19 +41,21 @@ test.describe("bandeja", () => {
         const s = await scenario(page, request);
         await seedDebtNotices(request, s, 3);
         await open(page, s.mariana, "/notificaciones");
-        await expect(page.getByRole("heading", { name: "Notificaciones", level: 1 })).toBeVisible();
-        await expect(page).toHaveTitle("Notificaciones · Zephyrus");
+        await expect(page.getByRole("heading", { name: "Notificaciones", level: 2 })).toBeVisible();
         await expect(items(page)).toHaveCount(3);
-        await expect(page.getByTestId("summary")).toContainText("3");
-        await expect(bellOf(page)).toHaveAccessibleName("Notificaciones, 3 sin leer");
+        await expect(page.getByRole("dialog", { name: "Notificaciones" })).toContainText("3 avisos sin leer.");
+        await expect(bellLabelled(page)).toHaveAttribute("aria-label", "Notificaciones, 3 sin leer");
 
         await page.getByTestId("mark-read").first().click();
-        await expect(bellOf(page)).toHaveAccessibleName("Notificaciones, 2 sin leer");
+        await expect(bellLabelled(page)).toHaveAttribute("aria-label", "Notificaciones, 2 sin leer");
         await expect(page.getByTestId("read-mark")).toHaveCount(1);
         expect(await unreadViaApi(request, s.mariana)).toBe(2);
 
         await page.getByRole("button", { name: "Sin leer", exact: true }).click();
-        await expect(page).toHaveURL(/estado=sin-leer/);
+        await expect(page.getByRole("button", { name: "Sin leer", exact: true })).toHaveAttribute(
+            "aria-pressed",
+            "true",
+        );
         await expect(items(page)).toHaveCount(2);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
@@ -61,7 +66,7 @@ test.describe("bandeja", () => {
         await open(page, s.mariana, "/notificaciones");
         await expect(items(page)).toHaveCount(3);
         await page.getByTestId("mark-all").click();
-        await expect(bellOf(page)).toHaveAccessibleName("Notificaciones");
+        await expect(bellLabelled(page)).toHaveAttribute("aria-label", "Notificaciones");
         await expect(page.getByTestId("read-mark")).toHaveCount(3);
         expect(await unreadViaApi(request, s.mariana)).toBe(0);
     });
@@ -71,10 +76,12 @@ test.describe("bandeja", () => {
         await seedDebtNotices(request, s, 25);
         await open(page, s.mariana, "/notificaciones?estado=sin-leer");
         await expect(items(page)).toHaveCount(20);
-        await page.getByRole("button", { name: /Siguiente/ }).click();
-        await expect(page).toHaveURL(/pagina=2/);
-        await expect(page).toHaveURL(/estado=sin-leer/);
+        await page.getByTestId("pager-next").click();
         await expect(items(page)).toHaveCount(5);
+        await expect(page.getByRole("button", { name: "Sin leer", exact: true })).toHaveAttribute(
+            "aria-pressed",
+            "true",
+        );
     });
 
     test("abrir un aviso lleva a su destino y lo marca como leído", async ({ page, request }) => {
@@ -139,12 +146,9 @@ test.describe("bandeja", () => {
     test("sin avisos la bandeja muestra el vacío y no ofrece marcar todas", async ({ page, request }) => {
         const s = await scenario(page, request);
         await open(page, s.rea, "/notificaciones");
-        await expect(page.getByText("Aún no tienes notificaciones")).toBeVisible();
-        await expect(
-            page.getByText("Aquí aparecerán los avisos de liquidaciones, deudas del hogar y cortes de tarjeta."),
-        ).toBeVisible();
+        await expect(page.getByText("No hay notificaciones en esta vista.")).toBeVisible();
         await expect(items(page)).toHaveCount(0);
-        await expect(bellOf(page)).toHaveAccessibleName("Notificaciones");
+        await expect(bellLabelled(page)).toHaveAttribute("aria-label", "Notificaciones");
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
@@ -175,21 +179,38 @@ test.describe("bandeja", () => {
 });
 
 test.describe("campana", () => {
-    test("el popover enlaza a la bandeja y marca todas desde la cabecera", async ({ page, request }) => {
+    test("abre el modal sobre la vista actual, marca todas y «atrás» no lo reabre tras abrir un aviso", async ({
+        page,
+        request,
+    }) => {
         const s = await scenario(page, request);
-        await seedDebtNotices(request, s, 2);
-        await open(page, s.mariana, "/");
-        const bell = bellOf(page);
-        await expect(bell).toHaveAccessibleName("Notificaciones, 2 sin leer");
-        await bell.click();
-        const panel = page.getByRole("dialog", { name: "Notificaciones" });
-        await expect(panel.getByRole("link", { name: "Ver todas las notificaciones" })).toHaveAttribute(
-            "href",
-            "/notificaciones",
-        );
-        await panel.getByRole("button", { name: "Marcar todas como leídas" }).click();
-        await expect(bellOf(page)).toHaveAccessibleName("Notificaciones");
-        expect(await unreadViaApi(request, s.mariana)).toBe(0);
+        const [debtId] = await seedDebtNotices(request, s, 2);
+        await open(page, s.mariana, "/cuentas");
+        await bellOf(page).click();
+        const dialog = page.getByRole("dialog", { name: "Notificaciones" });
+        await expect(page).toHaveURL(/\/cuentas\(modal:notificaciones\)/);
+        await dialog.getByRole("button", { name: "Marcar todas como leídas" }).click();
+        await expect.poll(() => unreadViaApi(request, s.mariana)).toBe(0);
+        await expect(dialog.getByTestId("read-mark")).toHaveCount(2);
+        await dialog.getByTestId("notification-link").last().click();
+        await expect(page).toHaveURL(new RegExp(`/deudas/${debtId}$`));
+        await expect(dialog).toBeHidden();
+        await page.goBack();
+        await expect(page).toHaveURL(/\/cuentas$/);
+        await expect(page.getByRole("dialog", { name: "Notificaciones" })).toHaveCount(0);
+    });
+
+    test("bajo 640 px es una hoja inferior sin desborde", async ({ page, request }, info) => {
+        test.skip(info.project.name === "desktop", "Solo móvil");
+        const s = await scenario(page, request);
+        await seedDebtNotices(request, s, 3);
+        await open(page, s.mariana, "/notificaciones");
+        await expect(items(page)).toHaveCount(3);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        const box = await page.locator("zx-modal-frame").boundingBox();
+        const viewport = page.viewportSize();
+        expect(box?.width).toBe(viewport?.width);
+        expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(viewport?.height);
     });
 
     test("el sondeo de 60 s trae avisos nuevos y muestra el toast", async ({ page, request }) => {

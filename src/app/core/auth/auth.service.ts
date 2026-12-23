@@ -25,6 +25,9 @@ const MAX_LEAD_MS = 60_000;
 const LEAD_FRACTION = 0.2;
 const TRANSIENT_BACKOFF_MS = [15_000, 30_000, 60_000] as const;
 
+// Con un modal abierto, navegar solo a `/acceso` arrastra la salida auxiliar del shell y la navegación no llega.
+const ACCESS = [{ outlets: { primary: ["acceso"], modal: null } }];
+
 @Injectable({ providedIn: "root" })
 export class AuthService {
     private readonly injector = inject(Injector);
@@ -71,7 +74,7 @@ export class AuthService {
                 this.store.clear();
                 this.hint.clear();
                 this.setAnonymous();
-                void this.router.navigate(["/acceso"]);
+                void this.router.navigate(ACCESS);
             }
         });
     }
@@ -123,7 +126,7 @@ export class AuthService {
         this.hint.clear();
         this.setAnonymous();
         this.channel.postLogout();
-        void this.router.navigate(["/acceso"]);
+        void this.router.navigate(ACCESS);
         await Promise.allSettled([
             token === null
                 ? Promise.resolve()
@@ -279,11 +282,11 @@ export class AuthService {
 
     private endSession(reason: EndReason): void {
         this.epoch++;
-        const target = safeReturnUrl(this.router.url);
+        const target = safeReturnUrl(this.router.url.replace(/\([^)]*\)/g, ""));
         this.store.clear();
         this.hint.clear();
         this.setAnonymous();
-        void this.router.navigate(["/acceso"], {
+        void this.router.navigate(ACCESS, {
             queryParams: { motivo: reason, retorno: target && target !== "/" ? target : null },
         });
     }

@@ -93,6 +93,8 @@ function clearCookies() {
     }
 }
 
+const ACCESS = [{ outlets: { primary: ["acceso"], modal: null } }];
+
 describe("AuthService", () => {
     beforeEach(() => {
         sessionStorage.clear();
@@ -528,7 +530,7 @@ describe("AuthService", () => {
             expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
             expect(localStorage.getItem(HINT_KEY)).toBeNull();
             expect(ctx.hint.browserAlive()).toBe(false);
-            expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(["/acceso"], {
+            expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(ACCESS, {
                 queryParams: { motivo: "terminada", retorno: "/cuentas?x=1" },
             });
         });
@@ -553,7 +555,7 @@ describe("AuthService", () => {
             const { body, init } = problem(status, code);
             ctx.http.expectOne(REFRESH).flush(body, init);
             expect(await pending).toEqual({ kind: "ended" });
-            expect(ctx.router.navigate).toHaveBeenCalledWith(["/acceso"], {
+            expect(ctx.router.navigate).toHaveBeenCalledWith(ACCESS, {
                 queryParams: { motivo: "expirada", retorno: null },
             });
             await tick(60_000);
@@ -778,7 +780,7 @@ describe("AuthService", () => {
             ctx.http.expectOne(REFRESH).flush(body, init);
             await tick();
             expect(ctx.service.status()).toBe("anonymous");
-            expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(["/acceso"], {
+            expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(ACCESS, {
                 queryParams: { motivo: "terminada", retorno: "/cuentas" },
             });
         });
@@ -830,7 +832,7 @@ describe("AuthService", () => {
             const ctx = setup(url);
             await loggedIn(ctx);
             ctx.service.expire();
-            expect(ctx.router.navigate).toHaveBeenCalledWith(["/acceso"], {
+            expect(ctx.router.navigate).toHaveBeenCalledWith(ACCESS, {
                 queryParams: { motivo: "expirada", retorno: null },
             });
         });
@@ -843,7 +845,7 @@ describe("AuthService", () => {
                 ctx.service.expire(reason);
                 ctx.service.expire(reason);
                 expect(ctx.service.status()).toBe("anonymous");
-                expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(["/acceso"], {
+                expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(ACCESS, {
                     queryParams: { motivo: reason, retorno: "/cuentas?x=1" },
                 });
                 expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
@@ -868,7 +870,7 @@ describe("AuthService", () => {
             expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
             expect(localStorage.getItem(HINT_KEY)).toBeNull();
             expect(ctx.hint.browserAlive()).toBe(false);
-            expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(["/acceso"]);
+            expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(ACCESS);
             expect(ctx.channel.postLogout).toHaveBeenCalledTimes(1);
             const logout = ctx.http.expectOne("/api/v1/auth/logout");
             expect(logout.request.method).toBe("POST");
@@ -891,7 +893,7 @@ describe("AuthService", () => {
             ctx.http.expectOne(REVOKE).flush(null, { status: 204, statusText: "No Content" });
             await done;
             expect(localStorage.getItem(HINT_KEY)).toBeNull();
-            expect(ctx.router.navigate).toHaveBeenCalledWith(["/acceso"]);
+            expect(ctx.router.navigate).toHaveBeenCalledWith(ACCESS);
         });
 
         it("sin token ni marcador no hace peticiones ni navega y no falla", async () => {
@@ -912,7 +914,7 @@ describe("AuthService", () => {
             await expect(done).resolves.toBeUndefined();
             expect(ctx.service.status()).toBe("anonymous");
             expect(ctx.router.navigate).toHaveBeenCalledTimes(1);
-            expect(ctx.router.navigate).toHaveBeenCalledWith(["/acceso"]);
+            expect(ctx.router.navigate).toHaveBeenCalledWith(ACCESS);
         });
     });
 
@@ -924,7 +926,7 @@ describe("AuthService", () => {
             expect(ctx.service.status()).toBe("anonymous");
             expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
             expect(localStorage.getItem(HINT_KEY)).toBeNull();
-            expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(["/acceso"]);
+            expect(ctx.router.navigate).toHaveBeenCalledExactlyOnceWith(ACCESS);
             ctx.http.expectNone(() => true);
             await tick(7_200_000);
             ctx.http.expectNone(() => true);

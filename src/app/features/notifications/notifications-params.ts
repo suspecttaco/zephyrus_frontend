@@ -28,13 +28,6 @@ export function parseNotificationParams(params: Pick<ParamMap, "get">): Notifica
     };
 }
 
-export function serializeNotificationParams(params: NotificationParams): Record<string, string | null> {
-    return {
-        estado: params.state === "todas" ? null : params.state,
-        pagina: params.page > 1 ? String(params.page) : null,
-    };
-}
-
 export function clampPage(page: number, totalPages: number): number {
     return Math.min(page, Math.max(totalPages, 1));
 }

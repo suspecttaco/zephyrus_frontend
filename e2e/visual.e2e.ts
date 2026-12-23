@@ -59,21 +59,11 @@ test.describe("iconos, velo y campana", () => {
             await route.fulfill({ status: 500, json: { error: { code: "internal_server_error", message: "x" } } });
         });
         await openBell(page);
-        await expect(page.getByRole("dialog", { name: "Notificaciones" })).toContainText("Reintentar");
+        await expect(page.getByRole("dialog", { name: "Notificaciones" })).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog", { name: "Notificaciones" })).toBeHidden();
         const plain = page.getByRole("button", { name: "Notificaciones", exact: true });
         await expect(plain).toBeVisible();
         expect(await plain.locator(".bg-error").count()).toBe(0);
-    });
-
-    test("el panel de la campana deja al menos 8 px a cada lado del viewport", async ({ page, request }) => {
-        await loggedIn(page, request, 3);
-        await openBell(page);
-        const panel = page.getByRole("dialog", { name: "Notificaciones" });
-        await expect(panel).toBeVisible();
-        await page.waitForTimeout(400);
-        const box = await panel.boundingBox();
-        const width = page.viewportSize()?.width ?? 0;
-        expect(box?.x ?? 0).toBeGreaterThanOrEqual(8);
-        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width - 8);
     });
 });

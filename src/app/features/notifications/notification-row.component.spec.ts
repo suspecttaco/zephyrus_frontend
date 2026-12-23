@@ -52,12 +52,12 @@ async function setup(markRead: () => Promise<string> = () => Promise.resolve("ok
 describe("NotificationRowComponent", () => {
     it("un aviso sin leer muestra icono, título, mensaje, hora y el texto accesible «Sin leer»", async () => {
         const { root } = await setup();
-        expect(query(root, "h3").textContent).toContain("Liquidación pendiente de pago");
+        expect(query(root, "h4").textContent).toContain("Liquidación pendiente de pago");
         expect(query(root, "[data-testid='message']").textContent.trim()).toBe(
             "Tienes una liquidación por $300.00 pendiente de pago.",
         );
         expect(query(root, "[data-testid='stamp']").textContent).toBe("Hoy 14:20");
-        expect(query(root, "h3 .sr-only").textContent).toBe("Sin leer");
+        expect(query(root, "h4 .sr-only").textContent).toBe("Sin leer");
         expect(query(root, "[data-testid='unread-dot']").classList.contains("opacity-0")).toBe(false);
         expect(query(root, "[data-testid='notification']").getAttribute("data-read")).toBe("false");
         expect(root.querySelector("[data-testid='read-mark']")).toBeNull();
@@ -82,7 +82,7 @@ describe("NotificationRowComponent", () => {
         expect(query(root, "[data-testid='unread-dot']").classList.contains("opacity-0")).toBe(true);
         expect(query(root, "[data-testid='unread-dot']").classList.contains("scale-0")).toBe(true);
         expect(root.querySelector("[data-testid='mark-read']")).toBeNull();
-        expect(root.querySelector("h3 .sr-only")).toBeNull();
+        expect(root.querySelector("h4 .sr-only")).toBeNull();
         expect(query(root, "[data-testid='read-mark']").classList.contains("zx-surface-in")).toBe(true);
     });
 
@@ -110,7 +110,7 @@ describe("NotificationRowComponent", () => {
             host.item.set(notification("SETTLEMENT_CREATED", { settlementId: null }));
         });
         expect(root.querySelector("a")).toBeNull();
-        expect(query(root, "h3").textContent).toContain("Nueva liquidación");
+        expect(query(root, "h4").textContent).toContain("Nueva liquidación");
     });
 
     it("abrir el aviso navega y lo marca leído en segundo plano sin esperar la respuesta", async () => {
@@ -166,6 +166,6 @@ describe("NotificationRowComponent", () => {
         update((host) => {
             host.item.set({ ...notification("SETTLEMENT_CREATED"), type: "OTRO" as never, settlementId: null });
         });
-        expect(query(root, "h3").textContent).toContain("Notificaciones");
+        expect(query(root, "h4").textContent).toContain("Notificaciones");
     });
 });

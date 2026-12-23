@@ -8,7 +8,6 @@ import {
     mobileNav,
     mockUnreadCount,
     navLink,
-    openBell,
     openMoreSheet,
     openUserMenu,
     signIn,
@@ -373,7 +372,7 @@ test.describe("cabecera: campana y menú de usuario", () => {
         ).toHaveText("99+");
     });
 
-    test("el panel de la campana muestra el estado real, se cierra con Escape y devuelve el foco", async ({
+    test("la campana abre el modal de notificaciones sobre la vista y Escape la devuelve", async ({
         page,
         request,
     }) => {
@@ -381,35 +380,13 @@ test.describe("cabecera: campana y menú de usuario", () => {
         const bell = page.getByRole("button", { name: "Notificaciones, 3 sin leer" });
         await expectTouchTarget(bell, { axis: "width" });
         await bell.click();
-        const panel = page.getByRole("dialog", { name: "Notificaciones" });
-        await expect(panel).toContainText("Tienes 3 avisos sin leer.");
-        await expect(panel.getByRole("link")).toHaveCount(1);
-        await expect(panel.getByRole("link")).toHaveText("Ver todas las notificaciones");
-        await expect(bell).toHaveAttribute("aria-expanded", "true");
+        const dialog = page.getByRole("dialog", { name: "Notificaciones" });
+        await expect(dialog).toContainText("3 avisos sin leer.");
+        await expect(page).toHaveURL(/\(modal:notificaciones\)/);
         await page.keyboard.press("Escape");
-        await expect(panel).toBeHidden();
+        await expect(dialog).toBeHidden();
+        await expect(page).not.toHaveURL(/modal:/);
         await expect(bell).toBeFocused();
-        await expect(bell).toHaveAttribute("aria-expanded", "false");
-    });
-
-    test("abrir la campana vuelve a pedir el contador y un error muestra «Reintentar»", async ({ page, request }) => {
-        await loggedIn(page, request, 0);
-        await page.unroute("**/api/v1/notificaciones/unread-count");
-        let calls = 0;
-        await page.route("**/api/v1/notificaciones/unread-count", async (route) => {
-            calls += 1;
-            if (calls === 1) {
-                await route.fulfill({ status: 500, json: { error: { code: "internal_server_error", message: "x" } } });
-            } else {
-                await route.fulfill({ json: { unreadCount: 0 } });
-            }
-        });
-        await openBell(page);
-        const panel = page.getByRole("dialog", { name: "Notificaciones" });
-        await expect(panel).toContainText("Algo salió mal de nuestro lado. Inténtalo más tarde.");
-        await panel.getByRole("button", { name: "Reintentar" }).click();
-        await expect(panel).toContainText("No tienes avisos sin leer.");
-        expect(calls).toBe(2);
     });
 
     test("menú de cuenta con teclado: Perfil y Cerrar sesión de 44 px, Escape devuelve el foco", async ({

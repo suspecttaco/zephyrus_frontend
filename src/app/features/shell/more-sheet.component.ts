@@ -11,7 +11,7 @@ import { ActiveGroup } from "@app/core/groups";
 import { UnreadCountService } from "@app/core/notifications";
 import { PreferencesService } from "@app/core/preferences";
 import { ThemeService } from "@app/core/theme";
-import { DESKTOP_QUERY, IconButtonComponent, SwitchComponent, ToastService } from "@app/shared";
+import { DESKTOP_QUERY, IconButtonComponent, modalLink, SwitchComponent, ToastService } from "@app/shared";
 import { filter } from "rxjs";
 import { currentUrl } from "./current-url";
 import { activeIds } from "./nav-active";
@@ -64,8 +64,10 @@ const EXIT_MS = 150;
                                     "
                                     [attr.aria-current]="active().ids.has(item.id) ? 'page' : null"
                                     [attr.aria-label]="item.id === 'notifications' ? notificationsLabel() : null"
-                                    [routerLink]="'/' + item.path"
+                                    [routerLink]="linkOf(item)"
+                                    [relativeTo]="null"
                                     [queryParams]="item.query"
+                                    [queryParamsHandling]="item.modal ? 'preserve' : ''"
                                     (click)="close()"
                                 >
                                     <span class="flex min-w-0 items-center gap-gutter-sm">
@@ -161,6 +163,10 @@ export class MoreSheetComponent {
             .subscribe(() => {
                 this.ref.close();
             });
+    }
+
+    protected linkOf(item: NavItem) {
+        return item.modal ? modalLink(item.modal) : `/${item.path}`;
     }
 
     protected signOut(): void {

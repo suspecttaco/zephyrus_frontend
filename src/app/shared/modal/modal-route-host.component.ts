@@ -24,7 +24,8 @@ import { ModalSession, type ModalData, type ModalHost, type ModalSize } from "./
 export interface ModalRouteData {
     load: () => Promise<Type<unknown>>;
     size: ModalSize;
-    discard: UnsavedChangesTexts;
+    // Ausente en los modales sin formulario: no hay nada que descartar.
+    discard?: UnsavedChangesTexts;
 }
 
 function withoutModal(url: string): string {
@@ -75,10 +76,10 @@ export class ModalRouteHostComponent implements ModalHost, OnDestroy {
     }
 
     confirmLeave(): boolean | Promise<boolean> {
-        if (!this.hasUnsavedChanges()) {
+        const texts = this.config.discard;
+        if (!texts || !this.hasUnsavedChanges()) {
             return true;
         }
-        const texts = this.config.discard;
         return this.confirmDialog.confirm({
             title: texts.discardTitle,
             message: texts.discardMessage,

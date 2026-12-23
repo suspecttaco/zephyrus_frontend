@@ -5,7 +5,7 @@ import type { ModalSize } from "./modal-session";
 
 export const MOBILE_SHEET_QUERY = "(max-width: 639.98px)";
 
-const MAX_WIDTH: Record<ModalSize, string> = { lg: "32rem", xl: "36rem", "2xl": "42rem" };
+const MAX_WIDTH: Record<ModalSize, string> = { lg: "32rem", xl: "36rem", "2xl": "42rem", "3xl": "48rem" };
 
 export function positionModal(ref: DialogRef, injector: Injector, mobile: boolean, size: ModalSize) {
     const strategy = createGlobalPositionStrategy(injector);

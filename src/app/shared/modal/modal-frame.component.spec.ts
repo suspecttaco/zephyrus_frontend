@@ -185,3 +185,33 @@ describe("ModalFrameComponent", () => {
         });
     });
 });
+
+@Component({
+    imports: [ModalFrameComponent],
+    template: `
+        <zx-modal-frame [session]="session" title="Avisos" [stacked]="true" [flush]="true">
+            <button zxModalActions type="button" id="action">Actualizar</button>
+            <p>Cuerpo</p>
+        </zx-modal-frame>
+    `,
+})
+class ActionsHostComponent {
+    session = new ModalSession(convertToParamMap({}), "3xl", "t-id", "d-id", {
+        requestClose: () => Promise.resolve(),
+        complete: () => Promise.resolve(),
+    });
+}
+
+describe("ModalFrameComponent con acciones y cuerpo a sangre", () => {
+    it("proyecta las acciones junto a «Cerrar», apila la cabecera y quita el relleno del cuerpo", () => {
+        const fixture = TestBed.createComponent(ActionsHostComponent);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        const header = query(el, "header");
+        expect(header.classList.contains("flex-col")).toBe(true);
+        const action = query(header, "#action");
+        expect(action.parentElement?.querySelector("button[aria-label='Cerrar modal']")).not.toBeNull();
+        const body = query(el, "p").parentElement?.parentElement;
+        expect(body?.className).not.toContain("px-gutter-md");
+    });
+});

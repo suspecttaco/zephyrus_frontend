@@ -74,7 +74,7 @@ describe("debt-modal.routes", () => {
         expect(form.canDeactivate).toEqual([modalLeaveGuard]);
         const config = (form.data as { modal: ModalRouteData }).modal;
         expect(config.size).toBe("xl");
-        expect(config.discard.discardTitle).toBe("¿Salir sin registrar la deuda?");
+        expect(config.discard?.discardTitle).toBe("¿Salir sin registrar la deuda?");
         expect(await config.load()).toBe(HouseholdDebtFormDialogComponent);
     });
 });

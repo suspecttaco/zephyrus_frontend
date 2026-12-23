@@ -14,6 +14,7 @@ describe("positionModal", () => {
         ["lg", "32rem"],
         ["xl", "36rem"],
         ["2xl", "42rem"],
+        ["3xl", "48rem"],
     ])("en escritorio el tamaño %s limita el ancho a %s", (size, width) => {
         const { ref, overlayRef } = fakeRef();
         positionModal(ref, TestBed.inject(Injector), false, size);
@@ -21,7 +22,7 @@ describe("positionModal", () => {
         expect(overlayRef.updatePositionStrategy).toHaveBeenCalledTimes(1);
     });
 
-    it.each<ModalSize>(["lg", "xl", "2xl"])(
+    it.each<ModalSize>(["lg", "xl", "2xl", "3xl"])(
         "en móvil el tamaño %s se ignora y la hoja ocupa el ancho completo",
         (size) => {
             const { ref, overlayRef } = fakeRef();

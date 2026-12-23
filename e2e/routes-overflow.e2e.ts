@@ -22,7 +22,6 @@ const ROUTES = [
     "/reportes",
     "/categorias",
     "/actividad",
-    "/notificaciones",
     "/perfil",
     "/administracion",
     "/no-existe",
