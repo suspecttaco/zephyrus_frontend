@@ -44,10 +44,10 @@ describe("PEOPLE_TEXTS: frases con monto", () => {
 describe("PEOPLE_TEXTS: personas y conflictos", () => {
     it("incluye las frases fijas de cada 409 y 422", () => {
         expect(PEOPLE_TEXTS.person.conflictCreate).toContain("nombre o correo");
-        expect(PEOPLE_TEXTS.person.conflictEdit).toBe("Esta persona cambió: recárgala e inténtalo de nuevo.");
-        expect(PEOPLE_TEXTS.actions.restoreConflict).toContain("límite de 200 personas activas");
+        expect(PEOPLE_TEXTS.person.conflictEdit).toBe("Este contacto cambió: recárgalo e inténtalo de nuevo.");
+        expect(PEOPLE_TEXTS.actions.restoreConflict).toContain("límite de 200 contactos activos");
         expect(PEOPLE_TEXTS.actions.deleteConflict).toBe(
-            "Esta persona tiene deudas registradas y no se puede eliminar: archívala.",
+            "Este contacto tiene deudas registradas y no se puede eliminar: archívalo.",
         );
         expect(PEOPLE_TEXTS.form.conflictNewOrLoan).toBe("Se alcanzó el límite de 500 deudas abiertas.");
         expect(PEOPLE_TEXTS.form.unprocessableMovement).toContain("no sea un préstamo ni una compra a meses");
@@ -57,10 +57,10 @@ describe("PEOPLE_TEXTS: personas y conflictos", () => {
 
     it("la nota fija de usuarios y contactos y la ayuda están completas", () => {
         expect(PEOPLE_TEXTS.contactsNote).toBe(
-            "Las personas registradas no son usuarios de Zephyrus: no tienen acceso, no reciben avisos y no aparecen en tus grupos ni en tus balances.",
+            "Los contactos registrados no son usuarios de Zephyrus: no tienen acceso, no reciben avisos y no aparecen en tus grupos ni en tus balances.",
         );
         expect(PEOPLE_TEXTS.help).toBe(
-            "Tu agenda de personas a quienes les prestas o les haces compras por encargo, con lo que te deben.",
+            "Tu agenda de contactos a quienes les prestas o les haces compras por encargo, con lo que te deben.",
         );
         expect(PEOPLE_TEXTS.debtsHelp).toBe("Lo que te deben los contactos registrados, con sus cobros.");
     });

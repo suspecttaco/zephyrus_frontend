@@ -100,7 +100,7 @@ describe("PlainAccountSummaryComponent", () => {
         expect(spacedText(block)).toContain("$850.00");
         expect(text()).toContain("Préstamos y deudas activas ligadas a esta cuenta.");
         const link = query(el, "[data-testid='owed-debts-link']");
-        expect(link.getAttribute("href")).toBe("/personas/deudas?cuenta=acc-1");
+        expect(link.getAttribute("href")).toBe("/contactos/deudas?cuenta=acc-1");
         expect(spacedText(link)).toBe("Ver las deudas de esta cuenta (Nómina Ana)");
         expect(link.classList.contains("min-h-11")).toBe(true);
         expect(link.classList.contains("underline")).toBe(true);

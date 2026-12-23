@@ -1,4 +1,6 @@
+import { TestBed } from "@angular/core/testing";
 import { ANA_ID, GROUP_ID, LUIS_ID, OTHER_GROUP_ID, REA_ID } from "@app/core/groups/group-fixtures";
+import { HeaderContext } from "@app/shared";
 import { ITEM_2_ID, itemPage, LIST_ID, pendingItem, purchasedItem, shoppingList } from "./shopping-fixtures";
 import {
     allByTestId,
@@ -72,6 +74,32 @@ describe("ListDetailPage: consultas y encabezado (R5)", () => {
         expect(env.el.querySelector("zx-progress-bar")?.getAttribute("aria-valuenow")).toBe("50");
         expect(text(byTestId(env.el, "spent"))).toBe("Gastado $45.50");
         expect(text(byTestId(env.el, "back"))).toBe("Volver a las listas");
+        expect(byTestId(env.el, "back")?.getAttribute("href")).toBe("/listas");
+        expect(text(byTestId(env.el, "shopping-kicker"))).toBe("Hogar · Familia Gómez");
+        expect(text(env.el.querySelector("section[aria-label='Resumen de la lista']"))).toContain(
+            "Hogar: Familia Gómez",
+        );
+    });
+
+    it("la apertura lleva la ayuda con la hora en una sola línea y «Actualizar» a la derecha", async () => {
+        const env = await openList();
+        const help = must(byTestId(env.el, "help"));
+        expect(text(help)).toMatch(
+            /^Otras personas pueden haber agregado productos; actualiza para verlos · Actualizado a las \d{2}:\d{2}$/,
+        );
+        expect(help.contains(byTestId(env.el, "updated-at"))).toBe(true);
+        expect(env.el.querySelector(".max-w-\\[53rem\\]")).not.toBeNull();
+        const opening = must(byTestId(env.el, "shopping-opening"));
+        expect(opening.contains(byTestId(env.el, "refresh"))).toBe(true);
+        expect(byTestId(env.el, "new-list")).toBeNull();
+    });
+
+    it("la cabecera móvil trae «Volver a las listas» hacia /listas", async () => {
+        await openList();
+        const context = TestBed.inject(HeaderContext).value();
+        expect(context?.title).toBe("Lista");
+        expect(context?.backLabel).toBe("Volver a las listas");
+        expect(context?.backLink).toBe("/listas");
     });
 
     it("una lista sin productos dice «Sin productos aún»", async () => {
@@ -108,7 +136,7 @@ describe("ListDetailPage: consultas y encabezado (R5)", () => {
 
     it("el esqueleto se ve mientras llegan los bloques", async () => {
         const env = await openList(header(), twoItems(), {}, { header: "hold", items: "hold" });
-        expect(env.el.querySelectorAll("zx-skeleton").length).toBeGreaterThanOrEqual(2);
+        expect(env.el.querySelectorAll("zx-shopping-skeleton").length).toBeGreaterThanOrEqual(2);
         expect(env.el.querySelector("section[aria-busy='true']")).not.toBeNull();
     });
 
@@ -182,16 +210,52 @@ describe("ListDetailPage: filas (R5)", () => {
 
     it("el filtro de ítems va a la URL", async () => {
         const env = await openList();
-        const options = [...env.el.querySelectorAll<HTMLElement>("zx-segmented-control [role='radio']")];
+        const list = must(env.el.querySelector("[role='tablist'][aria-label='Filtrar productos']"));
+        const options = [...list.querySelectorAll<HTMLElement>("[role='tab']")];
         expect(options.map((option) => text(option))).toEqual(["Todos", "Pendientes", "Comprados"]);
+        expect(options.map((option) => option.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
+        expect(options.map((option) => option.tabIndex)).toEqual([0, -1, -1]);
         must(options[1]).click();
         await settle(env.fixture);
         expect(env.router.url).toBe(`/listas/${LIST_ID}?ver=pendientes`);
         must(env.http.match((r) => r.url === `${LISTS_URL}/${LIST_ID}/items`)[0]).flush(itemPage([]));
         await settle(env.fixture);
         expect(text(env.el)).toContain("No hay productos pendientes.");
+        expect(must(env.el.querySelector("[role='tabpanel']")).getAttribute("aria-labelledby")).toBe(
+            "items-tab-pendientes",
+        );
     });
 
+    it("las flechas, Inicio y Fin activan la pestaña y llevan el foco", async () => {
+        const env = await openList();
+        const tabs = () => [...env.el.querySelectorAll<HTMLElement>("[role='tab']")];
+        must(tabs()[0]).focus();
+        must(tabs()[0]).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        await settle(env.fixture);
+        expect(env.router.url).toBe(`/listas/${LIST_ID}?ver=pendientes`);
+        expect(document.activeElement).toBe(tabs()[1]);
+        must(tabs()[1]).dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+        await settle(env.fixture);
+        expect(env.router.url).toBe(`/listas/${LIST_ID}?ver=comprados`);
+        expect(document.activeElement).toBe(tabs()[2]);
+        must(tabs()[2]).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        await settle(env.fixture);
+        expect(env.router.url).toBe(`/listas/${LIST_ID}`);
+        expect(document.activeElement).toBe(tabs()[0]);
+    });
+
+    it("las filas calcan el diseño: pendiente en columna con botón de 40 px y comprada con fondo tenue", async () => {
+        const env = await openList();
+        const [pending, bought] = allByTestId(env.el, "item-row");
+        for (const name of ["p-gutter-md", "sm:p-gutter-lg", "flex-col", "sm:flex-row", "sm:justify-between"]) {
+            expect(must(pending).classList.contains(name), name).toBe(true);
+        }
+        expect(must(bought).classList.contains("bg-surface-container-low/60")).toBe(true);
+        expect(must(pending).querySelector("[data-testid='item-buy']")?.classList.contains("md:min-h-10")).toBe(true);
+        expect(must(bought).querySelector(".bg-primary.h-6.w-6")).not.toBeNull();
+        expect(must(pending).querySelector(".h-6.w-6.border-2")).not.toBeNull();
+        expect(must(pending).querySelector("[data-testid='item-check']")?.classList.contains("h-11")).toBe(true);
+    });
     it.each([
         ["pendientes", "No hay productos pendientes."],
         ["comprados", "Aún no se compra nada."],
@@ -213,7 +277,11 @@ describe("ListDetailPage: filas (R5)", () => {
 
     it("pagina cuando hay más de 50 y acota una página fuera de rango", async () => {
         const env = await openList(header(), itemPage([pendingItem()], { total: 120, totalPages: 3 }));
-        expect(env.el.querySelector("zx-pagination")).not.toBeNull();
+        expect(env.el.querySelector("zx-pagination")).toBeNull();
+        expect(text(byTestId(env.el, "pager-status"))).toBe("Página 1 de 3");
+        must(byTestId(env.el, "pager-next")).click();
+        await settle(env.fixture);
+        expect(env.router.url).toBe(`/listas/${LIST_ID}?pagina=2`);
         resetBody();
         const far = await openList(
             header(),

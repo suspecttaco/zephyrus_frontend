@@ -17,18 +17,18 @@ describe("peopleWriteGuard", () => {
         TestBed.resetTestingModule();
     });
 
-    it("un lector global vuelve a /personas desde el alta de persona con su aviso", () => {
+    it("un lector global vuelve a /contactos desde el alta de contacto con su aviso", () => {
         const { result, router, toasts } = run("READER", "person");
         expect(result).toBeInstanceOf(UrlTree);
-        expect(router.serializeUrl(result as UrlTree)).toBe("/personas");
+        expect(router.serializeUrl(result as UrlTree)).toBe("/contactos");
         expect(toasts.toasts().map((toast) => toast.message)).toEqual([
-            "Tu rol es de solo lectura: no puedes registrar ni cambiar personas.",
+            "Tu rol es de solo lectura: no puedes registrar ni cambiar contactos.",
         ]);
     });
 
-    it("un lector global vuelve a /personas/deudas desde el alta de deuda con su aviso", () => {
+    it("un lector global vuelve a /contactos/deudas desde el alta de deuda con su aviso", () => {
         const { result, router, toasts } = run("READER", "debt");
-        expect(router.serializeUrl(result as UrlTree)).toBe("/personas/deudas");
+        expect(router.serializeUrl(result as UrlTree)).toBe("/contactos/deudas");
         expect(toasts.toasts().map((toast) => toast.message)).toEqual([
             "Tu rol es de solo lectura: no puedes registrar deudas.",
         ]);

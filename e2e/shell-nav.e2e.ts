@@ -44,7 +44,7 @@ const DESTINATIONS: [string, string][] = [
     ["Reportes", "/reportes"],
     ["Categorías", "/categorias"],
     ["Actividad", "/actividad"],
-    ["Contactos", "/personas"],
+    ["Contactos", "/contactos"],
     ["Notificaciones", "/notificaciones"],
     ["Perfil", "/perfil"],
 ];
@@ -77,11 +77,32 @@ test.describe("shell: navegación", () => {
         await expect(isDesktop(page) ? mainNav(page) : mobileNav(page)).toBeVisible();
     });
 
-    test("«Contactos» abre /personas y la ruta no cambia", async ({ page, request }) => {
+    test("los enlaces anteriores /personas/** redirigen a /contactos/** y conservan consulta y fragmento", async ({
+        page,
+        request,
+    }) => {
+        await loggedIn(page, request);
+        await page.goto("/personas/deudas?estado=todas#lista");
+        await expect(page).toHaveURL("/contactos/deudas?estado=todas#lista");
+        await page.goto("/personas");
+        await expect(page).toHaveURL("/contactos");
+        await expect(page.getByRole("heading", { name: "Contactos", level: 1 })).toBeVisible();
+    });
+
+    test("en móvil la hoja «Más» dice «Contactos» y no «Personas»", async ({ page, request }) => {
+        test.skip(isDesktop(page), "La hoja «Más» solo existe en móvil");
+        await loggedIn(page, request);
+        await mobileNav(page).getByRole("button", { name: "Más" }).click();
+        const sheet = page.locator("zx-more-sheet");
+        await expect(sheet.getByRole("link", { name: "Contactos" })).toBeVisible();
+        await expect(sheet.getByRole("link", { name: "Personas" })).toHaveCount(0);
+    });
+
+    test("«Contactos» abre /contactos y la ruta no cambia", async ({ page, request }) => {
         await loggedIn(page, request);
         await goToNav(page, "Contactos");
-        await expect(page).toHaveURL("/personas");
-        await expect(page).toHaveTitle("Personas · Zephyrus");
+        await expect(page).toHaveURL("/contactos");
+        await expect(page).toHaveTitle("Contactos · Zephyrus");
     });
 
     test("en la pestaña de plazos se ilumina Movimientos y el enlace Pagos no", async ({ page, request }) => {
@@ -344,7 +365,7 @@ test.describe("shell: móvil", () => {
         request,
     }) => {
         await loggedIn(page, request);
-        await page.goto("/personas/deudas/nueva");
+        await page.goto("/contactos/deudas/nueva");
         await expect(mobileNav(page)).toBeVisible();
         await goToProfile(page);
         await page.getByLabel("Nombre completo").fill("Nombre con aviso");

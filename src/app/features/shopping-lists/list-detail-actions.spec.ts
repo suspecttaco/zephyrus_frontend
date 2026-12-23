@@ -79,8 +79,8 @@ describe("ItemForm: alta de ítem (R4)", () => {
         const env = await openList();
         const form = must(byTestId(env.el, "item-form"));
         fillIn(form, "Producto", "Huevos", env.fixture);
-        must(form.querySelector<HTMLButtonElement>("button[aria-label='Sumar una unidad']")).click();
-        must(form.querySelector<HTMLButtonElement>("button[aria-label='Sumar una unidad']")).click();
+        must(form.querySelector<HTMLButtonElement>("button[aria-label='Aumentar cantidad']")).click();
+        must(form.querySelector<HTMLButtonElement>("button[aria-label='Aumentar cantidad']")).click();
         env.fixture.detectChanges();
         must(byTestId(env.el, "item-submit")).click();
         await settle(env.fixture);
@@ -167,7 +167,8 @@ describe("ItemForm: alta de ítem (R4)", () => {
         await settle(env.fixture);
         const form = must(byTestId(env.el, "item-form"));
         expect(text(form.querySelector("zx-numeric-stepper"))).toContain("La cantidad debe ser un entero de 1 a 9999.");
-        expect(text(form.querySelector("zx-text-field"))).toContain("120 caracteres");
+        expect(text(form.querySelector("#item-name-error"))).toContain("120 caracteres");
+        expect(form.querySelector("#item-name")?.getAttribute("aria-invalid")).toBe("true");
     });
 
     it("409 dice que la lista ya no está abierta y recarga el encabezado", async () => {

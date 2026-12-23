@@ -184,10 +184,10 @@ test.describe("hogar: línea base de geometría", () => {
             { name: "liquidacion", url: `/liquidaciones/${settlement.id}`, ready: mainContent },
             { name: "deudas", url: "/deudas", ready: mainContent },
             { name: "deuda", url: `/deudas/${debt.id}`, ready: mainContent },
-            { name: "por-cobrar", url: "/personas/deudas", ready: mainContent },
-            { name: "deuda-personal", url: `/personas/deudas/${personal.id}`, ready: mainContent },
-            { name: "contactos", url: "/personas", ready: mainContent },
-            { name: "contacto", url: `/personas/${marta.id}`, ready: mainContent },
+            { name: "por-cobrar", url: "/contactos/deudas", ready: mainContent },
+            { name: "deuda-personal", url: `/contactos/deudas/${personal.id}`, ready: mainContent },
+            { name: "contactos", url: "/contactos", ready: mainContent },
+            { name: "contacto", url: `/contactos/${marta.id}`, ready: mainContent },
             { name: "listas", url: "/listas", ready: mainContent },
             { name: "lista", url: `/listas/${list.id}`, ready: mainContent },
             { name: "formulario-grupo", url: "/grupo/nuevo", ready: mainContent },
@@ -197,9 +197,9 @@ test.describe("hogar: línea base de geometría", () => {
             { name: "formulario-gasto-editar", url: `/gastos-grupo/${expense.id}/editar`, ready: mainContent },
             { name: "formulario-liquidacion", url: "/liquidaciones/nueva", ready: mainContent },
             { name: "formulario-deuda-hogar", url: "/deudas/nueva", ready: mainContent },
-            { name: "formulario-contacto", url: "/personas/nueva", ready: mainContent },
-            { name: "formulario-contacto-editar", url: `/personas/${marta.id}/editar`, ready: mainContent },
-            { name: "formulario-deuda-personal", url: "/personas/deudas/nueva", ready: mainContent },
+            { name: "formulario-contacto", url: "/contactos/nueva", ready: mainContent },
+            { name: "formulario-contacto-editar", url: `/contactos/${marta.id}/editar`, ready: mainContent },
+            { name: "formulario-deuda-personal", url: "/contactos/deudas/nueva", ready: mainContent },
         ];
         const report: string[] = [];
         const measureAll = (target: Page, list_: Surface[]) => measureSurfaces(target, list_, report);
@@ -530,12 +530,126 @@ test.describe("hogar: medidas de deudas con volumen", () => {
                     ready: mainContent,
                     caps: DEBT_CAPS.detail,
                 },
-                { name: "por-cobrar-4", url: "/personas/deudas", ready: mainContent, caps: DEBT_CAPS.personalList },
+                { name: "por-cobrar-4", url: "/contactos/deudas", ready: mainContent, caps: DEBT_CAPS.personalList },
                 {
                     name: "deuda-personal-con-cobros",
-                    url: `/personas/deudas/${personalIds[0]}`,
+                    url: `/contactos/deudas/${personalIds[0]}`,
                     ready: mainContent,
                     caps: DEBT_CAPS.personalDetail,
+                },
+            ],
+            report,
+        );
+        await context.close();
+        info.annotations.push({ type: "medidas", description: report.join(" | ") });
+    });
+});
+
+// Topes = medida de navegador + 5 %.
+const SHOPPING_CAPS = {
+    lists: {
+        doc: { 412: 1792, 768: 1271, 1280: 1145, 1440: 1145, 1920: 1145 },
+        content: { 412: 1537, 768: 1015, 1280: 973, 1440: 973, 1920: 973 },
+    },
+    detail: {
+        doc: { 412: 3051, 768: 2484, 1280: 2358, 1440: 2358, 1920: 2358 },
+        content: { 412: 2804, 768: 2228, 1280: 2186, 1440: 2186, 1920: 2186 },
+    },
+    contact: {
+        doc: { 412: 1713, 768: 1452, 1280: 1368, 1440: 1368, 1920: 1368 },
+        content: { 412: 1439, 768: 1178, 1280: 1178, 1440: 1178, 1920: 1178 },
+    },
+    contacts: {
+        doc: { 412: 2021, 768: 1466, 1280: 1323, 1440: 1323, 1920: 1323 },
+        content: { 412: 1749, 768: 1169, 1280: 1110, 1440: 1110, 1920: 1110 },
+    },
+} satisfies Record<string, Caps>;
+
+test.describe("hogar: medidas de listas y contactos con volumen", () => {
+    test("alto de las listas y su detalle con varias listas y productos, y de los contactos y su ficha con deudas y nombres largos", async ({
+        page,
+        request,
+        browser,
+    }, info) => {
+        test.skip(info.project.name !== "desktop", "Cada ancho se fija con setViewportSize en un solo proyecto");
+        test.setTimeout(900_000);
+        const report: string[] = [];
+        const s = await seedBalancesScenario(request, page, { withExpenses: false });
+        const shopping = await shoppingApi(request, s.ana);
+        const buyer = await shoppingApi(request, s.luis);
+        const names = [
+            "Despensa de la semana",
+            "Fiesta de cumpleaños",
+            "Material de la escuela",
+            "Farmacia",
+            "Mercado",
+        ];
+        const lists = [];
+        for (const name of names) {
+            lists.push(await shopping.createList(s.group.id, name));
+        }
+        const detail = lists[0];
+        for (let index = 1; index <= 12; index++) {
+            const item = await shopping.addItem(detail.id, {
+                name: index === 3 ? `Producto con un nombre muy largo ${"x".repeat(60)}` : `Producto ${String(index)}`,
+                quantity: (index % 3) + 1,
+                estimatedPriceInCents: 1500 * index,
+            });
+            if (index <= 4) {
+                expect((await buyer.purchase(detail.id, item.id, 2000 * index)).status).toBe(200);
+            }
+        }
+
+        const accounts = await accountsApi(request, s.ana);
+        const nomina = await accounts.create({ name: "Nómina Ana", type: "DEBIT" });
+        await accounts.move(nomina.id, "INCOME", 5_000_000);
+        const people = await peopleApi(request, s.ana);
+        const contacts = [];
+        for (const name of [
+            "Tía Marta",
+            "Luis Prieto",
+            "Sofía Ramírez",
+            "Mario Vega",
+            "Contacto con un nombre completo bastante largo para probar el ajuste",
+        ]) {
+            const slug = name.normalize("NFD").replace(/\p{M}/gu, "").split(" ")[0]?.toLowerCase();
+            contacts.push(await people.createPerson(name, `${slug}@example.com`));
+        }
+        for (const [index, contact] of contacts.entries()) {
+            for (let debt = 1; debt <= (index === 0 ? 4 : 1); debt++) {
+                const created = await people.createDebt({
+                    contactId: contact.id,
+                    concept: `Préstamo ${String(debt)}`,
+                    amountInCents: 40_000 + index * 10_000 + debt * 1_000,
+                    source: {
+                        type: "NEW_EXPENSE",
+                        accountId: nomina.id,
+                        spentInCents: 40_000 + index * 10_000 + debt * 1_000,
+                        description: `Préstamo ${String(debt)}`,
+                    },
+                });
+                if (index === 0 && debt === 1) {
+                    expect((await people.collect(created.id, 41_000, nomina.id)).status).toBe(201);
+                }
+            }
+        }
+        const first = contacts[0];
+
+        const context = await browser.newContext({ baseURL: info.project.use.baseURL });
+        const target = await context.newPage();
+        await mockUnreadCount(target, 0);
+        await signIn(target, s.ana);
+        await measureSurfaces(
+            target,
+            [
+                { name: "listas-5", url: "/listas", ready: mainContent, caps: SHOPPING_CAPS.lists },
+                { name: "lista-12", url: `/listas/${detail.id}`, ready: mainContent, caps: SHOPPING_CAPS.detail },
+                { name: "contactos-5", url: "/contactos", ready: mainContent, caps: SHOPPING_CAPS.contacts },
+                {
+                    name: "contacto-4-deudas",
+                    url: `/contactos/${first.id}`,
+                    ready: mainContent,
+                    caps: SHOPPING_CAPS.contact,
                 },
             ],
             report,

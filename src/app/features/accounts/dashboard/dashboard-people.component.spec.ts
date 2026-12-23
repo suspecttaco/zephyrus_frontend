@@ -71,7 +71,7 @@ describe("DashboardPeopleComponent: te deben", () => {
         const row = query(v.el, "ul > li");
         expect(spacedText(row)).toBe("Luis Contacto $300.00");
         const link = query(row, "[data-testid='person-link']");
-        expect(link.getAttribute("href")).toBe("/personas/a1000000-0000-4000-8000-000000000001");
+        expect(link.getAttribute("href")).toBe("/contactos/a1000000-0000-4000-8000-000000000001");
         expect(link.getAttribute("aria-label")).toBe("Ver a Luis");
         expect(row.querySelectorAll("a")).toHaveLength(1);
         expect(v.text()).not.toContain("Exigible ya");

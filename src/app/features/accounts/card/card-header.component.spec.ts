@@ -139,7 +139,7 @@ describe("CardHeaderComponent", () => {
         const { el } = render(CARD);
         expect(spacedText(query(el, "[data-testid='own-card']"))).toContain("Tu parte");
         const link = query(el, "[data-testid='owed-debts-link']");
-        expect(link.getAttribute("href")).toBe(`/personas/deudas?cuenta=${ID}`);
+        expect(link.getAttribute("href")).toBe(`/contactos/deudas?cuenta=${ID}`);
         expect(link.textContent).toContain("Ver las deudas de esta cuenta");
     });
 

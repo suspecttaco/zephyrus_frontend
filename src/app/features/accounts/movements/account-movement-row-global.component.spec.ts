@@ -70,7 +70,7 @@ describe("AccountMovementRowComponent: alcance global", () => {
             globalMovement({ receivable: [{ debtId: DEBT, contactName: "Carlos Contreras" } as never] }),
         );
         const link = query(one.row, "a[data-testid='debt-chip']");
-        expect(link.getAttribute("href")).toBe(`/personas/deudas/${DEBT}`);
+        expect(link.getAttribute("href")).toBe(`/contactos/deudas/${DEBT}`);
         expect(link.textContent.replace(/\s+/g, " ").trim()).toBe("person Por cobrar a Carlos Contreras");
         expect(link.getAttribute("aria-label")).toBe("Por cobrar a Carlos Contreras: ver la deuda");
         expect(query(one.row, "[data-testid='debt-chip-compact']").textContent.trim()).toBe(
@@ -85,7 +85,7 @@ describe("AccountMovementRowComponent: alcance global", () => {
                 ],
             }),
         );
-        expect(query(many.row, "[data-testid='debt-chip']").textContent).toContain("Por cobrar a 2 personas");
+        expect(query(many.row, "[data-testid='debt-chip']").textContent).toContain("Por cobrar a 2 contactos");
         expect(
             [...many.row.querySelectorAll("[data-testid='receivable-link']")].map((a) => a.textContent.trim()),
         ).toEqual(["Ana", "Beto"]);
@@ -103,7 +103,7 @@ describe("AccountMovementRowComponent: alcance global", () => {
         expect(query(view.row, "[data-testid='reimbursement-chip']").textContent).toContain("Cobro de deuda");
         const loan = query(view.row, "[data-testid='cash-loan-chip']");
         expect(loan.className).toContain("bg-warning-container");
-        expect(loan.getAttribute("href")).toBe("/personas/deudas/d3");
+        expect(loan.getAttribute("href")).toBe("/contactos/deudas/d3");
         expect(query(view.row, "[data-testid='debt-chip-compact']").textContent.trim()).toBe("Préstamo en efectivo");
     });
 

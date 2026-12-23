@@ -59,6 +59,7 @@ describe("AvatarComponent", () => {
         ["xl", "w-10", "h-10"],
         ["pair", "w-8", "h-8"],
         ["row", "w-9", "h-9"],
+        ["hero", "w-12", "h-12"],
     ] as const)("tamaño %s", (size, width, height) => {
         const { fixture, host, avatar } = setup();
         host.size.set(size);
@@ -70,6 +71,7 @@ describe("AvatarComponent", () => {
     it.each([
         ["pair", "text-label-sm"],
         ["row", "text-label-sm"],
+        ["hero", "text-title-md"],
     ] as const)("el tamaño %s usa %s como el mockup", (size, label) => {
         const { fixture, host, avatar } = setup();
         host.size.set(size);

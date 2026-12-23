@@ -79,7 +79,7 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zephyrus");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones, deudas, notificaciones, actividad, personas, prestamos, inversiones, presupuestos, reportes, categorias, listas y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones, deudas, notificaciones, actividad, contactos, prestamos, inversiones, presupuestos, reportes, categorias, listas y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
@@ -99,7 +99,7 @@ describe("app.routes", () => {
             "deudas",
             "notificaciones",
             "actividad",
-            "personas",
+            "contactos",
             "prestamos",
             "inversiones",
             "presupuestos",
@@ -122,7 +122,7 @@ describe("app.routes", () => {
         expect(children.at(-11)?.loadChildren).toBeTypeOf("function");
         expect(children.at(-10)?.path).toBe("actividad");
         expect(children.at(-10)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-9)?.path).toBe("personas");
+        expect(children.at(-9)?.path).toBe("contactos");
         expect(children.at(-9)?.loadChildren).toBeTypeOf("function");
         expect(children.at(-8)?.path).toBe("prestamos");
         expect(children.at(-8)?.loadChildren).toBeTypeOf("function");
@@ -184,6 +184,21 @@ describe("app.routes", () => {
         expect(router.url).toBe("/no-existe");
         expect(dom(harness).querySelector("zx-shell main#contenido zx-not-found-page")).not.toBeNull();
         expect(document.title).toBe("No encontrada · Zephyrus");
+    });
+
+    it("el enlace anterior /personas/** redirige a /contactos/** con consulta, fragmento y modal; el anónimo pasa por el acceso con la URL nueva", async () => {
+        const router = setup("authenticated");
+        const harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl("/personas/deudas?estado=todas#lista", ShellComponent);
+        expect(router.url).toBe("/contactos/deudas?estado=todas#lista");
+        expect(document.title).toBe("Deudas por cobrar · Zephyrus");
+        await harness.navigateByUrl("/personas(modal:cuenta/nueva)", ShellComponent);
+        expect(router.url).toBe("/contactos(modal:cuenta/nueva)");
+        TestBed.resetTestingModule();
+        const anonymous = setup("anonymous");
+        const other = await RouterTestingHarness.create();
+        await other.navigateByUrl("/personas?buscar=ana");
+        expect(anonymous.url).toBe("/acceso?retorno=%2Fcontactos%3Fbuscar%3Dana");
     });
 
     describe("cuentas", () => {
@@ -973,16 +988,16 @@ describe("app.routes", () => {
             },
         );
     });
-    describe("personas", () => {
-        it("el hijo personas existe antes de ** y carga diferido", () => {
+    describe("contactos", () => {
+        it("el hijo contactos existe antes de ** y carga diferido", () => {
             const children = routes.find((route) => route.path === "")?.children ?? [];
-            const index = children.findIndex((child) => child.path === "personas");
+            const index = children.findIndex((child) => child.path === "contactos");
             expect(index).toBeGreaterThan(-1);
             expect(children[index]?.loadChildren).toBeTypeOf("function");
             expect(children[index + 1]?.path).toBe("prestamos");
         });
 
-        it("con el hijo el menú ofrece «Contactos» (ruta /personas) sin cambiar el catálogo y sin él no", () => {
+        it("con el hijo el menú ofrece «Contactos» (ruta /contactos) sin cambiar el catálogo y sin él no", () => {
             const children = routes.find((route) => route.path === "")?.children ?? [];
             const withChild = availableNavItems(
                 NAV_ITEMS,

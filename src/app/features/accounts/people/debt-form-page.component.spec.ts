@@ -34,7 +34,7 @@ import {
 
 afterEach(resetBody);
 
-const NEW = "/personas/deudas/nueva";
+const NEW = "/contactos/deudas/nueva";
 const MOVEMENT = "d4000000-0000-4000-8000-0000000000aa";
 const CREATED = debt({ id: "c3000000-0000-4000-8000-0000000000bb" });
 
@@ -89,7 +89,7 @@ const sources: Router_ = (request) => {
 };
 
 function fillExpense(env: Awaited<ReturnType<typeof open>>) {
-    choose(env, "Persona", SOFIA_ID);
+    choose(env, "Contacto", SOFIA_ID);
     fill(env, "Concepto", "Cena de cumpleaños");
     fill(env, "Monto de la deuda", "500");
     pick(env, "Nómina BBVA");
@@ -106,14 +106,14 @@ describe("alta de deuda: carga", () => {
         expect(people?.params["estado"]).toBe("ACTIVE");
         expect(people?.params["limit"]).toBe("100");
         const link = byId(env, "add-person-link");
-        expect(link?.getAttribute("href")).toBe("/personas/nueva?volver=deuda");
+        expect(link?.getAttribute("href")).toBe("/contactos/nueva?volver=deuda");
         expect(env.urls.some((url) => /grupo|miembro/.test(url))).toBe(false);
         expect(text(env.el.querySelector("h1"))).toBe("Registrar deuda");
     });
 
     it("el lector vuelve a la lista de deudas con aviso y sin cargar el formulario", async () => {
         const env = await open(NEW, { role: "READER" }, sources);
-        expect(env.router.url).toBe("/personas/deudas");
+        expect(env.router.url).toBe("/contactos/deudas");
         expect(toastMessages()).toContain("Tu rol es de solo lectura: no puedes registrar deudas.");
         expect(env.seen.some((item) => item.path === "/accounts")).toBe(false);
     });
@@ -186,7 +186,7 @@ describe("alta de deuda: gasto nuevo", () => {
         });
         expect(sent[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
         expect(toastMessages()).toContain("Deuda registrada.");
-        expect(env.router.url).toBe(`/personas/deudas/${CREATED.id}`);
+        expect(env.router.url).toBe(`/contactos/deudas/${CREATED.id}`);
     });
 
     it("una deuda mayor al gasto no envía nada y señala el monto del gasto", async () => {
@@ -205,7 +205,7 @@ describe("alta de deuda: gasto nuevo", () => {
         const seen = await serve(env, creating());
         expect(posts(seen)).toHaveLength(0);
         const message = text(env.el);
-        expect(message).toContain("Elige a la persona.");
+        expect(message).toContain("Elige al contacto.");
         expect(message).toContain("Escribe el concepto de la deuda.");
         expect(message).toContain("Escribe un monto mayor a cero.");
     });
@@ -238,7 +238,7 @@ describe("alta de deuda: préstamo en efectivo", () => {
         const radios = [...env.el.querySelectorAll<HTMLElement>('[role="radio"]')].map((item) => text(item));
         expect(radios.some((label) => label.includes("Tarjeta Oro"))).toBe(false);
         expect(radios.some((label) => label.includes("Efectivo"))).toBe(true);
-        choose(env, "Persona", LUIS_ID);
+        choose(env, "Contacto", LUIS_ID);
         fill(env, "Concepto", "Préstamo para renta");
         fill(env, "Monto de la deuda", "1500");
         pick(env, "Efectivo");
@@ -255,7 +255,7 @@ describe("alta de deuda: préstamo en efectivo", () => {
 
     it("un 409 por fondos ata el mensaje al monto y recarga las cuentas", async () => {
         const env = await open(`${NEW}?origen=prestamo`, {}, sources);
-        choose(env, "Persona", LUIS_ID);
+        choose(env, "Contacto", LUIS_ID);
         fill(env, "Concepto", "Renta");
         fill(env, "Monto de la deuda", "99999");
         pick(env, "Efectivo");
@@ -282,7 +282,7 @@ describe("alta de deuda: movimiento existente", () => {
         expect(env.seen.some((item) => item.path === `/accounts/${DEBIT_ID}/movements/${MOVEMENT}`)).toBe(true);
         expect(text(byId(env, "chosen-movement"))).toContain("Cena en el centro");
         expect(byId(env, "change-movement")).toBeNull();
-        choose(env, "Persona", SOFIA_ID);
+        choose(env, "Contacto", SOFIA_ID);
         fill(env, "Concepto", "Mi parte");
         fill(env, "Monto de la deuda", "300");
         byId(env, "submit")?.click();
@@ -302,7 +302,7 @@ describe("alta de deuda: movimiento existente", () => {
         expect(allById(env, "movement-option")).toHaveLength(2);
         expect(allById(env, "choose-movement")).toHaveLength(1);
         expect(text(byId(env, "cash-loan-row"))).toBe("Es un préstamo en efectivo");
-        choose(env, "Persona", SOFIA_ID);
+        choose(env, "Contacto", SOFIA_ID);
         fill(env, "Concepto", "Mi parte");
         fill(env, "Monto de la deuda", "300");
         byId(env, "submit")?.click();
@@ -325,7 +325,7 @@ describe("alta de deuda: movimiento existente", () => {
 
     it("409 y 422 del movimiento tienen su propia explicación", async () => {
         const conflict = await open(`${NEW}?origen=movimiento&movimiento=${MOVEMENT}&cuenta=${DEBIT_ID}`, {}, sources);
-        choose(conflict, "Persona", SOFIA_ID);
+        choose(conflict, "Contacto", SOFIA_ID);
         fill(conflict, "Concepto", "Mi parte");
         fill(conflict, "Monto de la deuda", "300");
         byId(conflict, "submit")?.click();
@@ -342,7 +342,7 @@ describe("alta de deuda: compra a meses", () => {
         const env = await open(`${NEW}?compra=${PURCHASE_ID}`, {}, sources);
         expect(env.seen.some((item) => item.path === `/compras-plazos/${PURCHASE_ID}`)).toBe(true);
         expect(text(byId(env, "chosen-purchase"))).toContain("Refrigerador");
-        choose(env, "Persona", LUIS_ID);
+        choose(env, "Contacto", LUIS_ID);
         fill(env, "Concepto", "Mi parte del refri");
         fill(env, "Monto de la deuda", "1000");
         byId(env, "submit")?.click();
@@ -394,12 +394,12 @@ describe("alta de deuda: compra a meses", () => {
         expect(text(gone.el)).toContain("Alguno de los datos elegidos ya no existe.");
         resetBody();
         const env = await open(`${NEW}?compra=${PURCHASE_ID}`, {}, sources);
-        choose(env, "Persona", LUIS_ID);
+        choose(env, "Contacto", LUIS_ID);
         fill(env, "Concepto", "Parte");
         fill(env, "Monto de la deuda", "100");
         byId(env, "submit")?.click();
         await serve(env, creating({ fail: 409, code: "conflict" }));
-        expect(text(byId(env, "form-error-panel"))).toContain("esa persona ya tiene una deuda por esta compra");
+        expect(text(byId(env, "form-error-panel"))).toContain("ese contacto ya tiene una deuda por esta compra");
         byId(env, "submit")?.click();
         await serve(env, creating({ fail: 422, code: "unprocessable_entity" }));
         expect(text(byId(env, "form-error-panel"))).toContain(
@@ -431,8 +431,8 @@ describe("alta de deuda: errores e idempotencia", () => {
                 ? { body: contactPage(contacts().filter((item) => item.id !== SOFIA_ID)) }
                 : sources(request);
         });
-        expect(text(byId(env, "form-error-panel"))).toContain("Esa persona está archivada");
-        expect(valueOf(env, "Persona")).toBe("");
+        expect(text(byId(env, "form-error-panel"))).toContain("Ese contacto está archivado");
+        expect(valueOf(env, "Contacto")).toBe("");
     });
 
     it("el 409 de un gasto nuevo menciona el límite de deudas abiertas", async () => {
@@ -496,19 +496,19 @@ describe("alta de deuda: errores e idempotencia", () => {
 
     it("salir con datos escritos pide confirmación; sin cambios sale directo", async () => {
         const clean = await open(NEW, { confirm: () => Promise.resolve(false) }, sources);
-        await clean.router.navigateByUrl("/personas/deudas");
+        await clean.router.navigateByUrl("/contactos/deudas");
         expect(clean.confirmCalls).toHaveLength(0);
         resetBody();
         const dirty = await open(NEW, { confirm: () => Promise.resolve(false) }, sources);
         fill(dirty, "Concepto", "algo");
         TestBed.tick();
-        await dirty.router.navigateByUrl("/personas/deudas");
+        await dirty.router.navigateByUrl("/contactos/deudas");
         expect(dirty.confirmCalls).toHaveLength(1);
         expect(dirty.router.url).toBe(NEW);
     });
 
     it("elegir la persona de la URL la deja seleccionada", async () => {
         const env = await open(`${NEW}?persona=${LUIS_ID}`, {}, sources);
-        expect(valueOf(env, "Persona")).toBe(LUIS_ID);
+        expect(valueOf(env, "Contacto")).toBe(LUIS_ID);
     });
 });

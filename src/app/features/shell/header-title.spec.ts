@@ -7,7 +7,7 @@ describe("headerTitle", () => {
         ["/cuentas/abc", "Cuentas"],
         ["/gastos-grupo", "Gastos del grupo"],
         ["/grupo", "Grupo familiar"],
-        ["/personas", "Contactos"],
+        ["/contactos", "Contactos"],
         ["/perfil", "Perfil"],
         ["/movimientos/nuevo", "Movimientos"],
         ["/no-existe", "Zephyrus"],

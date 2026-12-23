@@ -46,7 +46,7 @@ describe("TopNavComponent", () => {
         expect(query(root, "nav").getAttribute("aria-label")).toBe("Navegación principal");
         const entries = [...root.querySelectorAll("nav > ul > li")].map((li) => li.textContent.trim());
         expect(entries).toEqual(["Inicio", "Cuentas", "Movimientos", "Pagos", "Hogar", "Contactos"]);
-        expect(root.querySelector("a[href='/personas']")?.textContent.trim()).toBe("Contactos");
+        expect(root.querySelector("a[href='/contactos']")?.textContent.trim()).toBe("Contactos");
     });
 
     it("«Pagos» y «Hogar» son enlaces simples a /cortes y /grupo: sin botones, menús ni disparadores", async () => {

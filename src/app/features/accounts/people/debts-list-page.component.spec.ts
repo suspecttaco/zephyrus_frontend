@@ -22,7 +22,7 @@ const debtCalls = (seen: Logged[]) => seen.filter((item) => item.path === "/deud
 
 describe("lista de deudas por cobrar", () => {
     it("por omisión pide ACTIVE por fecha de alta descendente, 20 por página, sin contactId", async () => {
-        const env = await open("/personas/deudas");
+        const env = await open("/contactos/deudas");
         const [call] = debtCalls(env.seen);
         expect(debtCalls(env.seen)).toHaveLength(1);
         expect(call.params).toEqual({ estado: "ACTIVE", sortBy: "createdAt", order: "desc", limit: "20", page: "1" });
@@ -31,28 +31,28 @@ describe("lista de deudas por cobrar", () => {
     });
 
     it("«Todas» no manda estado y «Cobradas» manda SETTLED", async () => {
-        const all = await open("/personas/deudas?estado=todas");
+        const all = await open("/contactos/deudas?estado=todas");
         expect(debtCalls(all.seen)[0]?.params["estado"]).toBeUndefined();
         resetBody();
-        const settled = await open("/personas/deudas?estado=cobradas");
+        const settled = await open("/contactos/deudas?estado=cobradas");
         expect(debtCalls(settled.seen)[0]?.params["estado"]).toBe("SETTLED");
     });
 
     it("una persona en la URL filtra con contactId y el selector la marca", async () => {
-        const env = await open(`/personas/deudas?persona=${SOFIA_ID}`);
+        const env = await open(`/contactos/deudas?persona=${SOFIA_ID}`);
         expect(debtCalls(env.seen)[0]?.params["contactId"]).toBe(SOFIA_ID);
         const select = env.el.querySelector<HTMLSelectElement>("select");
         expect(select?.value).toBe(SOFIA_ID);
     });
 
     it("una persona inválida en la URL se ignora sin petición extra", async () => {
-        const env = await open("/personas/deudas?persona=abc");
+        const env = await open("/contactos/deudas?persona=abc");
         expect(debtCalls(env.seen)[0]?.params["contactId"]).toBeUndefined();
         expect(env.seen.filter((item) => item.path.startsWith("/contactos/"))).toHaveLength(0);
     });
 
     it("elegir una persona actualiza la URL y repite solo la lista", async () => {
-        const env = await open("/personas/deudas");
+        const env = await open("/contactos/deudas");
         choose(env, "Contacto", SOFIA_ID);
         const seen = await serve(env);
         expect(env.router.url).toContain(`persona=${SOFIA_ID}`);
@@ -60,7 +60,7 @@ describe("lista de deudas por cobrar", () => {
     });
 
     it("una cuenta en la URL filtra con cuentaId y ACTIVE, y el chip lleva su nombre", async () => {
-        const env = await open(`/personas/deudas?cuenta=${DEBIT_ID}`);
+        const env = await open(`/contactos/deudas?cuenta=${DEBIT_ID}`);
         const [call] = debtCalls(env.seen);
         expect(call.params["cuentaId"]).toBe(DEBIT_ID);
         expect(call.params["estado"]).toBe("ACTIVE");
@@ -68,14 +68,14 @@ describe("lista de deudas por cobrar", () => {
     });
 
     it("una cuenta inválida se ignora: sin cuentaId, sin chip y sin pedir cuentas", async () => {
-        const env = await open("/personas/deudas?cuenta=abc");
+        const env = await open("/contactos/deudas?cuenta=abc");
         expect(debtCalls(env.seen)[0]?.params["cuentaId"]).toBeUndefined();
         expect(byId(env, "account-filter")).toBeNull();
         expect(env.seen.some((item) => item.path === "/accounts")).toBe(false);
     });
 
     it("si las cuentas no cargan el chip dice «Cuenta filtrada» y la lista no se bloquea", async () => {
-        const env = await open(`/personas/deudas?cuenta=${DEBIT_ID}`, {}, (request) =>
+        const env = await open(`/contactos/deudas?cuenta=${DEBIT_ID}`, {}, (request) =>
             request.request.url.endsWith("/accounts") ? { fail: 500 } : undefined,
         );
         expect(text(byId(env, "account-filter"))).toBe("Cuenta filtrada Quitar filtro");
@@ -83,7 +83,7 @@ describe("lista de deudas por cobrar", () => {
     });
 
     it("una cuenta sin deudas activas muestra su vacío y el chip entra con la animación de paneles", async () => {
-        const env = await open(`/personas/deudas?cuenta=${DEBIT_ID}`, {}, (request) =>
+        const env = await open(`/contactos/deudas?cuenta=${DEBIT_ID}`, {}, (request) =>
             request.request.url.endsWith("/deudas-personales") ? { body: debtPage([]) } : undefined,
         );
         expect(text(env.el)).toContain("No hay deudas activas ligadas a esta cuenta");
@@ -91,7 +91,7 @@ describe("lista de deudas por cobrar", () => {
     });
 
     it("quitar el filtro conserva estado y persona, vuelve a la página 1 y repite la lista", async () => {
-        const env = await open(`/personas/deudas?cuenta=${DEBIT_ID}&persona=${SOFIA_ID}&estado=todas&pagina=2`);
+        const env = await open(`/contactos/deudas?cuenta=${DEBIT_ID}&persona=${SOFIA_ID}&estado=todas&pagina=2`);
         byId(env, "remove-account-filter")?.click();
         const seen = await serve(env);
         expect(env.router.url).toContain(`persona=${SOFIA_ID}`);
@@ -102,14 +102,14 @@ describe("lista de deudas por cobrar", () => {
     });
 
     it("cada fila muestra el estado, el origen y el monto según su estado", async () => {
-        const env = await open("/personas/deudas?estado=todas");
+        const env = await open("/contactos/deudas?estado=todas");
         const rows = allById(env, "debt-item");
         expect(rows).toHaveLength(oneOfEachDebt().length);
         const active = rows[0];
         expect(text(active.querySelector('[data-testid="debt-pending"]'))).toContain(formatMoney(50_000));
         expect(text(active.querySelector('[data-testid="debt-origin"]'))).toBe("Gasto en Nómina BBVA");
         expect(active.querySelector('[data-testid="debt-link"]')?.getAttribute("href")).toBe(
-            `/personas/deudas/${DEBT_ACTIVE}`,
+            `/contactos/deudas/${DEBT_ACTIVE}`,
         );
         const partial = rows[1];
         expect(partial.querySelector('[data-testid="debt-progress"]')).not.toBeNull();
@@ -132,17 +132,17 @@ describe("lista de deudas por cobrar", () => {
     it("sin deudas y sin filtros invita a registrar; con filtros ofrece quitarlos", async () => {
         const empty = (request: { request: { url: string } }) =>
             request.request.url.endsWith("/deudas-personales") ? { body: debtPage([]) } : undefined;
-        const env = await open("/personas/deudas", {}, empty);
+        const env = await open("/contactos/deudas", {}, empty);
         expect(text(env.el)).toContain("Todavía no tienes deudas por cobrar");
-        expect(byId(env, "empty-register-debt")?.getAttribute("href")).toBe("/personas/deudas/nueva");
+        expect(byId(env, "empty-register-debt")?.getAttribute("href")).toBe("/contactos/deudas/nueva");
         resetBody();
-        const filtered = await open("/personas/deudas?estado=cobradas", {}, empty);
+        const filtered = await open("/contactos/deudas?estado=cobradas", {}, empty);
         expect(text(byId(filtered, "debts-empty"))).toBe("No hay deudas registradas con este filtro.");
         expect(byId(filtered, "empty-register-debt")).toBeNull();
     });
 
     it("el lector no ve el botón de registrar en el vacío", async () => {
-        const env = await open("/personas/deudas", { role: "READER" }, (request) =>
+        const env = await open("/contactos/deudas", { role: "READER" }, (request) =>
             request.request.url.endsWith("/deudas-personales") ? { body: debtPage([]) } : undefined,
         );
         expect(byId(env, "empty-register-debt")).toBeNull();
@@ -152,7 +152,7 @@ describe("lista de deudas por cobrar", () => {
     it("un 404 de la persona quita el filtro y deja el aviso", async () => {
         const ghost = "a1000000-0000-4000-8000-0000000000ff";
         let failed = false;
-        const env = await open(`/personas/deudas?persona=${ghost}`, {}, (request) => {
+        const env = await open(`/contactos/deudas?persona=${ghost}`, {}, (request) => {
             if (
                 request.request.url.endsWith("/deudas-personales") &&
                 request.request.params.get("contactId") === ghost
@@ -164,17 +164,17 @@ describe("lista de deudas por cobrar", () => {
         });
         await serve(env);
         expect(failed).toBe(true);
-        expect(text(byId(env, "person-gone"))).toBe("Esa persona ya no existe");
+        expect(text(byId(env, "person-gone"))).toBe("Ese contacto ya no existe");
         expect(env.router.url).not.toContain("persona=");
     });
 
     it("un error se reintenta sin tocar otra cosa; la respuesta tardía de otra consulta no pisa la nueva", async () => {
-        const failing = await open("/personas/deudas", {}, (request) =>
+        const failing = await open("/contactos/deudas", {}, (request) =>
             request.request.url.endsWith("/deudas-personales") ? { fail: 500 } : undefined,
         );
         expect(text(failing.el)).toContain("No pudimos cargar las deudas.");
         resetBody();
-        const env = await setup({ url: "/personas/deudas" });
+        const env = await setup({ url: "/contactos/deudas" });
         await settle(env.fixture);
         const first = env.http.match((r) => r.url.endsWith("/deudas-personales"));
         env.http
@@ -199,7 +199,7 @@ describe("lista de deudas por cobrar", () => {
     });
 
     it("la paginación acota la página y la tabla de estados no depende del orden", async () => {
-        const env = await open("/personas/deudas?pagina=9", {}, (request) =>
+        const env = await open("/contactos/deudas?pagina=9", {}, (request) =>
             request.request.url.endsWith("/deudas-personales")
                 ? { body: debtPage(oneOfEachDebt(), { page: 9, totalPages: 3 }) }
                 : undefined,
@@ -210,7 +210,7 @@ describe("lista de deudas por cobrar", () => {
     });
 
     it("un cobro de cuota en vivo recarga la lista en silencio con la misma consulta", async () => {
-        const env = await open("/personas/deudas?estado=todas");
+        const env = await open("/contactos/deudas?estado=todas");
         env.realtime.emit(REAL_MESSAGES.installmentCharged);
         await new Promise((resolve) => setTimeout(resolve, 600));
         const seen = await serve(env);
@@ -220,18 +220,18 @@ describe("lista de deudas por cobrar", () => {
     });
 
     it("las filas llevan zx-item-in y ningún grupo ni miembro se consulta", async () => {
-        const env = await open("/personas/deudas");
+        const env = await open("/contactos/deudas");
         expect(allById(env, "debt-item")[0]?.classList.contains("zx-item-in")).toBe(true);
         expect(env.urls.some((url) => /grupo|miembro/.test(url))).toBe(false);
     });
 
     it("el marco calca la apertura de contactos: kicker, título, ayuda, acciones y la barra «Vistas de contactos»", async () => {
-        const env = await open("/personas/deudas");
+        const env = await open("/contactos/deudas");
         expect(text(byId(env, "people-kicker"))).toBe("Agenda personal");
         expect(text(env.el.querySelector("h1"))).toBe("Deudas por cobrar");
         expect(text(byId(env, "help"))).toBe("Lo que te deben los contactos registrados, con sus cobros.");
         expect(text(byId(env, "refresh"))).toContain("Actualizar");
-        expect(byId(env, "register-debt")?.getAttribute("href")).toBe("/personas/deudas/nueva");
+        expect(byId(env, "register-debt")?.getAttribute("href")).toBe("/contactos/deudas/nueva");
         expect(byId(env, "add-person")).toBeNull();
         const list = env.el.querySelector("[role='tablist']");
         expect(list?.getAttribute("aria-label")).toBe("Vistas de contactos");
@@ -245,7 +245,7 @@ describe("lista de deudas por cobrar", () => {
     });
 
     it("las flechas mueven el foco entre los chips de estado sin elegir", async () => {
-        const env = await open("/personas/deudas");
+        const env = await open("/contactos/deudas");
         document.body.append(env.el);
         const chip = (value: string) => query(env.el, `[data-testid="state-${value}"]`);
         chip("activas").focus();

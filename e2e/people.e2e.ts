@@ -36,37 +36,37 @@ async function open(page: Page, user: Awaited<ReturnType<typeof start>>["user"],
 }
 
 async function fillDebt(page: Page, person: string, concept: string, amount: string) {
-    await page.getByLabel("Persona", { exact: true }).selectOption({ label: person });
+    await page.getByLabel("Contacto", { exact: true }).selectOption({ label: person });
     await page.getByLabel("Concepto").fill(concept);
     await page.getByLabel("Monto de la deuda").fill(amount);
 }
 
 const account = (page: Page, name: string | RegExp) => page.getByRole("radio", { name });
 
-test.describe("personas: marco, lista y menú", () => {
-    test("el menú lleva a Personas, con título, ayuda y nota de que no son usuarios", async ({ page, request }) => {
+test.describe("contactos: marco, lista y menú", () => {
+    test("el menú lleva a Contactos, con título, ayuda y nota de que no son usuarios", async ({ page, request }) => {
         const { user } = await start(page, request);
         await signIn(page, user);
         await goToNav(page, "Contactos");
-        await expect(page).toHaveURL("/personas");
-        await expect(page).toHaveTitle("Personas · Zephyrus");
-        await expect(page.getByRole("heading", { name: "Personas", level: 1 })).toBeVisible();
+        await expect(page).toHaveURL("/contactos");
+        await expect(page).toHaveTitle("Contactos · Zephyrus");
+        await expect(page.getByRole("heading", { name: "Contactos", level: 1 })).toBeVisible();
         await expect(page.getByTestId("contacts-note")).toContainText("no son usuarios de Zephyrus");
-        await expect(page.getByText("Todavía no registras personas")).toBeVisible();
+        await expect(page.getByText("Todavía no registras contactos")).toBeVisible();
         await expect(page.getByTestId("summary-total")).toHaveText("$0.00");
         await expect(page.getByTestId("summary-count")).toHaveText("0 deudas abiertas");
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test("alta, edición, búsqueda, archivar y restaurar una persona", async ({ page, request }) => {
+    test("alta, edición, búsqueda, archivar y restaurar un contacto", async ({ page, request }) => {
         const { user } = await start(page, request);
-        await open(page, user, "/personas");
+        await open(page, user, "/contactos");
         await page.getByTestId("add-person").click();
-        await expect(page).toHaveURL("/personas/nueva");
+        await expect(page).toHaveURL("/contactos/nueva");
         await page.getByLabel("Nombre").fill("Sofía Ramírez");
         await page.getByLabel("Correo electrónico (opcional)").fill("sofia@example.com");
         await submit(page).click();
-        await expect(toast(page, "Persona agregada.")).toBeVisible();
+        await expect(toast(page, "Contacto agregado.")).toBeVisible();
         await expect(page.getByRole("heading", { name: "Sofía Ramírez", level: 1 })).toBeVisible();
         await expect(page.getByTestId("owes-nothing")).toBeVisible();
 
@@ -77,12 +77,12 @@ test.describe("personas: marco, lista y menú", () => {
         await expect(toast(page, "Cambios guardados.")).toBeVisible();
         await expect(page.getByRole("heading", { name: "Sofía R.", level: 1 })).toBeVisible();
 
-        await page.goto("/personas");
+        await page.goto("/contactos");
         await expect(personRows(page)).toHaveCount(1);
         await expect(personRows(page).first()).toContainText("Al día");
         await page.getByLabel("Buscar").fill("zzz");
         await expect(page).toHaveURL(/buscar=zzz/);
-        await expect(page.getByText("No hay personas con ese nombre o correo")).toBeVisible();
+        await expect(page.getByText("No hay contactos que coincidan con este filtro.")).toBeVisible();
         await page.getByRole("button", { name: "Quitar búsqueda" }).click();
         await expect(personRows(page)).toHaveCount(1);
 
@@ -92,18 +92,18 @@ test.describe("personas: marco, lista y menú", () => {
         await expect(toast(page, "Sofía R. se archivó.")).toBeVisible();
         await expect(page.getByTestId("archived-badge")).toBeVisible();
         await page.getByTestId("restore-person").click();
-        await expect(toast(page, "volvió a tus personas activas")).toBeVisible();
+        await expect(toast(page, "volvió a tus contactos activos")).toBeVisible();
         await expect(page.getByTestId("archived-badge")).toHaveCount(0);
     });
 
     test("un nombre repetido (409) explica el motivo y conserva lo escrito", async ({ page, request }) => {
         const { user, people } = await start(page, request);
         await people.createPerson("Sofía Ramírez");
-        await open(page, user, "/personas/nueva");
+        await open(page, user, "/contactos/nueva");
         await page.getByLabel("Nombre").fill("Sofía Ramírez");
         await submit(page).click();
         await expect(page.getByTestId("form-error-panel")).toContainText(
-            "Ya tienes una persona con ese nombre o correo",
+            "Ya tienes un contacto con ese nombre o correo",
         );
         await expect(page.getByLabel("Nombre")).toHaveValue("Sofía Ramírez");
     });
@@ -114,16 +114,16 @@ test.describe("personas: marco, lista y menú", () => {
     }) => {
         const { user, people } = await start(page, request);
         await people.createPerson("Sofía Ramírez", "sofia@example.com");
-        await open(page, user, "/personas/nueva");
+        await open(page, user, "/contactos/nueva");
         await page.getByLabel("Nombre").fill("Otra Sofía");
         await page.getByLabel("Correo electrónico (opcional)").fill("sofia@example.com");
         await submit(page).click();
         await expect(page.getByTestId("form-error-panel")).toContainText(
-            "Ya tienes una persona con ese nombre o correo",
+            "Ya tienes un contacto con ese nombre o correo",
         );
-        await expect(page).toHaveURL("/personas/nueva");
+        await expect(page).toHaveURL("/contactos/nueva");
         await expect(page.getByLabel("Correo electrónico (opcional)")).toHaveValue("sofia@example.com");
-        await page.goto("/personas");
+        await page.goto("/contactos");
         await expect(personRows(page)).toHaveCount(1);
     });
 
@@ -139,17 +139,17 @@ test.describe("personas: marco, lista y menú", () => {
             amountInCents: 10_000,
             source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 10_000, description: "Cena" },
         });
-        await open(page, user, `/personas/${sofia.id}/editar`);
+        await open(page, user, `/contactos/${sofia.id}/editar`);
         const email = page.getByLabel("Correo electrónico (opcional)");
         await expect(email).toBeDisabled();
         await expect(
-            page.getByText("El correo no se puede cambiar mientras la persona tenga deudas abiertas"),
+            page.getByText("El correo no se puede cambiar mientras el contacto tenga deudas abiertas"),
         ).toBeVisible();
         await page.getByLabel("Nombre").fill("Sofía R.");
         await submit(page).click();
         await expect(toast(page, "Cambios guardados.")).toBeVisible();
         expect((await people.cancel(debt.id)).status).toBeLessThan(300);
-        await page.goto(`/personas/${sofia.id}/editar`);
+        await page.goto(`/contactos/${sofia.id}/editar`);
         await expect(email).toBeEnabled();
         await email.fill("nuevo@example.com");
         await submit(page).click();
@@ -177,10 +177,10 @@ test.describe("personas: marco, lista y menú", () => {
         expect((await people.cancel(second.id)).status).toBeLessThan(300);
         await people.createDebt(seed(open_.id));
 
-        await open(page, user, `/personas/${open_.id}`);
+        await open(page, user, `/contactos/${open_.id}`);
         await expect(page.getByTestId("archive-person")).toHaveAttribute("aria-disabled", "true");
         for (const person of [settled, cancelled]) {
-            await page.goto(`/personas/${person.id}`);
+            await page.goto(`/contactos/${person.id}`);
             await expect(page.getByTestId("archive-person")).not.toHaveAttribute("aria-disabled", "true");
             await page.getByTestId("archive-person").click();
             await dialogOf(page).getByRole("button", { name: "Archivar", exact: true }).click();
@@ -190,7 +190,7 @@ test.describe("personas: marco, lista y menú", () => {
         expect((await people.tryPerson("", settled.id, "GET")).body).toMatchObject({ archived: true });
     });
 
-    test("restaurar con otra persona activa del mismo nombre (409) explica el motivo y sigue archivada", async ({
+    test("restaurar con otro contacto activo del mismo nombre (409) explica el motivo y sigue archivado", async ({
         page,
         request,
     }) => {
@@ -198,16 +198,16 @@ test.describe("personas: marco, lista y menú", () => {
         const first = await people.createPerson("Sofía Ramírez");
         expect((await people.tryPerson("archivar", first.id)).status).toBeLessThan(300);
         await people.createPerson("Sofía Ramírez");
-        await open(page, user, `/personas/${first.id}`);
+        await open(page, user, `/contactos/${first.id}`);
         await page.getByTestId("restore-person").click();
         await expect(page.getByTestId("person-notice")).toContainText(
-            "No se pudo restaurar: ya hay una persona activa con ese nombre o correo",
+            "No se pudo restaurar: ya hay un contacto activo con ese nombre o correo",
         );
         await expect(page.getByTestId("archived-badge")).toBeVisible();
         expect((await people.tryPerson("restaurar", first.id)).status).toBe(409);
     });
 
-    test("una persona sin historial se elimina; con historial solo se archiva", async ({ page, request }) => {
+    test("un contacto sin historial se elimina; con historial solo se archiva", async ({ page, request }) => {
         const { user, people, efectivo } = await start(page, request);
         const clean = await people.createPerson("Sin historial");
         const withDebt = await people.createPerson("Con historial");
@@ -217,12 +217,12 @@ test.describe("personas: marco, lista y menú", () => {
             amountInCents: 10_000,
             source: { type: "CASH_LOAN", accountId: efectivo.id },
         });
-        await open(page, user, `/personas/${clean.id}`);
+        await open(page, user, `/contactos/${clean.id}`);
         await page.getByTestId("delete-person").click();
         await dialogOf(page).getByRole("button", { name: "Eliminar", exact: true }).click();
-        await expect(toast(page, "Persona eliminada.")).toBeVisible();
-        await expect(page).toHaveURL("/personas");
-        await page.goto(`/personas/${withDebt.id}`);
+        await expect(toast(page, "Contacto eliminado.")).toBeVisible();
+        await expect(page).toHaveURL("/contactos");
+        await page.goto(`/contactos/${withDebt.id}`);
         await expect(page.getByTestId("delete-reason")).toContainText("Tiene historial de deudas");
         await expect(page.getByTestId("archive-reason")).toContainText("Tiene 1 deuda abierta");
         await expect(page.getByTestId("archive-person")).toHaveAttribute("aria-disabled", "true");
@@ -232,12 +232,15 @@ test.describe("personas: marco, lista y menú", () => {
         expect((await people.tryPerson("", withDebt.id, "DELETE")).status).toBe(409);
     });
 
-    test("un id inválido o inexistente muestra «No encontramos esta persona» sin romper", async ({ page, request }) => {
+    test("un id inválido o inexistente muestra «No encontramos este contacto» sin romper", async ({
+        page,
+        request,
+    }) => {
         const { user } = await start(page, request);
-        await open(page, user, "/personas/abc");
-        await expect(page.getByText("No encontramos esta persona")).toBeVisible();
-        await page.goto("/personas/a1000000-0000-4000-8000-0000000000ff");
-        await expect(page.getByText("No encontramos esta persona")).toBeVisible();
+        await open(page, user, "/contactos/abc");
+        await expect(page.getByText("No encontramos este contacto")).toBeVisible();
+        await page.goto("/contactos/a1000000-0000-4000-8000-0000000000ff");
+        await expect(page.getByText("No encontramos este contacto")).toBeVisible();
     });
 });
 
@@ -245,14 +248,14 @@ test.describe("deudas: los cuatro orígenes", () => {
     test("gasto nuevo: registra el egreso y la deuda, y navega al detalle", async ({ page, request }) => {
         const { user, people, nomina } = await start(page, request);
         const sofia = await people.createPerson("Sofía Ramírez");
-        await open(page, user, "/personas/deudas/nueva");
+        await open(page, user, "/contactos/deudas/nueva");
         await fillDebt(page, sofia.name, "Cena de cumpleaños", "500");
         await account(page, /Nómina/).click();
         await expect(page.getByLabel("Descripción del gasto")).toHaveValue("Cena de cumpleaños");
         await expect(page.getByTestId("origin-note")).toContainText("Se registrará un egreso de $500.00 en Nómina");
         await submit(page).click();
         await expect(toast(page, "Deuda registrada.")).toBeVisible();
-        await expect(page).toHaveURL(/\/personas\/deudas\/[0-9a-f-]{36}$/);
+        await expect(page).toHaveURL(/\/contactos\/deudas\/[0-9a-f-]{36}$/);
         await expect(page.getByRole("heading", { name: "Cena de cumpleaños", level: 1 })).toBeVisible();
         await expect(page.getByTestId("detail-origin")).toContainText("Gasto registrado en Nómina");
         await expect(page.getByTestId("detail-pending")).toContainText("$500.00");
@@ -273,14 +276,14 @@ test.describe("deudas: los cuatro orígenes", () => {
             cutOffDay: cutOffDay(),
             paymentDueDays: 20,
         });
-        await open(page, user, "/personas/deudas/nueva");
+        await open(page, user, "/contactos/deudas/nueva");
         await fillDebt(page, sofia.name, "Cena", "500");
         await account(page, /Oro/).click();
         await submit(page).click();
         await expect(page.getByTestId("form-error-panel")).toContainText(
             "La compra supera el crédito disponible de Oro",
         );
-        await expect(page).toHaveURL("/personas/deudas/nueva");
+        await expect(page).toHaveURL("/contactos/deudas/nueva");
         expect((await people.listDebts()).total).toBe(0);
         await page.getByLabel("Monto de la deuda").fill("150");
         await submit(page).click();
@@ -292,13 +295,13 @@ test.describe("deudas: los cuatro orígenes", () => {
     test("deuda mayor que el gasto: no se envía y el mensaje señala el monto del gasto", async ({ page, request }) => {
         const { user, people } = await start(page, request);
         const sofia = await people.createPerson("Sofía Ramírez");
-        await open(page, user, "/personas/deudas/nueva");
+        await open(page, user, "/contactos/deudas/nueva");
         await fillDebt(page, sofia.name, "Cena", "500");
         await account(page, /Nómina/).click();
         await page.getByLabel("Monto del gasto").fill("300");
         await submit(page).click();
         await expect(page.getByText("La deuda no puede superar el monto del gasto.")).toBeVisible();
-        await expect(page).toHaveURL("/personas/deudas/nueva");
+        await expect(page).toHaveURL("/contactos/deudas/nueva");
         expect((await people.listDebts()).total).toBe(0);
     });
 
@@ -315,7 +318,7 @@ test.describe("deudas: los cuatro orígenes", () => {
             paymentDueDays: 20,
         });
         const luis = await people.createPerson("Luis Prieto");
-        await open(page, user, "/personas/deudas/nueva?origen=prestamo");
+        await open(page, user, "/contactos/deudas/nueva?origen=prestamo");
         await expect(account(page, /Oro/)).toHaveCount(0);
         await fillDebt(page, luis.name, "Préstamo para renta", "5000");
         await account(page, /Efectivo/).click();
@@ -372,7 +375,7 @@ test.describe("deudas: los cuatro orígenes", () => {
             amountInCents: 5_000,
             source: { type: "CASH_LOAN", accountId: efectivo.id },
         });
-        await open(page, user, "/personas/deudas/nueva?origen=movimiento");
+        await open(page, user, "/contactos/deudas/nueva?origen=movimiento");
         await expect(page.getByTestId("movement-option")).toHaveCount(2);
         await expect(page.getByTestId("cash-loan-row")).toHaveText("Es un préstamo en efectivo");
         await expect(page.getByTestId("choose-movement")).toHaveCount(1);
@@ -442,7 +445,7 @@ test.describe("deudas: los cuatro orígenes", () => {
             totalInstallments: 3,
         });
         await accounts.cancelInstallment(gone.id);
-        await open(page, user, "/personas/deudas/nueva?origen=compra");
+        await open(page, user, "/contactos/deudas/nueva?origen=compra");
         await account(page, /Oro/).click();
         await expect(page.getByTestId("purchase-option")).toHaveCount(1);
         await expect(page.getByTestId("purchase-option")).toContainText("Refrigerador");
@@ -463,21 +466,21 @@ test.describe("deudas: los cuatro orígenes", () => {
             paymentDueDays: 20,
         });
         await people.createPerson("Sofía Ramírez");
-        await open(page, user, "/personas/deudas/nueva");
+        await open(page, user, "/contactos/deudas/nueva");
         await expect(page.getByTestId("no-collection-account")).toBeVisible();
         await expect(page.getByTestId("add-account")).toHaveAttribute("href", "/cuentas/nueva");
         await expect(submit(page)).toHaveAttribute("aria-disabled", "true");
     });
 
-    test("«¿No está en la lista? Agrégala» crea la persona y vuelve con ella elegida", async ({ page, request }) => {
+    test("«¿No está en la lista? Agrégala» crea el contacto y vuelve con él elegido", async ({ page, request }) => {
         const { user } = await start(page, request);
-        await open(page, user, "/personas/deudas/nueva");
+        await open(page, user, "/contactos/deudas/nueva");
         await page.getByTestId("add-person-link").click();
-        await expect(page).toHaveURL("/personas/nueva?volver=deuda");
+        await expect(page).toHaveURL("/contactos/nueva?volver=deuda");
         await page.getByLabel("Nombre").fill("Nueva Persona");
         await submit(page).click();
-        await expect(page).toHaveURL(/\/personas\/deudas\/nueva\?persona=/);
-        await expect(page.getByLabel("Persona", { exact: true })).toHaveText(/Nueva Persona/);
+        await expect(page).toHaveURL(/\/contactos\/deudas\/nueva\?persona=/);
+        await expect(page.getByLabel("Contacto", { exact: true })).toHaveText(/Nueva Persona/);
     });
 
     test("el enlace «Regístralo como deuda» del alta de un egreso lleva al formulario de deuda", async ({
@@ -488,7 +491,7 @@ test.describe("deudas: los cuatro orígenes", () => {
         const { user } = await start(page, request);
         await open(page, user, "/movimientos/nuevo");
         await page.getByTestId("register-debt-link").click();
-        await expect(page).toHaveURL(/\/personas\/deudas\/nueva\?origen=gasto$/);
+        await expect(page).toHaveURL(/\/contactos\/deudas\/nueva\?origen=gasto$/);
         await expect(page.getByRole("dialog", { name: "Nuevo movimiento" })).toHaveCount(0);
     });
 });
@@ -508,7 +511,7 @@ test.describe("cobros y anulación", () => {
 
     test("cobro parcial y luego total: avance, toasts y «Cobrada por completo»", async ({ page, request }) => {
         const { user, debt, people } = await seeded(page, request);
-        await open(page, user, `/personas/deudas/${debt.id}`);
+        await open(page, user, `/contactos/deudas/${debt.id}`);
         await page.getByTestId("open-collect").click();
         await expect(page.getByTestId("collect-panel")).toBeVisible();
         await page.getByLabel("Monto del cobro").fill("200");
@@ -541,7 +544,7 @@ test.describe("cobros y anulación", () => {
         const { user, debt, people, efectivo, nomina } = await seeded(page, request);
         await open(page, user, "/");
         await expect(page.getByTestId("owed-total")).toContainText("$500.00");
-        await page.goto(`/personas/deudas/${debt.id}`);
+        await page.goto(`/contactos/deudas/${debt.id}`);
         await page.getByTestId("open-collect").click();
         await page.getByLabel("Monto del cobro").fill("200");
         await page
@@ -591,7 +594,7 @@ test.describe("cobros y anulación", () => {
         expect(before.dueNowInCents).toBeGreaterThan(0);
         expect(before.dueNowInCents).toBeLessThan(before.remainingInCents);
 
-        await open(page, user, `/personas/deudas/${debt.id}`);
+        await open(page, user, `/contactos/deudas/${debt.id}`);
         await expect(page.getByTestId("detail-due-now")).toBeVisible();
         await page.getByTestId("open-collect").click();
         await expect(page.getByTestId("collect-due")).toContainText("Cobrar lo exigible");
@@ -611,7 +614,7 @@ test.describe("cobros y anulación", () => {
 
     test("un monto mayor a lo pendiente no se envía", async ({ page, request }) => {
         const { user, debt, people } = await seeded(page, request);
-        await open(page, user, `/personas/deudas/${debt.id}`);
+        await open(page, user, `/contactos/deudas/${debt.id}`);
         await page.getByTestId("open-collect").click();
         await page.getByLabel("Monto del cobro").fill("501");
         await page.getByTestId("collect-confirm").click();
@@ -621,7 +624,7 @@ test.describe("cobros y anulación", () => {
 
     test("otra sesión cobra primero: el saldo cambió y la explicación dice cuánto queda", async ({ page, request }) => {
         const { user, debt, people, nomina } = await seeded(page, request);
-        await open(page, user, `/personas/deudas/${debt.id}`);
+        await open(page, user, `/contactos/deudas/${debt.id}`);
         await page.getByTestId("open-collect").click();
         await page.getByLabel("Monto del cobro").fill("400");
         expect((await people.collect(debt.id, 20_000, nomina.id)).status).toBe(201);
@@ -631,7 +634,7 @@ test.describe("cobros y anulación", () => {
 
     test("anular: diálogo destructivo, estado Anulada y sin más acciones", async ({ page, request }) => {
         const { user, debt, people } = await seeded(page, request);
-        await open(page, user, `/personas/deudas/${debt.id}`);
+        await open(page, user, `/contactos/deudas/${debt.id}`);
         await page.getByTestId("cancel-debt").click();
         await expect(dialogOf(page)).toContainText("¿Anular esta deuda de Sofía Ramírez?");
         await dialogOf(page).getByRole("button", { name: "Anular deuda", exact: true }).click();
@@ -644,7 +647,7 @@ test.describe("cobros y anulación", () => {
 
     test("anular con la deuda ya cobrada por otra sesión explica el estado actual", async ({ page, request }) => {
         const { user, debt, people, nomina } = await seeded(page, request);
-        await open(page, user, `/personas/deudas/${debt.id}`);
+        await open(page, user, `/contactos/deudas/${debt.id}`);
         await page.getByTestId("cancel-debt").waitFor();
         await people.collect(debt.id, 10_000, nomina.id);
         await page.getByTestId("cancel-debt").click();
@@ -674,9 +677,9 @@ test.describe("cobros y anulación", () => {
             source: { type: "INSTALLMENT_PURCHASE", installmentPurchaseId: purchase.id },
         });
         await accounts.cancelInstallment(purchase.id);
-        await open(page, user, `/personas/deudas/${debt.id}`);
+        await open(page, user, `/contactos/deudas/${debt.id}`);
         await expect(page.getByTestId("cancel-note")).toContainText("Se anuló porque se canceló la compra a meses.");
-        await page.goto("/personas/deudas?estado=anuladas");
+        await page.goto("/contactos/deudas?estado=anuladas");
         await expect(page.getByTestId("debt-purchase-cancelled")).toBeVisible();
     });
 
@@ -739,7 +742,7 @@ test.describe("cobros y anulación", () => {
     test("doble clic al registrar y al cobrar: una sola deuda y un solo cobro", async ({ page, request }) => {
         const { user, people } = await start(page, request);
         const sofia = await people.createPerson("Sofía Ramírez");
-        await open(page, user, "/personas/deudas/nueva");
+        await open(page, user, "/contactos/deudas/nueva");
         const posts: string[] = [];
         page.on("request", (call) => {
             if (call.method() === "POST" && call.url().includes("/deudas-personales")) {
@@ -775,7 +778,7 @@ test.describe("cobros y anulación", () => {
         request,
     }) => {
         const { user, debt, people } = await seeded(page, request);
-        await open(page, user, `/personas/deudas/${debt.id}`);
+        await open(page, user, `/contactos/deudas/${debt.id}`);
         const keys: string[] = [];
         let dropped = false;
         await page.route(/\/api\/v1\/deudas-personales\/[^/]+\/cobros$/, async (route) => {
@@ -816,7 +819,7 @@ test.describe("cobros y anulación", () => {
     }) => {
         const { user, people } = await start(page, request);
         const sofia = await people.createPerson("Sofía Ramírez");
-        await open(page, user, "/personas/deudas/nueva");
+        await open(page, user, "/contactos/deudas/nueva");
         const keys: string[] = [];
         let dropped = false;
         await page.route("**/api/v1/deudas-personales", async (route) => {
@@ -847,7 +850,7 @@ test.describe("cobros y anulación", () => {
 });
 
 test.describe("listas, privacidad y enlaces", () => {
-    test("25 deudas se reparten en dos páginas y la segunda conserva el filtro; el selector de persona filtra", async ({
+    test("25 deudas se reparten en dos páginas y la segunda conserva el filtro; el selector de contacto filtra", async ({
         page,
         request,
     }, testInfo) => {
@@ -868,7 +871,7 @@ test.describe("listas, privacidad y enlaces", () => {
             amountInCents: 100,
             source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 100, description: "Gasto" },
         });
-        await open(page, user, "/personas/deudas");
+        await open(page, user, "/contactos/deudas");
         await expect(debtRows(page)).toHaveCount(20);
         const next = page.getByRole("button", { name: /Siguiente|2/ }).first();
         await expectTouchTarget(next, {
@@ -890,7 +893,7 @@ test.describe("listas, privacidad y enlaces", () => {
         await expect(debtRows(page)).toHaveCount(20);
     });
 
-    test("las filas de persona y el resumen reflejan lo que se debe, por persona", async ({ page, request }) => {
+    test("las filas de contacto y el resumen reflejan lo que se debe, por contacto", async ({ page, request }) => {
         const { user, people, nomina } = await start(page, request);
         const sofia = await people.createPerson("Sofía Ramírez");
         await people.createPerson("Luis Prieto");
@@ -900,16 +903,16 @@ test.describe("listas, privacidad y enlaces", () => {
             amountInCents: 30_000,
             source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 30_000, description: "Cena" },
         });
-        await open(page, user, "/personas");
+        await open(page, user, "/contactos");
         await expect(page.getByTestId("summary-total")).toContainText("$300.00");
         await expect(page.getByTestId("summary-count")).toHaveText("1 deuda abierta");
         await expect(personRows(page).filter({ hasText: "Sofía Ramírez" })).toContainText("$300.00");
         await expect(personRows(page).filter({ hasText: "Luis Prieto" })).toContainText("Al día");
         await page.getByRole("tab", { name: "Deudas por cobrar" }).click();
-        await expect(page).toHaveURL("/personas/deudas");
+        await expect(page).toHaveURL("/contactos/deudas");
         await expect(debtRows(page)).toHaveCount(1);
         await page.getByRole("tab", { name: "Contactos" }).click();
-        await expect(page).toHaveURL("/personas");
+        await expect(page).toHaveURL("/contactos");
     });
 
     test("un segundo usuario no ve nada ajeno: 404 en la interfaz y en la API", async ({ page, request }) => {
@@ -943,15 +946,15 @@ test.describe("listas, privacidad y enlaces", () => {
         ).toBe(404);
         expect((await otherApi.listDebts()).total).toBe(0);
         await mockUnreadCount(page, 0);
-        await open(page, other, `/personas/deudas/${debt.id}`);
+        await open(page, other, `/contactos/deudas/${debt.id}`);
         await expect(page.getByText("No encontramos esta deuda")).toBeVisible();
-        await page.goto(`/personas/${sofia.id}`);
-        await expect(page.getByText("No encontramos esta persona")).toBeVisible();
-        await page.goto("/personas");
-        await expect(page.getByText("Todavía no registras personas")).toBeVisible();
+        await page.goto(`/contactos/${sofia.id}`);
+        await expect(page.getByText("No encontramos este contacto")).toBeVisible();
+        await page.goto("/contactos");
+        await expect(page.getByText("Todavía no registras contactos")).toBeVisible();
     });
 
-    test("el tablero lista a la persona con un enlace a su ficha y el detalle muestra sus cuentas y conceptos", async ({
+    test("el tablero lista al contacto con un enlace a su ficha y el detalle muestra sus cuentas y deudas", async ({
         page,
         request,
     }) => {
@@ -962,16 +965,62 @@ test.describe("listas, privacidad y enlaces", () => {
         await expect(entry).toContainText("Contacto");
         await expect(entry).toContainText("$300.00");
         await expect(entry.getByRole("link")).toHaveCount(1);
-        await expect(entry.getByTestId("person-link")).toHaveAttribute("href", /\/personas\/[0-9a-f-]{36}$/);
-        await page.goto("/personas");
+        await expect(entry.getByTestId("person-link")).toHaveAttribute("href", /\/contactos\/[0-9a-f-]{36}$/);
+        await page.goto("/contactos");
         await personRows(page).filter({ hasText: "Tía Marta" }).first().getByRole("link").first().click();
-        await expect(page).toHaveURL(/\/personas\/[0-9a-f-]{36}$/);
+        await expect(page).toHaveURL(/\/contactos\/[0-9a-f-]{36}$/);
         await expect(page.getByRole("heading", { name: "Tía Marta", level: 1 })).toBeVisible();
         await expect(page.getByTestId("owes-total")).toContainText("$300.00");
         await expect(page.getByTestId("by-account")).toContainText("Efectivo");
-        await page.getByTestId("concepts").getByRole("link", { name: "Préstamo" }).click();
-        await expect(page).toHaveURL(/\/personas\/deudas\/[0-9a-f-]{36}$/);
+        await expect(page.getByTestId("concepts")).toHaveCount(0);
+        await page.getByTestId("debt-link").first().click();
+        await expect(page).toHaveURL(/\/contactos\/deudas\/[0-9a-f-]{36}$/);
         expect(await people.summaryTotal()).toBe(30_000);
+    });
+
+    test("la ficha filtra sus deudas por estado y concepto, con la URL y el pager", async ({ page, request }) => {
+        const { user, people, nomina } = await start(page, request);
+        const marta = await people.createPerson("Tía Marta");
+        const seed = (concept: string) => ({
+            contactId: marta.id,
+            concept,
+            amountInCents: 10_000,
+            source: { type: "NEW_EXPENSE" as const, accountId: nomina.id, spentInCents: 10_000, description: concept },
+        });
+        const paid = await people.createDebt(seed("Colegiatura pagada"));
+        expect((await people.collect(paid.id, 10_000, nomina.id)).status).toBe(201);
+        await people.createDebt(seed("Despensa abierta"));
+        const voided = await people.createDebt(seed("Boletos anulados"));
+        expect((await people.cancel(voided.id)).status).toBeLessThan(300);
+        await open(page, user, `/contactos/${marta.id}`);
+        const state = (name: string) => page.getByRole("button", { name, exact: true });
+        await expect(state("Todas")).toHaveAttribute("aria-pressed", "true");
+        await expect(debtRows(page)).toHaveCount(3);
+        await state("Abiertas").click();
+        await expect(page).toHaveURL(/estado=activas/);
+        await expect(debtRows(page)).toHaveCount(1);
+        await expect(debtRows(page).first()).toContainText("Despensa abierta");
+        await state("Cobradas").click();
+        await expect(page).toHaveURL(/estado=cobradas/);
+        await expect(debtRows(page)).toHaveCount(1);
+        await expect(debtRows(page).first()).toContainText("Colegiatura pagada");
+        await state("Anuladas").click();
+        await expect(debtRows(page).first()).toContainText("Boletos anulados");
+        await state("Todas").click();
+        await expect(page).not.toHaveURL(/estado=/);
+        await page.getByLabel("Buscar").fill("despensa");
+        await expect(page).toHaveURL(/buscar=despensa/);
+        await expect(debtRows(page)).toHaveCount(1);
+        await page.getByLabel("Buscar").fill("zzz");
+        await expect(page.getByTestId("debts-empty-filtered")).toBeVisible();
+        await page.getByTestId("clear-debt-filters").click();
+        await expect(debtRows(page)).toHaveCount(3);
+        await expect(page.getByTestId("delete-person")).toHaveCount(0);
+        await state("Cobradas").click();
+        await expect(page.getByTestId("delete-person")).toHaveCount(0);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await page.getByLabel("Buscar").fill("x".repeat(200));
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
     test("un contacto con el nombre de un miembro del hogar aparece como «Contacto» y aparte del miembro", async ({
@@ -994,12 +1043,12 @@ test.describe("listas, privacidad y enlaces", () => {
         await expect(memberEntry).toHaveCount(1);
         await expect(memberEntry).toContainText("$1,000.00");
 
-        await page.goto("/personas");
+        await page.goto("/contactos");
         await expect(personRows(page)).toHaveCount(1);
         await expect(page.getByTestId("summary-total")).toContainText("$300.00");
     });
 
-    test("ninguna pantalla de personas y deudas pide grupos ni hogares", async ({ page, request }) => {
+    test("ninguna pantalla de contactos y deudas pide grupos ni hogares", async ({ page, request }) => {
         const { user, people, nomina } = await start(page, request);
         const sofia = await people.createPerson("Sofía Ramírez");
         const debt = await people.createDebt({
@@ -1014,13 +1063,13 @@ test.describe("listas, privacidad y enlaces", () => {
             urls.push(call.url());
         });
         const screens = [
-            "/personas",
-            "/personas/deudas",
-            "/personas/nueva",
-            `/personas/${sofia.id}`,
-            `/personas/${sofia.id}/editar`,
-            "/personas/deudas/nueva",
-            `/personas/deudas/${debt.id}`,
+            "/contactos",
+            "/contactos/deudas",
+            "/contactos/nueva",
+            `/contactos/${sofia.id}`,
+            `/contactos/${sofia.id}/editar`,
+            "/contactos/deudas/nueva",
+            `/contactos/deudas/${debt.id}`,
         ];
         for (const url of screens) {
             await page.goto(url);
@@ -1028,7 +1077,7 @@ test.describe("listas, privacidad y enlaces", () => {
         }
         const api = urls.filter((url) => url.includes("/api/v1/"));
         expect(api.length).toBeGreaterThan(0);
-        // El selector de hogar del marco pide la lista de grupos una vez por carga completa; ninguna pantalla de personas pide más.
+        // El selector de hogar del marco pide la lista de grupos una vez por carga completa; ninguna pantalla de contactos pide más.
         const groups = api.filter((url) => /grupo|hogar|gastos/i.test(url));
         expect(groups).toHaveLength(screens.length);
         expect(groups.every((url) => url.endsWith("/api/v1/grupohogares?page=1&limit=100&sortBy=name&order=asc"))).toBe(
@@ -1096,23 +1145,23 @@ test.describe("listas, privacidad y enlaces", () => {
             source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 1_000, description: "Cena" },
         });
         await asReader(page);
-        await open(page, user, "/personas");
+        await open(page, user, "/contactos");
         await expect(page.getByTestId("read-only-note")).toBeVisible();
         await expect(page.getByTestId("add-person")).toHaveCount(0);
         await expect(page.getByTestId("register-debt")).toHaveCount(0);
-        await page.goto(`/personas/deudas/${debt.id}`);
+        await page.goto(`/contactos/deudas/${debt.id}`);
         await expect(page.getByTestId("open-collect")).toHaveCount(0);
         await expect(page.getByTestId("cancel-debt")).toHaveCount(0);
-        await page.goto("/personas/deudas/nueva");
-        await expect(page).toHaveURL("/personas/deudas");
+        await page.goto("/contactos/deudas/nueva");
+        await expect(page).toHaveURL("/contactos/deudas");
         await expect(toast(page, "Tu rol es de solo lectura: no puedes registrar deudas.")).toBeVisible();
-        await page.goto("/personas/nueva");
-        await expect(page).toHaveURL("/personas");
+        await page.goto("/contactos/nueva");
+        await expect(page).toHaveURL("/contactos");
     });
 });
 
 test.describe("accesibilidad, tema y movimiento", () => {
-    test("textos largos no desbordan en las pantallas de personas y deudas", async ({ page, request }) => {
+    test("textos largos no desbordan en las pantallas de contactos y deudas", async ({ page, request }) => {
         const { user, people, nomina } = await start(page, request);
         const longName = "N".repeat(100);
         const longEmail = `${"a".repeat(64)}@${"d".repeat(63)}.${"d".repeat(63)}.${"d".repeat(57)}.com`;
@@ -1128,20 +1177,20 @@ test.describe("accesibilidad, tema y movimiento", () => {
         expect((await people.collect(debt.id, 100, nomina.id, undefined, note)).status).toBe(201);
         await signIn(page, user);
         for (const url of [
-            "/personas",
-            "/personas/deudas",
-            `/personas/${sofia.id}`,
-            `/personas/${sofia.id}/editar`,
-            `/personas/deudas/${debt.id}`,
-            "/personas/deudas/nueva",
+            "/contactos",
+            "/contactos/deudas",
+            `/contactos/${sofia.id}`,
+            `/contactos/${sofia.id}/editar`,
+            `/contactos/deudas/${debt.id}`,
+            "/contactos/deudas/nueva",
         ]) {
             await page.goto(url);
             await page.waitForLoadState("networkidle");
             expect(await overflow(page), url).toBeLessThanOrEqual(0);
         }
-        await page.goto(`/personas/${sofia.id}`);
+        await page.goto(`/contactos/${sofia.id}`);
         await expect(page.getByTestId("person-email")).toHaveText(longEmail);
-        await page.goto(`/personas/deudas/${debt.id}`);
+        await page.goto(`/contactos/deudas/${debt.id}`);
         await expect(page.getByTestId("collection-note")).toHaveText(`Nota: ${note}`);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
@@ -1159,16 +1208,22 @@ test.describe("accesibilidad, tema y movimiento", () => {
             source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 1_000, description: "Cena" },
         });
         await accounts.addMovement(nomina.id, { type: "EXPENSE", amountInCents: 2_000, description: "Café" });
-        await open(page, user, "/personas");
-        await expectTouchTarget(personRows(page).first().getByTestId("view-person"), { axis: "height" });
-        await expectTouchTarget(page.getByTestId("add-person"), { axis: "height" });
-        await page.goto("/personas/deudas");
+        await open(page, user, "/contactos");
+        await expectTouchTarget(personRows(page).first().getByTestId("view-person"), {
+            axis: "height",
+            minimum: testInfo.project.name === "mobile" ? 44 : 24,
+        });
+        await expectTouchTarget(page.getByTestId("add-person"), {
+            axis: "height",
+            minimum: controlMin(testInfo.project.name),
+        });
+        await page.goto("/contactos/deudas");
         await expectTouchTarget(debtRows(page).first(), { axis: "height" });
         await expectTouchTarget(page.getByRole("button", { name: "Cobradas", exact: true }), {
             axis: "height",
             minimum: controlMin(testInfo.project.name) + (testInfo.project.name === "mobile" ? 0 : 8),
         });
-        await page.goto(`/personas/deudas/${debt.id}`);
+        await page.goto(`/contactos/deudas/${debt.id}`);
         await expectTouchTarget(page.getByTestId("open-collect"), { axis: "height" });
         await expectTouchTarget(page.getByTestId("cancel-debt"), { axis: "height" });
         await page.getByTestId("open-collect").click();
@@ -1181,7 +1236,7 @@ test.describe("accesibilidad, tema y movimiento", () => {
             page.locator("zx-account-movement-row").filter({ hasText: "Café" }).getByTestId("register-debt"),
             { axis: "height", minimum: 16 },
         );
-        await page.goto("/personas/deudas/nueva");
+        await page.goto("/contactos/deudas/nueva");
         await expectTouchTarget(page.getByTestId("origin-gasto"), { axis: "height" });
         await expectTouchTarget(page.getByTestId("add-person-link"), { axis: "height" });
     });
@@ -1207,7 +1262,7 @@ test.describe("accesibilidad, tema y movimiento", () => {
             });
             const debt = (await people.listDebts()).data[0];
             expect((await people.collect(debt.id, 400, nomina.id)).status).toBe(201);
-            await open(page, user, "/personas/deudas");
+            await open(page, user, "/contactos/deudas");
             const badge = page.locator("zx-personal-debt-status [data-testid='status-badge']").first();
             await expect(badge).toBeVisible();
             const colors = await badge.evaluate((node) => {
@@ -1246,7 +1301,7 @@ test.describe("accesibilidad, tema y movimiento", () => {
                     };
                 });
             expect(contrast(bar.fill, bar.track)).toBeGreaterThanOrEqual(3);
-            await page.goto(`/personas/deudas/${debt.id}`);
+            await page.goto(`/contactos/deudas/${debt.id}`);
             for (const testId of ["detail-amount", "detail-pending", "detail-collected"]) {
                 const sample = await text(testId);
                 expect(contrast(sample.fg, sample.bg), testId).toBeGreaterThanOrEqual(4.5);
@@ -1266,14 +1321,14 @@ test.describe("accesibilidad, tema y movimiento", () => {
             amountInCents: 50_000,
             source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 50_000, description: "Cena" },
         });
-        await open(page, user, "/personas/deudas");
+        await open(page, user, "/contactos/deudas");
         const chip = page.getByRole("button", { name: "Cobradas", exact: true });
         await chip.focus();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(/estado=cobradas/);
         await expect(chip).toHaveAttribute("aria-pressed", "true");
 
-        await page.goto("/personas/deudas/nueva");
+        await page.goto("/contactos/deudas/nueva");
         await page.getByTestId("origin-gasto").focus();
         await page.keyboard.press("ArrowRight");
         await expect(page.getByTestId("origin-movimiento")).toHaveAttribute("aria-checked", "true");
@@ -1283,7 +1338,7 @@ test.describe("accesibilidad, tema y movimiento", () => {
         await page.keyboard.press("Space");
         await expect(page.getByTestId("origin-prestamo")).toHaveAttribute("aria-checked", "true");
 
-        await page.goto(`/personas/deudas/${debt.id}`);
+        await page.goto(`/contactos/deudas/${debt.id}`);
         await page.getByTestId("open-collect").focus();
         await page.keyboard.press("Enter");
         await expect(page.getByTestId("collect-panel")).toBeVisible();
@@ -1298,7 +1353,7 @@ test.describe("accesibilidad, tema y movimiento", () => {
         await page.keyboard.press("Enter");
         await expect(toast(page, "Deuda cobrada por completo.")).toBeVisible();
 
-        await page.goto(`/personas/${sofia.id}`);
+        await page.goto(`/contactos/${sofia.id}`);
         const archive = page.getByTestId("archive-person");
         await archive.focus();
         await page.keyboard.press("Enter");
@@ -1320,7 +1375,7 @@ test.describe("accesibilidad, tema y movimiento", () => {
             amountInCents: 50_000,
             source: { type: "NEW_EXPENSE", accountId: nomina.id, spentInCents: 50_000, description: "Cena" },
         });
-        await open(page, user, `/personas/deudas/${debt.id}`);
+        await open(page, user, `/contactos/deudas/${debt.id}`);
         const pane = page.locator(".zx-pane").filter({ has: page.getByTestId("collect-panel") });
         const animation = () => pane.evaluate((node) => getComputedStyle(node).animationName);
         await page.getByTestId("open-collect").click();
@@ -1342,12 +1397,12 @@ test.describe("accesibilidad, tema y movimiento", () => {
         const { user, people } = await start(page, request);
         await people.createPerson("Sofía Ramírez");
         await signIn(page, user);
-        await page.goto("/personas");
+        await page.goto("/contactos");
         const row = personRows(page).first();
         await expect(row).toBeVisible();
         expect(await row.evaluate((node) => node.classList.contains("zx-item-in"))).toBe(true);
         await page.emulateMedia({ reducedMotion: "reduce" });
-        await page.goto("/personas");
+        await page.goto("/contactos");
         await expect(personRows(page).first()).toBeVisible();
         expect(
             await personRows(page)

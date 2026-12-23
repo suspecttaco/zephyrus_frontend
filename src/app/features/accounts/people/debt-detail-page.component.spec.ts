@@ -47,7 +47,7 @@ function collecting(reply: ReturnType<Router_>, base: Router_ = () => undefined)
 
 describe("detalle de deuda: lectura", () => {
     it("pide la deuda, los cobros y las cuentas en paralelo con sus propias consultas", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         expect(env.seen.map((item) => `${item.method} ${item.path}`).sort()).toEqual([
             "GET /accounts",
             `GET /deudas-personales/${DEBT_ACTIVE}`,
@@ -58,9 +58,9 @@ describe("detalle de deuda: lectura", () => {
     });
 
     it("muestra concepto, persona enlazada, monto, avance, origen, fechas y el aviso de la protección", async () => {
-        const env = await open(`/personas/deudas/${DEBT_PARTIAL}`);
+        const env = await open(`/contactos/deudas/${DEBT_PARTIAL}`);
         expect(text(env.el.querySelector("h1"))).toBe("Despensa compartida");
-        expect(byId(env, "detail-person")?.getAttribute("href")).toBe(`/personas/${SOFIA_ID}`);
+        expect(byId(env, "detail-person")?.getAttribute("href")).toBe(`/contactos/${SOFIA_ID}`);
         expect(text(byId(env, "detail-amount"))).toContain(formatMoney(50_000));
         expect(text(byId(env, "detail-collected"))).toBe(`Cobrado ${formatMoney(11_000)} de ${formatMoney(50_000)}`);
         expect(text(byId(env, "detail-pending"))).toBe(`Pendiente ${formatMoney(39_000)}`);
@@ -73,26 +73,26 @@ describe("detalle de deuda: lectura", () => {
     });
 
     it("calca las secciones del mockup: Resumen de la deuda, Aviso de protección, Acciones e Historial de cobros", async () => {
-        const env = await open(`/personas/deudas/${DEBT_PARTIAL}`);
+        const env = await open(`/contactos/deudas/${DEBT_PARTIAL}`);
         const regions = [...env.el.querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"));
         expect(regions).toEqual(["Resumen de la deuda", "Aviso de protección", "Acciones", "Historial de cobros"]);
         expect(text(env.el.querySelector("section[aria-label='Acciones'] h2"))).toBe("Acciones");
         expect(text(byId(env, "open-collect"))).toBe("Registrar cobro");
         expect(byId(env, "open-collect")?.className).toContain("rounded-full");
         expect(byId(env, "linked-note")?.querySelector(".material-symbols-outlined")?.textContent).toBe("lock");
-        expect(env.el.querySelector("[data-testid='back-to-debts']")?.getAttribute("href")).toBe("/personas/deudas");
+        expect(env.el.querySelector("[data-testid='back-to-debts']")?.getAttribute("href")).toBe("/contactos/deudas");
         expect(text(byId(env, "back-to-debts"))).toContain("Volver a deudas");
         expect(env.el.querySelector("[data-testid='back-to-group']")).toBeNull();
     });
 
     it("mientras carga muestra el esqueleto del detalle y no los bloques", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`, {}, () => "hold");
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`, {}, () => "hold");
         expect(env.el.querySelector("zx-people-debts-skeleton")).not.toBeNull();
         expect(byId(env, "detail-amount")).toBeNull();
     });
 
     it("compra a meses: tabla de cuotas con marcas de texto y «Exigible ahora»", async () => {
-        const env = await open(`/personas/deudas/${DEBT_PURCHASE}`, {}, undefined, { debts: [purchaseDebt()] });
+        const env = await open(`/contactos/deudas/${DEBT_PURCHASE}`, {}, undefined, { debts: [purchaseDebt()] });
         const rows = allById(env, "installment-row");
         expect(rows).toHaveLength(3);
         expect(text(rows[0]?.querySelector('[data-testid="installment-state"]'))).toContain("Exigible");
@@ -102,33 +102,33 @@ describe("detalle de deuda: lectura", () => {
     });
 
     it("cobrada por completo, anulada por el acreedor y anulada por cancelar la compra", async () => {
-        const settled = await open(`/personas/deudas/${DEBT_SETTLED}`);
+        const settled = await open(`/contactos/deudas/${DEBT_SETTLED}`);
         expect(text(byId(settled, "detail-settled"))).toBe("Cobrada por completo");
         expect(byId(settled, "open-collect")).toBeNull();
         expect(byId(settled, "cancel-debt")).toBeNull();
         resetBody();
-        const creditor = await open(`/personas/deudas/${DEBT_CREDITOR}`);
+        const creditor = await open(`/contactos/deudas/${DEBT_CREDITOR}`);
         expect(text(byId(creditor, "cancel-note"))).toContain(
             "Anulaste esta deuda. El gasto o préstamo registrado sigue en tu cuenta.",
         );
         expect(byId(creditor, "open-collect")).toBeNull();
         resetBody();
-        const purchase = await open(`/personas/deudas/${DEBT_PURCHASE_CANCELLED}`);
+        const purchase = await open(`/contactos/deudas/${DEBT_PURCHASE_CANCELLED}`);
         expect(text(byId(purchase, "cancel-note"))).toBe(
             `Se anuló porque se canceló la compra a meses. Habías cobrado ${formatMoney(1_000)}.`,
         );
     });
 
     it("id inválido no pide nada; 404 y 500 tienen su pantalla y el 500 se reintenta", async () => {
-        const bad = await open("/personas/deudas/abc");
+        const bad = await open("/contactos/deudas/abc");
         expect(bad.seen).toHaveLength(0);
         expect(text(bad.el)).toContain("No encontramos esta deuda");
         resetBody();
-        const gone = await open("/personas/deudas/c3000000-0000-4000-8000-0000000000ff");
+        const gone = await open("/contactos/deudas/c3000000-0000-4000-8000-0000000000ff");
         expect(text(gone.el)).toContain("No encontramos esta deuda");
         resetBody();
         let first = true;
-        const failing = await open(`/personas/deudas/${DEBT_ACTIVE}`, {}, (request) => {
+        const failing = await open(`/contactos/deudas/${DEBT_ACTIVE}`, {}, (request) => {
             if (first && request.request.url.endsWith(DEBT_ACTIVE)) {
                 first = false;
                 return { fail: 500 };
@@ -142,7 +142,7 @@ describe("detalle de deuda: lectura", () => {
     });
 
     it("los cobros salen con cuenta, nota y hora; una cuenta desconocida dice «Otra cuenta»", async () => {
-        const env = await open(`/personas/deudas/${DEBT_PARTIAL}`, {}, (request) =>
+        const env = await open(`/contactos/deudas/${DEBT_PARTIAL}`, {}, (request) =>
             request.request.url.endsWith("/cobros")
                 ? {
                       body: collectionPage([
@@ -166,10 +166,10 @@ describe("detalle de deuda: lectura", () => {
     });
 
     it("sin cobros muestra el vacío y un error en cobros no tumba el resto", async () => {
-        const empty = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const empty = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         expect(text(empty.el)).toContain("Todavía no hay cobros");
         resetBody();
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`, {}, (request) =>
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`, {}, (request) =>
             request.request.url.endsWith("/cobros") ? { fail: 500 } : undefined,
         );
         expect(text(env.el)).toContain("No pudimos cargar los cobros.");
@@ -177,14 +177,14 @@ describe("detalle de deuda: lectura", () => {
     });
 
     it("el lector no ve ninguna acción", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`, { role: "READER" });
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`, { role: "READER" });
         expect(byId(env, "open-collect")).toBeNull();
         expect(byId(env, "cancel-debt")).toBeNull();
         expect(links(env).length).toBeGreaterThan(0);
     });
 
     it("un cobro de cuota en vivo recarga la deuda y los cobros en silencio", async () => {
-        const env = await open(`/personas/deudas/${DEBT_PURCHASE}`, {}, undefined, { debts: [purchaseDebt()] });
+        const env = await open(`/contactos/deudas/${DEBT_PURCHASE}`, {}, undefined, { debts: [purchaseDebt()] });
         env.realtime.emit(REAL_MESSAGES.installmentCharged);
         await new Promise((resolve) => setTimeout(resolve, 600));
         const seen = await serve(
@@ -215,7 +215,7 @@ describe("detalle de deuda: cobrar", () => {
     });
 
     it("el panel abre con la cuenta de la deuda preseleccionada y el tope pendiente", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         byId(env, "open-collect")?.click();
         env.fixture.detectChanges();
         const panel = byId(env, "collect-panel");
@@ -228,7 +228,7 @@ describe("detalle de deuda: cobrar", () => {
     });
 
     it("«Cobrar lo exigible» solo en compras a meses y rellena el monto", async () => {
-        const env = await open(`/personas/deudas/${DEBT_PURCHASE}`, {}, undefined, { debts: [purchaseDebt()] });
+        const env = await open(`/contactos/deudas/${DEBT_PURCHASE}`, {}, undefined, { debts: [purchaseDebt()] });
         byId(env, "open-collect")?.click();
         env.fixture.detectChanges();
         expect(text(byId(env, "collect-due"))).toBe(`Cobrar lo exigible (${formatMoney(20_000)})`);
@@ -238,7 +238,7 @@ describe("detalle de deuda: cobrar", () => {
     });
 
     it("un monto mayor a lo pendiente se rechaza sin enviar", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         byId(env, "open-collect")?.click();
         env.fixture.detectChanges();
         fill(env, "Monto del cobro", "501");
@@ -249,7 +249,7 @@ describe("detalle de deuda: cobrar", () => {
     });
 
     it("envía monto, cuenta y nota con clave, actualiza la deuda y avisa lo que queda", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         byId(env, "open-collect")?.click();
         env.fixture.detectChanges();
         fill(env, "Monto del cobro", "200");
@@ -271,7 +271,7 @@ describe("detalle de deuda: cobrar", () => {
     });
 
     it("cobrar todo salda la deuda y lo dice", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         byId(env, "open-collect")?.click();
         env.fixture.detectChanges();
         byId(env, "collect-all")?.click();
@@ -285,7 +285,7 @@ describe("detalle de deuda: cobrar", () => {
     });
 
     it("dos clics seguidos mandan un solo cobro", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         byId(env, "open-collect")?.click();
         env.fixture.detectChanges();
         fill(env, "Monto del cobro", "100");
@@ -296,7 +296,7 @@ describe("detalle de deuda: cobrar", () => {
     });
 
     it("un resultado desconocido avisa, reintenta con la misma clave y luego usa otra", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         byId(env, "open-collect")?.click();
         env.fixture.detectChanges();
         fill(env, "Monto del cobro", "100");
@@ -316,7 +316,7 @@ describe("detalle de deuda: cobrar", () => {
     });
 
     it("un 409 recarga la deuda y explica lo que cambió: otro estado o saldo distinto", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         byId(env, "open-collect")?.click();
         env.fixture.detectChanges();
         fill(env, "Monto del cobro", "100");
@@ -337,7 +337,7 @@ describe("detalle de deuda: cobrar", () => {
     });
 
     it("un 409 con el saldo cambiado indica cuánto queda", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         byId(env, "open-collect")?.click();
         env.fixture.detectChanges();
         fill(env, "Monto del cobro", "400");
@@ -354,7 +354,7 @@ describe("detalle de deuda: cobrar", () => {
     });
 
     it("una deuda sin cuenta de débito ni efectivo no deja cobrar y lo explica", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`, {}, undefined, { accounts: onlyCardAccounts() });
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`, {}, undefined, { accounts: onlyCardAccounts() });
         byId(env, "open-collect")?.click();
         env.fixture.detectChanges();
         expect(text(byId(env, "no-eligible"))).toContain("necesitas una cuenta de débito o de efectivo");
@@ -362,7 +362,7 @@ describe("detalle de deuda: cobrar", () => {
     });
 
     it("la cuenta elegida viaja en el cuerpo", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         byId(env, "open-collect")?.click();
         env.fixture.detectChanges();
         pick(env, "Efectivo");
@@ -382,21 +382,21 @@ describe("detalle de deuda: anular", () => {
     }
 
     it("solo se ofrece en deudas activas sin cobros y que no son préstamos", async () => {
-        const active = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const active = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         expect(byId(active, "cancel-debt")).not.toBeNull();
         expect(byId(active, "cancel-explanation")).toBeNull();
         resetBody();
-        const partial = await open(`/personas/deudas/${DEBT_PARTIAL}`);
+        const partial = await open(`/contactos/deudas/${DEBT_PARTIAL}`);
         expect(byId(partial, "cancel-debt")).toBeNull();
         expect(text(byId(partial, "cancel-explanation"))).toBe("Una deuda con cobros no se puede anular.");
         resetBody();
-        const loan = await open(`/personas/deudas/${DEBT_LOAN}`);
+        const loan = await open(`/contactos/deudas/${DEBT_LOAN}`);
         expect(byId(loan, "cancel-debt")).toBeNull();
         expect(text(byId(loan, "cancel-explanation"))).toBe("Un préstamo en efectivo no se anula: se cobra.");
     });
 
     it("confirma con diálogo destructivo, manda POST vacío y refleja la anulación", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         byId(env, "cancel-debt")?.click();
         const seen = await serve(env, cancelling({ body: cancelled }));
         const dialog = env.confirmCalls[0] as { destructive: boolean; title: string };
@@ -413,14 +413,14 @@ describe("detalle de deuda: anular", () => {
     });
 
     it("si se vuelve atrás no se envía nada", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`, { confirm: () => Promise.resolve(false) });
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`, { confirm: () => Promise.resolve(false) });
         byId(env, "cancel-debt")?.click();
         const seen = await serve(env, cancelling({ body: cancelled }));
         expect(posts(seen)).toHaveLength(0);
     });
 
     it("un 409 recarga y explica por eliminación: ya tiene cobros", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         byId(env, "cancel-debt")?.click();
         await serve(
             env,
@@ -434,7 +434,7 @@ describe("detalle de deuda: anular", () => {
     });
 
     it("un 409 por otro estado dice a cuál cambió; un 404 vuelve a la lista", async () => {
-        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         byId(env, "cancel-debt")?.click();
         await serve(
             env,
@@ -444,10 +444,10 @@ describe("detalle de deuda: anular", () => {
         );
         expect(text(byId(env, "notice"))).toBe("Esta deuda ya cambió a Cobrada.");
         resetBody();
-        const gone = await open(`/personas/deudas/${DEBT_ACTIVE}`);
+        const gone = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         byId(gone, "cancel-debt")?.click();
         await serve(gone, cancelling({ fail: 404, code: "not_found" }));
-        expect(gone.router.url).toBe("/personas/deudas");
+        expect(gone.router.url).toBe("/contactos/deudas");
         expect(toastMessages()).toContain("Esta deuda ya no está disponible.");
     });
 });

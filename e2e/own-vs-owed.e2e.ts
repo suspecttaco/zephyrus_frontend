@@ -33,18 +33,18 @@ test.describe("lo propio y lo que te deben: detalle de cuenta", () => {
             await expect(page.getByTestId("charged-debt")).toBeVisible();
             await expect(page.getByTestId("own-amount")).toHaveText(money(OWN));
             await page.getByTestId("owed-debts-link").click();
-            await expect(page).toHaveURL(`/personas/deudas?cuenta=${world.visa.id}`);
+            await expect(page).toHaveURL(`/contactos/deudas?cuenta=${world.visa.id}`);
             await page.goBack();
         }
         expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-        await page.goto(`/personas/deudas?cuenta=${world.visa.id}`);
+        await page.goto(`/contactos/deudas?cuenta=${world.visa.id}`);
         await expect(page.getByTestId("account-filter")).toContainText("Cuenta: Visa Oro");
         await expect(page.getByTestId("debt-item")).toHaveCount(2);
         await expect(page.getByTestId("debt-item").first()).toContainText("Sofía Prueba");
 
         await page.getByTestId("remove-account-filter").click();
-        await expect(page).toHaveURL("/personas/deudas");
+        await expect(page).toHaveURL("/contactos/deudas");
         await expect(page.getByTestId("account-filter")).toHaveCount(0);
         await expect(page.getByTestId("debt-item")).toHaveCount(3);
     });
@@ -78,7 +78,7 @@ test.describe("lo propio y lo que te deben: detalle de cuenta", () => {
         request,
     }) => {
         await start(page, request);
-        await page.goto("/personas/deudas?cuenta=0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8cff");
+        await page.goto("/contactos/deudas?cuenta=0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8cff");
         await expect(page.getByTestId("account-filter")).toContainText("Cuenta filtrada");
         await expect(
             page.getByText("No hay deudas activas ligadas a esta cuenta").or(page.getByText("No pudimos cargar")),

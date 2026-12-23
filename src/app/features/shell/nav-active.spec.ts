@@ -22,7 +22,7 @@ describe("activeIds", () => {
         ["/inversiones", ["investments"]],
         ["/prestamos/nuevo", ["loans"]],
         ["/categorias", ["categories"]],
-        ["/personas", ["people"]],
+        ["/contactos", ["people"]],
         ["/administracion", ["admin"]],
         ["/no-existe", []],
     ])("%s activa %j", (url, expected) => {
@@ -40,7 +40,7 @@ describe("activeIds", () => {
             expect(menus(`/${path}`), path).toEqual(["hogar"]);
         }
         expect(menus("/cuentas")).toEqual([]);
-        expect(menus("/personas")).toEqual([]);
+        expect(menus("/contactos")).toEqual([]);
     });
 
     it("el enlace «Hogar» de la barra cubre todas las rutas del hogar y «Pagos» las dos de pagos", () => {
@@ -78,7 +78,7 @@ describe("activeIds", () => {
             "/pagos-recurrentes",
             "/inversiones",
             "/actividad",
-            "/personas",
+            "/contactos",
             "/perfil",
             "/notificaciones",
             "/administracion",

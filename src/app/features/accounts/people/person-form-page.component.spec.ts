@@ -25,9 +25,9 @@ function submit(env: Awaited<ReturnType<typeof open>>) {
     byId(env, "submit")?.click();
 }
 
-describe("alta de persona", () => {
+describe("alta de contacto", () => {
     it("envía solo el nombre cuando no hay correo, navega al detalle y avisa", async () => {
-        const env = await open("/personas/nueva");
+        const env = await open("/contactos/nueva");
         fill(env, "Nombre", "  Sofía Ramírez  ");
         submit(env);
         const seen = await serve(env, post);
@@ -35,16 +35,16 @@ describe("alta de persona", () => {
         expect(sent).toHaveLength(1);
         expect(sent[0]?.body).toEqual({ name: "Sofía Ramírez" });
         expect(sent[0]?.key).toBeNull();
-        expect(env.router.url).toBe("/personas/a1000000-0000-4000-8000-0000000000aa");
-        expect(toastMessages()).toContain("Persona agregada.");
+        expect(env.router.url).toBe("/contactos/a1000000-0000-4000-8000-0000000000aa");
+        expect(toastMessages()).toContain("Contacto agregado.");
     });
 
     it("con correo lo incluye y sin nombre no envía nada", async () => {
-        const env = await open("/personas/nueva");
+        const env = await open("/contactos/nueva");
         submit(env);
         const none = await serve(env, post);
         expect(none.filter((item) => item.method === "POST")).toHaveLength(0);
-        expect(text(env.el)).toContain("Escribe el nombre de la persona.");
+        expect(text(env.el)).toContain("Escribe el nombre del contacto.");
         fill(env, "Nombre", "Luis");
         fill(env, "Correo", "luis@example.com");
         submit(env);
@@ -53,7 +53,7 @@ describe("alta de persona", () => {
     });
 
     it("un correo inválido o largo se rechaza antes de enviar", async () => {
-        const env = await open("/personas/nueva");
+        const env = await open("/contactos/nueva");
         fill(env, "Nombre", "Luis");
         fill(env, "Correo", "no-es-correo");
         submit(env);
@@ -63,16 +63,16 @@ describe("alta de persona", () => {
     });
 
     it("un 409 muestra la explicación y conserva lo escrito", async () => {
-        const env = await open("/personas/nueva");
+        const env = await open("/contactos/nueva");
         fill(env, "Nombre", "Luis");
         submit(env);
         await serve(env, () => ({ fail: 409, code: "conflict" }));
-        expect(text(byId(env, "form-error-panel"))).toContain("Ya tienes una persona con ese nombre o correo");
+        expect(text(byId(env, "form-error-panel"))).toContain("Ya tienes un contacto con ese nombre o correo");
         expect(valueOf(env, "Nombre")).toBe("Luis");
     });
 
     it("un 400 con detalles se liga al campo", async () => {
-        const env = await open("/personas/nueva");
+        const env = await open("/contactos/nueva");
         fill(env, "Nombre", "Luis");
         submit(env);
         await serve(env, () => ({
@@ -84,16 +84,16 @@ describe("alta de persona", () => {
     });
 
     it("un resultado desconocido avisa y no navega", async () => {
-        const env = await open("/personas/nueva");
+        const env = await open("/contactos/nueva");
         fill(env, "Nombre", "Luis");
         submit(env);
         await serve(env, () => ({ fail: 500 }));
         expect(text(byId(env, "unknown-panel"))).toContain("No pudimos confirmar si se guardó");
-        expect(env.router.url).toBe("/personas/nueva");
+        expect(env.router.url).toBe("/contactos/nueva");
     });
 
     it("dos clics seguidos mandan una sola petición", async () => {
-        const env = await open("/personas/nueva");
+        const env = await open("/contactos/nueva");
         fill(env, "Nombre", "Luis");
         submit(env);
         submit(env);
@@ -101,27 +101,27 @@ describe("alta de persona", () => {
         expect(seen.filter((item) => item.method === "POST")).toHaveLength(1);
     });
 
-    it("con volver=deuda regresa al formulario de deuda con la persona nueva elegida", async () => {
-        const env = await open("/personas/nueva?volver=deuda");
+    it("con volver=deuda regresa al formulario de deuda con el contacto nuevo elegido", async () => {
+        const env = await open("/contactos/nueva?volver=deuda");
         fill(env, "Nombre", "Luis");
         submit(env);
         await serve(env, post);
-        expect(env.router.url).toBe("/personas/deudas/nueva?persona=a1000000-0000-4000-8000-0000000000aa");
+        expect(env.router.url).toBe("/contactos/deudas/nueva?persona=a1000000-0000-4000-8000-0000000000aa");
     });
 
     it("el lector es redirigido a la lista con aviso y sin formulario", async () => {
-        const env = await open("/personas/nueva", { role: "READER" });
-        expect(env.router.url).toBe("/personas");
-        expect(toastMessages()).toContain("Tu rol es de solo lectura: no puedes registrar ni cambiar personas.");
+        const env = await open("/contactos/nueva", { role: "READER" });
+        expect(env.router.url).toBe("/contactos");
+        expect(toastMessages()).toContain("Tu rol es de solo lectura: no puedes registrar ni cambiar contactos.");
     });
 });
 
-describe("edición de persona", () => {
+describe("edición de contacto", () => {
     const noOpen = (request: Parameters<Router_>[0]) =>
         request.request.url.endsWith("/deudas-personales") ? { body: debtPage([]) } : undefined;
 
     it("precarga, no deja guardar sin cambios y envía solo lo que cambió", async () => {
-        const env = await open(`/personas/${SOFIA_ID}/editar`, {}, noOpen);
+        const env = await open(`/contactos/${SOFIA_ID}/editar`, {}, noOpen);
         expect(valueOf(env, "Nombre")).toBe("Sofía Ramírez");
         expect(text(byId(env, "no-changes"))).toContain("Cambia al menos un dato.");
         expect(byId(env, "submit")?.getAttribute("aria-disabled")).toBe("true");
@@ -134,11 +134,11 @@ describe("edición de persona", () => {
         expect(patch?.path).toBe(`/contactos/${SOFIA_ID}`);
         expect(patch?.body).toEqual({ name: "Sofía R." });
         expect(toastMessages()).toContain("Cambios guardados.");
-        expect(env.router.url).toBe(`/personas/${SOFIA_ID}`);
+        expect(env.router.url).toBe(`/contactos/${SOFIA_ID}`);
     });
 
     it("vaciar el correo manda email: null", async () => {
-        const env = await open(`/personas/${SOFIA_ID}/editar`, {}, noOpen);
+        const env = await open(`/contactos/${SOFIA_ID}/editar`, {}, noOpen);
         fill(env, "Correo", "");
         submit(env);
         const seen = await serve(env, (request) =>
@@ -148,47 +148,47 @@ describe("edición de persona", () => {
     });
 
     it("con deudas abiertas el correo queda deshabilitado con su motivo", async () => {
-        const env = await open(`/personas/${SOFIA_ID}/editar`);
+        const env = await open(`/contactos/${SOFIA_ID}/editar`);
         const input = env.el.querySelector<HTMLInputElement>('input[type="email"]');
         expect(input?.disabled).toBe(true);
-        expect(text(env.el)).toContain("El correo no se puede cambiar mientras la persona tenga deudas abiertas.");
+        expect(text(env.el)).toContain("El correo no se puede cambiar mientras el contacto tenga deudas abiertas.");
     });
 
-    it("una persona archivada no se edita: bloque con restaurar", async () => {
-        const env = await open(`/personas/${ARCHIVED_ID}/editar`, {}, noOpen);
-        expect(text(byId(env, "archived-block"))).toContain("Una persona archivada no se puede editar");
+    it("un contacto archivado no se edita: bloque con restaurar", async () => {
+        const env = await open(`/contactos/${ARCHIVED_ID}/editar`, {}, noOpen);
+        expect(text(byId(env, "archived-block"))).toContain("Un contacto archivado no se puede editar");
         expect(button(env, "Restaurar")).toBeTruthy();
         expect(env.el.querySelector("form")).toBeNull();
         expect(archivedContact().archived).toBe(true);
     });
 
-    it("un id inválido no pide nada y un 404 muestra «No encontramos esta persona»", async () => {
-        const bad = await open("/personas/abc/editar");
+    it("un id inválido no pide nada y un 404 muestra «No encontramos este contacto»", async () => {
+        const bad = await open("/contactos/abc/editar");
         expect(bad.seen.filter((item) => item.path.startsWith("/contactos"))).toHaveLength(0);
-        expect(text(bad.el)).toContain("No encontramos esta persona");
+        expect(text(bad.el)).toContain("No encontramos este contacto");
         resetBody();
-        const gone = await open("/personas/a1000000-0000-4000-8000-0000000000ff/editar");
-        expect(text(gone.el)).toContain("No encontramos esta persona");
+        const gone = await open("/contactos/a1000000-0000-4000-8000-0000000000ff/editar");
+        expect(text(gone.el)).toContain("No encontramos este contacto");
     });
 
-    it("un 409 al guardar recarga la persona y explica", async () => {
-        const env = await open(`/personas/${SOFIA_ID}/editar`, {}, noOpen);
+    it("un 409 al guardar recarga el contacto y explica", async () => {
+        const env = await open(`/contactos/${SOFIA_ID}/editar`, {}, noOpen);
         fill(env, "Nombre", "Otra");
         submit(env);
         const seen = await serve(env, (request) =>
             request.request.method === "PATCH" ? { fail: 409, code: "conflict" } : noOpen(request),
         );
-        expect(text(byId(env, "form-error-panel"))).toContain("Esta persona cambió");
+        expect(text(byId(env, "form-error-panel"))).toContain("Este contacto cambió");
         expect(seen.some((item) => item.method === "GET" && item.path === `/contactos/${SOFIA_ID}`)).toBe(true);
     });
 
     it("salir con cambios sin guardar pide confirmación", async () => {
-        const env = await open(`/personas/${SOFIA_ID}/editar`, { confirm: () => Promise.resolve(false) }, noOpen);
+        const env = await open(`/contactos/${SOFIA_ID}/editar`, { confirm: () => Promise.resolve(false) }, noOpen);
         fill(env, "Nombre", "Cambiado");
         TestBed.tick();
-        await env.router.navigateByUrl("/personas");
+        await env.router.navigateByUrl("/contactos");
         expect(env.confirmCalls).toHaveLength(1);
-        expect(env.router.url).toBe(`/personas/${SOFIA_ID}/editar`);
+        expect(env.router.url).toBe(`/contactos/${SOFIA_ID}/editar`);
         expect(allById(env, "submit")).toHaveLength(1);
     });
 });

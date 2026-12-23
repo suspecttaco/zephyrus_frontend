@@ -14,7 +14,7 @@ import {
 const labels = (items: readonly { label: string }[]) => items.map((item) => item.label);
 
 describe("catálogo de navegación", () => {
-    it("tiene 21 destinos con destinos únicos (ruta y consulta), el orden del diseño y «Contactos» sobre /personas", () => {
+    it("tiene 21 destinos con destinos únicos (ruta y consulta), el orden del diseño y «Contactos» sobre /contactos", () => {
         expect(labels(NAV_ITEMS)).toEqual([
             "Inicio",
             "Cuentas",
@@ -39,7 +39,7 @@ describe("catálogo de navegación", () => {
             "Perfil",
         ]);
         expect(new Set(NAV_ITEMS.map((item) => `${item.path}?${JSON.stringify(item.query ?? {})}`)).size).toBe(21);
-        expect(NAV_ITEMS.find((item) => item.id === "people")?.path).toBe("personas");
+        expect(NAV_ITEMS.find((item) => item.id === "people")?.path).toBe("contactos");
     });
 
     it("cada destino tiene zona y, salvo los de la barra inferior, sección de la hoja", () => {

@@ -15,7 +15,7 @@ const ROUTES = [
     "/liquidaciones",
     "/deudas",
     "/listas",
-    "/personas",
+    "/contactos",
     "/prestamos",
     "/inversiones",
     "/presupuestos",

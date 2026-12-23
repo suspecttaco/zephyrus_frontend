@@ -372,7 +372,7 @@ describe("validateDebtForm", () => {
         const errors = validateDebtForm(
             draft({ contactId: "", concept: "x".repeat(201), amount: "0", description: "", accountId: "" }),
         );
-        expect(errors.contactId).toBe("Elige a la persona.");
+        expect(errors.contactId).toBe("Elige al contacto.");
         expect(errors.concept).toBe("El concepto admite hasta 200 caracteres.");
         expect(errors.amount).toBe("Escribe un monto mayor a cero.");
         expect(errors.description).toBe("Escribe la descripción del gasto.");
@@ -398,7 +398,7 @@ describe("validateDebtForm", () => {
 
 describe("personas: formulario y parche", () => {
     it("valida nombre y correo", () => {
-        expect(validateContactForm({ name: "", email: "" }).name).toBe("Escribe el nombre de la persona.");
+        expect(validateContactForm({ name: "", email: "" }).name).toBe("Escribe el nombre del contacto.");
         expect(validateContactForm({ name: "n".repeat(101), email: "" }).name).toBe(
             "El nombre admite hasta 100 caracteres.",
         );

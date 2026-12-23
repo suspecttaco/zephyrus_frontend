@@ -166,7 +166,7 @@ describe("AccountMovementRowComponent", () => {
         expect(view.row.querySelector("a[data-testid='debt-badge-link']")).toBeNull();
     });
 
-    it("con varias deudas dice «Por cobrar a N personas»", () => {
+    it("con varias deudas dice «Por cobrar a N contactos»", () => {
         const view = render(
             movement({
                 receivable: [
@@ -176,7 +176,7 @@ describe("AccountMovementRowComponent", () => {
             }),
         );
         expect(query(view.row, "[data-testid='debt-chip']").textContent.replace(/\s+/g, " ")).toContain(
-            "Por cobrar a 2 personas",
+            "Por cobrar a 2 contactos",
         );
     });
 
@@ -190,7 +190,7 @@ describe("AccountMovementRowComponent", () => {
         expect(edit.classList.contains("min-h-11")).toBe(true);
         expect(edit.classList.contains("md:min-h-0")).toBe(true);
         expect(query(view.row, "[data-testid='register-debt']").getAttribute("href")).toContain(
-            "/personas/deudas/nueva",
+            "/contactos/deudas/nueva",
         );
         expect(query(view.row, "[data-testid='delete-movement']").hasAttribute("disabled")).toBe(false);
     });

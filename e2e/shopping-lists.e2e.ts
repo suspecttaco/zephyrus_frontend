@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectNavCurrent, signIn } from "./support/access";
 import { anonymous, register, seedBalancesScenario, type Scenario } from "./support/balances";
 import { contrast } from "./support/contrast";
-import { expectTouchTarget } from "./support/geometry";
+import { controlMin, expectTouchTarget, MOCKUP_CHIP_MIN, TOUCH_TARGET_MIN } from "./support/geometry";
 import { shoppingApi, type ShoppingApiSession } from "./support/shopping-lists";
 import type { TestUser } from "./support/users";
 
@@ -91,6 +91,43 @@ test.describe("índice de listas", () => {
     });
 });
 
+test.describe("volver al grupo", () => {
+    test("en escritorio el vínculo de las listas lleva al panel del hogar activo", async ({ page, request }) => {
+        test.skip(test.info().project.name === "mobile", "En móvil el regreso es la flecha de la cabecera");
+        const s = await scenario(page, request);
+        await open(page, s.ana, "/listas");
+        const back = page.getByTestId("back-to-group");
+        await expect(back).toHaveAttribute("href", `/grupo/${s.group.id}`);
+        await expect(back).toHaveText(/Volver al grupo/);
+        await back.click();
+        await expect(page).toHaveURL(`/grupo/${s.group.id}`);
+    });
+
+    test("en móvil la flecha de la cabecera dice «Volver a hogar» y regresa al panel", async ({ page, request }) => {
+        test.skip(test.info().project.name !== "mobile", "La flecha de la cabecera solo existe en móvil");
+        const s = await scenario(page, request);
+        await open(page, s.ana, "/listas");
+        await expect(page.getByTestId("back-to-group")).toBeHidden();
+        const arrow = page.getByRole("link", { name: "Volver a hogar" });
+        await expect(arrow).toHaveAttribute("href", `/grupo/${s.group.id}`);
+        await arrow.click();
+        await expect(page).toHaveURL(`/grupo/${s.group.id}`);
+    });
+
+    test("el detalle regresa a las listas: vínculo en escritorio y flecha en móvil", async ({ page, request }) => {
+        const s = (await scenario(page, request)) as Seeded;
+        const list = await seedList(s, "Regreso", 1, 0);
+        await open(page, s.ana, `/listas/${list.id}`);
+        const mobile = test.info().project.name === "mobile";
+        const back = mobile
+            ? page.getByRole("link", { name: "Volver a las listas" }).first()
+            : page.getByTestId("back");
+        await expect(back).toHaveAttribute("href", "/listas");
+        await back.click();
+        await expect(page).toHaveURL("/listas");
+    });
+});
+
 test.describe("alta de lista y de productos", () => {
     test("el miembro crea «Súper», agrega productos y compra uno con su precio", async ({ page, request }) => {
         const s = await scenario(page, request);
@@ -108,7 +145,7 @@ test.describe("alta de lista y de productos", () => {
 
         const form = page.getByTestId("item-form");
         await form.getByLabel("Producto", { exact: true }).fill("Leche");
-        await form.getByRole("button", { name: "Sumar una unidad" }).click();
+        await form.getByRole("button", { name: "Aumentar cantidad" }).click();
         await form.getByLabel("Precio estimado").fill("30.00");
         await form.getByRole("button", { name: "Agregar" }).click();
         await expect(rowOf(page, "Leche")).toBeVisible();
@@ -183,14 +220,14 @@ test.describe("alta de lista y de productos", () => {
         const list = await seedList(s, "Larga", 52, 1);
         await open(page, s.ana, `/listas/${list.id}`);
         await expect(rows(page)).toHaveCount(50);
-        await page.getByRole("button", { name: "Siguiente" }).click();
+        await page.getByTestId("pager-next").click();
         await expect(page).toHaveURL(/pagina=2/);
         await expect(rows(page)).toHaveCount(2);
         await page.goto(`/listas/${list.id}`);
-        await page.getByRole("radio", { name: "Comprados" }).click();
+        await page.getByRole("tab", { name: "Comprados" }).click();
         await expect(page).toHaveURL(/ver=comprados/);
         await expect(rows(page)).toHaveCount(1);
-        await page.getByRole("radio", { name: "Pendientes" }).click();
+        await page.getByRole("tab", { name: "Pendientes" }).click();
         await expect(page).toHaveURL(/ver=pendientes/);
         await expect(rows(page)).toHaveCount(50);
     });
@@ -295,10 +332,11 @@ test.describe("movimiento, accesibilidad y responsive", () => {
     });
 
     for (const scheme of ["light", "dark"] as const) {
-        test(`sin desbordes, objetivos de 44 px, contraste AA y semántica en tema ${scheme}`, async ({
+        test(`sin desbordes, objetivos táctiles, contraste AA y semántica en tema ${scheme}`, async ({
             page,
             request,
-        }) => {
+        }, info) => {
+            const mobile = info.project.name === "mobile";
             await page.addInitScript((value) => {
                 localStorage.setItem("zx.theme", value);
             }, scheme);
@@ -312,13 +350,22 @@ test.describe("movimiento, accesibilidad y responsive", () => {
             await expect(cards(page)).toHaveCount(1);
             expect(await overflow(page)).toBeLessThanOrEqual(0);
             await expectTouchTarget(cards(page).first(), { axis: "height" });
-            await expectTouchTarget(page.getByRole("button", { name: "Nueva lista" }), { axis: "height" });
-            await expectTouchTarget(page.getByRole("button", { name: "Todas", exact: true }), { axis: "height" });
+            await expectTouchTarget(page.getByRole("button", { name: "Nueva lista" }), {
+                axis: "height",
+                minimum: controlMin(info.project.name),
+            });
+            await expectTouchTarget(page.getByRole("button", { name: "Todas", exact: true }), {
+                axis: "height",
+                minimum: mobile ? TOUCH_TARGET_MIN : MOCKUP_CHIP_MIN,
+            });
             await cards(page).first().click();
             await expect(rows(page)).toHaveCount(2);
             expect(await overflow(page)).toBeLessThanOrEqual(0);
             await expect(page.locator("h1")).toHaveCount(1);
-            await expectTouchTarget(page.getByTestId("item-buy"), { axis: "height" });
+            await expectTouchTarget(page.getByTestId("item-buy"), {
+                axis: "height",
+                minimum: controlMin(info.project.name),
+            });
             await expectTouchTarget(page.getByTestId("item-check").first(), { axis: "both" });
             await expect(page.getByLabel("Marcar comprado: " + "P".repeat(120))).toHaveCount(2);
             const pairs = await page.evaluate(() => {
@@ -339,6 +386,55 @@ test.describe("movimiento, accesibilidad y responsive", () => {
             }
         });
     }
+
+    for (const [label, size] of [
+        ["móvil", { width: 360, height: 800 }],
+        ["escritorio", { width: 1280, height: 800 }],
+    ] as const) {
+        for (const scheme of ["light", "dark"] as const) {
+            test(`las listas y su detalle no desbordan con textos de 200 caracteres en ${label}, tema ${scheme === "dark" ? "oscuro" : "claro"}`, async ({
+                page,
+                request,
+            }) => {
+                await page.setViewportSize(size);
+                await page.addInitScript((value) => {
+                    localStorage.setItem("zx.theme", value);
+                }, scheme);
+                const s = (await scenario(page, request)) as Seeded;
+                const list = await s.ana$.createList(s.group.id, "L".repeat(120));
+                await s.ana$.addItem(list.id, { name: "P".repeat(120), quantity: 3, estimatedPriceInCents: 1500 });
+                const bought = await s.ana$.addItem(list.id, { name: "Q".repeat(120) });
+                await s.luis$.purchase(list.id, bought.id, 4550);
+                await open(page, s.ana, "/listas");
+                await expect(cards(page)).toHaveCount(1);
+                expect(await overflow(page)).toBeLessThanOrEqual(0);
+                await cards(page).first().click();
+                await expect(rows(page)).toHaveCount(2);
+                expect(await overflow(page)).toBeLessThanOrEqual(0);
+                await page.getByLabel("Producto", { exact: true }).fill("Z".repeat(200));
+                expect(await overflow(page)).toBeLessThanOrEqual(0);
+            });
+        }
+    }
+
+    test("las pestañas de productos se activan con el teclado y llevan el filtro a la URL", async ({
+        page,
+        request,
+    }) => {
+        const s = (await scenario(page, request)) as Seeded;
+        const list = await seedList(s, "Teclado", 2, 1);
+        await open(page, s.ana, `/listas/${list.id}`);
+        const all = page.getByRole("tab", { name: "Todos" });
+        await expect(all).toHaveAttribute("aria-selected", "true");
+        await all.focus();
+        await page.keyboard.press("ArrowRight");
+        await expect(page.getByRole("tab", { name: "Pendientes" })).toBeFocused();
+        await expect(page).toHaveURL(/ver=pendientes/);
+        await expect(rows(page)).toHaveCount(1);
+        await page.keyboard.press("End");
+        await expect(page.getByRole("tab", { name: "Comprados" })).toBeFocused();
+        await expect(page).toHaveURL(/ver=comprados/);
+    });
 
     test("el diálogo de compra atrapa el foco y lo devuelve al control de origen", async ({ page, request }) => {
         const s = (await scenario(page, request)) as Seeded;

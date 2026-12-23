@@ -1,6 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import { query } from "@app/testing/dom";
 import { ActiveGroup } from "@app/core/groups";
+import { HeaderContext } from "@app/shared";
 import { ANA_ID, group, GROUP_ID, LUIS_ID, OTHER_GROUP_ID, REA_ID } from "@app/core/groups/group-fixtures";
 import { LIST_2_ID, LIST_ID, listPage, shoppingList, threeLists } from "./shopping-fixtures";
 import {
@@ -33,16 +34,51 @@ describe("ListsPage: marco y estados (R2)", () => {
         expect(text(byTestId(env.el, "help"))).toBe(
             "Los productos que el hogar necesita comprar; cualquiera que escriba en el hogar los agrega y los marca.",
         );
-        expect(env.el.textContent).toContain("Hogar: Familia Gómez");
+        expect(text(byTestId(env.el, "shopping-kicker"))).toBe("Hogar · Familia Gómez");
         expect(text(byTestId(env.el, "refresh"))).toContain("Actualizar");
+        expect(text(byTestId(env.el, "new-list"))).toContain("Nueva lista");
         expect(text(byTestId(env.el, "refresh-help"))).toBe(
             "Otras personas pueden haber agregado productos; actualiza para verlos",
         );
+        expect(text(byTestId(env.el, "updated-at"))).toMatch(/^Actualizado a las \d{2}:\d{2}$/);
+        const filters = must(env.el.querySelector("section[aria-label='Filtros de listas']"));
+        expect(filters.contains(byTestId(env.el, "refresh-help"))).toBe(true);
+        expect(filters.contains(byTestId(env.el, "updated-at"))).toBe(true);
+    });
+
+    it("«Volver al grupo» lleva al panel del hogar activo y la cabecera móvil dice «Volver a hogar»", async () => {
+        const env = await openLists();
+        expect(byTestId(env.el, "back-to-group")?.getAttribute("href")).toBe(`/grupo/${GROUP_ID}`);
+        expect(text(byTestId(env.el, "back-to-group"))).toContain("Volver al grupo");
+        const context = TestBed.inject(HeaderContext).value();
+        expect(context?.title).toBe("Listas compartidas");
+        expect(context?.backLabel).toBe("Volver a hogar");
+        expect(context?.backLink).toBe(`/grupo/${GROUP_ID}`);
+        expect(context?.action).toBeUndefined();
+    });
+
+    it("la apertura y las tarjetas calcan las medidas del diseño", async () => {
+        const env = await openLists();
+        const opening = must(byTestId(env.el, "shopping-opening"));
+        for (const name of ["p-gutter-lg", "sm:p-gutter-xl", "sm:flex-row", "rounded-lg"]) {
+            expect(opening.classList.contains(name), name).toBe(true);
+        }
+        expect(env.el.querySelector(".max-w-\\[69rem\\]")).not.toBeNull();
+        const grid = must(env.el.querySelector("ul[aria-label='Listas del hogar']"));
+        expect(grid.classList.contains("md:grid-cols-2")).toBe(true);
+        const card = must(allByTestId(env.el, "list-card")[1]);
+        for (const name of ["rounded-lg", "p-gutter-lg", "gap-gutter-md"]) {
+            expect(card.classList.contains(name), name).toBe(true);
+        }
+        expect(card.querySelector("zx-progress-bar")?.classList.contains("h-2")).toBe(true);
+        expect(card.querySelector(".border-t")?.textContent).toContain("chevron_right");
     });
 
     it("mientras el hogar carga se ve el esqueleto y no se pide ninguna lista", async () => {
         const env = await setup();
-        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(
+            [...env.el.querySelectorAll("zx-shopping-skeleton")].map((node) => node.textContent.trim()),
+        ).toHaveLength(2);
         expect(env.http.match((r) => r.url === LISTS_URL)).toHaveLength(0);
     });
 
@@ -65,7 +101,7 @@ describe("ListsPage: marco y estados (R2)", () => {
 
     it("el esqueleto de la lista se ve mientras llega y el error repite solo su consulta", async () => {
         const held = await openLists(listPage(threeLists()), {}, { lists: "hold" });
-        expect(held.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(held.el.querySelector("zx-shopping-skeleton[role='status']")).not.toBeNull();
         expect(held.el.querySelector("section[aria-busy='true']")).not.toBeNull();
         resetBody();
         const env = await openLists(listPage(threeLists()), {}, { lists: { fail: 503, code: "service_unavailable" } });
@@ -147,11 +183,12 @@ describe("ListsPage: tarjetas (R3)", () => {
         );
         const badges = allByTestId(env.el, "status");
         expect(badges.map((badge) => text(badge))).toEqual(["Abierta", "Comprada", "Cancelada"]);
-        expect(badges.map((badge) => badge.querySelector(".material-symbols-outlined")?.textContent.trim())).toEqual([
-            "radio_button_unchecked",
-            "check_circle",
-            "cancel",
+        expect(badges.map((badge) => /bg-(?:primary|success|surface)-container/.exec(badge.className)?.[0])).toEqual([
+            "bg-primary-container",
+            "bg-success-container",
+            "bg-surface-container",
         ]);
+        expect(badges.every((badge) => badge.querySelector(".rounded-full") !== null)).toBe(true);
     });
 
     it("el creador se resuelve con el directorio y «Tú» para la sesión; sin correos", async () => {
@@ -164,8 +201,10 @@ describe("ListsPage: tarjetas (R3)", () => {
 
     it("el filtro de estado va a la URL y pide «estado»; «Todas» lo quita", async () => {
         const env = await openLists();
-        const chips = [...env.el.querySelectorAll<HTMLElement>("zx-chip-group button")];
+        const group = must(env.el.querySelector("[role='group'][aria-label='Filtrar listas por estado']"));
+        const chips = [...group.querySelectorAll<HTMLElement>("button")];
         expect(chips.map((chip) => text(chip))).toEqual(["Todas", "Abiertas", "Compradas", "Canceladas"]);
+        expect(chips.map((chip) => chip.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false"]);
         must(chips[1]).click();
         await settle(env.fixture);
         expect(env.router.url).toBe("/listas?estado=OPEN");
@@ -173,8 +212,22 @@ describe("ListsPage: tarjetas (R3)", () => {
         expect(params(must(request))["estado"]).toBe("OPEN");
         request.flush(listPage([]));
         await settle(env.fixture);
-        must([...env.el.querySelectorAll<HTMLElement>("zx-chip-group button")][0]).click();
+        const pressed = [...env.el.querySelectorAll<HTMLElement>("[data-testid^='status-']")];
+        expect(pressed.map((chip) => chip.getAttribute("aria-pressed"))).toEqual(["false", "true", "false", "false"]);
+        must(pressed[0]).click();
         await settle(env.fixture);
+        expect(env.router.url).toBe("/listas");
+    });
+
+    it("las flechas mueven el foco entre los filtros sin cambiar de estado", async () => {
+        const env = await openLists();
+        const chips = [...env.el.querySelectorAll<HTMLElement>("[data-testid^='status-']")];
+        must(chips[0]).focus();
+        must(chips[0]).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        expect(document.activeElement).toBe(chips[1]);
+        must(chips[1]).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+        must(chips[0]).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+        expect(document.activeElement).toBe(chips[3]);
         expect(env.router.url).toBe("/listas");
     });
 
@@ -192,7 +245,11 @@ describe("ListsPage: tarjetas (R3)", () => {
             "/listas?pagina=2",
         );
         expect(params(must(env.seen["lists"][0]))["page"]).toBe("2");
-        expect(env.el.querySelector("zx-pagination")).not.toBeNull();
+        expect(env.el.querySelector("zx-pagination")).toBeNull();
+        expect(text(byTestId(env.el, "pager-status"))).toBe("Página 2 de 3");
+        must(byTestId(env.el, "pager-next")).click();
+        await settle(env.fixture);
+        expect(env.router.url).toBe("/listas?pagina=3");
         resetBody();
         const far = await openLists(
             listPage(threeLists(), { page: 9, total: 45, totalPages: 3 }),
@@ -297,7 +354,7 @@ describe("ListsPage: roles y frescura (R9, R12)", () => {
         env.auth.user.update((user) => ({ ...user, id: LUIS_ID }));
         await settle(env.fixture);
         expect(allByTestId(env.el, "list-card")).toHaveLength(0);
-        expect(query(env.el, "zx-skeleton")).not.toBeNull();
+        expect(query(env.el, "zx-shopping-skeleton")).not.toBeNull();
     });
 
     it("el texto no contiene correos ni se piden usuarios", async () => {

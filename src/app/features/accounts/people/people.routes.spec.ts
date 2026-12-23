@@ -28,7 +28,7 @@ describe("PEOPLE_ROUTES", () => {
         const [list, debts] = frame.children ?? [];
         expect(list.path).toBe("");
         expect(list.pathMatch).toBe("full");
-        expect(list.title).toBe("Personas · Zephyrus");
+        expect(list.title).toBe("Contactos · Zephyrus");
         expect(list.component).toBe(PeopleListPageComponent);
         expect(debts.path).toBe("deudas");
         expect(debts.pathMatch).toBe("full");
@@ -39,14 +39,14 @@ describe("PEOPLE_ROUTES", () => {
     it("cada pantalla lleva su título y componente", () => {
         const byPath = new Map(PEOPLE_ROUTES.map((route) => [route.path, route]));
         const at = (path: string): Route => byPath.get(path) ?? { path };
-        expect(at("nueva").title).toBe("Agregar persona · Zephyrus");
+        expect(at("nueva").title).toBe("Agregar contacto · Zephyrus");
         expect(at("nueva").component).toBe(PersonFormPageComponent);
         expect(at("deudas/nueva").title).toBe("Registrar deuda · Zephyrus");
         expect(at("deudas/nueva").component).toBe(DebtFormPageComponent);
         expect(at("deudas/:id").title).toBe("Deuda por cobrar · Zephyrus");
         expect(at("deudas/:id").component).toBe(DebtDetailPageComponent);
-        expect(at(":id/editar").title).toBe("Editar persona · Zephyrus");
-        expect(at(":id").title).toBe("Persona · Zephyrus");
+        expect(at(":id/editar").title).toBe("Editar contacto · Zephyrus");
+        expect(at(":id").title).toBe("Contacto · Zephyrus");
         expect(at(":id").component).toBe(PersonDetailPageComponent);
         expect(at("**").redirectTo).toBe("");
     });

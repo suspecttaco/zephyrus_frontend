@@ -246,3 +246,43 @@ describe("NumericStepperComponent: trazo «flat» del diseño de los modales", (
         expect(fixture.componentInstance.model().day).toBe(20);
     });
 });
+
+@Component({
+    imports: [NumericStepperComponent],
+    template: `<zx-numeric-stepper
+        label="Cantidad"
+        look="fluid"
+        [minValue]="1"
+        [maxValue]="9999"
+        [value]="1"
+        decrementLabel="Disminuir cantidad"
+        incrementLabel="Aumentar cantidad"
+    />`,
+})
+class FluidHostComponent {}
+
+describe("NumericStepperComponent: trazo «fluid» del formulario de productos", () => {
+    it("el campo ocupa el espacio libre entre dos botones planos de 44 px y la etiqueta usa label-md", () => {
+        const fixture = TestBed.createComponent(FluidHostComponent);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        const minus = queryButton(el, "button:first-of-type");
+        const plus = queryButton(el, "button:last-of-type");
+        expect(minus.getAttribute("aria-label")).toBe("Disminuir cantidad");
+        expect(plus.getAttribute("aria-label")).toBe("Aumentar cantidad");
+        for (const button of [minus, plus]) {
+            expect(button.classList.contains("h-11")).toBe(true);
+            expect(button.classList.contains("w-11")).toBe(true);
+            expect(button.classList.contains("bg-surface-container")).toBe(true);
+        }
+        const input = queryInput(el, "input");
+        expect(input.classList.contains("flex-1")).toBe(true);
+        expect(input.classList.contains("w-full")).toBe(true);
+        expect(input.classList.contains("w-16")).toBe(false);
+        expect(input.classList.contains("font-mono")).toBe(true);
+        expect(query(el, "label").classList.contains("text-label-md")).toBe(true);
+        plus.click();
+        fixture.detectChanges();
+        expect(input.value).toBe("2");
+    });
+});

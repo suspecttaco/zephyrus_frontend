@@ -1,9 +1,11 @@
 import {
     clampPage,
     DEBT_STATE_STATUS,
+    parseContactDebtParams,
     parseDebtListParams,
     parseFormParams,
     parseListParams,
+    serializeContactDebtParams,
     serializeDebtListParams,
     serializeListParams,
 } from "./people-params";
@@ -151,5 +153,35 @@ describe("clampPage", () => {
         expect(clampPage(5, 3)).toBe(3);
         expect(clampPage(2, 3)).toBe(2);
         expect(clampPage(4, 0)).toBe(1);
+    });
+});
+
+describe("parámetros de las deudas de la ficha", () => {
+    it.each([
+        [{}, { state: "todas", search: "", page: 1 }],
+        [{ estado: "activas" }, { state: "activas", search: "", page: 1 }],
+        [
+            { estado: "cobradas", buscar: " cena ", pagina: "2" },
+            { state: "cobradas", search: "cena", page: 2 },
+        ],
+        [
+            { estado: "ACTIVE", pagina: "0" },
+            { state: "todas", search: "", page: 1 },
+        ],
+    ])("%j", (values, expected) => {
+        expect(parseContactDebtParams(source(values))).toEqual(expected);
+    });
+
+    it("el serializador omite «todas», la búsqueda vacía y la primera página", () => {
+        expect(serializeContactDebtParams({ state: "todas", search: "", page: 1 })).toEqual({
+            estado: null,
+            buscar: null,
+            pagina: null,
+        });
+        expect(serializeContactDebtParams({ state: "anuladas", search: "luz", page: 3 })).toEqual({
+            estado: "anuladas",
+            buscar: "luz",
+            pagina: "3",
+        });
     });
 });
