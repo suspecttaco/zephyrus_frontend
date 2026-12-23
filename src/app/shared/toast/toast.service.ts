@@ -2,10 +2,16 @@ import { Injectable, signal } from "@angular/core";
 
 export type ToastVariant = "success" | "error" | "warning" | "info";
 
+export interface ToastAction {
+    label: string;
+    link: string | readonly unknown[];
+}
+
 export interface ToastOptions {
     variant: ToastVariant;
     message: string;
     durationMs?: number;
+    action?: ToastAction;
 }
 
 export interface Toast {
@@ -14,6 +20,7 @@ export interface Toast {
     readonly message: string;
     readonly durationMs: number;
     readonly closing: boolean;
+    readonly action: ToastAction | null;
 }
 
 export const MAX_VISIBLE_TOASTS = 3;
@@ -54,6 +61,7 @@ export class ToastService {
             message: options.message,
             durationMs: options.durationMs ?? DEFAULT_DURATION[options.variant],
             closing: false,
+            action: options.action ?? null,
         };
         if (this.visible().length < MAX_VISIBLE_TOASTS) {
             this.display(toast);

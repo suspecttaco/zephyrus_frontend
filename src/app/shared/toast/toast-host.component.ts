@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { ToastService, type ToastVariant } from "./toast.service";
 import { SHARED_TEXTS } from "../texts";
 
@@ -19,6 +20,7 @@ const STYLES: Record<ToastVariant, string> = {
 @Component({
     selector: "zx-toast-host",
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [RouterLink],
     template: `
         <section
             [attr.aria-label]="shared.toastRegion"
@@ -44,6 +46,15 @@ const STYLES: Record<ToastVariant, string> = {
                         >{{ icons[toast.variant] }}</span
                     >
                     <p class="font-label text-label-lg min-w-0 flex-1">{{ toast.message }}</p>
+                    @if (toast.action; as action) {
+                        <a
+                            class="inline-flex min-h-11 shrink-0 items-center rounded px-gutter-sm font-label text-label-lg underline hover:bg-surface-container-low/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            [routerLink]="action.link"
+                            data-testid="toast-action"
+                            (click)="toasts.dismiss(toast.id)"
+                            >{{ action.label }}</a
+                        >
+                    }
                     <button
                         type="button"
                         class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded hover:bg-surface-container-low/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-state-change"

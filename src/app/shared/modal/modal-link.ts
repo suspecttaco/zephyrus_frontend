@@ -8,6 +8,14 @@ export function modalLink(...segments: ModalSegment[]): [{ outlets: { modal: Mod
     return [{ outlets: { modal: segments } }];
 }
 
+// Parámetros de matriz de un segmento de la salida auxiliar: `;de=a;monto=100`. Los ausentes se omiten.
+export function matrixParams(params: Record<string, string | null | undefined>): string {
+    return Object.entries(params)
+        .filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== null)
+        .map(([key, value]) => `;${key}=${encodeURIComponent(value)}`)
+        .join("");
+}
+
 export interface LegacyModalTarget {
     primary: string;
     modal: string;
