@@ -28,7 +28,7 @@ const IDLE = "border-outline-variant bg-surface text-on-surface hover:bg-surface
         <div
             role="group"
             class="flex flex-wrap"
-            [class]="soft() ? 'gap-gutter-xs' : 'gap-gutter-sm'"
+            [class]="soft() || tight() ? 'gap-gutter-xs' : 'gap-gutter-sm'"
             [attr.aria-label]="label()"
         >
             @for (option of options(); track option.value) {
@@ -55,6 +55,8 @@ export class ChipGroupComponent {
     readonly soft = input(false);
     // Selector de periodo de presupuestos: texto label-md y activo en `primary`.
     readonly solid = input(false);
+    // El mockup de reportes separa los chips 4 px.
+    readonly tight = input(false);
 
     private readonly chips = viewChildren<ElementRef<HTMLButtonElement>>("chip");
 

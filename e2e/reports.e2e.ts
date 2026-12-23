@@ -383,6 +383,84 @@ test.describe("reportes", () => {
     });
 });
 
+const LONG = "n".repeat(200);
+
+function longMonthlyReport() {
+    const month = mexicoToday().slice(0, 7);
+    const account = { accountId: "a0000000-0000-4000-8000-000000000001", name: LONG };
+    const money = { reimbursementsInCents: 0, cashLoansInCents: 0, loanRepaymentsInCents: 0 };
+    return {
+        data: {
+            month,
+            from: `${month}-01T00:00:00-06:00`,
+            to: `${month}-28T00:00:00-06:00`,
+            timeZone: "America/Mexico_City",
+            totalIncomeInCents: 4_800_000,
+            totalExpensesInCents: 1_490_000,
+            netInCents: 3_310_000,
+            netAfterReimbursementsInCents: 3_310_000,
+            netCashInCents: 3_090_000,
+            ...money,
+            byCategory: [
+                { category: "GROCERIES", totalInCents: 200_000 },
+                { category: "UTILITIES", totalInCents: 55_000 },
+            ],
+            byAccount: [{ ...account, type: "CREDIT", incomeInCents: 1_500_000, expensesInCents: 500_000, ...money }],
+            byPerson: [],
+            cardPayments: { totalInCents: 20_000, payments: [{ ...account, totalInCents: 20_000, count: 1 }] },
+            cards: [
+                {
+                    ...account,
+                    chargesInCents: 45_000,
+                    paymentsInCents: 0,
+                    balanceInCents: 1_845_000,
+                    creditLimitInCents: 2_000_000,
+                    installmentDebtInCents: 1_800_000,
+                    totalDebtInCents: 1_845_000,
+                },
+            ],
+        },
+    };
+}
+
+test.describe("calca de Reportes (F46)", () => {
+    test("R1: cabecera, periodo y exportación con las medidas del mockup", async ({ page, request }) => {
+        const s = await seedBudgetScenario(request, page);
+        await page.route("**/api/v1/reportes/mensual**", (route) => route.fulfill({ json: longMonthlyReport() }));
+        await open(page, s.ana, "/reportes");
+        await expect(page.getByRole("link", { name: "Volver al grupo" })).toBeVisible();
+        await expect(page.getByTestId("kicker")).toContainText("Hogar ·");
+        await expect(page.getByTestId("section-tab-reports")).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByTestId("category-bar")).toHaveCount(2);
+        const height = (locator: ReturnType<Page["locator"]>) => async () =>
+            Math.round((await locator.boundingBox())?.height ?? 0);
+        const chip = page.getByRole("button", { name: "Últimos 3 meses" });
+        const format = page.getByTestId("export-csv");
+        const arrow = page.getByRole("button", { name: "Mes anterior" });
+        const desktop = (page.viewportSize()?.width ?? 0) >= 768;
+        await expect.poll(height(chip)).toBe(desktop ? 40 : 44);
+        await expect.poll(height(format)).toBe(desktop ? 36 : 44);
+        await expect.poll(height(arrow)).toBe(desktop ? 36 : 44);
+        for (const tab of await page.getByRole("tab").all()) {
+            await expect.poll(height(tab)).toBeGreaterThanOrEqual(desktop ? 36 : 44);
+        }
+    });
+
+    test("R1: a 360 px las tablas anchas y los nombres de 200 caracteres no desbordan la página", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        await page.route("**/api/v1/reportes/mensual**", (route) => route.fulfill({ json: longMonthlyReport() }));
+        await page.setViewportSize({ width: 360, height: 800 });
+        await open(page, s.ana, "/reportes");
+        await expect(page.getByRole("heading", { name: "Tarjetas" })).toBeVisible();
+        await expect.poll(() => overflow(page)).toBeLessThanOrEqual(0);
+        const scroller = page.getByRole("region", { name: "Tarjetas", exact: true }).locator(".overflow-x-auto");
+        expect(await scroller.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+    });
+});
+
 test.describe("accesibilidad y movimiento", () => {
     for (const scheme of ["light", "dark"] as const) {
         test(`R14, R20: series de las gráficas con contraste suficiente en el tema ${scheme}`, async ({

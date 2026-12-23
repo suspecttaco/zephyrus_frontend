@@ -31,7 +31,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
         <zx-report-block [state]="state()" (retry)="retry.emit()">
             @if (state().data; as report) {
                 <section
-                    class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
+                    class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
                     aria-labelledby="balance-household"
                     data-testid="balance-household"
                 >
@@ -66,7 +66,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
                 </section>
 
                 <section
-                    class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
+                    class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
                     aria-labelledby="balance-personal"
                     data-testid="balance-personal"
                 >
@@ -79,6 +79,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
                         </p>
                     } @else {
                         <zx-report-table
+                            [sub]="true"
                             [caption]="texts.accounts"
                             [columns]="accountColumns"
                             [rows]="accountRows(report)"
@@ -133,7 +134,7 @@ export class ReportBalanceComponent {
     protected readonly me = computed(() => this.auth.user()?.id ?? null);
     protected readonly accountColumns: TableColumn[] = [
         { label: REPORTS_TEXTS.monthly.account },
-        { label: REPORTS_TEXTS.monthly.type },
+        { label: REPORTS_TEXTS.monthly.type, muted: true },
         { label: REPORTS_TEXTS.balance.balance, align: "right" },
         { label: REPORTS_TEXTS.balance.creditLimit, align: "right" },
         { label: REPORTS_TEXTS.balance.available, align: "right" },

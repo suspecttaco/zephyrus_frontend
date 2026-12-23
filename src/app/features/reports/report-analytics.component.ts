@@ -19,7 +19,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
         <zx-report-block [state]="state()" (retry)="retry.emit()">
             @if (state().data; as report) {
                 <section
-                    class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
+                    class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
                 >
                     <zx-column-chart
                         [title]="texts.byMonth"
@@ -36,7 +36,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
                 </section>
 
                 <section
-                    class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
+                    class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
                     aria-labelledby="analytics-summary"
                     data-testid="analytics-summary"
                 >
@@ -80,7 +80,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
                 </section>
 
                 <section
-                    class="flex flex-col gap-gutter-sm rounded border border-outline-variant bg-surface p-gutter-lg"
+                    class="flex flex-col gap-gutter-sm rounded-lg border border-outline-variant bg-surface p-gutter-lg"
                     aria-labelledby="analytics-trend"
                     data-testid="analytics-trend"
                 >
@@ -107,7 +107,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
                 </section>
 
                 @if (report.members.length > 0) {
-                    <section class="rounded border border-outline-variant bg-surface p-gutter-lg">
+                    <section class="rounded-lg border border-outline-variant bg-surface p-gutter-lg">
                         <zx-report-table
                             [caption]="texts.members"
                             [columns]="memberColumns"
@@ -117,7 +117,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
                 }
 
                 <section
-                    class="flex flex-col gap-gutter-sm rounded border border-outline-variant bg-surface p-gutter-lg"
+                    class="flex flex-col gap-gutter-sm rounded-lg border border-outline-variant bg-surface p-gutter-lg"
                     aria-labelledby="analytics-debts"
                     data-testid="analytics-debts"
                 >

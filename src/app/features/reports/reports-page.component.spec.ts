@@ -188,6 +188,83 @@ describe("ReportsPage: marco, periodo y pestañas (R8)", () => {
     });
 });
 
+describe("Reportes: calca del mockup (F46 R1)", () => {
+    const region = (env: { el: HTMLElement }, label: string) =>
+        env.el.querySelector<HTMLElement>(`section[aria-label='${label}']`);
+
+    it("cabecera con vuelta al grupo, hogar, ayuda, «Actualizar» y pestañas con Reportes activa", async () => {
+        const env = await openReports();
+        expect(byTestId(env, "back-to-group")?.getAttribute("href")).toBe(`/grupo/${GROUP_ID}`);
+        expect(text(byTestId(env, "kicker"))).toMatch(/^Hogar · \S/);
+        expect(text(byTestId(env, "help"))).toBe(
+            "Cifras del hogar y las tuyas, con gráficas y exportación del informe.",
+        );
+        expect(text(byTestId(env, "refresh"))).toBe("Actualizar");
+        expect(byTestId(env, "section-tab-reports")?.getAttribute("aria-selected")).toBe("true");
+        expect([...env.el.querySelectorAll("[role='tablist']")].map((l) => l.getAttribute("aria-label"))).toEqual([
+            "Vistas de presupuestos y reportes",
+            "Tipo de reporte",
+        ]);
+    });
+
+    it("periodo y exportación en una sola tarjeta, sin «Este mes»", async () => {
+        const env = await openReports("/reportes?mes=2026-10");
+        const card = must(region(env, "Periodo y exportación"));
+        expect(card.querySelectorAll("zx-chip-group button")).toHaveLength(4);
+        expect(card.querySelector("[data-testid='month-today']")).toBeNull();
+        expect(text(card.querySelector("[data-testid='export-note']"))).toBe(
+            "Incluye solo datos del hogar, no tus cuentas personales.",
+        );
+        expect(card.querySelector("[data-testid='updated-at']")).not.toBeNull();
+    });
+
+    it("las secciones de Mensual siguen el orden del mockup con sus títulos", async () => {
+        const env = await openReports();
+        const panel = must(env.el.querySelector("#report-panel"));
+        expect([...panel.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual([
+            "Resumen de cuentas personales",
+            "Gasto por categoría",
+            "Por cuenta",
+            "Por persona",
+            "Abonos por tarjeta",
+            "Tarjetas",
+        ]);
+        expect(panel.querySelectorAll("h2")).toHaveLength(5);
+    });
+
+    it("barras proporcionales al mayor gasto, ocultas al lector porque la tabla las repite", async () => {
+        const env = await openReports();
+        const bars = must(byTestId(env, "category-bars"));
+        expect(bars.getAttribute("aria-hidden")).toBe("true");
+        expect([...bars.querySelectorAll<HTMLElement>(".zx-chart-grow-y")].map((b) => b.style.height)).toEqual([
+            "160px",
+            "111px",
+        ]);
+        const table = must(must(env.el.querySelector("zx-category-bars")).querySelector("table"));
+        expect([...table.querySelectorAll("thead th")].map((th) => text(th))).toEqual(["Categoría", "Monto"]);
+    });
+
+    it("ingresos en verde, gastos en rojo y el resto en neutro", async () => {
+        const env = await openReports();
+        const colour = (label: string) =>
+            must(env.el.querySelector(`zx-stat[aria-label='${label}'] [data-testid='stat-value']`)).className;
+        expect(colour("Ingresos (sin transferencias)")).toContain("text-primary");
+        expect(colour("Gastos del mes")).toContain("text-error");
+        expect(colour("Neto")).toContain("text-primary");
+        expect(colour("Abonos a tarjeta (no cuentan como gasto)")).toContain("text-on-surface");
+    });
+
+    it("mientras carga muestra el esqueleto y ante un fallo ofrece reintentar", async () => {
+        const loading = await openReports("/reportes", { mensual: "hold" });
+        expect(loading.el.querySelector("#report-panel zx-skeleton")).not.toBeNull();
+        resetBody();
+        const failed = await openReports("/reportes", { mensual: { fail: 500 } });
+        expect([...failed.el.querySelectorAll("#report-panel button")].some((b) => text(b) === "Reintentar")).toBe(
+            true,
+        );
+    });
+});
+
 describe("Reporte mensual (R9)", () => {
     it("muestra las cifras con signo, los bloques condicionales y las categorías con etiqueta", async () => {
         const env = await openReports();
@@ -205,7 +282,7 @@ describe("Reporte mensual (R9)", () => {
             expect(stats).not.toContain(hidden);
         }
         expect(text(byTestId(env, "private-note"))).toBe("Solo tú ves esto: son tus cuentas.");
-        const chart = must(env.el.querySelector("zx-column-chart"));
+        const chart = must(env.el.querySelector("zx-category-bars"));
         expect([...chart.querySelectorAll("tbody tr")].map((r) => text(r))).toEqual([
             "Supermercado $3,520.00",
             "Servicios $2,450.00",
@@ -645,7 +722,7 @@ describe("Exportación (R13)", () => {
     it("muestra la nota de contenido y el periodo que se exportará", async () => {
         const env = await openReports();
         expect(text(byTestId(env, "export-note"))).toBe("Incluye solo datos del hogar, no tus cuentas personales.");
-        expect(text(byTestId(env, "export-period"))).toBe("Se exportará: diciembre de 2026");
+        expect(text(byTestId(env, "export-period"))).toBe("Se exportará: diciembre de 2026.");
     });
 
     it("sin hogar los botones están inertes", async () => {

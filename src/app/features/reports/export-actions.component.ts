@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, inject, input, signal } from "@angular/core";
 import type { ApiError } from "@app/core/api";
 import { ActiveGroup } from "@app/core/groups";
 import { AlertComponent, ButtonComponent, ToastService } from "@app/shared";
@@ -7,6 +7,12 @@ import type { ExportFormat } from "./reports-model";
 import { reportErrorText } from "./reports-presenters";
 import { REPORTS_TEXTS } from "./reports-texts";
 import type { PeriodQuery } from "./reports-time";
+
+const FORMAT_BUTTON =
+    "inline-flex min-h-11 items-center justify-center gap-gutter-xs rounded border border-outline-variant bg-surface px-gutter-md " +
+    "font-label text-label-md text-on-surface transition duration-state-change hover:bg-surface-container md:min-h-9 " +
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100 " +
+    "aria-disabled:cursor-not-allowed aria-disabled:bg-surface-container aria-disabled:text-on-surface-variant";
 
 const FORMATS: readonly { value: ExportFormat; icon: string }[] = [
     { value: "excel", icon: "table_view" },
@@ -18,35 +24,40 @@ const FORMATS: readonly { value: ExportFormat; icon: string }[] = [
     selector: "zx-export-actions",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [AlertComponent, ButtonComponent],
-    host: { class: "flex flex-col gap-gutter-sm" },
+    host: { class: "flex flex-col gap-gutter-xs" },
     template: `
-        <div role="group" class="flex flex-wrap gap-gutter-sm" [attr.aria-label]="texts.group">
+        <div role="group" class="flex flex-wrap items-center gap-gutter-xs" [attr.aria-label]="texts.group">
             @for (format of formats; track format.value) {
                 <button
-                    zxButton
                     type="button"
-                    variant="secondary"
+                    [class]="formatClasses"
                     [attr.data-testid]="'export-' + format.value"
-                    [loading]="running().has(format.value)"
-                    [loadingLabel]="texts.preparing"
-                    [blocked]="groupId() === null"
+                    [attr.aria-busy]="running().has(format.value) ? 'true' : null"
+                    [attr.aria-disabled]="running().has(format.value) || groupId() === null ? 'true' : null"
                     (click)="run(format.value)"
                 >
-                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">{{ format.icon }}</span>
-                    {{ labels[format.value] }}
+                    @if (running().has(format.value)) {
+                        <span
+                            class="material-symbols-outlined animate-spin text-[16px] motion-reduce:animate-none"
+                            aria-hidden="true"
+                            >progress_activity</span
+                        >
+                        <span>{{ texts.preparing }}</span>
+                    } @else {
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">{{ format.icon }}</span>
+                        <span>{{ labels[format.value] }}</span>
+                    }
                 </button>
             }
         </div>
-        <p class="m-0 text-body-md text-on-surface-variant" data-testid="export-note">
-            {{ groupId() === null ? texts.noHouse : texts.contentNote }}
-        </p>
-        @if (periodLabel(); as label) {
-            @if (groupId() !== null) {
-                <p class="m-0 text-body-md text-on-surface-variant" data-testid="export-period">
-                    {{ texts.period(label) }}
-                </p>
+        <span class="font-label text-label-sm text-on-surface-variant">
+            <span data-testid="export-note">{{ groupId() === null ? texts.noHouse : texts.contentNote }}</span>
+            @if (periodLabel(); as label) {
+                @if (groupId() !== null) {
+                    &ngsp;<span data-testid="export-period">{{ texts.period(label) }}</span>
+                }
             }
-        }
+        </span>
         <div class="grid empty:hidden" aria-live="polite">
             @if (failure(); as message) {
                 <div class="zx-pane zx-pane-in-forward">
@@ -82,6 +93,7 @@ export class ExportActionsComponent {
     protected readonly texts = REPORTS_TEXTS.export;
     protected readonly reports = REPORTS_TEXTS;
     protected readonly formats = FORMATS;
+    protected readonly formatClasses = FORMAT_BUTTON;
     protected readonly labels = {
         excel: REPORTS_TEXTS.export.excel,
         csv: REPORTS_TEXTS.export.csv,
@@ -90,7 +102,6 @@ export class ExportActionsComponent {
     protected readonly running = signal<ReadonlySet<ExportFormat>>(new Set());
     protected readonly failure = signal<string | null>(null);
     protected readonly lastFormat = signal<ExportFormat | null>(null);
-    protected readonly anyRunning = computed(() => this.running().size > 0);
 
     // El hogar y el periodo se fijan al pulsar: un cambio a mitad de vuelo no toca la descarga en curso.
     protected async run(format: ExportFormat): Promise<void> {

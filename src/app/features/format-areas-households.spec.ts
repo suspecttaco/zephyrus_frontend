@@ -146,11 +146,11 @@ describe("las demás pantallas siguen la preferencia sin cambiar cifras ni petic
         fixture.componentRef.setInput("state", { status: "ready", data: monthlyReport(), error: null });
         fixture.detectChanges();
         const el = fixture.nativeElement as HTMLElement;
-        expect(el.querySelector("zx-column-chart")).not.toBeNull();
+        expect(el.querySelector("zx-category-bars")).not.toBeNull();
         expect(text(fixture)).toContain("$28,500.00");
         const { after } = follows(fixture, { locale: "es-ES", currency: "EUR", mark: "€" });
         expect(after).toContain("28.500,00");
-        expect(el.querySelector("zx-column-chart")?.textContent).toContain("€");
+        expect(el.querySelector("zx-category-bars")?.textContent).toContain("€");
     });
 });
 

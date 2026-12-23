@@ -33,7 +33,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
         <zx-report-block [state]="state()" (retry)="retry.emit()">
             @if (state().data; as report) {
                 <section
-                    class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
+                    class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
                     aria-labelledby="dist-household"
                     data-testid="dist-household"
                 >
@@ -69,7 +69,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
 
                 @if (report.personal.totalInCents > 0) {
                     <section
-                        class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
+                        class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
                         aria-labelledby="dist-personal"
                         data-testid="dist-personal"
                     >
@@ -80,6 +80,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
                             {{ texts.categoryNote }}
                         </p>
                         <zx-report-table
+                            [sub]="true"
                             [caption]="texts.ownAccounts"
                             [columns]="accountColumns"
                             [rows]="accountRows(report)"

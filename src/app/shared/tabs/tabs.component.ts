@@ -12,6 +12,9 @@ const TAB =
     "relative z-10 min-h-11 flex-1 rounded-sm px-gutter-sm py-gutter-xs sm:px-gutter-md font-label text-label-lg transition-colors duration-state-change " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100 " +
     "disabled:cursor-not-allowed disabled:opacity-60";
+const BOXED_TAB =
+    "min-h-11 rounded-md px-gutter-md font-label text-label-lg transition duration-state-change md:min-h-0 md:py-2 " +
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60";
 const SELECTED = "text-primary border border-transparent";
 const IDLE = "text-on-surface-variant hover:text-on-surface border border-transparent";
 
@@ -24,10 +27,14 @@ let nextId = 0;
     template: `
         <div
             role="tablist"
-            class="relative flex gap-gutter-xs rounded border border-outline-variant bg-surface-container-low p-gutter-xs"
+            [class]="
+                boxed()
+                    ? 'grid grid-cols-2 rounded-lg border border-outline-variant bg-surface-container p-1 sm:grid-cols-4'
+                    : 'relative flex gap-gutter-xs rounded border border-outline-variant bg-surface-container-low p-gutter-xs'
+            "
             [attr.aria-label]="label()"
         >
-            @if (selectedIndex() >= 0) {
+            @if (selectedIndex() >= 0 && !boxed()) {
                 <span
                     class="pointer-events-none absolute inset-y-gutter-xs left-gutter-xs rounded-sm border border-outline-variant bg-surface transition-transform duration-base ease-standard"
                     data-testid="tab-indicator"
@@ -61,6 +68,8 @@ export class TabsComponent {
     readonly options = input.required<readonly TabOption[]>();
     readonly label = input.required<string>();
     readonly idPrefix = input(`zx-tab-${String(nextId++)}`);
+    // Pestañas en caja de Reportes: rejilla de 2 o 4 columnas sin indicador deslizante.
+    readonly boxed = input(false);
 
     private readonly tabs = viewChildren<ElementRef<HTMLButtonElement>>("tab");
 
@@ -79,7 +88,11 @@ export class TabsComponent {
     }
 
     protected optionClasses(option: TabOption): string {
-        return `${TAB} ${option.value === this.value() ? SELECTED : IDLE}`;
+        const selected = option.value === this.value();
+        if (this.boxed()) {
+            return `${BOXED_TAB} ${selected ? "bg-surface text-on-surface shadow-sm" : "text-on-surface-variant hover:text-on-surface"}`;
+        }
+        return `${TAB} ${selected ? SELECTED : IDLE}`;
     }
 
     protected select(option: TabOption): void {

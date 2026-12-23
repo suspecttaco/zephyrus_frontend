@@ -131,3 +131,18 @@ describe("TabsComponent", () => {
         expect(el.innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i);
     });
 });
+
+describe("TabsComponent en caja", () => {
+    it("reparte en rejilla, sin indicador, y marca la activa con superficie", () => {
+        const fixture = TestBed.createComponent(TabsComponent);
+        fixture.componentRef.setInput("label", "Tipo de reporte");
+        fixture.componentRef.setInput("options", OPTIONS);
+        fixture.componentRef.setInput("value", "pagos");
+        fixture.componentRef.setInput("boxed", true);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        expect(query(el, "[role='tablist']").classList).toContain("sm:grid-cols-4");
+        expect(el.querySelector("[data-testid='tab-indicator']")).toBeNull();
+        expect(query(el, "[aria-selected='true']").classList).toContain("bg-surface");
+    });
+});

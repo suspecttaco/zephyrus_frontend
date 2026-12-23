@@ -1,75 +1,122 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from "@angular/core";
 import { AuthService } from "@app/core/auth";
 import { MemberDirectory } from "@app/core/groups";
-import { AlertComponent, ColumnChartComponent, EmptyStateComponent, formatMoney, type BlockState } from "@app/shared";
+import { EmptyStateComponent, formatMoney, type BlockState } from "@app/shared";
+import { CategoryBarsComponent } from "./category-bars.component";
 import { ReportBlockComponent } from "./report-block.component";
-import { StatComponent } from "./report-stat.component";
+import { StatComponent, type StatTone } from "./report-stat.component";
 import { ReportTableComponent, type TableColumn } from "./report-table.component";
 import { ACCOUNT_TYPE_LABELS } from "./reports-format";
 import type { MonthlyReport } from "./reports-model";
-import { moneyFormatter, movementSeries, personOf } from "./reports-presenters";
+import { movementSeries, personOf } from "./reports-presenters";
 import { REPORTS_TEXTS } from "./reports-texts";
 
 @Component({
     selector: "zx-report-monthly",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
-        AlertComponent,
-        ColumnChartComponent,
-        EmptyStateComponent,
-        ReportBlockComponent,
-        ReportTableComponent,
-        StatComponent,
-    ],
+    imports: [CategoryBarsComponent, EmptyStateComponent, ReportBlockComponent, ReportTableComponent, StatComponent],
     host: { class: "block" },
     template: `
         <zx-report-block [state]="state()" (retry)="retry.emit()">
             @if (state().data; as report) {
-                <zx-alert variant="info" icon="lock" data-testid="private-note">{{ reports.onlyYou }}</zx-alert>
-                @if (isEmpty(report)) {
-                    <zx-empty-state icon="receipt_long" [title]="texts.emptyTitle" [message]="texts.empty" />
-                } @else {
-                    <section
-                        class="grid grid-cols-1 gap-gutter-md sm:grid-cols-2 lg:grid-cols-3"
-                        data-testid="monthly-stats"
+                <section
+                    class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+                    [attr.aria-label]="texts.summaryRegion"
+                >
+                    <div
+                        class="flex items-center gap-gutter-sm rounded-md border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm"
                     >
-                        <zx-stat [label]="texts.income" [value]="signed(report.totalIncomeInCents)" />
-                        <zx-stat [label]="texts.expenses" [value]="signed(-report.totalExpensesInCents)" />
-                        <zx-stat [label]="texts.net" [value]="signed(report.netInCents)" />
-                        <zx-stat [label]="texts.cardPayments" [value]="money(report.cardPayments.totalInCents)" />
-                        @if (report.reimbursementsInCents !== 0) {
-                            <zx-stat [label]="texts.reimbursements" [value]="money(report.reimbursementsInCents)" />
-                        }
-                        @if (report.cashLoansInCents !== 0) {
-                            <zx-stat [label]="texts.cashLoans" [value]="signed(report.cashLoansInCents)" />
-                        }
-                        @if (report.loanRepaymentsInCents !== 0) {
-                            <zx-stat [label]="texts.loanRepayments" [value]="money(report.loanRepaymentsInCents)" />
-                        }
-                        @if (report.netAfterReimbursementsInCents !== report.netInCents) {
+                        <span
+                            class="material-symbols-outlined shrink-0 text-[18px] text-on-surface-variant"
+                            aria-hidden="true"
+                            >lock</span
+                        >
+                        <span class="font-label text-label-md text-on-surface-variant" data-testid="private-note">{{
+                            reports.onlyYou
+                        }}</span>
+                    </div>
+                    @if (isEmpty(report)) {
+                        <zx-empty-state icon="receipt_long" [title]="texts.emptyTitle" [message]="texts.empty" />
+                    } @else {
+                        <div class="grid grid-cols-1 gap-gutter-md sm:grid-cols-3" data-testid="monthly-stats">
                             <zx-stat
-                                [label]="texts.netAfterReimbursements"
-                                [value]="signed(report.netAfterReimbursementsInCents)"
+                                [label]="texts.income"
+                                [value]="signed(report.totalIncomeInCents)"
+                                tone="positive"
                             />
-                        }
-                        @if (report.netCashInCents !== 0) {
-                            <zx-stat [label]="texts.netCash" [value]="signed(report.netCashInCents)" />
-                        }
-                    </section>
+                            <zx-stat
+                                [label]="texts.expenses"
+                                [value]="signed(-report.totalExpensesInCents)"
+                                tone="negative"
+                            />
+                            <zx-stat
+                                [label]="texts.net"
+                                [value]="signed(report.netInCents)"
+                                [tone]="toneOf(report.netInCents)"
+                            />
+                            <zx-stat
+                                size="md"
+                                [label]="texts.cardPayments"
+                                [value]="money(report.cardPayments.totalInCents)"
+                            />
+                            @if (report.reimbursementsInCents !== 0) {
+                                <zx-stat
+                                    size="md"
+                                    [label]="texts.reimbursements"
+                                    [value]="money(report.reimbursementsInCents)"
+                                />
+                            }
+                            @if (report.cashLoansInCents !== 0) {
+                                <zx-stat
+                                    size="md"
+                                    [label]="texts.cashLoans"
+                                    [value]="signed(report.cashLoansInCents)"
+                                />
+                            }
+                            @if (report.loanRepaymentsInCents !== 0) {
+                                <zx-stat
+                                    size="md"
+                                    [label]="texts.loanRepayments"
+                                    [value]="money(report.loanRepaymentsInCents)"
+                                />
+                            }
+                            @if (report.netAfterReimbursementsInCents !== report.netInCents) {
+                                <zx-stat
+                                    size="md"
+                                    [label]="texts.netAfterReimbursements"
+                                    [value]="signed(report.netAfterReimbursementsInCents)"
+                                />
+                            }
+                            @if (report.netCashInCents !== 0) {
+                                <zx-stat
+                                    [label]="texts.netCash"
+                                    [value]="signed(report.netCashInCents)"
+                                    [tone]="toneOf(report.netCashInCents)"
+                                />
+                            }
+                        </div>
+                    }
+                </section>
 
+                @if (!isEmpty(report)) {
                     @if (report.byCategory.length > 0) {
-                        <section class="rounded border border-outline-variant bg-surface p-gutter-lg">
-                            <zx-column-chart
+                        <section
+                            class="rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+                            [attr.aria-label]="texts.byCategory"
+                        >
+                            <zx-category-bars
                                 [title]="texts.byCategory"
                                 [series]="categorySeries(report)"
-                                [valueFormatter]="format"
-                                [nameHeader]="texts.categoryHeader"
+                                [columns]="categoryColumns"
                             />
                         </section>
                     }
 
                     @if (report.byAccount.length > 0) {
-                        <section class="rounded border border-outline-variant bg-surface p-gutter-lg">
+                        <section
+                            class="rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+                            [attr.aria-label]="texts.byAccount"
+                        >
                             <zx-report-table
                                 [caption]="texts.byAccount"
                                 [columns]="accountColumns"
@@ -79,7 +126,10 @@ import { REPORTS_TEXTS } from "./reports-texts";
                     }
 
                     @if (withHousehold() && report.byPerson.length > 0) {
-                        <section class="rounded border border-outline-variant bg-surface p-gutter-lg">
+                        <section
+                            class="rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+                            [attr.aria-label]="texts.byPerson"
+                        >
                             <zx-report-table
                                 [caption]="texts.byPerson"
                                 [columns]="personColumns"
@@ -89,7 +139,10 @@ import { REPORTS_TEXTS } from "./reports-texts";
                     }
 
                     @if (report.cardPayments.payments.length > 0) {
-                        <section class="rounded border border-outline-variant bg-surface p-gutter-lg">
+                        <section
+                            class="rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+                            [attr.aria-label]="texts.cardPaymentsBy"
+                        >
                             <zx-report-table
                                 [caption]="texts.cardPaymentsBy"
                                 [columns]="paymentColumns"
@@ -100,16 +153,17 @@ import { REPORTS_TEXTS } from "./reports-texts";
 
                     @if (report.cards.length > 0) {
                         <section
-                            class="flex flex-col gap-gutter-sm rounded border border-outline-variant bg-surface p-gutter-lg"
+                            class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+                            [attr.aria-label]="texts.cards"
                         >
                             <zx-report-table
                                 [caption]="texts.cards"
                                 [columns]="cardColumns"
                                 [rows]="cardRows(report)"
                             />
-                            <p class="m-0 text-body-md text-on-surface-variant" data-testid="cards-note">
-                                {{ texts.cardsNote }}
-                            </p>
+                            <span class="font-label text-label-sm text-on-surface-variant" data-testid="cards-note">{{
+                                texts.cardsNote
+                            }}</span>
                         </section>
                     }
                 }
@@ -127,13 +181,16 @@ export class ReportMonthlyComponent {
 
     protected readonly texts = REPORTS_TEXTS.monthly;
     protected readonly reports = REPORTS_TEXTS.reports;
-    protected readonly format = moneyFormatter;
     protected readonly me = computed(() => this.auth.user()?.id ?? null);
     protected readonly accountColumns: TableColumn[] = [
         { label: REPORTS_TEXTS.monthly.account },
-        { label: REPORTS_TEXTS.monthly.type },
+        { label: REPORTS_TEXTS.monthly.type, muted: true },
         { label: REPORTS_TEXTS.monthly.incomeShort, align: "right" },
         { label: REPORTS_TEXTS.monthly.expensesShort, align: "right" },
+    ];
+    protected readonly categoryColumns: TableColumn[] = [
+        { label: REPORTS_TEXTS.monthly.categoryHeader },
+        { label: REPORTS_TEXTS.monthly.amountHeader, align: "right" },
     ];
     protected readonly personColumns: TableColumn[] = [
         { label: REPORTS_TEXTS.monthly.person },
@@ -142,7 +199,7 @@ export class ReportMonthlyComponent {
     ];
     protected readonly paymentColumns: TableColumn[] = [
         { label: REPORTS_TEXTS.monthly.account },
-        { label: REPORTS_TEXTS.monthly.paymentsShort, align: "right" },
+        { label: REPORTS_TEXTS.monthly.paymentsShort, muted: true },
         { label: REPORTS_TEXTS.monthly.cardPayments, align: "right" },
     ];
     protected readonly cardColumns: TableColumn[] = [
@@ -160,6 +217,10 @@ export class ReportMonthlyComponent {
 
     protected signed(cents: number): string {
         return formatMoney(cents, { sign: "always" });
+    }
+
+    protected toneOf(cents: number): StatTone {
+        return cents < 0 ? "negative" : "positive";
     }
 
     protected isEmpty(report: MonthlyReport): boolean {

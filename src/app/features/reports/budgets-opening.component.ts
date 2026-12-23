@@ -54,7 +54,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
 export class BudgetsOpeningComponent {
     private readonly active = inject(ActiveGroup);
 
-    readonly tab = input.required<"budgets" | "categories">();
+    readonly tab = input.required<"budgets" | "reports" | "categories">();
     readonly title = input.required<string>();
     readonly help = input.required<string>();
     readonly tabsLabel = input.required<string>();
