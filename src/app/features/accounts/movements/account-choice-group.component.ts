@@ -20,6 +20,8 @@ import { MOVEMENT_TEXTS } from "./movements-texts";
 const TILE =
     "text-left p-gutter-sm rounded border transition-colors duration-state-change " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60";
+// El mosaico de una línea alterna entre `border` y `border-2`: el ancho no puede venir ya en la base.
+const TILE_FLAT = TILE.replace("rounded border", "rounded");
 const SELECTED = "border-primary bg-primary-container/30";
 const IDLE = "border-outline-variant bg-surface hover:bg-surface-container-low";
 const ICON = "flex h-9 w-9 shrink-0 items-center justify-center rounded-md";
@@ -35,7 +37,22 @@ let nextId = 0;
     template: `
         <span [id]="labelId" class="font-label text-label-lg text-on-surface">{{ label() }}</span>
         <ng-template #tileContent let-account>
-            @if (compact()) {
+            @if (inline()) {
+                <span
+                    class="material-symbols-outlined shrink-0 text-[18px]"
+                    [class]="account.id === value() ? 'text-primary' : 'text-on-surface-variant'"
+                    aria-hidden="true"
+                    >{{ icon(account) }}</span
+                >
+                <span class="flex min-w-0 flex-col">
+                    <span class="truncate font-label text-label-md text-on-surface">{{ account.name }}</span>
+                    <span
+                        class="rounded-sm font-mono text-label-sm tabular-nums text-on-surface-variant"
+                        [zxValueFlash]="amount(account)"
+                        >{{ amount(account) | zxMoney }}</span
+                    >
+                </span>
+            } @else if (compact()) {
                 <span class="font-label text-label-lg text-on-surface [overflow-wrap:anywhere]">{{
                     account.name
                 }}</span>
@@ -60,13 +77,7 @@ let nextId = 0;
             }
         </ng-template>
         @if (locked()) {
-            <div
-                role="group"
-                class="grid gap-gutter-sm"
-                [class]="compact() ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-3'"
-                [attr.aria-labelledby]="labelId"
-                data-testid="locked-account"
-            >
+            <div role="group" [class]="gridClasses()" [attr.aria-labelledby]="labelId" data-testid="locked-account">
                 @for (account of lockedAccounts(); track account.id) {
                     <div [class]="lockedClasses()">
                         <ng-container
@@ -79,8 +90,7 @@ let nextId = 0;
         } @else {
             <div
                 role="radiogroup"
-                class="grid gap-gutter-sm"
-                [class]="compact() ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-3'"
+                [class]="gridClasses()"
                 [attr.aria-labelledby]="labelId"
                 [attr.aria-describedby]="showErrors() ? errorsId : null"
                 [attr.aria-invalid]="showErrors() ? 'true' : null"
@@ -129,6 +139,8 @@ export class AccountChoiceGroupComponent implements FormValueControl<string> {
     readonly accounts = input.required<readonly Account[]>();
     readonly label = input.required<string>();
     readonly compact = input(false);
+    // Mosaicos de una línea (icono, nombre e importe) del modal de deuda personal.
+    readonly inline = input(false);
     readonly locked = input(false);
     readonly errors = input<readonly ValidationError.WithOptionalFieldTree[]>([]);
     readonly touched = input(false);
@@ -150,6 +162,10 @@ export class AccountChoiceGroupComponent implements FormValueControl<string> {
     protected readonly showErrors = computed(() => this.invalid() && this.touched() && this.messages().length > 0);
     protected readonly lockedAccounts = computed(() =>
         this.accounts().filter((account) => account.id === this.value()),
+    );
+    protected readonly gridClasses = computed(
+        () =>
+            `grid ${this.inline() ? "gap-gutter-xs" : "gap-gutter-sm"} ${this.compact() ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-3"}`,
     );
     protected readonly lockedClasses = computed(
         () =>
@@ -180,6 +196,11 @@ export class AccountChoiceGroupComponent implements FormValueControl<string> {
     }
 
     protected tileClasses(account: Account): string {
+        if (this.inline()) {
+            return `${TILE_FLAT} flex min-h-11 items-center gap-gutter-xs sm:min-h-0 ${
+                account.id === this.value() ? "border-2 border-primary bg-primary-container/30" : `border ${IDLE}`
+            }`;
+        }
         const layout = this.compact() ? "flex min-h-11 flex-col gap-0.5" : "flex items-start gap-gutter-sm";
         return `${TILE} ${layout} ${account.id === this.value() ? SELECTED : IDLE}`;
     }

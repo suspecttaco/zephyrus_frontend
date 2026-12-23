@@ -1,8 +1,10 @@
 import { provideHttpClient, withInterceptors, type HttpInterceptorFn } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
+import { DIALOG_DATA } from "@angular/cdk/dialog";
+import { vi } from "vitest";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
-import { provideRouter, Router } from "@angular/router";
+import { convertToParamMap, provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
@@ -18,8 +20,9 @@ import {
     summary,
 } from "@app/core/household-debts/household-debts-fixtures";
 import type { HouseholdDebt } from "@app/core/household-debts";
-import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { ConfirmDialogService, ModalSession, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { spacedText } from "@app/testing/dom";
+import { HouseholdDebtFormDialogComponent } from "./household-debt-form-dialog.component";
 import { DEBTS_ROUTES } from "./debts.routes";
 
 export const API = "/api/v1";
@@ -167,7 +170,17 @@ export async function setup(options: SetupOptions = {}) {
 
 export type Env = Awaited<ReturnType<typeof setup>>;
 
-export async function flushGroups(env: Env, groups: Group[] = [group()]): Promise<void> {
+export interface Mounted {
+    el: HTMLElement;
+    fixture: ComponentFixture<unknown>;
+}
+
+export interface Pending {
+    http: HttpTestingController;
+    fixture: ComponentFixture<unknown>;
+}
+
+export async function flushGroups(env: Pending, groups: Group[] = [group()]): Promise<void> {
     TestBed.tick();
     for (const request of env.http.match((r) => r.url === GROUPS_URL && r.params.get("limit") === "100")) {
         request.flush(groupPage(groups));
@@ -187,7 +200,11 @@ function respond(request: TestRequest, reply: Reply, fallback: unknown): void {
     request.flush((reply.body ?? fallback) as Record<string, unknown>);
 }
 
-export async function answer(env: Env, table: Table, replies: Replies = {}): Promise<Record<string, TestRequest[]>> {
+export async function answer(
+    env: Pending,
+    table: Table,
+    replies: Replies = {},
+): Promise<Record<string, TestRequest[]>> {
     TestBed.tick();
     const seen: Record<string, TestRequest[]> = {};
     for (const [key, { url, fallback }] of Object.entries(table)) {
@@ -235,8 +252,69 @@ export function resetBody(): void {
     TestBed.resetTestingModule();
 }
 
-export async function openForm(options: SetupOptions & { query?: string } = {}, replies: Replies = {}) {
-    const env = await setup({ ...options, url: `/deudas/nueva${options.query ? `?${options.query}` : ""}` });
+export interface DialogOptions {
+    role?: GlobalRole;
+    me?: string;
+    name?: string;
+    confirm?: () => Promise<boolean>;
+    query?: string;
+}
+
+// Monta el diálogo de deuda en un marco simulado: `requestClose` y `complete` son espías.
+export function mountForm(options: DialogOptions = {}) {
+    const auth = testAuth(options.role ?? "MEMBER", options.me ?? ANA_ID, options.name);
+    const confirmCalls: unknown[] = [];
+    const urls: string[] = [];
+    const recorder: HttpInterceptorFn = (request, next) => {
+        urls.push(request.urlWithParams);
+        return next(request);
+    };
+    const confirm = (data: unknown) => {
+        confirmCalls.push(data);
+        return options.confirm ? options.confirm() : Promise.resolve(true);
+    };
+    const requestClose = vi.fn().mockResolvedValue(undefined);
+    const complete = vi.fn().mockResolvedValue(undefined);
+    const raw = Object.fromEntries(new URLSearchParams(options.query ?? ""));
+    const session = new ModalSession(convertToParamMap(raw), "xl", "t", "d", { requestClose, complete });
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([{ path: "deudas", children: [] }]),
+            provideHttpClient(withInterceptors([recorder, errorInterceptor])),
+            provideHttpClientTesting(),
+            { provide: AuthService, useValue: auth },
+            { provide: ConfirmDialogService, useValue: { confirm } },
+            { provide: HOUSEHOLD_STORAGE, useValue: null },
+            { provide: NOW, useValue: () => new Date("2026-12-15T18:00:00Z") },
+            { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+            { provide: DIALOG_DATA, useValue: { session } },
+        ],
+    });
+    const directory = TestBed.inject(MemberDirectory);
+    directory.remember(ANA_ID, "Ana");
+    directory.remember(LUIS_ID, "Luis");
+    directory.remember(MARIANA_ID, "Mariana");
+    directory.remember(REA_ID, "Rea");
+    const fixture = TestBed.createComponent(HouseholdDebtFormDialogComponent);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    const env = {
+        http: TestBed.inject(HttpTestingController),
+        auth,
+        confirmCalls,
+        urls,
+        requestClose,
+        complete,
+        session,
+        el: fixture.nativeElement as HTMLElement,
+        fixture,
+        router: TestBed.inject(Router),
+    };
+    return env;
+}
+
+export async function openForm(options: DialogOptions = {}, replies: Replies = {}) {
+    const env = mountForm(options);
     await flushGroups(env);
     const seen = await answer(env, formTable(), replies);
     return { ...env, seen };
@@ -266,7 +344,7 @@ export async function openDetail(
     return { ...env, seen: { ...seen, ...rest }, table };
 }
 
-export function fill(env: Pick<Env, "el" | "fixture">, label: string, value: string): void {
+export function fill(env: Mounted, label: string, value: string): void {
     const found = [...env.el.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith(label));
     if (!found) {
         throw new Error(`Sin campo ${label}`);
@@ -280,7 +358,7 @@ export function fill(env: Pick<Env, "el" | "fixture">, label: string, value: str
     env.fixture.detectChanges();
 }
 
-export function choose(env: Pick<Env, "el" | "fixture">, label: string, value: string): void {
+export function choose(env: Mounted, label: string, value: string): void {
     const found = [...env.el.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith(label));
     const select = env.el.querySelector<HTMLSelectElement>(`#${found?.htmlFor ?? "-"}`);
     if (!select) {

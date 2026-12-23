@@ -1,6 +1,7 @@
 import type { ValidationMessageSet } from "@app/core/api";
 import type { HistoryKind, SettlementAction, WaitingHint } from "@app/core/settlements";
 import type { Person } from "./people";
+import { SETTLEMENT_DISCARD_TEXTS } from "./settlement-discard-texts";
 
 function plural(count: number, one: string, many: string): string {
     return count === 1 ? `1 ${one}` : `${String(count)} ${many}`;
@@ -45,10 +46,7 @@ export const SETTLEMENT_TEXTS = {
     noHouseMessage: "Crea un grupo o pide que te agreguen a uno para registrar pagos entre personas.",
     goToGroup: "Ir a Grupo familiar",
     readOnlyNote: "Tu rol en este hogar es de solo lectura: puedes consultar, no registrar pagos.",
-    discardTitle: "¿Salir sin registrar el pago?",
-    discardMessage: "Lo que escribiste se perderá.",
-    discardConfirm: "Salir",
-    discardCancel: "Seguir aquí",
+    ...SETTLEMENT_DISCARD_TEXTS,
     readOnlyForm: "Tu rol en este hogar es de solo lectura: no puedes registrar pagos.",
     you: "Tú",
 
@@ -117,6 +115,7 @@ export const SETTLEMENT_TEXTS = {
     formTitle: "Registrar pago",
     formSubtitle: (household: string) => `Hogar: ${household}`,
     backToList: "Volver a liquidaciones",
+    backShort: "Volver",
     directBalance: (amount: string) => `Saldo directo: ${amount}`,
     modeLabel: "Cómo registrar el pago",
     modeSettle: "Saldar ahora",
@@ -152,6 +151,7 @@ export const SETTLEMENT_TEXTS = {
             ? `Saldo ${creditor.isMe ? "contigo" : `con ${creditor.name}`} saldado.`
             : `Pago registrado. Quedan ${amount} por saldar ${creditor.isMe ? "contigo" : `con ${creditor.name}`}.`,
     created: "Liquidación creada.",
+    viewCreated: "Ver liquidación",
     unknownResult: "No sabemos si el pago se registró. Revisa Liquidaciones antes de volver a intentarlo.",
     viewSettlements: "Ver liquidaciones",
     forbidden: "Tu rol en este hogar no permite esta acción.",

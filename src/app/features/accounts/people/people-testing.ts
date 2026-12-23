@@ -1,14 +1,16 @@
 import { provideHttpClient, withInterceptors, type HttpInterceptorFn } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
-import { signal } from "@angular/core";
+import { signal, type Type } from "@angular/core";
+import { DIALOG_DATA } from "@angular/cdk/dialog";
+import { vi } from "vitest";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
-import { provideRouter, Router } from "@angular/router";
+import { convertToParamMap, provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
 import { RealtimeClient } from "@app/core/realtime";
 import { fakeRealtime } from "@app/core/realtime/realtime-testing";
-import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { ConfirmDialogService, ModalSession, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { spacedText } from "@app/testing/dom";
 import type { Account } from "../account-model";
 import {
@@ -128,6 +130,11 @@ export async function setup(options: SetupOptions = {}) {
 
 export type Env = Awaited<ReturnType<typeof setup>>;
 
+export interface Mounted {
+    el: HTMLElement;
+    fixture: ComponentFixture<unknown>;
+}
+
 export interface World {
     accounts: Account[];
     debts: ReturnType<typeof oneOfEachDebt>;
@@ -189,7 +196,11 @@ export function respond(request: TestRequest, reply: Reply): void {
 }
 
 // Contesta todo lo pendiente (varias pasadas, por las peticiones encadenadas); `route` manda sobre el valor por omisión.
-export async function serve(env: Env, route: Router_ = () => undefined, world: Partial<World> = {}): Promise<Logged[]> {
+export async function serve(
+    env: { http: HttpTestingController; fixture: ComponentFixture<unknown>; held: TestRequest[]; log: Logged[] },
+    route: Router_ = () => undefined,
+    world: Partial<World> = {},
+): Promise<Logged[]> {
     const handled: Logged[] = [];
     for (let pass = 0; pass < 6; pass++) {
         TestBed.tick();
@@ -226,6 +237,63 @@ export async function open(url: string, options: SetupOptions = {}, route?: Rout
     return { ...env, seen };
 }
 
+// Monta un diálogo en un marco simulado: `requestClose` y `complete` son espías y los parámetros son los de la ruta auxiliar.
+export async function openDialog<T>(
+    component: Type<T>,
+    params: Record<string, string> = {},
+    options: SetupOptions = {},
+    route?: Router_,
+    world?: Partial<World>,
+) {
+    const auth = testAuth(options.role ?? "MEMBER");
+    const confirmCalls: unknown[] = [];
+    const urls: string[] = [];
+    const recorder: HttpInterceptorFn = (request, next) => {
+        urls.push(request.urlWithParams);
+        return next(request);
+    };
+    const confirm = (data: unknown) => {
+        confirmCalls.push(data);
+        return options.confirm ? options.confirm() : Promise.resolve(true);
+    };
+    const requestClose = vi.fn().mockResolvedValue(undefined);
+    const complete = vi.fn().mockResolvedValue(undefined);
+    const session = new ModalSession(convertToParamMap(params), "xl", "t", "d", { requestClose, complete });
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([{ path: "contactos", children: [] }]),
+            provideHttpClient(withInterceptors([recorder, errorInterceptor])),
+            provideHttpClientTesting(),
+            { provide: AuthService, useValue: auth },
+            { provide: RealtimeClient, useValue: fakeRealtime().client },
+            { provide: ConfirmDialogService, useValue: { confirm } },
+            { provide: NOW, useValue: () => new Date("2026-12-15T18:00:00Z") },
+            { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+            { provide: DIALOG_DATA, useValue: { session } },
+        ],
+    });
+    const fixture = TestBed.createComponent(component);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    const env = {
+        http: TestBed.inject(HttpTestingController),
+        auth,
+        confirmCalls,
+        urls,
+        log: [] as Logged[],
+        held: [] as TestRequest[],
+        session,
+        requestClose,
+        complete,
+        el: fixture.nativeElement as HTMLElement,
+        fixture,
+        router: TestBed.inject(Router),
+        instance: fixture.componentInstance,
+    };
+    const seen = await serve(env, route, world);
+    return { ...env, seen };
+}
+
 export const text = (element: Element | null | undefined) => (element ? spacedText(element) : "");
 export const byId = (env: Pick<Env, "el">, id: string) => env.el.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 export const allById = (env: Pick<Env, "el">, id: string) => [
@@ -242,7 +310,7 @@ export function button(env: Pick<Env, "el">, label: string): HTMLButtonElement {
     return found;
 }
 
-export function fill(env: Pick<Env, "el" | "fixture">, label: string, value: string): void {
+export function fill(env: Mounted, label: string, value: string): void {
     const found = [...env.el.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith(label));
     const input = env.el.querySelector<HTMLInputElement>(`#${found?.htmlFor ?? "-"}`);
     if (!input) {
@@ -253,7 +321,7 @@ export function fill(env: Pick<Env, "el" | "fixture">, label: string, value: str
     env.fixture.detectChanges();
 }
 
-export function choose(env: Pick<Env, "el" | "fixture">, label: string, value: string): void {
+export function choose(env: Mounted, label: string, value: string): void {
     const found = [...env.el.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith(label));
     const select = env.el.querySelector<HTMLSelectElement>(`#${found?.htmlFor ?? "-"}`);
     if (!select) {
@@ -279,7 +347,7 @@ export function resetBody(): void {
     TestBed.resetTestingModule();
 }
 
-export function pick(env: Pick<Env, "el" | "fixture">, name: string): void {
+export function pick(env: Mounted, name: string): void {
     const found = [...env.el.querySelectorAll<HTMLElement>('[role="radio"]')].find((item) => text(item).includes(name));
     if (!found) {
         throw new Error(`Sin opción ${name}`);

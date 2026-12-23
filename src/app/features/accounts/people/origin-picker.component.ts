@@ -4,21 +4,21 @@ import { ORIGIN_PARAMS, type OriginParam } from "./people-model";
 import { PEOPLE_TEXTS } from "./people-texts";
 
 const CARD =
-    "flex min-h-11 w-full items-start gap-gutter-md rounded border p-gutter-md text-left transition-colors duration-state-change " +
+    "flex w-full items-start gap-gutter-sm rounded-md p-gutter-sm text-left transition-colors duration-state-change " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100 " +
     "disabled:cursor-not-allowed disabled:opacity-60";
-const SELECTED = "border-primary bg-surface-container-low";
-const IDLE = "border-outline-variant bg-surface hover:border-outline hover:bg-surface-container-low";
+const SELECTED = "border-2 border-primary bg-primary-container/30";
+const IDLE = "border border-outline-variant bg-surface hover:bg-surface-container-low";
 
 @Component({
     selector: "zx-origin-picker",
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: "flex flex-col gap-gutter-xs" },
     template: `
-        <span id="origin-picker-label" class="font-label text-label-lg text-on-surface">{{ texts.originLabel }}</span>
+        <span id="origin-picker-label" class="font-label text-label-md text-on-surface">{{ texts.originLabel }}</span>
         <div
             role="radiogroup"
-            class="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2"
+            class="grid grid-cols-1 gap-gutter-xs sm:grid-cols-2"
             aria-labelledby="origin-picker-label"
         >
             @for (origin of origins; track origin) {
@@ -35,14 +35,15 @@ const IDLE = "border-outline-variant bg-surface hover:border-outline hover:bg-su
                     (keydown)="onKeydown($event, origin)"
                 >
                     <span
-                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-surface-container text-on-surface"
+                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-surface-container"
+                        [class]="origin === value() ? 'text-primary' : 'text-on-surface-variant'"
                         aria-hidden="true"
                     >
-                        <span class="material-symbols-outlined text-title-md">{{ texts.origins[origin].icon }}</span>
+                        <span class="material-symbols-outlined text-[18px]">{{ texts.origins[origin].icon }}</span>
                     </span>
-                    <span class="flex min-w-0 flex-col gap-gutter-xs">
-                        <span class="font-title text-title-md text-on-surface">{{ texts.origins[origin].label }}</span>
-                        <span class="font-label text-label-md text-on-surface-variant">{{
+                    <span class="flex min-w-0 flex-col">
+                        <span class="font-label text-label-lg text-on-surface">{{ texts.origins[origin].label }}</span>
+                        <span class="font-label text-label-sm text-on-surface-variant">{{
                             texts.origins[origin].help
                         }}</span>
                     </span>

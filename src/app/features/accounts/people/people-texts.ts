@@ -1,4 +1,6 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import { CONTACT_DISCARD_TEXTS } from "./contact-discard-texts";
+import { PERSONAL_DEBT_DISCARD_TEXTS } from "./personal-debt-discard-texts";
 
 function plural(count: number, one: string, many: string): string {
     return count === 1 ? `1 ${one}` : `${String(count)} ${many}`;
@@ -93,6 +95,8 @@ export const PEOPLE_TEXTS = {
         editTitle: "Editar contacto",
         addSubtitle: "Registra a quien te debe o a quien le prestas.",
         nameLabel: "Nombre",
+        namePlaceholder: "Ej. Carlos Contreras",
+        emailPlaceholder: "ejemplo@correo.com",
         emailLabel: "Correo electrónico (opcional)",
         emailNote: "El correo sirve solo para reconocer al contacto: no se le envía nada.",
         save: "Guardar",
@@ -112,10 +116,7 @@ export const PEOPLE_TEXTS = {
         conflictEdit: "Este contacto cambió: recárgalo e inténtalo de nuevo.",
         unknownResult: UNKNOWN_SAVE,
         gone: "Este contacto ya no está disponible.",
-        discardTitle: "¿Salir sin guardar?",
-        discardMessage: "Lo que escribiste se perderá.",
-        discardConfirm: "Salir",
-        discardCancel: "Seguir aquí",
+        ...CONTACT_DISCARD_TEXTS,
         reviewData: "Revisa los datos e inténtalo de nuevo.",
     },
 
@@ -248,10 +249,12 @@ export const PEOPLE_TEXTS = {
             prestamo: {
                 label: "Préstamo en efectivo",
                 help: "Le prestaste dinero: sale de una cuenta de débito o efectivo.",
-                icon: "request_quote",
+                icon: "payments",
             },
         },
         conceptLabel: "Concepto",
+        conceptPlaceholder: "Ej. Cena de equipo",
+        descriptionPlaceholder: "Ej. Cena con el equipo",
         amountLabel: "Monto de la deuda",
         amountHint: "Lo que te debe este contacto.",
         spentLabel: "Monto del gasto",
@@ -309,11 +312,9 @@ export const PEOPLE_TEXTS = {
         submitting: "Registrando…",
         cancel: "Cancelar",
         created: "Deuda registrada.",
+        viewCreated: "Ver deuda",
         unknownResult: UNKNOWN_REGISTER,
-        discardTitle: "¿Salir sin registrar la deuda?",
-        discardMessage: "Lo que escribiste se perderá.",
-        discardConfirm: "Salir",
-        discardCancel: "Seguir aquí",
+        ...PERSONAL_DEBT_DISCARD_TEXTS,
         gone: "Alguno de los datos elegidos ya no existe. Vuelve a elegirlos.",
         archivedPerson: "Ese contacto está archivado: restáuralo para registrarle deudas.",
         conflictNewOrLoan: "Se alcanzó el límite de 500 deudas abiertas.",

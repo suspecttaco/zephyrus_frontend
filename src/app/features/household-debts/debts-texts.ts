@@ -1,6 +1,7 @@
 import type { ValidationMessageSet } from "@app/core/api";
 import { debtSentence, type DebtAction, type WaitingHint } from "@app/core/household-debts";
 import type { Person } from "./people";
+import { DEBT_DISCARD_TEXTS } from "./debt-discard-texts";
 
 function plural(count: number, one: string, many: string): string {
     return count === 1 ? `1 ${one}` : `${String(count)} ${many}`;
@@ -178,6 +179,9 @@ export const DEBT_TEXTS = {
     debtorPlaceholder: "Elige a una persona",
     payerLabel: "¿Quién pagó?",
     conceptLabel: "Concepto",
+    conceptPlaceholder: "Ej. Parte del súper",
+    descriptionPlaceholder: "Ej. Compra semanal en el mercado",
+    formCancel: "Cancelar",
     notesLabel: "Notas",
     notesHint: "Opcional, hasta 500 caracteres.",
     amountLabel: "Monto de la deuda",
@@ -221,10 +225,7 @@ export const DEBT_TEXTS = {
     createConflictExisting:
         "No se pudo registrar: esa persona ya tiene una deuda por este gasto, el gasto no tiene margen para este monto o se alcanzó el límite de deudas abiertas.",
     expenseGone: "Ese gasto ya no existe o no está disponible.",
-    discardTitle: "¿Salir sin registrar la deuda?",
-    discardMessage: "Lo que escribiste se perderá.",
-    discardConfirm: "Salir",
-    discardCancel: "Seguir aquí",
+    ...DEBT_DISCARD_TEXTS,
     householdGone: "Este hogar ya no existe o ya no tienes acceso.",
     expenseSection: "Deudas del hogar de este gasto",
     expenseSectionRegion: "Deudas del hogar de este gasto",

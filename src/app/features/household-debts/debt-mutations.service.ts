@@ -63,8 +63,8 @@ export class DebtMutations {
     private readonly keys = inject(IntentKeys);
     private readonly pending = new Map<string, Promise<unknown>>();
 
-    create(body: CreateDebtBody): Promise<CreateOutcome> {
-        const scope = `crear|${body.groupId}|${body.debtorId}`;
+    // El ámbito es una apertura del diálogo: solo un resultado desconocido con el mismo cuerpo reutiliza la clave.
+    create(body: CreateDebtBody, scope = `crear|${body.groupId}|${body.debtorId}`): Promise<CreateOutcome> {
         return this.once(
             scope,
             () => this.api.create(body, this.keys.keyFor(scope, body)),
@@ -73,6 +73,10 @@ export class DebtMutations {
                 this.keys.settle(scope, body, outcome.kind === "unknown" ? "unknown" : "definitive");
             },
         );
+    }
+
+    forget(scope: string): void {
+        this.keys.forget(scope);
     }
 
     collect(id: string, amountInCents: number): Promise<CollectOutcome> {

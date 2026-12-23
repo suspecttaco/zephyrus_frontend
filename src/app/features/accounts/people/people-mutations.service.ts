@@ -99,8 +99,8 @@ export class PeopleMutations {
         );
     }
 
-    createDebt(body: CreateDebtBody): Promise<DebtOutcome> {
-        const scope = `deuda|crear|${body.contactId}`;
+    // El ámbito es una apertura del diálogo: solo un resultado desconocido con el mismo cuerpo reutiliza la clave.
+    createDebt(body: CreateDebtBody, scope = `deuda|crear|${body.contactId}`): Promise<DebtOutcome> {
         return this.once(
             scope,
             () => this.api.createDebt(body, this.keys.keyFor(scope, body)),
@@ -109,6 +109,10 @@ export class PeopleMutations {
                 this.keys.settle(scope, body, outcome.kind === "unknown" ? "unknown" : "definitive");
             },
         );
+    }
+
+    forget(scope: string): void {
+        this.keys.forget(scope);
     }
 
     collect(id: string, body: CollectBody): Promise<CollectOutcome> {
