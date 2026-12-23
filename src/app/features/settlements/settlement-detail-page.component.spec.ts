@@ -1,3 +1,4 @@
+import { TestBed } from "@angular/core/testing";
 import { MARIANA_ID } from "@app/core/balances/balances-fixtures";
 import { directBalances } from "@app/core/balances/balances-fixtures";
 import { ANA_ID, LUIS_ID, REA_ID } from "@app/core/groups/group-fixtures";
@@ -9,11 +10,11 @@ import {
     MISSING_SETTLEMENT_ID,
     notifiedHistory,
     rejectedHistory,
-    retriedHistory,
     reviewHistory,
     settlementIn,
     settlementId,
 } from "@app/core/settlements/settlements-fixtures";
+import { HeaderContext } from "@app/shared";
 import { query } from "@app/testing/dom";
 import {
     failure,
@@ -40,70 +41,166 @@ const states = (env: Pick<Env, "el">) => steps(env).map((step) => step.dataset["
 const actions = (env: Pick<Env, "el">) =>
     [...env.el.querySelectorAll<HTMLElement>("button[data-testid^='action-']")].map((b) => b.dataset["testid"]);
 const action = (env: Pick<Env, "el">, name: string) => query(env.el, `button[data-testid='action-${name}']`);
+const metas = (env: Pick<Env, "el">) =>
+    [...env.el.querySelectorAll("[data-testid='step-meta']")].map((node) => text(node));
 const phrases = (env: Pick<Env, "el">) => [...env.el.querySelectorAll("[data-testid='history-phrase']")].map(text);
 
 describe("detalle (R7)", () => {
-    it("muestra el par, el monto, el estado, las fechas, la nota y el hogar", async () => {
-        const data = settlementIn("PAID_UNDER_REVIEW", { notes: "Transferencia 123" });
+    it("muestra el kicker del hogar, el par, el estado, el resumen del mockup y el panel de acciones", async () => {
+        const data = settlementIn("PAID_UNDER_REVIEW");
         const env = await openDetail(data, reviewHistory(), mariana);
+        expect(text(query(env.el, "[data-testid='settlement-kicker']"))).toBe("Hogar · Familia Gómez");
         expect(text(query(env.el, "h1"))).toBe("Tú → Ana");
-        expect(env.el.textContent).toContain("Hogar: Familia Gómez");
-        expect(text(query(env.el, "[data-testid='detail-amount']"))).toBe("$40.00");
         expect(text(query(env.el, "zx-settlement-status"))).toBe("Pagada en revisión");
-        expect(text(query(env.el, "[data-testid='created-on']"))).toContain("Creada el");
-        expect(text(query(env.el, "[data-testid='paid-on']"))).toContain("Pago declarado el");
-        expect(env.el.querySelector("[data-testid='verified-on']")).toBeNull();
-        expect(text(query(env.el, "[data-testid='notes']"))).toBe("Transferencia 123");
+        const summary = query(env.el, "section[aria-label='Resumen de la liquidación']");
+        expect(text(summary)).toBe("Monto a liquidar $40.00 Fecha de creación Creada el 1 dic 2026");
+        expect(text(query(env.el, "[data-testid='detail-amount']"))).toBe("$40.00");
         expect(env.seen["get"]).toHaveLength(1);
         expect(env.seen["history"]).toHaveLength(1);
     });
 
-    it("el estado vigente se pinta en el stepper con fecha y autor en los pasos alcanzados", async () => {
+    it("la nota de la liquidación va en una línea bajo el resumen, sin las fechas de pago y verificación", async () => {
+        const data = settlementIn("VERIFIED_SETTLED", { notes: "Transferencia 123" });
+        const env = await openDetail(data, completeHistory(), mariana);
+        const summary = query(env.el, "section[aria-label='Resumen de la liquidación']");
+        const note = query(summary, "[data-testid='notes']");
+        expect(text(note)).toBe("Nota: Transferencia 123");
+        expect(note.classList.contains("text-on-surface-variant")).toBe(true);
+        expect(note.classList.contains("[overflow-wrap:anywhere]")).toBe(true);
+        expect(text(summary)).toBe(
+            "Monto a liquidar $40.00 Fecha de creación Creada el 1 dic 2026 Nota: Transferencia 123",
+        );
+        expect(env.el.textContent).not.toContain("Pago declarado el");
+        expect(env.el.textContent).not.toContain("Verificada el");
+    });
+
+    it("sin nota no hay línea bajo el resumen", async () => {
+        const env = await openDetail(settlementIn("NOTIFIED"), notifiedHistory(), mariana);
+        for (const id of ["notes", "rejected-note", "cancelled-note"]) {
+            expect(env.el.querySelector(`[data-testid='${id}']`)).toBeNull();
+        }
+    });
+
+    it("calca las medidas: contenedor de 53 rem, tarjetas rounded-lg y el pie del estado en píldora secundaria", async () => {
+        const env = await openDetail(settlementIn("NOTIFIED"), notifiedHistory(), mariana);
+        const container = query(env.el, "zx-settlement-detail-page > div");
+        expect(container.classList.contains("max-w-[53rem]")).toBe(true);
+        const opening = query(env.el, "[data-testid='settlement-opening']");
+        for (const name of ["rounded-lg", "border", "p-gutter-lg", "sm:p-gutter-xl", "sm:flex-row"]) {
+            expect(opening.classList.contains(name)).toBe(true);
+        }
+        const pill = query(opening, "[data-testid='status-badge']");
+        expect(pill.classList.contains("bg-secondary-container")).toBe(true);
+        expect(pill.classList.contains("text-label-md")).toBe(true);
+        expect(pill.querySelector(".material-symbols-outlined")).toBeNull();
+        const avatars = [...opening.querySelectorAll("zx-avatar")];
+        expect(avatars.map((node) => node.classList.contains("w-9"))).toEqual([true, true]);
+        expect(avatars[0].classList.contains("bg-primary")).toBe(true);
+        expect(avatars[1].classList.contains("bg-surface-container")).toBe(true);
+        const amount = query(env.el, "[data-testid='detail-amount']");
+        for (const name of ["font-mono", "text-headline-md", "font-medium"]) {
+            expect(amount.classList.contains(name)).toBe(true);
+        }
+        expect(query(env.el, "[data-testid='created-on']").classList.contains("text-body-md")).toBe(true);
+    });
+
+    it("«Volver a liquidaciones» está solo en escritorio y la cabecera móvil lo lleva a la lista", async () => {
+        const env = await openDetail(settlementIn("NOTIFIED"), notifiedHistory(), mariana);
+        const back = query(env.el, "[data-testid='back-to-settlements']");
+        expect(text(back)).toBe("Volver a liquidaciones");
+        expect(back.getAttribute("href")).toBe("/liquidaciones");
+        expect(back.parentElement?.classList.contains("max-md:hidden")).toBe(true);
+        const context = TestBed.inject(HeaderContext).value();
+        expect(context).toMatchObject({
+            title: "Liquidación",
+            backLabel: "Volver a liquidaciones",
+            backLink: "/liquidaciones",
+        });
+    });
+
+    it("el avance dibuja cinco pasos del mockup con fecha y autor en los alcanzados y «Pendiente» en el resto", async () => {
         const env = await openDetail(settlementIn("PAID_UNDER_REVIEW"), reviewHistory(), mariana);
         expect(states(env)).toEqual(["reached", "reached", "current", "pending", "pending"]);
+        expect(steps(env)[0].textContent).toContain("Tú");
         expect(steps(env)[1].textContent).toContain("Ana");
         expect(steps(env)[2].textContent).toContain("Tú");
+        expect(metas(env)).toEqual(["1 dic · Tú", "2 dic · Ana", "3 dic · Tú", "Pendiente", "—"]);
         expect(steps(env)[0].getAttribute("aria-label")).toContain("Paso 1 de 5: Calculada, alcanzado");
+        expect(steps(env)[2].getAttribute("aria-current")).toBe("step");
+    });
+
+    it("cada estado usa las clases del mockup: relleno, anillo del actual y gris del pendiente", async () => {
+        const env = await openDetail(settlementIn("PAID_UNDER_REVIEW"), reviewHistory(), mariana);
+        const [reached, , current, pending] = steps(env);
+        expect(reached.classList.contains("bg-surface-container-low")).toBe(true);
+        expect(query(reached, "[data-testid='step-marker']").classList.contains("bg-primary")).toBe(true);
+        expect(current.classList.contains("border-primary")).toBe(true);
+        expect(current.classList.contains("bg-primary-container/40")).toBe(true);
+        expect(query(current, "[data-testid='step-marker']").classList.contains("border-2")).toBe(true);
+        expect(pending.classList.contains("bg-surface")).toBe(true);
+        expect(query(pending, "[data-testid='step-marker']").classList.contains("bg-surface-container")).toBe(true);
+        const list = query(env.el, "ol[aria-label='Avance de la liquidación']");
+        expect(list.classList.contains("sm:grid-cols-5")).toBe(true);
+        expect(list.classList.contains("grid-cols-1")).toBe(true);
     });
 
     it("una liquidación verificada tiene los cuatro primeros pasos alcanzados y cancelada sin alcanzar", async () => {
         const done = await openDetail(settlementIn("VERIFIED_SETTLED"), completeHistory(), luis);
         expect(states(done)).toEqual(["reached", "reached", "reached", "current", "pending"]);
+        expect(metas(done)[4]).toBe("—");
         resetBody();
         const cancelled = await openDetail(settlementIn("CANCELLED"), cancelledHistory(), luis);
         expect(states(cancelled)).toEqual(["reached", "reached", "unreached", "unreached", "current"]);
-        expect(steps(cancelled)[4].querySelector("[data-testid='step-marker']")?.className).toContain("border-error");
+        expect(metas(cancelled).slice(2, 4)).toEqual(["—", "—"]);
     });
 
-    it("un pago instantáneo marca todo el camino previo como no alcanzado y lo dice", async () => {
+    it("un pago instantáneo marca todo el camino previo como no alcanzado", async () => {
         const env = await openDetail(settlementIn("VERIFIED_SETTLED"), instantHistory(), luis);
         expect(states(env)).toEqual(["unreached", "unreached", "unreached", "current", "pending"]);
-        expect(steps(env)[3].textContent).toContain("Saldada al instante");
+        expect(metas(env)[3]).toBe("3 dic · Tú");
+        expect(phrases(env)).toEqual(["Saldada al instante por ti"]);
     });
 
-    it("tras un rechazo vuelve a «Calculada» y muestra el aviso con el motivo", async () => {
+    it("tras un rechazo vuelve a «Calculada» y el motivo se lee bajo el resumen", async () => {
         const env = await openDetail(settlementIn("CALCULATED_PENDING"), rejectedHistory(), mariana);
         expect(states(env)[0]).toBe("current");
-        expect(text(query(env.el, "[data-testid='rejected-notice']"))).toContain("El pago declarado fue rechazado");
-        expect(text(query(env.el, "[data-testid='rejected-note']"))).toBe("Motivo: No llegó el dinero");
+        expect(env.el.querySelector("[data-testid='rejected-notice']")).toBeNull();
+        const summary = query(env.el, "section[aria-label='Resumen de la liquidación']");
+        expect(text(query(summary, "[data-testid='rejected-note']"))).toBe("Motivo: No llegó el dinero");
     });
 
-    it("tras reintentar ya no hay aviso de rechazo", async () => {
-        const env = await openDetail(settlementIn("PAID_UNDER_REVIEW"), retriedHistory(), mariana);
-        expect(env.el.querySelector("[data-testid='rejected-notice']")).toBeNull();
+    it("al notificar de nuevo el motivo del rechazo ya no se muestra bajo el resumen", async () => {
+        const history = [
+            ...rejectedHistory(),
+            ...notifiedHistory()
+                .slice(1)
+                .map((item) => ({ ...item })),
+        ];
+        const env = await openDetail(settlementIn("NOTIFIED"), history, mariana);
+        expect(env.el.querySelector("[data-testid='rejected-note']")).toBeNull();
+    });
+
+    it("una liquidación cancelada muestra el motivo de la cancelación bajo el resumen", async () => {
+        const env = await openDetail(settlementIn("CANCELLED"), cancelledHistory(), mariana);
+        const summary = query(env.el, "section[aria-label='Resumen de la liquidación']");
+        expect(text(query(summary, "[data-testid='cancelled-note']"))).toBe(
+            "Motivo de la cancelación: Ya no se necesita",
+        );
+        expect(env.el.querySelector("[data-testid='rejected-note']")).toBeNull();
     });
 
     it("sin historial el estado vigente sigue dibujándose", async () => {
         const env = await openDetail(settlementIn("NOTIFIED"), [], mariana);
         expect(states(env)[1]).toBe("current");
+        expect(metas(env)[1]).toBe("—");
         expect(query(env.el, "[data-testid='history-empty']").textContent.trim()).toBe("Sin movimientos todavía");
     });
 
-    it("mientras carga muestra esqueleto y no el stepper", async () => {
+    it("mientras carga muestra el esqueleto del detalle y no el avance", async () => {
         const env = await setup({ ...mariana, url: `/liquidaciones/${settlementId("NOTIFIED")}` });
         await flushGroups(env);
-        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
-        expect(env.el.querySelector("zx-stepper")).toBeNull();
+        expect(query(env.el, "zx-settlements-skeleton").getAttribute("aria-busy")).toBe("true");
+        expect(env.el.querySelector("zx-settlement-progress")).toBeNull();
         env.http.match(() => true);
     });
 
@@ -116,7 +213,7 @@ describe("detalle (R7)", () => {
         await settle(env.fixture);
         expect(env.el.textContent).toContain("No encontramos esta liquidación");
         expect(env.el.querySelector("a[href='/liquidaciones']")).not.toBeNull();
-        expect(env.el.querySelector("zx-stepper")).toBeNull();
+        expect(env.el.querySelector("zx-settlement-progress")).toBeNull();
     });
 
     it("un identificador que no es UUID muestra lo mismo sin pedir nada", async () => {
@@ -137,14 +234,14 @@ describe("detalle (R7)", () => {
         requests[0].flush(data);
         env.http.match(() => true);
         await settle(env.fixture);
-        expect(env.el.querySelector("zx-stepper")).not.toBeNull();
+        expect(env.el.querySelector("zx-settlement-progress")).not.toBeNull();
     });
 
     it("un historial fallido deja el resto del detalle y ofrece reintentar solo el historial", async () => {
         const data = settlementIn("NOTIFIED");
         const env = await openDetail(data, [], mariana, { history: { fail: 500 } });
-        expect(env.el.querySelector("zx-stepper")).not.toBeNull();
-        const section = query(env.el, "section[aria-labelledby='history-heading']");
+        expect(env.el.querySelector("zx-settlement-progress")).not.toBeNull();
+        const section = query(env.el, "section[aria-label='Historial']");
         expect(section.querySelector("zx-error-state")).not.toBeNull();
         [...section.querySelectorAll("button")].find((b) => text(b) === "Reintentar")?.click();
         await settle(env.fixture);
@@ -155,12 +252,48 @@ describe("detalle (R7)", () => {
 });
 
 describe("historial (R8)", () => {
-    it("lista las transiciones en orden con frase, autor, fecha y hora de 24 h", async () => {
+    it("lista del más reciente al más antiguo con frase, autor, fecha, hora de 24 h y la hora a la derecha", async () => {
         const env = await openDetail(settlementIn("PAID_UNDER_REVIEW"), reviewHistory(), mariana);
-        expect(phrases(env)).toEqual(["Liquidación creada por ti", "Notificada por Ana", "Pago declarado por ti"]);
+        expect(phrases(env)).toEqual(["Pago declarado por ti", "Notificada por Ana", "Liquidación creada por ti"]);
         const meta = [...env.el.querySelectorAll("[data-testid='history-meta']")].map(text);
-        expect(meta[1]).toMatch(/^Ana · .* · 12:30$|^Ana · .* · \d{2}:\d{2}$/);
-        expect(text(query(env.el, "[data-testid='history-note']"))).toBe("Transferencia 123");
+        expect(meta[1]).toMatch(/^Ana · 2 dic · \d{2}:\d{2}$/);
+        const times = [...env.el.querySelectorAll("[data-testid='history-time']")].map(text);
+        expect(times).toHaveLength(3);
+        for (const [index, time] of times.entries()) {
+            expect(time).toMatch(/^\d{2}:\d{2}$/);
+            expect(meta[index].endsWith(time)).toBe(true);
+        }
+    });
+
+    it("la nota de cada transición va como tercera línea tenue solo en las filas que la traen", async () => {
+        const env = await openDetail(settlementIn("PAID_UNDER_REVIEW"), reviewHistory(), mariana);
+        const rows = [...env.el.querySelectorAll<HTMLElement>("[data-testid='history-row']")];
+        const notes = rows.map((row) => row.querySelector("[data-testid='history-note']"));
+        expect(notes.map((note) => (note === null ? null : text(note)))).toEqual(["Transferencia 123", null, null]);
+        const note = notes[0] as HTMLElement;
+        expect(note.classList.contains("text-on-surface-variant")).toBe(true);
+        expect(note.classList.contains("text-body-md")).toBe(true);
+        expect(note.classList.contains("[overflow-wrap:anywhere]")).toBe(true);
+        expect(note.previousElementSibling?.getAttribute("data-testid")).toBe("history-meta");
+    });
+
+    it("la nota del rechazo también aparece en la fila de la transición", async () => {
+        const env = await openDetail(settlementIn("CALCULATED_PENDING"), rejectedHistory(), mariana);
+        const [first] = [...env.el.querySelectorAll<HTMLElement>("[data-testid='history-row']")];
+        expect(text(query(first, "[data-testid='history-note']"))).toBe("No llegó el dinero");
+    });
+
+    it("cada fila lleva el icono y color del mockup: creada en primary-container, notificada en secondary-container", async () => {
+        const env = await openDetail(settlementIn("NOTIFIED"), notifiedHistory(), mariana);
+        const [notified, created] = [...env.el.querySelectorAll<HTMLElement>("[data-testid='history-row']")];
+        const badge = (row: HTMLElement) => query(row, "span.rounded-full");
+        expect(badge(notified).classList.contains("bg-secondary-container")).toBe(true);
+        expect(badge(notified).textContent.trim()).toBe("notifications_active");
+        expect(badge(created).classList.contains("bg-primary-container")).toBe(true);
+        expect(badge(created).textContent.trim()).toBe("calculate");
+        expect(badge(created).classList.contains("h-8")).toBe(true);
+        expect(query(notified, "[data-testid='history-phrase']").classList.contains("text-label-lg")).toBe(true);
+        expect(query(notified, "[data-testid='history-time']").classList.contains("font-mono")).toBe(true);
     });
 
     it("quien actúa sin ser parte lleva «(administración)»", async () => {
@@ -176,13 +309,41 @@ describe("historial (R8)", () => {
         expect(rows.every((row) => row.classList.contains("zx-item-in"))).toBe(true);
     });
 
-    it("un actor sin nombre conocido usa «Miembro ·xxxx» con avatar neutro", async () => {
+    it("la frase de la fila nombra a quien actuó", async () => {
         const env = await openDetail(settlementIn("NOTIFIED"), createdHistory(), luis, {});
         expect(phrases(env)[0]).toContain("Mariana");
     });
 });
 
 describe("acciones por rol y estado (R9)", () => {
+    it("calca «Acciones»: la ayuda de declarar y los botones del mockup con icono de 18 px", async () => {
+        const env = await openDetail(settlementIn("NOTIFIED"), notifiedHistory(), mariana);
+        const section = query(env.el, "section[aria-label='Acciones']");
+        expect(text(query(section, "h2"))).toBe("Acciones");
+        expect(text(query(section, "[data-testid='actions-help']"))).toBe(
+            "Declara el pago cuando hayas realizado la transferencia para pasar a revisión.",
+        );
+        const declare = action(env, "declare");
+        for (const name of ["bg-primary", "px-gutter-lg", "min-h-11", "rounded-full", "text-label-lg"]) {
+            expect(declare.classList.contains(name)).toBe(true);
+        }
+        expect(query(declare, ".material-symbols-outlined").textContent).toBe("payments");
+        expect(query(declare, ".material-symbols-outlined").classList.contains("text-[18px]")).toBe(true);
+        expect(text(declare)).toBe("Declarar pago");
+    });
+
+    it("«Cancelar liquidación» lleva el estilo de error y «Rechazar pago» con borde; la ayuda de declarar no sale sin declarar", async () => {
+        const env = await openDetail(settlementIn("PAID_UNDER_REVIEW"), reviewHistory(), {});
+        const cancel = action(env, "cancel");
+        expect(cancel.classList.contains("bg-error-container")).toBe(true);
+        expect(cancel.classList.contains("text-on-error-container")).toBe(true);
+        expect(query(cancel, ".material-symbols-outlined").textContent).toBe("cancel");
+        expect(text(cancel)).toBe("Cancelar liquidación");
+        expect(action(env, "reject").classList.contains("border-outline-variant")).toBe(true);
+        expect(action(env, "verify").classList.contains("bg-primary")).toBe(true);
+        expect(env.el.querySelector("[data-testid='actions-help']")).toBeNull();
+    });
+
     it("la deudora en «Calculada» solo espera a que la acreedora notifique y puede eliminarla", async () => {
         const env = await openDetail(settlementIn("CALCULATED_PENDING"), createdHistory(), mariana);
         expect(actions(env)).toEqual(["action-remove"]);
@@ -193,7 +354,7 @@ describe("acciones por rol y estado (R9)", () => {
 
     it("la acreedora que administra en «Calculada» puede notificar, cancelar y eliminar, y la deudora ve «Declarar» tras notificar", async () => {
         const ana = await openDetail(settlementIn("CALCULATED_PENDING"), createdHistory(), {});
-        expect(actions(ana)).toEqual(["action-notify", "action-cancel", "action-remove"]);
+        expect(actions(ana)).toEqual(["action-cancel", "action-remove", "action-notify"]);
         resetBody();
         const deudora = await openDetail(settlementIn("NOTIFIED"), notifiedHistory(), mariana);
         expect(actions(deudora)).toEqual(["action-declare"]);
@@ -201,7 +362,7 @@ describe("acciones por rol y estado (R9)", () => {
 
     it("en revisión la acreedora puede verificar, rechazar y cancelar; la deudora espera", async () => {
         const ana = await openDetail(settlementIn("PAID_UNDER_REVIEW"), reviewHistory(), {});
-        expect(actions(ana)).toEqual(["action-verify", "action-reject", "action-cancel"]);
+        expect(actions(ana)).toEqual(["action-cancel", "action-reject", "action-verify"]);
         resetBody();
         const deudora = await openDetail(settlementIn("PAID_UNDER_REVIEW"), reviewHistory(), mariana);
         expect(actions(deudora)).toEqual([]);
@@ -214,7 +375,7 @@ describe("acciones por rol y estado (R9)", () => {
         for (const who of [luis, rea]) {
             const env = await openDetail(settlementIn("PAID_UNDER_REVIEW"), reviewHistory(), who);
             expect(actions(env)).toEqual([]);
-            expect(env.el.querySelector("section[aria-labelledby='actions-heading']")).toBeNull();
+            expect(env.el.querySelector("section[aria-label='Acciones']")).toBeNull();
             resetBody();
         }
     });
@@ -357,7 +518,7 @@ describe("acciones por rol y estado (R9)", () => {
         await settle(env.fixture);
         expect(env.http.match((r) => r.url.endsWith("/notificada"))).toHaveLength(1);
         expect(action(env, "notify").getAttribute("aria-busy")).toBe("true");
-        expect(action(env, "cancel").getAttribute("aria-disabled")).toBe("true");
+        expect((action(env, "cancel") as HTMLButtonElement).disabled).toBe(true);
     });
 });
 

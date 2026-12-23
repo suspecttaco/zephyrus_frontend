@@ -10,7 +10,7 @@ import {
     type Scenario,
 } from "./support/balances";
 import { contrast } from "./support/contrast";
-import { expectTouchTarget } from "./support/geometry";
+import { controlMin, expectTouchTarget, MOCKUP_CHIP_MIN, TOUCH_TARGET_MIN } from "./support/geometry";
 import { createViaApi, listViaApi, seed25, transitionViaApi } from "./support/settlements";
 import type { TestUser } from "./support/users";
 
@@ -69,6 +69,7 @@ test.describe("saldos, plan y lista", () => {
         await expect(page.getByRole("link", { name: "Saldar $25.00" })).toBeVisible();
         await expect(page.getByRole("link", { name: /^Saldar \$55\.00$/ })).toHaveCount(0);
         await expect(page.getByText("No hay liquidaciones pendientes")).toBeVisible();
+        await expect(page.getByTestId("settlements-kicker")).toHaveText("Hogar · Familia Gómez");
         await expectNavCurrent(page, "Liquidaciones");
     });
 
@@ -188,7 +189,7 @@ test.describe("ciclo de vida", () => {
         expect(created.status).toBe(201);
         await open(page, s.ana, `/liquidaciones/${created.id}`);
         await expect(page.getByTestId("detail-amount")).toHaveText("$15.00");
-        await expect(page.getByTestId("notes")).toHaveText("Transferencia");
+        await expect(page.getByTestId("notes")).toHaveText("Nota: Transferencia");
         await page.getByTestId("action-notify").click();
         await expect(toast(page, "Cobro notificado.")).toBeVisible();
         await expect(page.getByTestId("action-declare")).toBeVisible();
@@ -200,13 +201,15 @@ test.describe("ciclo de vida", () => {
         await page.getByLabel("Motivo del rechazo").fill("No llegó");
         await page.getByTestId("panel-confirm").click();
         await expect(toast(page, "Pago rechazado.")).toBeVisible();
-        await expect(page.getByTestId("rejected-notice")).toContainText("El pago declarado fue rechazado");
+        await expect(page.getByTestId("step").first()).toHaveAttribute("aria-current", "step");
         await expect(page.getByTestId("rejected-note")).toHaveText("Motivo: No llegó");
+        await expect(page.getByTestId("history-note").filter({ hasText: "No llegó" })).toBeVisible();
         await page.getByTestId("action-notify").click();
         await expect(toast(page, "Cobro notificado.").last()).toBeVisible();
         expect((await transitionViaApi(request, s.mariana, created.id, "pagada_en_revision")).status).toBe(200);
         await page.reload();
-        await expect(page.getByTestId("rejected-notice")).toHaveCount(0);
+        await expect(page.getByTestId("rejected-note")).toHaveCount(0);
+        await expect(page.getByTestId("step").nth(2)).toHaveAttribute("aria-current", "step");
         await expect(page.getByTestId("verify-hint")).toContainText("Saldo directo: $40.00");
         await page.getByTestId("action-verify").click();
         await expect(dialogOf(page)).toContainText("reduce el saldo directo entre");
@@ -229,7 +232,7 @@ test.describe("ciclo de vida", () => {
         await expect(toast(page, "Liquidación creada.")).toBeVisible();
         const id = page.url().split("/").at(-1) ?? "";
         await expect(page.getByTestId("detail-amount")).toHaveText("$12.00");
-        await expect(page.getByTestId("notes")).toHaveText("Primera parte");
+        await expect(page.getByTestId("notes")).toHaveText("Nota: Primera parte");
         await expect(page.getByTestId("waiting")).toContainText("notifique el cobro");
         await expect(page.getByTestId("action-declare")).toHaveCount(0);
         await expect(page.getByTestId("action-cancel")).toHaveCount(0);
@@ -243,6 +246,7 @@ test.describe("ciclo de vida", () => {
         await expect(page.getByTestId("history-note").filter({ hasText: "SPEI 7788" })).toBeVisible();
         expect((await transitionViaApi(request, s.ana, id, "anulada", "Duplicado")).status).toBe(200);
         await page.reload();
+        await expect(page.getByTestId("cancelled-note")).toHaveText("Motivo de la cancelación: Duplicado");
         await expect(page.getByTestId("action-remove")).toBeVisible();
         await page.getByTestId("action-remove").click();
         await confirm(page, "Eliminar");
@@ -343,8 +347,12 @@ test.describe("filtros y paginación", () => {
         await seed25(request, s.mariana, debt(s, "mariana", "ana", 100));
         await open(page, s.ana, "/liquidaciones");
         await expect(rows(page)).toHaveCount(20);
-        await expect(page.getByText("Página 1 de 2")).toBeVisible();
-        await page.getByRole("button", { name: "Siguiente" }).click();
+        await expect(
+            isDesktop(page) ? page.getByRole("button", { name: "Página 2" }) : page.getByText("Página 1 de 2"),
+        ).toBeVisible();
+        const next = page.getByRole("button", { name: "Siguiente" });
+        await expectTouchTarget(next, { axis: "height", minimum: controlMin(test.info().project.name) });
+        await next.click();
         await expect(page).toHaveURL(/pagina=2/);
         await expect(rows(page)).toHaveCount(5);
         await page.getByRole("button", { name: "Las que cobro" }).click();
@@ -370,7 +378,7 @@ test.describe("filtros y paginación", () => {
         await expect(pairRows(page)).toHaveCount(3);
         await expect(rows(page)).toHaveCount(1);
         await selectHousehold(page, { label: "Zona norte" });
-        await expect(page.getByText("Hogar: Zona norte")).toBeVisible();
+        await expect(page.getByTestId("settlements-kicker")).toHaveText("Hogar · Zona norte");
         await expect(page.getByText("No hay saldos pendientes entre personas")).toBeVisible();
         await expect(page.getByText("No hay liquidaciones pendientes")).toBeVisible();
         await selectHousehold(page, { label: "Familia Gómez" });
@@ -381,21 +389,31 @@ test.describe("filtros y paginación", () => {
 
 test.describe("aspecto y movimiento", () => {
     for (const dark of [false, true]) {
-        test(`sin desbordes, con objetivos de 44 px y contraste en tema ${dark ? "oscuro" : "claro"}`, async ({
+        test(`sin desbordes con un hogar de 200 caracteres, objetivos del mockup y contraste en tema ${dark ? "oscuro" : "claro"}`, async ({
             page,
             request,
         }) => {
-            const s = await seedBalancesScenario(request, page, { groupName: "H".repeat(60) });
+            const s = await seedBalancesScenario(request, page, { groupName: "H".repeat(200) });
             await createViaApi(request, s.mariana, debt(s, "mariana", "ana", 1234, "N".repeat(1000)));
             await useTheme(page, dark);
             await open(page, s.mariana, "/liquidaciones");
             await expect(pairRows(page)).toHaveCount(3);
             await expect(rows(page)).toHaveCount(1);
+            await expect(page.getByTestId("settlements-kicker")).toContainText("HHHH");
             expect(await overflow(page)).toBeLessThanOrEqual(0);
+            const project = test.info().project.name;
             await expectTouchTarget(refresh(page), { axis: "height" });
-            await expectTouchTarget(page.getByTestId("pair-settle").first(), { axis: "height" });
-            await expectTouchTarget(page.getByRole("tab", { name: "Pendientes" }), { axis: "height" });
-            await expectTouchTarget(rows(page).first(), { axis: "height" });
+            await expectTouchTarget(page.getByTestId("pair-settle").first(), {
+                axis: "height",
+                minimum: project === "mobile" ? 44 : 36,
+            });
+            const small = project === "mobile" ? TOUCH_TARGET_MIN : MOCKUP_CHIP_MIN;
+            await expectTouchTarget(page.getByRole("tab", { name: "Pendientes" }), { axis: "height", minimum: small });
+            await expectTouchTarget(page.getByRole("button", { name: "Las que pago" }), {
+                axis: "height",
+                minimum: small,
+            });
+            await expectTouchTarget(rows(page).first(), { axis: "height", minimum: controlMin(project) });
             const amount = await page
                 .getByTestId("settlement-amount")
                 .first()
@@ -407,15 +425,82 @@ test.describe("aspecto y movimiento", () => {
             await rows(page).first().click();
             await expect(page.getByTestId("detail-amount")).toBeVisible();
             expect(await overflow(page)).toBeLessThanOrEqual(0);
-            await expect(page.getByTestId("notes")).toBeVisible();
-            const stepper = page.getByRole("list", { name: "Avance de la liquidación" });
-            await expect(stepper.getByTestId("step")).toHaveCount(5);
-            const direction = await stepper.evaluate((el) => getComputedStyle(el).flexDirection);
-            expect(direction).toBe(isDesktop(page) ? "row" : "column");
+            const progress = page.getByRole("list", { name: "Avance de la liquidación" });
+            await expect(progress.getByTestId("step")).toHaveCount(5);
+            const columns = await progress.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+            expect(columns).toBe(isDesktop(page) ? 5 : 1);
+            await expect(page.getByTestId("history-row")).toHaveCount(1);
             await page.keyboard.press("Tab");
             await expect(page.locator(":focus")).toBeVisible();
         });
     }
+
+    for (const dark of [false, true]) {
+        test(`las notas de 200 caracteres no desbordan el resumen ni el historial en tema ${dark ? "oscuro" : "claro"}`, async ({
+            page,
+            request,
+        }) => {
+            const s = await seedBalancesScenario(request, page);
+            const created = await createViaApi(request, s.mariana, debt(s, "mariana", "ana", 1234, "N".repeat(200)));
+            expect((await transitionViaApi(request, s.ana, created.id, "notificada")).status).toBe(200);
+            expect(
+                (await transitionViaApi(request, s.mariana, created.id, "pagada_en_revision", "R".repeat(200))).status,
+            ).toBe(200);
+            await useTheme(page, dark);
+            await open(page, s.ana, `/liquidaciones/${created.id}`);
+            await expect(page.getByTestId("notes")).toHaveText(`Nota: ${"N".repeat(200)}`);
+            await expect(page.getByTestId("history-note").first()).toHaveText("R".repeat(200));
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+            for (const id of ["notes", "history-note"]) {
+                const box = await page.getByTestId(id).first().boundingBox();
+                const viewport = page.viewportSize();
+                expect(box).not.toBeNull();
+                expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(viewport?.width ?? 0);
+            }
+        });
+    }
+
+    test("el control de estado cambia con las flechas y el foco sigue la pestaña", async ({ page, request }) => {
+        const s = await seedBalancesScenario(request, page);
+        await open(page, s.ana, "/liquidaciones");
+        const pending = page.getByRole("tab", { name: "Pendientes" });
+        await pending.focus();
+        await page.keyboard.press("ArrowRight");
+        await expect(page).toHaveURL(/vista=cerradas/);
+        await expect(page.getByRole("tab", { name: "Cerradas" })).toBeFocused();
+        await expect(page.getByRole("tab", { name: "Cerradas" })).toHaveAttribute("aria-selected", "true");
+    });
+
+    test("«Volver al grupo» abre el panel del hogar en escritorio y la flecha de la cabecera lo hace en móvil", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBalancesScenario(request, page);
+        await open(page, s.ana, "/liquidaciones");
+        await expect(page.getByTestId("pair-row").first()).toBeVisible();
+        if (isDesktop(page)) {
+            await expect(page.getByTestId("back-to-group")).toHaveAttribute("href", `/grupo/${s.group.id}`);
+            await page.getByTestId("back-to-group").click();
+        } else {
+            await expect(page.getByTestId("back-to-group")).toBeHidden();
+            await page.getByRole("link", { name: "Volver a hogar" }).click();
+        }
+        await expect(page).toHaveURL(new RegExp(`/grupo/${s.group.id}$`));
+    });
+
+    test("el detalle conserva «Volver a liquidaciones» hacia su lista", async ({ page, request }) => {
+        const s = await seedBalancesScenario(request, page);
+        const created = await createViaApi(request, s.mariana, debt(s, "mariana", "ana", 900));
+        await open(page, s.ana, `/liquidaciones/${created.id}`);
+        await expect(page.getByTestId("detail-amount")).toBeVisible();
+        if (isDesktop(page)) {
+            await page.getByTestId("back-to-settlements").click();
+        } else {
+            await expect(page.getByTestId("back-to-settlements")).toBeHidden();
+            await page.getByRole("link", { name: "Volver a liquidaciones" }).click();
+        }
+        await expect(page).toHaveURL("/liquidaciones");
+    });
 
     test("con movimiento reducido no quedan elementos retenidos al actualizar y navegar", async ({ page, request }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });

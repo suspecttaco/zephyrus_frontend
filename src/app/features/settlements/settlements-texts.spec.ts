@@ -16,6 +16,43 @@ describe("SETTLEMENT_TEXTS", () => {
         expect(SETTLEMENT_TEXTS.pair(luis, me)).toBe("Luis → Tú");
     });
 
+    it("las frases móviles acortan al acreedor anónimo a «·xxxx» y conservan los nombres reales", () => {
+        const anonymous = person("Miembro ·30ad");
+        const other = person("Miembro ·6f85");
+        expect(SETTLEMENT_TEXTS.owesMobile(other, anonymous)).toBe("Miembro ·6f85 debe a ·30ad");
+        expect(SETTLEMENT_TEXTS.owesMobile(anonymous, me)).toBe("Miembro ·30ad te debe");
+        expect(SETTLEMENT_TEXTS.owesMobile(me, anonymous)).toBe("Debes a ·30ad");
+        expect(SETTLEMENT_TEXTS.owesMobile(luis, ana)).toBe("Luis debe a Ana");
+        expect(SETTLEMENT_TEXTS.owes(other, anonymous)).toBe("Miembro ·6f85 debe a Miembro ·30ad");
+    });
+
+    it("las cadenas del mockup de liquidaciones y de su detalle están tal cual", () => {
+        expect(SETTLEMENT_TEXTS.kicker("Familia Gómez")).toBe("Hogar · Familia Gómez");
+        expect(SETTLEMENT_TEXTS.kickerFallback).toBe("Hogar");
+        expect(SETTLEMENT_TEXTS.title).toBe("Saldos, plan mínimo y liquidaciones");
+        expect(SETTLEMENT_TEXTS.help).toBe(
+            "Saldos por pares, transferencias sugeridas para liquidar todo y seguimiento en cinco estados.",
+        );
+        expect(SETTLEMENT_TEXTS.shellTitle).toBe("Liquidaciones");
+        expect(SETTLEMENT_TEXTS.backToHome).toBe("Volver a hogar");
+        expect(SETTLEMENT_TEXTS.summaryLabel).toBe("Resumen de la liquidación");
+        expect(SETTLEMENT_TEXTS.amountToSettle).toBe("Monto a liquidar");
+        expect(SETTLEMENT_TEXTS.creationDate).toBe("Fecha de creación");
+        expect(SETTLEMENT_TEXTS.stepPending).toBe("Pendiente");
+        expect(SETTLEMENT_TEXTS.stepNone).toBe("—");
+        expect(SETTLEMENT_TEXTS.declareHelp).toBe(
+            "Declara el pago cuando hayas realizado la transferencia para pasar a revisión.",
+        );
+        expect(SETTLEMENT_TEXTS.createdOn("19 dic 2026")).toBe("Creada el 19 dic 2026");
+        expect(SETTLEMENT_TEXTS.stepMeta("Hoy", "Tú")).toBe("Hoy · Tú");
+    });
+
+    it("las líneas de nota bajo el resumen llevan su prefijo", () => {
+        expect(SETTLEMENT_TEXTS.noteLine("SPEI 1")).toBe("Nota: SPEI 1");
+        expect(SETTLEMENT_TEXTS.rejectedLine("No llegó")).toBe("Motivo: No llegó");
+        expect(SETTLEMENT_TEXTS.cancelledLine("Duplicado")).toBe("Motivo de la cancelación: Duplicado");
+    });
+
     it("pluraliza el titular del plan", () => {
         expect(SETTLEMENT_TEXTS.planHeadline(1)).toBe("1 transferencia");
         expect(SETTLEMENT_TEXTS.planHeadline(2)).toBe("2 transferencias");

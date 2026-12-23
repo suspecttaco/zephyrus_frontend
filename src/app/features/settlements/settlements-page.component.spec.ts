@@ -1,8 +1,9 @@
 import { TestBed } from "@angular/core/testing";
 import { MARIANA_ID, planPayments, triangleDirect, trianglePlan } from "@app/core/balances/balances-fixtures";
 import { ActiveGroup, type Member } from "@app/core/groups";
-import { ANA_ID, group, LUIS_ID, OTHER_GROUP_ID, REA_ID } from "@app/core/groups/group-fixtures";
+import { ANA_ID, group, GROUP_ID, LUIS_ID, OTHER_GROUP_ID, REA_ID } from "@app/core/groups/group-fixtures";
 import { settlementPage } from "@app/core/settlements/settlements-fixtures";
+import { HeaderContext } from "@app/shared";
 import { query } from "@app/testing/dom";
 import {
     answer,
@@ -41,8 +42,10 @@ const planSettle = (env: Pick<Env, "el">) => [
     ...env.el.querySelectorAll<HTMLAnchorElement>("a[data-testid='plan-settle']"),
 ];
 const refresh = (env: Pick<Env, "el">) => query(env.el, "[data-testid='refresh']");
-const sectionOf = (env: Pick<Env, "el">, labelledBy: string) =>
-    query(env.el, `section[aria-labelledby='${labelledBy}']`);
+const sectionOf = (env: Pick<Env, "el">, label: string) => query(env.el, `section[aria-label='${label}']`);
+
+const PLAN = "Plan mínimo de pagos";
+const LIST = "Liquidaciones";
 
 describe("marco y estados (R2)", () => {
     it("pinta el título, la ayuda, el hogar activo y «Actualizar»", async () => {
@@ -51,26 +54,85 @@ describe("marco y estados (R2)", () => {
         expect(text(query(env.el, "[data-testid='help']"))).toBe(
             "Saldos por pares, transferencias sugeridas para liquidar todo y seguimiento en cinco estados.",
         );
-        expect(env.el.textContent).toContain("Hogar: Familia Gómez");
+        expect(text(query(env.el, "[data-testid='settlements-kicker']"))).toBe("Hogar · Familia Gómez");
         expect(text(refresh(env))).toBe("Actualizar");
         expect(env.el.querySelectorAll("h1")).toHaveLength(1);
-        expect(env.el.querySelectorAll("section h2").length).toBeGreaterThanOrEqual(3);
+        expect(env.el.querySelectorAll("section h2").length).toBeGreaterThanOrEqual(4);
+    });
+
+    it("calca la apertura: tarjeta p-md/p-xl, h1 solo para lectores en móvil y h2 visual solo en móvil", async () => {
+        const env = await openList();
+        const opening = query(env.el, "[data-testid='settlements-opening']");
+        for (const name of [
+            "rounded-lg",
+            "border",
+            "p-gutter-md",
+            "md:p-gutter-xl",
+            "md:flex-row",
+            "md:justify-between",
+        ]) {
+            expect(opening.classList.contains(name)).toBe(true);
+        }
+        const h1 = query(opening, "h1");
+        expect(h1.classList.contains("max-md:sr-only")).toBe(true);
+        expect(h1.classList.contains("text-headline-lg")).toBe(true);
+        const h2 = query(opening, "h2");
+        expect(h2.classList.contains("md:hidden")).toBe(true);
+        expect(h2.classList.contains("text-display-lg-mobile")).toBe(true);
+        expect(text(h2)).toBe("Saldos, plan mínimo y liquidaciones");
+        expect(refresh(env).classList.contains("max-md:hidden")).toBe(true);
+    });
+
+    it("las dos columnas son lg:grid-cols-2: saldos y plan a la izquierda, liquidaciones a la derecha", async () => {
+        const env = await openList();
+        const grid = query(env.el, ".lg\\:grid-cols-2");
+        expect(grid.classList.contains("lg:grid-cols-2")).toBe(true);
+        expect(query(env.el, "zx-pair-balances").nextElementSibling?.tagName).toBe("ZX-SETTLE-PLAN");
+        expect(grid.lastElementChild?.tagName).toBe("ZX-SETTLEMENTS-LIST");
+    });
+
+    it("conecta la cabecera móvil: «Liquidaciones», «Volver a hogar» hacia el grupo activo y «Actualizar»", async () => {
+        const env = await openList();
+        const context = TestBed.inject(HeaderContext).value();
+        expect(context?.title).toBe("Liquidaciones");
+        expect(context?.backLabel).toBe("Volver a hogar");
+        expect(context?.backLink).toBe(`/grupo/${GROUP_ID}`);
+        expect(context?.action?.label).toBe("Actualizar");
+        expect(context?.action?.run).toBeDefined();
+        context?.action?.run?.();
+        await settle(env.fixture);
+        expect(refresh(env).getAttribute("aria-busy")).toBe("true");
+        await answer(env, listTable());
+    });
+
+    it("«Volver al grupo» abre el panel del hogar activo y, sin hogar, la lista de grupos", async () => {
+        const env = await openList();
+        const link = query(env.el, "[data-testid='back-to-group']");
+        expect(link.getAttribute("href")).toBe(`/grupo/${GROUP_ID}`);
+        expect(text(link)).toBe("Volver al grupo");
+        expect(link.parentElement?.classList.contains("max-md:hidden")).toBe(true);
+        resetBody();
+        const empty = await setup();
+        await flushGroups(empty, []);
+        expect(query(empty.el, "[data-testid='back-to-group']").getAttribute("href")).toBe("/grupo");
+        expect(TestBed.inject(HeaderContext).value()?.backLink).toBe("/grupo");
+        expect(TestBed.inject(HeaderContext).value()?.action).toBeUndefined();
     });
 
     it("cada bloque muestra su esqueleto con aria-busy mientras carga", async () => {
         const env = await setup();
         await flushGroups(env);
         expect(env.el.querySelector("#saldos-por-pares")?.getAttribute("aria-busy")).toBe("true");
-        expect(sectionOf(env, "plan-heading").getAttribute("aria-busy")).toBe("true");
-        expect(sectionOf(env, "list-heading").getAttribute("aria-busy")).toBe("true");
-        expect(env.el.querySelectorAll("zx-skeleton").length).toBeGreaterThanOrEqual(3);
+        expect(sectionOf(env, PLAN).getAttribute("aria-busy")).toBe("true");
+        expect(sectionOf(env, LIST).getAttribute("aria-busy")).toBe("true");
+        expect(env.el.querySelectorAll("zx-settlements-skeleton").length).toBeGreaterThanOrEqual(3);
         await answer(env, listTable());
         expect(env.el.querySelector("[aria-busy='true']")).toBeNull();
     });
 
     it("mientras ActiveGroup carga muestra el esqueleto de la página y no los bloques", async () => {
         const env = await setup();
-        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(env.el.querySelector("zx-settlements-skeleton")).not.toBeNull();
         expect(env.el.querySelector("zx-pair-balances")).toBeNull();
         expect(env.el.querySelector("[data-testid='refresh']")).toBeNull();
         env.http.match((r) => r.url === GROUPS_URL);
@@ -117,8 +179,8 @@ describe("marco y estados (R2)", () => {
 
     it.each([
         ["direct", "#saldos-por-pares"],
-        ["plan", "section[aria-labelledby='plan-heading']"],
-        ["list", "section[aria-labelledby='list-heading']"],
+        ["plan", `section[aria-label='${PLAN}']`],
+        ["list", `section[aria-label='${LIST}']`],
     ])(
         "si %s falla con 500 solo ese bloque muestra el error y su «Reintentar» repite solo su consulta",
         async (key, selector) => {
@@ -127,8 +189,8 @@ describe("marco y estados (R2)", () => {
             expect(block.querySelector("zx-error-state")).not.toBeNull();
             for (const other of [
                 "#saldos-por-pares",
-                "section[aria-labelledby='plan-heading']",
-                "section[aria-labelledby='list-heading']",
+                `section[aria-label='${PLAN}']`,
+                `section[aria-label='${LIST}']`,
             ]) {
                 if (other !== selector) {
                     expect(query(env.el, other).querySelector("zx-error-state")).toBeNull();
@@ -151,7 +213,7 @@ describe("marco y estados (R2)", () => {
         refresh(env).click();
         await settle(env.fixture);
         expect(env.el.querySelector("[data-testid='pair-row']")).not.toBeNull();
-        expect(env.el.querySelector("zx-skeleton")).toBeNull();
+        expect(env.el.querySelector("zx-settlements-skeleton")).toBeNull();
         expect(refresh(env).getAttribute("aria-busy")).toBe("true");
         const seen = await answer(env, listTable());
         expect(Object.fromEntries(Object.entries(seen).map(([key, value]) => [key, value.length]))).toEqual({
@@ -194,7 +256,7 @@ describe("marco y estados (R2)", () => {
         TestBed.tick();
         await settle(env.fixture);
         expect(env.el.querySelector("[data-testid='pair-row']")).toBeNull();
-        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(env.el.querySelector("zx-settlements-skeleton")).not.toBeNull();
         const base = `/api/v1/grupos/${OTHER_GROUP_ID}`;
         env.http.expectOne(`${base}/balance`).flush({ data: [] });
         env.http.expectOne(`${base}/deudas`).flush({ data: [] });
@@ -204,7 +266,7 @@ describe("marco y estados (R2)", () => {
         list.flush(settlementPage([]));
         env.http.match((r) => r.url.includes("/miembros"));
         await settle(env.fixture);
-        expect(env.el.textContent).toContain("Hogar: Vacaciones");
+        expect(text(query(env.el, "[data-testid='settlements-kicker']"))).toBe("Hogar · Vacaciones");
     });
 
     it("un 403 de «balance» descarta el hogar y pasa al siguiente o a «sin hogar»", async () => {
@@ -218,7 +280,7 @@ describe("marco y estados (R2)", () => {
         TestBed.tick();
         await settle(env.fixture);
         expect(env.el.querySelector("[data-testid='pair-row']")).toBeNull();
-        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(env.el.querySelector("zx-settlements-skeleton")).not.toBeNull();
         env.http.match(() => true);
     });
 
@@ -257,8 +319,6 @@ describe("saldos por pares (R3)", () => {
             `/liquidaciones/nueva?de=${MARIANA_ID}&a=${ANA_ID}`,
             `/liquidaciones/nueva?de=${MARIANA_ID}&a=${LUIS_ID}`,
         ]);
-        expect(pairRows(env)[0].classList.contains("border-primary")).toBe(true);
-        expect(pairRows(env)[1].classList.contains("border-primary")).toBe(false);
     });
 
     it("conjuga «te debe» cuando la sesión es acreedora y la acreedora sin gestión solo ve «Lo registra»", async () => {
@@ -369,7 +429,7 @@ describe("plan mínimo (R4)", () => {
         expect(text(query(env.el, "[data-testid='plan-steps']"))).toContain(
             "Este pago no se puede registrar tal cual: salda primero tus saldos por pares.",
         );
-        const planSection = sectionOf(env, "plan-heading");
+        const planSection = sectionOf(env, PLAN);
         const anchor = [...planSection.querySelectorAll("a")].find((a) => text(a) === "Ver saldos por pares");
         expect(anchor?.getAttribute("href")).toBe("#saldos-por-pares");
         expect(planSection.querySelectorAll("button")).toHaveLength(0);
@@ -390,7 +450,7 @@ describe("plan mínimo (R4)", () => {
             direct: { body: { data: triangleDirect() } },
         });
         expect(planSettle(triangle)).toHaveLength(0);
-        expect(sectionOf(triangle, "plan-heading").querySelectorAll("button")).toHaveLength(0);
+        expect(sectionOf(triangle, PLAN).querySelectorAll("button")).toHaveLength(0);
     });
 
     it("el lector no ve acciones de pago", async () => {
@@ -409,7 +469,7 @@ describe("plan mínimo (R4)", () => {
         expect(planRows(env)).toHaveLength(2);
         expect(planSettle(env)).toHaveLength(0);
         expect(env.el.querySelector("[data-testid='plan-mark']")).toBeNull();
-        expect(text(query(sectionOf(env, "plan-heading"), "zx-alert"))).toContain(
+        expect(text(query(sectionOf(env, PLAN), "zx-alert"))).toContain(
             "No se pudo comprobar qué pagos se pueden saldar directamente.",
         );
     });
@@ -424,7 +484,7 @@ describe("plan mínimo (R4)", () => {
 
     it("«deudas» con 500 muestra el error del bloque y deja los demás intactos", async () => {
         const env = await openList(as("rea"), { plan: { fail: 500 } });
-        expect(sectionOf(env, "plan-heading").querySelector("zx-error-state")).not.toBeNull();
+        expect(sectionOf(env, PLAN).querySelector("zx-error-state")).not.toBeNull();
         expect(pairRows(env)).toHaveLength(3);
         expect(env.el.querySelector("[data-testid='settlement-link']")).not.toBeNull();
     });
@@ -482,15 +542,85 @@ describe("permisos, privacidad y frescura (R11, R12)", () => {
 });
 
 describe("nombres (R13)", () => {
-    it("sin nombre conocido usa «Miembro ·xxxx» con avatar neutro, y «Tú» para la sesión", async () => {
+    it("sin nombre conocido usa «Miembro ·xxxx» con avatar neutro de iniciales hexadecimales, y «Tú» para la sesión", async () => {
         const env = await openList({ ...as("rea"), names: false });
         expect(sentences(env)[0]).toBe("Miembro ·7a8b debe a Miembro ·a1b2");
-        const avatars = [...pairRows(env)[0].querySelectorAll("zx-avatar")].map((node) => node.className);
-        expect(avatars.every((name) => name.includes("bg-surface-container"))).toBe(true);
+        const avatar = query(pairRows(env)[0], "zx-avatar");
+        expect(avatar.classList.contains("bg-surface-container")).toBe(true);
+        expect(avatar.textContent.trim()).toBe("7A");
         resetBody();
         const withNames = await openList(as("rea"));
-        const known = [...pairRows(withNames)[0].querySelectorAll("zx-avatar")].map((node) => node.className);
-        expect(known.every((name) => name.includes("bg-primary"))).toBe(true);
-        expect(pairRows(withNames)[0].querySelector("zx-avatar")?.textContent.trim()).toBe("M");
+        expect(query(pairRows(withNames)[0], "zx-avatar").textContent.trim()).toBe("M");
+    });
+
+    it("la frase móvil acorta al acreedor a «·xxxx» y conserva «te debe» y «Debes a»", async () => {
+        const anonymous = await openList({ ...as("rea"), names: false });
+        const mobile = (env: Pick<Env, "el">) =>
+            [...env.el.querySelectorAll("[data-testid='pair-sentence-mobile']")].map((node) => text(node));
+        expect(mobile(anonymous)[0]).toBe("Miembro ·7a8b debe a ·a1b2");
+        resetBody();
+        const mariana = await openList(as("mariana"));
+        expect(mobile(mariana)).toEqual(["Debes a Ana", "Luis debe a Ana", "Debes a Luis"]);
+        resetBody();
+        const ana = await openList(as("ana"));
+        expect(mobile(ana)[0]).toBe("Mariana te debe");
+    });
+});
+
+describe("calca de saldos y plan (R16)", () => {
+    it("cada par es una fila rounded-md con avatar de 32 px, importe mono y «Saldar» de 36 px en escritorio y 44 px en móvil", async () => {
+        const env = await openList(as("ana"));
+        const row = pairRows(env)[0];
+        for (const name of ["rounded-md", "border", "bg-surface-container-low", "p-gutter-md", "items-center"]) {
+            expect(row.classList.contains(name)).toBe(true);
+        }
+        const avatar = query(row, "zx-avatar");
+        expect(avatar.classList.contains("w-8")).toBe(true);
+        expect(avatar.classList.contains("text-label-sm")).toBe(true);
+        const amount = query(row, "[data-testid='pair-amount']");
+        for (const name of ["font-mono", "text-title-md", "font-medium", "tabular-nums"]) {
+            expect(amount.classList.contains(name)).toBe(true);
+        }
+        const settle = query(row, "[data-testid='pair-settle']");
+        expect(settle.classList.contains("md:min-h-9")).toBe(true);
+        expect(settle.classList.contains("min-h-11")).toBe(true);
+        expect(settle.classList.contains("rounded-full")).toBe(true);
+        expect(settle.classList.contains("bg-primary")).toBe(true);
+        expect(text(settle)).toBe("Saldar");
+    });
+
+    it("las secciones son tarjetas rounded-lg con p-md en móvil y p-lg en escritorio y llevan su aria-label", async () => {
+        const env = await openList(as("ana"));
+        for (const label of ["Saldos por pares", PLAN, LIST]) {
+            const section = sectionOf(env, label);
+            expect(section.classList.contains("rounded-lg")).toBe(true);
+            expect(section.classList.contains("p-gutter-md")).toBe(true);
+            expect(section.classList.contains("md:p-gutter-lg")).toBe(true);
+        }
+    });
+
+    it("la fila del plan lleva la marca con icono, «Saldar $X» de 36 px y la leyenda parcial en label-sm", async () => {
+        const env = await openList(as("mariana"));
+        const row = planRows(env)[0];
+        expect(row.classList.contains("rounded-md")).toBe(true);
+        const mark = query(row, "[data-testid='plan-mark']");
+        expect(mark.classList.contains("text-label-sm")).toBe(true);
+        expect(mark.classList.contains("bg-warning-container")).toBe(true);
+        expect(mark.querySelector(".material-symbols-outlined")?.textContent).toBe("hourglass_top");
+        const settle = query(row, "[data-testid='plan-settle']");
+        expect(settle.classList.contains("md:min-h-9")).toBe(true);
+        expect(query(row, "[data-testid='plan-partial-hint']").classList.contains("text-label-sm")).toBe(true);
+        expect(query(env.el, "[data-testid='plan-note']").classList.contains("text-label-sm")).toBe(true);
+    });
+
+    it("la frase de saldos y el par del plan cortan palabras largas y las columnas pueden encogerse", async () => {
+        const env = await openList(as("rea"));
+        for (const testid of ["pair-sentence", "plan-pair"]) {
+            expect(query(env.el, `[data-testid='${testid}']`).classList.contains("[overflow-wrap:anywhere]")).toBe(
+                true,
+            );
+        }
+        expect(query(env.el, "zx-pair-balances").classList.contains("min-w-0")).toBe(true);
+        expect(query(env.el, "zx-settle-plan").classList.contains("min-w-0")).toBe(true);
     });
 });

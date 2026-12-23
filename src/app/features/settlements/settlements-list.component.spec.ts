@@ -24,7 +24,10 @@ const rows = (env: Pick<Env, "el">) => [...env.el.querySelectorAll<HTMLElement>(
 const tab = (env: Pick<Env, "el">, name: string) =>
     pick([...env.el.querySelectorAll<HTMLElement>("[role='tab']")], (node) => text(node) === name);
 const chip = (env: Pick<Env, "el">, name: string) =>
-    pick([...env.el.querySelectorAll<HTMLElement>("zx-chip-group button")], (node) => text(node) === name);
+    pick(
+        [...env.el.querySelectorAll<HTMLElement>("zx-settlements-filters [role='group'] button")],
+        (node) => text(node) === name,
+    );
 
 async function reload(env: Env, replies: Replies = {}) {
     await settle(env.fixture);
@@ -54,26 +57,44 @@ describe("lista de liquidaciones (R6)", () => {
         expect(text(query(first, "zx-settlement-status"))).toBe("Calculada");
         expect(text(query(first, "[data-testid='settlement-amount']"))).toBe("$40.00");
         expect(first.getAttribute("href")).toMatch(/^\/liquidaciones\/11111111-1111-4111-8111-1111111111/);
-        const review = rows(env)[2];
-        expect(text(query(review, "[data-testid='settlement-dates']"))).toContain("Pago declarado el");
-        expect(text(query(rows(env)[3], "[data-testid='settlement-dates']"))).toContain("Verificada el");
+        expect(text(query(first, "[data-testid='settlement-dates']"))).toBe("1 dic");
         expect(env.el.querySelectorAll("ul[aria-label='Liquidaciones del hogar']")).toHaveLength(1);
     });
 
-    it("las fechas de declaración y verificación son absolutas aunque sean de hoy", async () => {
-        const today = "2026-12-15T15:00:00.000Z";
-        const env = await openList(
-            {},
-            {
-                list: {
-                    body: settlementPage([settlementIn("VERIFIED_SETTLED", { paidAt: today, verifiedAt: today })]),
-                },
-            },
-        );
-        const dates = text(query(env.el, "[data-testid='settlement-dates']"));
-        expect(dates).toContain("Pago declarado el 15 dic 2026");
-        expect(dates).toContain("Verificada el 15 dic 2026");
-        expect(dates).not.toContain("el Hoy");
+    it("la fila calca el mockup: enlace con borde, avatar de 36 px, estado y fecha sin las fechas de pago", async () => {
+        const env = await openList({ me: MARIANA_ID, name: "Mariana" });
+        const review = rows(env)[2];
+        for (const name of ["rounded-md", "border", "p-gutter-md", "bg-surface-container-low", "justify-between"]) {
+            expect(review.classList.contains(name)).toBe(true);
+        }
+        const avatar = query(review, "zx-avatar");
+        expect(avatar.classList.contains("w-9")).toBe(true);
+        expect(avatar.classList.contains("bg-primary")).toBe(true);
+        expect(query(review, "[data-testid='settlement-dates']").classList.contains("text-label-sm")).toBe(true);
+        expect(text(query(review, "[data-testid='settlement-dates']"))).not.toContain("Pago declarado");
+        expect(query(review, "[data-testid='settlement-amount']").classList.contains("font-mono")).toBe(true);
+    });
+
+    it("el chip de estado usa primary-container en «Notificada» con su icono de 14 px", async () => {
+        const env = await openList({ me: LUIS_ID, name: "Luis" });
+        const chip = query(rows(env)[1], "[data-testid='status-badge']");
+        expect(chip.classList.contains("bg-primary-container")).toBe(true);
+        expect(chip.classList.contains("py-0.5")).toBe(true);
+        expect(chip.querySelector(".material-symbols-outlined")?.textContent).toBe("notifications");
+    });
+
+    it("el avatar de un deudor ajeno es neutro y lleva las iniciales hexadecimales sin nombre conocido", async () => {
+        const env = await openList({ me: LUIS_ID, name: "Luis", names: false });
+        const avatar = query(rows(env)[0], "zx-avatar");
+        expect(avatar.classList.contains("bg-surface-container")).toBe(true);
+        expect(avatar.textContent.trim()).toMatch(/^[0-9A-F]{2}$/);
+    });
+
+    it("un nombre de 200 caracteres se parte sin desbordar la fila", async () => {
+        const env = await openList({ me: LUIS_ID, name: "Luis", names: false });
+        const pair = query(rows(env)[0], "[data-testid='settlement-pair']");
+        expect(pair.classList.contains("[overflow-wrap:anywhere]")).toBe(true);
+        expect(rows(env)[0].parentElement?.classList.contains("min-w-0")).toBe(true);
     });
 
     it("las filas entran escalonadas con el índice acotado", async () => {
@@ -114,14 +135,6 @@ describe("lista de liquidaciones (R6)", () => {
         ]);
     });
 
-    it("las filas propias se resaltan con fondo y las ajenas no", async () => {
-        const env = await openList({ me: LUIS_ID, name: "Luis" });
-        expect(rows(env).every((row) => !row.classList.contains("bg-surface-container-low"))).toBe(true);
-        resetBody();
-        const own = await openList({ me: MARIANA_ID, name: "Mariana" });
-        expect(rows(own).every((row) => row.classList.contains("bg-surface-container-low"))).toBe(true);
-    });
-
     it("cambiar a «Cerradas» pide pendiente=false y deja la vista en la URL", async () => {
         const env = await openList();
         tab(env, "Cerradas").click();
@@ -157,9 +170,8 @@ describe("lista de liquidaciones (R6)", () => {
             { url: "/liquidaciones?participacion=cobro" },
             { list: { body: settlementPage(oneOfEach(), { total: 45, totalPages: 3 }) } },
         );
-        expect(env.el.querySelector("zx-pagination")).not.toBeNull();
-        const next = [...env.el.querySelectorAll("zx-pagination button")].find((b) => text(b).includes("Siguiente"));
-        (next as HTMLElement).click();
+        expect(env.el.querySelector("zx-movements-pager")).not.toBeNull();
+        query(env.el, "[data-testid='pager-next']").click();
         const seen = await reload(env, {
             list: { body: settlementPage(oneOfEach(), { page: 2, total: 45, totalPages: 3 }) },
         });
@@ -170,7 +182,7 @@ describe("lista de liquidaciones (R6)", () => {
 
     it("sin más de una página no hay paginación", async () => {
         const env = await openList();
-        expect(env.el.querySelector("zx-pagination")).toBeNull();
+        expect(env.el.querySelector("zx-movements-pager")).toBeNull();
     });
 
     it("una página fuera de rango vuelve a la última sin dejar la anterior en el historial", async () => {
@@ -222,5 +234,54 @@ describe("lista de liquidaciones (R6)", () => {
         const panel = query(env.el, "[role='tabpanel']");
         expect(panel.getAttribute("aria-labelledby")).toBe("settlements-tab-pendientes");
         expect(tab(env, "Pendientes").getAttribute("aria-controls")).toBe(panel.id);
+    });
+
+    it("el control de estado y los chips calcan el mockup (píldora de dos columnas, chips con y sin borde)", async () => {
+        const env = await openList();
+        const list = query(env.el, "[role='tablist']");
+        for (const name of ["grid", "grid-cols-2", "rounded-full", "p-1", "bg-surface-container"]) {
+            expect(list.classList.contains(name)).toBe(true);
+        }
+        expect(tab(env, "Pendientes").classList.contains("bg-surface")).toBe(true);
+        expect(tab(env, "Pendientes").classList.contains("shadow-sm")).toBe(true);
+        expect(tab(env, "Cerradas").classList.contains("shadow-sm")).toBe(false);
+        expect(chip(env, "Todas").classList.contains("bg-primary")).toBe(true);
+        expect(chip(env, "Todas").classList.contains("border")).toBe(false);
+        expect(chip(env, "Las que pago").classList.contains("border-outline-variant")).toBe(true);
+        expect(chip(env, "Las que pago").classList.contains("min-h-11")).toBe(true);
+        expect(chip(env, "Las que pago").classList.contains("md:py-1.5")).toBe(true);
+    });
+
+    it("las flechas cambian de pestaña y activan; Inicio y Fin saltan a los extremos", async () => {
+        const env = await openList();
+        const press = (key: string) =>
+            tab(env, text(query(env.el, "[role='tab'][aria-selected='true']"))).dispatchEvent(
+                new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+            );
+        press("ArrowRight");
+        await reload(env);
+        expect(env.router.url).toContain("vista=cerradas");
+        expect(tab(env, "Cerradas").getAttribute("aria-selected")).toBe("true");
+        expect(tab(env, "Pendientes").getAttribute("tabindex")).toBe("-1");
+        press("Home");
+        await reload(env);
+        expect(env.router.url).not.toContain("vista=");
+        expect(tab(env, "Pendientes").getAttribute("aria-selected")).toBe("true");
+    });
+
+    it("las flechas mueven el foco entre chips sin cambiar el filtro", async () => {
+        const env = await openList();
+        chip(env, "Todas").focus();
+        chip(env, "Todas").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        expect(document.activeElement).toBe(chip(env, "Las que pago"));
+        expect(chip(env, "Todas").getAttribute("aria-pressed")).toBe("true");
+        expect(env.router.url).not.toContain("participacion");
+    });
+
+    it("mientras la lista carga muestra las filas de esqueleto y no la paginación", async () => {
+        const env = await openList({}, { list: "hold" });
+        expect(query(env.el, "[role='tabpanel'] zx-settlements-skeleton").getAttribute("aria-busy")).toBe("true");
+        expect(env.el.querySelector("zx-movements-pager")).toBeNull();
+        env.http.match(() => true);
     });
 });

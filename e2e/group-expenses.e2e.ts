@@ -114,6 +114,7 @@ test.describe("gastos del grupo: alta y lectura", () => {
         test.skip(test.info().project.name === "mobile", "En móvil el regreso es la flecha de la cabecera");
         const { ana, group } = await home(request, page);
         await open(page, ana, "/gastos-grupo");
+        await expect(page.getByTestId("back-to-group")).toHaveAttribute("href", `/grupo/${group.id}`);
         await page.getByTestId("back-to-group").click();
         await expect(page).toHaveURL(`/grupo/${group.id}`);
     });

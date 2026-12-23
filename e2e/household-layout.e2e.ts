@@ -6,7 +6,7 @@ import type { SeededExpense } from "./support/expenses";
 import { groupsApi, idOf } from "./support/groups";
 import { createDebtViaApi } from "./support/household-debts";
 import { peopleApi } from "./support/people";
-import { createViaApi } from "./support/settlements";
+import { createViaApi, transitionViaApi } from "./support/settlements";
 import { shoppingApi } from "./support/shopping-lists";
 import { newUser, registerViaApi, type TestUser } from "./support/users";
 
@@ -284,6 +284,18 @@ test.describe("hogar: medidas de grupos y miembros", () => {
     });
 });
 
+async function seedSharedExpenses(s: Scenario, count: number) {
+    for (let index = 1; index <= count; index++) {
+        await s.expenses.ana.create({
+            groupId: s.group.id,
+            categoryId: s.categories["Alimentos"] ?? "",
+            description: `Gasto ${String(index).padStart(2, "0")}`,
+            amountInCents: 1000,
+            participants: [s.ana.id, s.luis.id, s.mariana.id],
+        });
+    }
+}
+
 // Topes = medida (con el vínculo «Volver al grupo» desde 768 px) + 5 %, redondeado hacia arriba.
 const VOLUME_CAPS = {
     gastos3: { content: { 412: 592, 768: 627, 1280: 627, 1440: 627, 1920: 627 } },
@@ -303,17 +315,7 @@ test.describe("hogar: medidas de gastos y balances con volumen", () => {
         test.skip(info.project.name !== "desktop", "Cada ancho se fija con setViewportSize en un solo proyecto");
         test.setTimeout(900_000);
         const report: string[] = [];
-        const seedExpenses = async (s: Scenario, count: number) => {
-            for (let index = 1; index <= count; index++) {
-                await s.expenses.ana.create({
-                    groupId: s.group.id,
-                    categoryId: s.categories["Alimentos"] ?? "",
-                    description: `Gasto ${String(index).padStart(2, "0")}`,
-                    amountInCents: 1000,
-                    participants: [s.ana.id, s.luis.id, s.mariana.id],
-                });
-            }
-        };
+        const seedExpenses = seedSharedExpenses;
         const measureAs = async (user: TestUser, surfaces: Surface[]) => {
             const context = await browser.newContext({ baseURL: info.project.use.baseURL });
             const target = await context.newPage();
@@ -344,6 +346,83 @@ test.describe("hogar: medidas de gastos y balances con volumen", () => {
         await measureAs(triangle.luis, [
             { name: "balances-30", url: "/balances", ready: mainContent, caps: VOLUME_CAPS.balances30 },
             { name: "mi-parte-30", url: "/balances/mi-parte", ready: mainContent, caps: VOLUME_CAPS.miParte30 },
+        ]);
+        info.annotations.push({ type: "medidas", description: report.join(" | ") });
+    });
+});
+
+// Topes = medida de navegador + 5 %, redondeado hacia arriba. El detalle se mide con la referencia de pago «SPEI 1» en el historial.
+const SETTLEMENT_CAPS = {
+    few: {
+        doc: { 412: 1915, 768: 1808, 1280: 1171, 1440: 1171, 1920: 1171 },
+        content: { 412: 1659, 768: 1533, 1280: 999, 1440: 999, 1920: 999 },
+    },
+    detail: {
+        doc: { 412: 1732, 768: 1268, 1280: 1169, 1440: 1169, 1920: 1169 },
+        content: { 412: 1468, 768: 1003, 1280: 989, 1440: 989, 1920: 989 },
+    },
+    many: {
+        doc: { 412: 4307, 768: 3807, 1280: 2914, 1440: 2914, 1920: 2914 },
+        content: { 412: 4051, 768: 3533, 1280: 2724, 1440: 2724, 1920: 2724 },
+    },
+} satisfies Record<string, Caps>;
+
+test.describe("hogar: medidas de liquidaciones con volumen", () => {
+    test("alto de la lista con 3 y 20 liquidaciones con triángulo de tres participantes y del detalle con historial", async ({
+        page,
+        request,
+        browser,
+    }, info) => {
+        test.skip(info.project.name !== "desktop", "Cada ancho se fija con setViewportSize en un solo proyecto");
+        test.setTimeout(900_000);
+        const report: string[] = [];
+        const measureAs = async (user: TestUser, surfaces: Surface[]) => {
+            const context = await browser.newContext({ baseURL: info.project.use.baseURL });
+            const target = await context.newPage();
+            await mockUnreadCount(target, 0);
+            await signIn(target, user);
+            await measureSurfaces(target, surfaces, report);
+            await context.close();
+        };
+        const seedSettlements = async (s: Scenario, count: number) => {
+            const ids: string[] = [];
+            for (let index = 1; index <= count; index++) {
+                const created = await createViaApi(request, s.mariana, {
+                    groupId: s.group.id,
+                    fromUserId: s.mariana.id,
+                    toUserId: s.ana.id,
+                    amountInCents: 100 + index,
+                });
+                expect(created.status, `siembra de la liquidación ${String(index)}`).toBe(201);
+                ids.push(created.id);
+            }
+            return ids;
+        };
+
+        const few = await seedBalancesScenario(request, page, { withExpenses: false });
+        await seedSharedExpenses(few, 3);
+        await seedTriangle(few);
+        const [firstId] = await seedSettlements(few, 3);
+        expect((await transitionViaApi(request, few.ana, firstId, "notificada")).status).toBe(200);
+        expect((await transitionViaApi(request, few.mariana, firstId, "pagada_en_revision", "SPEI 1")).status).toBe(
+            200,
+        );
+        await measureAs(few.ana, [
+            { name: "liquidaciones-3", url: "/liquidaciones", ready: mainContent, caps: SETTLEMENT_CAPS.few },
+            {
+                name: "liquidacion-detalle",
+                url: `/liquidaciones/${firstId}`,
+                ready: mainContent,
+                caps: SETTLEMENT_CAPS.detail,
+            },
+        ]);
+
+        const many = await seedBalancesScenario(request, page, { withExpenses: false });
+        await seedSharedExpenses(many, 3);
+        await seedTriangle(many);
+        await seedSettlements(many, 20);
+        await measureAs(many.ana, [
+            { name: "liquidaciones-20", url: "/liquidaciones", ready: mainContent, caps: SETTLEMENT_CAPS.many },
         ]);
         info.annotations.push({ type: "medidas", description: report.join(" | ") });
     });

@@ -187,10 +187,12 @@ test.describe("volver al grupo", () => {
         test.skip(test.info().project.name === "mobile", "En móvil el regreso es la flecha de la cabecera");
         const s = await seedBalancesScenario(request, page);
         await open(page, s.ana, "/balances");
+        await expect(page.getByTestId("back-to-group")).toHaveAttribute("href", `/grupo/${s.group.id}`);
         await expect(page.getByTestId("back-to-group")).toHaveText(/Volver al grupo/);
         await page.getByTestId("back-to-group").click();
         await expect(page).toHaveURL(`/grupo/${s.group.id}`);
         await page.goto("/balances/mi-parte");
+        await expect(page.getByTestId("back-to-group")).toHaveAttribute("href", `/grupo/${s.group.id}`);
         await page.getByTestId("back-to-group").click();
         await expect(page).toHaveURL(`/grupo/${s.group.id}`);
     });

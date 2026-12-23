@@ -362,7 +362,7 @@ test.describe("grupo familiar: hogar activo", () => {
         await page.goto("/balances");
         await expect(page.getByTestId("help")).toContainText("Alfa");
         await page.goto("/liquidaciones");
-        await expect(page.getByText("Hogar: Alfa")).toBeVisible();
+        await expect(page.getByTestId("settlements-kicker")).toHaveText("Hogar · Alfa");
     });
 
     test("en la cabecera de escritorio y en la hoja «Más» ya no hay selector de hogar", async ({ page, request }) => {

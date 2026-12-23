@@ -13,6 +13,9 @@ export type TouchAxis = "width" | "height" | "both";
 // Medidas del mockup: desde 768 px botones y chips de 32 px; en móvil (inicio_m_vil) cada botón, pastilla y enlace de acción lleva min-h-11 (44 px).
 export const DESKTOP_CONTROL_MIN = 32;
 
+// Excepción del mockup de liquidaciones: la píldora y los chips de escritorio miden py-1.5 + label-md (28 px); en móvil siguen en 44 px.
+export const MOCKUP_CHIP_MIN = 28;
+
 export function controlMin(project: string): number {
     return project === "mobile" ? TOUCH_TARGET_MIN : DESKTOP_CONTROL_MIN;
 }

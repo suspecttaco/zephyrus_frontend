@@ -57,12 +57,24 @@ describe("AvatarComponent", () => {
         ["md", "w-8", "h-8"],
         ["lg", "w-11", "h-11"],
         ["xl", "w-10", "h-10"],
+        ["pair", "w-8", "h-8"],
+        ["row", "w-9", "h-9"],
     ] as const)("tamaño %s", (size, width, height) => {
         const { fixture, host, avatar } = setup();
         host.size.set(size);
         fixture.detectChanges();
         expect(avatar.classList.contains(width)).toBe(true);
         expect(avatar.classList.contains(height)).toBe(true);
+    });
+
+    it.each([
+        ["pair", "text-label-sm"],
+        ["row", "text-label-sm"],
+    ] as const)("el tamaño %s usa %s como el mockup", (size, label) => {
+        const { fixture, host, avatar } = setup();
+        host.size.set(size);
+        fixture.detectChanges();
+        expect(avatar.classList.contains(label)).toBe(true);
     });
 
     it("tono neutral y sin nombre muestra «?»", () => {
