@@ -97,6 +97,35 @@ describe("toApiError", () => {
         expect(Object.hasOwn(error.details[0], "availableInCents")).toBe(kept);
     });
 
+    it.each([
+        "split_mismatch",
+        "unknown_category",
+        "not_a_member",
+        "group_deleted",
+        "unknown_shopping_list",
+        "split_required",
+        "share_below_minimum",
+    ])("conserva la reason %s con su field y su message", (reason) => {
+        const error = toApiError(
+            httpError(
+                422,
+                backendBody("unprocessable_entity", [{ field: "split", reason, message: "English message." }]),
+            ),
+        );
+        expect(error.details).toEqual([{ field: "split", reason, message: "English message." }]);
+    });
+
+    it.each([["desconocida"], [7], [null], [{}], [""]])("omite la reason %j sin perder el detalle", (reason) => {
+        const error = toApiError(
+            httpError(
+                422,
+                backendBody("unprocessable_entity", [{ field: "split", reason, message: "English message." }]),
+            ),
+        );
+        expect(error.details).toEqual([{ field: "split", message: "English message." }]);
+        expect(Object.hasOwn(error.details[0], "reason")).toBe(false);
+    });
+
     it("un 409 de fondos sin details o con details que no es lista no inventa el importe", () => {
         expect(toApiError(httpError(409, backendBody("credit_limit_exceeded"))).details).toEqual([]);
         expect(toApiError(httpError(409, backendBody("credit_limit_exceeded", { field: "a" }))).details).toEqual([]);

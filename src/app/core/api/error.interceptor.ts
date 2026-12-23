@@ -1,6 +1,7 @@
 import { HttpErrorResponse, type HttpInterceptorFn } from "@angular/common/http";
 import { catchError, from, switchMap, throwError, type Observable } from "rxjs";
 import { ApiError, isBackendErrorCode, type ApiErrorDetail } from "./api-error";
+import { isExpenseRejectionReason } from "./expense-rejection";
 
 export function toApiError(error: unknown): ApiError {
     if (error instanceof ApiError) {
@@ -86,15 +87,23 @@ function parseDetails(details: unknown): ApiErrorDetail[] {
         if (typeof item !== "object" || item === null) {
             return [];
         }
-        const { field, message, availableInCents } = item as {
+        const { field, message, availableInCents, reason } = item as {
             field?: unknown;
             message?: unknown;
             availableInCents?: unknown;
+            reason?: unknown;
         };
         if (typeof field !== "string" || typeof message !== "string") {
             return [];
         }
-        return [isAmountInCents(availableInCents) ? { field, message, availableInCents } : { field, message }];
+        return [
+            {
+                field,
+                message,
+                ...(isAmountInCents(availableInCents) ? { availableInCents } : {}),
+                ...(isExpenseRejectionReason(reason) ? { reason } : {}),
+            },
+        ];
     });
 }
 

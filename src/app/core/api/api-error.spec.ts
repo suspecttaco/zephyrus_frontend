@@ -34,6 +34,13 @@ describe("ApiError", () => {
         expect(assignable.availableInCents).toBe(0);
     });
 
+    it("un detalle con reason del esquema generado es asignable a ApiErrorDetail", () => {
+        type SchemaDetail = NonNullable<components["schemas"]["Error"]["error"]["details"]>[number];
+        const detail = { field: "split", message: "m", reason: "split_mismatch" } satisfies SchemaDetail;
+        const assignable: ApiErrorDetail = detail;
+        expect(assignable.reason).toBe("split_mismatch");
+    });
+
     it("cada código del backend tiene texto y los dos sintéticos también", () => {
         expect(Object.keys(ERROR_MESSAGES).sort()).toEqual(
             [...Object.keys(BACKEND_ERROR_CODES), "network_error", "unexpected_error"].sort(),

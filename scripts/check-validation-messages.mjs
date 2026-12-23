@@ -1,10 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { compareExpenseRejections, readExpenseRejectionMessages } from "./expense-rejection-messages.mjs";
 
 const BACKEND_FILE = resolve(import.meta.dirname, "../../backend/src/presentation/request-validation.ts");
 const HTTP_FILE = resolve(import.meta.dirname, "../../backend/src/presentation/http.ts");
 const PAY_INSTALLMENT_FILE = resolve(import.meta.dirname, "../../backend/src/application/use-cases/pay-installment.ts");
+const REJECTION_FILE = resolve(import.meta.dirname, "../src/app/core/api/expense-rejection.ts");
 const FIXTURE_FILE = resolve(import.meta.dirname, "../src/app/core/api/validation-messages.fixture.ts");
 
 function functionBody(source, name) {
@@ -62,6 +64,7 @@ try {
     if (!transferBlock) {
         throw new Error("No se encontró TRANSFER_FIELD_MESSAGES en http.ts");
     }
+    const rejections = readExpenseRejectionMessages(httpSource);
     const bounds = new Set();
     const fixed = new Set([fallback[1]]);
     for (const match of customBlock[1].matchAll(/:\s*"([^"]*)"/g)) {
@@ -100,7 +103,12 @@ try {
         units: [...fixture.BACKEND_BOUND_UNITS].sort(),
     };
 
-    const differences = [];
+    const { EXPENSE_REJECTION_REASONS } = await import(pathToFileURL(REJECTION_FILE).href);
+    const differences = compareExpenseRejections(
+        rejections,
+        EXPENSE_REJECTION_REASONS,
+        fixture.BACKEND_EXPENSE_REJECTION_MESSAGES,
+    );
     for (const key of Object.keys(backend)) {
         for (const item of backend[key]) {
             if (!known[key].includes(item)) differences.push(`Nuevo en el backend (${key}): ${item}`);
@@ -116,7 +124,7 @@ try {
         process.exit(1);
     }
     console.log(
-        `Catálogo de mensajes al día: ${String(backend.fixed.length)} fijos, ${String(backend.bounds.length)} con límite, ${String(backend.units.length)} unidades y ${String(backend.conflicts.length)} de conflicto de ciclo.`,
+        `Catálogo de mensajes al día: ${String(backend.fixed.length)} fijos, ${String(backend.bounds.length)} con límite, ${String(backend.units.length)} unidades, ${String(backend.conflicts.length)} de conflicto de ciclo y ${String(Object.keys(rejections).length)} causas de rechazo de gastos.`,
     );
 } catch (error) {
     console.error(error instanceof Error ? error.message : error);

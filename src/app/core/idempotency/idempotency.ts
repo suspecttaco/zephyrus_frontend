@@ -35,4 +35,8 @@ export class IntentKeys {
             known.unknown = true;
         }
     }
+
+    forget(scope: string): void {
+        this.attempts.delete(scope);
+    }
 }

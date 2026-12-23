@@ -46,7 +46,11 @@ export class ExpenseCategories {
 
     // Tras escribir en el catálogo: conserva lo mostrado mientras llega la lista nueva y, si falla, no lo vacía.
     reload(): void {
-        void this.fetch(this.state() !== null);
+        void this.refresh();
+    }
+
+    refresh(): Promise<void> {
+        return this.fetch(this.state() !== null);
     }
 
     private async fetch(keepVisible = false): Promise<void> {

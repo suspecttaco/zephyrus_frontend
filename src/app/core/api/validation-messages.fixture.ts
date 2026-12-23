@@ -29,6 +29,16 @@ export const BACKEND_FIXED_MESSAGES: readonly string[] = [
     "Weekly payments use 1 (Monday) to 7 (Sunday).",
 ];
 
+export const BACKEND_EXPENSE_REJECTION_MESSAGES: Readonly<Record<string, string>> = {
+    split_mismatch: "The shares do not add up to the required total.",
+    unknown_category: "The category does not exist.",
+    not_a_member: "The user is not a member of the household.",
+    group_deleted: "The household does not exist or was deleted.",
+    unknown_shopping_list: "The shopping list does not exist in this household.",
+    split_required: "Changing the amount requires a new split.",
+    share_below_minimum: "Every share must be at least one cent.",
+};
+
 export const BACKEND_BOUND_TEMPLATES: readonly string[] = [
     "Must be at least {n} {unit}.",
     "Must be at most {n} {unit}.",

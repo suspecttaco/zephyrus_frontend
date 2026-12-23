@@ -41,4 +41,22 @@ describe("IntentKeys", () => {
         expect(keys.keyFor("cobro|1", body)).not.toBe(first);
         expect(keys.keyFor("cobro|2", body)).not.toBe(first);
     });
+
+    it("olvidar un ámbito descarta la clave pendiente y no toca a los demás", () => {
+        const keys = new IntentKeys();
+        const body = { amountInCents: 100 };
+        const first = keys.keyFor("cobro|1", body);
+        const other = keys.keyFor("cobro|2", body);
+        keys.settle("cobro|1", body, "unknown");
+        keys.settle("cobro|2", body, "unknown");
+        keys.forget("cobro|1");
+        expect(keys.keyFor("cobro|1", body)).not.toBe(first);
+        expect(keys.keyFor("cobro|2", body)).toBe(other);
+    });
+
+    it("olvidar un ámbito inexistente no falla", () => {
+        const keys = new IntentKeys();
+        keys.forget("nunca");
+        expect(keys.keyFor("nunca", {})).toHaveLength(36);
+    });
 });

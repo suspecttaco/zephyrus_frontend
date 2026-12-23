@@ -1,3 +1,4 @@
+import type { ExpenseRejectionReason } from "./expense-rejection";
 import type { components } from "./generated/schema";
 
 export type BackendErrorCode = components["schemas"]["Error"]["error"]["code"];
@@ -7,6 +8,7 @@ export interface ApiErrorDetail {
     readonly field: string;
     readonly message: string;
     readonly availableInCents?: number;
+    readonly reason?: ExpenseRejectionReason;
 }
 
 export const BACKEND_ERROR_CODES = {

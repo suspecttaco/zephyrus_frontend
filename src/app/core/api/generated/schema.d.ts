@@ -2705,6 +2705,8 @@ export interface components {
             paidBy: string;
             /** Format: uuid */
             categoryId: string;
+            /** @description Nombre vigente de la categoría; `Unknown` si no se puede resolver. */
+            categoryName: string;
             /**
              * Format: uuid
              * @description Lista de compras de la que viene el gasto (origen SHOPPING_LIST en mi parte); null si no está vinculado.
@@ -2739,6 +2741,8 @@ export interface components {
             limit: number;
             total: number;
             totalPages: number;
+            /** @description Suma en centavos de todos los gastos que cumplen los filtros, sin importar la página. */
+            totalInCents: number;
         };
         Settlement: {
             /** Format: uuid */
@@ -5371,6 +5375,11 @@ export interface components {
                     field: string;
                     message: string;
                     availableInCents?: number;
+                    /**
+                     * @description Causa del 422 en las escrituras de gastos.
+                     * @enum {string}
+                     */
+                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum";
                 }[];
             };
         };
@@ -6500,7 +6509,10 @@ export interface operations {
     splitExpense: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409; una clave inválida, 400. La clave es por usuario y la comparten /gastos/repartir y /expenses/split. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6510,6 +6522,18 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Repetición idempotente: el gasto ya creado, en su estado actual */
+            200: {
+                headers: {
+                    /** @description Solo en la repetición de una petición con la misma Idempotency-Key (200): `true`. */
+                    "Idempotent-Replayed"?: "true";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Expense"];
+                };
+            };
             /** @description Gasto creado con las participaciones calculadas */
             201: {
                 headers: {
@@ -7312,7 +7336,10 @@ export interface operations {
     splitExpenseAlias: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409; una clave inválida, 400. La clave es por usuario y la comparten /gastos/repartir y /expenses/split. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -7322,6 +7349,18 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Repetición idempotente: el gasto ya creado, en su estado actual */
+            200: {
+                headers: {
+                    /** @description Solo en la repetición de una petición con la misma Idempotency-Key (200): `true`. */
+                    "Idempotent-Replayed"?: "true";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Expense"];
+                };
+            };
             /** @description Gasto creado con las participaciones calculadas */
             201: {
                 headers: {
