@@ -216,7 +216,6 @@ export const DEBT_TEXTS = {
     overSpent: "La deuda no puede superar el monto del gasto.",
     expenseRequired: "Elige el gasto sobre el que registras la deuda.",
     noDebtors: "No hay otras personas en el hogar a quienes registrar una deuda.",
-    noDebtorsForExpense: "No hay otras personas en el hogar con quien registrar esta deuda.",
     created: "Deuda registrada.",
     createForbidden: "Tu rol en este hogar no permite registrar esta deuda.",
     createUnprocessable:
@@ -227,9 +226,6 @@ export const DEBT_TEXTS = {
     expenseGone: "Ese gasto ya no existe o no está disponible.",
     ...DEBT_DISCARD_TEXTS,
     householdGone: "Este hogar ya no existe o ya no tienes acceso.",
-    expenseSection: "Deudas del hogar de este gasto",
-    expenseSectionRegion: "Deudas del hogar de este gasto",
-    registerForExpense: "Registrar deuda de este gasto",
 } as const;
 
 const AMOUNT_INVALID = "Escribe un monto válido mayor a cero.";

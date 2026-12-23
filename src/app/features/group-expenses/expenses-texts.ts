@@ -146,7 +146,6 @@ export const EXPENSE_TEXTS = {
     equalOption: "Partes iguales",
     customOption: "Personalizada",
     splitMembers: "Quién participa",
-    participates: (name: string) => `${name} participa`,
     amountOf: (name: string) => `Monto de ${name}`,
     exact: "División exacta",
     mustSum: (total: string) => `La división debe sumar ${total}`,

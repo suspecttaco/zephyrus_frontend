@@ -70,7 +70,6 @@ export const GROUP_TEXTS = {
     detailKicker: "Hogar · Grupo familiar",
     backToList: "Volver a grupos",
     memberAction: "Miembro",
-    backToGroup: "Volver al grupo",
     notFoundTitle: "No encontramos este grupo",
     notFoundMessage: "Puede que ya no exista o que no tengas acceso a él.",
     edit: "Editar",
@@ -99,7 +98,6 @@ export const GROUP_TEXTS = {
     left: "Saliste del grupo.",
     leaveBlocked:
         "No puedes salir: eres el último administrador o todavía tienes gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
-    cancelDialog: "Cancelar",
 
     memberFormTitle: "Agregar miembro",
     memberFormSubtitle: (group: string) => `Se agregará a ${group}.`,

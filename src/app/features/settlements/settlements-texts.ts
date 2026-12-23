@@ -104,7 +104,6 @@ export const SETTLEMENT_TEXTS = {
     emptyFiltered: "Ninguna liquidación coincide con este filtro",
     emptyFilteredMessage: "Prueba con otra participación o quita el filtro.",
     clearFilter: "Quitar filtro",
-    newSettlement: "Registrar pago",
     createdOn: (date: string) => `Creada el ${date}`,
     yourTurn: {
         notify: "Te toca notificar",
@@ -161,7 +160,6 @@ export const SETTLEMENT_TEXTS = {
         `El saldo directo entre ${lower(debtor)} y ${lower(creditor)} cambió: ya no hay saldo directo.`,
     householdGone: "Este hogar ya no existe o ya no tienes acceso.",
     unprocessable: "Alguna de las dos personas ya no pertenece al hogar.",
-    amountFieldFailed: "El monto no es válido.",
 
     detailTitle: "Liquidación",
     summaryLabel: "Resumen de la liquidación",
@@ -229,7 +227,6 @@ export const SETTLEMENT_TEXTS = {
     historyTitle: "Historial",
     historyRegion: "Historial de transiciones",
     historyEmpty: "Sin movimientos todavía",
-    historyFailed: "No se pudo cargar el historial.",
     historyPhrase: (kind: HistoryKind | null, actor: Person, from: string | null, to: string) =>
         kind === null ? `${from ?? "—"} → ${to}` : HISTORY_PHRASES[kind](actor),
     adminTag: "(administración)",
