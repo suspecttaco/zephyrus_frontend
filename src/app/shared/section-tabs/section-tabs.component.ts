@@ -1,13 +1,23 @@
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
-import { RouterLink } from "@angular/router";
+import { RouterLink, type Params } from "@angular/router";
 
 export interface SectionTab {
     key: string;
     label: string;
     path: string | readonly string[];
+    queryParams?: Params;
 }
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const TAB = "flex items-center justify-center whitespace-nowrap font-label transition duration-state-change";
+// La barra de contactos dibuja esquinas de `rounded-lg`/`rounded-md` y texto `label-lg` a cualquier ancho.
+const SHAPES = {
+    pill: {
+        list: "rounded-full",
+        tab: `${TAB} min-h-11 rounded-full px-gutter-md text-label-md md:min-h-0 md:py-2 md:text-label-lg`,
+    },
+    segmented: { list: "rounded-lg", tab: `${TAB} min-h-11 rounded-md px-gutter-md text-label-lg md:min-h-0 md:py-2` },
+} as const;
 
 @Component({
     selector: "zx-section-tabs",
@@ -16,7 +26,8 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
     host: { class: "block" },
     template: `
         <div
-            class="grid grid-cols-2 rounded-full border border-outline-variant bg-surface-container p-1"
+            class="grid grid-cols-2 border border-outline-variant bg-surface-container p-1"
+            [class]="shapes[shape()].list"
             role="tablist"
             [attr.aria-label]="ariaLabel()"
             data-testid="section-tabs"
@@ -26,13 +37,15 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
                     role="tab"
                     [id]="idPrefix() + '-' + item.key"
                     [routerLink]="item.path"
+                    [queryParams]="item.queryParams"
                     [attr.aria-selected]="item.key === active() ? 'true' : 'false'"
                     [attr.aria-current]="item.key === active() ? 'page' : null"
                     [attr.aria-controls]="panelId()"
                     [attr.tabindex]="item.key === active() ? 0 : -1"
                     [attr.data-testid]="'section-tab-' + item.key"
-                    class="flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-gutter-md font-label text-label-md transition duration-state-change md:min-h-0 md:py-2 md:text-label-lg"
                     [class]="
+                        shapes[shape()].tab +
+                        ' ' +
                         (item.key === active()
                             ? 'bg-surface text-on-surface shadow-sm'
                             : 'text-on-surface-variant hover:text-on-surface') +
@@ -52,8 +65,10 @@ export class SectionTabsComponent {
     readonly ariaLabel = input.required<string>();
     readonly idPrefix = input("section-tab");
     readonly panelId = input<string | null>(null);
+    readonly shape = input<"pill" | "segmented">("pill");
 
     protected readonly focus = FOCUS;
+    protected readonly shapes = SHAPES;
 
     // Activación manual: las flechas solo mueven el foco; Enter sigue el enlace.
     protected onKey(event: KeyboardEvent): void {
