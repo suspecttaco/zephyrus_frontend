@@ -353,7 +353,7 @@ test.describe("el fondo no se mueve con los modales", () => {
             await api.create({ name: `Cuenta ${String(index + 1).padStart(2, "0")}`, type: "DEBIT" });
         }
         await page.goto("/cuentas");
-        await expect(page.getByTestId("new-account")).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Cuenta 14", level: 3 })).toBeVisible();
         const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
         await page.evaluate(() => {
             window.scrollTo(0, Math.floor((document.documentElement.scrollHeight - window.innerHeight) / 2));

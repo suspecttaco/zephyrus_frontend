@@ -21,12 +21,14 @@ const MAX_HEIGHT: Record<number, number> = { 412: 3910, 768: 2410, 1280: 1990, 1
 const CONTENT_WIDTH = 1152;
 const SIDE_PADDING = 32;
 const MAX_GAP = 48;
-const MAX_COLUMN_DIFF = 300;
+// A 768 px el desnivel mide 293 con la semilla; un renglón de 16 px más o menos (el título de «Crédito» y las líneas de deuda envuelven según la métrica de la fuente) lo lleva a 309, así que el tope es ese valor x 1,05 redondeado a decenas.
+const MAX_COLUMN_DIFF = 320;
 // Desde 1280 px las dos columnas 7/5 del mockup miden 317 px de desnivel con la semilla (1280 y 1440; a 768 px, 297); tope = medida x 1,05 redondeada a decenas.
 const WIDE_COLUMN_DIFF = 340;
 const columnDiffLimit = (width: number) => (width >= 1280 ? WIDE_COLUMN_DIFF : MAX_COLUMN_DIFF);
 
 const board = (page: Page) => page.getByRole("region", { name: "Resumen de tus finanzas" });
+const fontsReady = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => undefined));
 const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -181,6 +183,7 @@ test.describe("inicio: geometría del tablero", () => {
             await page.setViewportSize({ width, height: 900 });
             await expect(board(page)).toBeVisible();
             await page.waitForTimeout(700);
+            await fontsReady(page);
             const data = await measure(page);
             const result = analyse(data);
             report.push(
@@ -215,6 +218,7 @@ test.describe("inicio: geometría del tablero", () => {
             await expect(board(page)).toBeVisible();
             await expect.poll(async () => analyse(await measure(page)).columnCount).toBe(2);
             await page.waitForTimeout(700);
+            await fontsReady(page);
             const box = async (name: string) => {
                 const found = await page.locator(name).boundingBox();
                 return {
