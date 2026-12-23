@@ -38,7 +38,7 @@ const MAX_STAGGER = 8;
     ],
     host: { class: "block" },
     template: `
-        <zx-li-frame tab="investments" [busy]="state.busy()" (refresh)="state.reload()">
+        <zx-li-frame [busy]="state.busy()" (refresh)="state.reload()">
             <ng-template>
                 <section
                     class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"

@@ -3,7 +3,7 @@ import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import { liveRefresh } from "@app/core/realtime";
-import { Block } from "@app/shared";
+import { Block, onModalOutcome } from "@app/shared";
 import { LoansApi, type LoansQuery } from "./loans-api.service";
 import type { LoanPage } from "./loans-investments-model";
 
@@ -40,6 +40,9 @@ export class LoansListState {
             reload: () => {
                 this.refreshSilently();
             },
+        });
+        onModalOutcome(["loan-saved"], () => {
+            this.refreshSilently();
         });
     }
 

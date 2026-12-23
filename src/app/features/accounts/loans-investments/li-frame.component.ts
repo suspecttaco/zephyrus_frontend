@@ -47,7 +47,7 @@ const TAB_PREFIX = "li-tab";
     ],
     host: { class: "flex flex-col gap-gutter-lg" },
     template: `
-        <zx-page-header [title]="title()" [subtitle]="subtitle()">
+        <zx-page-header [title]="frame.investmentsTitle" [subtitle]="subtitle()">
             @if (ready()) {
                 <button
                     zxPageActions
@@ -68,8 +68,8 @@ const TAB_PREFIX = "li-tab";
                 </button>
             }
             @if (ready() && canRegister()) {
-                <a zxPageActions [class]="primaryClasses" [routerLink]="registerLink()" data-testid="register">{{
-                    registerLabel()
+                <a zxPageActions [class]="primaryClasses" routerLink="/inversiones/nueva" data-testid="register">{{
+                    frame.registerInvestment
                 }}</a>
             }
         </zx-page-header>
@@ -84,7 +84,7 @@ const TAB_PREFIX = "li-tab";
             </zx-empty-state>
         } @else {
             <p class="m-0 text-body-md text-on-surface-variant [overflow-wrap:anywhere]" data-testid="help">
-                {{ help() }}
+                {{ frame.investmentsHelp }}
             </p>
             <div class="grid empty:hidden" aria-live="polite">
                 @if (readOnly()) {
@@ -110,10 +110,10 @@ const TAB_PREFIX = "li-tab";
                 [idPrefix]="tabPrefix"
                 [label]="frame.tabsLabel"
                 [options]="tabOptions"
-                [value]="tab()"
+                [value]="tab"
                 (valueChange)="goTo($event)"
             />
-            <div role="tabpanel" id="li-panel" tabindex="-1" [attr.aria-labelledby]="tabPrefix + '-' + tab()">
+            <div role="tabpanel" id="li-panel" tabindex="-1" [attr.aria-labelledby]="tabPrefix + '-' + tab">
                 <ng-container [ngTemplateOutlet]="content()" />
             </div>
         }
@@ -124,7 +124,6 @@ export class LiFrameComponent {
     private readonly auth = inject(AuthService);
     private readonly directory = inject(MemberDirectory);
 
-    readonly tab = input.required<FrameTab>();
     readonly busy = input(false);
     readonly refresh = output();
     // El contenido se instancia solo con el hogar listo: así ninguna lista pide datos de un hogar a punto de cambiar.
@@ -136,6 +135,7 @@ export class LiFrameComponent {
     protected readonly primaryClasses = buttonClasses("primary");
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly tabPrefix = TAB_PREFIX;
+    protected readonly tab: FrameTab = "investments";
     protected readonly tabOptions: readonly TabOption[] = [
         { value: "loans", label: LI_TEXTS.frame.tabLoans, controls: "li-panel" },
         { value: "investments", label: LI_TEXTS.frame.tabInvestments, controls: "li-panel" },
@@ -149,21 +149,7 @@ export class LiFrameComponent {
     protected readonly readOnly = computed(
         () => this.ready() && (this.auth.role() === "READER" || (this.roleState() === "ready" && !this.ctx().canWrite)),
     );
-    protected readonly canRegister = computed(() =>
-        this.tab() === "loans" ? this.ctx().canWrite : this.ctx().manager,
-    );
-    protected readonly title = computed(() =>
-        this.tab() === "loans" ? this.frame.loansTitle : this.frame.investmentsTitle,
-    );
-    protected readonly help = computed(() =>
-        this.tab() === "loans" ? this.frame.loansHelp : this.frame.investmentsHelp,
-    );
-    protected readonly registerLabel = computed(() =>
-        this.tab() === "loans" ? this.frame.registerLoan : this.frame.registerInvestment,
-    );
-    protected readonly registerLink = computed(() =>
-        this.tab() === "loans" ? "/prestamos/nuevo" : "/inversiones/nueva",
-    );
+    protected readonly canRegister = computed(() => this.ctx().manager);
     protected readonly subtitle = computed(() => {
         const name = this.active.active()?.name;
         return name === undefined ? undefined : this.texts.household(name);
@@ -190,7 +176,7 @@ export class LiFrameComponent {
 
     protected goTo(value: string): void {
         const next: FrameTab = value === "investments" ? "investments" : "loans";
-        if (next === this.tab()) {
+        if (next === this.tab) {
             return;
         }
         const inTabs = document.activeElement?.closest("[role='tablist']") != null;

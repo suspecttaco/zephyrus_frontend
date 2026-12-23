@@ -7,9 +7,14 @@ import { investmentStatusMeta, loanStatusMeta } from "./loans-investments-model"
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [BadgeComponent],
     host: { class: "inline-block" },
-    template: `<zx-badge [tone]="meta().tone" [icon]="meta().icon" data-testid="status-badge">{{
-        meta().label
-    }}</zx-badge>`,
+    template: `<zx-badge
+        class="py-0.5!"
+        [compact]="true"
+        [tone]="meta().tone"
+        [icon]="meta().icon"
+        data-testid="status-badge"
+        >{{ meta().label }}</zx-badge
+    >`,
 })
 export class LoanStatusComponent {
     readonly status = input.required<string>();

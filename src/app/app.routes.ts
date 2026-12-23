@@ -30,6 +30,11 @@ export const routes: Routes = [
             ...householdModalRoutes,
             ...notificationModalRoutes,
             {
+                path: "prestamo",
+                outlet: "modal",
+                loadChildren: () => import("@app/features/accounts/loans-investments/loan-modal.routes"),
+            },
+            {
                 path: "",
                 pathMatch: "full",
                 title: "Inicio · Zephyrus",

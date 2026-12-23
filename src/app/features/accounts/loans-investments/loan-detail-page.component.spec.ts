@@ -46,6 +46,20 @@ describe("LoanDetailPageComponent", () => {
         expect(env.el.querySelectorAll("[data-testid=payment-row]")).toHaveLength(1);
     });
 
+    it("R1: muestra el hogar del préstamo, el par y el regreso a la lista", async () => {
+        const env = await open(LUIS_ID);
+        expect(text(query(env.el, "[data-testid=loan-kicker]"))).toBe("Hogar · Familia Gómez");
+        expect(text(query(env.el, "h1"))).toBe("Ana → Tú");
+        expect(query(env.el, "a").getAttribute("href")).toBe("/prestamos");
+    });
+
+    it("R1: sin los hogares cargados todavía, el detalle no falla ni muestra el hogar", async () => {
+        const env = await setup({ me: LUIS_ID, url: `/prestamos/${LOAN_ID}` });
+        await answer(env, table());
+        expect(text(query(env.el, "[data-testid=detail-remaining]"))).toContain("$2,000.00");
+        expect(env.el.querySelector("[data-testid=loan-kicker]")).toBeNull();
+    });
+
     it("R14: el prestatario ve «Registrar abono» y no «Liquidar», con la razón", async () => {
         const env = await open(LUIS_ID);
         expect(payButton(env)).not.toBeNull();

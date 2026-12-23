@@ -15,18 +15,17 @@ import {
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { ApiError, describeApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { isUuid, MemberDirectory } from "@app/core/groups";
+import { ActiveGroup, isUuid, MemberDirectory } from "@app/core/groups";
 import {
     AlertComponent,
+    AvatarComponent,
     ButtonComponent,
     buttonClasses,
-    CardDirective,
     ErrorStateComponent,
     formatDate,
     leavePane,
     MoneyPipe,
     NOW,
-    PageHeaderComponent,
     ProgressBarComponent,
     SkeletonComponent,
     TIME_ZONE,
@@ -56,8 +55,11 @@ import { PayPanelComponent } from "./pay-panel.component";
 import { personOf } from "./person";
 
 const BACK_LINK =
-    "inline-flex min-h-11 w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-on-surface-variant " +
-    "hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    "inline-flex min-h-11 w-fit items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant transition duration-state-change " +
+    "hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-0";
+const REFRESH =
+    "inline-flex min-h-11 shrink-0 items-center justify-center gap-gutter-xs self-start whitespace-nowrap rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-lg text-on-surface transition duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:self-center";
+const CARD = "flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg";
 
 interface Notice {
     variant: "error" | "warning";
@@ -73,207 +75,243 @@ type Busy = "pay" | "liquidate";
     imports: [
         AlertComponent,
         ButtonComponent,
-        CardDirective,
+        AvatarComponent,
         ErrorStateComponent,
         LiquidateActionComponent,
         LoanPaymentsComponent,
         LoanStatusComponent,
         MoneyPipe,
-        PageHeaderComponent,
         PayPanelComponent,
         ProgressBarComponent,
         RouterLink,
         SkeletonComponent,
         ValueFlashDirective,
     ],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        <a [class]="backClasses" routerLink="/prestamos">
-            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
-            {{ shared.backToLoans }}
-        </a>
+        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
+            <a [class]="backClasses" routerLink="/prestamos">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+                {{ shared.backToLoans }}
+            </a>
 
-        @if (invalidId) {
-            <zx-error-state
-                icon="search_off"
-                [title]="texts.notFoundTitle"
-                [message]="texts.notFoundMessage"
-                [retryable]="false"
-            >
-                <a [class]="secondaryClasses" routerLink="/prestamos">{{ texts.goToList }}</a>
-            </zx-error-state>
-        } @else if (forbidden()) {
-            <zx-error-state
-                icon="lock"
-                [title]="texts.noAccessTitle"
-                [message]="texts.noAccessMessage"
-                [retryable]="false"
-            >
-                <a [class]="secondaryClasses" routerLink="/prestamos">{{ texts.goToList }}</a>
-            </zx-error-state>
-        } @else if (state.loan.state().status === "error") {
-            <zx-error-state [error]="state.loan.state().error" (retry)="state.reloadLoan()" />
-        } @else if (loan(); as data) {
-            <zx-page-header [title]="pairText()" [subtitle]="data.description">
-                <button
-                    zxPageActions
-                    type="button"
-                    data-testid="refresh"
-                    [class]="secondaryClasses"
-                    [attr.aria-busy]="state.busy() ? 'true' : null"
-                    (click)="state.reloadAll()"
+            @if (invalidId) {
+                <zx-error-state
+                    icon="search_off"
+                    [title]="texts.notFoundTitle"
+                    [message]="texts.notFoundMessage"
+                    [retryable]="false"
                 >
-                    <span
-                        class="material-symbols-outlined text-title-md"
-                        [class.animate-spin]="state.busy()"
-                        [class.motion-reduce:animate-none]="state.busy()"
-                        aria-hidden="true"
-                        >refresh</span
-                    >
-                    {{ shared.refresh }}
-                </button>
-            </zx-page-header>
-
-            <section
-                zxCard
-                class="zx-item-in flex flex-col gap-gutter-md"
-                style="--zx-index: 1"
-                [attr.aria-label]="texts.progressLabel"
-            >
-                <div class="flex flex-wrap items-start justify-between gap-gutter-md">
-                    <zx-loan-status [status]="data.status" />
-                    <span class="flex flex-col items-start gap-gutter-xs sm:items-end">
-                        <span class="font-label text-label-md text-on-surface-variant">{{ texts.remaining }}</span>
-                        <span
-                            class="font-mono text-headline-md tabular-nums text-on-surface"
-                            data-testid="detail-remaining"
-                            [zxValueFlash]="data.remainingInCents"
-                            >{{ data.remainingInCents | zxMoney }}</span
+                    <a [class]="secondaryClasses" routerLink="/prestamos">{{ texts.goToList }}</a>
+                </zx-error-state>
+            } @else if (forbidden()) {
+                <zx-error-state
+                    icon="lock"
+                    [title]="texts.noAccessTitle"
+                    [message]="texts.noAccessMessage"
+                    [retryable]="false"
+                >
+                    <a [class]="secondaryClasses" routerLink="/prestamos">{{ texts.goToList }}</a>
+                </zx-error-state>
+            } @else if (state.loan.state().status === "error") {
+                <zx-error-state [error]="state.loan.state().error" (retry)="state.reloadLoan()" />
+            } @else if (loan(); as data) {
+                <section
+                    class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg sm:flex-row sm:items-center sm:justify-between sm:p-gutter-xl"
+                >
+                    <div class="flex min-w-0 flex-col gap-gutter-xs">
+                        @if (kicker(); as text) {
+                            <span
+                                class="font-label text-label-md uppercase tracking-wider text-on-surface-variant [overflow-wrap:anywhere]"
+                                data-testid="loan-kicker"
+                                >{{ text }}</span
+                            >
+                        }
+                        <h1
+                            class="font-headline text-headline-lg text-balance text-on-surface [overflow-wrap:anywhere]"
                         >
-                    </span>
-                </div>
-                <div class="flex flex-col gap-gutter-xs">
-                    <span class="font-label text-label-md text-on-surface-variant">{{ texts.initial }}</span>
-                    <span
-                        class="font-mono text-mono-md tabular-nums text-on-surface"
-                        data-testid="detail-initial"
-                        [zxValueFlash]="data.amountInCents"
-                        >{{ data.amountInCents | zxMoney }}</span
-                    >
-                </div>
-                <div class="flex flex-col gap-gutter-xs">
-                    <zx-progress-bar
-                        [label]="texts.progressLabel"
-                        [value]="progress().percent"
-                        [valueText]="paidText()"
-                    />
-                    <span class="font-label text-label-lg text-on-surface-variant" data-testid="detail-paid">{{
-                        paidText()
-                    }}</span>
-                </div>
-                <div class="flex flex-col gap-gutter-xs font-label text-label-lg text-on-surface-variant">
-                    <p class="m-0" data-testid="created-on">{{ texts.createdOn(dateOf(data.date)) }}</p>
-                    @if (data.settledAt; as settled) {
-                        <p class="m-0" data-testid="settled-on">{{ texts.settledOn(dateOf(settled)) }}</p>
-                    }
-                    @if (data.settledBy; as by) {
-                        <p class="m-0" data-testid="settled-by">{{ texts.settledBy(nameOf(by)) }}</p>
-                    }
-                </div>
-            </section>
-
-            @if (showActions()) {
-                <section zxCard class="zx-item-in flex flex-col gap-gutter-md" aria-labelledby="loan-actions-heading">
-                    <h2 id="loan-actions-heading" class="font-headline text-title-lg text-on-surface">
-                        {{ texts.actionsTitle }}
-                    </h2>
-                    @if (roleState() === "failed") {
-                        <zx-error-state
-                            [compact]="true"
-                            [title]="frame.rosterError"
-                            [message]="unknown.review"
-                            (retry)="retryRoster()"
-                            data-testid="roster-error"
-                        />
-                    }
-                    @if (hintText(); as hint) {
-                        <p class="m-0 text-body-md text-on-surface-variant" data-testid="action-hint">{{ hint }}</p>
-                    }
-                    @if (actions().pay || actions().liquidate) {
-                        <div
-                            class="flex flex-col gap-gutter-sm sm:flex-row sm:flex-wrap"
-                            role="group"
-                            [attr.aria-label]="texts.actionsTitle"
+                            {{ pairText() }}
+                        </h1>
+                        <p
+                            class="m-0 font-body text-body-md text-pretty text-on-surface-variant [overflow-wrap:anywhere]"
                         >
-                            @if (actions().pay) {
-                                <button
-                                    #openPay
-                                    zxButton
-                                    type="button"
-                                    data-testid="open-pay"
-                                    [attr.aria-expanded]="payOpen()"
-                                    [loading]="busy() === 'pay'"
-                                    [loadingLabel]="shared.working"
-                                    [blocked]="busy() === 'liquidate'"
-                                    (click)="togglePay()"
-                                >
-                                    {{ texts.registerPayment }}
-                                </button>
-                            }
-                            @if (actions().liquidate) {
-                                <zx-liquidate-action
-                                    [loan]="data"
-                                    [busy]="busy() === 'liquidate'"
-                                    (confirmed)="liquidate()"
-                                />
-                            }
-                        </div>
-                        <zx-pay-panel
-                            [loan]="data"
-                            [open]="payOpen()"
-                            [busy]="busy() === 'pay'"
-                            (pay)="pay($event)"
-                            (closed)="closePay()"
-                        />
-                    }
-                </section>
-            }
-
-            <div class="grid empty:hidden" aria-live="polite" data-testid="notice-region">
-                @if (notice(); as current) {
-                    <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
-                        <div class="flex min-h-0 flex-col gap-gutter-sm">
-                            <zx-alert [variant]="current.variant" data-testid="notice">{{ current.text }}</zx-alert>
-                            @if (current.review) {
-                                <button
-                                    type="button"
-                                    class="w-fit"
-                                    [class]="secondaryClasses"
-                                    data-testid="review"
-                                    (click)="review()"
-                                >
-                                    {{ unknown.review }}
-                                </button>
-                            }
-                        </div>
+                            {{ data.description }}
+                        </p>
                     </div>
-                }
-            </div>
+                    <button
+                        type="button"
+                        data-testid="refresh"
+                        [class]="refreshClasses"
+                        [attr.aria-busy]="state.busy() ? 'true' : null"
+                        (click)="state.reloadAll()"
+                    >
+                        <span
+                            class="material-symbols-outlined text-[18px]"
+                            [class.animate-spin]="state.busy()"
+                            [class.motion-reduce:animate-none]="state.busy()"
+                            aria-hidden="true"
+                            >refresh</span
+                        >
+                        <span>{{ shared.refresh }}</span>
+                    </button>
+                </section>
 
-            <zx-loan-payments
-                [state]="state.payments.state()"
-                (retry)="state.reloadPayments()"
-                (pageChange)="state.reloadPayments($event)"
-            />
-        } @else {
-            <zx-skeleton kind="card" [rows]="4" />
-        }
+                <section
+                    [class]="cardClasses + ' zx-item-in'"
+                    style="--zx-index: 1"
+                    [attr.aria-label]="texts.progressLabel"
+                >
+                    <div class="flex flex-wrap items-start justify-between gap-gutter-md">
+                        <span class="flex items-center gap-gutter-md">
+                            <span class="flex shrink-0 items-center -space-x-2" aria-hidden="true">
+                                @for (person of people(); track $index) {
+                                    <zx-avatar
+                                        size="row"
+                                        [class]="person.known ? '' : 'border border-outline-variant'"
+                                        [name]="person.known ? person.name : null"
+                                        [tone]="person.known ? 'primary' : 'muted'"
+                                    />
+                                }
+                            </span>
+                            <zx-loan-status [status]="data.status" />
+                        </span>
+                        <span class="flex flex-col items-start gap-gutter-xs sm:items-end">
+                            <span class="font-label text-label-md text-on-surface-variant">{{ texts.remaining }}</span>
+                            <span
+                                class="font-mono text-headline-md tabular-nums text-on-surface [overflow-wrap:anywhere]"
+                                data-testid="detail-remaining"
+                                [zxValueFlash]="data.remainingInCents"
+                                >{{ data.remainingInCents | zxMoney }}</span
+                            >
+                        </span>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <zx-progress-bar
+                            [slim]="true"
+                            [label]="texts.progressLabel"
+                            [value]="progress().percent"
+                            [valueText]="paidText()"
+                        />
+                        <span
+                            class="font-label text-label-sm text-on-surface-variant tabular-nums"
+                            data-testid="detail-paid"
+                            >{{ paidText() }}</span
+                        >
+                    </div>
+                    <div class="flex flex-col gap-gutter-xs">
+                        <span class="font-label text-label-md text-on-surface-variant">{{ texts.initial }}</span>
+                        <span
+                            class="font-mono text-title-md font-medium tabular-nums text-on-surface"
+                            data-testid="detail-initial"
+                            [zxValueFlash]="data.amountInCents"
+                            >{{ data.amountInCents | zxMoney }}</span
+                        >
+                    </div>
+                    <div class="flex flex-col gap-gutter-xs font-label text-label-md text-on-surface-variant">
+                        <p class="m-0" data-testid="created-on">{{ texts.createdOn(dateOf(data.date)) }}</p>
+                        @if (data.settledAt; as settled) {
+                            <p class="m-0" data-testid="settled-on">{{ texts.settledOn(dateOf(settled)) }}</p>
+                        }
+                        @if (data.settledBy; as by) {
+                            <p class="m-0" data-testid="settled-by">{{ texts.settledBy(nameOf(by)) }}</p>
+                        }
+                    </div>
+                </section>
+
+                @if (showActions()) {
+                    <section [class]="cardClasses + ' zx-item-in'" aria-labelledby="loan-actions-heading">
+                        <h2 id="loan-actions-heading" class="font-headline text-title-lg text-on-surface">
+                            {{ texts.actionsTitle }}
+                        </h2>
+                        @if (roleState() === "failed") {
+                            <zx-error-state
+                                [compact]="true"
+                                [title]="frame.rosterError"
+                                [message]="unknown.review"
+                                (retry)="retryRoster()"
+                                data-testid="roster-error"
+                            />
+                        }
+                        @if (hintText(); as hint) {
+                            <p class="m-0 text-body-md text-on-surface-variant" data-testid="action-hint">{{ hint }}</p>
+                        }
+                        @if (actions().pay || actions().liquidate) {
+                            <div
+                                class="flex flex-col gap-gutter-sm sm:flex-row sm:flex-wrap"
+                                role="group"
+                                [attr.aria-label]="texts.actionsTitle"
+                            >
+                                @if (actions().pay) {
+                                    <button
+                                        #openPay
+                                        zxButton
+                                        type="button"
+                                        data-testid="open-pay"
+                                        [attr.aria-expanded]="payOpen()"
+                                        [loading]="busy() === 'pay'"
+                                        [loadingLabel]="shared.working"
+                                        [blocked]="busy() === 'liquidate'"
+                                        (click)="togglePay()"
+                                    >
+                                        {{ texts.registerPayment }}
+                                    </button>
+                                }
+                                @if (actions().liquidate) {
+                                    <zx-liquidate-action
+                                        [loan]="data"
+                                        [busy]="busy() === 'liquidate'"
+                                        (confirmed)="liquidate()"
+                                    />
+                                }
+                            </div>
+                            <zx-pay-panel
+                                [loan]="data"
+                                [open]="payOpen()"
+                                [busy]="busy() === 'pay'"
+                                (pay)="pay($event)"
+                                (closed)="closePay()"
+                            />
+                        }
+                    </section>
+                }
+
+                <div class="grid empty:hidden" aria-live="polite" data-testid="notice-region">
+                    @if (notice(); as current) {
+                        <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
+                            <div class="flex min-h-0 flex-col gap-gutter-sm">
+                                <zx-alert [variant]="current.variant" data-testid="notice">{{ current.text }}</zx-alert>
+                                @if (current.review) {
+                                    <button
+                                        type="button"
+                                        class="w-fit"
+                                        [class]="secondaryClasses"
+                                        data-testid="review"
+                                        (click)="review()"
+                                    >
+                                        {{ unknown.review }}
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <zx-loan-payments
+                    [state]="state.payments.state()"
+                    (retry)="state.reloadPayments()"
+                    (pageChange)="state.reloadPayments($event)"
+                />
+            } @else {
+                <zx-skeleton kind="card" [rows]="4" />
+            }
+        </div>
     `,
 })
 export class LoanDetailPageComponent {
     private readonly api = inject(LoansApi);
     private readonly mutations = inject(LoanMutations);
     private readonly auth = inject(AuthService);
+    private readonly active = inject(ActiveGroup);
     private readonly directory = inject(MemberDirectory);
     private readonly toasts = inject(ToastService);
     private readonly injector = inject(Injector);
@@ -289,6 +327,8 @@ export class LoanDetailPageComponent {
     protected readonly unknown = LI_TEXTS.unknown;
     protected readonly backClasses = BACK_LINK;
     protected readonly secondaryClasses = buttonClasses("secondary");
+    protected readonly refreshClasses = REFRESH;
+    protected readonly cardClasses = CARD;
     protected readonly invalidId = !isUuid(this.loanId);
     protected readonly payOpen = signal(false);
     protected readonly busy = signal<Busy | null>(null);
@@ -328,6 +368,16 @@ export class LoanDetailPageComponent {
     protected readonly paidText = computed(() =>
         this.texts.paidOf(formatMoney(this.progress().paid), formatMoney(this.progress().total)),
     );
+    protected readonly kicker = computed(() => {
+        const name = this.active.groups()?.find((group) => group.id === this.groupId())?.name;
+        return name === undefined ? null : LI_TEXTS.loans.kicker(name);
+    });
+    protected readonly people = computed(() => {
+        const current = this.loan();
+        return current === null
+            ? []
+            : [current.lenderId, current.borrowerId].map((id) => personOf(id, this.me(), this.directory));
+    });
     protected readonly pairText = computed(() => {
         const current = this.loan();
         return current === null

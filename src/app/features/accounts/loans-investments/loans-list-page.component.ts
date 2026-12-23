@@ -4,16 +4,20 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
 import {
+    AlertComponent,
     buttonClasses,
     ChipGroupComponent,
     EmptyStateComponent,
     ErrorStateComponent,
-    PaginationComponent,
+    modalLink,
+    SectionTabsComponent,
     SkeletonComponent,
     type ChipOption,
+    type SectionTab,
 } from "@app/shared";
-import { contextFor } from "./group-context";
-import { LiFrameComponent } from "./li-frame.component";
+import { MovementsPagerComponent } from "../movements/movements-pager.component";
+import { contextFor, roleStateOf } from "./group-context";
+import { consumeHogar } from "./hogar-param";
 import { LoanRowComponent } from "./loan-row.component";
 import { LoansListState } from "./loans-list-state.service";
 import { LI_TEXTS } from "./loans-investments-texts";
@@ -30,136 +34,261 @@ import {
 
 const MAX_STAGGER = 8;
 
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const PILL = `inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full font-label text-label-lg transition duration-state-change ${FOCUS}`;
+const OUTLINE = `${PILL} border border-outline-variant bg-surface px-gutter-md text-on-surface hover:bg-surface-container`;
+const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-95`;
+
 @Component({
     selector: "zx-loans-list-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AlertComponent,
         ChipGroupComponent,
         EmptyStateComponent,
         ErrorStateComponent,
-        LiFrameComponent,
         LoanRowComponent,
-        PaginationComponent,
+        MovementsPagerComponent,
         RouterLink,
+        SectionTabsComponent,
         SkeletonComponent,
     ],
-    host: { class: "block" },
+    // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo que incluye ese relleno.
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        <zx-li-frame tab="loans" [busy]="state.busy()" (refresh)="state.reload()">
-            <ng-template>
-                <div class="flex flex-col gap-gutter-md">
-                    <section
-                        class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
-                        aria-labelledby="loans-list-heading"
-                        [attr.aria-busy]="state.list.state().status === 'loading'"
-                    >
-                        <div class="flex flex-wrap items-baseline justify-between gap-gutter-sm">
-                            <h2 id="loans-list-heading" class="font-headline text-title-lg text-on-surface">
-                                {{ texts.listTitle }}
-                            </h2>
-                            @if (state.list.state().data; as page) {
-                                <span class="font-label text-label-lg text-on-surface-variant" data-testid="total">{{
-                                    texts.total(page.total)
-                                }}</span>
+        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
+            <div>
+                <a
+                    class="inline-flex min-h-11 items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant transition duration-state-change hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-0"
+                    routerLink="/balances"
+                    data-testid="back-to-balances"
+                >
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+                    <span>{{ texts.backToBalances }}</span>
+                </a>
+            </div>
+
+            <section
+                class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg sm:p-gutter-xl"
+                data-testid="loans-opening"
+            >
+                <div class="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex min-w-0 flex-col gap-gutter-xs">
+                        @if (kicker(); as text) {
+                            <span
+                                class="font-label text-label-md uppercase tracking-wider text-on-surface-variant [overflow-wrap:anywhere]"
+                                data-testid="loans-kicker"
+                                >{{ text }}</span
+                            >
+                        }
+                        <h1 class="font-headline text-headline-lg text-balance text-on-surface">
+                            {{ frame.loansTitle }}
+                        </h1>
+                        <p class="font-body text-body-md text-pretty text-on-surface-variant" data-testid="help">
+                            {{ frame.loansHelp }}
+                        </p>
+                    </div>
+                    @if (ready()) {
+                        <div class="flex shrink-0 flex-wrap items-center gap-gutter-sm">
+                            <button
+                                type="button"
+                                [class]="outlineClasses"
+                                data-testid="refresh"
+                                [attr.aria-busy]="state.busy() ? 'true' : null"
+                                (click)="state.reload()"
+                            >
+                                <span
+                                    class="material-symbols-outlined text-[18px]"
+                                    [class.animate-spin]="state.busy()"
+                                    [class.motion-reduce:animate-none]="state.busy()"
+                                    aria-hidden="true"
+                                    >refresh</span
+                                >
+                                <span>{{ refreshLabel }}</span>
+                            </button>
+                            @if (ctx().canWrite) {
+                                <a
+                                    [class]="primaryClasses"
+                                    [routerLink]="loanLink"
+                                    [relativeTo]="null"
+                                    queryParamsHandling="preserve"
+                                    data-testid="register"
+                                >
+                                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                                    <span>{{ frame.registerLoan }}</span>
+                                </a>
                             }
                         </div>
+                    }
+                </div>
+                <zx-section-tabs
+                    shape="segmented"
+                    idPrefix="li-tab"
+                    active="loans"
+                    [items]="tabs"
+                    [ariaLabel]="texts.tabsLabel"
+                />
+            </section>
+
+            @if (active.status() === "error") {
+                <zx-error-state (retry)="active.refresh()" />
+            } @else if (active.status() === "idle" || active.status() === "loading" || consuming()) {
+                <zx-skeleton kind="card" [rows]="3" />
+            } @else if (active.activeId() === null) {
+                <zx-empty-state icon="family_restroom" [title]="frame.noHouseTitle" [message]="frame.noHouseMessage">
+                    <a [class]="secondaryClasses" routerLink="/grupo">{{ frame.goToGroup }}</a>
+                </zx-empty-state>
+            } @else {
+                <div class="grid empty:hidden" aria-live="polite">
+                    @if (readOnly()) {
+                        <div class="zx-pane zx-pane-in-forward">
+                            <div class="min-h-0">
+                                <zx-alert variant="info" icon="visibility" data-testid="read-only-note">{{
+                                    frame.readOnlyNote
+                                }}</zx-alert>
+                            </div>
+                        </div>
+                    }
+                </div>
+                @if (roleState() === "failed") {
+                    <zx-error-state
+                        [compact]="true"
+                        [title]="frame.rosterError"
+                        [message]="reviewLabel"
+                        (retry)="retryRoster()"
+                        data-testid="roster-error"
+                    />
+                }
+                <section
+                    class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+                    aria-labelledby="loans-list-heading"
+                    [attr.aria-busy]="state.list.state().status === 'loading'"
+                >
+                    <div class="flex flex-col gap-gutter-sm sm:flex-row sm:items-center sm:justify-between">
+                        <h2 id="loans-list-heading" class="font-headline text-title-lg text-on-surface">
+                            {{ texts.listTitle }}
+                        </h2>
+                        @if (state.list.state().data; as page) {
+                            <span
+                                class="font-label text-label-md text-on-surface-variant tabular-nums"
+                                data-testid="total"
+                                >{{ texts.total(page.total) }}</span
+                            >
+                        }
+                    </div>
+                    <div class="flex flex-col gap-gutter-xs">
                         <zx-chip-group
+                            [soft]="true"
                             [label]="texts.stateLabel"
                             [options]="stateOptions"
                             [value]="params().state"
                             (valueChange)="changeState($event)"
                         />
                         <zx-chip-group
+                            [soft]="true"
                             [label]="texts.participationLabel"
                             [options]="participationOptions"
                             [value]="params().participation"
                             (valueChange)="changeParticipation($event)"
                         />
-                        @if (state.list.state().status === "error") {
-                            <zx-error-state
-                                [compact]="true"
-                                [error]="state.list.state().error"
-                                (retry)="state.reload()"
-                            />
-                        } @else if (state.list.state().data; as page) {
-                            @if (page.data.length === 0) {
-                                @if (filtered()) {
-                                    <zx-empty-state
-                                        icon="filter_alt_off"
-                                        [title]="texts.emptyFiltered(params().state)"
-                                        [message]="texts.emptyFilteredMessage"
-                                    >
-                                        <button type="button" [class]="secondaryClasses" (click)="clearFilters()">
-                                            {{ texts.clearFilters }}
-                                        </button>
-                                    </zx-empty-state>
-                                } @else {
-                                    <zx-empty-state
-                                        icon="handshake"
-                                        [title]="texts.emptyList"
-                                        [message]="texts.emptyListMessage"
-                                    >
-                                        @if (ctx().canWrite) {
-                                            <a [class]="primaryClasses" routerLink="/prestamos/nuevo">{{
-                                                registerLabel
-                                            }}</a>
-                                        }
-                                    </zx-empty-state>
-                                }
-                            } @else {
-                                <ul
-                                    class="zx-content-in m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
-                                    [attr.aria-label]="texts.listRegion"
+                    </div>
+                    @if (state.list.state().status === "error") {
+                        <zx-error-state [compact]="true" [error]="state.list.state().error" (retry)="state.reload()" />
+                    } @else if (state.list.state().data; as page) {
+                        @if (page.data.length === 0) {
+                            @if (filtered()) {
+                                <zx-empty-state
+                                    icon="filter_alt_off"
+                                    [title]="texts.emptyFiltered(params().state)"
+                                    [message]="texts.emptyFilteredMessage"
                                 >
-                                    @for (item of page.data; track item.id; let index = $index) {
-                                        <li class="zx-item-in" [style.--zx-index]="stagger(index)">
-                                            <zx-loan-row [loan]="item" />
-                                        </li>
+                                    <button type="button" [class]="secondaryClasses" (click)="clearFilters()">
+                                        {{ texts.clearFilters }}
+                                    </button>
+                                </zx-empty-state>
+                            } @else {
+                                <zx-empty-state
+                                    icon="handshake"
+                                    [title]="texts.emptyList"
+                                    [message]="texts.emptyListMessage"
+                                >
+                                    @if (ctx().canWrite) {
+                                        <a
+                                            [class]="primaryButton"
+                                            [routerLink]="loanLink"
+                                            [relativeTo]="null"
+                                            queryParamsHandling="preserve"
+                                            >{{ frame.registerLoan }}</a
+                                        >
                                     }
-                                </ul>
-                                @if (page.totalPages > 1) {
-                                    <zx-pagination
-                                        class="mt-gutter-lg"
-                                        [page]="page.page"
-                                        [totalPages]="page.totalPages"
-                                        [label]="texts.paginationLabel"
-                                        (pageChange)="goToPage($event)"
-                                    />
-                                }
+                                </zx-empty-state>
                             }
                         } @else {
-                            <zx-skeleton kind="list" [rows]="4" />
+                            <ul
+                                class="zx-content-in m-0 flex list-none flex-col gap-gutter-sm p-0"
+                                [attr.aria-label]="texts.listRegion"
+                            >
+                                @for (item of page.data; track item.id; let index = $index) {
+                                    <li class="zx-item-in" [style.--zx-index]="stagger(index)">
+                                        <zx-loan-row [loan]="item" />
+                                    </li>
+                                }
+                            </ul>
+                            @if (page.totalPages > 1) {
+                                <zx-movements-pager
+                                    [page]="page.page"
+                                    [totalPages]="page.totalPages"
+                                    [label]="texts.paginationLabel"
+                                    (pageChange)="goToPage($event)"
+                                />
+                            }
                         }
-                    </section>
-                    <p
-                        class="m-0 flex flex-wrap items-center gap-x-gutter-sm text-body-md text-on-surface-variant"
-                        data-testid="balances-note"
+                    } @else {
+                        <zx-skeleton kind="list" [rows]="4" />
+                    }
+                </section>
+                <p class="m-0 font-body text-body-md text-on-surface-variant" data-testid="balances-note">
+                    {{ texts.balancesNote }}
+                    <a
+                        class="ml-1 inline-flex min-h-11 items-center font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-0"
+                        routerLink="/balances"
+                        >{{ texts.viewBalances }}</a
                     >
-                        {{ texts.balancesNote }}
-                        <a
-                            class="inline-flex min-h-11 items-center font-label text-label-lg text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                            routerLink="/balances"
-                            >{{ texts.viewBalances }}</a
-                        >
-                    </p>
-                </div>
-            </ng-template>
-        </zx-li-frame>
+                </p>
+            }
+        </div>
     `,
 })
 export class LoansListPageComponent {
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
-    private readonly active = inject(ActiveGroup);
+    protected readonly active = inject(ActiveGroup);
     private readonly auth = inject(AuthService);
     private readonly directory = inject(MemberDirectory);
     private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
     protected readonly state = inject(LoansListState);
     protected readonly texts = LI_TEXTS.loans;
-    protected readonly registerLabel = LI_TEXTS.frame.registerLoan;
-    protected readonly primaryClasses = buttonClasses("primary");
+    protected readonly frame = LI_TEXTS.frame;
+    protected readonly refreshLabel = LI_TEXTS.refresh;
+    protected readonly reviewLabel = LI_TEXTS.unknown.review;
+    protected readonly primaryClasses = PRIMARY;
+    protected readonly outlineClasses = OUTLINE;
+    protected readonly primaryButton = buttonClasses("primary");
     protected readonly secondaryClasses = buttonClasses("secondary");
+    protected readonly loanLink = modalLink("prestamo", "nuevo");
+    protected readonly tabs: readonly SectionTab[] = [
+        { key: "loans", label: LI_TEXTS.frame.tabLoans, path: "/prestamos" },
+        { key: "investments", label: LI_TEXTS.frame.tabInvestments, path: "/inversiones" },
+    ];
+    protected readonly consuming = consumeHogar();
+    protected readonly ready = computed(
+        () => this.active.status() === "ready" && this.active.activeId() !== null && !this.consuming(),
+    );
+    protected readonly kicker = computed(() => {
+        const name = this.active.active()?.name;
+        return name === undefined ? null : LI_TEXTS.loans.kicker(name);
+    });
     protected readonly stateOptions: readonly ChipOption[] = (
         Object.keys(LI_TEXTS.loans.stateOptions) as LoanStateParam[]
     ).map((value) => ({ value, label: LI_TEXTS.loans.stateOptions[value] }));
@@ -169,11 +298,23 @@ export class LoansListPageComponent {
 
     protected readonly params = computed(() => parseLoanListParams(this.query()));
     protected readonly ctx = computed(() => contextFor(this.auth, this.directory, this.active.activeId()));
+    protected readonly roleState = computed(() => roleStateOf(this.directory, this.active.activeId()));
+    protected readonly readOnly = computed(
+        () => this.ready() && (this.auth.role() === "READER" || (this.roleState() === "ready" && !this.ctx().canWrite)),
+    );
     protected readonly filtered = computed(
         () => this.params().state !== "activos" || this.params().participation !== "todos",
     );
 
     constructor() {
+        effect(() => {
+            const id = this.active.activeId();
+            if (this.ready() && id !== null) {
+                untracked(() => {
+                    this.directory.requestRosters([id]);
+                });
+            }
+        });
         effect(() => {
             const id = this.active.activeId();
             const params = this.params();
@@ -213,6 +354,14 @@ export class LoansListPageComponent {
                 });
             }
         });
+    }
+
+    protected retryRoster(): void {
+        const id = this.active.activeId();
+        if (id !== null) {
+            this.directory.invalidateRoster(id);
+            this.directory.requestRosters([id]);
+        }
     }
 
     protected stagger(index: number): number {

@@ -8,12 +8,12 @@ import {
     formatMoney,
     formatTime,
     MoneyPipe,
-    PaginationComponent,
     SkeletonComponent,
     TIME_ZONE,
     ValueFlashDirective,
     type BlockState,
 } from "@app/shared";
+import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import type { LoanPayment, LoanPaymentPage } from "./loans-investments-model";
 import { LI_TEXTS } from "./loans-investments-texts";
 import { personOf } from "./person";
@@ -28,14 +28,14 @@ const MAX_STAGGER = 8;
         EmptyStateComponent,
         ErrorStateComponent,
         MoneyPipe,
-        PaginationComponent,
+        MovementsPagerComponent,
         SkeletonComponent,
         ValueFlashDirective,
     ],
     host: { class: "block" },
     template: `
         <section
-            class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
+            class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
             aria-labelledby="loan-payments-heading"
             [attr.aria-busy]="state().status === 'loading'"
         >
@@ -44,9 +44,11 @@ const MAX_STAGGER = 8;
                     {{ texts.paymentsTitle }}
                 </h2>
                 @if (state().data; as page) {
-                    <span class="font-label text-label-lg text-on-surface-variant" data-testid="payments-total">{{
-                        texts.paymentsTotal(page.total)
-                    }}</span>
+                    <span
+                        class="font-label text-label-md text-on-surface-variant tabular-nums"
+                        data-testid="payments-total"
+                        >{{ texts.paymentsTotal(page.total) }}</span
+                    >
                 }
             </div>
             @if (state().status === "error") {
@@ -59,18 +61,15 @@ const MAX_STAGGER = 8;
                         [message]="texts.paymentsEmptyMessage"
                     />
                 } @else {
-                    <ul
-                        class="m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
-                        [attr.aria-label]="texts.paymentsRegion"
-                    >
+                    <ul class="m-0 flex list-none flex-col gap-gutter-sm p-0" [attr.aria-label]="texts.paymentsRegion">
                         @for (item of page.data; track item.id; let index = $index) {
                             <li
-                                class="zx-item-in flex flex-col gap-gutter-xs py-gutter-md sm:flex-row sm:items-center sm:justify-between"
+                                class="zx-item-in flex flex-col gap-gutter-xs rounded-md border border-outline-variant bg-surface-container-low p-gutter-md sm:flex-row sm:items-center sm:justify-between"
                                 [style.--zx-index]="stagger(index)"
                                 data-testid="payment-row"
                             >
                                 <span class="flex min-w-0 flex-col gap-gutter-xs">
-                                    <span class="font-title text-title-md text-on-surface [overflow-wrap:anywhere]">{{
+                                    <span class="font-label text-title-md text-on-surface [overflow-wrap:anywhere]">{{
                                         texts.paidBy(nameOf(item))
                                     }}</span>
                                     <span class="font-label text-label-md text-on-surface-variant">{{
@@ -81,7 +80,7 @@ const MAX_STAGGER = 8;
                                     >
                                 </span>
                                 <span
-                                    class="font-mono text-mono-md tabular-nums text-on-surface sm:text-right"
+                                    class="font-mono text-title-md font-medium tabular-nums text-on-surface sm:text-right"
                                     data-testid="payment-amount"
                                     [zxValueFlash]="item.amountInCents"
                                     >{{ item.amountInCents | zxMoney }}</span
@@ -90,7 +89,7 @@ const MAX_STAGGER = 8;
                         }
                     </ul>
                     @if (page.totalPages > 1) {
-                        <zx-pagination
+                        <zx-movements-pager
                             [page]="page.page"
                             [totalPages]="page.totalPages"
                             [label]="texts.paymentsPagination"

@@ -95,3 +95,23 @@ describe("ChipGroupComponent", () => {
         expect(chip.getAttribute("type")).toBe("button");
     });
 });
+
+@Component({
+    imports: [ChipGroupComponent],
+    template: `<zx-chip-group label="Estado" value="" [soft]="true" [options]="options" />`,
+})
+class SoftHostComponent {
+    readonly options = OPTIONS;
+}
+
+describe("ChipGroupComponent suave", () => {
+    it("pinta el activo en primary-container y conserva aria-pressed", () => {
+        const fixture = TestBed.createComponent(SoftHostComponent);
+        fixture.detectChanges();
+        const [active, idle] = [...(fixture.nativeElement as HTMLElement).querySelectorAll("button")];
+        expect(active.getAttribute("aria-pressed")).toBe("true");
+        expect(active.className).toContain("bg-primary-container");
+        expect(idle.className).toContain("text-on-surface-variant");
+        expect(idle.className).not.toContain("bg-primary-container");
+    });
+});

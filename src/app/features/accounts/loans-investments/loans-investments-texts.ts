@@ -27,7 +27,6 @@ function plural(count: number, one: string, many: string): string {
 export const LI_TEXTS = {
     routeTitles: {
         loans: "Préstamos · Zephyrus",
-        newLoan: "Registrar préstamo · Zephyrus",
         loan: "Préstamo · Zephyrus",
         investments: "Inversiones · Zephyrus",
         newInvestment: "Registrar inversión · Zephyrus",
@@ -61,6 +60,9 @@ export const LI_TEXTS = {
     },
 
     loans: {
+        backToBalances: "Volver a balances",
+        kicker: (name: string) => `Hogar · ${name}`,
+        tabsLabel: "Vistas de préstamos",
         listTitle: "Lista de préstamos",
         listRegion: "Préstamos del hogar",
         stateLabel: "Estado de los préstamos",
@@ -88,12 +90,12 @@ export const LI_TEXTS = {
 
     loanForm: {
         title: "Registrar préstamo",
-        modeLabel: "Tu papel en el préstamo",
-        modeLend: "Yo presto",
-        modeBorrow: "Me prestan",
         lenderLabel: "Quién presta",
         borrowerLabel: "Quién recibe",
         placeholder: "Elige a una persona",
+        me: (name: string) => `${name} (Tú)`,
+        descriptionHint: "Ej. Enganche de la camioneta",
+        viewCreated: "Ver préstamo",
         amountLabel: "Monto",
         descriptionLabel: "Descripción",
         notice: "Este préstamo se suma al balance entre ustedes en Balances; no mueve dinero de tus cuentas.",

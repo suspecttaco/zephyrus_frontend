@@ -10,6 +10,11 @@ const CHIP =
     "min-h-11 rounded-full border px-gutter-md py-gutter-xs font-label text-label-lg transition-colors duration-state-change " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100";
 const ACTIVE = "border-primary bg-primary text-on-primary";
+const SOFT_CHIP =
+    "min-h-11 rounded-full border px-gutter-md font-label text-label-md transition-colors duration-state-change md:min-h-10 " +
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100";
+const SOFT_ACTIVE = "border-transparent bg-primary-container text-on-primary-container";
+const SOFT_IDLE = "border-outline-variant bg-surface text-on-surface-variant hover:text-on-surface";
 const IDLE = "border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low";
 
 @Component({
@@ -17,7 +22,12 @@ const IDLE = "border-outline-variant bg-surface text-on-surface hover:bg-surface
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: "block" },
     template: `
-        <div role="group" class="flex flex-wrap gap-gutter-sm" [attr.aria-label]="label()">
+        <div
+            role="group"
+            class="flex flex-wrap"
+            [class]="soft() ? 'gap-gutter-xs' : 'gap-gutter-sm'"
+            [attr.aria-label]="label()"
+        >
             @for (option of options(); track option.value) {
                 <button
                     #chip
@@ -38,6 +48,8 @@ export class ChipGroupComponent {
     readonly value = model("");
     readonly options = input.required<readonly ChipOption[]>();
     readonly label = input.required<string>();
+    // Chips de las listas rediseñadas: texto label-md, activo en `primary-container`.
+    readonly soft = input(false);
 
     private readonly chips = viewChildren<ElementRef<HTMLButtonElement>>("chip");
 
@@ -46,7 +58,11 @@ export class ChipGroupComponent {
     );
 
     protected chipClasses(option: ChipOption): string {
-        return `${CHIP} ${option.value === this.value() ? ACTIVE : IDLE}`;
+        const active = option.value === this.value();
+        if (this.soft()) {
+            return `${SOFT_CHIP} ${active ? SOFT_ACTIVE : SOFT_IDLE}`;
+        }
+        return `${CHIP} ${active ? ACTIVE : IDLE}`;
     }
 
     protected onKeydown(event: KeyboardEvent, current: ChipOption): void {

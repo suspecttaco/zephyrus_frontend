@@ -7,9 +7,11 @@ import {
     inject,
     Injector,
     signal,
+    type WritableSignal,
     untracked,
     type AnimationCallbackEvent,
 } from "@angular/core";
+import { DIALOG_DATA } from "@angular/cdk/dialog";
 import { Router, RouterLink } from "@angular/router";
 import {
     ApiError,
@@ -24,18 +26,16 @@ import {
     AlertComponent,
     ButtonComponent,
     buttonClasses,
-    CardDirective,
     ErrorStateComponent,
     leavePane,
+    ModalFrameComponent,
     MoneyFieldComponent,
-    PageHeaderComponent,
-    SegmentedControlComponent,
     SelectFieldComponent,
     SkeletonComponent,
     TextFieldComponent,
+    SHARED_TEXTS,
     ToastService,
-    type HasUnsavedChanges,
-    type SegmentedOption,
+    type ModalData,
     type SelectOption,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
@@ -48,7 +48,6 @@ import {
     type CreateLoanBody,
     type Loan,
     type LoanDraft,
-    type LoanMode,
 } from "./loans-investments-model";
 import { LI_MESSAGES, LI_TEXTS } from "./loans-investments-texts";
 import { personOf } from "./person";
@@ -62,101 +61,156 @@ const SERVER_FIELDS: Record<string, FieldKey> = {
     description: "description",
 };
 
+type DialogState = "active-error" | "no-house" | "blocked" | "load-error" | "loading" | "form";
+
 @Component({
-    selector: "zx-loan-form-page",
+    selector: "zx-loan-form-dialog",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AlertComponent,
         ButtonComponent,
-        CardDirective,
         ErrorStateComponent,
+        ModalFrameComponent,
         MoneyFieldComponent,
-        PageHeaderComponent,
         RouterLink,
-        SegmentedControlComponent,
         SelectFieldComponent,
         SkeletonComponent,
         TextFieldComponent,
     ],
-    host: { class: "flex w-full max-w-3xl flex-col gap-gutter-lg" },
+    host: { class: "block" },
     template: `
-        <zx-page-header [title]="texts.title" [subtitle]="subtitle()" />
-
-        @if (active.status() === "error") {
-            <zx-error-state (retry)="active.refresh()" />
-        } @else if (loadError() !== null) {
-            <zx-error-state [error]="loadError()" (retry)="reload()" />
-        } @else if (members() === null) {
-            <zx-skeleton kind="card" [rows]="4" />
-        } @else {
-            <form zxCard class="zx-content-in flex flex-col gap-gutter-md" novalidate (submit)="onSubmit($event)">
-                <zx-alert variant="info" icon="balance" data-testid="loan-notice">{{ texts.notice }}</zx-alert>
-
-                @if (singleMember()) {
-                    <zx-alert variant="warning" icon="group" data-testid="single-member">
-                        {{ texts.singleMember }}
-                    </zx-alert>
-                    <a [class]="secondaryClasses" routerLink="/grupo">{{ frame.goToGroup }}</a>
+        <zx-modal-frame [session]="session" [title]="texts.title" [subtitle]="subtitle()">
+            @switch (state()) {
+                @case ("active-error") {
+                    <zx-error-state (retry)="active.refresh()" />
                 }
-
-                @if (!manager()) {
-                    <zx-segmented-control
-                        [label]="texts.modeLabel"
-                        [options]="modeOptions"
-                        [value]="mode()"
-                        (valueChange)="changeMode($event)"
-                    />
+                @case ("no-house") {
+                    <div class="flex flex-col gap-gutter-md">
+                        <zx-alert variant="warning" icon="family_restroom" data-testid="no-house">
+                            {{ frame.noHouseMessage }}
+                        </zx-alert>
+                        <a [class]="secondaryClasses" routerLink="/grupo">{{ frame.goToGroup }}</a>
+                    </div>
                 }
+                @case ("blocked") {
+                    <div class="flex flex-col gap-gutter-md">
+                        <zx-alert variant="warning" icon="lock" data-testid="read-only">{{ texts.readOnly }}</zx-alert>
+                        <button type="button" [class]="secondaryClasses" (click)="session.requestClose()">
+                            {{ closeLabel }}
+                        </button>
+                    </div>
+                }
+                @case ("load-error") {
+                    <zx-error-state [error]="loadError()" (retry)="reload()" />
+                }
+                @case ("loading") {
+                    <zx-skeleton kind="card" [rows]="4" />
+                }
+                @default {
+                    <form
+                        [id]="formId"
+                        class="zx-content-in flex flex-col gap-gutter-md"
+                        novalidate
+                        (submit)="onSubmit($event)"
+                    >
+                        <p
+                            class="m-0 flex items-center gap-gutter-sm rounded-md border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm"
+                            data-testid="loan-notice"
+                        >
+                            <span
+                                class="material-symbols-outlined shrink-0 text-[18px] text-on-surface-variant"
+                                aria-hidden="true"
+                                >balance</span
+                            >
+                            <span class="font-label text-label-md text-on-surface-variant">{{ texts.notice }}</span>
+                        </p>
 
-                <div class="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
-                    @if (showLender()) {
-                        <zx-select-field
-                            [label]="texts.lenderLabel"
-                            [options]="lenderOptions()"
-                            [value]="lenderId()"
-                            [invalid]="issue('lender') !== null"
-                            [touched]="attempted() || issue('lender') !== null"
-                            [errors]="errorsOf('lender')"
-                            (valueChange)="lenderId.set($event)"
-                        />
-                    }
-                    @if (showBorrower()) {
-                        <zx-select-field
-                            [label]="texts.borrowerLabel"
-                            [options]="borrowerOptions()"
-                            [value]="borrowerId()"
-                            [invalid]="issue('borrower') !== null"
-                            [touched]="attempted() || issue('borrower') !== null"
-                            [errors]="errorsOf('borrower')"
-                            (valueChange)="borrowerId.set($event)"
-                        />
-                    }
-                    <zx-money-field
-                        [label]="texts.amountLabel"
-                        [value]="amount()"
-                        [invalid]="issue('amount') !== null"
-                        [touched]="attempted() || issue('amount') !== null"
-                        [errors]="errorsOf('amount')"
-                        (valueChange)="amount.set($event)"
-                    />
-                    <zx-text-field
-                        class="sm:col-span-2"
-                        [label]="texts.descriptionLabel"
-                        autocomplete="off"
-                        [value]="description()"
-                        [invalid]="issue('description') !== null"
-                        [touched]="attempted() || issue('description') !== null"
-                        [errors]="errorsOf('description')"
-                        (valueChange)="description.set($event)"
-                    />
-                </div>
+                        @if (singleMember()) {
+                            <zx-alert variant="warning" icon="group" data-testid="single-member">
+                                {{ texts.singleMember }}
+                            </zx-alert>
+                            <a [class]="secondaryClasses" routerLink="/grupo">{{ frame.goToGroup }}</a>
+                        }
 
-                <div class="flex flex-col-reverse gap-gutter-sm sm:flex-row sm:justify-end">
-                    <a [class]="secondaryClasses" routerLink="/prestamos">{{ shared.backToLoans }}</a>
+                        <div class="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
+                            <zx-select-field
+                                [label]="texts.lenderLabel"
+                                [options]="lenderOptions()"
+                                [value]="lenderId()"
+                                [invalid]="issue('lender') !== null"
+                                [touched]="attempted() || issue('lender') !== null"
+                                [errors]="errorsOf('lender')"
+                                (valueChange)="pickLender($event)"
+                            />
+                            <zx-select-field
+                                [label]="texts.borrowerLabel"
+                                [options]="borrowerOptions()"
+                                [value]="borrowerId()"
+                                [invalid]="issue('borrower') !== null"
+                                [touched]="attempted() || issue('borrower') !== null"
+                                [errors]="errorsOf('borrower')"
+                                (valueChange)="pickBorrower($event)"
+                            />
+                        </div>
+                        <zx-money-field
+                            [label]="texts.amountLabel"
+                            [value]="amount()"
+                            [invalid]="issue('amount') !== null"
+                            [touched]="attempted() || issue('amount') !== null"
+                            [errors]="errorsOf('amount')"
+                            (valueChange)="amount.set($event)"
+                        />
+                        <zx-text-field
+                            [label]="texts.descriptionLabel"
+                            [placeholder]="texts.descriptionHint"
+                            autocomplete="off"
+                            [value]="description()"
+                            [invalid]="issue('description') !== null"
+                            [touched]="attempted() || issue('description') !== null"
+                            [errors]="errorsOf('description')"
+                            (valueChange)="description.set($event)"
+                        />
+
+                        <div class="grid empty:hidden" data-testid="form-error-panel" aria-live="polite">
+                            @if (formError(); as message) {
+                                <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
+                                    <div class="min-h-0">
+                                        <zx-alert variant="error">{{ message }}</zx-alert>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div class="grid empty:hidden" data-testid="unknown-panel" aria-live="polite">
+                            @if (unknownResult()) {
+                                <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
+                                    <div class="min-h-0 flex flex-col gap-gutter-sm">
+                                        <zx-alert variant="warning" icon="help">{{ unknownText }}</zx-alert>
+                                        <button
+                                            type="button"
+                                            class="w-fit"
+                                            [class]="secondaryClasses"
+                                            data-testid="review"
+                                            (click)="review()"
+                                        >
+                                            {{ unknown.review }}
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </form>
+                }
+            }
+            @if (state() === "form") {
+                <div zxModalFooter class="flex flex-wrap items-center justify-end gap-gutter-sm">
+                    <button type="button" [class]="secondaryClasses" (click)="session.requestClose()">
+                        {{ shared.backToLoans }}
+                    </button>
                     <button
                         zxButton
                         type="submit"
                         data-testid="submit"
+                        [attr.form]="formId"
                         [loading]="sending()"
                         [loadingLabel]="shared.working"
                         [blocked]="singleMember()"
@@ -164,39 +218,11 @@ const SERVER_FIELDS: Record<string, FieldKey> = {
                         {{ texts.submit }}
                     </button>
                 </div>
-
-                <div class="grid empty:hidden" data-testid="form-error-panel" aria-live="polite">
-                    @if (formError(); as message) {
-                        <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
-                            <div class="min-h-0">
-                                <zx-alert variant="error">{{ message }}</zx-alert>
-                            </div>
-                        </div>
-                    }
-                </div>
-                <div class="grid empty:hidden" data-testid="unknown-panel" aria-live="polite">
-                    @if (unknownResult()) {
-                        <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
-                            <div class="min-h-0 flex flex-col gap-gutter-sm">
-                                <zx-alert variant="warning" icon="help">{{ unknownText }}</zx-alert>
-                                <button
-                                    type="button"
-                                    class="w-fit"
-                                    [class]="secondaryClasses"
-                                    data-testid="review"
-                                    (click)="review()"
-                                >
-                                    {{ unknown.review }}
-                                </button>
-                            </div>
-                        </div>
-                    }
-                </div>
-            </form>
-        }
+            }
+        </zx-modal-frame>
     `,
 })
-export class LoanFormPageComponent implements HasUnsavedChanges {
+export class LoanFormDialogComponent {
     private readonly auth = inject(AuthService);
     private readonly directory = inject(MemberDirectory);
     private readonly groupsApi = inject(GroupsApi);
@@ -206,8 +232,10 @@ export class LoanFormPageComponent implements HasUnsavedChanges {
     private readonly injector = inject(Injector);
     private attempt = 0;
     private loadedGroup: string | null = null;
-    private leaving = false;
+    private finished = false;
     private initial: string | null = null;
+
+    protected readonly session = inject<ModalData>(DIALOG_DATA).session;
 
     protected readonly active = inject(ActiveGroup);
     protected readonly texts = LI_TEXTS.loanForm;
@@ -216,10 +244,8 @@ export class LoanFormPageComponent implements HasUnsavedChanges {
     protected readonly unknown = LI_TEXTS.unknown;
     protected readonly unknownText = LI_TEXTS.unknown.message(LI_TEXTS.unknown.loanList);
     protected readonly secondaryClasses = buttonClasses("secondary");
-    protected readonly modeOptions: readonly SegmentedOption[] = [
-        { value: "lend", label: LI_TEXTS.loanForm.modeLend },
-        { value: "borrow", label: LI_TEXTS.loanForm.modeBorrow },
-    ];
+    protected readonly closeLabel = SHARED_TEXTS.closeDialog;
+    protected readonly formId = "zx-loan-form";
 
     protected readonly members = signal<readonly Member[] | null>(null);
     protected readonly loadError = signal<unknown>(null);
@@ -227,7 +253,6 @@ export class LoanFormPageComponent implements HasUnsavedChanges {
     protected readonly unknownResult = signal(false);
     protected readonly sending = signal(false);
     protected readonly attempted = signal(false);
-    protected readonly mode = signal<LoanMode>("lend");
     protected readonly lenderId = signal("");
     protected readonly borrowerId = signal("");
     protected readonly amount = signal("");
@@ -238,8 +263,25 @@ export class LoanFormPageComponent implements HasUnsavedChanges {
     private readonly myRole = computed(() => roleOf(this.members() ?? [], this.me()));
     protected readonly manager = computed(() => canManage(this.auth.role(), this.myRole()));
     protected readonly singleMember = computed(() => (this.members()?.length ?? 0) < 2);
-    protected readonly showLender = computed(() => this.manager() || this.mode() === "borrow");
-    protected readonly showBorrower = computed(() => this.manager() || this.mode() === "lend");
+    protected readonly state = computed<DialogState>(() => {
+        const status = this.active.status();
+        if (status === "error") {
+            return "active-error";
+        }
+        if (this.auth.role() === "READER") {
+            return "blocked";
+        }
+        if (status === "ready" && this.active.activeId() === null) {
+            return "no-house";
+        }
+        if (this.loadError() !== null) {
+            return "load-error";
+        }
+        if (this.members() === null) {
+            return "loading";
+        }
+        return canWriteIn(this.auth.role(), this.myRole()) ? "form" : "blocked";
+    });
     protected readonly subtitle = computed(() => {
         const name = this.active.active()?.name;
         return name === undefined ? undefined : LI_TEXTS.household(name);
@@ -267,20 +309,28 @@ export class LoanFormPageComponent implements HasUnsavedChanges {
             const status = this.active.status();
             const activeId = this.active.activeId();
             untracked(() => {
-                if (status === "idle" || status === "loading" || status === "error") {
-                    return;
-                }
-                if (activeId === null) {
-                    this.leave();
+                if (status !== "ready" || activeId === null || this.auth.role() === "READER") {
                     return;
                 }
                 this.syncGroup(activeId);
             });
         });
+        let focused = false;
+        effect(() => {
+            if (this.state() === "form" && !focused) {
+                focused = true;
+                afterNextRender(
+                    () => {
+                        document.querySelector<HTMLElement>("zx-loan-form-dialog select")?.focus();
+                    },
+                    { injector: this.injector },
+                );
+            }
+        });
     }
 
     hasUnsavedChanges(): boolean {
-        return !this.leaving && this.initial !== null && this.signature() !== this.initial;
+        return !this.finished && this.initial !== null && this.signature() !== this.initial;
     }
 
     protected issue(field: FieldKey): string | null {
@@ -301,17 +351,14 @@ export class LoanFormPageComponent implements HasUnsavedChanges {
         leavePane(event, "backward");
     }
 
-    protected changeMode(value: string): void {
-        const next: LoanMode = value === "borrow" ? "borrow" : "lend";
-        this.mode.set(next);
-        const me = this.me() ?? "";
-        if (next === "lend") {
-            this.lenderId.set(me);
-            this.borrowerId.set("");
-        } else {
-            this.borrowerId.set(me);
-            this.lenderId.set("");
-        }
+    protected pickLender(id: string): void {
+        this.lenderId.set(id);
+        this.keepMeInPair(id, this.borrowerId);
+    }
+
+    protected pickBorrower(id: string): void {
+        this.borrowerId.set(id);
+        this.keepMeInPair(id, this.lenderId);
     }
 
     protected reload(): void {
@@ -322,10 +369,10 @@ export class LoanFormPageComponent implements HasUnsavedChanges {
         }
     }
 
-    protected review(): void {
-        this.unknownResult.set(false);
-        this.leaving = true;
-        void this.router.navigate(["/prestamos"]);
+    protected async review(): Promise<void> {
+        this.finished = true;
+        await this.session.complete({ type: "loan-saved", id: "" });
+        await this.router.navigate(["/prestamos"], { queryParamsHandling: "preserve" });
     }
 
     protected async onSubmit(event: Event): Promise<void> {
@@ -345,34 +392,46 @@ export class LoanFormPageComponent implements HasUnsavedChanges {
         }
         this.sending.set(true);
         try {
-            this.handle(await this.mutations.create(body), body);
+            await this.handle(await this.mutations.create(body), body);
         } finally {
-            if (!this.leaving) {
+            if (!this.finished) {
                 this.sending.set(false);
             }
         }
     }
 
+    // Quien no administra solo puede registrar préstamos en los que participa: elegir a otra persona en un lado lo pone en el otro.
+    private keepMeInPair(picked: string, other: WritableSignal<string>): void {
+        const me = this.me();
+        if (this.manager() || picked === "" || me === null) {
+            return;
+        }
+        if (picked !== me) {
+            other.set(me);
+        } else if (other() === me) {
+            other.set("");
+        }
+    }
+
     private optionsFor(excluded: string): SelectOption[] {
         const me = this.me();
-        const list = (this.members() ?? [])
-            .filter((member) => this.manager() || member.userId !== me)
-            .map((member) => ({
-                value: member.userId,
-                label: personOf(member.userId, me, this.directory).name,
-                disabled: excluded !== "" && member.userId === excluded,
-            }));
+        const own = this.auth.user()?.name ?? "";
+        const list = (this.members() ?? []).map((member) => ({
+            value: member.userId,
+            label: member.userId === me ? this.texts.me(own) : personOf(member.userId, me, this.directory).name,
+            disabled: this.manager() && excluded !== "" && member.userId === excluded,
+        }));
         return [{ value: "", label: this.texts.placeholder }, ...list];
     }
 
     private signature(): string {
-        return JSON.stringify([this.mode(), this.lenderId(), this.borrowerId(), this.amount(), this.description()]);
+        return JSON.stringify([this.lenderId(), this.borrowerId(), this.amount(), this.description()]);
     }
 
     private focusFirstInvalid(): void {
         afterNextRender(
             () => {
-                document.querySelector<HTMLElement>("zx-loan-form-page [aria-invalid='true']")?.focus();
+                document.querySelector<HTMLElement>("zx-loan-form-dialog [aria-invalid='true']")?.focus();
             },
             { injector: this.injector },
         );
@@ -391,11 +450,6 @@ export class LoanFormPageComponent implements HasUnsavedChanges {
             this.initial = null;
         }
         void this.loadHousehold(id);
-    }
-
-    private leave(): void {
-        this.leaving = true;
-        void this.router.navigate(["/prestamos"], { replaceUrl: true });
     }
 
     private async fetchMembers(groupId: string): Promise<Member[] | null> {
@@ -424,16 +478,7 @@ export class LoanFormPageComponent implements HasUnsavedChanges {
         if (list === null) {
             return;
         }
-        if (!canWriteIn(this.auth.role(), roleOf(list, this.me()))) {
-            this.toasts.show({ variant: "warning", message: this.texts.readOnly });
-            this.leave();
-            return;
-        }
         this.members.set(list);
-        if (!canManage(this.auth.role(), roleOf(list, this.me()))) {
-            this.mode.set("lend");
-            this.lenderId.set(this.me() ?? "");
-        }
         this.initial ??= this.signature();
     }
 
@@ -454,12 +499,16 @@ export class LoanFormPageComponent implements HasUnsavedChanges {
         }
     }
 
-    private handle(outcome: LiOutcome<Loan>, body: CreateLoanBody): void {
+    private async handle(outcome: LiOutcome<Loan>, body: CreateLoanBody): Promise<void> {
         switch (outcome.kind) {
             case "ok":
-                this.toasts.show({ variant: "success", message: this.texts.created });
-                this.leaving = true;
-                void this.router.navigate(["/prestamos", outcome.value.id], { replaceUrl: true });
+                this.toasts.show({
+                    variant: "success",
+                    message: this.texts.created,
+                    action: { label: this.texts.viewCreated, link: ["/prestamos", outcome.value.id] },
+                });
+                this.finished = true;
+                await this.session.complete({ type: "loan-saved", id: outcome.value.id });
                 return;
             case "validation":
                 this.bindInvalid(outcome.error);

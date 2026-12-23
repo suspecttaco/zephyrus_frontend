@@ -11,7 +11,7 @@ const PAGE = `inline-flex min-h-11 min-w-11 items-center justify-center rounded-
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: "block" },
     template: `
-        <nav class="flex items-center gap-gutter-xs" [attr.aria-label]="texts.pagerLabel">
+        <nav class="flex items-center gap-gutter-xs" [attr.aria-label]="label() ?? texts.pagerLabel">
             <button
                 type="button"
                 [class]="nav"
@@ -69,6 +69,7 @@ export class MovementsPagerComponent {
     readonly page = input.required<number>();
     readonly totalPages = input.required<number>();
     readonly busy = input(false);
+    readonly label = input<string>();
     readonly pageChange = output<number>();
 
     protected readonly texts = MOVEMENT_TEXTS;

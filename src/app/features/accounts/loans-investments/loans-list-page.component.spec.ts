@@ -2,6 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { ActiveGroup } from "@app/core/groups";
 import { ANA_ID, group, GROUP_ID, OTHER_GROUP_ID } from "@app/core/groups/group-fixtures";
 import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
+import { ModalOutcome } from "@app/shared";
 import { query } from "@app/testing/dom";
 import { loan, loanPage, paidLoan } from "./loans-investments-fixtures";
 import {
@@ -74,7 +75,7 @@ describe("LoansListPageComponent", () => {
     it("R1: sin préstamos ofrece el alta a quien puede registrar", async () => {
         const { env } = await open({ loans: { body: loanPage([]) } });
         expect(text(env.el)).toContain("Todavía no hay préstamos");
-        expect(links(env).some((a) => a.getAttribute("href") === "/prestamos/nuevo")).toBe(true);
+        expect(links(env).some((a) => a.getAttribute("href") === "/prestamos(modal:prestamo/nuevo)")).toBe(true);
     });
 
     it("R13: el lector no ve el botón de registrar y recibe la nota de solo lectura", async () => {
@@ -93,6 +94,32 @@ describe("LoansListPageComponent", () => {
         again[0].flush(loanPage([loan()]));
         await settle(env.fixture);
         expect(text(query(env.el, "[data-testid=total]"))).toBe("1 préstamo");
+    });
+
+    it("R1: cabecera del mockup: regreso, hogar, pestañas, filtros y pie", async () => {
+        const { env } = await open();
+        const href = (selector: string) => query(env.el, selector).getAttribute("href");
+        expect(href("[data-testid=back-to-balances]")).toBe("/balances");
+        expect(text(query(env.el, "[data-testid=back-to-balances]"))).toBe("Volver a balances");
+        expect(text(query(env.el, "[data-testid=loans-kicker]"))).toBe("Hogar · Familia Gómez");
+        expect(href("[data-testid=register]")).toBe("/prestamos(modal:prestamo/nuevo)");
+        expect(href("[data-testid=section-tab-investments]")).toBe("/inversiones");
+        expect(query(env.el, "[data-testid=section-tab-loans]").getAttribute("aria-selected")).toBe("true");
+        expect(query(env.el, "[role=tablist]").getAttribute("aria-label")).toBe("Vistas de préstamos");
+        const pressed = [...env.el.querySelectorAll("[aria-pressed=true]")].map((chip) => text(chip));
+        expect(pressed).toEqual(["Activos", "Todos"]);
+        expect(text(query(env.el, "[data-testid=balances-note]"))).toBe(
+            "Cada préstamo y cada abono se reflejan en el balance entre ustedes. Ver balances",
+        );
+        expect(text(query(env.el, "[data-testid=loan-paid]"))).toBe("Pagado $1,000.00 de $3,000.00");
+    });
+
+    it("R1: un préstamo registrado desde el modal recarga la lista sin esqueleto", async () => {
+        const { env } = await open();
+        TestBed.inject(ModalOutcome).emit({ type: "loan-saved", id: "x" });
+        TestBed.tick();
+        expect(env.http.match((r) => r.url === LOANS_URL)).toHaveLength(1);
+        expect(env.el.querySelector("zx-skeleton")).toBeNull();
     });
 
     it("R1: sin hogar no pide préstamos", async () => {

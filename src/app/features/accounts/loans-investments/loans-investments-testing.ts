@@ -1,8 +1,10 @@
 import { provideHttpClient, withInterceptors, type HttpInterceptorFn } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
+import { DIALOG_DATA } from "@angular/cdk/dialog";
+import { vi } from "vitest";
 import { signal } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
-import { provideRouter, Router } from "@angular/router";
+import { convertToParamMap, provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
@@ -10,9 +12,10 @@ import { HOUSEHOLD_STORAGE, MemberDirectory, type Group, type Member } from "@ap
 import { ANA_ID, group, GROUP_ID, groupPage, LUIS_ID, member, REA_ID, trio } from "@app/core/groups/group-fixtures";
 import { RealtimeClient } from "@app/core/realtime";
 import { fakeRealtime } from "@app/core/realtime/realtime-testing";
-import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { ConfirmDialogService, ModalSession, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { spacedText } from "@app/testing/dom";
 import INVESTMENTS_ROUTES from "./investments.routes";
+import { LoanFormDialogComponent } from "./loan-form-dialog.component";
 import LOANS_ROUTES from "./loans.routes";
 import { MARIANA_ID } from "./loans-investments-fixtures";
 
@@ -37,6 +40,13 @@ export function testAuth(role: GlobalRole = "MEMBER", id = ANA_ID, name = "Ana G
         createdAt: "2026-12-01T00:00:00.000Z",
     });
     return { user, role: signal<GlobalRole>(role), status: signal("authenticated") };
+}
+
+// Sirve tanto a las pantallas montadas por ruta como al diálogo montado suelto.
+export interface Mounted {
+    el: HTMLElement;
+    http: HttpTestingController;
+    fixture: ComponentFixture<unknown>;
 }
 
 export async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
@@ -124,7 +134,7 @@ export async function setup(options: SetupOptions = {}) {
 
 export type Env = Awaited<ReturnType<typeof setup>>;
 
-export async function flushGroups(env: Env, groups: Group[] = [group()]): Promise<void> {
+export async function flushGroups(env: Pick<Mounted, "http" | "fixture">, groups: Group[] = [group()]): Promise<void> {
     TestBed.tick();
     for (const request of env.http.match((r) => r.url === GROUPS_URL && r.params.get("limit") === "100")) {
         request.flush(groupPage(groups));
@@ -144,7 +154,11 @@ function respond(request: TestRequest, reply: Reply, fallback: unknown): void {
     request.flush((reply.body ?? fallback) as Record<string, unknown>);
 }
 
-export async function answer(env: Env, table: Table, replies: Replies = {}): Promise<Record<string, TestRequest[]>> {
+export async function answer(
+    env: Pick<Mounted, "http" | "fixture">,
+    table: Table,
+    replies: Replies = {},
+): Promise<Record<string, TestRequest[]>> {
     TestBed.tick();
     const seen: Record<string, TestRequest[]> = {};
     for (const [key, { url, fallback }] of Object.entries(table)) {
@@ -186,7 +200,7 @@ export function resetBody(): void {
     TestBed.resetTestingModule();
 }
 
-export function fill(env: Pick<Env, "el" | "fixture">, label: string, value: string): void {
+export function fill(env: Pick<Mounted, "el" | "fixture">, label: string, value: string): void {
     const found = [...env.el.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith(label));
     const input = env.el.querySelector<HTMLInputElement>(`#${found?.htmlFor ?? "-"}`);
     if (!input) {
@@ -197,7 +211,7 @@ export function fill(env: Pick<Env, "el" | "fixture">, label: string, value: str
     env.fixture.detectChanges();
 }
 
-export function choose(env: Pick<Env, "el" | "fixture">, label: string, value: string): void {
+export function choose(env: Pick<Mounted, "el" | "fixture">, label: string, value: string): void {
     const found = [...env.el.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith(label));
     const select = env.el.querySelector<HTMLSelectElement>(`#${found?.htmlFor ?? "-"}`);
     if (!select) {
@@ -217,7 +231,52 @@ export function writes(env: Pick<Env, "requests">) {
     return env.requests.filter((request) => request.method !== "GET");
 }
 
-export async function click(env: Pick<Env, "fixture">, element: Element): Promise<void> {
+export async function click(env: Pick<Mounted, "fixture">, element: Element): Promise<void> {
     (element as HTMLElement).click();
     await settle(env.fixture);
+}
+
+export function mountLoanForm(options: SetupOptions = {}) {
+    const auth = testAuth(options.role ?? "MEMBER", options.me ?? ANA_ID, options.name);
+    const requests: { method: string; url: string; headers: string[]; body: unknown }[] = [];
+    const recorder: HttpInterceptorFn = (request, next) => {
+        requests.push({
+            method: request.method,
+            url: request.urlWithParams,
+            headers: request.headers.keys(),
+            body: request.body,
+        });
+        return next(request);
+    };
+    const requestClose = vi.fn(() => Promise.resolve());
+    const complete = vi.fn(() => Promise.resolve());
+    const session = new ModalSession(convertToParamMap({}), "xl", "t-id", "d-id", { requestClose, complete });
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([{ path: "**", children: [] }]),
+            provideHttpClient(withInterceptors([recorder, errorInterceptor])),
+            provideHttpClientTesting(),
+            { provide: DIALOG_DATA, useValue: { session } },
+            { provide: AuthService, useValue: auth },
+            { provide: RealtimeClient, useValue: fakeRealtime().client },
+            { provide: HOUSEHOLD_STORAGE, useValue: null },
+        ],
+    });
+    const directory = TestBed.inject(MemberDirectory);
+    directory.remember(ANA_ID, "Ana");
+    directory.remember(LUIS_ID, "Luis");
+    directory.remember(MARIANA_ID, "Mariana");
+    directory.remember(REA_ID, "Rea");
+    const fixture = TestBed.createComponent(LoanFormDialogComponent);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    return {
+        fixture,
+        http: TestBed.inject(HttpTestingController),
+        requests,
+        requestClose,
+        complete,
+        el: fixture.nativeElement as HTMLElement,
+        router: TestBed.inject(Router),
+    };
 }

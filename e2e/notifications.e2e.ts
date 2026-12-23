@@ -207,10 +207,13 @@ test.describe("campana", () => {
         await open(page, s.mariana, "/notificaciones");
         await expect(items(page)).toHaveCount(3);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
-        const box = await page.locator("zx-modal-frame").boundingBox();
         const viewport = page.viewportSize();
-        expect(box?.width).toBe(viewport?.width);
-        expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(viewport?.height);
+        await expect
+            .poll(async () => {
+                const box = await page.locator("zx-modal-frame").boundingBox();
+                return box ? [Math.round(box.width), Math.round(box.y + box.height)] : null;
+            })
+            .toEqual([viewport?.width, viewport?.height]);
     });
 
     test("el sondeo de 60 s trae avisos nuevos y muestra el toast", async ({ page, request }) => {

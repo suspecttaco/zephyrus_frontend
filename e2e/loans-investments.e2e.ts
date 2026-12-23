@@ -37,6 +37,10 @@ const overflow = (page: Page) =>
 const dialogOf = (page: Page) => page.getByRole("dialog").or(page.getByRole("alertdialog"));
 const rows = (page: Page) => page.getByTestId("loan-link");
 const cards = (page: Page) => page.getByTestId("investment-link");
+const form = (page: Page) => page.getByRole("dialog");
+// En escritorio los chips, el paginador y las pestañas calcan el mockup; en móvil todo mide 44 px.
+const desktopMin = (project: string, minimum: number) => (project === "mobile" ? {} : { minimum });
+const NEW_LOAN = /\/prestamos\(modal:prestamo\/nuevo\)$/;
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 
 async function open(page: Page, user: TestUser, url: string) {
@@ -85,6 +89,12 @@ async function fillLoanForm(page: Page, lender: string, borrower: string, amount
     await page.getByLabel("Descripción").fill(description);
 }
 
+async function created(page: Page) {
+    await expect(form(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/prestamos$/);
+    await expect(toast(page, "Préstamo registrado.").first()).toBeVisible();
+}
+
 test.describe("E1 menú y marco", () => {
     test("R1: el menú lleva a /prestamos y /inversiones con aria-current, la pestaña conserva el hogar y los ids inválidos no piden nada", async ({
         page,
@@ -97,7 +107,7 @@ test.describe("E1 menú y marco", () => {
         await expectNavCurrent(page, "Préstamos");
         await expect(page.getByRole("heading", { name: "Préstamos", level: 1 })).toBeVisible();
         await expect(page).toHaveTitle("Préstamos · Zephyrus");
-        await expect(page.getByText("Hogar: Familia Gómez")).toBeVisible();
+        await expect(page.getByTestId("loans-kicker")).toHaveText("Hogar · Familia Gómez");
         await tab(page, "Inversiones").click();
         await expect(page).toHaveURL("/inversiones");
         await expect(page).toHaveTitle("Inversiones · Zephyrus");
@@ -228,40 +238,39 @@ test.describe("E2 y E12 lista y alta de préstamos", () => {
         const s = await scenario(page, request);
         await open(page, s.ana, "/prestamos");
         await page.getByRole("link", { name: "Registrar préstamo" }).first().click();
-        await expect(page).toHaveURL("/prestamos/nuevo");
-        await expect(page).toHaveTitle("Registrar préstamo · Zephyrus");
+        await expect(page).toHaveURL(NEW_LOAN);
+        await expect(form(page).getByRole("heading", { name: "Registrar préstamo" })).toBeVisible();
+        await expect(form(page).getByText("Hogar: Familia Gómez")).toBeVisible();
         await expect(page.getByTestId("loan-notice")).toContainText("no mueve dinero de tus cuentas");
-        await expect(page.getByRole("radio", { name: "Yo presto" })).toHaveCount(0);
+        await expect(page.getByLabel("Quién presta").locator("option", { hasText: "(Tú)" })).toHaveCount(1);
         await fillLoanForm(page, s.luis.id, s.mariana.id, "100.00", "Cena");
         await page.getByTestId("submit").click();
-        await expect(page).toHaveURL(/\/prestamos\/[0-9a-f-]{36}$/);
-        await expect(toast(page, "Préstamo registrado.")).toBeVisible();
+        await created(page);
+        await expect(rows(page)).toHaveCount(1);
+        await expect(page.getByRole("link", { name: "Ver préstamo" })).toBeVisible();
         const list = await listLoansViaApi(request, s.ana, s.group.id);
         expect(list.data).toHaveLength(1);
         expect(list.data[0]).toMatchObject({ lenderId: s.luis.id, borrowerId: s.mariana.id, amountInCents: 10_000 });
     });
 
-    test("R4: el miembro registra «Yo presto» y «Me prestan» y el otro lado queda libre; mismo miembro en ambos lados no envía", async ({
-        page,
-        request,
-    }) => {
+    test("R4: el miembro siempre queda en el par y el otro lado se completa con «Tú»", async ({ page, request }) => {
         const s = await scenario(page, request);
         await open(page, s.luis, "/prestamos/nuevo");
-        await expect(page.getByLabel("Quién presta")).toHaveCount(0);
-        await page.getByRole("radio", { name: "Yo presto" }).click();
+        await expect(page).toHaveURL(NEW_LOAN);
         await page.getByLabel("Quién recibe").selectOption(s.mariana.id);
+        await expect(page.getByLabel("Quién presta")).toHaveValue(s.luis.id);
         await page.getByLabel("Monto", { exact: true }).fill("50.00");
         await page.getByLabel("Descripción").fill("Yo presto");
         await page.getByTestId("submit").click();
-        await expect(page).toHaveURL(/\/prestamos\/[0-9a-f-]{36}$/);
-        await page.goto("/prestamos/nuevo");
-        await page.getByRole("radio", { name: "Me prestan" }).click();
-        await expect(page.getByLabel("Quién recibe")).toHaveCount(0);
+        await created(page);
+        await page.getByTestId("register").click();
         await page.getByLabel("Quién presta").selectOption(s.ana.id);
+        await expect(page.getByLabel("Quién recibe")).toHaveValue(s.luis.id);
         await page.getByLabel("Monto", { exact: true }).fill("20.00");
         await page.getByLabel("Descripción").fill("Me prestaron");
         await page.getByTestId("submit").click();
-        await expect(page).toHaveURL(/\/prestamos\/[0-9a-f-]{36}$/);
+        await created(page);
+        await expect(rows(page)).toHaveCount(2);
         const list = await listLoansViaApi(request, s.luis, s.group.id);
         const yoPresto = list.data.find((loan) => loan.description === "Yo presto");
         const mePrestaron = list.data.find((loan) => loan.description === "Me prestaron");
@@ -300,19 +309,67 @@ test.describe("E2 y E12 lista y alta de préstamos", () => {
         expect(writes.urls).toEqual([]);
         await page.getByLabel("Descripción").fill("a".repeat(1000));
         await page.getByTestId("submit").click();
-        await expect(page).toHaveURL(/\/prestamos\/[0-9a-f-]{36}$/);
+        await created(page);
         expect(writes.urls).toEqual(["/api/v1/prestamos"]);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test("R4: la lectora por URL directa vuelve a /prestamos con el aviso de solo lectura", async ({
+    test("R4: la lectora por URL directa ve el aviso en el modal, sin formulario enviable", async ({
         page,
         request,
     }) => {
         const s = await scenario(page, request);
+        const writes = trackWrites(page);
         await open(page, s.rea, "/prestamos/nuevo");
+        await expect(page).toHaveURL(NEW_LOAN);
+        await expect(form(page).getByTestId("read-only")).toContainText("no puedes registrar préstamos");
+        await expect(page.getByTestId("submit")).toHaveCount(0);
+        await form(page).getByRole("button", { name: "Cerrar", exact: true }).click();
+        await expect(form(page)).toHaveCount(0);
         await expect(page).toHaveURL(/\/prestamos$/);
-        await expect(toast(page, "Tu rol es de solo lectura: no puedes registrar préstamos.")).toBeVisible();
+        expect(writes.urls).toEqual([]);
+    });
+
+    test("R3: el enlace anterior conserva la query y «atrás» no reabre el modal; cerrar con datos pide descartar", async ({
+        page,
+        request,
+    }) => {
+        const s = await scenario(page, request);
+        await open(page, s.ana, `/prestamos/nuevo?estado=todos`);
+        await expect(page).toHaveURL(/\/prestamos\(modal:prestamo\/nuevo\)\?estado=todos$/);
+        await form(page).getByRole("button", { name: "Volver a préstamos" }).click();
+        await expect(form(page)).toHaveCount(0);
+        await expect(page).toHaveURL(/\/prestamos\?estado=todos$/);
+        await page.getByTestId("register").click();
+        await page.getByLabel("Descripción").fill("Sin registrar");
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("alertdialog")).toContainText("¿Descartar el préstamo?");
+        await page.getByRole("button", { name: "Descartar", exact: true }).click();
+        await expect(page.getByLabel("Descripción")).toHaveCount(0);
+        await page.goBack();
+        await expect(page.getByLabel("Descripción")).toHaveCount(0);
+    });
+
+    test("R3: a 412 px el alta es hoja inferior y a 360 px una descripción de 200 caracteres no desborda", async ({
+        page,
+        request,
+    }) => {
+        const s = await scenario(page, request);
+        expect((await anaLoan(s, 10_000, "d".repeat(200))).status).toBe(201);
+        await page.setViewportSize({ width: 360, height: 800 });
+        await open(page, s.ana, "/prestamos");
+        await expect(rows(page)).toHaveCount(1);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await page.setViewportSize({ width: 412, height: 900 });
+        await page.getByTestId("register").click();
+        await expect(page.getByLabel("Descripción")).toBeVisible();
+        await expect
+            .poll(async () => {
+                const box = await page.locator("zx-modal-frame").boundingBox();
+                return box ? [Math.round(box.width), Math.round(box.y + box.height)] : null;
+            })
+            .toEqual([412, 900]);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
     test("R3, R17: un hogar de un solo miembro avisa y un préstamo de estado desconocido se muestra tal cual", async ({
@@ -520,7 +577,7 @@ test.describe("E4 Balances y enlaces", () => {
         await page.goto(`/grupo/${s.group.id}`);
         await page.getByTestId("view-loans").click();
         await expect(page).toHaveURL(/\/prestamos$/);
-        await expect(page.getByText("Hogar: Familia Gómez")).toBeVisible();
+        await expect(page.getByTestId("loans-kicker")).toHaveText("Hogar · Familia Gómez");
     });
 
     test("R16: ?hogar= de un hogar propio lo activa, de uno ajeno se ignora, y el aviso de Balances está en el alta", async ({
@@ -534,7 +591,7 @@ test.describe("E4 Balances y enlaces", () => {
         await expect(page.getByTestId("balances-note")).toContainText("balance entre ustedes");
         await page.goto("/prestamos?hogar=00000000-0000-4000-8000-0000000000aa");
         await expect(page).toHaveURL(/\/prestamos$/);
-        await expect(page.getByText("Hogar: Familia Gómez")).toBeVisible();
+        await expect(page.getByTestId("loans-kicker")).toHaveText("Hogar · Familia Gómez");
     });
 });
 
@@ -876,7 +933,7 @@ test.describe("E8 errores y doble envío sin clave", () => {
         await open(page, s.ana, "/prestamos/nuevo");
         await fillLoanForm(page, s.ana.id, s.luis.id, "300.00", "Doble clic");
         await page.getByTestId("submit").dblclick();
-        await expect(page).toHaveURL(/\/prestamos\/[0-9a-f-]{36}$/);
+        await created(page);
         const loans = await listLoansViaApi(request, s.ana, s.group.id);
         expect(loans.data.filter((loan) => loan.description === "Doble clic")).toHaveLength(1);
         const loanId = loans.data[0]?.id ?? "";
@@ -947,12 +1004,13 @@ test.describe("E8 errores y doble envío sin clave", () => {
         const after = await listLoansViaApi(request, s.ana, s.group.id);
         expect(after.data.filter((loan) => loan.description === "Respuesta cortada")).toHaveLength(1);
         await page.getByTestId("review").click();
+        await expect(form(page)).toHaveCount(0);
         await expect(page).toHaveURL(/\/prestamos$/);
         await expect(rows(page).filter({ hasText: "Respuesta cortada" })).toHaveCount(1);
         await page.goto("/prestamos/nuevo");
         await fillLoanForm(page, s.ana.id, s.luis.id, "75.00", "Respuesta cortada");
         await page.getByTestId("submit").click();
-        await expect(page).toHaveURL(/\/prestamos\/[0-9a-f-]{36}$/);
+        await created(page);
         const twice = await listLoansViaApi(request, s.ana, s.group.id);
         expect(twice.data.filter((loan) => loan.description === "Respuesta cortada")).toHaveLength(2);
     });
@@ -1277,15 +1335,17 @@ test.describe("E11 movimiento y accesibilidad", () => {
     test("R19: objetivos táctiles de 44 px en chips, filas, pestañas, botones y selector de cuenta", async ({
         page,
         request,
-    }) => {
+    }, info) => {
+        const chip = { axis: "height", ...desktopMin(info.project.name, 40) } as const;
+        const segment = { axis: "height", ...desktopMin(info.project.name, 36) } as const;
         const s = await scenario(page, request);
         const { id } = await anaLoan(s);
         const inv = await createInvestmentViaApi(request, s.ana, { groupId: s.group.id, name: "Táctil" });
         await open(page, s.luis, "/prestamos");
         await expectTouchTarget(rows(page).first(), { axis: "height" });
-        await expectTouchTarget(page.getByRole("button", { name: "Activos", exact: true }), { axis: "height" });
-        await expectTouchTarget(page.getByRole("button", { name: "Los que presté", exact: true }), { axis: "height" });
-        await expectTouchTarget(tab(page, "Inversiones"), { axis: "height" });
+        await expectTouchTarget(page.getByRole("button", { name: "Activos", exact: true }), chip);
+        await expectTouchTarget(page.getByRole("button", { name: "Los que presté", exact: true }), chip);
+        await expectTouchTarget(tab(page, "Inversiones"), segment);
         await expectTouchTarget(page.getByTestId("refresh"), { axis: "height" });
         await page.goto(`/prestamos/${id}`);
         await expectTouchTarget(page.getByTestId("open-pay"), { axis: "height" });
@@ -1293,8 +1353,8 @@ test.describe("E11 movimiento y accesibilidad", () => {
         await expectTouchTarget(page.getByTestId("pay-all"), { axis: "height" });
         await expectTouchTarget(page.getByTestId("pay-confirm"), { axis: "height" });
         await page.goto("/prestamos/nuevo");
-        await expectTouchTarget(page.getByRole("radio", { name: "Yo presto" }), { axis: "height" });
         await expectTouchTarget(page.getByTestId("submit"), { axis: "height" });
+        await expectTouchTarget(form(page).getByRole("button", { name: "Volver a préstamos" }), { axis: "height" });
         await page.goto(`/inversiones/${inv.id}`);
         await expectTouchTarget(tab(page, "Rendimientos"), { axis: "height" });
         await page.getByTestId("open-contribute").click();
@@ -1308,8 +1368,7 @@ test.describe("E11 movimiento y accesibilidad", () => {
     }) => {
         const s = await scenario(page, request);
         await open(page, s.ana, "/prestamos/nuevo");
-        await page.getByLabel("Quién presta").focus();
-        await page.keyboard.press("ArrowDown");
+        await expect(page.getByLabel("Quién presta")).toBeFocused();
         await page.getByLabel("Quién presta").selectOption(s.ana.id);
         await page.keyboard.press("Tab");
         await expect(page.getByLabel("Quién recibe")).toBeFocused();
@@ -1321,7 +1380,8 @@ test.describe("E11 movimiento y accesibilidad", () => {
         await expect(page.getByLabel("Descripción")).toBeFocused();
         await page.keyboard.type("Teclado");
         await page.keyboard.press("Enter");
-        await expect(page).toHaveURL(/\/prestamos\/[0-9a-f-]{36}$/);
+        await created(page);
+        await rows(page).first().click();
         const inv = await createInvestmentViaApi(request, s.ana, { groupId: s.group.id, name: "Teclado" });
         await page.getByTestId("open-pay").focus();
         await page.keyboard.press("Enter");
@@ -1446,15 +1506,16 @@ test.describe("cierre de la tabla R → aserción", () => {
     test("R19: la paginación y el chip activo (aria-pressed) miden 44 px y la lista de préstamos lleva un solo h1 con zonas aria-live", async ({
         page,
         request,
-    }) => {
+    }, info) => {
+        const chip = { axis: "height", ...desktopMin(info.project.name, 40) } as const;
         const s = await scenario(page, request);
         await seed25Loans(request, s.ana, { groupId: s.group.id, lenderId: s.ana.id, borrowerId: s.luis.id });
         await open(page, s.ana, "/prestamos");
         await expect(rows(page)).toHaveCount(20);
-        await expectTouchTarget(page.getByRole("button", { name: /Siguiente|2/ }).first(), { axis: "height" });
+        await expectTouchTarget(page.getByRole("button", { name: /Siguiente|2/ }).first(), chip);
         const active = page.getByRole("button", { name: "Activos", exact: true });
         await expect(active).toHaveAttribute("aria-pressed", "true");
-        await expectTouchTarget(active, { axis: "height" });
+        await expectTouchTarget(active, chip);
         await expect(page.locator("h1")).toHaveCount(1);
         expect(await page.locator("[aria-live='polite']").count()).toBeGreaterThan(0);
     });
