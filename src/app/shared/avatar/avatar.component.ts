@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 
-export type AvatarSize = "sm" | "md" | "lg" | "xl";
+export type AvatarSize = "sm" | "md" | "lg" | "xl" | "pair" | "row";
 export type AvatarTone = "primary" | "neutral" | "muted" | "container";
 
 const ANONYMOUS = /^Miembro ·([0-9a-f]{2})/i;
@@ -23,6 +23,8 @@ const SIZES: Record<AvatarSize, string> = {
     md: "w-8 h-8 text-label-md",
     lg: "w-11 h-11 text-label-lg",
     xl: "w-10 h-10 text-label-md",
+    pair: "w-8 h-8 text-label-sm",
+    row: "w-9 h-9 text-label-sm",
 };
 
 const TONES: Record<AvatarTone, string> = {
