@@ -1,3 +1,4 @@
+import type { ElementRef } from "@angular/core";
 import {
     ChangeDetectionStrategy,
     Component,
@@ -6,6 +7,7 @@ import {
     inject,
     signal,
     untracked,
+    viewChildren,
     type AnimationCallbackEvent,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
@@ -15,20 +17,16 @@ import { AuthService } from "@app/core/auth";
 import {
     AlertComponent,
     buttonClasses,
-    leavePane,
-    CardDirective,
-    ChipGroupComponent,
     EmptyStateComponent,
     ErrorStateComponent,
-    PaginationComponent,
-    SelectFieldComponent,
-    SkeletonComponent,
-    type ChipOption,
+    leavePane,
     type SelectOption,
 } from "@app/shared";
+import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { DebtRowComponent } from "./debt-row.component";
 import { DebtsListState } from "./debts-list-state.service";
 import { canWritePeople } from "./people-model";
+import { PeopleDebtsSkeletonComponent } from "./people-debts-skeleton.component";
 import { PeopleOverview } from "./people-overview.service";
 import {
     clampPage,
@@ -40,43 +38,71 @@ import {
 import { PEOPLE_TEXTS } from "./people-texts";
 
 const MAX_STAGGER = 8;
+const CHIP =
+    "min-h-11 rounded-full px-gutter-md font-label text-label-md transition duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-10";
+const CHIP_ACTIVE = "bg-primary-container text-on-primary-container";
+const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface-variant hover:text-on-surface";
 
 @Component({
     selector: "zx-debts-list-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AlertComponent,
-        CardDirective,
-        ChipGroupComponent,
         DebtRowComponent,
         EmptyStateComponent,
         ErrorStateComponent,
-        PaginationComponent,
+        MovementsPagerComponent,
+        PeopleDebtsSkeletonComponent,
         RouterLink,
-        SelectFieldComponent,
-        SkeletonComponent,
     ],
-    host: { class: "block" },
+    host: { class: "block min-w-0" },
     template: `
         <section
-            zxCard
-            class="flex flex-col gap-gutter-md"
-            aria-labelledby="debts-list-heading"
+            class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+            [attr.aria-label]="texts.listTitle"
             [attr.aria-busy]="state.list.state().status === 'loading'"
         >
-            <h2 id="debts-list-heading" class="font-headline text-title-lg text-on-surface">{{ texts.listTitle }}</h2>
-            <zx-chip-group
-                [label]="texts.stateLabel"
-                [options]="stateOptions"
-                [value]="params().state"
-                (valueChange)="changeState($event)"
-            />
-            <zx-select-field
-                [label]="texts.personLabel"
-                [options]="personOptions()"
-                [value]="params().personId ?? ''"
-                (valueChange)="changePerson($event)"
-            />
+            <div class="flex flex-col gap-gutter-sm sm:flex-row sm:items-center sm:justify-between">
+                <h2 id="debts-list-heading" class="font-headline text-title-lg text-on-surface">
+                    {{ texts.listTitle }}
+                </h2>
+                <div
+                    class="flex flex-wrap items-center gap-gutter-xs"
+                    role="group"
+                    [attr.aria-label]="texts.stateLabel"
+                >
+                    @for (option of stateOptions; track option.value) {
+                        <button
+                            #chip
+                            type="button"
+                            [class]="chipClasses(option.value)"
+                            [attr.aria-pressed]="option.value === params().state ? 'true' : 'false'"
+                            [attr.data-testid]="'state-' + option.value"
+                            (click)="changeState(option.value)"
+                            (keydown)="onChipKey($event, option.value)"
+                        >
+                            {{ option.label }}
+                        </button>
+                    }
+                </div>
+            </div>
+            <div class="flex flex-col gap-1">
+                <label for="debts-contact-filter" class="font-label text-label-md text-on-surface">{{
+                    texts.personLabel
+                }}</label>
+                <select
+                    id="debts-contact-filter"
+                    class="min-h-11 w-full rounded border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    data-testid="contact-filter"
+                    (change)="changePerson($any($event.target).value)"
+                >
+                    @for (option of personOptions(); track option.value) {
+                        <option [value]="option.value" [selected]="option.value === (params().personId ?? '')">
+                            {{ option.label }}
+                        </option>
+                    }
+                </select>
+            </div>
             <div class="grid empty:hidden">
                 @if (params().accountId !== null) {
                     <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
@@ -125,20 +151,12 @@ const MAX_STAGGER = 8;
             } @else if (state.list.state().data; as page) {
                 @if (page.data.length === 0) {
                     @if (filtered()) {
-                        <zx-empty-state
-                            icon="filter_alt_off"
-                            [title]="emptyTitle()"
-                            [message]="texts.emptyFilteredMessage"
+                        <p
+                            class="m-0 py-gutter-lg text-center font-body text-body-md text-on-surface-variant"
+                            data-testid="debts-empty"
                         >
-                            <button
-                                type="button"
-                                [class]="secondaryClasses"
-                                data-testid="clear-filters"
-                                (click)="clearFilters()"
-                            >
-                                {{ texts.clearFilters }}
-                            </button>
-                        </zx-empty-state>
+                            {{ emptyText() }}
+                        </p>
                     } @else {
                         <zx-empty-state icon="request_quote" [title]="texts.emptyTitle" [message]="texts.emptyMessage">
                             @if (canWrite()) {
@@ -163,16 +181,17 @@ const MAX_STAGGER = 8;
                         }
                     </ul>
                     @if (page.totalPages > 1) {
-                        <zx-pagination
-                            [page]="page.page"
-                            [totalPages]="page.totalPages"
-                            [label]="texts.pagination"
-                            (pageChange)="goToPage($event)"
-                        />
+                        <div class="flex justify-end" data-testid="debts-pager">
+                            <zx-movements-pager
+                                [page]="page.page"
+                                [totalPages]="page.totalPages"
+                                (pageChange)="goToPage($event)"
+                            />
+                        </div>
                     }
                 }
             } @else if (!personGone()) {
-                <zx-skeleton kind="list" [rows]="4" />
+                <zx-people-debts-skeleton kind="rows" />
             }
         </section>
     `,
@@ -191,10 +210,10 @@ export class DebtsListPageComponent {
     protected readonly texts = PEOPLE_TEXTS.debts;
     protected readonly registerLabel = PEOPLE_TEXTS.registerDebt;
     protected readonly primaryClasses = buttonClasses("primary");
-    protected readonly secondaryClasses = buttonClasses("secondary");
-    protected readonly stateOptions: readonly ChipOption[] = (
+    protected readonly stateOptions: readonly { value: DebtStateParam; label: string }[] = (
         Object.keys(PEOPLE_TEXTS.debts.states) as DebtStateParam[]
     ).map((value) => ({ value, label: PEOPLE_TEXTS.debts.states[value] }));
+    private readonly chips = viewChildren<ElementRef<HTMLButtonElement>>("chip");
     protected readonly params = computed(() => parseDebtListParams(this.query()));
     protected readonly canWrite = computed(() => canWritePeople(this.auth.role()));
     protected readonly filtered = computed(
@@ -205,12 +224,11 @@ export class DebtsListPageComponent {
         const name = this.state.accounts.state().data?.find((account) => account.id === id)?.name;
         return name === undefined ? PEOPLE_TEXTS.debts.accountFilterUnknown : PEOPLE_TEXTS.debts.accountFilter(name);
     });
-    protected readonly emptyTitle = computed(() =>
+    protected readonly emptyText = computed(() =>
         this.params().accountId !== null && this.params().state === "activas"
             ? PEOPLE_TEXTS.debts.emptyAccount
-            : PEOPLE_TEXTS.debts.emptyFilteredTitle(this.stateLabel()),
+            : PEOPLE_TEXTS.debts.emptyFiltered,
     );
-    protected readonly stateLabel = computed(() => PEOPLE_TEXTS.debts.states[this.params().state].toLowerCase());
     protected readonly personGone = computed(() => {
         const list = this.state.list.state();
         return (
@@ -293,9 +311,20 @@ export class DebtsListPageComponent {
         void this.navigate({ ...this.params(), personId: value === "" ? null : value, page: 1 });
     }
 
-    protected clearFilters(): void {
-        this.goneNotice.set(false);
-        void this.navigate({ state: "activas", personId: null, accountId: null, page: 1 });
+    protected chipClasses(value: DebtStateParam): string {
+        return `${CHIP} ${value === this.params().state ? CHIP_ACTIVE : CHIP_IDLE}`;
+    }
+
+    // Las flechas solo mueven el foco; Enter o Espacio eligen.
+    protected onChipKey(event: KeyboardEvent, current: DebtStateParam): void {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        if (step === undefined) {
+            return;
+        }
+        event.preventDefault();
+        const count = this.stateOptions.length;
+        const index = this.stateOptions.findIndex((option) => option.value === current);
+        this.chips()[(index + step + count) % count]?.nativeElement.focus();
     }
 
     protected removeAccountFilter(): void {

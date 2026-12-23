@@ -57,13 +57,12 @@ export interface CollectRequest {
     host: { class: "flex flex-col gap-gutter-sm" },
     template: `
         <button
-            zxButton
             type="button"
-            class="w-fit"
+            class="inline-flex min-h-11 w-fit items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full bg-primary px-gutter-lg font-label text-label-lg text-on-primary transition duration-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-60 active:scale-[0.98] motion-reduce:active:scale-100"
             data-testid="open-collect"
             [attr.aria-expanded]="open()"
-            [blocked]="busy()"
-            (click)="toggle()"
+            [attr.aria-disabled]="busy() ? 'true' : null"
+            (click)="busy() || toggle()"
         >
             {{ texts.open }}
         </button>

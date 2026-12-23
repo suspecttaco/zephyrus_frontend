@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    effect,
     inject,
     signal,
     type AnimationCallbackEvent,
@@ -15,17 +16,15 @@ import {
     AlertComponent,
     AvatarComponent,
     Block,
-    ButtonComponent,
     buttonClasses,
-    CardDirective,
     ConfirmDialogService,
     ErrorStateComponent,
     formatDate,
     formatMoney,
+    HeaderContext,
     leavePane,
     MoneyPipe,
     NOW,
-    PageHeaderComponent,
     ProgressBarComponent,
     SkeletonComponent,
     TIME_ZONE,
@@ -40,6 +39,7 @@ import { DebtCollectionsComponent } from "./debt-collections.component";
 import { DebtStatusComponent } from "./debt-status.component";
 import { InstallmentsPlanComponent } from "./installments-plan.component";
 import { PeopleApi } from "./people-api.service";
+import { PeopleDebtsSkeletonComponent } from "./people-debts-skeleton.component";
 import {
     cancelAvailability,
     cancelNote,
@@ -57,11 +57,12 @@ import { PeopleMutations, type CollectOutcome, type DebtOutcome } from "./people
 import { PEOPLE_TEXTS } from "./people-texts";
 
 const BACK_LINK =
-    "inline-flex min-h-11 w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-on-surface-variant " +
-    "hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    "inline-flex min-h-10 w-fit items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant transition duration-state-change hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const TEXT_LINK =
-    "inline-flex min-h-11 items-center gap-gutter-xs font-label text-label-lg text-primary underline " +
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    "font-label text-label-lg text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const CANCEL_BUTTON =
+    "inline-flex min-h-11 w-fit items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full bg-error-container px-gutter-md font-label text-label-lg text-on-error-container transition duration-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-60 active:scale-[0.98] motion-reduce:active:scale-100";
+const CARD = "rounded-lg border border-outline-variant bg-surface";
 
 interface Notice {
     variant: "error" | "warning";
@@ -74,177 +75,208 @@ interface Notice {
     imports: [
         AlertComponent,
         AvatarComponent,
-        ButtonComponent,
-        CardDirective,
         CollectPanelComponent,
         DebtCollectionsComponent,
         DebtStatusComponent,
         ErrorStateComponent,
         InstallmentsPlanComponent,
         MoneyPipe,
-        PageHeaderComponent,
+        PeopleDebtsSkeletonComponent,
         ProgressBarComponent,
         RouterLink,
         SkeletonComponent,
         ValueFlashDirective,
     ],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo (`max-w-6xl`) que incluye ese relleno.
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        <a [class]="backClasses" routerLink="/personas/deudas">
-            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
-            {{ texts.back }}
-        </a>
-
-        @if (missing()) {
-            <zx-error-state
-                icon="search_off"
-                [title]="texts.notFoundTitle"
-                [message]="texts.notFoundMessage"
-                [retryable]="false"
-            >
-                <a [class]="secondaryClasses" routerLink="/personas/deudas">{{ texts.goToDebts }}</a>
-            </zx-error-state>
-        } @else if (debtError() !== null) {
-            <zx-error-state [error]="debtError()" [message]="texts.failed" (retry)="loadAll()" />
-        } @else if (debt(); as data) {
-            <div class="zx-item-in flex flex-col gap-gutter-xs">
-                <zx-page-header [title]="data.concept" />
+        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
+            <div class="max-md:hidden">
+                <a [class]="backClasses" routerLink="/personas/deudas" data-testid="back-to-debts">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+                    <span>{{ texts.back }}</span>
+                </a>
             </div>
 
-            <section
-                zxCard
-                class="zx-item-in flex flex-col gap-gutter-md"
-                style="--zx-index: 1"
-                [attr.aria-label]="data.concept"
-            >
-                <div class="flex flex-wrap items-start justify-between gap-gutter-md">
-                    <span class="flex min-w-0 flex-col gap-gutter-sm">
-                        <a [class]="textLink" [routerLink]="['/personas', data.contact.id]" data-testid="detail-person">
-                            <zx-avatar size="sm" tone="neutral" [name]="data.contact.name" />
-                            <span class="[overflow-wrap:anywhere]">{{ data.contact.name }}</span>
-                        </a>
-                        <zx-personal-debt-status [status]="data.status" />
-                    </span>
-                    <span
-                        class="rounded-sm font-mono text-headline-md tabular-nums text-on-surface"
-                        data-testid="detail-amount"
-                        [zxValueFlash]="data.amountInCents"
-                        >{{ data.amountInCents | zxMoney }}</span
-                    >
-                </div>
-                <div class="flex flex-col gap-gutter-xs">
-                    <zx-progress-bar [label]="texts.progressLabel" [value]="progress().fraction * 100" />
-                    <span class="flex flex-wrap items-center justify-between gap-gutter-sm font-label text-label-lg">
-                        <span class="text-on-surface-variant" data-testid="detail-collected">{{
-                            collectedText()
-                        }}</span>
-                        @if (data.status === "ACTIVE") {
-                            <span
-                                class="rounded-sm font-mono tabular-nums text-on-surface"
-                                data-testid="detail-pending"
-                                [zxValueFlash]="data.remainingInCents"
-                                >{{ texts.pending(money(data.remainingInCents)) }}</span
+            @if (missing()) {
+                <zx-error-state
+                    icon="search_off"
+                    [title]="texts.notFoundTitle"
+                    [message]="texts.notFoundMessage"
+                    [retryable]="false"
+                >
+                    <a [class]="secondaryClasses" routerLink="/personas/deudas">{{ texts.goToDebts }}</a>
+                </zx-error-state>
+            } @else if (debtError() !== null) {
+                <zx-error-state [error]="debtError()" [message]="texts.failed" (retry)="loadAll()" />
+            } @else if (debt(); as data) {
+                <h1
+                    class="zx-item-in m-0 font-headline text-headline-lg text-balance text-on-surface [overflow-wrap:anywhere]"
+                    data-testid="debt-title"
+                >
+                    {{ data.concept }}
+                </h1>
+
+                <section
+                    [class]="card + ' zx-item-in flex flex-col gap-gutter-md p-gutter-lg sm:p-gutter-xl'"
+                    style="--zx-index: 1"
+                    [attr.aria-label]="texts.summaryRegion"
+                >
+                    <div class="flex flex-col gap-gutter-sm sm:flex-row sm:items-center sm:justify-between">
+                        <span class="flex min-w-0 items-center gap-gutter-sm">
+                            <zx-avatar size="mid" tone="container" [name]="data.contact.name" />
+                            <a
+                                class="font-label text-title-md [overflow-wrap:anywhere]"
+                                [class]="textLink"
+                                [routerLink]="['/personas', data.contact.id]"
+                                data-testid="detail-person"
+                                >{{ data.contact.name }}</a
                             >
-                        } @else if (data.status === "SETTLED") {
-                            <span class="text-on-surface" data-testid="detail-settled">{{ texts.settled }}</span>
-                        }
-                    </span>
-                    @if (data.status === "ACTIVE" && data.dueNowInCents !== data.remainingInCents) {
+                        </span>
                         <span
-                            class="w-fit rounded-sm font-label text-label-lg text-on-surface"
-                            data-testid="detail-due-now"
-                            [zxValueFlash]="data.dueNowInCents"
-                            >{{ texts.dueNow(money(data.dueNowInCents)) }}</span
+                            class="shrink-0 rounded-sm font-mono text-headline-md font-medium tabular-nums text-on-surface"
+                            data-testid="detail-amount"
+                            [zxValueFlash]="data.amountInCents"
+                            >{{ data.amountInCents | zxMoney }}</span
                         >
-                    }
-                </div>
-                <div class="flex flex-col gap-gutter-xs font-label text-label-lg text-on-surface-variant">
-                    <p class="m-0 [overflow-wrap:anywhere]" data-testid="detail-origin">{{ origin() }}</p>
-                    <p class="m-0" data-testid="detail-date">{{ texts.date(dateText(data.date)) }}</p>
-                    <p class="m-0" data-testid="detail-created">{{ texts.createdOn(dateText(data.createdAt)) }}</p>
-                </div>
-                @if (note(); as cancelled) {
-                    <zx-alert variant="warning" icon="block" data-testid="cancel-note">{{ cancelled }}</zx-alert>
-                }
-                <a [class]="textLink" [routerLink]="['/cuentas', data.account.id]" data-testid="detail-account">{{
-                    texts.viewAccount
-                }}</a>
-            </section>
-
-            @if (data.installments; as plan) {
-                @if (plan.length > 0) {
-                    <zx-debt-installments class="zx-item-in" style="--zx-index: 2" [installments]="plan" />
-                }
-            }
-
-            <zx-alert variant="info" icon="lock" data-testid="linked-note">{{ texts.linkedNote }}</zx-alert>
-
-            <div class="grid empty:hidden" aria-live="polite">
-                @if (notice(); as current) {
-                    <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
-                        <div class="min-h-0">
-                            <zx-alert [variant]="current.variant" data-testid="notice">{{ current.text }}</zx-alert>
-                        </div>
                     </div>
-                }
-            </div>
-
-            @if (showActions()) {
-                <section zxCard class="zx-item-in flex flex-col gap-gutter-md" aria-labelledby="debt-actions-heading">
-                    <h2 id="debt-actions-heading" class="font-headline text-title-lg text-on-surface">
-                        {{ texts.actionsTitle }}
-                    </h2>
-                    @if (canCollect()) {
-                        @if (accountsBlock.state().status === "error") {
-                            <zx-error-state
-                                [compact]="true"
-                                [error]="accountsBlock.state().error"
-                                (retry)="loadAccounts()"
-                            />
-                        } @else if (accountList(); as list) {
-                            <zx-collect-panel
-                                [debt]="data"
-                                [accounts]="list"
-                                [busy]="busy() === 'collect'"
-                                [closeToken]="closeToken()"
-                                (collect)="onCollect($event)"
-                            />
-                        } @else {
-                            <zx-skeleton kind="card" [rows]="1" />
-                        }
-                    }
-                    @if (cancelBlock(); as explanation) {
-                        <p class="m-0 text-body-md text-on-surface-variant" data-testid="cancel-explanation">
-                            {{ explanation }}
-                        </p>
-                    }
-                    @if (cancellation().allowed) {
-                        <button
-                            zxButton
-                            type="button"
-                            variant="destructive"
-                            class="w-fit"
-                            data-testid="cancel-debt"
-                            [loading]="busy() === 'cancel'"
-                            [loadingLabel]="workingLabel"
-                            [blocked]="busy() === 'collect'"
-                            (click)="onCancel()"
+                    <zx-personal-debt-status [status]="data.status" />
+                    <div class="flex flex-col gap-1">
+                        <zx-progress-bar [label]="texts.progressLabel" [value]="progress().fraction * 100" />
+                        <span
+                            class="flex flex-wrap items-center justify-between gap-gutter-md font-label text-label-md tabular-nums text-on-surface-variant"
                         >
-                            {{ texts.cancel }}
-                        </button>
+                            <span data-testid="detail-collected">{{ collectedText() }}</span>
+                            @if (data.status === "ACTIVE") {
+                                <span
+                                    class="rounded-sm"
+                                    data-testid="detail-pending"
+                                    [zxValueFlash]="data.remainingInCents"
+                                    >{{ texts.pending(money(data.remainingInCents)) }}</span
+                                >
+                            } @else if (data.status === "SETTLED") {
+                                <span data-testid="detail-settled">{{ texts.settled }}</span>
+                            }
+                        </span>
+                        @if (data.status === "ACTIVE" && data.dueNowInCents !== data.remainingInCents) {
+                            <span
+                                class="w-fit rounded-sm font-label text-label-md text-on-surface"
+                                data-testid="detail-due-now"
+                                [zxValueFlash]="data.dueNowInCents"
+                                >{{ texts.dueNow(money(data.dueNowInCents)) }}</span
+                            >
+                        }
+                    </div>
+                    <div
+                        class="flex flex-col gap-1 border-t border-outline-variant pt-gutter-sm font-body text-body-md text-on-surface-variant"
+                    >
+                        <span class="[overflow-wrap:anywhere]" data-testid="detail-origin">{{ origin() }}</span>
+                        <span data-testid="detail-date">{{ texts.date(dateText(data.date)) }}</span>
+                        <span data-testid="detail-created">{{ texts.createdOn(dateText(data.createdAt)) }}</span>
+                    </div>
+                    @if (note(); as cancelled) {
+                        <zx-alert variant="warning" icon="block" data-testid="cancel-note">{{ cancelled }}</zx-alert>
                     }
+                    <div>
+                        <a
+                            [class]="textLink"
+                            [routerLink]="['/cuentas', data.account.id]"
+                            data-testid="detail-account"
+                            >{{ texts.viewAccount }}</a
+                        >
+                    </div>
                 </section>
-            }
 
-            <zx-debt-collections
-                [state]="collectionsBlock.state()"
-                [accountNames]="accountNames()"
-                (retry)="loadCollections()"
-                (pageChange)="goToCollectionsPage($event)"
-            />
-        } @else {
-            <zx-skeleton kind="card" [rows]="4" />
-        }
+                @if (data.installments; as plan) {
+                    @if (plan.length > 0) {
+                        <zx-debt-installments class="zx-item-in" style="--zx-index: 2" [installments]="plan" />
+                    }
+                }
+
+                <section
+                    class="flex items-start gap-gutter-sm rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md"
+                    [attr.aria-label]="texts.protectionRegion"
+                    data-testid="linked-note"
+                >
+                    <span
+                        class="material-symbols-outlined mt-0.5 shrink-0 text-[20px] text-on-surface-variant"
+                        aria-hidden="true"
+                        >lock</span
+                    >
+                    <p class="m-0 font-body text-body-md text-pretty text-on-surface-variant">
+                        {{ texts.linkedNote }}
+                    </p>
+                </section>
+
+                <div class="grid empty:hidden" aria-live="polite">
+                    @if (notice(); as current) {
+                        <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
+                            <div class="min-h-0">
+                                <zx-alert [variant]="current.variant" data-testid="notice">{{ current.text }}</zx-alert>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @if (showActions()) {
+                    <section
+                        [class]="card + ' zx-item-in flex flex-col gap-gutter-sm p-gutter-lg'"
+                        [attr.aria-label]="texts.actionsTitle"
+                    >
+                        <h2 id="debt-actions-heading" class="font-headline text-title-lg text-on-surface">
+                            {{ texts.actionsTitle }}
+                        </h2>
+                        @if (canCollect()) {
+                            @if (accountsBlock.state().status === "error") {
+                                <zx-error-state
+                                    [compact]="true"
+                                    [error]="accountsBlock.state().error"
+                                    (retry)="loadAccounts()"
+                                />
+                            } @else if (accountList(); as list) {
+                                <zx-collect-panel
+                                    [debt]="data"
+                                    [accounts]="list"
+                                    [busy]="busy() === 'collect'"
+                                    [closeToken]="closeToken()"
+                                    (collect)="onCollect($event)"
+                                />
+                            } @else {
+                                <zx-skeleton kind="card" [rows]="1" />
+                            }
+                        }
+                        @if (cancellation().allowed) {
+                            <button
+                                type="button"
+                                [class]="cancelClasses"
+                                data-testid="cancel-debt"
+                                [attr.aria-disabled]="busy() !== null ? 'true' : null"
+                                [attr.aria-busy]="busy() === 'cancel' ? 'true' : null"
+                                (click)="busy() === null && onCancel()"
+                            >
+                                {{ busy() === "cancel" ? workingLabel : texts.cancel }}
+                            </button>
+                        }
+                        @if (cancelBlock(); as explanation) {
+                            <span
+                                class="font-label text-label-sm text-on-surface-variant"
+                                data-testid="cancel-explanation"
+                                >{{ explanation }}</span
+                            >
+                        }
+                    </section>
+                }
+
+                <zx-debt-collections
+                    [state]="collectionsBlock.state()"
+                    [accountNames]="accountNames()"
+                    (retry)="loadCollections()"
+                    (pageChange)="goToCollectionsPage($event)"
+                />
+            } @else {
+                <zx-people-debts-skeleton kind="detail" />
+            }
+        </div>
     `,
 })
 export class DebtDetailPageComponent {
@@ -255,6 +287,7 @@ export class DebtDetailPageComponent {
     private readonly router = inject(Router);
     private readonly toasts = inject(ToastService);
     private readonly confirm = inject(ConfirmDialogService);
+    private readonly headerContext = inject(HeaderContext);
     private readonly now = inject(NOW);
     private readonly timeZone = inject(TIME_ZONE);
     private readonly debtId = inject(ActivatedRoute).snapshot.paramMap.get("id") ?? "";
@@ -266,6 +299,8 @@ export class DebtDetailPageComponent {
     protected readonly workingLabel = PEOPLE_TEXTS.working;
     protected readonly backClasses = BACK_LINK;
     protected readonly textLink = TEXT_LINK;
+    protected readonly cancelClasses = CANCEL_BUTTON;
+    protected readonly card = CARD;
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly collectionsBlock = new Block<DebtCollectionPage>();
     protected readonly accountsBlock = new Block<Account[]>();
@@ -329,6 +364,15 @@ export class DebtDetailPageComponent {
     );
 
     constructor() {
+        effect((onCleanup) => {
+            onCleanup(
+                this.headerContext.connect({
+                    title: PEOPLE_TEXTS.debt.title,
+                    backLabel: PEOPLE_TEXTS.debt.back,
+                    backLink: "/personas/deudas",
+                }),
+            );
+        });
         if (!this.invalidId) {
             this.loadAll();
             liveRefresh({
