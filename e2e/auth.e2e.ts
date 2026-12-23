@@ -137,7 +137,7 @@ test.describe("accesibilidad y maquetación", () => {
     for (const modo of ["", "?modo=registro"]) {
         test(`sin desbordamiento horizontal en /acceso${modo}`, async ({ page }) => {
             await page.goto(`/acceso${modo}`);
-            await expect(page.getByRole("heading", { name: "Zephyrus" })).toBeVisible();
+            await expect(page.getByRole("tab", { name: "Iniciar sesión" })).toBeVisible();
             const overflow = await page.evaluate(
                 () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
             );
@@ -147,6 +147,7 @@ test.describe("accesibilidad y maquetación", () => {
 
     test("objetivos táctiles de 44 px, etiquetas enlazadas y foco visible", async ({ page }) => {
         await openLogin(page);
+        const phone = (page.viewportSize()?.width ?? 0) < 768;
         const targets = [
             page.getByRole("tab", { name: "Iniciar sesión" }),
             page.getByRole("tab", { name: "Crear cuenta" }),
@@ -155,10 +156,15 @@ test.describe("accesibilidad y maquetación", () => {
             page.getByRole("button", { name: "Mostrar contraseña" }),
             page.getByRole("button", { name: "Entrar", exact: true }),
         ];
-        for (const target of targets) {
-            await expectTouchTarget(target, { axis: "height" });
+        // Escritorio calca las medidas del mockup; los 44 px son del móvil.
+        const minimums = phone ? [44, 44, 44, 44, 44, 44] : [36, 36, 42, 42, 36, 44];
+        for (const [index, target] of targets.entries()) {
+            await expectTouchTarget(target, { axis: "height", minimum: minimums[index] });
         }
-        await expectTouchTarget(page.getByRole("button", { name: "Mostrar contraseña" }), { axis: "width" });
+        await expectTouchTarget(page.getByRole("button", { name: "Mostrar contraseña" }), {
+            axis: "width",
+            minimum: phone ? 44 : 36,
+        });
         await page.getByLabel("Correo electrónico").focus();
         const ring = await page.getByLabel("Correo electrónico").evaluate((el) => getComputedStyle(el).boxShadow);
         expect(ring).toContain("rgb(20, 61, 43)");
@@ -181,6 +187,77 @@ test.describe("accesibilidad y maquetación", () => {
         await expect(password).toHaveValue("secreta-1");
         const hide = page.getByRole("button", { name: "Ocultar contraseña" });
         await expect(hide).toHaveAttribute("aria-pressed", "true");
+    });
+
+    test("la portada calca cada ancho y sus enlaces llevan al registro, de vuelta y a las secciones", async ({
+        page,
+    }) => {
+        const phone = (page.viewportSize()?.width ?? 0) < 768;
+        await openLogin(page, "?retorno=%2Fcuentas");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+            "Claridad editorial para tu dinero y los gastos que comparten en casa.",
+        );
+        await expect(
+            page.getByRole("heading", {
+                name: phone ? "Tu espacio personal primero" : "Cuentas, tarjetas y pagos",
+            }),
+        ).toBeVisible();
+        const nav = page.getByRole("navigation", { name: "Navegación pública" });
+        if (!phone) {
+            await nav.getByRole("link", { name: "Privacidad" }).click();
+            await expect(
+                page.getByRole("heading", { name: "Tu información financiera permanece tuya" }),
+            ).toBeInViewport();
+            await expect(page).toHaveURL("/acceso?retorno=%2Fcuentas");
+        }
+        await page.getByRole("link", { name: "Crear cuenta gratis" }).click();
+        await expect(page).toHaveURL("/acceso?retorno=%2Fcuentas&modo=registro");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Crear cuenta");
+        await page.getByRole("link", { name: "Volver a inicio" }).click();
+        await expect(page).toHaveURL("/acceso?retorno=%2Fcuentas");
+    });
+
+    test("a 360 px no hay desbordamiento en ninguna de las dos vistas", async ({ page }) => {
+        await page.setViewportSize({ width: 360, height: 740 });
+        for (const query of ["?motivo=terminada", "?modo=registro"]) {
+            await page.goto(`/acceso${query}`);
+            await expect(page.getByRole("tab", { name: "Iniciar sesión" })).toBeVisible();
+            expect(
+                await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+                query,
+            ).toBeLessThanOrEqual(0);
+            // La etiqueta parte en dos líneas a este ancho: la ayuda va debajo, no encima.
+            await expect
+                .poll(
+                    () =>
+                        page.locator("zx-checkbox").evaluate((host) => {
+                            const range = document.createRange();
+                            range.selectNodeContents(host.querySelector("label > span:last-child") ?? host);
+                            const hint = host.querySelector(":scope > span")?.getBoundingClientRect().top ?? 0;
+                            return hint - range.getBoundingClientRect().bottom;
+                        }),
+                    { message: query },
+                )
+                .toBeGreaterThanOrEqual(-1);
+        }
+    });
+
+    test("«Iniciar sesión» de la cabecera deja las pestañas a la vista bajo la cabecera fija", async ({ page }) => {
+        await openLogin(page);
+        await page.evaluate(() => {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+        });
+        await page
+            .getByRole("navigation", { name: "Navegación pública" })
+            .getByRole("link", { name: "Iniciar sesión" })
+            .click();
+        const headerBottom = async () => {
+            const box = await page.locator("zx-public-header").boundingBox();
+            return (box?.y ?? 0) + (box?.height ?? 0);
+        };
+        await expect
+            .poll(async () => ((await page.getByRole("tablist").boundingBox())?.y ?? 0) - (await headerBottom()))
+            .toBeGreaterThanOrEqual(0);
     });
 
     test("las flechas cambian de pestaña y la URL refleja el modo", async ({ page }) => {

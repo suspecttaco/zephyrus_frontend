@@ -1,4 +1,5 @@
 import { Dialog } from "@angular/cdk/dialog";
+import { OVERLAY_DEFAULT_CONFIG } from "@angular/cdk/overlay";
 import { ChangeDetectionStrategy, Component, Injector, computed, inject, input, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { currentUrl } from "./current-url";
@@ -14,8 +15,12 @@ const TAB =
     selector: "zx-bottom-nav",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [RouterLink],
+    // Como popover la hoja iría a la capa superior del navegador y taparía la barra pese al z-index.
+    providers: [Dialog, { provide: OVERLAY_DEFAULT_CONFIG, useValue: { usePopover: false } }],
     host: {
         class: "zx-bottom-nav fixed inset-x-0 bottom-0 z-30 block border-t border-outline-variant bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden",
+        // Con la hoja «Más» abierta la barra queda por encima del velo del CDK (z-index 1000).
+        "[style.zIndex]": "sheetOpen() ? 1001 : null",
     },
     template: `
         <nav [attr.aria-label]="texts.mobileNavigation" class="relative grid h-[calc(4rem-1px)] grid-cols-5">
@@ -24,6 +29,7 @@ const TAB =
                     [class]="tabClass(isActive(item.id))"
                     [attr.aria-current]="isActive(item.id) ? 'page' : null"
                     [routerLink]="'/' + item.path"
+                    (click)="closeSheet()"
                 >
                     <span
                         class="material-symbols-outlined text-[20px]"
@@ -40,7 +46,7 @@ const TAB =
                 [class]="tabClass(isActive('more'))"
                 [attr.aria-expanded]="sheetOpen() ? 'true' : 'false'"
                 [attr.aria-current]="isActive('more') ? 'page' : null"
-                (click)="openSheet()"
+                (click)="toggleSheet()"
             >
                 <span
                     class="material-symbols-outlined text-[20px]"
@@ -62,10 +68,11 @@ export class BottomNavComponent {
 
     protected readonly texts = SHELL_TEXTS;
     protected readonly sheetOpen = signal(false);
+    private sheet: ReturnType<typeof openMoreSheet> | null = null;
     protected readonly tabs = computed(() => bottomTabs(this.items()));
     protected readonly state = computed(() => activeIds(this.items(), this.url()));
     protected isActive(id: string): boolean {
-        return this.state().tab === id;
+        return this.sheetOpen() ? id === "more" : this.state().tab === id;
     }
 
     protected tabLabel(item: NavItem): string {
@@ -76,13 +83,21 @@ export class BottomNavComponent {
         return `${TAB} ${active ? "text-primary" : "text-on-surface-variant"}`;
     }
 
-    protected openSheet(): void {
+    protected toggleSheet(): void {
         if (this.sheetOpen()) {
+            this.closeSheet();
             return;
         }
         this.sheetOpen.set(true);
-        openMoreSheet(this.dialog, this.injector, this.items()).closed.subscribe(() => {
+        this.sheet = openMoreSheet(this.dialog, this.injector, this.items());
+        this.sheet.closed.subscribe(() => {
             this.sheetOpen.set(false);
         });
+    }
+
+    protected closeSheet(): void {
+        if (this.sheetOpen()) {
+            this.sheet?.componentInstance?.close();
+        }
     }
 }

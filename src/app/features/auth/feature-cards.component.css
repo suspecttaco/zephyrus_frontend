@@ -1,0 +1,42 @@
+ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin: 0;
+    padding: 8px 0 0;
+    list-style: none;
+}
+@media (min-width: 640px) {
+    ul {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 16px;
+}
+:host.zxa-cards-phone ul {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 0;
+}
+:host.zxa-cards-phone li {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 14px;
+}
+.box {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 16px;
+}
+:host.zxa-cards-phone p {
+    margin-top: 2px;
+}

@@ -2,7 +2,6 @@ import type { GlobalRole } from "@app/core/auth";
 
 // «sheet»: destinos que solo viven en la hoja «Más» y no cuelgan de ningún menú de la cabecera.
 export type NavZone = "top" | "sheet" | "pagos" | "hogar" | "seguimiento" | "cuenta";
-export type SheetSection = "pagos" | "hogar" | "seguimiento" | "cuenta";
 
 export interface NavItem {
     id: string;
@@ -10,8 +9,10 @@ export interface NavItem {
     label: string;
     icon: string;
     zone: NavZone;
-    // Sección de la hoja «Más»; ausente = el destino ya está en la barra inferior.
-    sheet?: SheetSection;
+    // Entrada de la hoja «Más», en el orden del catálogo.
+    sheet?: boolean;
+    // Icono en el color primario dentro de la hoja.
+    accent?: boolean;
     // Pestaña de la barra inferior móvil.
     tab?: boolean;
     exact?: boolean;
@@ -44,7 +45,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Tarjetas y plazos",
         icon: "credit_card",
         zone: "sheet",
-        sheet: "pagos",
+        sheet: true,
+        accent: true,
     },
     {
         id: "cutoffs",
@@ -52,7 +54,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Cortes y pagos",
         icon: "event_available",
         zone: "pagos",
-        sheet: "pagos",
     },
     {
         id: "recurring",
@@ -60,7 +61,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Pagos recurrentes",
         icon: "autorenew",
         zone: "pagos",
-        sheet: "pagos",
+        sheet: true,
+        accent: true,
+    },
+    {
+        id: "people",
+        path: "contactos",
+        label: "Contactos",
+        icon: "person",
+        zone: "top",
+        sheet: true,
     },
     { id: "household", path: "grupo", label: "Grupo familiar", icon: "groups", zone: "hogar", tab: true },
     {
@@ -69,16 +79,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Gastos del grupo",
         icon: "payments",
         zone: "hogar",
-        sheet: "hogar",
     },
-    { id: "balances", path: "balances", label: "Balances", icon: "balance", zone: "hogar", sheet: "hogar" },
+    { id: "balances", path: "balances", label: "Balances", icon: "balance", zone: "hogar" },
     {
         id: "settlements",
         path: "liquidaciones",
         label: "Liquidaciones",
         icon: "handshake",
         zone: "hogar",
-        sheet: "hogar",
     },
     {
         id: "debts",
@@ -86,7 +94,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Deudas del hogar",
         icon: "account_balance",
         zone: "hogar",
-        sheet: "hogar",
     },
     {
         id: "lists",
@@ -94,7 +101,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Listas compartidas",
         icon: "shopping_cart",
         zone: "hogar",
-        sheet: "hogar",
     },
     {
         id: "loans",
@@ -102,7 +108,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Préstamos",
         icon: "request_quote",
         zone: "seguimiento",
-        sheet: "seguimiento",
+        sheet: true,
     },
     {
         id: "investments",
@@ -110,7 +116,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Inversiones",
         icon: "trending_up",
         zone: "seguimiento",
-        sheet: "seguimiento",
+        sheet: true,
+        accent: true,
     },
     {
         id: "budgets",
@@ -118,7 +125,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Presupuestos",
         icon: "pie_chart",
         zone: "seguimiento",
-        sheet: "seguimiento",
+        sheet: true,
     },
     {
         id: "reports",
@@ -126,7 +133,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Reportes",
         icon: "bar_chart",
         zone: "seguimiento",
-        sheet: "seguimiento",
+        sheet: true,
     },
     {
         id: "categories",
@@ -134,7 +141,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Categorías",
         icon: "category",
         zone: "seguimiento",
-        sheet: "seguimiento",
+        sheet: true,
     },
     {
         id: "activity",
@@ -142,9 +149,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Actividad",
         icon: "history",
         zone: "seguimiento",
-        sheet: "seguimiento",
+        sheet: true,
     },
-    { id: "people", path: "contactos", label: "Contactos", icon: "group", zone: "top", sheet: "cuenta" },
     {
         id: "notifications",
         path: "notificaciones",
@@ -152,9 +158,9 @@ export const NAV_ITEMS: readonly NavItem[] = [
         label: "Notificaciones",
         icon: "notifications",
         zone: "cuenta",
-        sheet: "cuenta",
+        sheet: true,
     },
-    { id: "profile", path: "perfil", label: "Perfil", icon: "person_outline", zone: "cuenta", sheet: "cuenta" },
+    { id: "profile", path: "perfil", label: "Perfil", icon: "person_outline", zone: "cuenta", sheet: true },
 ];
 
 export const ADMIN_NAV_ITEM: NavItem = {
@@ -163,18 +169,16 @@ export const ADMIN_NAV_ITEM: NavItem = {
     label: "Administración",
     icon: "admin_panel_settings",
     zone: "cuenta",
-    sheet: "cuenta",
+    sheet: true,
     roles: ["HOUSEHOLD_ADMIN"],
 };
 
 export const SHELL_NAV_ITEMS: readonly NavItem[] = [...NAV_ITEMS, ADMIN_NAV_ITEM];
 
-export const SECTION_LABELS: Record<SheetSection, string> = {
+export const SECTION_LABELS = {
     pagos: "Pagos",
     hogar: "Hogar",
-    seguimiento: "Seguimiento",
-    cuenta: "Cuenta",
-};
+} as const;
 
 export function availableNavItems(items: readonly NavItem[], childPaths: readonly (string | undefined)[]): NavItem[] {
     const existing = new Set(childPaths.filter((path): path is string => path !== undefined));
@@ -221,13 +225,6 @@ export function barLinks(items: readonly NavItem[]): BarLink[] {
     return links;
 }
 
-export function sheetSections(items: readonly NavItem[]): { section: SheetSection; label: string; items: NavItem[] }[] {
-    const order: SheetSection[] = ["pagos", "hogar", "seguimiento", "cuenta"];
-    return order
-        .map((section) => ({
-            section,
-            label: SECTION_LABELS[section],
-            items: items.filter((item) => item.sheet === section),
-        }))
-        .filter((group) => group.items.length > 0);
+export function sheetItems(items: readonly NavItem[]): NavItem[] {
+    return items.filter((item) => item.sheet === true);
 }

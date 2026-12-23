@@ -1,0 +1,28 @@
+zx-access-page .zxa-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 9999px;
+}
+zx-access-page .zxa-tabs button,
+zx-access-page .zxa-thumb {
+    border-radius: 9999px;
+}
+zx-access-page .zxa-thumb {
+    position: absolute;
+    inset-block: 4px;
+    left: 4px;
+    width: calc((100% - 12px) / 2);
+}
+zx-access-page .zxa-phone .zxa-tabs {
+    gap: 0;
+    border-radius: 16px;
+}
+zx-access-page .zxa-phone .zxa-tabs button,
+zx-access-page .zxa-phone .zxa-thumb {
+    border-radius: 16px;
+}
+zx-access-page .zxa-phone .zxa-thumb {
+    width: calc((100% - 8px) / 2);
+}

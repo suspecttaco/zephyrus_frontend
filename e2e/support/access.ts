@@ -62,6 +62,7 @@ export async function openUserMenu(page: Page, user: TestUser): Promise<void> {
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
 }
 
+const HOUSEHOLD_SECTIONS = ["Gastos del grupo", "Balances", "Liquidaciones", "Deudas del hogar", "Listas compartidas"];
 const DESKTOP_LINKS = ["Inicio", "Cuentas", "Movimientos", "Pagos", "Hogar", "Contactos"];
 // «Pagos» y «Hogar» son un solo enlace de la barra; el resto de sus vistas se alcanza desde ellos.
 const HOUSEHOLD_PATHS: Partial<Record<string, string>> = {
@@ -95,7 +96,7 @@ export async function openMoreSheet(page: Page): Promise<Locator> {
     return sheet;
 }
 
-// El enlace de un destino por la navegación real: la barra y las pestañas de Pagos en escritorio; la barra y la hoja «Más» en móvil.
+// El enlace de un destino por la navegación real: la barra y las pestañas de Pagos en escritorio; la barra, la hoja «Más» y las pestañas de Pagos en móvil.
 // Las vistas del hogar cuelgan del enlace «Hogar» (se activa en todas ellas); `goToNav` las abre por su ruta y los pills del detalle de grupo se recorren en `household-access`.
 export async function navLink(page: Page, label: string): Promise<Locator> {
     if (isDesktop(page)) {
@@ -125,7 +126,15 @@ export async function navLink(page: Page, label: string): Promise<Locator> {
     if (label in MOBILE_TABS) {
         return mobileNav(page).getByRole("link", { name: MOBILE_TABS[label], exact: true });
     }
+    if (HOUSEHOLD_SECTIONS.includes(label)) {
+        return mobileNav(page).getByRole("link", { name: "Hogar", exact: true });
+    }
     const sheet = await openMoreSheet(page);
+    if (label === "Cortes y pagos") {
+        await sheet.getByRole("link", { name: "Pagos recurrentes", exact: true }).click();
+        await expect(page).toHaveURL("/pagos-recurrentes");
+        return page.getByRole("tab", { name: "Cortes y pagos" }).filter({ visible: true });
+    }
     return label === "Notificaciones"
         ? sheet.getByRole("link", { name: /^Notificaciones/ })
         : sheet.getByRole("link", { name: label, exact: true });
@@ -156,7 +165,7 @@ export async function selectHousehold(page: Page, option: string | { label: stri
 
 export async function goToNav(page: Page, label: string): Promise<void> {
     const path = HOUSEHOLD_PATHS[label];
-    if (isDesktop(page) && path !== undefined) {
+    if (path !== undefined && (isDesktop(page) || HOUSEHOLD_SECTIONS.includes(label))) {
         await page.goto(path);
         return;
     }
@@ -180,8 +189,8 @@ export async function signOut(page: Page, user: TestUser): Promise<void> {
             .getByRole("button", { name: "Cerrar sesión" })
             .click();
     } else {
-        const sheet = await openMoreSheet(page);
-        await sheet.getByRole("button", { name: "Cerrar sesión" }).click();
+        await goToProfile(page);
+        await page.getByRole("main").getByRole("button", { name: "Cerrar sesión" }).last().click();
     }
 }
 

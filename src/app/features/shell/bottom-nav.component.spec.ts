@@ -4,9 +4,6 @@ import { provideRouter, Router } from "@angular/router";
 import { AuthService, type GlobalRole } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import { UnreadCountService } from "@app/core/notifications";
-import { PreferencesService } from "@app/core/preferences";
-import { ThemeService } from "@app/core/theme";
-import { ToastService } from "@app/shared";
 import { query, required, spacedText } from "@app/testing/dom";
 import { BottomNavComponent } from "./bottom-nav.component";
 import { NAV_ITEMS, SHELL_NAV_ITEMS, visibleNavItems } from "./nav-items";
@@ -19,8 +16,6 @@ class HostComponent {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function setup(url = "/", role: GlobalRole = "MEMBER") {
-    const logout = vi.fn(() => Promise.resolve());
-    const setDark = vi.fn();
     TestBed.configureTestingModule({
         providers: [
             provideRouter([
@@ -29,7 +24,7 @@ async function setup(url = "/", role: GlobalRole = "MEMBER") {
             ]),
             {
                 provide: AuthService,
-                useValue: { user: signal({ name: "Ana Gómez" }), role: signal(role), logout },
+                useValue: { user: signal({ name: "Ana Gómez" }), role: signal(role) },
             },
             {
                 provide: ActiveGroup,
@@ -44,8 +39,6 @@ async function setup(url = "/", role: GlobalRole = "MEMBER") {
                 provide: UnreadCountService,
                 useValue: { count: signal(4), status: signal("ready"), error: signal(null) },
             },
-            { provide: ThemeService, useValue: { isDark: signal(false) } },
-            { provide: PreferencesService, useValue: { setDark } },
         ],
     });
     await TestBed.inject(Router).navigateByUrl(url);
@@ -65,7 +58,7 @@ async function setup(url = "/", role: GlobalRole = "MEMBER") {
             [...root.querySelectorAll("button")].find((b) => b.textContent.includes("Más")),
             "el botón Más",
         );
-    return { fixture, host: fixture.componentInstance, root, flush, logout, setDark, more };
+    return { fixture, host: fixture.componentInstance, root, flush, more };
 }
 
 const sheet = () => document.querySelector<HTMLElement>("zx-more-sheet");
@@ -100,6 +93,7 @@ describe("BottomNavComponent", () => {
         ["/grupo", "Hogar"],
         ["/inversiones", "Más"],
         ["/perfil", "Más"],
+        ["/cortes", "Más"],
     ])("en %s la pestaña activa es «%s» con aria-current e icono relleno", async (url, label) => {
         const { root } = await setup(url);
         const current = root.querySelectorAll("[aria-current='page']");
@@ -137,40 +131,41 @@ describe("BottomNavComponent", () => {
         expect(sheet()?.textContent).toContain("Ana Gómez · Familia Gómez");
     });
 
-    it("la hoja trae las secciones Pagos, Hogar, Seguimiento y Cuenta con sus entradas de 44 px y el contador de Notificaciones", async () => {
+    it("la hoja es la lista plana del mockup, sin encabezados, tema ni cierre de sesión", async () => {
         const { more, flush } = await setup();
         more().click();
         await flush();
-        const sections = [...(sheet()?.querySelectorAll("section") ?? [])].map((section) => ({
-            label: section.getAttribute("aria-label"),
-            links: [...section.querySelectorAll("a")].map((a) =>
-                a.querySelector("span.leading-tight")?.textContent.trim(),
-            ),
-        }));
-        expect(sections).toEqual([
-            { label: "Pagos", links: ["Tarjetas y plazos", "Cortes y pagos", "Pagos recurrentes"] },
-            {
-                label: "Hogar",
-                links: ["Gastos del grupo", "Balances", "Liquidaciones", "Deudas del hogar", "Listas compartidas"],
-            },
-            {
-                label: "Seguimiento",
-                links: ["Préstamos", "Inversiones", "Presupuestos", "Reportes", "Categorías", "Actividad"],
-            },
-            { label: "Cuenta", links: ["Contactos", "Notificaciones", "Perfil"] },
+        const links = [...(sheet()?.querySelectorAll("a") ?? [])];
+        expect(links.map((a) => a.querySelector("span.leading-tight")?.textContent.trim())).toEqual([
+            "Tarjetas y plazos",
+            "Pagos recurrentes",
+            "Contactos",
+            "Préstamos",
+            "Inversiones",
+            "Presupuestos",
+            "Reportes",
+            "Categorías",
+            "Actividad",
+            "Notificaciones",
+            "Perfil",
         ]);
-        for (const link of sheet()?.querySelectorAll("a") ?? []) {
+        expect(sheet()?.querySelector("section, h3, [role='switch']")).toBeNull();
+        expect(sheet()?.textContent).not.toContain("Cerrar sesión");
+        for (const link of links) {
             expect(link.classList.contains("min-h-11")).toBe(true);
         }
-        expect(sheet()?.querySelector("a[href='/(modal:notificaciones)']")?.textContent).toContain("4");
-        expect(sheet()?.querySelector("a[href='/(modal:notificaciones)']")?.getAttribute("aria-label")).toBe(
-            "Notificaciones, 4 sin leer",
-        );
-        expect(sheet()?.textContent).toContain("Tema oscuro");
-        expect(sheet()?.textContent).toContain("Cerrar sesión");
+        const accented = links.filter((a) => a.querySelector(".material-symbols-outlined.text-primary") !== null);
+        expect(accented.map((a) => a.getAttribute("href"))).toEqual([
+            "/movimientos?vista=plazos",
+            "/pagos-recurrentes",
+            "/inversiones",
+        ]);
+        const notices = sheet()?.querySelector("a[href='/(modal:notificaciones)']");
+        expect(notices?.textContent).toContain("4");
+        expect(notices?.getAttribute("aria-label")).toBe("Notificaciones, 4 sin leer");
     });
 
-    it("el administrador ve «Administración» en la sección Cuenta y el miembro no", async () => {
+    it("el administrador ve «Administración» en la hoja", async () => {
         const admin = await setup("/", "HOUSEHOLD_ADMIN");
         admin.host.items.set(visibleNavItems(SHELL_NAV_ITEMS, "HOUSEHOLD_ADMIN"));
         admin.fixture.detectChanges();
@@ -218,27 +213,38 @@ describe("BottomNavComponent", () => {
         const { more, flush } = await setup();
         more().click();
         await flush();
-        sheet()?.querySelector<HTMLAnchorElement>("a[href='/liquidaciones']")?.click();
+        sheet()?.querySelector<HTMLAnchorElement>("a[href='/actividad']")?.click();
         await flush();
         await wait(250);
         await flush();
-        expect(TestBed.inject(Router).url).toBe("/liquidaciones");
+        expect(TestBed.inject(Router).url).toBe("/actividad");
         expect(sheet()).toBeNull();
     });
 
-    it("el interruptor de tema y «Cerrar sesión» de la hoja usan las mismas rutas que el menú de cuenta", async () => {
-        const { more, flush, setDark, logout } = await setup();
+    it("con la hoja abierta la barra queda por encima del velo y «Más» la cierra", async () => {
+        const { root, more, flush } = await setup();
+        const bar = query(root, "zx-bottom-nav");
+        expect(bar.style.zIndex).toBe("");
         more().click();
         await flush();
-        sheet()?.querySelector<HTMLButtonElement>("[role='switch']")?.click();
-        expect(setDark).toHaveBeenCalledWith(true);
-        [...(sheet()?.querySelectorAll("button") ?? [])].find((b) => b.textContent.includes("Cerrar sesión"))?.click();
+        expect(bar.style.zIndex).toBe("1001");
+        expect([...root.querySelectorAll("[aria-current='page']")]).toEqual([more()]);
+        more().click();
+        await wait(250);
         await flush();
-        expect(logout).toHaveBeenCalledTimes(1);
-        expect(
-            TestBed.inject(ToastService)
-                .toasts()
-                .map((t) => t.message),
-        ).toEqual(["Cerraste sesión."]);
+        expect(sheet()).toBeNull();
+        expect(bar.style.zIndex).toBe("");
+    });
+
+    it("una pestaña de la barra cierra la hoja al navegar", async () => {
+        const { root, more, flush } = await setup("/perfil");
+        more().click();
+        await flush();
+        query(root, "nav a[href='/cuentas']").click();
+        await flush();
+        await wait(250);
+        await flush();
+        expect(TestBed.inject(Router).url).toBe("/cuentas");
+        expect(sheet()).toBeNull();
     });
 });

@@ -43,7 +43,8 @@ export function activeIds(items: readonly NavItem[], url: string): ActiveState {
     }
     const direct = active.find((item) => item.tab === true && item.zone === "top");
     const inHome = active.some((item) => item.zone === "hogar");
-    const inSheet = active.some((item) => item.sheet !== undefined && item.tab !== true);
+    // «Cortes y pagos» no está en la hoja, pero en móvil se llega a ella desde «Más».
+    const inSheet = active.some((item) => item.sheet === true || item.zone === "pagos");
     const tab = direct?.id ?? (inHome ? "household" : inSheet ? "more" : null);
     return { ids: new Set(active.map((item) => item.id)), menus, tab };
 }

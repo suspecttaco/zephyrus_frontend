@@ -17,6 +17,7 @@ import {
     ButtonComponent,
     CheckboxComponent,
     bindServerErrors,
+    injectIsPhone,
     PasswordFieldComponent,
     TextFieldComponent,
 } from "@app/shared";
@@ -54,10 +55,20 @@ const DEFAULT_RETRY_SECONDS = 60;
                 label="Correo electrónico"
                 type="email"
                 autocomplete="username"
+                placeholder="tu@correo.com"
                 [formField]="loginForm.email"
             />
-            <zx-password-field label="Contraseña" autocomplete="current-password" [formField]="loginForm.password" />
-            <zx-checkbox [label]="texts.remember" [hint]="texts.rememberHint" [formField]="loginForm.remember" />
+            <zx-password-field
+                label="Contraseña"
+                autocomplete="current-password"
+                [placeholder]="phone() ? 'Tu contraseña' : '••••••••'"
+                [formField]="loginForm.password"
+            />
+            <zx-checkbox
+                [label]="texts.remember"
+                [hint]="phone() ? texts.rememberHintPhone : texts.rememberHint"
+                [formField]="loginForm.remember"
+            />
             <button
                 zxButton
                 type="submit"
@@ -66,6 +77,9 @@ const DEFAULT_RETRY_SECONDS = 60;
                 loadingLabel="Entrando…"
             >
                 Entrar
+                @if (phone()) {
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+                }
             </button>
             <p class="sr-only" aria-live="polite">{{ lockout.announcement() }}</p>
         </form>
@@ -78,6 +92,7 @@ export class LoginFormComponent {
     readonly returnTo = input<string | null>(null);
 
     protected readonly texts = AUTH_TEXTS;
+    protected readonly phone = injectIsPhone();
     protected readonly lockout = new LoginLockout(inject(DestroyRef));
     protected readonly formError = signal<string | null>(null);
     private readonly model = signal({ email: "", password: "", remember: false });

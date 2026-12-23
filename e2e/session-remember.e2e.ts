@@ -95,7 +95,11 @@ test.describe("mantener sesión", () => {
             const checkbox = page.getByLabel("Mantener sesión iniciada en este equipo");
             await expect(checkbox).toBeVisible();
             const label = page.locator("label", { hasText: "Mantener sesión iniciada en este equipo" });
-            await expectTouchTarget(label, { axis: "height" });
+            // Escritorio calca la fila de 20 px del mockup; el objetivo de 44 px es del móvil.
+            await expectTouchTarget(label, {
+                axis: "height",
+                minimum: (page.viewportSize()?.width ?? 0) < 768 ? 44 : 20,
+            });
             await expect(page.getByRole("status")).toContainText("Tu sesión ya no es válida");
             await page.keyboard.press("Tab");
             await checkbox.focus();

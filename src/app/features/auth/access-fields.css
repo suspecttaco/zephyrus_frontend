@@ -1,0 +1,53 @@
+zx-access-page .zxa-card input:not([type="checkbox"]) {
+    min-height: 0;
+    padding: 10px 8px;
+    border-radius: 12px;
+}
+zx-access-page .zxa-card input::placeholder {
+    color: var(--zx-outline);
+}
+zx-access-page .zxa-card :is(zx-text-field, zx-password-field) > label {
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.2px;
+}
+zx-access-page .zxa-card zx-password-field input {
+    padding-right: 44px;
+}
+zx-access-page .zxa-card zx-password-field button {
+    right: 8px;
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+}
+zx-access-page .zxa-card zx-password-field button span {
+    font-size: 18px;
+}
+zx-access-page .zxa-card zx-checkbox {
+    gap: 4px;
+    padding-top: 4px;
+}
+zx-access-page .zxa-card zx-checkbox label {
+    align-items: flex-start;
+    gap: 8px;
+    min-height: 0;
+}
+zx-access-page .zxa-card zx-checkbox label > span:first-child {
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+}
+zx-access-page .zxa-card zx-checkbox label > span:first-child .material-symbols-outlined {
+    font-size: 14px;
+}
+zx-access-page .zxa-card zx-checkbox > span {
+    margin-left: 24px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 14px;
+}
+zx-access-page .zxa-card button[type="submit"] {
+    margin-top: 4px;
+    padding-inline: 24px;
+    border-radius: 9999px;
+}

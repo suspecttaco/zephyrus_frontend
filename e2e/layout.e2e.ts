@@ -145,9 +145,22 @@ test.describe("estructura del shell", () => {
             await expect(visibleProfileLinks).toHaveCount(0);
             const sheet = await openMoreSheet(page);
             await expect(sheet.locator("a[href='/perfil']")).toHaveCount(1);
-            await expect(sheet.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
+            await expect(sheet.getByRole("button", { name: "Cerrar sesión" })).toHaveCount(0);
             await expect(sheet.getByText(`${user.name} · `)).toBeVisible();
-            await expect(sheet.locator("section h3")).toHaveText(["Pagos", "Hogar", "Seguimiento", "Cuenta"]);
+            await expect(sheet.locator("h3, [role='switch']")).toHaveCount(0);
+            await expect(sheet.getByRole("link")).toHaveText([
+                /Tarjetas y plazos/,
+                /Pagos recurrentes/,
+                /Contactos/,
+                /Préstamos/,
+                /Inversiones/,
+                /Presupuestos/,
+                /Reportes/,
+                /Categorías/,
+                /Actividad/,
+                /Notificaciones/,
+                /Perfil/,
+            ]);
         }
     });
 

@@ -63,6 +63,7 @@ export { PaginationComponent } from "./pagination/pagination.component";
 export { PageHeaderComponent } from "./page-header/page-header.component";
 export { PopoverComponent } from "./popover/popover.component";
 export { DESKTOP_QUERY } from "./layout/desktop-query";
+export { injectIsPhone } from "./layout/phone-query";
 export { EmptyStateComponent } from "./states/empty-state.component";
 export { ErrorStateComponent, ERROR_STATE_TEXTS } from "./states/error-state.component";
 export { ProgressBarComponent, type ProgressVariant } from "./progress/progress-bar.component";

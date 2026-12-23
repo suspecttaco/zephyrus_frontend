@@ -5,7 +5,7 @@ import {
     bottomTabs,
     menuOf,
     NAV_ITEMS,
-    sheetSections,
+    sheetItems,
     SHELL_NAV_ITEMS,
     topLinks,
     visibleNavItems,
@@ -22,6 +22,7 @@ describe("catálogo de navegación", () => {
             "Tarjetas y plazos",
             "Cortes y pagos",
             "Pagos recurrentes",
+            "Contactos",
             "Grupo familiar",
             "Gastos del grupo",
             "Balances",
@@ -34,7 +35,6 @@ describe("catálogo de navegación", () => {
             "Reportes",
             "Categorías",
             "Actividad",
-            "Contactos",
             "Notificaciones",
             "Perfil",
         ]);
@@ -42,10 +42,10 @@ describe("catálogo de navegación", () => {
         expect(NAV_ITEMS.find((item) => item.id === "people")?.path).toBe("contactos");
     });
 
-    it("cada destino tiene zona y, salvo los de la barra inferior, sección de la hoja", () => {
+    it("cada destino tiene zona y los de la barra inferior no se repiten en la hoja", () => {
         for (const item of SHELL_NAV_ITEMS) {
             expect(item.zone, item.id).toBeDefined();
-            expect(item.sheet !== undefined || item.tab === true, item.id).toBe(true);
+            expect(item.sheet === true && item.tab === true, item.id).toBe(false);
         }
     });
 
@@ -110,21 +110,22 @@ describe("derivados de navegación", () => {
         expect(tabs.at(-1)?.path).toBe("grupo");
     });
 
-    it("la hoja agrupa en Pagos, Hogar, Seguimiento y Cuenta con las entradas esperadas", () => {
-        const sections = sheetSections(visibleNavItems(SHELL_NAV_ITEMS, "HOUSEHOLD_ADMIN"));
-        expect(sections.map((section) => section.label)).toEqual(["Pagos", "Hogar", "Seguimiento", "Cuenta"]);
-        expect(sections.map((section) => labels(section.items))).toEqual([
-            ["Tarjetas y plazos", "Cortes y pagos", "Pagos recurrentes"],
-            ["Gastos del grupo", "Balances", "Liquidaciones", "Deudas del hogar", "Listas compartidas"],
-            ["Préstamos", "Inversiones", "Presupuestos", "Reportes", "Categorías", "Actividad"],
-            ["Contactos", "Notificaciones", "Perfil", "Administración"],
+    it("la hoja es la lista plana del mockup, en su orden", () => {
+        expect(labels(sheetItems(visibleNavItems(SHELL_NAV_ITEMS, "HOUSEHOLD_ADMIN")))).toEqual([
+            "Tarjetas y plazos",
+            "Pagos recurrentes",
+            "Contactos",
+            "Préstamos",
+            "Inversiones",
+            "Presupuestos",
+            "Reportes",
+            "Categorías",
+            "Actividad",
+            "Notificaciones",
+            "Perfil",
+            "Administración",
         ]);
-    });
-
-    it("sin rol de administrador la sección Cuenta no incluye «Administración» y sin rutas desaparecen las secciones vacías", () => {
-        const member = sheetSections(visibleNavItems(SHELL_NAV_ITEMS, "MEMBER"));
-        expect(labels(member.at(-1)?.items ?? [])).toEqual(["Contactos", "Notificaciones", "Perfil"]);
-        expect(sheetSections(availableNavItems(NAV_ITEMS, ["", "cuentas"]))).toEqual([]);
+        expect(labels(sheetItems(visibleNavItems(SHELL_NAV_ITEMS, "MEMBER")))).not.toContain("Administración");
     });
 });
 
@@ -136,7 +137,7 @@ describe("entrada «Tarjetas y plazos»", () => {
 
     it("vive solo en la hoja «Más» (zona sheet), con `vista=plazos`, y no cuelga del menú Pagos", () => {
         const cards = SHELL_NAV_ITEMS.find((item) => item.id === "cards");
-        expect(cards).toMatchObject({ zone: "sheet", sheet: "pagos", query: { vista: "plazos" } });
+        expect(cards).toMatchObject({ zone: "sheet", sheet: true, query: { vista: "plazos" } });
         expect(labels(menuOf(SHELL_NAV_ITEMS, "pagos"))).not.toContain("Tarjetas y plazos");
     });
 });

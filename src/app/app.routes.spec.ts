@@ -69,9 +69,16 @@ describe("app.routes", () => {
         const cataloged = [...NAV_ITEMS, ADMIN_NAV_ITEM].flatMap((item) => [item.path, ...(item.also ?? [])]);
         expect(paths.filter((path) => !cataloged.includes(path))).toEqual([]);
         expect(cataloged.filter((path) => !paths.includes(path))).toEqual([]);
-        for (const item of [...NAV_ITEMS, ADMIN_NAV_ITEM]) {
-            expect(item.sheet !== undefined || item.tab === true, item.id).toBe(true);
-        }
+        // En móvil estos se alcanzan desde sus vistas; ningún otro puede quedar fuera de la hoja y de la barra.
+        const outside = [...NAV_ITEMS, ADMIN_NAV_ITEM].filter((item) => item.sheet !== true && item.tab !== true);
+        expect(outside.map((item) => item.id)).toEqual([
+            "cutoffs",
+            "group-expenses",
+            "balances",
+            "settlements",
+            "debts",
+            "lists",
+        ]);
     });
 
     it("declara /acceso con carga diferida, guarda y título", () => {

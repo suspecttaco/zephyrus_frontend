@@ -33,12 +33,12 @@ test.describe("tokens de tema", () => {
         await expect(root).toHaveClass(/bg-background/);
         await expect(root).toHaveClass(/text-on-background/);
         await expect(root).toHaveClass(/text-body-md/);
-        const card = page.locator("zx-access-page main > div");
-        for (const name of [/bg-surface/, /border-outline-variant/, /max-w-md/, /rounded/]) {
+        const card = page.locator("#acceso-card");
+        for (const name of [/bg-surface/, /border-outline-variant/, /rounded-lg/]) {
             await expect(card).toHaveClass(name);
         }
         const padding = await card.evaluate((el) => getComputedStyle(el).paddingTop);
-        expect(padding).toBe((viewport?.width ?? 0) >= 1024 ? "32px" : "24px");
+        expect(padding).toBe((viewport?.width ?? 0) >= 768 ? "32px" : "20px");
         const light = {
             background: await root.evaluate((el) => getComputedStyle(el).backgroundColor),
             card: await card.evaluate((el) => getComputedStyle(el).backgroundColor),
@@ -56,9 +56,9 @@ test.describe("tokens de tema", () => {
 
     test("sin desbordamiento horizontal y con el marcado igual en oscuro", async ({ page }) => {
         await page.goto("/acceso");
-        await expect(page.getByRole("heading", { name: "Zephyrus" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Bienvenido de vuelta" })).toBeVisible();
         const light = await page.evaluate(() => document.querySelector("zx-access-page")?.innerHTML);
-        expect(light).toContain("brand-icon");
+        expect(light).toContain("feature-icon");
         await page.evaluate(() => {
             document.documentElement.dataset["theme"] = "dark";
         });

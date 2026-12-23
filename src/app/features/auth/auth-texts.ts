@@ -1,11 +1,11 @@
 import type { ValidationMessageSet } from "@app/core/api";
 
 export const AUTH_TEXTS = {
-    tagline: "Finanzas personales y compartidas para familias y compañeros de vivienda.",
     expired: "Tu sesión expiró. Inicia sesión de nuevo.",
     ended: "Tu sesión ya no es válida: pudo cerrarse por inactividad o desde otro dispositivo. Inicia sesión de nuevo.",
     remember: "Mantener sesión iniciada en este equipo",
     rememberHint: "Déjala sin marcar si el equipo es de uso compartido.",
+    rememberHintPhone: "Recomendado solo en dispositivos personales.",
     loginFailed: "El correo o la contraseña no son correctos.",
     emailTaken: "Ya existe una cuenta con este correo. Inicia sesión o usa otro.",
     lockout: "Demasiados intentos, espera un momento antes de volver a intentar.",

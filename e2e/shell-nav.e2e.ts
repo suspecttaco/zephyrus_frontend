@@ -7,7 +7,6 @@ import {
     mainNav,
     mobileNav,
     mockUnreadCount,
-    openMoreSheet,
     signIn,
 } from "./support/access";
 import { expectTouchTarget } from "./support/geometry";
@@ -179,9 +178,8 @@ test.describe("shell: navegación", () => {
                 .click();
             await page.keyboard.press("Escape");
         } else {
-            const sheet = await openMoreSheet(page);
-            await sheet.getByRole("switch", { name: "Tema oscuro" }).click();
-            await page.keyboard.press("Escape");
+            await goToProfile(page);
+            await page.getByRole("switch", { name: "Modo oscuro" }).click();
         }
         expect((await saved).status()).toBe(200);
         expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme"))).toBe("dark");
@@ -190,7 +188,7 @@ test.describe("shell: navegación", () => {
         await expect(page.getByRole("switch", { name: "Modo oscuro" })).toHaveAttribute("aria-checked", "true");
     });
 
-    test("«Cerrar sesión» del menú de cuenta o de la hoja avisa y vuelve al acceso", async ({ page, request }) => {
+    test("«Cerrar sesión» del menú de cuenta o del perfil avisa y vuelve al acceso", async ({ page, request }) => {
         const user = await loggedIn(page, request);
         if (isDesktop(page)) {
             await page.getByRole("button", { name: `Menú de cuenta de ${user.name}` }).click();
@@ -199,8 +197,8 @@ test.describe("shell: navegación", () => {
                 .getByRole("button", { name: "Cerrar sesión" })
                 .click();
         } else {
-            const sheet = await openMoreSheet(page);
-            await sheet.getByRole("button", { name: "Cerrar sesión" }).click();
+            await goToProfile(page);
+            await page.getByRole("main").getByRole("button", { name: "Cerrar sesión" }).last().click();
         }
         await expect(page).toHaveURL(/\/acceso/);
     });
@@ -386,6 +384,42 @@ test.describe("shell: móvil", () => {
             .toBeGreaterThanOrEqual(39);
         const after = await page.locator("zx-bottom-nav").boundingBox();
         expect(after?.y).toBe(before?.y);
+    });
+
+    test("la barra queda a la vista bajo la hoja, «Más» la cierra y una pestaña navega", async ({ page, request }) => {
+        await loggedIn(page, request);
+        const more = page.locator("zx-bottom-nav button");
+        await more.click();
+        const sheet = page.locator("zx-more-sheet");
+        await expect(sheet).toBeVisible();
+        const barTop = async () => (await page.locator("zx-bottom-nav").boundingBox())?.y ?? 0;
+        await expect
+            .poll(async () => {
+                const box = await sheet.boundingBox();
+                return Math.abs((box?.y ?? 0) + (box?.height ?? 0) - (await barTop()));
+            })
+            .toBeLessThanOrEqual(1);
+        await more.click();
+        await expect(sheet).toBeHidden();
+        await more.click();
+        await page.locator("zx-bottom-nav a[href='/cuentas']").click();
+        await expect(page).toHaveURL("/cuentas");
+        await expect(sheet).toBeHidden();
+    });
+
+    test("cada destino retirado de la hoja sigue alcanzable en móvil", async ({ page, request }) => {
+        await loggedIn(page, request);
+        // Pasa por «Pagos recurrentes» de la hoja y su pestaña.
+        await goToNav(page, "Cortes y pagos");
+        await expect(page).toHaveURL("/cortes");
+        await expect(mobileNav(page).getByRole("button", { name: "Más" })).toHaveAttribute("aria-current", "page");
+        await mobileNav(page).getByRole("link", { name: "Hogar" }).click();
+        for (const chip of ["household-expenses", "household-balances", "household-settlements"]) {
+            await expect(page.getByTestId(chip), chip).toBeVisible();
+        }
+        await goToProfile(page);
+        await expect(page.getByRole("switch", { name: "Modo oscuro" })).toBeVisible();
+        await expect(page.getByRole("main").getByRole("button", { name: "Cerrar sesión" }).last()).toBeVisible();
     });
 
     test("la hoja entra desde abajo y con movimiento reducido es un fundido; el velo es el del sistema de diseño", async ({

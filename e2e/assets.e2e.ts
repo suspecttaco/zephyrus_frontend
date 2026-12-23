@@ -12,7 +12,7 @@ test.describe("fuentes e iconos alojados", () => {
             async ({ text, icon }) => {
                 await Promise.all([
                     ...text.map((family) => document.fonts.load(`600 16px "${family}"`, "Zephyrus")),
-                    document.fonts.load(`16px "${icon}"`, "account_balance_wallet"),
+                    document.fonts.load(`16px "${icon}"`, "lock"),
                 ]);
                 return [...text, icon].map((family) => ({
                     family,
@@ -45,11 +45,9 @@ test.describe("fuentes e iconos alojados", () => {
 
     test("el icono se pinta con la fuente de iconos y no como texto en ligadura", async ({ page }) => {
         await page.goto("/acceso");
-        const icon = page.getByTestId("brand-icon");
+        const icon = page.getByTestId("feature-icon").first();
         await expect(icon).toBeVisible();
-        await page.evaluate(() =>
-            document.fonts.load('16px "Material Symbols Outlined Variable"', "account_balance_wallet"),
-        );
+        await page.evaluate(() => document.fonts.load('16px "Material Symbols Outlined Variable"', "lock"));
         const metrics = await icon.evaluate((el) => ({
             fontSize: parseFloat(getComputedStyle(el).fontSize),
             offsetWidth: el.getBoundingClientRect().width,

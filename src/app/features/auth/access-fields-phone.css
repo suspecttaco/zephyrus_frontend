@@ -1,0 +1,55 @@
+zx-access-page .zxa-phone .zxa-card input:not([type="checkbox"]) {
+    min-height: 44px;
+    padding-inline: 14px;
+    border-radius: 16px;
+    background: var(--zx-surface-container-low);
+}
+zx-access-page .zxa-phone .zxa-card :is(zx-text-field, zx-password-field) > label {
+    margin-bottom: 2px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+}
+zx-access-page .zxa-phone .zxa-card zx-password-field input {
+    padding-right: 48px;
+}
+zx-access-page .zxa-phone .zxa-card zx-password-field button {
+    right: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 16px;
+}
+zx-access-page .zxa-phone .zxa-card zx-password-field button span {
+    font-size: 20px;
+}
+zx-access-page .zxa-phone .zxa-card zx-password-field > span {
+    margin-top: 2px;
+    font-weight: 600;
+    line-height: 16px;
+}
+/* El objetivo de 44 px se solapa con el hueco de arriba para que la fila se vea como la del mockup. */
+zx-access-page .zxa-phone .zxa-card zx-checkbox {
+    gap: 0;
+    margin-top: -12px;
+    padding-top: 0;
+}
+zx-access-page .zxa-phone .zxa-card zx-checkbox label {
+    align-items: flex-start;
+    gap: 12px;
+    min-height: 44px;
+    padding-block: 12px;
+}
+zx-access-page .zxa-phone .zxa-card zx-checkbox label > span:first-child {
+    margin: 10px 0 0;
+}
+zx-access-page .zxa-phone .zxa-card zx-checkbox > span {
+    margin-top: -12px;
+    margin-left: 28px;
+    font-weight: 600;
+    line-height: 16px;
+}
+zx-access-page .zxa-phone .zxa-card button[type="submit"] {
+    margin-top: 0;
+    gap: 8px;
+    border-radius: 16px;
+}

@@ -1,14 +1,17 @@
+import { BreakpointObserver } from "@angular/cdk/layout";
 import { TestBed } from "@angular/core/testing";
+import { of } from "rxjs";
 import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { AuthService } from "@app/core/auth";
 import { AccessPageComponent } from "./access-page.component";
-import { query, queryInput } from "@app/testing/dom";
+import { query, queryInput, spacedText } from "@app/testing/dom";
 
-async function setup(url: string) {
+async function setup(url: string, phone = false) {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([{ path: "acceso", component: AccessPageComponent }]),
+            { provide: BreakpointObserver, useValue: { observe: () => of({ matches: phone }) } },
             { provide: AuthService, useValue: { login: vi.fn(), register: vi.fn() } },
         ],
     });
@@ -30,26 +33,92 @@ async function setup(url: string) {
 }
 
 describe("AccessPageComponent", () => {
-    it("muestra marca, lema, pestañas, formulario de entrada y sin pie", async () => {
+    it("calca la portada de escritorio: cabecera, propuesta, tarjetas, formulario y secciones", async () => {
         const { el, tabs, panel } = await setup("/acceso");
-        expect(el.querySelector("h1")?.textContent).toBe("Zephyrus");
-        expect(el.querySelector('[data-testid="brand-icon"]')?.textContent).toBe("account_balance_wallet");
-        expect(el.textContent).toContain("Finanzas personales y compartidas para familias y compañeros de vivienda.");
+        expect(el.querySelector("h1")?.textContent.trim()).toBe(
+            "Claridad editorial para tu dinero y los gastos que comparten en casa.",
+        );
+        expect([...el.querySelectorAll("zx-public-header nav a")].map((a) => a.textContent.trim())).toEqual([
+            "Cómo funciona",
+            "Privacidad",
+            "Crear cuenta",
+            "Iniciar sesión",
+        ]);
+        expect([...el.querySelectorAll("zx-feature-cards p")].map((p) => p.textContent.trim())).toEqual([
+            "Tus tarjetas y saldos personales nunca son visibles para el grupo.",
+            "Registra gastos del hogar, calcula quién debe a quién y liquida sin enredos.",
+            "Anticipa fechas de pago, plazos y presupuestos antes del cierre.",
+        ]);
+        expect([...el.querySelectorAll("#como-funciona h3")].map((h) => h.textContent.trim())).toEqual([
+            "Cuentas, tarjetas y pagos",
+            "Grupos, balances y listas",
+            "Presupuestos e inversiones",
+        ]);
+        expect(spacedText(query(el, "#privacidad"))).toContain("Solo tú decides qué gastos compartes en un grupo.");
+        expect(spacedText(query(el, "footer"))).toContain("Zephyrus · Finanzas personales y del hogar");
         expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Iniciar sesión", "Crear cuenta"]);
+        expect(panel().querySelector("h2")?.textContent.trim()).toBe("Bienvenido de vuelta");
         expect(panel().querySelector("zx-login-form")).not.toBeNull();
         expect(panel().querySelector("zx-register-form")).toBeNull();
-        expect(el.querySelector("footer")).toBeNull();
-        expect(el.textContent).not.toContain("Pesos mexicanos");
     });
 
-    it("usa los tokens de la maqueta: fondo, tarjeta de max-w-md con borde y radio", async () => {
+    it("bajo 768 px calca la portada móvil: textos, orden de las tarjetas y secciones propias", async () => {
+        const { el, panel } = await setup("/acceso", true);
+        expect([...el.querySelectorAll("zx-public-header nav a")].map((a) => a.textContent.trim())).toEqual([
+            "Crear cuenta",
+            "Iniciar sesión",
+        ]);
+        const order = [...el.querySelectorAll("h1, #acceso-card, zx-feature-cards")].map((node) => node.tagName);
+        expect(order).toEqual(["H1", "SECTION", "ZX-FEATURE-CARDS"]);
+        expect(el.querySelector("zx-feature-cards p")?.textContent.trim()).toBe(
+            "Tus saldos, movimientos e inversiones personales permanecen solo para ti.",
+        );
+        expect([...el.querySelectorAll("#como-funciona h3")].map((h) => h.textContent.trim())).toEqual([
+            "Tu espacio personal primero",
+            "Gastos del hogar sin fricción",
+            "Reportes y presupuestos claros",
+        ]);
+        expect(spacedText(query(el, "#privacidad"))).not.toContain("Solo tú decides");
+        expect(queryInput(el, "input[autocomplete=current-password]").placeholder).toBe("Tu contraseña");
+        expect(panel().textContent).toContain("Recomendado solo en dispositivos personales.");
+        expect(panel().querySelector("button[type=submit] .material-symbols-outlined")?.textContent).toBe(
+            "arrow_forward",
+        );
+    });
+
+    it("«Crear cuenta» es una vista propia: sin portada, con «Volver a inicio»", async () => {
+        const { harness, el, router } = await setup("/acceso?modo=registro&motivo=expirada");
+        expect(el.querySelector("h1")?.textContent.trim()).toBe("Crear cuenta");
+        expect(el.textContent).toContain("Empieza a organizar tus cuentas privadas y los gastos de tu hogar.");
+        for (const selector of ["zx-feature-cards", "zx-landing-sections", "zx-public-header nav"]) {
+            expect(el.querySelector(selector), selector).toBeNull();
+        }
+        const back = query(el, "zx-public-header header > a:last-child");
+        expect(spacedText(back)).toContain("Volver a inicio");
+        back.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(router.url).toBe("/acceso?motivo=expirada");
+    });
+
+    it("«Crear cuenta» de la cabecera abre el registro conservando la consulta", async () => {
+        const { harness, el, router } = await setup("/acceso?retorno=%2Fcuentas");
+        const link = [...el.querySelectorAll<HTMLAnchorElement>("zx-public-header nav a")].find(
+            (a) => a.textContent.trim() === "Crear cuenta",
+        );
+        link?.click();
+        await harness.fixture.whenStable();
+        expect(router.url).toBe("/acceso?retorno=%2Fcuentas&modo=registro");
+    });
+
+    it("usa los tokens: fondo y tarjeta con borde, sin clases del mockup", async () => {
         const { el } = await setup("/acceso");
         expect(el.querySelector("div")?.classList.contains("bg-background")).toBe(true);
-        const card = query(el, "main > div");
-        for (const cls of ["max-w-md", "bg-surface", "border-outline-variant", "rounded"]) {
+        const card = query(el, "#acceso-card");
+        for (const cls of ["bg-surface", "border-outline-variant", "rounded-lg"]) {
             expect(card.classList.contains(cls), cls).toBe(true);
         }
-        expect(el.innerHTML).not.toMatch(/light-|dark-/);
+        expect(el.innerHTML).not.toMatch(/(bg|text|border)-(light|dark)-/);
     });
 
     it("la página de acceso deja sitio al aviso de conexión sin tapar el formulario", async () => {
@@ -60,12 +129,12 @@ describe("AccessPageComponent", () => {
 
     it("las pestañas tienen role tablist/tab/tabpanel, aria-selected, aria-controls y 44 px", async () => {
         const { el, tabs, panel } = await setup("/acceso");
-        expect(el.querySelector('[role="tablist"]')?.getAttribute("aria-label")).toBe("Modo de acceso");
+        expect(el.querySelector('[role="tablist"]')?.getAttribute("aria-label")).toBe("Acceso a Zephyrus");
         expect(tabs().map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false"]);
         expect(tabs().map((tab) => tab.getAttribute("tabindex"))).toEqual(["0", "-1"]);
         for (const tab of tabs()) {
             expect(tab.getAttribute("aria-controls")).toBe(panel().id);
-            expect(tab.classList.contains("min-h-11")).toBe(true);
+            expect(tab.classList.contains("min-h-9")).toBe(true);
         }
         expect(panel().getAttribute("aria-labelledby")).toBe("tab-login");
     });
@@ -111,7 +180,7 @@ describe("AccessPageComponent", () => {
             await Promise.resolve();
             harness.detectChanges();
         }
-        expect(el.querySelector("ul")).not.toBeNull();
+        expect(el.querySelector("form ul")).not.toBeNull();
         const password = queryInput(el, "input[autocomplete=current-password]");
         password.value = "secreta1";
         password.dispatchEvent(new Event("input"));
@@ -121,7 +190,7 @@ describe("AccessPageComponent", () => {
         tabs()[0]?.click();
         await harness.fixture.whenStable();
         harness.detectChanges();
-        expect(el.querySelector("ul")).toBeNull();
+        expect(el.querySelector("form ul")).toBeNull();
         expect(queryInput(el, "input[autocomplete=current-password]").value).toBe("");
     });
 
@@ -179,7 +248,7 @@ describe("AccessPageComponent", () => {
         await harness.fixture.whenStable();
         harness.detectChanges();
         expect(indicator.style.translate).toContain("calc(100% + 4px)");
-        expect(tabs()[1]?.classList.contains("text-primary")).toBe(true);
+        expect(tabs()[1]?.classList.contains("text-on-primary-container")).toBe(true);
     });
 
     it("sin cambio previo el panel no anima; al ir a Crear cuenta entra hacia la derecha", async () => {

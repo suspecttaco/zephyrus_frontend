@@ -1,0 +1,85 @@
+zx-access-page .zxa-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: 32px;
+    width: 100%;
+    max-width: 1280px;
+    margin-inline: auto;
+    padding: 32px 16px;
+}
+@media (min-width: 640px) {
+    zx-access-page .zxa-hero {
+        padding-inline: 24px;
+    }
+}
+@media (min-width: 1024px) {
+    zx-access-page .zxa-hero {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        padding-block: 64px;
+    }
+    zx-access-page .zxa-intro {
+        grid-column: span 7;
+    }
+    zx-access-page .zxa-side {
+        grid-column: span 5;
+    }
+}
+zx-access-page .zxa-intro {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-width: 0;
+}
+zx-access-page .zxa-badge {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 16px;
+}
+zx-access-page .zxa-side {
+    min-width: 0;
+}
+zx-access-page .zxa-card {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 24px;
+}
+@media (min-width: 640px) {
+    zx-access-page .zxa-card {
+        padding: 32px;
+    }
+}
+zx-access-page .zxa-register .zxa-hero {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+}
+zx-access-page .zxa-register .zxa-side {
+    width: 100%;
+    max-width: 448px;
+}
+zx-access-page .zxa-phone .zxa-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 32px;
+    max-width: 448px;
+    padding: 24px 16px 0;
+}
+zx-access-page .zxa-phone .zxa-intro {
+    gap: 16px;
+}
+zx-access-page .zxa-phone .zxa-badge {
+    padding: 4px 12px;
+}
+zx-access-page .zxa-phone .zxa-card {
+    gap: 20px;
+    padding: 20px;
+}
+zx-access-page .zxa-phone.zxa-register .zxa-hero {
+    flex: none;
+    padding-bottom: 48px;
+}

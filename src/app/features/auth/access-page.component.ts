@@ -5,14 +5,18 @@ import {
     inject,
     linkedSignal,
     viewChildren,
+    ViewEncapsulation,
     type AnimationCallbackEvent,
     type ElementRef,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
-import { AlertComponent, leavePane } from "@app/shared";
+import { AlertComponent, injectIsPhone, leavePane } from "@app/shared";
 import { AUTH_TEXTS } from "./auth-texts";
+import { FeatureCardsComponent } from "./feature-cards.component";
+import { LandingSectionsComponent } from "./landing-sections.component";
 import { LoginFormComponent } from "./login-form.component";
+import { PublicHeaderComponent } from "./public-header.component";
 import { RegisterFormComponent } from "./register-form.component";
 
 type AccessMode = "login" | "register";
@@ -23,86 +27,159 @@ const MODES: readonly AccessMode[] = ["login", "register"];
 @Component({
     selector: "zx-access-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AlertComponent, LoginFormComponent, RegisterFormComponent],
+    imports: [
+        AlertComponent,
+        FeatureCardsComponent,
+        LandingSectionsComponent,
+        LoginFormComponent,
+        PublicHeaderComponent,
+        RegisterFormComponent,
+    ],
+    encapsulation: ViewEncapsulation.None,
+    // Medidas propias de esta vista perezosa: en la hoja global engordarían el arranque.
+    styleUrls: ["./access-layout.css", "./access-tabs.css", "./access-fields.css", "./access-fields-phone.css"],
     host: { class: "zx-below-banner-pad block" },
     template: `
         <div
-            class="bg-background text-on-background font-body text-body-md zx-below-banner-min-h flex min-h-screen flex-col justify-between p-gutter-md lg:p-gutter-xl"
+            class="bg-background text-on-background font-body text-body-md zx-below-banner-min-h flex min-h-screen flex-col"
+            [class.zxa-phone]="phone()"
+            [class.zxa-register]="mode() === 'register'"
         >
-            <main class="py-gutter-lg flex flex-1 items-center justify-center">
-                <div
-                    class="bg-surface border-outline-variant p-gutter-lg lg:p-gutter-xl flex w-full max-w-md flex-col gap-gutter-lg rounded border"
-                >
-                    <header class="flex flex-col gap-gutter-sm">
-                        <div class="flex items-center gap-gutter-sm">
-                            <div class="bg-primary text-on-primary flex h-9 w-9 items-center justify-center rounded">
-                                <span
-                                    class="material-symbols-outlined text-title-lg"
-                                    data-testid="brand-icon"
-                                    aria-hidden="true"
-                                    >account_balance_wallet</span
+            <zx-public-header [register]="mode() === 'register'" [phone]="phone()" />
+            <main class="flex flex-1 flex-col">
+                <section class="zxa-hero">
+                    @if (mode() === "login") {
+                        <div class="zxa-intro">
+                            <span class="zxa-badge rounded-full bg-primary-container text-on-primary-container">
+                                @if (!phone()) {
+                                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true"
+                                        >auto_awesome</span
+                                    >
+                                }
+                                <span class="font-label text-label-md">Finanzas personales y del hogar</span>
+                            </span>
+                            <div class="flex flex-col gap-gutter-md">
+                                <h1
+                                    class="font-headline text-on-surface text-balance"
+                                    [class]="phone() ? 'text-display-lg-mobile leading-tight' : 'text-headline-lg'"
                                 >
+                                    Claridad editorial para tu dinero y los gastos que comparten en casa.
+                                </h1>
+                                <p
+                                    class="text-on-surface-variant max-w-2xl text-pretty"
+                                    [class]="phone() ? 'text-body-md leading-relaxed' : 'text-body-lg'"
+                                >
+                                    Lleva tus cuentas privadas sin mezclarlas con nadie y organiza los gastos, balances
+                                    y presupuestos de tu grupo familiar en un solo lugar.
+                                </p>
                             </div>
-                            <h1 class="font-headline text-headline-md text-on-surface">Zephyrus</h1>
+                            @if (!phone()) {
+                                <zx-feature-cards [phone]="false" />
+                            }
                         </div>
-                        <p class="text-body-md text-on-surface-variant">{{ texts.tagline }}</p>
-                    </header>
-
-                    <div
-                        class="bg-surface-container-low p-gutter-xs relative grid grid-cols-2 gap-gutter-xs rounded"
-                        role="tablist"
-                        aria-label="Modo de acceso"
-                    >
-                        <span
-                            class="bg-surface border-outline-variant pointer-events-none absolute inset-y-gutter-xs left-gutter-xs w-[calc((100%-12px)/2)] rounded border transition-transform duration-base ease-standard"
-                            data-testid="tab-indicator"
-                            aria-hidden="true"
-                            [style.translate]="mode() === 'register' ? 'calc(100% + 4px) 0' : '0 0'"
-                        ></span>
-                        @for (tab of tabs; track tab.mode) {
-                            <button
-                                #tabButton
-                                type="button"
-                                role="tab"
-                                class="font-label text-label-lg relative z-10 min-h-11 rounded border border-transparent transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                [class]="
-                                    mode() === tab.mode
-                                        ? 'text-primary'
-                                        : 'text-on-surface-variant hover:text-on-surface'
-                                "
-                                [id]="'tab-' + tab.mode"
-                                [attr.aria-selected]="mode() === tab.mode ? 'true' : 'false'"
-                                aria-controls="access-panel"
-                                [attr.tabindex]="mode() === tab.mode ? 0 : -1"
-                                (click)="select(tab.mode)"
-                                (keydown)="onKeydown($event)"
-                            >
-                                {{ tab.label }}
-                            </button>
-                        }
-                    </div>
-
-                    @if (notice(); as message) {
-                        <zx-alert variant="warning">{{ message }}</zx-alert>
                     }
 
-                    <div id="access-panel" role="tabpanel" class="grid" [attr.aria-labelledby]="'tab-' + mode()">
-                        @if (mode() === "login") {
-                            <div [class]="paneClass()" (animate.leave)="leave($event)">
-                                <div class="min-h-0">
-                                    <zx-login-form [returnTo]="returnTo()" />
-                                </div>
+                    <div class="zxa-side">
+                        <section
+                            id="acceso-card"
+                            tabindex="-1"
+                            class="zxa-card bg-surface border-outline-variant rounded-lg border shadow-sm focus:outline-none"
+                            [attr.aria-labelledby]="mode() === 'login' ? 'login-title' : 'register-title'"
+                        >
+                            <div
+                                class="zxa-tabs bg-surface-container border-outline-variant relative border"
+                                role="tablist"
+                                aria-label="Acceso a Zephyrus"
+                            >
+                                <span
+                                    class="zxa-thumb pointer-events-none transition-transform duration-base ease-standard"
+                                    [class]="phone() ? 'bg-surface shadow-sm' : 'bg-primary-container'"
+                                    data-testid="tab-indicator"
+                                    aria-hidden="true"
+                                    [style.translate]="thumbOffset()"
+                                ></span>
+                                @for (tab of tabs; track tab.mode) {
+                                    <button
+                                        #tabButton
+                                        type="button"
+                                        role="tab"
+                                        class="font-label text-label-lg relative z-10 px-gutter-sm transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                        [class]="tabClass(tab.mode)"
+                                        [id]="'tab-' + tab.mode"
+                                        [attr.aria-selected]="mode() === tab.mode ? 'true' : 'false'"
+                                        aria-controls="access-panel"
+                                        [attr.tabindex]="mode() === tab.mode ? 0 : -1"
+                                        (click)="select(tab.mode)"
+                                        (keydown)="onKeydown($event)"
+                                    >
+                                        {{ tab.label }}
+                                    </button>
+                                }
                             </div>
-                        } @else {
-                            <div [class]="paneClass()" (animate.leave)="leave($event)">
-                                <div class="min-h-0">
-                                    <zx-register-form [returnTo]="returnTo()" />
-                                </div>
+
+                            @if (notice(); as message) {
+                                <zx-alert variant="warning">{{ message }}</zx-alert>
+                            }
+
+                            <div
+                                id="access-panel"
+                                role="tabpanel"
+                                class="grid"
+                                [attr.aria-labelledby]="'tab-' + mode()"
+                            >
+                                @if (mode() === "login") {
+                                    <div [class]="paneClass()" (animate.leave)="leave($event)">
+                                        <div
+                                            class="flex min-h-0 flex-col"
+                                            [class]="phone() ? 'gap-5' : 'gap-gutter-lg'"
+                                        >
+                                            <div class="flex flex-col gap-gutter-xs">
+                                                <h2
+                                                    id="login-title"
+                                                    class="font-headline text-headline-md text-on-surface"
+                                                >
+                                                    Bienvenido de vuelta
+                                                </h2>
+                                                <p class="text-body-md text-on-surface-variant">
+                                                    Ingresa con tu correo y contraseña para continuar.
+                                                </p>
+                                            </div>
+                                            <zx-login-form [returnTo]="returnTo()" />
+                                        </div>
+                                    </div>
+                                } @else {
+                                    <div [class]="paneClass()" (animate.leave)="leave($event)">
+                                        <div
+                                            class="flex min-h-0 flex-col"
+                                            [class]="phone() ? 'gap-5' : 'gap-gutter-lg'"
+                                        >
+                                            <div class="flex flex-col gap-gutter-xs">
+                                                <h1
+                                                    id="register-title"
+                                                    class="font-headline text-headline-md text-on-surface"
+                                                >
+                                                    Crear cuenta
+                                                </h1>
+                                                <p class="text-body-md text-on-surface-variant">
+                                                    Empieza a organizar tus cuentas privadas y los gastos de tu hogar.
+                                                </p>
+                                            </div>
+                                            <zx-register-form [returnTo]="returnTo()" />
+                                        </div>
+                                    </div>
+                                }
                             </div>
-                        }
+                        </section>
                     </div>
-                </div>
+
+                    @if (mode() === "login" && phone()) {
+                        <zx-feature-cards [phone]="true" />
+                    }
+                </section>
             </main>
+            @if (mode() === "login") {
+                <zx-landing-sections [phone]="phone()" />
+            }
         </div>
     `,
 })
@@ -114,7 +191,11 @@ export class AccessPageComponent {
     });
     private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>("tabButton");
 
-    protected readonly texts = AUTH_TEXTS;
+    protected readonly phone = injectIsPhone();
+    // En escritorio el hueco entre columnas suma al desplazamiento del indicador.
+    protected readonly thumbOffset = computed(() =>
+        this.mode() === "login" ? "0 0" : this.phone() ? "100% 0" : "calc(100% + 4px) 0",
+    );
     protected readonly tabs: readonly { mode: AccessMode; label: string }[] = [
         { mode: "login", label: "Iniciar sesión" },
         { mode: "register", label: "Crear cuenta" },
@@ -135,6 +216,14 @@ export class AccessPageComponent {
         return reason === "expirada" ? AUTH_TEXTS.expired : reason === "terminada" ? AUTH_TEXTS.ended : null;
     });
     protected readonly returnTo = computed(() => this.params().get("retorno"));
+
+    protected tabClass(mode: AccessMode): string {
+        const height = this.phone() ? "min-h-11" : "min-h-9";
+        if (this.mode() !== mode) {
+            return `${height} ${this.phone() ? "font-medium " : ""}text-on-surface-variant hover:text-on-surface`;
+        }
+        return `${height} ${this.phone() ? "text-on-surface" : "text-on-primary-container"}`;
+    }
 
     protected leave(event: AnimationCallbackEvent): void {
         leavePane(event, this.direction() ?? "forward");
