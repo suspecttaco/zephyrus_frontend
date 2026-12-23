@@ -8,6 +8,7 @@ import {
     canChoosePayer,
     canManageExpense,
     canRegisterExpense,
+    categoryLabel,
     myShareOf,
     payerLine,
     toExpenseFormValue,
@@ -15,6 +16,26 @@ import {
     type ExpenseFormValue,
 } from "./expense-model";
 import type { SplitState } from "./expense-split";
+
+describe("categoryLabel", () => {
+    it.each([
+        ["Alimentos", "Alimentos"],
+        ["  Renta  ", "Renta"],
+        ["Despensa y hogar", "Despensa y hogar"],
+        ["unknown", "unknown"],
+        ["Unknown2", "Unknown2"],
+        ["Unknown", null],
+        ["  Unknown ", null],
+        ["", null],
+        ["   ", null],
+    ])("%j se muestra como %j", (name, expected) => {
+        expect(categoryLabel({ categoryName: name })).toBe(expected);
+    });
+
+    it("lee el nombre del gasto del fixture, coherente con su categoría", () => {
+        expect(categoryLabel(expense())).toBe("Alimentos");
+    });
+});
 
 const GLOBAL: GlobalRole[] = ["READER", "MEMBER", "HOUSEHOLD_ADMIN"];
 const GROUP: (GroupRole | null)[] = ["GROUP_ADMIN", "MEMBER", "READER", null];

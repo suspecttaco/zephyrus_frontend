@@ -23,8 +23,8 @@ import {
     ValueFlashDirective,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
-import { categoryIcon, ExpenseCategories } from "@app/core/expense-categories";
-import { canManageExpense, myShareOf, type Expense } from "./expense-model";
+import { categoryIcon } from "@app/core/expense-categories";
+import { canManageExpense, categoryLabel, myShareOf, type Expense } from "./expense-model";
 import { ExpenseMutations } from "./expense-mutations.service";
 import { ExpensesApi } from "./expenses-api.service";
 import { ExpensesSkeletonComponent } from "./expenses-skeleton.component";
@@ -300,7 +300,6 @@ export class ExpenseDetailPageComponent {
     private readonly api = inject(ExpensesApi);
     private readonly auth = inject(AuthService);
     private readonly directory = inject(MemberDirectory);
-    private readonly categories = inject(ExpenseCategories);
     private readonly mutations = inject(ExpenseMutations);
     private readonly dialog = inject(ConfirmDialogService);
     private readonly toasts = inject(ToastService);
@@ -337,7 +336,7 @@ export class ExpenseDetailPageComponent {
     });
     protected readonly categoryName = computed(() => {
         const data = this.expense();
-        return data === null ? "" : (this.categories.byId(data.categoryId)?.name ?? "");
+        return data === null ? "" : (categoryLabel(data) ?? "");
     });
     protected readonly icon = computed(() => categoryIcon(this.categoryName() || undefined));
     protected readonly share = computed(() => {
@@ -393,7 +392,6 @@ export class ExpenseDetailPageComponent {
                 }),
             );
         });
-        this.categories.load();
         onModalOutcome(["expense-saved"], (event) => {
             if (event.id === this.expenseId && !this.gone()) {
                 void this.fetch(true);

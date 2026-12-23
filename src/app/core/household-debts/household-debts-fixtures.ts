@@ -147,13 +147,17 @@ export function collectionPage(
     return { data, page: 1, limit: 20, total: data.length, totalPages: 1, ...patch };
 }
 
+const EXPENSE_CATEGORY_NAMES = ["Alimentos", "Renta", "Servicios", "Transporte", "Entretenimiento", "Salud", "Otros"];
+
 export function debtExpense(patch: Partial<DebtExpense> = {}): DebtExpense {
+    const categoryId = patch.categoryId ?? "c0000000-0000-4000-8000-000000000001";
     return {
         id: EXPENSE_ID,
         folio: "GAS-000010",
         groupId: GROUP_ID,
         paidBy: ANA_ID,
-        categoryId: "c0000000-0000-4000-8000-000000000001",
+        categoryId,
+        categoryName: EXPENSE_CATEGORY_NAMES[Number(categoryId.slice(-1)) - 1] ?? "Unknown",
         shoppingListId: null,
         description: "Súper",
         notes: null,
@@ -171,5 +175,6 @@ export function debtExpensePage(
     data: DebtExpense[],
     patch: Partial<Omit<DebtExpensePage, "data">> = {},
 ): DebtExpensePage {
-    return { data, page: 1, limit: 20, total: data.length, totalPages: 1, ...patch };
+    const totalInCents = data.reduce((sum, item) => sum + item.amountInCents, 0);
+    return { data, page: 1, limit: 20, total: data.length, totalPages: 1, totalInCents, ...patch };
 }

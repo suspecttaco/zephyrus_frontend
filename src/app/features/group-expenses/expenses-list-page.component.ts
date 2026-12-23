@@ -39,7 +39,7 @@ import { MovementsPagerComponent } from "../accounts/movements/movements-pager.c
 import { ExpenseRowComponent } from "./expense-row.component";
 import { ExpensesSkeletonComponent } from "./expenses-skeleton.component";
 import { ExpensesFiltersComponent } from "./expenses-filters.component";
-import { ExpensesApi, type PeriodTotal } from "./expenses-api.service";
+import { ExpensesApi } from "./expenses-api.service";
 import {
     ALL_PERIODS,
     clampPage,
@@ -57,11 +57,8 @@ interface ExpensesData {
     expenses: Expense[];
     page: number;
     totalPages: number;
-    total: number;
+    totalInCents: number;
 }
-
-type TotalState =
-    { status: "none" } | { status: "loading" } | { status: "failed" } | { status: "ready"; value: PeriodTotal };
 
 @Component({
     selector: "zx-expenses-list-page",
@@ -178,13 +175,6 @@ type TotalState =
                                         >{{ totalText() }}</span
                                     >
                                 </div>
-                                @if (totalFailed()) {
-                                    <span
-                                        class="font-label text-label-md text-on-surface-variant"
-                                        data-testid="total-failed"
-                                        >{{ texts.totalFailed }}</span
-                                    >
-                                }
                             </div>
                         </div>
                         @if (error() !== null) {
@@ -283,7 +273,6 @@ export class ExpensesListPageComponent {
     private attempt = 0;
     private focusOnArrival = false;
     private lastGroup: string | null = null;
-    private report: { key: string; promise: Promise<PeriodTotal>; value: PeriodTotal | null } | null = null;
 
     protected readonly active = inject(ActiveGroup);
     protected readonly directory = inject(MemberDirectory);
@@ -295,7 +284,6 @@ export class ExpensesListPageComponent {
     protected readonly currentMonth = monthOf(todayCivil(this.now(), this.timeZone));
     protected readonly data = signal<ExpensesData | null>(null);
     protected readonly error = signal<unknown>(null);
-    private readonly totalState = signal<TotalState>({ status: "none" });
 
     protected readonly params = computed<ExpensesParams>(() =>
         parseExpensesParams(
@@ -327,7 +315,6 @@ export class ExpensesListPageComponent {
             ? this.texts.emptyAllTitle
             : this.texts.emptyTitle(monthLabel(this.params().month)),
     );
-    protected readonly totalFailed = computed(() => this.totalState().status === "failed");
     protected readonly totalLabel = computed(() => {
         const { month, categoryId } = this.params();
         if (month === ALL_PERIODS) {
@@ -340,20 +327,8 @@ export class ExpensesListPageComponent {
         return { mobile: label, desktop: `${label}:` };
     });
     protected readonly totalText = computed(() => {
-        const { month, categoryId } = this.params();
-        if (month === ALL_PERIODS) {
-            const page = this.data();
-            return page === null ? this.texts.totalUnavailable : this.texts.totalCount(page.total);
-        }
-        const state = this.totalState();
-        if (state.status !== "ready") {
-            return this.texts.totalUnavailable;
-        }
-        if (categoryId === null) {
-            return formatMoney(state.value.totalInCents);
-        }
-        const entry = state.value.byCategory.find((item) => item.categoryId === categoryId);
-        return formatMoney(entry?.totalInCents ?? 0);
+        const page = this.data();
+        return page === null ? this.texts.totalUnavailable : formatMoney(page.totalInCents);
     });
 
     constructor() {
@@ -393,13 +368,13 @@ export class ExpensesListPageComponent {
                     void this.navigate({ ...params, page: 1 }, true);
                     return;
                 }
-                void this.fetch(groupId, params, false);
+                void this.fetch(groupId, params);
             });
         });
         const reload = () => {
             const groupId = this.active.activeId();
             if (groupId !== null && this.data() !== null) {
-                void this.fetch(groupId, this.params(), true, true);
+                void this.fetch(groupId, this.params(), true);
             }
         };
         liveRefresh({ kinds: ["balance"], scope: () => this.active.activeId(), reload });
@@ -417,7 +392,7 @@ export class ExpensesListPageComponent {
     protected load(): void {
         const groupId = this.active.activeId();
         if (groupId !== null) {
-            void this.fetch(groupId, this.params(), true);
+            void this.fetch(groupId, this.params());
         }
     }
 
@@ -444,18 +419,13 @@ export class ExpensesListPageComponent {
     }
 
     // `silent` es la recarga en vivo: sin esqueleto, sin error visible y conservando lista y total si falla.
-    private async fetch(groupId: string, params: ExpensesParams, force: boolean, silent = false): Promise<void> {
+    private async fetch(groupId: string, params: ExpensesParams, silent = false): Promise<void> {
         const current = ++this.attempt;
         if (!silent) {
             this.error.set(null);
             this.data.set(null);
         }
         const month = params.month === ALL_PERIODS ? null : params.month;
-        if (month === null) {
-            this.totalState.set({ status: "none" });
-        } else {
-            void this.fetchTotal(groupId, month, force, current, silent);
-        }
         try {
             const result = await firstValueFrom(
                 this.api.list({ groupId, page: params.page, month, categoryId: params.categoryId }),
@@ -472,7 +442,7 @@ export class ExpensesListPageComponent {
                 expenses: result.data,
                 page: result.page,
                 totalPages: result.totalPages,
-                total: result.total,
+                totalInCents: result.totalInCents,
             });
             if (this.focusOnArrival) {
                 this.focusOnArrival = false;
@@ -490,43 +460,6 @@ export class ExpensesListPageComponent {
                 return;
             }
             this.error.set(error);
-        }
-    }
-
-    private async fetchTotal(
-        groupId: string,
-        month: string,
-        force: boolean,
-        current: number,
-        silent = false,
-    ): Promise<void> {
-        const key = `${groupId}:${month}`;
-        let entry = this.report;
-        if (force || entry?.key !== key) {
-            entry = { key, promise: firstValueFrom(this.api.periodTotal(groupId, month)), value: null };
-            this.report = entry;
-        }
-        if (entry.value === null) {
-            if (!silent || this.totalState().status !== "ready") {
-                this.totalState.set({ status: "loading" });
-            }
-        } else {
-            this.totalState.set({ status: "ready", value: entry.value });
-            return;
-        }
-        try {
-            const value = await entry.promise;
-            entry.value = value;
-            if (current === this.attempt) {
-                this.totalState.set({ status: "ready", value });
-            }
-        } catch {
-            if (this.report === entry) {
-                this.report = null;
-            }
-            if (current === this.attempt && !silent) {
-                this.totalState.set({ status: "failed" });
-            }
         }
     }
 }

@@ -56,6 +56,7 @@ export function expense(patch: Partial<Expense> & { shares?: [string, number][] 
         groupId: GROUP_ID,
         paidBy: LUIS_ID,
         categoryId: ALIMENTOS_ID,
+        categoryName: categories().find((item) => item.id === (rest.categoryId ?? ALIMENTOS_ID))?.name ?? "Unknown",
         shoppingListId: null,
         description: "Despensa",
         notes: null,
@@ -106,31 +107,10 @@ export function probeExpenses(): Expense[] {
     ];
 }
 
-export function expensePage(data: Expense[], patch: Partial<{ page: number; total: number; totalPages: number }> = {}) {
-    return { data, page: 1, limit: 20, total: data.length, totalPages: 1, ...patch };
-}
-
-export function distributionReport(
-    totalInCents: number,
-    byCategory: { id: string; name: string; total: number }[] = [],
+export function expensePage(
+    data: Expense[],
+    patch: Partial<{ page: number; total: number; totalPages: number; totalInCents: number }> = {},
 ) {
-    return {
-        data: {
-            groupId: GROUP_ID,
-            period: { from: "2026-12-01T06:00:00.000Z", to: "2027-01-01T06:00:00.000Z" },
-            household: {
-                expenseCount: byCategory.length,
-                totalInCents,
-                byCategory: byCategory.map((entry) => ({
-                    categoryId: entry.id,
-                    categoryName: entry.name,
-                    count: 1,
-                    totalInCents: entry.total,
-                    percent: 100,
-                })),
-                byPerson: [],
-            },
-            personal: { totalInCents: 0, byAccount: [] },
-        },
-    };
+    const totalInCents = data.reduce((sum, item) => sum + item.amountInCents, 0);
+    return { data, page: 1, limit: 20, total: data.length, totalPages: 1, totalInCents, ...patch };
 }

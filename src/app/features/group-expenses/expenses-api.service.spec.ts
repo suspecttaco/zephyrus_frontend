@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed } from "@angular/core/testing";
 import { errorInterceptor } from "@app/core/api";
 import { GROUP_ID, LUIS_ID } from "@app/core/groups/group-fixtures";
-import { categoryId, distributionReport } from "./expense-fixtures";
+import { categoryId, expensePage } from "./expense-fixtures";
 import type { SplitExpenseBody } from "./expense-model";
 import { ExpensesApi } from "./expenses-api.service";
 
@@ -60,7 +60,7 @@ describe("ExpensesApi", () => {
             splitType: "equal",
             participants: [{ userId: LUIS_ID }],
         };
-        api.split(equal).subscribe();
+        api.split(equal, "clave-de-prueba-1").subscribe();
         const first = http.expectOne(`${API}/gastos/repartir`);
         expect(first.request.method).toBe("POST");
         expect(first.request.body).toEqual(equal);
@@ -69,35 +69,34 @@ describe("ExpensesApi", () => {
             splitType: "exact",
             participants: [{ userId: LUIS_ID, amountInCents: 10_000 }],
         };
-        api.split(exact).subscribe();
+        api.split(exact, "clave-de-prueba-2").subscribe();
         expect(http.expectOne(`${API}/gastos/repartir`).request.body).toEqual(exact);
     });
 
-    it("categories pide /categoriagastos con limit 100", () => {
+    it("split envía la cabecera Idempotency-Key con la clave recibida", () => {
         const { api, http } = setup();
-        api.categories().subscribe();
-        const req = http.expectOne((r) => r.url === `${API}/categoriagastos`);
-        expect(req.request.params.get("limit")).toBe("100");
+        const body: SplitExpenseBody = {
+            groupId: GROUP_ID,
+            categoryId: categoryId(1),
+            description: "Despensa",
+            amountInCents: 10_000,
+            splitType: "equal",
+            participants: [{ userId: LUIS_ID }],
+        };
+        api.split(body, "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d").subscribe();
+        const req = http.expectOne(`${API}/gastos/repartir`);
+        expect(req.request.headers.get("Idempotency-Key")).toBe("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
     });
 
-    it("periodTotal pide el reporte con grupo y mes y descarta el bloque personal", () => {
+    it("list entrega totalInCents de la misma respuesta, sin pedir el reporte", () => {
         const { api, http } = setup();
-        let result: unknown;
-        api.periodTotal(GROUP_ID, "2026-12").subscribe((value) => {
-            result = value;
+        let total: number | undefined;
+        api.list({ groupId: GROUP_ID, page: 2, month: "2026-12", categoryId: null }).subscribe((page) => {
+            total = page.totalInCents;
         });
-        const req = http.expectOne((r) => r.url === `${API}/reportes/distribucion-gastos`);
-        expect(req.request.params.get("grupo")).toBe(GROUP_ID);
-        expect(req.request.params.get("mes")).toBe("2026-12");
-        req.flush(distributionReport(40_778, [{ id: categoryId(1), name: "Alimentos", total: 40_778 }]));
-        expect(result).toEqual({
-            totalInCents: 40_778,
-            count: 1,
-            byCategory: [
-                { categoryId: categoryId(1), categoryName: "Alimentos", count: 1, totalInCents: 40_778, percent: 100 },
-            ],
-        });
-        expect(result).not.toHaveProperty("personal");
+        http.expectOne((r) => r.url === `${API}/gastos`).flush(expensePage([], { total: 45, totalInCents: 123_456 }));
+        expect(total).toBe(123_456);
+        http.verify();
     });
 
     it("update envía PATCH /gastos/{id} con el cuerpo parcial", () => {
@@ -107,6 +106,7 @@ describe("ExpensesApi", () => {
         const req = http.expectOne(`${API}/gastos/g1`);
         expect(req.request.method).toBe("PATCH");
         expect(req.request.body).toEqual(body);
+        expect(req.request.headers.has("Idempotency-Key")).toBe(false);
     });
 
     it("remove envía DELETE /gastos/{id}", () => {
@@ -115,6 +115,7 @@ describe("ExpensesApi", () => {
         api.remove("g1").subscribe(done);
         const req = http.expectOne(`${API}/gastos/g1`);
         expect(req.request.method).toBe("DELETE");
+        expect(req.request.headers.has("Idempotency-Key")).toBe(false);
         req.flush(null, { status: 204, statusText: "No Content" });
         expect(done).toHaveBeenCalledOnce();
     });

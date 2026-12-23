@@ -60,23 +60,8 @@ type Env = Awaited<ReturnType<typeof setup>>;
 
 async function arrive(env: Env, data = expense()) {
     TestBed.tick();
-    env.http
-        .match((r) => r.url === CATEGORIES_URL)
-        .forEach((r) => {
-            r.flush(categoryBody());
-        });
     env.http.expectOne(`${EXPENSES_URL}/${ID}`).flush(data);
     await settle(env.fixture);
-}
-
-function categoryBody() {
-    return {
-        data: [{ id: expense().categoryId, name: "Alimentos", createdAt: "x", updatedAt: "x" }],
-        page: 1,
-        limit: 100,
-        total: 1,
-        totalPages: 1,
-    };
 }
 
 const text = (element: Element) => element.textContent.replace(/\s+/g, " ").trim();
@@ -98,6 +83,23 @@ describe("ExpenseDetailPageComponent", () => {
         expect(text(query(summary, "[data-testid='expense-amount']"))).toBe("$1,860.00");
         expect(text(query(summary, "[data-testid='payer']"))).toBe("Miembro ·c3d4");
         expect(text(query(summary, "[data-testid='my-share']"))).toBe("$465.00");
+    });
+
+    it("el nombre de la categoría sale del gasto: el detalle no pide el catálogo y refleja el nombre vigente", async () => {
+        const env = await setup();
+        await arrive(env, expense({ categoryName: "Despensa y hogar" }));
+        env.http.expectNone((r) => r.url === CATEGORIES_URL);
+        const summary = query(env.el, "section[aria-label='Resumen del gasto']");
+        expect(text(query(summary, "[data-testid='expense-category']"))).toBe("Despensa y hogar");
+    });
+
+    it.each(["Unknown", "", "   "])("la categoría %j no se pinta y el icono es el de por omisión", async (name) => {
+        const env = await setup();
+        await arrive(env, expense({ categoryName: name }));
+        const summary = query(env.el, "section[aria-label='Resumen del gasto']");
+        expect(text(query(summary, "[data-testid='expense-category']"))).toBe("");
+        expect(env.el.textContent).not.toContain("Unknown");
+        expect(query(summary, ".material-symbols-outlined").textContent.trim()).toBe("sell");
     });
 
     it("la apertura y el resumen calcan las tarjetas del mockup", async () => {
@@ -188,11 +190,6 @@ describe("ExpenseDetailPageComponent", () => {
     it.each([403, 404])("un %i muestra el mismo estado «No encontramos este gasto»", async (status) => {
         const env = await setup();
         TestBed.tick();
-        env.http
-            .match((r) => r.url === CATEGORIES_URL)
-            .forEach((r) => {
-                r.flush(categoryBody());
-            });
         const { body, init } = failure(status, status === 403 ? "forbidden" : "not_found");
         env.http.expectOne(`${EXPENSES_URL}/${ID}`).flush(body, init);
         await settle(env.fixture);
@@ -204,11 +201,6 @@ describe("ExpenseDetailPageComponent", () => {
     it("un 500 muestra el error con «Reintentar», que repite la petición", async () => {
         const env = await setup();
         TestBed.tick();
-        env.http
-            .match((r) => r.url === CATEGORIES_URL)
-            .forEach((r) => {
-                r.flush(categoryBody());
-            });
         const { body, init } = failure(500, "internal_server_error");
         env.http.expectOne(`${EXPENSES_URL}/${ID}`).flush(body, init);
         await settle(env.fixture);

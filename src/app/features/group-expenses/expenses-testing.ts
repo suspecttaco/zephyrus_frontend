@@ -17,7 +17,6 @@ export const API = "/api/v1";
 export const GROUPS_URL = `${API}/grupohogares`;
 export const EXPENSES_URL = `${API}/gastos`;
 export const SPLIT_URL = `${API}/gastos/repartir`;
-export const REPORT_URL = `${API}/reportes/distribucion-gastos`;
 export const CATEGORIES_URL = `${API}/categoriagastos`;
 
 export function testAuth(role: GlobalRole = "MEMBER", id = ANA_ID, name = "Ana Gómez") {
@@ -52,7 +51,11 @@ export async function settle(fixture: ComponentFixture<unknown>): Promise<void> 
     fixture.detectChanges();
 }
 
-export function failure(status: number, code = "conflict", details?: { field: string; message: string }[]) {
+export function failure(
+    status: number,
+    code = "conflict",
+    details?: { field: string; message: string; reason?: string }[],
+) {
     return {
         body: { error: { code, message: "backend text in english", ...(details ? { details } : {}) } },
         init: { status, statusText: "e" },

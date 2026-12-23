@@ -20,6 +20,14 @@ export type UpdateExpenseBody = NonNullable<
 >["content"]["application/json"];
 export type { Category } from "@app/core/expense-categories";
 
+// Literal que el servidor envía cuando no resuelve la categoría; nunca se muestra.
+export const UNKNOWN_CATEGORY = "Unknown";
+
+export function categoryLabel(expense: Pick<Expense, "categoryName">): string | null {
+    const name = expense.categoryName.trim();
+    return name === "" || name === UNKNOWN_CATEGORY ? null : name;
+}
+
 export function canRegisterExpense(globalRole: GlobalRole | null, groupRole: GroupRole | null): boolean {
     if (globalRole === null) {
         return false;

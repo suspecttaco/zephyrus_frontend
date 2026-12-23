@@ -20,16 +20,7 @@ import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
 import { fakeRealtime } from "@app/core/realtime/realtime-testing";
 import { HeaderContext, ModalOutcome, ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
-import {
-    categoryId,
-    CENT_ID,
-    distributionReport,
-    expense,
-    expensePage,
-    probeExpenses,
-    RENT_ID,
-    RENTA_ID,
-} from "./expense-fixtures";
+import { categoryId, CENT_ID, expense, expensePage, probeExpenses, RENT_ID, RENTA_ID } from "./expense-fixtures";
 import { ExpensesListPageComponent } from "./expenses-list-page.component";
 import {
     baseProviders,
@@ -39,12 +30,12 @@ import {
     flushActive,
     flushCategories,
     GROUPS_URL,
-    REPORT_URL,
     resetBody,
     settle,
     testAuth,
 } from "./expenses-testing";
 
+const API = "/api/v1";
 const FAMILIA = group({ name: "Familia Gómez" });
 const CASA = group({ id: OTHER_GROUP_ID, name: "Casa de playa" });
 
@@ -74,7 +65,8 @@ async function setup(role: GlobalRole = "MEMBER", url = "/gastos-grupo", groups 
 type Env = Awaited<ReturnType<typeof setup>>;
 
 const listRequests = (http: HttpTestingController) => http.match((r) => r.url === EXPENSES_URL);
-const reportRequests = (http: HttpTestingController) => http.match((r) => r.url === REPORT_URL);
+const reportRequests = (http: HttpTestingController) =>
+    http.match((r) => r.url === `${API}/reportes/distribucion-gastos`);
 const params = (request: { request: { params: { keys(): string[]; get(k: string): string | null } } }) =>
     Object.fromEntries(request.request.params.keys().map((key) => [key, request.request.params.get(key)]));
 
@@ -82,22 +74,13 @@ async function load(
     env: Env,
     options: {
         expenses?: ReturnType<typeof probeExpenses>;
-        page?: Partial<{ page: number; total: number; totalPages: number }>;
-        report?: ReturnType<typeof distributionReport> | "fail";
+        page?: Partial<{ page: number; total: number; totalPages: number; totalInCents: number }>;
         members?: ReturnType<typeof trio>;
         group?: string;
     } = {},
 ) {
     const [list] = listRequests(env.http);
     list.flush(expensePage(options.expenses ?? probeExpenses(), options.page));
-    for (const report of reportRequests(env.http)) {
-        if (options.report === "fail") {
-            const { body, init } = failure(503, "service_unavailable");
-            report.flush(body, init);
-        } else {
-            report.flush(options.report ?? distributionReport(1_250_000));
-        }
-    }
     for (const roster of env.http.match(`${GROUPS_URL}/${options.group ?? GROUP_ID}/miembros`)) {
         roster.flush({ data: options.members ?? trio() });
     }
@@ -208,6 +191,60 @@ describe("ExpensesListPageComponent", () => {
         expect(text(gift)).toContain("$500.00");
     });
 
+    it("la fila usa categoryName del gasto y no el catálogo: un nombre renombrado se ve sin recargarlo", async () => {
+        const env = await setup();
+        await load(env, { expenses: [expense({ categoryName: "Despensa y hogar" })] });
+        const [row] = rows(env);
+        expect(text(query(row as HTMLElement, "[data-testid='expense-meta-desktop']"))).toMatch(
+            / · Pagó Miembro ·c3d4 · Despensa y hogar$/,
+        );
+        expect(env.http.match((r) => r.url === CATEGORIES_URL)).toHaveLength(0);
+    });
+
+    it.each(["Unknown", ""])(
+        "categoryName %j omite el fragmento de categoría y deja el icono por omisión",
+        async (name) => {
+            const env = await setup();
+            await load(env, { expenses: [expense({ categoryName: name, paidBy: ANA_ID })] });
+            const [row] = rows(env);
+            const desktop = text(query(row, "[data-testid='expense-meta-desktop']"));
+            const mobile = text(query(row, "[data-testid='expense-meta-mobile']"));
+            expect(desktop).toMatch(/ · Pagaste tú$/);
+            expect(mobile).toMatch(/ · Pagaste tú$/);
+            expect(row.textContent).not.toContain("Unknown");
+            expect(row.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("sell");
+        },
+    );
+
+    it("la lista muestra la categoría de cada gasto aunque el catálogo falle", async () => {
+        const auth = testAuth("MEMBER", ANA_ID);
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([
+                    { path: "gastos-grupo", component: ExpensesListPageComponent },
+                    { path: "gastos-grupo/:id", children: [] },
+                ]),
+                ...baseProviders(auth, vi.fn()),
+            ],
+        });
+        const harness = await RouterTestingHarness.create();
+        document.body.append(harness.fixture.nativeElement as HTMLElement);
+        const http = TestBed.inject(HttpTestingController);
+        await harness.navigateByUrl("/gastos-grupo");
+        await flushActive(http, [FAMILIA]);
+        TestBed.tick();
+        const { body, init } = failure(500, "internal_server_error");
+        http.expectOne((r) => r.url === CATEGORIES_URL).flush(body, init);
+        await settle(harness.fixture);
+        const [list] = listRequests(http);
+        list.flush(expensePage(probeExpenses()));
+        await settle(harness.fixture);
+        const el = harness.fixture.nativeElement as HTMLElement;
+        expect(el.querySelectorAll("zx-expense-row")).toHaveLength(3);
+        expect(text(query(el, "[data-testid='expense-meta-desktop']"))).toMatch(/ · Renta$/);
+        resetBody();
+    });
+
     it("en móvil la fila nombra a quien pagó sin «Pagó» ni categoría, salvo cuando pagaste tú", async () => {
         const env = await setup();
         await load(env);
@@ -289,14 +326,13 @@ describe("ExpensesListPageComponent", () => {
         expect(query(env.el, "a[href^='/gastos-grupo(modal:gasto-grupo/nuevo)']")).not.toBeNull();
     });
 
-    it("el total del mes es el del reporte aunque la página traiga 20 de 45 gastos", async () => {
+    it("el total del mes es el totalInCents de la página aunque traiga 20 de 45 gastos", async () => {
         const env = await setup();
         await load(env, {
             expenses: Array.from({ length: 20 }, (_, i) =>
                 expense({ id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(i).padStart(12, "0")}` }),
             ),
-            page: { total: 45, totalPages: 3 },
-            report: distributionReport(1_445_900),
+            page: { total: 45, totalPages: 3, totalInCents: 1_445_900 },
         });
         expect(text(query(env.el, "[data-testid='period-total']"))).toBe("$14,459.00");
         expect(text(query(env.el, "[data-testid='total-label']"))).toBe("Total del mes:");
@@ -305,20 +341,41 @@ describe("ExpensesListPageComponent", () => {
         expect(query(env.el, "zx-movements-pager").textContent).toContain("Página 1 de 3");
     });
 
-    it("«Mes anterior» cambia la URL y repite la lista y el reporte con mes=2026-11", async () => {
+    it("cada carga es una sola petición a /gastos y ninguna al reporte", async () => {
         const env = await setup();
-        await load(env);
+        const list = env.http.match((r) => r.url === EXPENSES_URL);
+        expect(list).toHaveLength(1);
+        expect(reportRequests(env.http)).toHaveLength(0);
+        list[0].flush(expensePage(probeExpenses()));
+        await settle(env.fixture);
+        expect(reportRequests(env.http)).toHaveLength(0);
+        expect(listRequests(env.http)).toHaveLength(0);
+    });
+
+    it("mientras la página carga el total es «—» y el monto aparece al llegar", async () => {
+        const env = await setup();
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("—");
+        await load(env, { page: { totalInCents: 987_650 } });
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("$9,876.50");
+    });
+
+    it("«Mes anterior» cambia la URL y repite solo la lista con mes=2026-11, con su propio total", async () => {
+        const env = await setup();
+        await load(env, { page: { totalInCents: 1_000_000 } });
         button(env, "Mes anterior")?.click();
         await settle(env.fixture);
         expect(env.router.url).toBe("/gastos-grupo?mes=2026-11");
         const [list] = listRequests(env.http);
-        const [report] = reportRequests(env.http);
         expect(list.request.params.get("mes")).toBe("2026-11");
-        expect(report.request.params.get("mes")).toBe("2026-11");
+        expect(reportRequests(env.http)).toHaveLength(0);
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("—");
+        list.flush(expensePage(probeExpenses(), { totalInCents: 250_000 }));
+        await settle(env.fixture);
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("$2,500.00");
         expect(text(query(env.el, "[data-testid='period-label']"))).toBe("noviembre de 2026");
     });
 
-    it("«Todos» quita el mes, no pide el reporte y muestra solo el número de gastos", async () => {
+    it("«Todos» quita el mes y muestra el dinero de todo lo filtrado, no el número de gastos", async () => {
         const env = await setup();
         await load(env);
         button(env, "Todos")?.click();
@@ -328,15 +385,17 @@ describe("ExpensesListPageComponent", () => {
         const [list] = listRequests(env.http);
         expect(list.request.params.has("mes")).toBe(false);
         expect(list.request.params.has("from")).toBe(false);
-        list.flush(expensePage(probeExpenses(), { total: 45, totalPages: 3 }));
+        list.flush(expensePage(probeExpenses(), { total: 45, totalPages: 3, totalInCents: 4_500_000 }));
         await settle(env.fixture);
-        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("45 gastos");
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("$45,000.00");
+        expect(text(query(env.el, "[data-testid='period-total']"))).not.toContain("gastos");
+        expect(text(query(env.el, "[data-testid='total-label']"))).toBe("Total:");
         expect(button(env, "Mes en curso")).toBeDefined();
     });
 
-    it("la categoría añade categoria a la consulta y el total sale de byCategory", async () => {
+    it("la categoría añade categoria a la consulta y el total es el totalInCents que responde la lista", async () => {
         const env = await setup();
-        await load(env, { report: distributionReport(1_250_000, [{ id: RENTA_ID, name: "Renta", total: 1_200_000 }]) });
+        await load(env);
         const select = query(env.el, "[data-testid='category-select']") as HTMLSelectElement;
         const labels = [...select.options].map((option) => option.textContent.trim());
         expect(labels[0]).toBe("Todas");
@@ -350,7 +409,7 @@ describe("ExpensesListPageComponent", () => {
         const [list] = listRequests(env.http);
         expect(list.request.params.get("categoria")).toBe(RENTA_ID);
         expect(reportRequests(env.http)).toHaveLength(0);
-        list.flush(expensePage([probeExpenses()[0]]));
+        list.flush(expensePage([probeExpenses()[0]], { totalInCents: 1_200_000 }));
         await settle(env.fixture);
         expect(text(query(env.el, "[data-testid='period-total']"))).toBe("$12,000.00");
         expect(text(query(env.el, "[data-testid='total-label']"))).toBe("Total de Renta:");
@@ -363,26 +422,30 @@ describe("ExpensesListPageComponent", () => {
         expect(list.request.params.has("categoria")).toBe(false);
     });
 
-    it("si el reporte falla muestra «—» y el aviso, y la lista sigue intacta", async () => {
+    it("el total no depende de la página mostrada: la 2 conserva la cifra de todo lo filtrado", async () => {
         const env = await setup();
-        await load(env, { report: "fail" });
-        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("—");
-        expect(text(query(env.el, "[data-testid='total-failed']"))).toBe("No se pudo calcular el total.");
-        expect(rows(env)).toHaveLength(3);
-    });
-
-    it("un solo reporte por mes: cambiar de página no lo repite", async () => {
-        const env = await setup();
-        await load(env, { page: { total: 45, totalPages: 3 } });
+        await load(env, { page: { total: 45, totalPages: 3, totalInCents: 1_445_900 } });
         query(env.el, "[data-testid='pager-next']").click();
         await settle(env.fixture);
         expect(env.router.url).toBe("/gastos-grupo?pagina=2");
         expect(reportRequests(env.http)).toHaveLength(0);
         const [list] = listRequests(env.http);
         expect(list.request.params.get("page")).toBe("2");
-        list.flush(expensePage(probeExpenses(), { page: 2, total: 45, totalPages: 3 }));
+        list.flush(expensePage(probeExpenses(), { page: 2, total: 45, totalPages: 3, totalInCents: 1_445_900 }));
         await settle(env.fixture);
-        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("$12,500.00");
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("$14,459.00");
+    });
+
+    it("si la lista falla se muestra su error y el total queda en «—», sin aviso de total", async () => {
+        const env = await setup();
+        const [list] = listRequests(env.http);
+        const { body, init } = failure(500, "internal_server_error");
+        list.flush(body, init);
+        await settle(env.fixture);
+        expect(env.el.querySelector("zx-error-state")).not.toBeNull();
+        expect(text(query(env.el, "[data-testid='period-total']"))).toBe("—");
+        expect(env.el.querySelector("[data-testid='total-failed']")).toBeNull();
+        expect(env.el.textContent).not.toContain("No se pudo calcular el total.");
     });
 
     it("una página mayor que la última redirige a la última", async () => {
@@ -460,9 +523,6 @@ describe("ExpensesListPageComponent", () => {
         const env = await setup("MEMBER", `/gastos-grupo?mes=2026-11&categoria=${RENTA_ID}`);
         const [list] = listRequests(env.http);
         list.flush(expensePage([]));
-        for (const report of reportRequests(env.http)) {
-            report.flush(distributionReport(0));
-        }
         await settle(env.fixture);
         expect(env.el.textContent).toContain("Ningún gasto coincide con estos filtros");
         button(env, "Limpiar filtros")?.click();
@@ -475,15 +535,12 @@ describe("ExpensesListPageComponent", () => {
         const [list] = listRequests(env.http);
         const { body, init } = failure(500, "internal_server_error");
         list.flush(body, init);
-        reportRequests(env.http).forEach((r) => {
-            r.flush(distributionReport(0));
-        });
         await settle(env.fixture);
         expect(env.el.querySelector("zx-error-state")).not.toBeNull();
         button(env, "Reintentar")?.click();
         await settle(env.fixture);
         expect(listRequests(env.http)).toHaveLength(1);
-        expect(reportRequests(env.http)).toHaveLength(1);
+        expect(reportRequests(env.http)).toHaveLength(0);
     });
 
     it("la respuesta tardía de un intento anterior se descarta", async () => {
@@ -592,10 +649,10 @@ describe("ExpensesListPageComponent: recarga en vivo", () => {
         expect(params(lists[0] as never)).toMatchObject({ grupo: GROUP_ID, page: "1" });
         expect(env.el.querySelector("zx-expenses-skeleton")).toBeNull();
         expect(rows(env)).toHaveLength(before);
-        const reports = reportRequests(env.http);
-        expect(reports).toHaveLength(1);
-        lists[0]?.flush(expensePage(probeExpenses().slice(0, 2)));
-        reports[0]?.flush(distributionReport(777_000));
+        expect(reportRequests(env.http)).toHaveLength(0);
+        const shown = text(env.el.querySelector("[data-testid='period-total']"));
+        expect(shown).not.toBe("—");
+        lists[0]?.flush(expensePage(probeExpenses().slice(0, 2), { totalInCents: 777_000 }));
         await settle(env.fixture);
         expect(rows(env)).toHaveLength(2);
         expect(text(env.el.querySelector("[data-testid='period-total']"))).toContain("7,770.00");
@@ -626,8 +683,6 @@ describe("ExpensesListPageComponent: recarga en vivo", () => {
         trigger(env, REAL_MESSAGES.balanceChanged);
         const fail500 = failure(500);
         listRequests(env.http)[0]?.flush(fail500.body, fail500.init);
-        const fail503 = failure(503, "service_unavailable");
-        reportRequests(env.http)[0]?.flush(fail503.body, fail503.init);
         await settle(env.fixture);
         expect(rows(env)).toHaveLength(before);
         expect(env.el.querySelector("zx-error-state")).toBeNull();
@@ -651,11 +706,11 @@ describe("ExpensesListPageComponent: refresco por el modal", () => {
         expect(lists).toHaveLength(1);
         expect(env.el.querySelector("zx-expenses-skeleton")).toBeNull();
         expect(rows(env)).toHaveLength(before);
-        lists[0]?.flush(expensePage(probeExpenses().slice(0, 2)));
-        reportRequests(env.http)[0]?.flush(distributionReport(777_000));
+        lists[0]?.flush(expensePage(probeExpenses().slice(0, 2), { totalInCents: 777_000 }));
         await settle(env.fixture);
         expect(rows(env)).toHaveLength(2);
         expect(text(env.el.querySelector("[data-testid='period-total']"))).toContain("7,770.00");
+        expect(reportRequests(env.http)).toHaveLength(0);
     });
 
     it("otros eventos del modal no recargan la lista", async () => {
