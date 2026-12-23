@@ -3,19 +3,13 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
 import { MemberDirectory } from "@app/core/groups";
-import {
-    AlertComponent,
-    EmptyStateComponent,
-    ErrorStateComponent,
-    NOW,
-    PaginationComponent,
-    SkeletonComponent,
-    TIME_ZONE,
-    buttonClasses,
-} from "@app/shared";
+import { AlertComponent, ErrorStateComponent, NOW, SkeletonComponent, TIME_ZONE } from "@app/shared";
+// El paginador de las listas rediseñadas aún vive en `accounts`; subirlo a `shared/` es un cambio aparte.
+// eslint-disable-next-line no-restricted-imports
+import { MovementsPagerComponent } from "../../accounts/movements/movements-pager.component";
 import type { AuditQuery } from "../admin-api.service";
-import { injectDesktop } from "../admin-dialog";
 import { ADMIN_TEXTS } from "../admin-texts";
+import { PILL_BUTTON } from "../admin-ui";
 import { AuditDetailService } from "./audit-detail-dialog.component";
 import { AuditFiltersComponent } from "./audit-filters.component";
 import {
@@ -53,9 +47,8 @@ export function auditQuery(filters: AuditFilters, now: Date, timeZone: string | 
         AlertComponent,
         AuditFiltersComponent,
         AuditRowComponent,
-        EmptyStateComponent,
         ErrorStateComponent,
-        PaginationComponent,
+        MovementsPagerComponent,
         SkeletonComponent,
     ],
     host: { class: "flex flex-col gap-gutter-md" },
@@ -71,50 +64,52 @@ export function auditQuery(filters: AuditFilters, now: Date, timeZone: string | 
             aria-labelledby="audit-heading"
             [attr.aria-busy]="state.list.loading()"
         >
-            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col justify-between gap-gutter-sm sm:flex-row sm:items-center">
                 <div class="flex flex-wrap items-baseline gap-gutter-sm">
                     <h2
                         #heading
                         id="audit-heading"
                         tabindex="-1"
-                        class="m-0 font-headline text-title-lg text-on-surface focus:outline-none"
+                        class="m-0 font-label text-title-md text-on-surface focus:outline-none"
                     >
                         {{ texts.heading }}
                     </h2>
                     @if (page(); as current) {
-                        <span class="font-label text-label-lg text-on-surface-variant" data-testid="audit-total">{{
-                            texts.total(current.total)
-                        }}</span>
+                        <span
+                            class="font-label text-label-md tabular-nums text-on-surface-variant"
+                            data-testid="audit-total"
+                            >{{ texts.total(current.total) }}</span
+                        >
                     }
                 </div>
-                <div class="flex flex-wrap items-center gap-gutter-sm">
+                <div class="flex flex-wrap items-center gap-gutter-xs">
                     <button
                         type="button"
                         data-testid="order-toggle"
-                        [class]="secondaryClasses"
+                        [class]="pill"
                         [attr.aria-label]="texts.orderLabel + ': ' + orderLabel()"
                         (click)="toggleOrder()"
                     >
-                        <span class="material-symbols-outlined text-title-md" aria-hidden="true">{{
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">{{
                             filters().order === "antiguas" ? "arrow_upward" : "arrow_downward"
                         }}</span>
-                        {{ orderLabel() }}
+                        <span>{{ orderLabel() }}</span>
                     </button>
                     <button
                         type="button"
                         data-testid="refresh"
-                        [class]="secondaryClasses"
+                        [class]="pill"
                         [attr.aria-busy]="state.list.loading() || state.list.reloading() ? 'true' : null"
                         (click)="state.reload()"
                     >
                         <span
-                            class="material-symbols-outlined text-title-md"
+                            class="material-symbols-outlined text-[16px]"
                             [class.animate-spin]="state.list.loading() || state.list.reloading()"
                             [class.motion-reduce:animate-none]="state.list.loading() || state.list.reloading()"
                             aria-hidden="true"
                             >refresh</span
                         >
-                        {{ admin.refresh }}
+                        <span>{{ admin.refresh }}</span>
                     </button>
                 </div>
             </div>
@@ -122,7 +117,7 @@ export function auditQuery(filters: AuditFilters, now: Date, timeZone: string | 
             @if (state.list.state().status === "error") {
                 <zx-error-state [error]="state.list.state().error" (retry)="state.reload()">
                     @if (filtered()) {
-                        <button type="button" [class]="secondaryClasses" (click)="clearFilters()">
+                        <button type="button" [class]="pill" (click)="clearFilters()">
                             {{ texts.clearFilters }}
                         </button>
                     }
@@ -132,82 +127,47 @@ export function auditQuery(filters: AuditFilters, now: Date, timeZone: string | 
                     <zx-alert variant="warning" icon="sync_problem" data-testid="reload-failed">
                         <span class="flex flex-wrap items-center gap-gutter-sm">
                             {{ texts.reloadFailed }}
-                            <button type="button" [class]="secondaryClasses" (click)="state.reload()">
+                            <button type="button" [class]="pill" (click)="state.reload()">
                                 {{ admin.retry }}
                             </button>
                         </span>
                     </zx-alert>
                 }
-                @if (current.data.length === 0) {
-                    @if (filtered()) {
-                        <zx-empty-state
-                            icon="filter_alt_off"
-                            [title]="texts.emptyFilteredTitle"
-                            [message]="texts.emptyFilteredMessage"
+                <div class="zx-content-in overflow-hidden rounded-lg border border-outline-variant bg-surface">
+                    @if (current.data.length === 0) {
+                        <div
+                            class="flex flex-col items-center gap-gutter-xs p-gutter-xl text-center"
+                            data-testid="audit-empty"
                         >
-                            <button type="button" [class]="secondaryClasses" (click)="clearFilters()">
-                                {{ texts.clearFilters }}
-                            </button>
-                        </zx-empty-state>
-                    } @else {
-                        <zx-empty-state icon="fact_check" [title]="texts.emptyTitle" [message]="texts.emptyMessage" />
-                    }
-                } @else {
-                    @if (desktop()) {
-                        <div class="zx-content-in overflow-x-auto rounded border border-outline-variant bg-surface">
-                            <table class="w-full border-collapse text-left" data-testid="audit-table">
-                                <caption class="sr-only">
-                                    {{
-                                        texts.listRegion
-                                    }}
-                                </caption>
-                                <thead class="bg-surface-container-low">
-                                    <tr class="font-label text-label-md text-on-surface-variant">
-                                        <th scope="col" class="px-gutter-md py-gutter-sm font-normal">
-                                            {{ columns.when }}
-                                        </th>
-                                        <th scope="col" class="px-gutter-md py-gutter-sm font-normal">
-                                            {{ columns.action }}
-                                        </th>
-                                        <th scope="col" class="px-gutter-md py-gutter-sm font-normal">
-                                            {{ columns.who }}
-                                        </th>
-                                        <th scope="col" class="px-gutter-md py-gutter-sm font-normal">
-                                            {{ columns.entity }}
-                                        </th>
-                                        <th scope="col" class="px-gutter-md py-gutter-sm font-normal">
-                                            {{ columns.outcome }}
-                                        </th>
-                                        <th scope="col" class="px-gutter-md py-gutter-sm font-normal">
-                                            {{ columns.ip }}
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @for (item of current.data; track item.id; let index = $index) {
-                                        <tr
-                                            zxAuditRow
-                                            class="zx-item-in"
-                                            layout="table"
-                                            [entry]="item"
-                                            [style.--zx-index]="stagger(index)"
-                                            (open)="openDetail($event)"
-                                        ></tr>
-                                    }
-                                </tbody>
-                            </table>
+                            <span
+                                class="material-symbols-outlined text-[28px] text-on-surface-variant"
+                                aria-hidden="true"
+                                >{{ filtered() ? "policy" : "fact_check" }}</span
+                            >
+                            @if (filtered()) {
+                                <p class="m-0 font-body text-body-md text-on-surface-variant">
+                                    {{ texts.emptyFiltered }}
+                                </p>
+                                <button type="button" [class]="pill" (click)="clearFilters()">
+                                    {{ texts.clearFilters }}
+                                </button>
+                            } @else {
+                                <p class="m-0 font-label text-label-lg text-on-surface">{{ texts.emptyTitle }}</p>
+                                <p class="m-0 font-body text-body-md text-on-surface-variant">
+                                    {{ texts.emptyMessage }}
+                                </p>
+                            }
                         </div>
                     } @else {
                         <ul
-                            class="zx-content-in m-0 flex list-none flex-col gap-gutter-sm p-0"
+                            class="m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
                             [attr.aria-label]="texts.listRegion"
-                            data-testid="audit-cards"
+                            data-testid="audit-list"
                         >
                             @for (item of current.data; track item.id; let index = $index) {
                                 <li
                                     zxAuditRow
                                     class="zx-item-in"
-                                    layout="card"
                                     [entry]="item"
                                     [style.--zx-index]="stagger(index)"
                                     (open)="openDetail($event)"
@@ -215,18 +175,18 @@ export function auditQuery(filters: AuditFilters, now: Date, timeZone: string | 
                             }
                         </ul>
                     }
-                    @if (current.totalPages > 1) {
-                        <zx-pagination
-                            [page]="current.page"
-                            [totalPages]="current.totalPages"
-                            [busy]="state.list.loading()"
-                            [label]="texts.paginationLabel"
-                            (pageChange)="goToPage($event)"
-                        />
-                    }
+                </div>
+                @if (current.totalPages > 1) {
+                    <zx-movements-pager
+                        [page]="current.page"
+                        [totalPages]="current.totalPages"
+                        [busy]="state.list.loading()"
+                        [label]="texts.paginationLabel"
+                        (pageChange)="goToPage($event)"
+                    />
                 }
             } @else if (rangeError() === null) {
-                <zx-skeleton kind="table" [rows]="5" [label]="texts.skeleton" />
+                <zx-skeleton kind="list" [rows]="5" [label]="texts.skeleton" />
             }
         </section>
     `,
@@ -243,11 +203,9 @@ export class AuditPageComponent {
     private focusOnArrival = false;
 
     protected readonly state = inject(AuditState);
-    protected readonly desktop = injectDesktop();
     protected readonly admin = ADMIN_TEXTS;
     protected readonly texts = ADMIN_TEXTS.audit;
-    protected readonly columns = ADMIN_TEXTS.audit.columns;
-    protected readonly secondaryClasses = buttonClasses("secondary");
+    protected readonly pill = PILL_BUTTON;
 
     protected readonly filters = computed(() => parseAuditParams(this.queryParams()));
     protected readonly page = computed(() => this.state.list.state().data);

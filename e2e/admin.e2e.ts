@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { isDesktop, mockUnreadCount, navLink, openMoreSheet, signIn } from "./support/access";
 import {
     TARGET_ID,
@@ -257,12 +257,11 @@ test.describe("R8, R11, R12: bitácora", () => {
         await expect(auditRows(page).nth(0)).toContainText("Cambió el rol de un usuario");
         await expect(auditRows(page).nth(0)).toContainText(me.name);
         await expect(auditRows(page).nth(0)).toContainText("Correcto");
-        await expect(auditRows(page).nth(0)).toContainText("189.203.10.4");
+        await expect(auditRows(page).nth(0)).toContainText(`${me.name} · Usuario`);
         await expect(auditRows(page).nth(1)).toContainText("Acceso denegado");
         await expect(auditRows(page).nth(1)).toContainText("Denegado");
         await expect(auditRows(page).nth(2)).toContainText("Inicio de sesión fallido");
         await expect(auditRows(page).nth(2)).toContainText("Sin identificar");
-        await expect(auditRows(page).nth(2)).toContainText("—");
         expect(lastRead(state.reads.audit)?.get("sortBy")).toBe("sequence");
         expect(lastRead(state.reads.audit)?.get("order")).toBe("desc");
         await page.getByTestId("order-toggle").click();
@@ -271,8 +270,7 @@ test.describe("R8, R11, R12: bitácora", () => {
         expect(lastRead(state.reads.audit)?.get("order")).toBe("asc");
     });
 
-    test("en escritorio la fila enfocada con teclado dibuja un contorno visible", async ({ page, request }) => {
-        test.skip((page.viewportSize()?.width ?? 0) < 1024, "la tabla solo existe en escritorio");
+    test("la fila enfocada con teclado dibuja un contorno visible", async ({ page, request }) => {
         await adminSession(page, request);
         await page.goto("/administracion/auditoria");
         await expect(auditRows(page)).toHaveCount(3);
@@ -420,14 +418,43 @@ test.describe("R10: detalle", () => {
     });
 });
 
+const height = (locator: Locator) =>
+    expect.poll(() => locator.evaluate((el) => Math.round(el.getBoundingClientRect().height)));
+
 test.describe("R15: móvil, escritorio, tema y movimiento", () => {
-    test("sin desbordamiento, con objetivos de 44 px y los dos temas", async ({ page, request }) => {
+    test("cabecera del mockup y medidas por ancho", async ({ page, request }) => {
+        await adminSession(page, request);
+        await page.goto("/administracion/usuarios");
+        await expect(userRows(page)).toHaveCount(3);
+        const mobile = !isDesktop(page);
+        const title = page.getByRole("heading", { name: "Administración", level: 1 });
+        await expect(title).toHaveCSS("font-size", "28px");
+        const width = (testId: string) =>
+            page.getByTestId(testId).evaluate((el) => Math.round(el.getBoundingClientRect().width));
+        const tabsWidth = await width("section-tabs");
+        await expect
+            .poll(() => page.getByRole("tabpanel").evaluate((el) => Math.round(el.getBoundingClientRect().width)))
+            .toBe(tabsWidth);
+        await expect(page.getByTestId("privacy-note")).toHaveCSS("border-radius", "16px");
+        await height(page.getByRole("tab", { name: "Bitácora" })).toBe(mobile ? 44 : 36);
+        await height(page.getByTestId("refresh")).toBe(mobile ? 44 : 40);
+        await height(page.getByTestId("sort-direction")).toBe(mobile ? 44 : 40);
+        await height(page.getByTestId("change-role").nth(1)).toBe(mobile ? 44 : 36);
+        await page.getByRole("tab", { name: "Bitácora" }).click();
+        await expect(auditRows(page)).toHaveCount(3);
+        await height(page.getByTestId("order-toggle")).toBe(mobile ? 44 : 40);
+        await height(page.getByRole("button", { name: "Personalizado" })).toBe(mobile ? 44 : 40);
+        await height(page.getByLabel("Persona")).toBe(mobile ? 44 : 42);
+        await expect(page.getByTestId("entry-icon").first()).toHaveCSS("width", "36px");
+    });
+
+    test("sin desbordamiento, con objetivos de 44 px en móvil y los dos temas", async ({ page, request }) => {
         await adminSession(page, request, (me) => ({ users: manyUsers(me, 25) }));
         await page.goto("/administracion/usuarios");
         await expect(userRows(page)).toHaveCount(20);
-        await expectTouchTarget(page.getByRole("tab", { name: "Bitácora" }), { axis: "height" });
-        await expectTouchTarget(page.getByTestId("change-role").nth(1), { axis: "height" });
-        await expectTouchTarget(page.getByRole("button", { name: "Actualizar" }), { axis: "height" });
+        if (!isDesktop(page)) {
+            await expectTouchTarget(page.getByTestId("pager-next"), { axis: "height" });
+        }
         expect(await overflow(page)).toBeLessThanOrEqual(0);
         await page.evaluate(() => {
             document.documentElement.dataset["theme"] = "dark";
@@ -436,13 +463,25 @@ test.describe("R15: móvil, escritorio, tema y movimiento", () => {
         await page.getByRole("tab", { name: "Bitácora" }).click();
         await expect(auditRows(page)).toHaveCount(3);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
-        await expectTouchTarget(auditRows(page).first().getByRole("button"), { axis: "height" });
+        if (!isDesktop(page)) {
+            await expectTouchTarget(auditRows(page).first().getByRole("button"), { axis: "height" });
+        }
         await auditRows(page).first().getByRole("button").click();
         expect(await overflow(page)).toBeLessThanOrEqual(0);
         await page.keyboard.press("Escape");
         await page.evaluate(() => {
             document.documentElement.dataset["theme"] = "light";
         });
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+
+    test("nombre y correo de 200 caracteres a 360 px no desbordan la página", async ({ page, request }) => {
+        await adminSession(page, request, (me) => ({
+            users: [me, simUser({ name: "N".repeat(200), email: `${"c".repeat(188)}@example.com` })],
+        }));
+        await page.setViewportSize({ width: 360, height: 780 });
+        await page.goto("/administracion/usuarios");
+        await expect(userRows(page)).toHaveCount(2);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 

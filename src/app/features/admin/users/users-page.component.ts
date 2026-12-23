@@ -6,14 +6,17 @@ import {
     AlertComponent,
     EmptyStateComponent,
     ErrorStateComponent,
-    PaginationComponent,
     SegmentedControlComponent,
     SkeletonComponent,
     buttonClasses,
     type SegmentedOption,
 } from "@app/shared";
+// El paginador de las listas rediseñadas aún vive en `accounts`; subirlo a `shared/` es un cambio aparte.
+// eslint-disable-next-line no-restricted-imports
+import { MovementsPagerComponent } from "../../accounts/movements/movements-pager.component";
 import { injectDesktop } from "../admin-dialog";
 import { ADMIN_TEXTS } from "../admin-texts";
+import { PILL_BUTTON } from "../admin-ui";
 import { RoleDialogService } from "./role-dialog.component";
 import { RoleMutations } from "./role-mutations.service";
 import { UserRowComponent } from "./user-row.component";
@@ -39,7 +42,7 @@ const MAX_STAGGER = 8;
         AlertComponent,
         EmptyStateComponent,
         ErrorStateComponent,
-        PaginationComponent,
+        MovementsPagerComponent,
         SegmentedControlComponent,
         SkeletonComponent,
         UserRowComponent,
@@ -51,64 +54,70 @@ const MAX_STAGGER = 8;
             aria-labelledby="users-heading"
             [attr.aria-busy]="state.list.loading()"
         >
-            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col justify-between gap-gutter-sm sm:flex-row sm:items-center">
                 <div class="flex flex-wrap items-baseline gap-gutter-sm">
                     <h2
                         #heading
                         id="users-heading"
                         tabindex="-1"
-                        class="m-0 font-headline text-title-lg text-on-surface focus:outline-none"
+                        class="m-0 font-label text-title-md text-on-surface focus:outline-none"
                     >
                         {{ texts.heading }}
                     </h2>
                     @if (page(); as current) {
-                        <span class="font-label text-label-lg text-on-surface-variant" data-testid="users-total">{{
-                            texts.total(current.total)
-                        }}</span>
+                        <span
+                            class="font-label text-label-md tabular-nums text-on-surface-variant"
+                            data-testid="users-total"
+                            >{{ texts.total(current.total) }}</span
+                        >
                     }
                 </div>
                 <button
                     type="button"
                     data-testid="refresh"
-                    [class]="secondaryClasses"
+                    class="self-start sm:self-auto"
+                    [class]="pill"
                     [attr.aria-busy]="state.list.loading() || state.list.reloading() ? 'true' : null"
                     (click)="state.reload()"
                 >
                     <span
-                        class="material-symbols-outlined text-title-md"
+                        class="material-symbols-outlined text-[16px]"
                         [class.animate-spin]="state.list.loading() || state.list.reloading()"
                         [class.motion-reduce:animate-none]="state.list.loading() || state.list.reloading()"
                         aria-hidden="true"
                         >refresh</span
                     >
-                    {{ admin.refresh }}
+                    <span>{{ admin.refresh }}</span>
                 </button>
             </div>
 
-            <div class="flex flex-col gap-gutter-sm sm:flex-row sm:items-end sm:justify-between">
-                <zx-segmented-control
-                    class="sm:max-w-sm sm:flex-1"
-                    [label]="texts.sortLabel"
-                    [options]="sortOptions"
-                    [value]="params().sort"
-                    (valueChange)="changeSort($event)"
-                />
-                <button
-                    type="button"
-                    data-testid="sort-direction"
-                    [class]="secondaryClasses"
-                    [attr.aria-label]="texts.dirLabel + ': ' + directionLabel()"
-                    (click)="toggleDirection()"
-                >
-                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">{{
-                        params().dir === "asc" ? "arrow_upward" : "arrow_downward"
-                    }}</span>
-                    {{ directionLabel() }}
-                </button>
+            <div class="flex flex-col gap-gutter-xs">
+                <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                    <zx-segmented-control
+                        size="md"
+                        [boxed]="true"
+                        [label]="texts.sortLabel"
+                        [options]="sortOptions"
+                        [value]="params().sort"
+                        (valueChange)="changeSort($event)"
+                    />
+                    <button
+                        type="button"
+                        data-testid="sort-direction"
+                        [class]="pill"
+                        [attr.aria-label]="texts.dirLabel + ': ' + directionLabel()"
+                        (click)="toggleDirection()"
+                    >
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">{{
+                            params().dir === "asc" ? "arrow_upward" : "arrow_downward"
+                        }}</span>
+                        <span>{{ directionLabel() }}</span>
+                    </button>
+                </div>
+                <p class="m-0 font-label text-label-sm text-on-surface-variant" data-testid="search-note">
+                    {{ texts.searchNote }}
+                </p>
             </div>
-            <p class="m-0 font-label text-label-md text-on-surface-variant" data-testid="search-note">
-                {{ texts.searchNote }}
-            </p>
 
             @if (state.list.state().status === "error") {
                 <zx-error-state [error]="state.list.state().error" (retry)="state.reload()" />
@@ -127,33 +136,27 @@ const MAX_STAGGER = 8;
                     <zx-empty-state icon="group" [title]="texts.emptyTitle" [message]="texts.emptyMessage" />
                 } @else {
                     @if (desktop()) {
-                        <div class="zx-content-in overflow-x-auto rounded border border-outline-variant bg-surface">
+                        <div class="zx-content-in overflow-x-auto rounded-lg border border-outline-variant bg-surface">
                             <table class="w-full border-collapse text-left" data-testid="users-table">
                                 <caption class="sr-only">
                                     {{
                                         texts.listRegion
                                     }}
                                 </caption>
-                                <thead class="bg-surface-container-low">
-                                    <tr class="font-label text-label-md text-on-surface-variant">
-                                        <th scope="col" class="px-gutter-md py-gutter-sm font-normal">
-                                            {{ columns.name }}
-                                        </th>
-                                        <th scope="col" class="px-gutter-md py-gutter-sm font-normal">
-                                            {{ columns.email }}
-                                        </th>
-                                        <th scope="col" class="px-gutter-md py-gutter-sm font-normal">
-                                            {{ columns.role }}
-                                        </th>
-                                        <th scope="col" class="px-gutter-md py-gutter-sm font-normal">
-                                            {{ columns.since }}
-                                        </th>
-                                        <th scope="col" class="px-gutter-md py-gutter-sm font-normal">
+                                <thead>
+                                    <tr
+                                        class="border-b border-outline-variant bg-surface-container-low font-label text-label-md text-on-surface-variant"
+                                    >
+                                        <th scope="col" class="px-gutter-md py-gutter-sm">{{ columns.name }}</th>
+                                        <th scope="col" class="px-gutter-md py-gutter-sm">{{ columns.email }}</th>
+                                        <th scope="col" class="px-gutter-md py-gutter-sm">{{ columns.role }}</th>
+                                        <th scope="col" class="px-gutter-md py-gutter-sm">{{ columns.since }}</th>
+                                        <th scope="col" class="px-gutter-md py-gutter-sm text-right">
                                             {{ columns.actions }}
                                         </th>
                                     </tr>
                                 </thead>
-                                <tbody>
+                                <tbody class="divide-y divide-outline-variant">
                                     @for (item of current.data; track item.id; let index = $index) {
                                         <tr
                                             zxUserRow
@@ -186,7 +189,7 @@ const MAX_STAGGER = 8;
                         </ul>
                     }
                     @if (current.totalPages > 1) {
-                        <zx-pagination
+                        <zx-movements-pager
                             [page]="current.page"
                             [totalPages]="current.totalPages"
                             [busy]="state.list.loading()"
@@ -216,6 +219,7 @@ export class UsersPageComponent {
     protected readonly texts = ADMIN_TEXTS.users;
     protected readonly columns = ADMIN_TEXTS.users.columns;
     protected readonly secondaryClasses = buttonClasses("secondary");
+    protected readonly pill = PILL_BUTTON;
     protected readonly sortOptions: readonly SegmentedOption[] = (
         Object.keys(ADMIN_TEXTS.users.sortOptions) as UsersSort[]
     ).map((value) => ({ value, label: ADMIN_TEXTS.users.sortOptions[value] }));

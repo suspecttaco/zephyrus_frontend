@@ -15,7 +15,7 @@ describe("outcomeTone", () => {
     it.each([
         ["success", "success"],
         ["failure", "error"],
-        ["denied", "warning"],
+        ["denied", "error"],
         ["throttled", "warning"],
         ["suppressed", "neutral"],
     ] as const)("%s tiene tono %s, un icono y su texto", (outcome, tone) => {

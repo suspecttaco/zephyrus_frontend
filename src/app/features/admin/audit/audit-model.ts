@@ -2,7 +2,7 @@ import type { BadgeTone } from "@app/shared";
 import { formatDate, formatMoney, formatTime } from "@app/shared";
 import { ADMIN_TEXTS } from "../admin-texts";
 import { isUuid } from "./audit-params";
-import { AUDIT_OUTCOME_LABELS, type AuditOutcome } from "./audit-texts";
+import { AUDIT_OUTCOME_LABELS, type AuditEntity, type AuditOutcome } from "./audit-texts";
 
 export function actorLabel(actorId: string | null, nameOf: (id: string) => string): string {
     return actorId === null ? ADMIN_TEXTS.audit.anonymous : nameOf(actorId);
@@ -11,7 +11,7 @@ export function actorLabel(actorId: string | null, nameOf: (id: string) => strin
 export const OUTCOME_TONES = {
     success: { tone: "success", icon: "check_circle" },
     failure: { tone: "error", icon: "error" },
-    denied: { tone: "warning", icon: "block" },
+    denied: { tone: "error", icon: "block" },
     throttled: { tone: "warning", icon: "hourglass_top" },
     suppressed: { tone: "neutral", icon: "visibility_off" },
 } as const satisfies Record<AuditOutcome, { tone: BadgeTone; icon: string }>;
@@ -22,6 +22,31 @@ export function outcomeTone(outcome: string): { tone: BadgeTone; icon: string; l
         return { ...OUTCOME_TONES[known], label: AUDIT_OUTCOME_LABELS[known] };
     }
     return { tone: "neutral", icon: "help", label: `«${outcome}»` };
+}
+
+const ENTITY_ICONS = {
+    expense: "receipt_long",
+    participation: "group",
+    settlement: "handshake",
+    account: "account_balance_wallet",
+    movement: "swap_horiz",
+    installment_purchase: "credit_card",
+    user: "manage_accounts",
+    loan: "request_quote",
+    investment: "trending_up",
+    shopping_list: "shopping_cart",
+    contact: "contacts",
+    personal_debt: "payments",
+    household_debt: "home",
+    recurring_payment: "autorenew",
+    user_preferences: "tune",
+    auth: "login",
+    access: "gpp_bad",
+    security: "security",
+} as const satisfies Record<AuditEntity, string>;
+
+export function entityIcon(entity: string): string {
+    return Object.hasOwn(ENTITY_ICONS, entity) ? ENTITY_ICONS[entity as AuditEntity] : "history";
 }
 
 export function shortId(id: string): string {

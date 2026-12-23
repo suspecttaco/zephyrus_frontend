@@ -37,7 +37,7 @@ const TITLE_ID = "zx-role-dialog-title";
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [AlertComponent, BadgeComponent, ButtonComponent, CheckboxComponent, SelectFieldComponent],
     host: {
-        class: "block max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md overflow-y-auto bg-surface border border-outline-variant rounded p-gutter-lg shadow-lg",
+        class: "block max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md overflow-y-auto bg-surface border border-outline-variant rounded-lg p-gutter-lg shadow-lg",
         "[class.zx-surface-in]": "!closing()",
         "[class.zx-surface-out]": "closing()",
     },

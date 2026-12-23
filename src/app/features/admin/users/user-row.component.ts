@@ -1,86 +1,110 @@
 import { NgTemplateOutlet } from "@angular/common";
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from "@angular/core";
 import { AuthService, ROLE_LABELS } from "@app/core/auth";
-import {
-    AvatarComponent,
-    BadgeComponent,
-    NOW,
-    TIME_ZONE,
-    ValueFlashDirective,
-    buttonClasses,
-    formatDate,
-} from "@app/shared";
+import { AvatarComponent, NOW, TIME_ZONE, ValueFlashDirective, formatDate } from "@app/shared";
 import { ADMIN_TEXTS } from "../admin-texts";
-import { ROLE_ICONS, ROLE_TONES, canChangeRole, type UserRecord } from "./users-model";
+import { FOCUS_RING } from "../admin-ui";
+import { ROLE_ICONS, canChangeRole, type UserRecord } from "./users-model";
 
 export type RowLayout = "table" | "card";
+
+const ROLE_PILLS = {
+    HOUSEHOLD_ADMIN: "bg-primary-container text-on-primary-container",
+    MEMBER: "bg-surface-container text-on-surface",
+    READER: "bg-warning-container text-on-warning-container",
+} as const satisfies Record<UserRecord["role"], string>;
+
+const CHANGE_BUTTON =
+    "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-outline-variant bg-surface " +
+    "px-gutter-md font-label text-label-md text-on-surface transition duration-state-change hover:bg-surface-container md:min-h-9 " +
+    `disabled:cursor-not-allowed disabled:bg-surface-container disabled:text-on-surface-variant ${FOCUS_RING}`;
 
 @Component({
     // Se aplica a un `tr` o a un `li` según el diseño: la fila de tabla debe seguir siendo una fila.
     // eslint-disable-next-line @angular-eslint/component-selector
     selector: "[zxUserRow]",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AvatarComponent, BadgeComponent, NgTemplateOutlet, ValueFlashDirective],
+    imports: [AvatarComponent, NgTemplateOutlet, ValueFlashDirective],
     host: {
         "[class]": "hostClasses()",
         "data-testid": "user-row",
     },
     template: `
         @if (layout() === "table") {
-            <th scope="row" class="px-gutter-md py-gutter-sm text-left font-normal">
+            <th scope="row" class="px-gutter-md py-gutter-md text-left font-normal">
                 <div class="flex min-w-0 items-center gap-gutter-sm">
-                    <zx-avatar size="sm" [name]="user().name" />
-                    <span class="min-w-0 font-title text-title-md text-on-surface [overflow-wrap:anywhere]">{{
-                        user().name
-                    }}</span>
-                    @if (isSelf()) {
-                        <zx-badge tone="info" data-testid="self-badge">{{ texts.you }}</zx-badge>
-                    }
+                    <zx-avatar size="mid" [name]="user().name" />
+                    <div class="flex min-w-0 flex-wrap items-center gap-gutter-xs">
+                        <span class="min-w-0 font-label text-label-lg text-on-surface [overflow-wrap:anywhere]">{{
+                            user().name
+                        }}</span>
+                        @if (isSelf()) {
+                            <ng-container [ngTemplateOutlet]="self" />
+                        }
+                    </div>
                 </div>
             </th>
-            <td class="px-gutter-md py-gutter-sm text-body-md text-on-surface-variant [overflow-wrap:anywhere]">
+            <td
+                class="px-gutter-md py-gutter-md font-mono text-body-md text-on-surface-variant [overflow-wrap:anywhere]"
+            >
                 {{ user().email }}
             </td>
-            <td class="px-gutter-md py-gutter-sm">
-                <span class="inline-block" [zxValueFlash]="user().role" data-testid="role-badge">
-                    <zx-badge [tone]="tone()" [icon]="icon()">{{ roleName() }}</zx-badge>
-                </span>
+            <td class="px-gutter-md py-gutter-md">
+                <ng-container [ngTemplateOutlet]="role" />
             </td>
-            <td class="whitespace-nowrap px-gutter-md py-gutter-sm text-body-md text-on-surface-variant">
+            <td
+                class="whitespace-nowrap px-gutter-md py-gutter-md font-mono text-body-md tabular-nums text-on-surface-variant"
+            >
                 {{ since() }}
             </td>
-            <td class="px-gutter-md py-gutter-sm">
-                <div class="flex flex-col items-start gap-gutter-xs">
+            <td class="px-gutter-md py-gutter-md text-right">
+                <div class="inline-flex flex-col items-end gap-1">
                     <ng-container [ngTemplateOutlet]="action" />
                 </div>
             </td>
         } @else {
-            <div class="flex flex-col gap-gutter-sm rounded border border-outline-variant bg-surface p-gutter-md">
+            <div class="flex flex-col gap-gutter-sm rounded-lg border border-outline-variant bg-surface p-gutter-md">
                 <div class="flex items-start gap-gutter-sm">
-                    <zx-avatar [name]="user().name" />
+                    <zx-avatar size="mid" [name]="user().name" />
                     <div class="flex min-w-0 flex-1 flex-col gap-gutter-xs">
                         <div class="flex flex-wrap items-center gap-gutter-xs">
-                            <span class="font-title text-title-md text-on-surface [overflow-wrap:anywhere]">{{
+                            <span class="font-label text-label-lg text-on-surface [overflow-wrap:anywhere]">{{
                                 user().name
                             }}</span>
                             @if (isSelf()) {
-                                <zx-badge tone="info" data-testid="self-badge">{{ texts.you }}</zx-badge>
+                                <ng-container [ngTemplateOutlet]="self" />
                             }
                         </div>
-                        <span class="text-body-md text-on-surface-variant [overflow-wrap:anywhere]">{{
+                        <span class="font-mono text-body-md text-on-surface-variant [overflow-wrap:anywhere]">{{
                             user().email
                         }}</span>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
-                    <span class="inline-block" [zxValueFlash]="user().role" data-testid="role-badge">
-                        <zx-badge [tone]="tone()" [icon]="icon()">{{ roleName() }}</zx-badge>
-                    </span>
+                    <ng-container [ngTemplateOutlet]="role" />
                     <span class="font-label text-label-md text-on-surface-variant">{{ sinceLabel() }}</span>
                 </div>
                 <ng-container [ngTemplateOutlet]="action" />
             </div>
         }
+        <ng-template #self>
+            <span
+                class="inline-flex items-center rounded-full bg-surface-container px-2 py-0.5 font-label text-label-sm text-on-surface-variant"
+                data-testid="self-badge"
+                >{{ texts.you }}</span
+            >
+        </ng-template>
+        <ng-template #role>
+            <span
+                class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-gutter-sm py-1 font-label text-label-sm"
+                [class]="pill()"
+                [zxValueFlash]="user().role"
+                data-testid="role-badge"
+            >
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">{{ icon() }}</span>
+                <span>{{ roleName() }}</span>
+            </span>
+        </ng-template>
         <ng-template #action>
             <button
                 type="button"
@@ -96,7 +120,7 @@ export type RowLayout = "table" | "card";
             @if (!canChange()) {
                 <span
                     [id]="legendId()"
-                    class="font-label text-label-md text-on-surface-variant"
+                    class="font-label text-label-sm text-on-surface-variant"
                     data-testid="own-role-legend"
                     >{{ texts.ownRole }}</span
                 >
@@ -114,20 +138,16 @@ export class UserRowComponent {
     readonly changeRole = output<UserRecord>();
 
     protected readonly texts = ADMIN_TEXTS.users;
-    protected readonly buttonClass = buttonClasses("secondary");
+    protected readonly buttonClass = CHANGE_BUTTON;
     protected readonly isSelf = computed(() => this.user().id === this.auth.user()?.id);
     protected readonly canChange = computed(() => canChangeRole(this.user().id, this.auth.user()?.id ?? null));
     protected readonly legendId = computed(() => `own-role-${this.user().id}`);
     protected readonly roleName = computed(() => ROLE_LABELS[this.user().role]);
-    protected readonly tone = computed(() => ROLE_TONES[this.user().role]);
+    protected readonly pill = computed(() => ROLE_PILLS[this.user().role]);
     protected readonly icon = computed(() => ROLE_ICONS[this.user().role]);
     protected readonly since = computed(() =>
         formatDate(this.user().createdAt, { now: this.now(), timeZone: this.timeZone }, "medium"),
     );
     protected readonly sinceLabel = computed(() => this.texts.since(this.since()));
-    protected readonly hostClasses = computed(() =>
-        this.layout() === "table"
-            ? "border-t border-outline-variant align-middle transition-colors duration-state-change hover:bg-surface-container-low"
-            : "block",
-    );
+    protected readonly hostClasses = computed(() => (this.layout() === "table" ? "align-middle" : "block"));
 }

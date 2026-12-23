@@ -63,25 +63,33 @@ describe("AuditPageComponent: lista (R8)", () => {
         request.flush(auditPage([]));
     });
 
-    it("en móvil lista tarjetas con frase, quién, entidad, resultado con texto e IP", async () => {
+    it("lista las entradas del mockup: acción, resultado, quién y entidad, y la fecha", async () => {
         const env = await loaded();
         expect(env.root.querySelector("table")).toBeNull();
+        expect(byTestId(env.root, "audit-list")).not.toBeNull();
         expect(rows(env)).toHaveLength(3);
         const [changed, denied, failed] = rows(env).map((row) => text(row));
         expect(changed).toContain("Cambió el rol de un usuario");
-        expect(changed).toContain("Ana Administradora");
-        expect(changed).toContain("Usuario");
+        expect(changed).toContain("Ana Administradora · Usuario");
         expect(changed).toContain("Correcto");
-        expect(changed).toContain("189.203.10.4");
         expect(changed).toContain("15 dic 2026 · 15:00");
+        expect(changed).not.toContain("189.203.10.4");
         expect(denied).toContain("Acceso denegado");
         expect(denied).toContain("Luis Prueba");
         expect(denied).toContain("Denegado");
         expect(failed).toContain("Inicio de sesión fallido");
         expect(failed).toContain("Sin identificar");
         expect(failed).toContain("Fallido");
-        expect(failed).toContain("IP: —");
         expect(text(byTestId(env.root, "audit-total"))).toBe("3 entradas");
+    });
+
+    it("cada entrada lleva el icono de su entidad y el color de su resultado", async () => {
+        const env = await loaded();
+        const icons = allByTestId(env.root, "entry-icon");
+        expect(icons.map((icon) => icon.textContent.trim())).toEqual(["manage_accounts", "gpp_bad", "login"]);
+        expect(icons[0]?.className).toContain("bg-primary-container");
+        expect(icons[1]?.className).toContain("bg-error-container");
+        expect(allByTestId(env.root, "outcome-badge")[1]?.className).toContain("bg-error-container");
     });
 
     it("un actor que el directorio no conoce se muestra como «Miembro ·xxxx»", async () => {
@@ -89,19 +97,8 @@ describe("AuditPageComponent: lista (R8)", () => {
         expect(text(rows(env)[0])).toContain("Miembro ·1234");
     });
 
-    it("en escritorio es una tabla con encabezados y el nombre de cada botón incluye la fecha", async () => {
+    it("el nombre de cada botón incluye la fecha", async () => {
         const env = await loaded({ desktop: true });
-        const heads = [...env.root.querySelectorAll("thead th")];
-        expect(heads.map((head) => head.textContent.trim())).toEqual([
-            "Fecha y hora",
-            "Acción",
-            "Quién",
-            "Entidad",
-            "Resultado",
-            "IP",
-        ]);
-        expect(heads.every((head) => head.getAttribute("scope") === "col")).toBe(true);
-        expect(env.root.querySelectorAll("tbody tr")).toHaveLength(3);
         const buttons = allByTestId(env.root, "open-detail");
         expect(buttons[0]?.getAttribute("aria-label")).toBe(
             "Ver detalle de la entrada 15 dic 2026 · 15:00: Cambió el rol de un usuario",
@@ -109,19 +106,18 @@ describe("AuditPageComponent: lista (R8)", () => {
         expect(buttons[0]?.tagName).toBe("BUTTON");
     });
 
-    it("en escritorio la fila de la tabla dibuja un contorno de foco, no solo el cambio de fondo", async () => {
-        const env = await loaded({ desktop: true });
-        const row = must(env.root.querySelector("tbody tr"));
+    it("la fila dibuja un contorno de foco, no solo el cambio de fondo", async () => {
+        const env = await loaded();
+        const row = must(rows(env)[0]);
         for (const token of ["focus-within:outline", "focus-within:outline-2", "focus-within:outline-primary"]) {
             expect(row.classList.contains(token)).toBe(true);
         }
     });
 
-    it("la insignia de resultado lleva texto además de icono", async () => {
+    it("la insignia de resultado lleva su texto", async () => {
         const env = await loaded();
         const badges = allByTestId(env.root, "outcome-badge");
         expect(badges.map((badge) => text(badge))).toEqual(["Correcto", "Denegado", "Fallido"]);
-        expect(badges.every((badge) => badge.querySelector(".material-symbols-outlined") !== null)).toBe(true);
     });
 
     it("una acción desconocida se muestra entre comillas sin romper la pantalla", async () => {
@@ -153,12 +149,12 @@ describe("AuditPageComponent: lista (R8)", () => {
         expect(env.root.textContent).toContain("Todavía no hay entradas");
         resetBody();
         const filtered = await loaded({ url: "/administracion/auditoria?resultado=denied" }, auditPage([]));
-        expect(filtered.root.textContent).toContain("No hay entradas con estos filtros");
+        expect(filtered.root.textContent).toContain("No hay entradas de auditoría con los filtros seleccionados.");
     });
 
     it("el vacío filtrado tiene «Quitar filtros» que limpia la URL", async () => {
         const env = await loaded({ url: "/administracion/auditoria?resultado=denied&orden=antiguas" }, auditPage([]));
-        const empty = must(env.root.querySelector<HTMLElement>("zx-empty-state"));
+        const empty = must(byTestId(env.root, "audit-empty"));
         press(empty, "Quitar filtros");
         await settle(env.fixture);
         expect(env.router.url).toBe("/administracion/auditoria?orden=antiguas");

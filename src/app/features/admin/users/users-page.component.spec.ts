@@ -101,6 +101,19 @@ describe("UsersPageComponent: lista (R3)", () => {
         expect(allByTestId(env.root, "self-badge")).toHaveLength(1);
     });
 
+    it("calca la tabla del mockup: iniciales, correo monoespaciado, píldora de rol con icono y acciones a la derecha", async () => {
+        const env = await loaded({ desktop: true });
+        const cells = [...rows(env)[2].querySelectorAll("th, td")];
+        expect(cells[0]?.querySelector("zx-avatar")?.textContent.trim()).toBe("RL");
+        expect(cells[1]?.className).toContain("font-mono");
+        const pill = must(byTestId(rows(env)[2], "role-badge"));
+        expect(pill.className).toContain("bg-warning-container");
+        expect(pill.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("visibility");
+        expect(must(byTestId(rows(env)[0], "role-badge")).className).toContain("bg-primary-container");
+        expect(cells[4]?.className).toContain("text-right");
+        expect(env.root.querySelector("[role='radiogroup']")?.className).toContain("inline-flex");
+    });
+
     it("los nombres repetidos se distinguen por el correo", async () => {
         const env = await loaded(
             {},
@@ -213,7 +226,7 @@ describe("UsersPageComponent: orden y paginación (R4)", () => {
         const first = manyUsers(20);
         const env = await loaded({}, userPage(first, { total: 45, totalPages: 3 }));
         expect(text(byTestId(env.root, "users-total"))).toBe("45 usuarios");
-        expect(env.root.querySelector("zx-pagination")).not.toBeNull();
+        expect(env.root.querySelector("zx-movements-pager")).not.toBeNull();
         press(env.root, "Siguiente");
         await settle(env.fixture);
         expect(env.router.url).toBe("/administracion/usuarios?pagina=2");

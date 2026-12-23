@@ -20,6 +20,9 @@ const PILL_OPTION =
 const BOXED_OPTION =
     "min-h-11 rounded-md px-gutter-md font-label text-label-lg transition duration-state-change md:min-h-0 md:py-2 " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60";
+const NARROW_OPTION =
+    "min-h-11 rounded-md px-gutter-md font-label text-label-md transition duration-state-change md:min-h-0 md:py-1.5 " +
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60";
 const PILL_SELECTED = "bg-surface text-on-surface shadow-sm";
 const PILL_IDLE = "text-on-surface-variant hover:text-on-surface";
 
@@ -73,7 +76,7 @@ export class SegmentedControlComponent implements FormValueControl<string> {
     readonly size = input<"md" | "lg">("lg");
     // Forma de píldora de los mockups del hogar: sin indicador deslizante, la opción activa lleva superficie y sombra.
     readonly pill = input(false);
-    // Forma de pestañas en caja de los modales rediseñados.
+    // Forma de pestañas en caja de los modales rediseñados; con `size="md"`, la caja estrecha de administración.
     readonly boxed = input(false);
     readonly touch = output();
 
@@ -102,6 +105,9 @@ export class SegmentedControlComponent implements FormValueControl<string> {
     }
 
     protected groupClasses(): string {
+        if (this.boxed() && this.size() === "md") {
+            return "inline-flex rounded-lg border border-outline-variant bg-surface-container p-1";
+        }
         if (this.boxed()) {
             return "grid rounded-lg border border-outline-variant bg-surface-container p-1";
         }
@@ -112,7 +118,8 @@ export class SegmentedControlComponent implements FormValueControl<string> {
 
     protected optionClasses(option: SegmentedOption): string {
         if (this.boxed()) {
-            return `${BOXED_OPTION} ${option.value === this.value() ? PILL_SELECTED : PILL_IDLE}`;
+            const shape = this.size() === "md" ? NARROW_OPTION : BOXED_OPTION;
+            return `${shape} ${option.value === this.value() ? PILL_SELECTED : PILL_IDLE}`;
         }
         if (this.pill()) {
             return `${PILL_OPTION} ${option.value === this.value() ? PILL_SELECTED : PILL_IDLE}`;

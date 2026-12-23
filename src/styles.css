@@ -4,6 +4,10 @@
 @import "./styles/theme.css";
 @import "./styles/motion.css";
 
+/* Las clases que solo nombran las pruebas engordarían el CSS inicial. */
+@source not "./**/*.spec.ts";
+@source not "../e2e";
+
 /* La cabecera es fija en todos los anchos: el foco y los anclajes no deben quedar debajo. */
 html {
     scroll-padding-top: calc(4.5rem + env(safe-area-inset-top));

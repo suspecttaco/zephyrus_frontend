@@ -1,14 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from "@angular/core";
 import { MemberDirectory, fallbackName } from "@app/core/groups";
-import {
-    ChipGroupComponent,
-    DateFieldComponent,
-    SelectFieldComponent,
-    buttonClasses,
-    type ChipOption,
-    type SelectOption,
-} from "@app/shared";
+import { ChipGroupComponent, DateFieldComponent, type ChipOption, type SelectOption } from "@app/shared";
 import { ADMIN_TEXTS } from "../admin-texts";
+import { FOCUS_RING, PILL_BUTTON } from "../admin-ui";
 import { shortId } from "./audit-model";
 import { hasActiveFilters, isUuid, type AuditFilters, type AuditPeriod } from "./audit-params";
 import { ACTION_GROUPS, AUDIT_ENTITY_LABELS, AUDIT_OUTCOME_LABELS, isAction, isEntity, isOutcome } from "./audit-texts";
@@ -16,51 +10,67 @@ import { ACTION_GROUPS, AUDIT_ENTITY_LABELS, AUDIT_OUTCOME_LABELS, isAction, isE
 const ALL = "";
 const OUTCOME_ALL = "todos";
 
+const SELECT =
+    "block min-h-11 w-full appearance-none rounded-md border border-outline-variant bg-surface py-2.5 pr-10 pl-gutter-sm " +
+    `font-body text-body-md text-on-surface md:min-h-0 ${FOCUS_RING}`;
+
+interface Filter {
+    key: "actor" | "action" | "entity";
+    label: string;
+    options: readonly SelectOption[];
+    value: string;
+}
+
 @Component({
     selector: "zx-audit-filters",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ChipGroupComponent, DateFieldComponent, SelectFieldComponent],
+    imports: [ChipGroupComponent, DateFieldComponent],
     host: { class: "flex flex-col gap-gutter-md", role: "search", "[attr.aria-label]": "texts.region" },
     template: `
-        <div class="grid gap-gutter-md sm:grid-cols-2 lg:grid-cols-3">
-            <div class="flex flex-col gap-gutter-xs">
-                <zx-select-field
-                    data-testid="filter-actor"
-                    [label]="texts.actor"
-                    [options]="actorOptions()"
-                    [value]="filters().actor ?? ''"
-                    (valueChange)="apply({ actor: isUuid($event) ? $event : null })"
-                />
-                @if (directory.hasMoreUsers()) {
-                    <button
-                        type="button"
-                        data-testid="more-actors"
-                        [class]="secondary"
-                        [disabled]="directory.usersStatus() === 'loading'"
-                        (click)="loadMore()"
-                    >
-                        {{ texts.loadMoreActors }}
-                    </button>
-                }
-            </div>
-            <zx-select-field
-                data-testid="filter-action"
-                [label]="texts.action"
-                [options]="actionOptions"
-                [value]="filters().action ?? ''"
-                (valueChange)="apply({ action: isAction($event) ? $event : null })"
-            />
-            <zx-select-field
-                data-testid="filter-entity"
-                [label]="texts.entity"
-                [options]="entityOptions"
-                [value]="filters().entity ?? ''"
-                (valueChange)="apply({ entity: isEntity($event) ? $event : null })"
-            />
+        <div class="grid grid-cols-1 gap-gutter-md sm:grid-cols-3">
+            @for (field of fields(); track field.key) {
+                <div class="flex min-w-0 flex-col gap-gutter-xs" [attr.data-testid]="'filter-' + field.key">
+                    <label class="font-label text-label-md text-on-surface" [for]="'audit-' + field.key">{{
+                        field.label
+                    }}</label>
+                    <div class="relative">
+                        <select
+                            [id]="'audit-' + field.key"
+                            [class]="selectClass"
+                            (change)="pick(field.key, $any($event.target).value)"
+                        >
+                            @for (option of field.options; track option.value) {
+                                <option [value]="option.value" [selected]="option.value === field.value">
+                                    {{ option.label }}
+                                </option>
+                            }
+                        </select>
+                        <span
+                            class="material-symbols-outlined pointer-events-none absolute top-1/2 right-gutter-sm -translate-y-1/2 text-[18px] text-on-surface-variant"
+                            aria-hidden="true"
+                            >expand_more</span
+                        >
+                    </div>
+                    @if (field.key === "actor" && directory.hasMoreUsers()) {
+                        <button
+                            type="button"
+                            data-testid="more-actors"
+                            class="self-start"
+                            [class]="pill"
+                            [disabled]="directory.usersStatus() === 'loading'"
+                            (click)="loadMore()"
+                        >
+                            {{ texts.loadMoreActors }}
+                        </button>
+                    }
+                </div>
+            }
         </div>
         <zx-chip-group
             data-testid="filter-outcome"
             [label]="texts.outcome"
+            [solid]="true"
+            [tight]="true"
             [options]="outcomeChips"
             [value]="filters().outcome ?? 'todos'"
             (valueChange)="apply({ outcome: isOutcome($event) ? $event : null })"
@@ -68,6 +78,8 @@ const OUTCOME_ALL = "todos";
         <zx-chip-group
             data-testid="filter-period"
             [label]="texts.period"
+            [solid]="true"
+            [tight]="true"
             [options]="periodChips"
             [value]="filters().period"
             (valueChange)="changePeriod($event)"
@@ -112,7 +124,7 @@ const OUTCOME_ALL = "todos";
         }
         @if (active()) {
             <div>
-                <button type="button" data-testid="clear-filters" [class]="secondary" (click)="clear.emit()">
+                <button type="button" data-testid="clear-filters" [class]="pill" (click)="clear.emit()">
                     {{ audit.clearFilters }}
                 </button>
             </div>
@@ -129,10 +141,8 @@ export class AuditFiltersComponent {
 
     protected readonly texts = ADMIN_TEXTS.filters;
     protected readonly audit = ADMIN_TEXTS.audit;
-    protected readonly secondary = buttonClasses("secondary");
-    protected readonly isUuid = isUuid;
-    protected readonly isAction = isAction;
-    protected readonly isEntity = isEntity;
+    protected readonly pill = PILL_BUTTON;
+    protected readonly selectClass = SELECT;
     protected readonly isOutcome = isOutcome;
     protected readonly short = shortId;
 
@@ -178,6 +188,22 @@ export class AuditFiltersComponent {
             ...people,
         ];
     });
+
+    protected readonly fields = computed<Filter[]>(() => [
+        { key: "actor", label: this.texts.actor, options: this.actorOptions(), value: this.filters().actor ?? ALL },
+        { key: "action", label: this.texts.action, options: this.actionOptions, value: this.filters().action ?? ALL },
+        { key: "entity", label: this.texts.entity, options: this.entityOptions, value: this.filters().entity ?? ALL },
+    ]);
+
+    protected pick(key: Filter["key"], value: string): void {
+        if (key === "actor") {
+            this.apply({ actor: isUuid(value) ? value : null });
+        } else if (key === "action") {
+            this.apply({ action: isAction(value) ? value : null });
+        } else {
+            this.apply({ entity: isEntity(value) ? value : null });
+        }
+    }
 
     protected apply(patch: Partial<AuditFilters>): void {
         this.filtersChange.emit(patch);

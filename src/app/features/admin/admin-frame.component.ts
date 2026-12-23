@@ -7,8 +7,8 @@ import {
     signal,
     viewChild,
 } from "@angular/core";
-import { Router, RouterOutlet } from "@angular/router";
-import { AlertComponent, PageHeaderComponent, TabsComponent, paneClass, type TabOption } from "@app/shared";
+import { RouterOutlet } from "@angular/router";
+import { SectionTabsComponent, paneClass, type SectionTab } from "@app/shared";
 import { ADMIN_TEXTS } from "./admin-texts";
 
 export type AdminTab = "usuarios" | "auditoria";
@@ -20,41 +20,64 @@ const ORDER: readonly AdminTab[] = ["usuarios", "auditoria"];
 @Component({
     selector: "zx-admin-frame",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AlertComponent, PageHeaderComponent, RouterOutlet, TabsComponent],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    imports: [RouterOutlet, SectionTabsComponent],
+    // Mismo encaje de ancho que las demás vistas rediseñadas.
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        <zx-page-header [title]="texts.title" [subtitle]="texts.subtitle" />
-        <zx-alert variant="info" icon="lock" data-testid="privacy-note">{{ texts.privacy }}</zx-alert>
-        <zx-tabs
-            [idPrefix]="tabPrefix"
-            [label]="texts.tabsLabel"
-            [options]="tabOptions"
-            [value]="tab()"
-            (valueChange)="goTo($event)"
-        />
-        <div
-            #pane
-            role="tabpanel"
-            [id]="panelId"
-            tabindex="-1"
-            class="zx-pane"
-            [attr.aria-labelledby]="tabPrefix + '-' + tab()"
-        >
-            <router-outlet #outlet="outlet" (activate)="onActivate(outlet.activatedRoute.routeConfig?.path)" />
+        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
+            <section class="flex flex-col gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs">
+                    <h1 class="font-headline text-headline-lg text-balance text-on-surface focus:outline-none">
+                        {{ texts.title }}
+                    </h1>
+                    <p class="font-body text-body-md text-pretty text-on-surface-variant">{{ texts.subtitle }}</p>
+                </div>
+                <div
+                    class="flex items-center gap-gutter-sm rounded-lg border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm"
+                    data-testid="privacy-note"
+                >
+                    <span
+                        class="material-symbols-outlined shrink-0 text-[18px] text-on-surface-variant"
+                        aria-hidden="true"
+                        >lock</span
+                    >
+                    <span class="font-label text-label-md text-on-surface">{{ texts.privacy }}</span>
+                </div>
+                <zx-section-tabs
+                    shape="segmented"
+                    [idPrefix]="tabPrefix"
+                    [panelId]="panelId"
+                    [active]="tab()"
+                    [items]="tabs"
+                    [ariaLabel]="texts.tabsLabel"
+                />
+            </section>
+            <!-- El panel se alinea arriba; sin esta rejilla, en la columna flexible se encogería a su contenido. -->
+            <div class="grid">
+                <div
+                    #pane
+                    role="tabpanel"
+                    [id]="panelId"
+                    tabindex="-1"
+                    class="zx-pane"
+                    [attr.aria-labelledby]="tabPrefix + '-' + tab()"
+                >
+                    <router-outlet #outlet="outlet" (activate)="onActivate(outlet.activatedRoute.routeConfig?.path)" />
+                </div>
+            </div>
         </div>
     `,
 })
 export class AdminFrameComponent {
-    private readonly router = inject(Router);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly pane = viewChild.required<ElementRef<HTMLElement>>("pane");
 
     protected readonly texts = ADMIN_TEXTS.frame;
     protected readonly tabPrefix = TAB_PREFIX;
     protected readonly panelId = PANEL_ID;
-    protected readonly tabOptions: readonly TabOption[] = [
-        { value: "usuarios", label: ADMIN_TEXTS.frame.tabUsers, controls: PANEL_ID },
-        { value: "auditoria", label: ADMIN_TEXTS.frame.tabAudit, controls: PANEL_ID },
+    protected readonly tabs: readonly SectionTab[] = [
+        { key: "usuarios", label: ADMIN_TEXTS.frame.tabUsers, path: "/administracion/usuarios" },
+        { key: "auditoria", label: ADMIN_TEXTS.frame.tabAudit, path: "/administracion/auditoria" },
     ];
     protected readonly tab = signal<AdminTab>("usuarios");
 
@@ -71,19 +94,6 @@ export class AdminFrameComponent {
 
     protected onActivate(path: string | undefined): void {
         this.show(path === "auditoria" ? "auditoria" : "usuarios");
-    }
-
-    protected goTo(value: string): void {
-        const next: AdminTab = value === "auditoria" ? "auditoria" : "usuarios";
-        if (next === this.tab()) {
-            return;
-        }
-        const inTabs = document.activeElement?.closest("[role='tablist']") != null;
-        void this.router.navigate(["/administracion", next]).then(() => {
-            if (inTabs) {
-                setTimeout(() => document.getElementById(`${TAB_PREFIX}-${next}`)?.focus({ preventScroll: true }), 80);
-            }
-        });
     }
 
     private show(next: AdminTab): void {

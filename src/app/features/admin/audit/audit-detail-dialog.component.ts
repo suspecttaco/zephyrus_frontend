@@ -32,7 +32,7 @@ const TITLE_ID = "zx-audit-detail-title";
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [BadgeComponent, ButtonComponent, NgTemplateOutlet],
     host: {
-        class: "block max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-3xl overflow-y-auto bg-surface border border-outline-variant rounded p-gutter-lg shadow-lg",
+        class: "block max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-3xl overflow-y-auto bg-surface border border-outline-variant rounded-lg p-gutter-lg shadow-lg",
         "[class.zx-surface-in]": "!closing()",
         "[class.zx-surface-out]": "closing()",
     },
@@ -178,7 +178,7 @@ const TITLE_ID = "zx-audit-detail-title";
                                 <dl class="m-0 flex flex-col gap-gutter-sm" [attr.data-testid]="'diff-' + side.id">
                                     @for (field of fields(); track field.key) {
                                         <div
-                                            class="flex min-w-0 flex-col gap-gutter-xs rounded border border-outline-variant p-gutter-sm"
+                                            class="flex min-w-0 flex-col gap-gutter-xs rounded-md border border-outline-variant p-gutter-sm"
                                             [class.bg-surface-container-low]="field.changed"
                                             data-testid="diff-field"
                                         >
