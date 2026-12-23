@@ -1,3 +1,4 @@
+import { query } from "@app/testing/dom";
 import { formatMoney } from "@app/shared";
 import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
 import { debtPage, DEBIT_ID, DEBT_ACTIVE, oneOfEachDebt, SOFIA_ID, settledDebt } from "./people-fixtures";
@@ -52,7 +53,7 @@ describe("lista de deudas por cobrar", () => {
 
     it("elegir una persona actualiza la URL y repite solo la lista", async () => {
         const env = await open("/personas/deudas");
-        choose(env, "Persona", SOFIA_ID);
+        choose(env, "Contacto", SOFIA_ID);
         const seen = await serve(env);
         expect(env.router.url).toContain(`persona=${SOFIA_ID}`);
         expect(debtCalls(seen)[0]?.params["contactId"]).toBe(SOFIA_ID);
@@ -112,9 +113,11 @@ describe("lista de deudas por cobrar", () => {
         );
         const partial = rows[1];
         expect(partial.querySelector('[data-testid="debt-progress"]')).not.toBeNull();
-        expect(text(partial.querySelector('[data-testid="debt-progress"]'))).toContain(
+        expect(text(partial.querySelector('[data-testid="debt-collected"]'))).toBe(
             `Cobrado ${formatMoney(11_000)} de ${formatMoney(50_000)}`,
         );
+        expect(active.querySelector('[data-testid="debt-progress"]')).toBeNull();
+        expect(active.querySelector('[data-testid="debt-collected"]')).toBeNull();
         const settledRow = rows[2];
         expect(text(settledRow)).toContain("Cobrada");
         const cancelled = rows[3];
@@ -134,10 +137,8 @@ describe("lista de deudas por cobrar", () => {
         expect(byId(env, "empty-register-debt")?.getAttribute("href")).toBe("/personas/deudas/nueva");
         resetBody();
         const filtered = await open("/personas/deudas?estado=cobradas", {}, empty);
-        expect(text(filtered.el)).toContain("No hay deudas cobradas con estos filtros");
-        button(filtered, "Quitar filtros").click();
-        await serve(filtered, empty);
-        expect(filtered.router.url).toBe("/personas/deudas");
+        expect(text(byId(filtered, "debts-empty"))).toBe("No hay deudas registradas con este filtro.");
+        expect(byId(filtered, "empty-register-debt")).toBeNull();
     });
 
     it("el lector no ve el botón de registrar en el vacío", async () => {
@@ -222,5 +223,42 @@ describe("lista de deudas por cobrar", () => {
         const env = await open("/personas/deudas");
         expect(allById(env, "debt-item")[0]?.classList.contains("zx-item-in")).toBe(true);
         expect(env.urls.some((url) => /grupo|miembro/.test(url))).toBe(false);
+    });
+
+    it("el marco calca la apertura de contactos: kicker, título, ayuda, acciones y la barra «Vistas de contactos»", async () => {
+        const env = await open("/personas/deudas");
+        expect(text(byId(env, "people-kicker"))).toBe("Agenda personal");
+        expect(text(env.el.querySelector("h1"))).toBe("Deudas por cobrar");
+        expect(text(byId(env, "help"))).toBe("Lo que te deben los contactos registrados, con sus cobros.");
+        expect(text(byId(env, "refresh"))).toContain("Actualizar");
+        expect(byId(env, "register-debt")?.getAttribute("href")).toBe("/personas/deudas/nueva");
+        expect(byId(env, "add-person")).toBeNull();
+        const list = env.el.querySelector("[role='tablist']");
+        expect(list?.getAttribute("aria-label")).toBe("Vistas de contactos");
+        expect(list?.className).toContain("rounded-lg");
+        expect([...(list?.querySelectorAll("[role='tab']") ?? [])].map(text)).toEqual([
+            "Contactos",
+            "Deudas por cobrar",
+        ]);
+        expect(env.el.querySelector("[aria-label='Resumen de cobros']")).not.toBeNull();
+        expect(text(env.el.querySelector("section[aria-label='Lista de deudas'] h2"))).toBe("Lista de deudas");
+    });
+
+    it("las flechas mueven el foco entre los chips de estado sin elegir", async () => {
+        const env = await open("/personas/deudas");
+        document.body.append(env.el);
+        const chip = (value: string) => query(env.el, `[data-testid="state-${value}"]`);
+        chip("activas").focus();
+        chip("activas").dispatchEvent(
+            new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+        );
+        expect(document.activeElement).toBe(chip("cobradas"));
+        chip("cobradas").dispatchEvent(
+            new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }),
+        );
+        expect(document.activeElement).toBe(chip("activas"));
+        expect(env.router.url).not.toContain("estado=cobradas");
+        expect(chip("activas").getAttribute("aria-pressed")).toBe("true");
+        env.el.remove();
     });
 });

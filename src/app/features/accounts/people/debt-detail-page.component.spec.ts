@@ -72,6 +72,25 @@ describe("detalle de deuda: lectura", () => {
         expect(env.el.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("22");
     });
 
+    it("calca las secciones del mockup: Resumen de la deuda, Aviso de protección, Acciones e Historial de cobros", async () => {
+        const env = await open(`/personas/deudas/${DEBT_PARTIAL}`);
+        const regions = [...env.el.querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"));
+        expect(regions).toEqual(["Resumen de la deuda", "Aviso de protección", "Acciones", "Historial de cobros"]);
+        expect(text(env.el.querySelector("section[aria-label='Acciones'] h2"))).toBe("Acciones");
+        expect(text(byId(env, "open-collect"))).toBe("Registrar cobro");
+        expect(byId(env, "open-collect")?.className).toContain("rounded-full");
+        expect(byId(env, "linked-note")?.querySelector(".material-symbols-outlined")?.textContent).toBe("lock");
+        expect(env.el.querySelector("[data-testid='back-to-debts']")?.getAttribute("href")).toBe("/personas/deudas");
+        expect(text(byId(env, "back-to-debts"))).toContain("Volver a deudas");
+        expect(env.el.querySelector("[data-testid='back-to-group']")).toBeNull();
+    });
+
+    it("mientras carga muestra el esqueleto del detalle y no los bloques", async () => {
+        const env = await open(`/personas/deudas/${DEBT_ACTIVE}`, {}, () => "hold");
+        expect(env.el.querySelector("zx-people-debts-skeleton")).not.toBeNull();
+        expect(byId(env, "detail-amount")).toBeNull();
+    });
+
     it("compra a meses: tabla de cuotas con marcas de texto y «Exigible ahora»", async () => {
         const env = await open(`/personas/deudas/${DEBT_PURCHASE}`, {}, undefined, { debts: [purchaseDebt()] });
         const rows = allById(env, "installment-row");

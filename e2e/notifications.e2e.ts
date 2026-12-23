@@ -261,7 +261,7 @@ test.describe("canal en vivo", () => {
         const s = await scenario(page, request);
         await open(page, s.mariana, "/deudas");
         await expect(page.getByRole("heading", { name: "Deudas del hogar", level: 1 })).toBeVisible();
-        await expect(page.getByText("No tienes deudas abiertas en este hogar")).toBeVisible();
+        await expect(page.getByTestId("owed-amount")).toHaveText("$0.00");
         await createDebtViaApi(request, s.ana, {
             groupId: s.group.id,
             debtorId: s.mariana.id,

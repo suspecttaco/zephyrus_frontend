@@ -62,7 +62,7 @@ describe("PEOPLE_TEXTS: personas y conflictos", () => {
         expect(PEOPLE_TEXTS.help).toBe(
             "Tu agenda de personas a quienes les prestas o les haces compras por encargo, con lo que te deben.",
         );
-        expect(PEOPLE_TEXTS.debtsHelp).toBe("Lo que te deben las personas registradas, con sus cobros.");
+        expect(PEOPLE_TEXTS.debtsHelp).toBe("Lo que te deben los contactos registrados, con sus cobros.");
     });
 
     it("el aviso de un resultado desconocido promete que no se duplicará", () => {

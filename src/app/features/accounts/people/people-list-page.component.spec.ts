@@ -81,7 +81,8 @@ describe("lista de personas", () => {
         });
         expect(text(env.el)).toContain("Todavía no registras personas");
         expect(byId(env, "empty-add-person")?.getAttribute("href")).toBe("/personas/nueva");
-        expect(text(byId(env, "summary-empty"))).toContain("No tienes nada por cobrar");
+        expect(text(byId(env, "summary-total"))).toBe("$0.00");
+        expect(text(byId(env, "summary-count"))).toBe("0 deudas abiertas");
     });
 
     it("con búsqueda sin resultados ofrece quitarla; la búsqueda llega a la URL tras 300 ms", async () => {

@@ -5,7 +5,7 @@ import { query } from "@app/testing/dom";
 import { SectionTabsComponent, type SectionTab } from "./section-tabs.component";
 
 const ITEMS: SectionTab[] = [
-    { key: "main", label: "Balances y plan", path: "/balances" },
+    { key: "main", label: "Balances y plan", path: "/balances", queryParams: { estado: "activas" } },
     { key: "mine", label: "Mi parte", path: "/balances/mi-parte" },
 ];
 
@@ -15,6 +15,7 @@ const ITEMS: SectionTab[] = [
         [items]="items"
         [active]="active()"
         ariaLabel="Secciones"
+        [shape]="shape()"
         idPrefix="demo-tab"
         panelId="demo-panel"
     />`,
@@ -22,6 +23,7 @@ const ITEMS: SectionTab[] = [
 class HostComponent {
     readonly items = ITEMS;
     readonly active = signal("main");
+    readonly shape = signal<"pill" | "segmented">("pill");
 }
 
 function setup() {
@@ -113,5 +115,25 @@ describe("SectionTabsComponent", () => {
         for (const name of ["min-h-11", "md:min-h-0", "md:py-2", "text-label-md", "md:text-label-lg", "rounded-full"]) {
             expect(tab("main").classList.contains(name), name).toBe(true);
         }
+    });
+
+    it("la forma segmentada usa esquinas rounded-lg y pestañas rounded-md; la de píldora no", () => {
+        const { fixture, host, el, tab } = setup();
+        expect(tab("main").classList.contains("rounded-full")).toBe(true);
+        host.shape.set("segmented");
+        fixture.detectChanges();
+        expect(query(el, "[role='tablist']").classList.contains("rounded-lg")).toBe(true);
+        expect(tab("main").classList.contains("rounded-md")).toBe(true);
+        expect(tab("main").classList.contains("rounded-full")).toBe(false);
+        expect(tab("main").classList.contains("text-label-lg")).toBe(true);
+        for (const name of ["min-h-11", "md:min-h-0", "md:py-2"]) {
+            expect(tab("main").classList.contains(name), name).toBe(true);
+        }
+    });
+
+    it("conserva los parámetros de consulta de cada pestaña en su enlace", () => {
+        const { tab } = setup();
+        expect(tab("main").getAttribute("href")).toBe("/balances?estado=activas");
+        expect(tab("mine").getAttribute("href")).toBe("/balances/mi-parte");
     });
 });

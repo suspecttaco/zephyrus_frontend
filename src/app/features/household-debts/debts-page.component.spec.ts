@@ -1,5 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { ActiveGroup } from "@app/core/groups";
+import { HeaderContext } from "@app/shared";
 import { ANA_ID, group, GROUP_ID, LUIS_ID, OTHER_GROUP_ID, REA_ID } from "@app/core/groups/group-fixtures";
 import {
     debtIn,
@@ -44,10 +45,11 @@ function as(who: keyof typeof ids) {
 const refresh = (env: Pick<Env, "el">) => query(env.el, "[data-testid='refresh']");
 const rows = (env: Pick<Env, "el">) => [...env.el.querySelectorAll<HTMLElement>("[data-testid='debt-link']")];
 const chip = (env: Pick<Env, "el">, name: string) =>
-    pick([...env.el.querySelectorAll<HTMLElement>("zx-chip-group button")], (node) => text(node) === name);
+    pick([...env.el.querySelectorAll<HTMLElement>("zx-debts-filters button")], (node) => text(node) === name);
 const personRows = (env: Pick<Env, "el">) => [...env.el.querySelectorAll<HTMLElement>("[data-testid='person-row']")];
-const summarySection = (env: Pick<Env, "el">) => query(env.el, "zx-debts-summary section");
-const listSection = (env: Pick<Env, "el">) => query(env.el, "section[aria-labelledby='debts-list-heading']");
+const summarySection = (env: Pick<Env, "el">) => query(env.el, "section[aria-label='Resumen']");
+const listSection = (env: Pick<Env, "el">) => query(env.el, "section[aria-label='Lista de deudas']");
+const plain = (element: Element) => element.textContent.replace(/\s+/g, " ").trim();
 
 async function reload(env: Env, replies: Replies = {}) {
     await settle(env.fixture);
@@ -55,16 +57,39 @@ async function reload(env: Env, replies: Replies = {}) {
 }
 
 describe("marco y estados (R2)", () => {
-    it("pinta el título, la ayuda, el hogar activo, «Actualizar» y «Registrar deuda»", async () => {
+    it("pinta la apertura calcada: kicker, título, ayuda y los tres botones del mockup", async () => {
         const env = await openList();
+        expect(text(query(env.el, "[data-testid='debts-kicker']"))).toBe("Hogar · Familia Gómez");
         expect(text(query(env.el, "h1"))).toBe("Deudas del hogar");
-        expect(env.el.textContent).toContain("Seguimiento de deudas activas, cobros parciales, disputas y resolución.");
-        expect(env.el.textContent).toContain("Hogar: Familia Gómez");
+        expect(text(query(env.el, "[data-testid='help']"))).toBe(
+            "Seguimiento de deudas activas, cobros parciales, disputas y resolución.",
+        );
         expect(text(refresh(env))).toBe("Actualizar");
         const register = pick(links(env), (a) => text(a) === "Registrar deuda");
         expect(register.getAttribute("href")).toBe("/deudas/nueva");
+        expect(register.querySelector(".material-symbols-outlined")?.textContent).toBe("add");
+        const loans = query(env.el, "[data-testid='loans-link']");
+        expect(text(loans)).toBe("Préstamos");
+        expect(loans.getAttribute("href")).toBe("/prestamos");
+        expect(loans.querySelector(".material-symbols-outlined")?.textContent).toBe("trending_up");
+        const opening = query(env.el, "[data-testid='debts-opening']");
+        expect(opening.className).toContain("rounded-lg");
+        expect(opening.className).toContain("sm:p-gutter-xl");
         expect(env.el.querySelectorAll("h1")).toHaveLength(1);
         expect(env.el.querySelectorAll("section h2").length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("«Volver al grupo» sube al panel del hogar activo y la cabecera móvil lleva «Volver a hogar»", async () => {
+        const env = await openList();
+        await vi.waitFor(() => {
+            expect(query(env.el, "[data-testid='back-to-group']").getAttribute("href")).toBe(`/grupo/${GROUP_ID}`);
+        });
+        expect(text(query(env.el, "[data-testid='back-to-group']"))).toBe("Volver al grupo");
+        expect(TestBed.inject(HeaderContext).value()).toEqual({
+            title: "Deudas del hogar",
+            backLabel: "Volver a hogar",
+            backLink: `/grupo/${GROUP_ID}`,
+        });
     });
 
     it("cada bloque muestra su esqueleto con aria-busy mientras carga", async () => {
@@ -72,14 +97,14 @@ describe("marco y estados (R2)", () => {
         await flushGroups(env);
         expect(summarySection(env).getAttribute("aria-busy")).toBe("true");
         expect(listSection(env).getAttribute("aria-busy")).toBe("true");
-        expect(env.el.querySelectorAll("zx-skeleton").length).toBeGreaterThanOrEqual(2);
+        expect(env.el.querySelectorAll("zx-debts-skeleton").length).toBeGreaterThanOrEqual(2);
         await answer(env, listTable());
         expect(env.el.querySelector("[aria-busy='true']")).toBeNull();
     });
 
     it("mientras ActiveGroup carga muestra el esqueleto de la página y no los bloques", async () => {
         const env = await setup();
-        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(env.el.querySelector("zx-debts-skeleton")).not.toBeNull();
         expect(env.el.querySelector("zx-debts-summary")).toBeNull();
         expect(env.el.querySelector("[data-testid='refresh']")).toBeNull();
         env.http.match((r) => r.url === GROUPS_URL);
@@ -113,8 +138,8 @@ describe("marco y estados (R2)", () => {
     });
 
     it.each([
-        ["summary", "zx-debts-summary section"],
-        ["list", "section[aria-labelledby='debts-list-heading']"],
+        ["summary", "section[aria-label='Resumen']"],
+        ["list", "section[aria-label='Lista de deudas']"],
     ])(
         "si %s falla con 500 solo ese bloque muestra el error y su «Reintentar» repite solo su consulta",
         async (key, selector) => {
@@ -141,7 +166,7 @@ describe("marco y estados (R2)", () => {
         refresh(env).click();
         await settle(env.fixture);
         expect(rows(env)).toHaveLength(4);
-        expect(env.el.querySelector("zx-skeleton")).toBeNull();
+        expect(env.el.querySelector("zx-debts-skeleton")).toBeNull();
         expect(refresh(env).getAttribute("aria-busy")).toBe("true");
         const seen = await answer(env, listTable());
         expect(seen["summary"]).toHaveLength(1);
@@ -167,7 +192,7 @@ describe("marco y estados (R2)", () => {
         TestBed.tick();
         await settle(env.fixture);
         expect(rows(env)).toHaveLength(0);
-        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(env.el.querySelector("zx-debts-skeleton")).not.toBeNull();
         const summaryRequest = env.http.expectOne((r) => r.url === "/api/v1/deudas-hogar/resumen");
         expect(summaryRequest.request.params.get("grupo")).toBe(OTHER_GROUP_ID);
         summaryRequest.flush(emptySummary());
@@ -177,7 +202,7 @@ describe("marco y estados (R2)", () => {
         list.flush(debtPage([]));
         env.http.match((r) => r.url.includes("/miembros"));
         await settle(env.fixture);
-        expect(env.el.textContent).toContain("Hogar: Vacaciones");
+        expect(text(query(env.el, "[data-testid='debts-kicker']"))).toBe("Hogar · Vacaciones");
     });
 
     it("un 403 de la lista descarta el hogar y pasa a «sin hogar»", async () => {
@@ -191,7 +216,7 @@ describe("marco y estados (R2)", () => {
         TestBed.tick();
         await settle(env.fixture);
         expect(rows(env)).toHaveLength(0);
-        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(env.el.querySelector("zx-debts-skeleton")).not.toBeNull();
         env.http.match(() => true);
     });
 
@@ -228,12 +253,20 @@ describe("resumen (R3)", () => {
         expect(text(query(env.el, "[data-testid='disputed-amount']"))).toBe("$0.00");
         expect(env.el.textContent).toContain("Suma las dos direcciones");
         expect(env.el.textContent).not.toContain("Cobradas $");
+        expect(text(query(summarySection(env), "[data-testid='card-owed'] span"))).toBe("Te deben");
+        expect(query(env.el, "[data-testid='owed-amount']").className).toContain("text-primary");
+        expect(query(env.el, "[data-testid='owe-amount']").className).toContain("text-error");
+        const byPerson = query(env.el, "section[aria-label='Por persona']");
+        expect(text(query(byPerson, "h2"))).toBe("Por persona");
         const people = personRows(env);
         expect(people.map((row) => text(query(row, "[data-testid='person-name']")))).toEqual(["Ana", "Luis"]);
         expect(text(people[0])).toContain("Le debes $45.00");
         expect(people[0].querySelector("[data-testid='person-owes-you']")).toBeNull();
         expect(text(query(people[1], "[data-testid='person-owes-you']"))).toBe("Te debe $10.00");
         expect(text(query(people[1], "[data-testid='person-you-owe']"))).toBe("Le debes $10.00");
+        expect(text(query(people[0], "[data-testid='person-you-owe-amount']"))).toBe("-$45.00");
+        expect(text(query(people[1], "[data-testid='person-owes-you-amount']"))).toBe("+$10.00");
+        expect(text(query(people[1], "[data-testid='person-you-owe-amount']"))).toBe("-$10.00");
         expect(people.every((row) => row.querySelector("[data-testid='person-disputed']") === null)).toBe(true);
     });
 
@@ -252,13 +285,17 @@ describe("resumen (R3)", () => {
         expect(people[1].querySelector("[data-testid='person-disputed']")).toBeNull();
     });
 
-    it("todo en ceros dice «No tienes deudas abiertas en este hogar» y mantiene la nota", async () => {
+    it("todo en ceros muestra las tres tarjetas en cero, sin filas por persona, y mantiene la nota con el enlace a Balances", async () => {
         const env = await openList({}, { summary: { body: emptySummary() } });
-        expect(text(query(env.el, "[data-testid='summary-empty']"))).toBe("No tienes deudas abiertas en este hogar");
-        expect(env.el.querySelector("[data-testid='card-owed']")).toBeNull();
-        expect(text(query(env.el, "[data-testid='summary-note']"))).toBe(
+        expect(text(query(env.el, "[data-testid='owed-amount']"))).toBe("$0.00");
+        expect(text(query(env.el, "[data-testid='owed-count']"))).toBe("0 deudas abiertas");
+        expect(text(query(env.el, "[data-testid='owe-count']"))).toBe("0 deudas abiertas");
+        expect(personRows(env)).toHaveLength(0);
+        const note = query(env.el, "[data-testid='summary-note']");
+        expect(plain(note)).toContain(
             "El resumen cuenta tus deudas abiertas. Tus gastos compartidos y pagos entre personas están en Balances.",
         );
+        expect(query(note, "a").getAttribute("href")).toBe("/balances");
     });
 
     it("un resumen fallido deja la lista intacta", async () => {
@@ -278,6 +315,7 @@ describe("resumen (R3)", () => {
         const people = personRows(env);
         expect(text(query(people[0], "[data-testid='person-name']"))).toBe("Tú");
         expect(text(query(people[1], "[data-testid='person-name']"))).toBe("Miembro ·c3d4");
+        expect(plain(query(people[1], "zx-avatar"))).toBe("C3");
     });
 });
 
@@ -303,20 +341,24 @@ describe("lista (R4)", () => {
         expect(text(query(first, "zx-debt-status"))).toBe("Activa");
         expect(text(query(first, "[data-testid='debt-pending']"))).toBe("$40.00");
         expect(first.getAttribute("href")).toBe(`/deudas/${debtId("ACTIVE")}`);
-        expect(first.classList.contains("bg-surface-container-low")).toBe(true);
+        expect(query(first, "[data-testid='debt-pending']").className).toContain("text-primary");
+        expect(query(first, ".material-symbols-outlined").textContent).toBe("chevron_right");
+        expect(first.className).toContain("rounded-md");
         expect(env.el.querySelectorAll("ul[aria-label='Deudas del hogar']")).toHaveLength(1);
     });
 
     it.each([
-        ["ACTIVE", "Activa", "bolt"],
-        ["DISPUTED", "En disputa", "gavel"],
-        ["SETTLED", "Cobrada", "check_circle"],
-        ["CANCELLED", "Anulada", "block"],
-    ] as const)("la insignia de %s lleva texto «%s» e icono %s", async (status, label, icon) => {
+        ["ACTIVE", "Activa", "bg-primary-container"],
+        ["DISPUTED", "En disputa", "bg-warning-container"],
+        ["SETTLED", "Cobrada", "bg-success-container"],
+        ["CANCELLED", "Anulada", "bg-surface-container"],
+    ] as const)("la insignia de %s dice «%s», sin icono y con el tono %s", async (status, label, tone) => {
         const env = await openList({}, { list: { body: debtPage([debtIn(status)]) } });
-        const badge = query(env.el, "zx-debt-status zx-badge");
+        const badge = query(env.el, "zx-debt-status [data-testid='status-badge']");
         expect(text(badge)).toBe(label);
-        expect(badge.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe(icon);
+        expect(badge.querySelector(".material-symbols-outlined")).toBeNull();
+        expect(badge.className).toContain(tone);
+        expect(badge.className).toContain("text-label-sm");
     });
 
     it("la barra y «Cobrado … de …» solo con cobros; las fechas y el motivo según el estado", async () => {
@@ -325,7 +367,9 @@ describe("lista (R4)", () => {
         const env = await openList({}, { list: { body: debtPage(data) } });
         const items = rows(env);
         expect(text(query(items[0], "[data-testid='debt-progress']"))).toContain("Cobrado $10.00 de $40.00");
-        expect(query(items[0], "zx-progress-bar").getAttribute("aria-valuenow")).toBe("25");
+        expect(query(items[0], "[role='progressbar']").getAttribute("aria-valuenow")).toBe("25");
+        expect(query(items[0], "[role='progressbar']").className).toContain("h-2");
+        expect(text(query(items[0], "[data-testid='debt-date']"))).toBe("1 dic");
         expect(items[1].querySelector("[data-testid='debt-progress']")).toBeNull();
         expect(text(query(items[1], "[data-testid='debt-reason']"))).toBe("Motivo: Monto duplicado");
         expect(text(query(items[2], "[data-testid='debt-date']"))).toBe("Cobrada el 4 dic 2026");
@@ -375,7 +419,7 @@ describe("lista (R4)", () => {
         seen = await reload(env);
         expect(env.router.url).toBe("/deudas?participacion=cobro");
         expect(seen["list"][0].request.params.has("estado")).toBe(false);
-        const pressed = [...env.el.querySelectorAll("zx-chip-group")].map((group) =>
+        const pressed = [...env.el.querySelectorAll("zx-debts-filters [role='group']")].map((group) =>
             [...group.querySelectorAll("button")].find((b) => b.getAttribute("aria-pressed") === "true"),
         );
         expect(pressed.map(text)).toEqual(["Todas", "Las que me deben"]);
@@ -393,7 +437,7 @@ describe("lista (R4)", () => {
 
     it("la paginación solo aparece con más de una página y una página fuera de rango se acota", async () => {
         const env = await openList({}, { list: { body: debtPage(oneOfEachDebt()) } });
-        expect(env.el.querySelector("zx-pagination")).toBeNull();
+        expect(env.el.querySelector("zx-movements-pager")).toBeNull();
         resetBody();
         const paged = await setup({ url: "/deudas?pagina=9" });
         await flushGroups(paged);
@@ -401,7 +445,7 @@ describe("lista (R4)", () => {
         await settle(paged.fixture);
         expect(paged.router.url).toBe("/deudas?pagina=2");
         await answer(paged, listTable(), { list: { body: debtPage(oneOfEachDebt(), { page: 2, totalPages: 2 }) } });
-        expect(paged.el.querySelector("zx-pagination")).not.toBeNull();
+        expect(paged.el.querySelector("zx-movements-pager")).not.toBeNull();
     });
 
     it("vacío: «Todavía no hay deudas en este hogar» con «Registrar deuda» para quien puede", async () => {
@@ -441,9 +485,7 @@ describe("lista (R4)", () => {
 
     it("las filas entran escalonadas con zx-item-in y --zx-index", async () => {
         const env = await openList();
-        const items = [
-            ...env.el.querySelectorAll<HTMLElement>("section[aria-labelledby='debts-list-heading'] li.zx-item-in"),
-        ];
+        const items = [...env.el.querySelectorAll<HTMLElement>("section[aria-label='Lista de deudas'] li.zx-item-in")];
         expect(items.map((item) => item.style.getPropertyValue("--zx-index"))).toEqual(["0", "1", "2", "3"]);
     });
 });
@@ -492,7 +534,7 @@ describe("enlace desde el tablero: ?hogar= (R13)", () => {
         const seen = await answer(env, OTHER_TABLE());
         expect(seen["list"].map((r) => r.request.params.get("grupo"))).toEqual([OTHER_GROUP_ID]);
         expect(seen["summary"].map((r) => r.request.params.get("grupo"))).toEqual([OTHER_GROUP_ID]);
-        expect(env.el.textContent).toContain("Hogar: Vacaciones");
+        expect(text(query(env.el, "[data-testid='debts-kicker']"))).toBe("Hogar · Vacaciones");
     });
 
     it("un hogar desconocido se ignora y también se quita de la URL", async () => {

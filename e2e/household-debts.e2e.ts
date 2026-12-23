@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectNavCurrent, signIn } from "./support/access";
 import { seedBalancesScenario, type Scenario } from "./support/balances";
 import { contrast } from "./support/contrast";
-import { expectTouchTarget } from "./support/geometry";
+import { expectTouchTarget, MOCKUP_CHIP_MIN, TOUCH_TARGET_MIN } from "./support/geometry";
 import {
     collectViaApi,
     createDebtViaApi,
@@ -77,7 +77,8 @@ test.describe("lista y resumen", () => {
         const s = await scenario(page, request);
         await open(page, s.ana, "/deudas");
         await expect(page.getByText("Todavía no hay deudas en este hogar")).toBeVisible();
-        await expect(page.getByText("No tienes deudas abiertas en este hogar")).toBeVisible();
+        await expect(page.getByTestId("owed-amount")).toHaveText("$0.00");
+        await expect(page.getByTestId("owe-count")).toHaveText("0 deudas abiertas");
         await expect(page.getByRole("link", { name: "Registrar deuda" }).first()).toBeVisible();
     });
 
@@ -326,7 +327,7 @@ test.describe("enlaces desde otras pantallas", () => {
         await link.click();
         await expect(page).toHaveURL("/deudas");
         await expect(rows(page)).toHaveCount(1);
-        await expect(page.getByText(`Hogar: ${s.group.name}`)).toBeVisible();
+        await expect(page.getByTestId("debts-kicker")).toHaveText(`Hogar · ${s.group.name}`);
     });
 
     test("Mi parte enlaza la línea de la deuda a su detalle", async ({ page, request }) => {
@@ -336,6 +337,41 @@ test.describe("enlaces desde otras pantallas", () => {
         await page.getByTestId("debt-line-link").first().click();
         await expect(page).toHaveURL(`/deudas/${id}`);
     });
+});
+
+test.describe("textos largos", () => {
+    const LONG = "L".repeat(200);
+    for (const dark of [false, true]) {
+        test(`un concepto y unas notas de 200 caracteres no desbordan en tema ${dark ? "oscuro" : "claro"}`, async ({
+            page,
+            request,
+        }) => {
+            await page.addInitScript(
+                (theme) => {
+                    localStorage.setItem("zx.theme", theme);
+                },
+                dark ? "dark" : "light",
+            );
+            const s = await scenario(page, request);
+            const created = await createDebtViaApi(request, s.ana, {
+                groupId: s.group.id,
+                debtorId: s.mariana.id,
+                concept: LONG,
+                amountInCents: 4000,
+                notes: LONG,
+                source: { type: "EXPENSE", expenseId: await rentExpenseId(s) },
+            });
+            expect(created.status).toBe(201);
+            expect((await collectViaApi(request, s.ana, created.id, 1000)).status).toBe(201);
+            await open(page, s.ana, "/deudas");
+            await expect(rows(page)).toHaveCount(1);
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+            await page.goto(`/deudas/${created.id}`);
+            await expect(page.getByTestId("detail-concept")).toHaveText(LONG);
+            await expect(page.getByTestId("notes")).toContainText(LONG);
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+        });
+    }
 });
 
 test.describe("accesibilidad y tema", () => {
@@ -353,7 +389,7 @@ test.describe("accesibilidad y tema", () => {
             const s = await scenario(page, request);
             await seedDebt(s);
             await open(page, s.mariana, "/deudas");
-            const badge = page.locator("zx-debt-status zx-badge").first();
+            const badge = page.locator("zx-debt-status [data-testid='status-badge']").first();
             await expect(badge).toBeVisible();
             const colors = await badge.evaluate((node) => {
                 const style = getComputedStyle(node);
@@ -363,11 +399,23 @@ test.describe("accesibilidad y tema", () => {
         });
     }
 
-    test("las filas de la lista son objetivos táctiles de 44 px y no hay desbordamiento", async ({ page, request }) => {
+    test("las filas son objetivos de 44 px, los chips miden lo del mockup y no hay desbordamiento", async ({
+        page,
+        request,
+    }, testInfo) => {
         const s = await scenario(page, request);
         await seedDebt(s);
         await open(page, s.mariana, "/deudas");
         await expectTouchTarget(rows(page).first(), { axis: "height" });
+        const chip = testInfo.project.name === "mobile" ? TOUCH_TARGET_MIN : MOCKUP_CHIP_MIN;
+        await expectTouchTarget(page.getByRole("button", { name: "En disputa", exact: true }), {
+            axis: "height",
+            minimum: chip,
+        });
+        await expectTouchTarget(page.getByRole("button", { name: "Las que debo", exact: true }), {
+            axis: "height",
+            minimum: chip,
+        });
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 });

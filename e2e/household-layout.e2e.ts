@@ -4,7 +4,7 @@ import { accountsApi } from "./support/accounts";
 import { seedBalancesScenario, seedTriangle, type Scenario } from "./support/balances";
 import type { SeededExpense } from "./support/expenses";
 import { groupsApi, idOf } from "./support/groups";
-import { createDebtViaApi } from "./support/household-debts";
+import { collectViaApi, createDebtViaApi } from "./support/household-debts";
 import { peopleApi } from "./support/people";
 import { createViaApi, transitionViaApi } from "./support/settlements";
 import { shoppingApi } from "./support/shopping-lists";
@@ -424,6 +424,123 @@ test.describe("hogar: medidas de liquidaciones con volumen", () => {
         await measureAs(many.ana, [
             { name: "liquidaciones-20", url: "/liquidaciones", ready: mainContent, caps: SETTLEMENT_CAPS.many },
         ]);
+        info.annotations.push({ type: "medidas", description: report.join(" | ") });
+    });
+});
+
+// Topes = medida de navegador + 5 %, redondeado hacia arriba (escritorio, ventana de 900 px).
+const DEBT_CAPS = {
+    list: {
+        doc: { 412: 2537, 768: 1836, 1280: 1626, 1440: 1626, 1920: 1626 },
+        content: { 412: 2264, 768: 1562, 1280: 1436, 1440: 1436, 1920: 1436 },
+    },
+    detail: {
+        doc: { 412: 1181, 768: 1074, 1280: 969, 1440: 969, 1920: 969 },
+        content: { 412: 917, 768: 809, 1280: 788, 1440: 788, 1920: 788 },
+    },
+    personalList: {
+        doc: { 412: 1674, 768: 1368, 1280: 1263, 1440: 1263, 1920: 1263 },
+        content: { 412: 1401, 768: 1070, 1280: 1049, 1440: 1049, 1920: 1049 },
+    },
+    personalDetail: {
+        doc: { 412: 1227, 768: 1227, 1280: 1122, 1440: 1122, 1920: 1122 },
+        content: { 412: 990, 768: 962, 1280: 941, 1440: 941, 1920: 941 },
+    },
+} satisfies Record<string, Caps>;
+
+test.describe("hogar: medidas de deudas con volumen", () => {
+    test("alto de las deudas del hogar y por cobrar con varias deudas y cobros, y de sus detalles con nota", async ({
+        page,
+        request,
+        browser,
+    }, info) => {
+        test.skip(info.project.name !== "desktop", "Cada ancho se fija con setViewportSize en un solo proyecto");
+        test.setTimeout(900_000);
+        const report: string[] = [];
+        const s = await seedBalancesScenario(request, page);
+        const concepts = ["Renta compartida", "Súper de la semana", "Luz y agua", "Internet", "Gas", "Cena del sábado"];
+        const debtIds: string[] = [];
+        for (const [index, concept] of concepts.entries()) {
+            // El servidor limita lo que un gasto admite en deudas: cada deuda cuelga de su propio gasto.
+            const paid = await s.expenses.ana.create({
+                groupId: s.group.id,
+                categoryId: s.categories["Alimentos"] ?? "",
+                description: concept,
+                amountInCents: 300_000,
+                participants: [s.ana.id, s.mariana.id, s.luis.id],
+            });
+            const created = await createDebtViaApi(request, s.ana, {
+                groupId: s.group.id,
+                debtorId: index % 2 === 0 ? s.mariana.id : s.luis.id,
+                concept,
+                amountInCents: 4000 + index * 500,
+                notes: index === 0 ? "Se acordó pagar la mitad esta quincena y el resto al cierre de mes." : undefined,
+                source: { type: "EXPENSE", expenseId: paid.id },
+            });
+            expect(created.status, `siembra de la deuda ${concept}`).toBe(201);
+            debtIds.push(created.id);
+        }
+        for (const id of debtIds.slice(0, 2)) {
+            expect((await collectViaApi(request, s.ana, id, 1000)).status).toBe(201);
+            expect((await collectViaApi(request, s.ana, id, 500)).status).toBe(201);
+        }
+
+        const accounts = await accountsApi(request, s.ana);
+        const nomina = await accounts.create({ name: "Nómina Ana", type: "DEBIT" });
+        await accounts.move(nomina.id, "INCOME", 2_000_000);
+        const people = await peopleApi(request, s.ana);
+        const marta = await people.createPerson("Tía Marta", "marta@example.com");
+        const luis = await people.createPerson("Luis Prieto");
+        const personalIds: string[] = [];
+        for (const [index, concept] of [
+            "Colegiatura",
+            "Despensa compartida",
+            "Reparación del coche",
+            "Boletos",
+        ].entries()) {
+            const debt = await people.createDebt({
+                contactId: index % 2 === 0 ? marta.id : luis.id,
+                concept,
+                amountInCents: 100_000 + index * 20_000,
+                source: {
+                    type: "NEW_EXPENSE",
+                    accountId: nomina.id,
+                    spentInCents: 100_000 + index * 20_000,
+                    description: concept,
+                },
+            });
+            personalIds.push(debt.id);
+        }
+        for (const id of personalIds.slice(0, 2)) {
+            expect((await people.collect(id, 10_000, nomina.id, undefined, "Primer abono")).status).toBe(201);
+            expect((await people.collect(id, 5_000, nomina.id)).status).toBe(201);
+        }
+
+        const context = await browser.newContext({ baseURL: info.project.use.baseURL });
+        const target = await context.newPage();
+        await mockUnreadCount(target, 0);
+        await signIn(target, s.ana);
+        await measureSurfaces(
+            target,
+            [
+                { name: "deudas-6", url: "/deudas", ready: mainContent, caps: DEBT_CAPS.list },
+                {
+                    name: "deuda-con-cobros-y-nota",
+                    url: `/deudas/${debtIds[0]}`,
+                    ready: mainContent,
+                    caps: DEBT_CAPS.detail,
+                },
+                { name: "por-cobrar-4", url: "/personas/deudas", ready: mainContent, caps: DEBT_CAPS.personalList },
+                {
+                    name: "deuda-personal-con-cobros",
+                    url: `/personas/deudas/${personalIds[0]}`,
+                    ready: mainContent,
+                    caps: DEBT_CAPS.personalDetail,
+                },
+            ],
+            report,
+        );
+        await context.close();
         info.annotations.push({ type: "medidas", description: report.join(" | ") });
     });
 });

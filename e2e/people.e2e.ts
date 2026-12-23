@@ -3,7 +3,7 @@ import { goToNav, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, civilToday } from "./support/accounts";
 import { contrast } from "./support/contrast";
 import { contactDebt, householdDebt } from "./support/dashboard";
-import { expectTouchTarget } from "./support/geometry";
+import { controlMin, expectTouchTarget } from "./support/geometry";
 import { asReader, peopleApi } from "./support/people";
 import { newUser, registerViaApi } from "./support/users";
 
@@ -53,7 +53,8 @@ test.describe("personas: marco, lista y menú", () => {
         await expect(page.getByRole("heading", { name: "Personas", level: 1 })).toBeVisible();
         await expect(page.getByTestId("contacts-note")).toContainText("no son usuarios de Zephyrus");
         await expect(page.getByText("Todavía no registras personas")).toBeVisible();
-        await expect(page.getByTestId("summary-empty")).toContainText("No tienes nada por cobrar");
+        await expect(page.getByTestId("summary-total")).toHaveText("$0.00");
+        await expect(page.getByTestId("summary-count")).toHaveText("0 deudas abiertas");
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
@@ -849,7 +850,7 @@ test.describe("listas, privacidad y enlaces", () => {
     test("25 deudas se reparten en dos páginas y la segunda conserva el filtro; el selector de persona filtra", async ({
         page,
         request,
-    }) => {
+    }, testInfo) => {
         const { user, people, nomina } = await start(page, request);
         const sofia = await people.createPerson("Sofía Ramírez");
         const luis = await people.createPerson("Luis Prieto");
@@ -870,18 +871,22 @@ test.describe("listas, privacidad y enlaces", () => {
         await open(page, user, "/personas/deudas");
         await expect(debtRows(page)).toHaveCount(20);
         const next = page.getByRole("button", { name: /Siguiente|2/ }).first();
-        await expectTouchTarget(next, { axis: "height" });
+        await expectTouchTarget(next, {
+            axis: "height",
+            minimum: controlMin(testInfo.project.name) + (testInfo.project.name === "mobile" ? 0 : 8),
+        });
         await next.click();
         await expect(page).toHaveURL(/pagina=2/);
         await expect(debtRows(page)).toHaveCount(6);
-        await page.getByLabel("Persona", { exact: true }).selectOption({ label: "Luis Prieto" });
+        await page.getByLabel("Contacto", { exact: true }).selectOption({ label: "Luis Prieto" });
         await expect(page).toHaveURL(/persona=/);
         await expect(debtRows(page)).toHaveCount(1);
         await expect(debtRows(page).first()).toContainText("De Luis");
         await page.getByRole("button", { name: "Cobradas", exact: true }).click();
         await expect(page).toHaveURL(/estado=cobradas/);
-        await expect(page.getByText("No hay deudas cobradas con estos filtros")).toBeVisible();
-        await page.getByRole("button", { name: "Quitar filtros" }).click();
+        await expect(page.getByTestId("debts-empty")).toHaveText("No hay deudas registradas con este filtro.");
+        await page.getByLabel("Contacto", { exact: true }).selectOption({ label: "Todos" });
+        await page.getByRole("button", { name: "Activas", exact: true }).click();
         await expect(debtRows(page)).toHaveCount(20);
     });
 
@@ -903,7 +908,7 @@ test.describe("listas, privacidad y enlaces", () => {
         await page.getByRole("tab", { name: "Deudas por cobrar" }).click();
         await expect(page).toHaveURL("/personas/deudas");
         await expect(debtRows(page)).toHaveCount(1);
-        await page.getByRole("tab", { name: "Personas" }).click();
+        await page.getByRole("tab", { name: "Contactos" }).click();
         await expect(page).toHaveURL("/personas");
     });
 
@@ -1144,7 +1149,7 @@ test.describe("accesibilidad, tema y movimiento", () => {
     test("los objetivos táctiles de filas, chips, paneles y botones miden al menos 44 px", async ({
         page,
         request,
-    }) => {
+    }, testInfo) => {
         const { user, people, nomina, accounts } = await start(page, request);
         const sofia = await people.createPerson("Sofía Ramírez");
         const debt = await people.createDebt({
@@ -1159,7 +1164,10 @@ test.describe("accesibilidad, tema y movimiento", () => {
         await expectTouchTarget(page.getByTestId("add-person"), { axis: "height" });
         await page.goto("/personas/deudas");
         await expectTouchTarget(debtRows(page).first(), { axis: "height" });
-        await expectTouchTarget(page.getByRole("button", { name: "Cobradas", exact: true }), { axis: "height" });
+        await expectTouchTarget(page.getByRole("button", { name: "Cobradas", exact: true }), {
+            axis: "height",
+            minimum: controlMin(testInfo.project.name) + (testInfo.project.name === "mobile" ? 0 : 8),
+        });
         await page.goto(`/personas/deudas/${debt.id}`);
         await expectTouchTarget(page.getByTestId("open-collect"), { axis: "height" });
         await expectTouchTarget(page.getByTestId("cancel-debt"), { axis: "height" });
@@ -1200,7 +1208,7 @@ test.describe("accesibilidad, tema y movimiento", () => {
             const debt = (await people.listDebts()).data[0];
             expect((await people.collect(debt.id, 400, nomina.id)).status).toBe(201);
             await open(page, user, "/personas/deudas");
-            const badge = page.locator("zx-personal-debt-status zx-badge").first();
+            const badge = page.locator("zx-personal-debt-status [data-testid='status-badge']").first();
             await expect(badge).toBeVisible();
             const colors = await badge.evaluate((node) => {
                 const style = getComputedStyle(node);
@@ -1223,7 +1231,7 @@ test.describe("accesibilidad, tema y movimiento", () => {
                         }
                         return { fg: getComputedStyle(node).color, bg: background };
                     });
-            for (const testId of ["debt-pending", "debt-progress"]) {
+            for (const testId of ["debt-pending", "debt-collected"]) {
                 const sample = await text(testId);
                 expect(contrast(sample.fg, sample.bg), testId).toBeGreaterThanOrEqual(4.5);
             }

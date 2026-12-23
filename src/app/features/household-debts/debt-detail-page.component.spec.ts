@@ -60,13 +60,16 @@ describe("detalle (R6)", () => {
         const data = asRole(withCollected(debtIn("ACTIVE", { role: "debtor", notes: "Para la cena" }), 1000), "debtor");
         const env = await openDetail(data, collectionPage([]), mariana);
         expect(text(query(env.el, "h1"))).toBe("Tú → Ana");
-        expect(env.el.textContent).toContain("Hogar: Familia Gómez");
+        expect(text(query(env.el, "[data-testid='debt-kicker']"))).toBe("Hogar · Familia Gómez");
+        expect(text(query(env.el, "[data-testid='debt-opening'] zx-debt-status"))).toBe("Activa");
+        expect(query(env.el, "[data-testid='debt-opening'] zx-debt-status span").className).toContain("text-label-md");
         expect(text(query(env.el, "[data-testid='detail-concept']"))).toBe("Súper de la semana");
         expect(text(query(env.el, "[data-testid='detail-amount']"))).toBe("$40.00");
         expect(text(query(env.el, "zx-debt-status"))).toBe("Activa");
         expect(text(query(env.el, "[data-testid='detail-collected']"))).toBe("Cobrado $10.00 de $40.00");
         expect(text(query(env.el, "[data-testid='detail-pending']"))).toBe("Pendiente $30.00");
         expect(query(env.el, "zx-progress-bar").getAttribute("aria-valuenow")).toBe("25");
+        expect(text(query(env.el, "section[aria-label='Detalle de la deuda'] span"))).toBe("Concepto");
         expect(text(query(env.el, "[data-testid='created-on']"))).toBe("Creada el 1 dic 2026");
         expect(text(query(env.el, "[data-testid='notes']"))).toBe("Para la cena");
         expect(query(env.el, "[data-testid='view-expense']").getAttribute("href")).toBe(`/gastos-grupo/${EXPENSE_ID}`);
@@ -86,7 +89,7 @@ describe("detalle (R6)", () => {
         expect(collections.request.params.get("limit")).toBe("20");
         collections.flush(collectionPage([]));
         await settle(env.fixture);
-        expect(env.el.textContent).toContain("Hogar: Vacaciones");
+        expect(text(query(env.el, "[data-testid='debt-kicker']"))).toBe("Hogar · Vacaciones");
         expect(
             env.http.match((r) => r.url.includes(`/grupohogares/${OTHER_GROUP_ID}/miembros`)).length,
         ).toBeGreaterThanOrEqual(0);
@@ -145,7 +148,7 @@ describe("detalle (R6)", () => {
     it("mientras carga muestra esqueleto", async () => {
         const env = await setup({ ...mariana, url: `/deudas/${DEBT_ID}` });
         await flushGroups(env);
-        expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(env.el.querySelector("zx-debts-skeleton")).not.toBeNull();
         expect(env.el.querySelector("[data-testid='detail-amount']")).toBeNull();
         env.http.match(() => true);
     });
@@ -210,15 +213,15 @@ describe("cobros: lista (R7)", () => {
 
     it("sin cobros dice «Todavía no hay cobros»", async () => {
         const env = await openDetail(debtIn("ACTIVE"));
-        expect(query(env.el, "section[aria-labelledby='collections-heading']").textContent).toContain(
-            "Todavía no hay cobros",
-        );
+        const empty = query(env.el, "section[aria-label='Cobros'] [data-testid='collections-empty']");
+        expect(text(empty)).toBe("Todavía no hay cobros Cuando se registre un cobro, aparecerá aquí.");
+        expect(empty.className).toContain("border-dashed");
     });
 
     it("si los cobros fallan, el error es propio y el resto del detalle se mantiene", async () => {
         const data = debtIn("ACTIVE");
         const env = await openDetail(data, collectionPage([]), {}, { collections: { fail: 500 } });
-        const section = query(env.el, "section[aria-labelledby='collections-heading']");
+        const section = query(env.el, "section[aria-label='Cobros']");
         expect(section.querySelector("zx-error-state")).not.toBeNull();
         expect(env.el.querySelector("[data-testid='detail-amount']")).not.toBeNull();
         [...section.querySelectorAll("button")].find((b) => text(b) === "Reintentar")?.click();
@@ -233,8 +236,9 @@ describe("cobros: lista (R7)", () => {
     it("la paginación solo aparece con más de una página y pide la siguiente", async () => {
         const data = debtIn("ACTIVE");
         const env = await openDetail(data, collectionPage(twoCollections(), { totalPages: 2 }));
-        const pagination = query(env.el, "zx-pagination");
-        [...pagination.querySelectorAll("button")]
+        expect(env.el.querySelector("zx-pagination")).toBeNull();
+        const pager = query(env.el, "[data-testid='collections-pager'] zx-movements-pager");
+        [...pager.querySelectorAll("button")]
             .find((b) => /siguiente/i.test(b.getAttribute("aria-label") ?? text(b)))
             ?.click();
         await settle(env.fixture);
@@ -373,6 +377,18 @@ describe("registrar cobro (R7, R11, R12)", () => {
 });
 
 describe("disputa (R8)", () => {
+    it("la sección «Acciones» calca el mockup: ayuda de disputa y botón «Disputar» con icono", async () => {
+        const env = await openDetail(asRole(debtIn("ACTIVE"), "debtor"), collectionPage([]), mariana);
+        const section = query(env.el, "section[aria-label='Acciones']");
+        expect(text(query(section, "h2"))).toBe("Acciones");
+        expect(text(query(section, "[data-testid='actions-help']"))).toBe(
+            "Si el monto o concepto no corresponde, puedes abrir una disputa.",
+        );
+        expect(text(action(env, "dispute"))).toBe("Disputar");
+        expect(query(action(env, "dispute"), ".material-symbols-outlined").textContent).toBe("gavel");
+        expect(action(env, "dispute").className).toContain("rounded-full");
+    });
+
     it("«Disputar» exige motivo, lo recorta y envía un solo POST", async () => {
         const env = await openDetail(asRole(debtIn("ACTIVE"), "debtor"), collectionPage([]), mariana);
         expect(actions(env)).toEqual(["dispute"]);
@@ -447,7 +463,7 @@ describe("disputa (R8)", () => {
         );
         await done(env, disputed.id);
         expect(toastMessages()).toContain("Disputa resuelta: la deuda se mantiene.");
-        expect(actions(env)).toEqual(["collect", "cancel"]);
+        expect(actions(env)).toEqual(["cancel", "collect"]);
         expect(env.confirmCalls).toHaveLength(0);
     });
 
@@ -503,7 +519,7 @@ describe("anular (R9)", () => {
     it("sin cobros: diálogo destructivo con el mensaje, cancelar no envía y aceptar envía un POST con {}", async () => {
         const data = debtIn("ACTIVE");
         const declined = await openDetail(data, collectionPage([]), { confirm: () => Promise.resolve(false) });
-        expect(actions(declined)).toEqual(["collect", "cancel"]);
+        expect(actions(declined)).toEqual(["cancel", "collect"]);
         action(declined, "cancel").click();
         await settle(declined.fixture);
         expect(declined.confirmCalls[0]).toMatchObject({
@@ -543,7 +559,7 @@ describe("permisos y rol real (R10, R14)", () => {
         const data = debtIn("ACTIVE", { role: "manager", creditorUserId: LUIS_ID });
         const env = await openDetail(data);
         expect(text(query(env.el, "h1"))).toBe("Mariana → Luis");
-        expect(actions(env)).toEqual(["collect", "cancel"]);
+        expect(actions(env)).toEqual(["cancel", "collect"]);
         expect(text(query(env.el, "[data-testid='acting-as-manager']"))).toBe("Actúas como administración del hogar.");
     });
 

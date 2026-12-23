@@ -5,11 +5,12 @@ import { ProgressBarComponent, type ProgressVariant } from "./progress-bar.compo
 
 @Component({
     imports: [ProgressBarComponent],
-    template: `<zx-progress-bar label="Uso del límite" [value]="value()" [variant]="variant()" />`,
+    template: `<zx-progress-bar label="Uso del límite" [value]="value()" [variant]="variant()" [slim]="slim()" />`,
 })
 class HostComponent {
     readonly value = signal(31);
     readonly variant = signal<ProgressVariant>("normal");
+    readonly slim = signal(false);
 }
 
 function setup() {
@@ -86,5 +87,14 @@ describe("ProgressBarComponent", () => {
         host.value.set(111.36);
         fixture.detectChanges();
         expect(bar().getAttribute("aria-valuenow")).toBe("100");
+    });
+
+    it("mide h-2.5 por defecto y h-2 en su versión delgada", () => {
+        const { fixture, host, bar } = setup();
+        expect(bar().classList.contains("h-2.5")).toBe(true);
+        host.slim.set(true);
+        fixture.detectChanges();
+        expect(bar().classList.contains("h-2")).toBe(true);
+        expect(bar().classList.contains("h-2.5")).toBe(false);
     });
 });
