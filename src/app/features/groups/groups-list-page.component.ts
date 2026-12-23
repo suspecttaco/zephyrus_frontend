@@ -14,7 +14,7 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup, canCreate, GroupsApi, MemberDirectory, type Group } from "@app/core/groups";
-import { ErrorStateComponent, HeaderContext, leaveItem } from "@app/shared";
+import { ErrorStateComponent, HeaderContext, leaveItem, modalLink, onModalOutcome } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { GroupCardComponent } from "./group-card.component";
@@ -80,7 +80,9 @@ interface GroupsData {
                         class="max-md:hidden md:self-center"
                         [class.px-gutter-md]="!empty()"
                         [class.px-gutter-lg]="empty()"
-                        routerLink="/grupo/nuevo"
+                        [routerLink]="newLink"
+                        [relativeTo]="null"
+                        queryParamsHandling="preserve"
                         data-testid="new-group"
                     >
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
@@ -144,7 +146,9 @@ interface GroupsData {
                                     <a
                                         [class]="newClasses"
                                         class="px-gutter-lg"
-                                        routerLink="/grupo/nuevo"
+                                        [routerLink]="newLink"
+                                        [relativeTo]="null"
+                                        queryParamsHandling="preserve"
                                         data-testid="new-group-empty"
                                     >
                                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
@@ -209,6 +213,7 @@ export class GroupsListPageComponent {
     protected readonly directory = inject(MemberDirectory);
     protected readonly texts = GROUP_TEXTS;
     protected readonly newClasses = NEW_GROUP;
+    protected readonly newLink = modalLink("grupo", "nuevo");
     protected readonly chipClasses = CHIP;
     protected readonly data = signal<GroupsData | null>(null);
     protected readonly error = signal<unknown>(null);
@@ -222,9 +227,12 @@ export class GroupsListPageComponent {
             onCleanup(
                 this.headerContext.connect({
                     title: GROUP_TEXTS.shellTitle,
-                    ...(canWrite ? { action: { label: GROUP_TEXTS.newGroup, icon: "add", link: "/grupo/nuevo" } } : {}),
+                    ...(canWrite ? { action: { label: GROUP_TEXTS.newGroup, icon: "add", link: this.newLink } } : {}),
                 }),
             );
+        });
+        onModalOutcome(["group-saved"], () => {
+            void this.fetch(this.requestedPage(), true);
         });
         effect(() => {
             const page = this.requestedPage();
@@ -267,10 +275,12 @@ export class GroupsListPageComponent {
         });
     }
 
-    private async fetch(page: number): Promise<void> {
+    private async fetch(page: number, silent = false): Promise<void> {
         const current = ++this.attempt;
         this.error.set(null);
-        this.data.set(null);
+        if (!silent) {
+            this.data.set(null);
+        }
         try {
             const result = await firstValueFrom(this.api.list(page, PAGE_SIZE, "name", "asc"));
             if (current !== this.attempt) {

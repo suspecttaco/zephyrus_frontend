@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from "@angular/common";
 import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import type { Group, GroupRole, LeaveVerdict } from "@app/core/groups";
-import { DatePipe } from "@app/shared";
+import { DatePipe, modalLink } from "@app/shared";
 import { injectIsPhone } from "../../shared/layout/phone-query";
 import { GroupChipComponent } from "./group-chip.component";
 import { GroupSectionsLinksComponent } from "./group-sections-links.component";
@@ -24,13 +24,21 @@ const DANGER = `${ACTION} border border-outline-variant bg-surface text-error ho
     template: `
         <ng-template #actions>
             @if (manage()) {
-                <a [class]="secondary" [routerLink]="['/grupo', group().id, 'editar']" data-testid="edit-group">
+                <a
+                    [class]="secondary"
+                    [routerLink]="editLink()"
+                    [relativeTo]="null"
+                    queryParamsHandling="preserve"
+                    data-testid="edit-group"
+                >
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit</span>
                     <span>{{ texts.edit }}</span>
                 </a>
                 <a
                     [class]="primary"
-                    [routerLink]="['/grupo', group().id, 'miembros', 'nuevo']"
+                    [routerLink]="addMemberLink()"
+                    [relativeTo]="null"
+                    queryParamsHandling="preserve"
                     data-testid="add-member"
                 >
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
@@ -192,6 +200,8 @@ export class GroupHeaderCardComponent {
     protected readonly secondary = SECONDARY;
     protected readonly primary = PRIMARY;
     protected readonly danger = DANGER;
+    protected readonly editLink = computed(() => modalLink("grupo", this.group().id, "editar"));
+    protected readonly addMemberLink = computed(() => modalLink("grupo", this.group().id, "miembros", "nuevo"));
     protected readonly hasActions = computed(() => this.manage() || this.leave().allowed);
     protected readonly model = computed(() =>
         headerCardModel({ memberCount: this.memberCount(), isActive: this.isActive(), myRole: this.myRole() }),

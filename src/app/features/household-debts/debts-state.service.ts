@@ -9,7 +9,7 @@ import {
     type DebtSummary,
     type HouseholdDebtPage,
 } from "@app/core/household-debts";
-import { Block } from "@app/shared";
+import { Block, onModalOutcome } from "@app/shared";
 
 export type DebtsBlock = "summary" | "list";
 
@@ -49,6 +49,9 @@ export class DebtsState {
             reload: () => {
                 this.refreshAll();
             },
+        });
+        onModalOutcome(["expense-saved"], () => {
+            this.refreshAll();
         });
     }
 

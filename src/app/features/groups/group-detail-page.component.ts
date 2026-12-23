@@ -19,6 +19,8 @@ import {
     ConfirmDialogService,
     ErrorStateComponent,
     HeaderContext,
+    modalLink,
+    onModalOutcome,
     ToastService,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
@@ -162,13 +164,22 @@ export class GroupDetailPageComponent {
                                   action: {
                                       label: GROUP_TEXTS.memberAction,
                                       icon: "person_add",
-                                      link: ["/grupo", data.id, "miembros", "nuevo"],
+                                      link: modalLink("grupo", data.id, "miembros", "nuevo"),
                                   },
                               }
                             : {}),
                     }),
                 );
             }
+        });
+        onModalOutcome(["group-saved", "member-saved"], (event) => {
+            if (event.id !== this.groupId || this.gone()) {
+                return;
+            }
+            if (event.type === "group-saved") {
+                void this.loadGroup();
+            }
+            void this.loadMembers();
         });
         if (!this.gone()) {
             this.load();

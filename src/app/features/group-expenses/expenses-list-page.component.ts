@@ -24,6 +24,8 @@ import {
     ErrorStateComponent,
     formatMoney,
     HeaderContext,
+    modalLink,
+    onModalOutcome,
     leaveItem,
     NOW,
     TIME_ZONE,
@@ -109,7 +111,9 @@ type TotalState =
                     @if (canWrite()) {
                         <a
                             class="inline-flex min-h-11 shrink-0 items-center justify-center gap-gutter-xs self-start whitespace-nowrap rounded-full bg-primary px-gutter-md font-label text-label-lg text-on-primary transition duration-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 max-md:hidden md:self-center"
-                            routerLink="/gastos-grupo/nuevo"
+                            [routerLink]="addLink"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
                             data-testid="add-expense"
                         >
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
@@ -207,7 +211,12 @@ type TotalState =
                                             [message]="canWrite() ? texts.emptyMessage : texts.emptyReaderMessage"
                                         >
                                             @if (canWrite()) {
-                                                <a [class]="primaryClasses" routerLink="/gastos-grupo/nuevo">
+                                                <a
+                                                    [class]="primaryClasses"
+                                                    [routerLink]="addLink"
+                                                    [relativeTo]="null"
+                                                    queryParamsHandling="preserve"
+                                                >
                                                     <span
                                                         class="material-symbols-outlined text-title-md"
                                                         aria-hidden="true"
@@ -281,6 +290,7 @@ export class ExpensesListPageComponent {
     protected readonly categories = inject(ExpenseCategories);
     protected readonly texts = EXPENSE_TEXTS;
     protected readonly primaryClasses = buttonClasses("primary");
+    protected readonly addLink = modalLink("gasto-grupo", "nuevo");
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly currentMonth = monthOf(todayCivil(this.now(), this.timeZone));
     protected readonly data = signal<ExpensesData | null>(null);
@@ -356,7 +366,7 @@ export class ExpensesListPageComponent {
                     backLabel: EXPENSE_TEXTS.backToHome,
                     backLink: this.panel.url(),
                     ...(canWrite
-                        ? { action: { label: EXPENSE_TEXTS.addExpense, icon: "add", link: "/gastos-grupo/nuevo" } }
+                        ? { action: { label: EXPENSE_TEXTS.addExpense, icon: "add", link: this.addLink } }
                         : {}),
                 }),
             );
@@ -386,16 +396,14 @@ export class ExpensesListPageComponent {
                 void this.fetch(groupId, params, false);
             });
         });
-        liveRefresh({
-            kinds: ["balance"],
-            scope: () => this.active.activeId(),
-            reload: () => {
-                const groupId = this.active.activeId();
-                if (groupId !== null && this.data() !== null) {
-                    void this.fetch(groupId, this.params(), true, true);
-                }
-            },
-        });
+        const reload = () => {
+            const groupId = this.active.activeId();
+            if (groupId !== null && this.data() !== null) {
+                void this.fetch(groupId, this.params(), true, true);
+            }
+        };
+        liveRefresh({ kinds: ["balance"], scope: () => this.active.activeId(), reload });
+        onModalOutcome(["expense-saved"], reload);
     }
 
     protected stagger(index: number): number {

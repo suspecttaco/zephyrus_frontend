@@ -11,7 +11,7 @@ import {
 } from "@app/core/balances";
 import { ActiveGroup, GroupsApi, type Member } from "@app/core/groups";
 import { liveRefresh } from "@app/core/realtime";
-import { Block, type BlockState, type BlockStatus } from "@app/shared";
+import { Block, onModalOutcome, type BlockState, type BlockStatus } from "@app/shared";
 import { map, type Observable } from "rxjs";
 
 export { Block, type BlockState, type BlockStatus };
@@ -67,6 +67,9 @@ export class BalancesState {
             reload: () => {
                 this.refreshAll();
             },
+        });
+        onModalOutcome(["expense-saved"], () => {
+            this.refreshAll();
         });
     }
 

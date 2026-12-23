@@ -19,7 +19,12 @@ const ENTRIES = [
         label: SHELL_TEXTS.registerRecurring,
         icon: "autorenew",
     },
-    { id: "group-expense", link: "/gastos-grupo/nuevo", label: SHELL_TEXTS.registerGroupExpense, icon: "payments" },
+    {
+        id: "group-expense",
+        link: modalLink("gasto-grupo", "nuevo"),
+        label: SHELL_TEXTS.registerGroupExpense,
+        icon: "payments",
+    },
 ] as const;
 
 @Component({

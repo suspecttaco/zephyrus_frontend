@@ -14,7 +14,9 @@ import {
     formatDate,
     formatMoney,
     HeaderContext,
+    modalLink,
     MoneyPipe,
+    onModalOutcome,
     NOW,
     TIME_ZONE,
     ToastService,
@@ -102,7 +104,9 @@ function isMissing(error: unknown): boolean {
                         >
                             <a
                                 [class]="secondaryActionClasses"
-                                [routerLink]="['/gastos-grupo', data.id, 'editar']"
+                                [routerLink]="editLink"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 data-testid="edit-expense"
                             >
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit</span>
@@ -374,6 +378,7 @@ export class ExpenseDetailPageComponent {
             meta: statusMeta(debt.status),
         })),
     );
+    protected readonly editLink = modalLink("gasto-grupo", this.expenseId, "editar");
     protected readonly partsTotal = computed(() =>
         (this.expense()?.participations ?? []).reduce((sum, part) => sum + part.amountInCents, 0),
     );
@@ -389,6 +394,11 @@ export class ExpenseDetailPageComponent {
             );
         });
         this.categories.load();
+        onModalOutcome(["expense-saved"], (event) => {
+            if (event.id === this.expenseId && !this.gone()) {
+                void this.fetch(true);
+            }
+        });
         if (!this.gone()) {
             this.load();
         }
@@ -440,10 +450,12 @@ export class ExpenseDetailPageComponent {
         return formatDate(value, { now: this.now(), timeZone: this.timeZone }, "medium");
     }
 
-    private async fetch(): Promise<void> {
+    private async fetch(silent = false): Promise<void> {
         const current = ++this.attempt;
         this.error.set(null);
-        this.expense.set(null);
+        if (!silent) {
+            this.expense.set(null);
+        }
         try {
             const expense = await firstValueFrom(this.api.get(this.expenseId));
             if (current === this.attempt) {
