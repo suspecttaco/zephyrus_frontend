@@ -19,36 +19,35 @@ import {
 } from "@app/core/settlements";
 import {
     AlertComponent,
+    AvatarComponent,
     Block,
     buttonClasses,
-    CardDirective,
     ConfirmDialogService,
     ErrorStateComponent,
     formatDate,
     formatMoney,
+    HeaderContext,
     leavePane,
     MoneyPipe,
     NOW,
-    PageHeaderComponent,
-    SkeletonComponent,
-    StepperComponent,
     TIME_ZONE,
     ToastService,
     ValueFlashDirective,
-    type StepperStep,
 } from "@app/shared";
 import { map, firstValueFrom } from "rxjs";
-import { personOf } from "./people";
+import { personOf, plainName } from "./people";
 import { SettlementActionsComponent, type ActionRequest } from "./settlement-actions.component";
 import { SettlementHistoryComponent } from "./settlement-history.component";
 import { SettlementMutations, type RemoveOutcome, type TransitionOutcome } from "./settlement-mutations.service";
+import { SettlementProgressComponent, type ProgressStep } from "./settlement-progress.component";
 import { SettlementStatusComponent } from "./settlement-status-badge.component";
 import { contextFor } from "./settlements-context";
+import { SettlementsSkeletonComponent } from "./settlements-skeleton.component";
 import { SETTLEMENT_TEXTS } from "./settlements-texts";
 
 const BACK_LINK =
-    "inline-flex min-h-11 w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-on-surface-variant " +
-    "hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    "inline-flex min-h-10 w-fit items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant transition duration-state-change hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const CARD = "rounded-lg border border-outline-variant bg-surface";
 
 interface Notice {
     variant: "error" | "warning";
@@ -64,138 +63,160 @@ function isMissing(error: unknown): boolean {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AlertComponent,
-        CardDirective,
+        AvatarComponent,
         ErrorStateComponent,
         MoneyPipe,
-        PageHeaderComponent,
         RouterLink,
         SettlementActionsComponent,
         SettlementHistoryComponent,
+        SettlementProgressComponent,
+        SettlementsSkeletonComponent,
         SettlementStatusComponent,
-        SkeletonComponent,
-        StepperComponent,
         ValueFlashDirective,
     ],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo (`max-w-4xl`) que incluye ese relleno.
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        <a [class]="backClasses" routerLink="/liquidaciones">
-            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
-            {{ texts.backToList }}
-        </a>
-
-        @if (missing()) {
-            <zx-error-state
-                icon="search_off"
-                [title]="texts.notFoundTitle"
-                [message]="texts.notFoundMessage"
-                [retryable]="false"
-            >
-                <a [class]="secondaryClasses" routerLink="/liquidaciones">{{ texts.goToList }}</a>
-            </zx-error-state>
-        } @else if (settlementBlock.state().status === "error") {
-            <zx-error-state [error]="settlementBlock.state().error" (retry)="loadAll()" />
-        } @else if (settlement(); as data) {
-            <div class="zx-item-in flex flex-col gap-gutter-xs">
-                <zx-page-header [title]="texts.pair(debtor(), creditor())" [subtitle]="householdLine()" />
+        <div class="mx-auto flex w-full max-w-[53rem] flex-col gap-gutter-lg">
+            <div class="max-md:hidden">
+                <a [class]="backClasses" routerLink="/liquidaciones" data-testid="back-to-settlements">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+                    <span>{{ texts.backToList }}</span>
+                </a>
             </div>
 
-            <section
-                zxCard
-                class="zx-item-in flex flex-col gap-gutter-md"
-                style="--zx-index: 1"
-                [attr.aria-label]="texts.detailTitle"
-            >
-                <div class="flex flex-wrap items-center justify-between gap-gutter-md">
-                    <zx-settlement-status [status]="data.status" />
-                    <span
-                        class="font-mono text-headline-md tabular-nums text-on-surface"
-                        data-testid="detail-amount"
-                        [zxValueFlash]="data.amountInCents"
-                        >{{ data.amountInCents | zxMoney }}</span
-                    >
-                </div>
-                <div class="flex flex-col gap-gutter-xs font-label text-label-lg text-on-surface-variant">
-                    <p class="m-0" data-testid="created-on">{{ texts.createdOn(dateOf(data.createdAt)) }}</p>
-                    @if (data.paidAt; as paid) {
-                        <p class="m-0" data-testid="paid-on">{{ texts.paidOn(dateOf(paid)) }}</p>
-                    }
-                    @if (data.verifiedAt; as verified) {
-                        <p class="m-0" data-testid="verified-on">{{ texts.verifiedOn(dateOf(verified)) }}</p>
-                    }
-                </div>
-                @if (data.notes; as notes) {
-                    <div class="flex flex-col gap-gutter-xs">
-                        <span class="font-label text-label-md text-on-surface-variant">{{ texts.noteLabel }}</span>
-                        <p class="m-0 text-body-md text-on-surface [overflow-wrap:anywhere]" data-testid="notes">
-                            {{ notes }}
-                        </p>
+            @if (missing()) {
+                <zx-error-state
+                    icon="search_off"
+                    [title]="texts.notFoundTitle"
+                    [message]="texts.notFoundMessage"
+                    [retryable]="false"
+                >
+                    <a [class]="secondaryClasses" routerLink="/liquidaciones">{{ texts.goToList }}</a>
+                </zx-error-state>
+            } @else if (settlementBlock.state().status === "error") {
+                <zx-error-state [error]="settlementBlock.state().error" (retry)="loadAll()" />
+            } @else if (settlement(); as data) {
+                <section
+                    [class]="
+                        card +
+                        ' zx-item-in flex flex-col gap-gutter-md p-gutter-lg sm:flex-row sm:items-center sm:justify-between sm:p-gutter-xl'
+                    "
+                    data-testid="settlement-opening"
+                >
+                    <div class="flex min-w-0 flex-col gap-gutter-xs">
+                        <span
+                            class="font-label text-label-md uppercase tracking-wider text-on-surface-variant [overflow-wrap:anywhere]"
+                            data-testid="settlement-kicker"
+                            >{{ kicker() }}</span
+                        >
+                        <div class="flex flex-wrap items-center gap-gutter-sm">
+                            <div class="flex items-center -space-x-2" aria-hidden="true">
+                                <zx-avatar
+                                    class="ring-2 ring-surface"
+                                    size="row"
+                                    [tone]="debtor().isMe ? 'primary' : 'muted'"
+                                    [name]="debtorAvatar()"
+                                />
+                                <zx-avatar
+                                    class="ring-2 ring-surface"
+                                    size="row"
+                                    tone="muted"
+                                    [name]="creditorAvatar()"
+                                />
+                            </div>
+                            <h1
+                                class="min-w-0 font-headline text-headline-lg text-balance text-on-surface [overflow-wrap:anywhere]"
+                            >
+                                {{ texts.pair(debtor(), creditor()) }}
+                            </h1>
+                        </div>
                     </div>
-                }
-            </section>
+                    <zx-settlement-status class="self-start sm:self-center" variant="detail" [status]="data.status" />
+                </section>
 
-            <section
-                zxCard
-                class="zx-item-in flex flex-col gap-gutter-md"
-                style="--zx-index: 2"
-                aria-labelledby="stepper-heading"
-            >
-                <h2 id="stepper-heading" class="font-headline text-title-lg text-on-surface">
-                    {{ texts.stepperLabel }}
-                </h2>
-                <zx-stepper
-                    [label]="texts.stepperLabel"
-                    [steps]="steps()"
-                    [current]="reached().current"
-                    [reached]="reached().reached"
-                    [unreached]="reached().unreached"
-                />
-                <div class="grid empty:hidden">
-                    @if (reached().rejected; as rejected) {
+                <section
+                    [class]="card + ' zx-item-in flex flex-col gap-gutter-md p-gutter-lg'"
+                    style="--zx-index: 1"
+                    [attr.aria-label]="texts.summaryLabel"
+                >
+                    <div class="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between">
+                        <div class="flex flex-col gap-1">
+                            <span class="font-label text-label-md text-on-surface-variant">{{
+                                texts.amountToSettle
+                            }}</span>
+                            <span
+                                class="font-mono text-headline-md font-medium tabular-nums text-on-surface"
+                                data-testid="detail-amount"
+                                [zxValueFlash]="data.amountInCents"
+                                >{{ data.amountInCents | zxMoney }}</span
+                            >
+                        </div>
+                        <div class="flex flex-col gap-1 sm:items-end">
+                            <span class="font-label text-label-md text-on-surface-variant">{{
+                                texts.creationDate
+                            }}</span>
+                            <span
+                                class="font-mono text-body-md font-normal tabular-nums text-on-surface"
+                                data-testid="created-on"
+                                >{{ texts.createdOn(dateOf(data.createdAt)) }}</span
+                            >
+                        </div>
+                    </div>
+                    @for (line of noteLines(); track line.id) {
+                        <p
+                            class="m-0 min-w-0 font-body text-body-md text-on-surface-variant [overflow-wrap:anywhere]"
+                            [attr.data-testid]="line.id"
+                        >
+                            {{ line.text }}
+                        </p>
+                    }
+                </section>
+
+                <section
+                    [class]="card + ' zx-item-in flex flex-col gap-gutter-md p-gutter-lg'"
+                    style="--zx-index: 2"
+                    [attr.aria-label]="texts.stepperLabel"
+                >
+                    <h2 class="font-headline text-title-lg text-on-surface">
+                        {{ texts.stepperLabel }}
+                    </h2>
+                    <zx-settlement-progress [label]="texts.stepperLabel" [steps]="steps()" />
+                </section>
+
+                <div class="grid empty:hidden" aria-live="polite">
+                    @if (notice(); as current) {
                         <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
                             <div class="min-h-0">
-                                <zx-alert variant="warning" icon="undo" data-testid="rejected-notice">
-                                    {{ texts.rejectedNotice }}
-                                    @if (rejected.note; as note) {
-                                        <span class="block" data-testid="rejected-note">{{
-                                            texts.rejectedNote(note)
-                                        }}</span>
-                                    }
-                                </zx-alert>
+                                <zx-alert [variant]="current.variant" data-testid="notice">{{ current.text }}</zx-alert>
                             </div>
                         </div>
                     }
                 </div>
-            </section>
 
-            <div class="grid empty:hidden" aria-live="polite">
-                @if (notice(); as current) {
-                    <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
-                        <div class="min-h-0">
-                            <zx-alert [variant]="current.variant" data-testid="notice">{{ current.text }}</zx-alert>
-                        </div>
-                    </div>
+                @if (verifyHint(); as hint) {
+                    <zx-alert
+                        [variant]="hint.warn ? 'warning' : 'info'"
+                        icon="account_balance"
+                        data-testid="verify-hint"
+                        >{{ hint.text }}</zx-alert
+                    >
                 }
-            </div>
 
-            @if (verifyHint(); as hint) {
-                <zx-alert [variant]="hint.warn ? 'warning' : 'info'" icon="account_balance" data-testid="verify-hint">{{
-                    hint.text
-                }}</zx-alert>
+                <zx-settlement-actions
+                    [settlement]="data"
+                    [ctx]="ctx()"
+                    [debtor]="debtor()"
+                    [creditor]="creditor()"
+                    [busy]="busy()"
+                    (perform)="onPerform($event)"
+                />
+
+                <zx-settlement-history [state]="historyBlock.state()" [settlement]="data" (retry)="loadHistory()" />
+            } @else {
+                <zx-settlements-skeleton kind="detail" />
             }
-
-            <zx-settlement-actions
-                [settlement]="data"
-                [ctx]="ctx()"
-                [debtor]="debtor()"
-                [creditor]="creditor()"
-                [busy]="busy()"
-                (perform)="onPerform($event)"
-            />
-
-            <zx-settlement-history [state]="historyBlock.state()" [settlement]="data" (retry)="loadHistory()" />
-        } @else {
-            <zx-skeleton kind="card" [rows]="4" />
-        }
+        </div>
     `,
 })
 export class SettlementDetailPageComponent {
@@ -208,12 +229,14 @@ export class SettlementDetailPageComponent {
     private readonly router = inject(Router);
     private readonly toasts = inject(ToastService);
     private readonly confirm = inject(ConfirmDialogService);
+    private readonly headerContext = inject(HeaderContext);
     private readonly now = inject(NOW);
     private readonly timeZone = inject(TIME_ZONE);
     private readonly settlementId = inject(ActivatedRoute).snapshot.paramMap.get("id") ?? "";
 
     protected readonly texts = SETTLEMENT_TEXTS;
     protected readonly backClasses = BACK_LINK;
+    protected readonly card = CARD;
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly settlementBlock = new Block<Settlement>();
     protected readonly historyBlock = new Block<SettlementHistoryEntry[]>();
@@ -233,35 +256,58 @@ export class SettlementDetailPageComponent {
     protected readonly creditor = computed(() =>
         personOf(this.settlement()?.toUserId ?? "", this.me(), this.directory),
     );
-    protected readonly householdLine = computed(() => {
+    protected readonly kicker = computed(() => {
         const id = this.groupId();
         const name = this.active.groups()?.find((group) => group.id === id)?.name;
-        return name === undefined ? undefined : this.texts.household(name);
+        return name === undefined ? this.texts.kickerFallback : this.texts.kicker(name);
     });
+    protected readonly debtorAvatar = computed(() => plainName(this.settlement()?.fromUserId ?? "", this.directory));
+    protected readonly creditorAvatar = computed(() => plainName(this.settlement()?.toUserId ?? "", this.directory));
     protected readonly reached = computed(() => {
         const current = this.settlement();
         return reachedSteps(current?.status ?? "CALCULATED_PENDING", this.historyBlock.state().data);
     });
-    protected readonly steps = computed<StepperStep[]>(() => {
+    protected readonly noteLines = computed(() => {
+        const current = this.settlement();
+        if (current === null) {
+            return [];
+        }
+        const lines: { id: string; text: string }[] = [];
+        if (current.notes) {
+            lines.push({ id: "notes", text: this.texts.noteLine(current.notes) });
+        }
+        const rejected = this.reached().rejected?.note;
+        if (rejected) {
+            lines.push({ id: "rejected-note", text: this.texts.rejectedLine(rejected) });
+        }
+        const last = this.historyBlock.state().data?.at(-1);
+        if (current.status === "CANCELLED" && last?.toStatus === "CANCELLED" && last.notes) {
+            lines.push({ id: "cancelled-note", text: this.texts.cancelledLine(last.notes) });
+        }
+        return lines;
+    });
+    protected readonly steps = computed<ProgressStep[]>(() => {
         const progress = this.reached();
         const me = this.me();
         return STEPS.map((status) => {
             const mark = progress.marks.get(status);
-            const shown = status === progress.current || progress.reached.has(status);
-            let meta: string | null = null;
-            if (mark !== undefined && shown) {
-                const actor = personOf(mark.actorUserId, me, this.directory);
-                meta = this.texts.stepMeta(this.shortDate(mark.at), actor.name);
-                if (progress.instant && status === "VERIFIED_SETTLED") {
-                    meta = `${this.texts.instantNote} · ${meta}`;
-                }
+            const state =
+                status === progress.current ? "current" : progress.reached.has(status) ? "reached" : "pending";
+            let meta: string = status === "CANCELLED" ? this.texts.stepNone : this.texts.stepPending;
+            if (progress.unreached.has(status)) {
+                meta = this.texts.stepNone;
+            } else if (state !== "pending") {
+                const actor = mark === undefined ? null : personOf(mark.actorUserId, me, this.directory);
+                meta =
+                    mark === undefined || actor === null
+                        ? this.texts.stepNone
+                        : this.texts.stepMeta(this.shortDate(mark.at), actor.name);
             }
-            const cancelled = status === "CANCELLED";
             return {
                 id: status,
                 label: STATUS_META[status].label,
                 meta,
-                ...(cancelled ? { tone: "error" as const, icon: "close" } : {}),
+                state: progress.unreached.has(status) ? "unreached" : state,
             };
         });
     });
@@ -282,6 +328,15 @@ export class SettlementDetailPageComponent {
     });
 
     constructor() {
+        effect((onCleanup) => {
+            onCleanup(
+                this.headerContext.connect({
+                    title: SETTLEMENT_TEXTS.detailTitle,
+                    backLabel: SETTLEMENT_TEXTS.backToList,
+                    backLink: "/liquidaciones",
+                }),
+            );
+        });
         if (!this.invalidId) {
             this.loadAll();
         }

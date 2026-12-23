@@ -28,6 +28,28 @@ import { SETTLEMENT_TEXTS, type PanelAction } from "./settlements-texts";
 const NOTES_LIMIT = 1000;
 const PANELS: readonly SettlementAction[] = ["declare", "reject", "cancel"];
 
+const ICONS = {
+    notify: "notifications_active",
+    declare: "payments",
+    verify: "verified",
+    reject: "undo",
+    cancel: "cancel",
+    remove: "delete",
+} satisfies Record<SettlementAction, string>;
+
+const BUTTON =
+    "inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full font-label text-label-lg transition duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60";
+// El mockup dibuja «Cancelar» (error) a la izquierda y «Declarar pago» (primario) a la derecha; el resto de acciones sigue ese mismo orden y estilo.
+const BUTTONS = {
+    notify: `${BUTTON} bg-primary px-gutter-lg text-on-primary hover:opacity-95`,
+    declare: `${BUTTON} bg-primary px-gutter-lg text-on-primary hover:opacity-95`,
+    verify: `${BUTTON} bg-primary px-gutter-lg text-on-primary hover:opacity-95`,
+    reject: `${BUTTON} border border-outline-variant bg-surface px-gutter-md text-on-surface hover:bg-surface-container`,
+    cancel: `${BUTTON} bg-error-container px-gutter-md text-on-error-container hover:opacity-90`,
+    remove: `${BUTTON} bg-error-container px-gutter-md text-on-error-container hover:opacity-90`,
+} satisfies Record<SettlementAction, string>;
+const WEIGHT: Record<SettlementAction, number> = { cancel: 0, remove: 0, reject: 1, notify: 2, declare: 2, verify: 2 };
+
 const VARIANTS = {
     notify: "primary",
     declare: "primary",
@@ -54,47 +76,65 @@ function isPanel(action: SettlementAction): action is PanelAction {
     template: `
         @if (visible()) {
             <section
-                class="zx-item-in flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
-                aria-labelledby="actions-heading"
+                class="zx-item-in flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+                [attr.aria-label]="texts.actionsTitle"
             >
-                <h2 id="actions-heading" class="font-headline text-title-lg text-on-surface">
-                    {{ texts.actionsTitle }}
-                </h2>
-                @if (actingAsManager()) {
-                    <zx-alert variant="info" icon="manage_accounts" data-testid="acting-as-manager">{{
-                        texts.actingAsManager
-                    }}</zx-alert>
-                }
-                @if (waiting(); as text) {
-                    <p class="m-0 text-body-md text-on-surface-variant" data-testid="waiting">{{ text }}</p>
-                }
-                <div
-                    class="flex flex-col gap-gutter-sm sm:flex-row sm:flex-wrap"
-                    role="group"
-                    [attr.aria-label]="texts.actionsTitle"
-                >
-                    @for (action of actions(); track action) {
-                        <button
-                            zxButton
-                            type="button"
-                            [attr.data-testid]="'action-' + action"
-                            [variant]="variantOf(action)"
-                            [loading]="busy() === action"
-                            [loadingLabel]="texts.working"
-                            [blocked]="busy() !== null && busy() !== action"
-                            [attr.aria-expanded]="isPanelAction(action) ? panel() === action : null"
-                            (click)="choose(action)"
-                        >
-                            {{ texts.actionLabels[action] }}
-                        </button>
-                    }
+                <div class="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex min-w-0 flex-col gap-1">
+                        <h2 id="actions-heading" class="font-headline text-title-lg text-on-surface">
+                            {{ texts.actionsTitle }}
+                        </h2>
+                        @if (actingAsManager()) {
+                            <zx-alert variant="info" icon="manage_accounts" data-testid="acting-as-manager">{{
+                                texts.actingAsManager
+                            }}</zx-alert>
+                        }
+                        @if (waiting(); as text) {
+                            <p
+                                class="m-0 font-body text-body-md text-on-surface-variant [overflow-wrap:anywhere]"
+                                data-testid="waiting"
+                            >
+                                {{ text }}
+                            </p>
+                        } @else if (declareHelp()) {
+                            <p class="m-0 font-body text-body-md text-on-surface-variant" data-testid="actions-help">
+                                {{ texts.declareHelp }}
+                            </p>
+                        }
+                    </div>
+                    <div
+                        class="flex flex-wrap items-center gap-gutter-sm sm:shrink-0"
+                        role="group"
+                        [attr.aria-label]="texts.actionsTitle"
+                    >
+                        @for (action of actions(); track action) {
+                            <button
+                                type="button"
+                                [class]="buttonClasses(action)"
+                                [attr.data-testid]="'action-' + action"
+                                [disabled]="busy() !== null"
+                                [attr.aria-busy]="busy() === action ? 'true' : null"
+                                [attr.aria-expanded]="isPanelAction(action) ? panel() === action : null"
+                                (click)="choose(action)"
+                            >
+                                <span
+                                    class="material-symbols-outlined text-[18px]"
+                                    [class.animate-spin]="busy() === action"
+                                    [class.motion-reduce:animate-none]="busy() === action"
+                                    aria-hidden="true"
+                                    >{{ busy() === action ? "progress_activity" : iconOf(action) }}</span
+                                >
+                                <span>{{ busy() === action ? texts.working : texts.actionLabels[action] }}</span>
+                            </button>
+                        }
+                    </div>
                 </div>
                 <div class="grid empty:hidden">
                     @if (panel(); as open) {
                         <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
                             <div class="min-h-0">
                                 <div
-                                    class="flex flex-col gap-gutter-sm rounded border border-outline-variant p-gutter-md"
+                                    class="flex flex-col gap-gutter-sm rounded-md border border-outline-variant p-gutter-md"
                                     data-testid="action-panel"
                                 >
                                     <zx-text-field
@@ -149,7 +189,10 @@ export class SettlementActionsComponent {
     protected readonly panel = signal<PanelAction | null>(null);
     protected readonly note = signal("");
     protected readonly tooLongErrors = [{ kind: "max", message: SETTLEMENT_TEXTS.notesTooLong }];
-    protected readonly actions = computed(() => availableActions(this.settlement(), this.ctx()));
+    protected readonly actions = computed(() =>
+        [...availableActions(this.settlement(), this.ctx())].sort((a, b) => WEIGHT[a] - WEIGHT[b]),
+    );
+    protected readonly declareHelp = computed(() => this.actions().includes("declare"));
     protected readonly actingAsManager = computed(
         () => this.actions().length > 0 && isActingAsManager(this.settlement(), this.ctx()),
     );
@@ -179,6 +222,14 @@ export class SettlementActionsComponent {
 
     protected variantOf(action: SettlementAction): ButtonVariant {
         return VARIANTS[action];
+    }
+
+    protected buttonClasses(action: SettlementAction): string {
+        return BUTTONS[action];
+    }
+
+    protected iconOf(action: SettlementAction): string {
+        return ICONS[action];
     }
 
     protected choose(action: SettlementAction): void {

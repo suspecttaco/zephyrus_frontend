@@ -7,17 +7,15 @@ import { MemberDirectory } from "@app/core/groups";
 import { planAction, type ActionContext, type PlanAction } from "@app/core/settlements";
 import {
     AlertComponent,
-    AvatarComponent,
     BadgeComponent,
-    buttonClasses,
     ErrorStateComponent,
     formatMoney,
-    SkeletonComponent,
     ValueFlashDirective,
     type BadgeTone,
     type BlockState,
 } from "@app/shared";
 import { personOf, type Person } from "./people";
+import { SettlementsSkeletonComponent } from "./settlements-skeleton.component";
 import { SETTLEMENT_TEXTS } from "./settlements-texts";
 
 const MAX_STAGGER = 8;
@@ -31,7 +29,6 @@ interface PlanView {
     mark: { text: string; tone: BadgeTone; icon: string } | null;
     action: PlanAction;
     query: { de: string; a: string; monto: number } | null;
-    mine: boolean;
 }
 
 @Component({
@@ -39,124 +36,127 @@ interface PlanView {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AlertComponent,
-        AvatarComponent,
         BadgeComponent,
         ErrorStateComponent,
         RouterLink,
-        SkeletonComponent,
+        SettlementsSkeletonComponent,
         ValueFlashDirective,
     ],
-    host: { class: "block" },
+    host: { class: "block min-w-0" },
     template: `
         <section
-            class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
-            aria-labelledby="plan-heading"
+            class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-md md:p-gutter-lg"
+            [attr.aria-label]="texts.planTitle"
             [attr.aria-busy]="plan().status === 'loading'"
         >
-            <h2 id="plan-heading" class="font-headline text-title-lg text-on-surface">{{ texts.planTitle }}</h2>
+            <div class="flex flex-col gap-0.5">
+                <h2 id="plan-heading" class="font-headline text-title-lg text-on-surface">{{ texts.planTitle }}</h2>
+                @if (plan().data && plan().status !== "error") {
+                    @if (rows().length === 0) {
+                        <span
+                            class="zx-content-in font-body text-body-md text-on-surface-variant"
+                            data-testid="plan-empty"
+                            >{{ texts.planEmpty }}</span
+                        >
+                    } @else {
+                        <span class="font-body text-body-md text-on-surface-variant" data-testid="plan-headline">{{
+                            texts.planHeadline(rows().length)
+                        }}</span>
+                    }
+                }
+            </div>
             @if (plan().status === "error") {
                 <zx-error-state [compact]="true" [error]="plan().error" (retry)="retry.emit()" />
             } @else if (plan().data) {
-                @if (rows().length === 0) {
-                    <p class="zx-content-in font-title text-title-md text-on-surface" data-testid="plan-empty">
-                        {{ texts.planEmpty }}
-                    </p>
-                } @else {
-                    <p class="font-title text-title-md text-on-surface" data-testid="plan-headline">
-                        {{ texts.planHeadline(rows().length) }}
-                    </p>
+                @if (rows().length > 0) {
                     <ul class="m-0 flex list-none flex-col gap-gutter-sm p-0" [attr.aria-label]="texts.planRegion">
                         @for (row of rows(); track row.key; let index = $index) {
                             <li
-                                class="zx-item-in flex flex-col gap-gutter-sm rounded border p-gutter-md"
-                                [class]="
-                                    row.mine ? 'border-primary bg-surface-container-low' : 'border-outline-variant'
-                                "
+                                class="zx-item-in flex min-w-0 flex-col gap-gutter-sm rounded-md border border-outline-variant bg-surface-container-low p-gutter-md"
                                 data-testid="plan-row"
                                 [style.--zx-index]="stagger(index)"
                             >
-                                <div class="flex flex-col gap-gutter-sm sm:flex-row sm:items-center sm:justify-between">
-                                    <div class="flex min-w-0 items-center gap-gutter-sm">
-                                        <zx-avatar
-                                            size="sm"
-                                            [name]="row.debtor.known ? row.debtor.name : null"
-                                            [tone]="row.debtor.known ? 'primary' : 'neutral'"
-                                        />
-                                        <span
-                                            class="font-title text-title-md text-on-surface [overflow-wrap:anywhere]"
-                                            data-testid="plan-pair"
-                                            >{{ texts.pair(row.debtor, row.creditor) }}</span
-                                        >
-                                    </div>
-                                    <div class="flex flex-col gap-gutter-xs sm:items-end">
-                                        <span
-                                            class="font-mono text-mono-md tabular-nums text-on-surface"
-                                            data-testid="plan-amount"
-                                            [zxValueFlash]="row.amount"
-                                            >{{ money(row.amount) }}</span
-                                        >
-                                        @if (row.mark; as mark) {
-                                            <zx-badge [tone]="mark.tone" [icon]="mark.icon" data-testid="plan-mark">{{
-                                                mark.text
-                                            }}</zx-badge>
-                                        }
-                                    </div>
+                                <div class="flex items-center justify-between gap-gutter-sm">
+                                    <span
+                                        class="min-w-0 font-label text-label-lg text-on-surface [overflow-wrap:anywhere]"
+                                        data-testid="plan-pair"
+                                        >{{ texts.pair(row.debtor, row.creditor) }}</span
+                                    >
+                                    <span
+                                        class="shrink-0 whitespace-nowrap font-mono text-title-md font-medium tabular-nums text-on-surface"
+                                        data-testid="plan-amount"
+                                        [zxValueFlash]="row.amount"
+                                        >{{ money(row.amount) }}</span
+                                    >
                                 </div>
-                                @switch (row.action.kind) {
-                                    @case ("settle") {
-                                        <div class="flex flex-col gap-gutter-xs sm:items-end">
+                                @if (row.mark || row.action.kind === "settle") {
+                                    <div
+                                        class="flex flex-col gap-gutter-sm md:flex-row md:flex-wrap md:items-center md:justify-between"
+                                    >
+                                        @if (row.mark; as mark) {
+                                            <zx-badge
+                                                [compact]="true"
+                                                [tone]="mark.tone"
+                                                [icon]="mark.icon"
+                                                data-testid="plan-mark"
+                                                >{{ mark.text }}</zx-badge
+                                            >
+                                        }
+                                        @if (row.action.kind === "settle") {
                                             <a
-                                                [class]="primaryClasses"
+                                                class="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-primary px-gutter-md font-label text-label-md text-on-primary transition duration-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 md:min-h-9"
                                                 data-testid="plan-settle"
                                                 routerLink="/liquidaciones/nueva"
                                                 [queryParams]="row.query"
                                                 >{{ texts.planSettle(money(settleAmount(row))) }}</a
                                             >
-                                            @if (isPartial(row)) {
-                                                <p
-                                                    class="m-0 font-label text-label-md text-on-surface-variant sm:text-right"
-                                                    data-testid="plan-partial-hint"
-                                                >
-                                                    {{ texts.partialHint }}
-                                                </p>
-                                            }
-                                        </div>
+                                        }
+                                    </div>
+                                }
+                                @switch (row.action.kind) {
+                                    @case ("settle") {
+                                        @if (isPartial(row)) {
+                                            <span
+                                                class="font-label text-label-sm text-on-surface-variant"
+                                                data-testid="plan-partial-hint"
+                                                >{{ texts.partialHint }}</span
+                                            >
+                                        }
                                     }
                                     @case ("creditor_waits") {
-                                        <p
-                                            class="m-0 font-label text-label-md text-on-surface-variant sm:text-right"
+                                        <span
+                                            class="font-label text-label-sm text-on-surface-variant [overflow-wrap:anywhere]"
                                             data-testid="plan-waits"
+                                            >{{ texts.registeredBy(row.debtor.name) }}</span
                                         >
-                                            {{ texts.registeredBy(row.debtor.name) }}
-                                        </p>
                                     }
                                     @case ("steps") {
-                                        <p
-                                            class="m-0 font-label text-label-md text-on-surface-variant"
+                                        <span
+                                            class="font-label text-label-sm text-on-surface-variant"
                                             data-testid="plan-steps"
                                         >
                                             {{ texts.stepsHint(row.debtor) }}
                                             <a
-                                                class="inline-flex min-h-11 items-center underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                                class="inline-flex min-h-11 items-center underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-9"
                                                 href="#saldos-por-pares"
                                                 (click)="jumpToPairs($event)"
                                                 >{{ texts.stepsLink }}</a
                                             >
-                                        </p>
+                                        </span>
                                     }
                                 }
                             </li>
                         }
                     </ul>
                 }
-                <p class="font-label text-label-md text-on-surface-variant" data-testid="plan-note">
+                <p class="font-label text-label-sm text-pretty text-on-surface-variant" data-testid="plan-note">
                     {{ texts.planNote }}
                 </p>
                 @if (direct().status === "error") {
                     <zx-alert variant="warning">{{ texts.directFailed }}</zx-alert>
                 }
             } @else {
-                <zx-skeleton kind="list" [rows]="2" />
+                <zx-settlements-skeleton kind="plan" />
             }
         </section>
     `,
@@ -172,7 +172,6 @@ export class SettlePlanComponent {
     readonly retry = output();
 
     protected readonly texts = SETTLEMENT_TEXTS;
-    protected readonly primaryClasses = buttonClasses("primary");
     protected readonly rows = computed<PlanView[]>(() => {
         const plan = this.plan();
         if (plan.status === "error" || plan.data === null) {
@@ -195,7 +194,6 @@ export class SettlePlanComponent {
                     action.kind === "settle"
                         ? { de: row.payment.debtorId, a: row.payment.creditorId, monto: action.amountInCents }
                         : null,
-                mine: debtor.isMe || creditor.isMe,
             };
         });
     });

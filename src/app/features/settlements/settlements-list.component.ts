@@ -4,18 +4,10 @@ import { ActivatedRoute, Router } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import type { ActionContext, SettlementsQuery } from "@app/core/settlements";
-import {
-    buttonClasses,
-    ChipGroupComponent,
-    EmptyStateComponent,
-    ErrorStateComponent,
-    PaginationComponent,
-    SkeletonComponent,
-    TabsComponent,
-    type ChipOption,
-    type TabOption,
-} from "@app/shared";
+import { buttonClasses, EmptyStateComponent, ErrorStateComponent } from "@app/shared";
+import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { SettlementRowComponent } from "./settlement-row.component";
+import { SettlementsFiltersComponent } from "./settlements-filters.component";
 import {
     clampPage,
     parseListParams,
@@ -24,6 +16,7 @@ import {
     type ListView,
     type Participation,
 } from "./settlements-params";
+import { SettlementsSkeletonComponent } from "./settlements-skeleton.component";
 import { SettlementsState } from "./settlements-state.service";
 import { SETTLEMENT_TEXTS } from "./settlements-texts";
 
@@ -35,36 +28,35 @@ const TAB_PREFIX = "settlements-tab";
     selector: "zx-settlements-list",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        ChipGroupComponent,
         EmptyStateComponent,
         ErrorStateComponent,
-        PaginationComponent,
+        MovementsPagerComponent,
         SettlementRowComponent,
-        SkeletonComponent,
-        TabsComponent,
+        SettlementsFiltersComponent,
+        SettlementsSkeletonComponent,
     ],
-    host: { class: "block" },
+    host: { class: "block min-w-0" },
     template: `
         <section
-            class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
-            aria-labelledby="list-heading"
+            class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-md md:p-gutter-lg"
+            [attr.aria-label]="texts.listTitle"
             [attr.aria-busy]="state.list.state().status === 'loading'"
         >
             <h2 id="list-heading" class="font-headline text-title-lg text-on-surface">{{ texts.listTitle }}</h2>
-            <zx-tabs
-                [idPrefix]="tabPrefix"
-                [label]="texts.tabsLabel"
-                [options]="tabOptions"
-                [value]="params().view"
-                (valueChange)="changeView($event)"
+            <zx-settlements-filters
+                [view]="params().view"
+                [participation]="params().participation"
+                [panelId]="panelId"
+                (viewChange)="changeView($event)"
+                (participationChange)="changeParticipation($event)"
             />
-            <zx-chip-group
-                [label]="texts.filterLabel"
-                [options]="chipOptions"
-                [value]="params().participation"
-                (valueChange)="changeParticipation($event)"
-            />
-            <div role="tabpanel" [id]="panelId" tabindex="-1" [attr.aria-labelledby]="tabPrefix + '-' + params().view">
+            <div
+                class="flex min-w-0 flex-col gap-gutter-md"
+                role="tabpanel"
+                [id]="panelId"
+                tabindex="-1"
+                [attr.aria-labelledby]="tabPrefix + '-' + params().view"
+            >
                 @if (state.list.state().status === "error") {
                     <zx-error-state
                         [compact]="true"
@@ -98,27 +90,27 @@ const TAB_PREFIX = "settlements-tab";
                         }
                     } @else {
                         <ul
-                            class="zx-content-in m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
+                            class="zx-content-in m-0 flex list-none flex-col gap-gutter-md p-0"
                             [attr.aria-label]="texts.listRegion"
                         >
                             @for (item of page.data; track item.id; let index = $index) {
-                                <li class="zx-item-in" [style.--zx-index]="stagger(index)">
+                                <li class="zx-item-in min-w-0" [style.--zx-index]="stagger(index)">
                                     <zx-settlement-row [settlement]="item" [ctx]="ctx()" />
                                 </li>
                             }
                         </ul>
                         @if (page.totalPages > 1) {
-                            <zx-pagination
-                                class="mt-gutter-lg"
-                                [page]="page.page"
-                                [totalPages]="page.totalPages"
-                                [label]="texts.paginationLabel"
-                                (pageChange)="goToPage($event)"
-                            />
+                            <div class="flex justify-end" data-testid="settlements-pager">
+                                <zx-movements-pager
+                                    [page]="page.page"
+                                    [totalPages]="page.totalPages"
+                                    (pageChange)="goToPage($event)"
+                                />
+                            </div>
                         }
                     }
                 } @else {
-                    <zx-skeleton kind="list" [rows]="4" />
+                    <zx-settlements-skeleton kind="rows" />
                 }
             </div>
         </section>
@@ -136,15 +128,6 @@ export class SettlementsListComponent {
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly panelId = PANEL_ID;
     protected readonly tabPrefix = TAB_PREFIX;
-    protected readonly tabOptions: readonly TabOption[] = [
-        { value: "pendientes", label: SETTLEMENT_TEXTS.tabPending, controls: PANEL_ID },
-        { value: "cerradas", label: SETTLEMENT_TEXTS.tabClosed, controls: PANEL_ID },
-    ];
-    protected readonly chipOptions: readonly ChipOption[] = [
-        { value: "todas", label: SETTLEMENT_TEXTS.filterAll },
-        { value: "pago", label: SETTLEMENT_TEXTS.filterPaying },
-        { value: "cobro", label: SETTLEMENT_TEXTS.filterCollecting },
-    ];
 
     readonly ctx = input.required<ActionContext>();
 
@@ -181,12 +164,12 @@ export class SettlementsListComponent {
         return Math.min(index, MAX_STAGGER);
     }
 
-    protected changeView(value: string): void {
-        void this.navigate({ ...this.params(), view: value as ListView, page: 1 });
+    protected changeView(value: ListView): void {
+        void this.navigate({ ...this.params(), view: value, page: 1 });
     }
 
-    protected changeParticipation(value: string): void {
-        void this.navigate({ ...this.params(), participation: value as Participation, page: 1 });
+    protected changeParticipation(value: Participation): void {
+        void this.navigate({ ...this.params(), participation: value, page: 1 });
     }
 
     protected clearFilter(): void {

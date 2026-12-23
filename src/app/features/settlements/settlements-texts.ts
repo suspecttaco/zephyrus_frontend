@@ -11,6 +11,11 @@ const lower = (person: Person) => (person.isMe ? "tú" : person.name);
 
 const byActor = (actor: Person) => (actor.isMe ? "ti" : actor.name);
 
+const ANONYMOUS = /^Miembro (·[0-9a-f]{4})$/i;
+
+// En móvil el mockup acorta «Miembro ·30ad» a «·30ad» al decir a quién se debe.
+const shortName = (person: Person) => ANONYMOUS.exec(person.name)?.[1] ?? person.name;
+
 const HISTORY_PHRASES = {
     created: (actor) => `Liquidación creada por ${byActor(actor)}`,
     instant: (actor) => `Saldada al instante por ${byActor(actor)}`,
@@ -31,7 +36,10 @@ export const SETTLEMENT_TEXTS = {
     },
     title: "Saldos, plan mínimo y liquidaciones",
     help: "Saldos por pares, transferencias sugeridas para liquidar todo y seguimiento en cinco estados.",
-    household: (name: string) => `Hogar: ${name}`,
+    kicker: (household: string) => `Hogar · ${household}`,
+    kickerFallback: "Hogar",
+    shellTitle: "Liquidaciones",
+    backToHome: "Volver a hogar",
     refresh: "Actualizar",
     noHouseTitle: "Todavía no tienes un hogar",
     noHouseMessage: "Crea un grupo o pide que te agreguen a uno para registrar pagos entre personas.",
@@ -55,6 +63,12 @@ export const SETTLEMENT_TEXTS = {
             return `Debes a ${creditor.name}`;
         }
         return creditor.isMe ? `${debtor.name} te debe` : `${debtor.name} debe a ${creditor.name}`;
+    },
+    owesMobile: (debtor: Person, creditor: Person) => {
+        if (debtor.isMe) {
+            return `Debes a ${shortName(creditor)}`;
+        }
+        return creditor.isMe ? `${debtor.name} te debe` : `${debtor.name} debe a ${shortName(creditor)}`;
     },
     pair: (debtor: Person, creditor: Person) => `${debtor.name} → ${creditor.name}`,
     settleAria: (debtor: Person, creditor: Person, amount: string) =>
@@ -92,10 +106,7 @@ export const SETTLEMENT_TEXTS = {
     emptyFiltered: "Ninguna liquidación coincide con este filtro",
     emptyFilteredMessage: "Prueba con otra participación o quita el filtro.",
     clearFilter: "Quitar filtro",
-    paginationLabel: "Paginación de liquidaciones",
     newSettlement: "Registrar pago",
-    paidOn: (date: string) => `Pago declarado el ${date}`,
-    verifiedOn: (date: string) => `Verificada el ${date}`,
     createdOn: (date: string) => `Creada el ${date}`,
     yourTurn: {
         notify: "Te toca notificar",
@@ -153,14 +164,19 @@ export const SETTLEMENT_TEXTS = {
     amountFieldFailed: "El monto no es válido.",
 
     detailTitle: "Liquidación",
+    summaryLabel: "Resumen de la liquidación",
+    amountToSettle: "Monto a liquidar",
+    creationDate: "Fecha de creación",
+    stepPending: "Pendiente",
+    stepNone: "—",
+    noteLine: (note: string) => `Nota: ${note}`,
+    rejectedLine: (note: string) => `Motivo: ${note}`,
+    cancelledLine: (note: string) => `Motivo de la cancelación: ${note}`,
+    declareHelp: "Declara el pago cuando hayas realizado la transferencia para pasar a revisión.",
     notFoundTitle: "No encontramos esta liquidación",
     notFoundMessage: "Puede que se haya eliminado o que no pertenezca a ninguno de tus hogares.",
     goToList: "Ir a Liquidaciones",
-    noteLabel: "Nota",
     stepperLabel: "Avance de la liquidación",
-    rejectedNotice: "El pago declarado fue rechazado",
-    rejectedNote: (note: string) => `Motivo: ${note}`,
-    instantNote: "Saldada al instante",
     actionsTitle: "Acciones",
     actingAsManager: "Actúas como administración del hogar.",
     actionLabels: {
