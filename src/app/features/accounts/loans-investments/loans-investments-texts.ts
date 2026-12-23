@@ -29,7 +29,6 @@ export const LI_TEXTS = {
         loans: "Préstamos · Zephyrus",
         loan: "Préstamo · Zephyrus",
         investments: "Inversiones · Zephyrus",
-        newInvestment: "Registrar inversión · Zephyrus",
         investment: "Inversión · Zephyrus",
     },
     working: "Procesando…",
@@ -46,7 +45,6 @@ export const LI_TEXTS = {
         investmentsTitle: "Inversiones",
         investmentsHelp:
             "Fondos que el hogar invierte en conjunto, con los aportes de cada miembro y sus rendimientos.",
-        tabsLabel: "Préstamos e inversiones",
         tabLoans: "Préstamos",
         tabInvestments: "Inversiones",
         registerLoan: "Registrar préstamo",
@@ -180,6 +178,8 @@ export const LI_TEXTS = {
     },
 
     investments: {
+        backToGroup: "Volver al grupo",
+        tabsLabel: "Vistas de préstamos e inversiones",
         listTitle: "Lista de inversiones",
         listRegion: "Inversiones del hogar",
         emptyList: "Todavía no hay inversiones en este hogar",
@@ -196,6 +196,9 @@ export const LI_TEXTS = {
     investmentForm: {
         title: "Registrar inversión",
         nameLabel: "Nombre",
+        namePlaceholder: "Ej. Fondo de emergencia familiar",
+        ratePlaceholder: "10.5",
+        viewCreated: "Ver inversión",
         rateLabel: "Rendimiento esperado anual (opcional)",
         rateHint: "Es solo una referencia: no se calcula ni se abona nada automáticamente.",
         rateSuffix: "%",
@@ -228,7 +231,9 @@ export const LI_TEXTS = {
         byMemberEmpty: "Todavía no hay aportes de ningún miembro.",
         share: (percent: number) => `${String(percent)} %`,
         truncated: "Se muestran los primeros 1,000 aportes: las proporciones son aproximadas.",
+        summaryLabel: "Resumen de inversión",
         tabsLabel: "Aportes y rendimientos",
+        historyLabel: "Historial de inversión",
         tabContributions: "Aportes",
         tabReturns: "Rendimientos",
         contributionsTotal: (count: number) => plural(count, "aporte", "aportes"),
@@ -240,7 +245,6 @@ export const LI_TEXTS = {
         contributionsPagination: "Paginación de aportes",
         returnsPagination: "Paginación de rendimientos",
         noDescription: "Sin descripción",
-        registeredBy: (name: string) => `Registró ${name}`,
         contributedBy: (name: string) => `Aportó ${name}`,
         notice: "Los aportes se descuentan de tu cuenta como un egreso. Los rendimientos son un registro del hogar: no mueven dinero de ninguna cuenta.",
         refreshNote: "Las inversiones no se actualizan solas: usa «Actualizar» para ver cambios de otras personas.",

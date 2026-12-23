@@ -41,6 +41,7 @@ const form = (page: Page) => page.getByRole("dialog");
 // En escritorio los chips, el paginador y las pestañas calcan el mockup; en móvil todo mide 44 px.
 const desktopMin = (project: string, minimum: number) => (project === "mobile" ? {} : { minimum });
 const NEW_LOAN = /\/prestamos\(modal:prestamo\/nuevo\)$/;
+const NEW_INVESTMENT = /\/inversiones\(modal:inversion\/nueva\)$/;
 const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true });
 
 async function open(page: Page, user: TestUser, url: string) {
@@ -95,6 +96,12 @@ async function created(page: Page) {
     await expect(toast(page, "Préstamo registrado.").first()).toBeVisible();
 }
 
+async function registered(page: Page) {
+    await expect(form(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/inversiones$/);
+    await expect(toast(page, "Inversión registrada.").first()).toBeVisible();
+}
+
 test.describe("E1 menú y marco", () => {
     test("R1: el menú lleva a /prestamos y /inversiones con aria-current, la pestaña conserva el hogar y los ids inválidos no piden nada", async ({
         page,
@@ -112,7 +119,7 @@ test.describe("E1 menú y marco", () => {
         await expect(page).toHaveURL("/inversiones");
         await expect(page).toHaveTitle("Inversiones · Zephyrus");
         await expect(page.getByRole("heading", { name: "Inversiones", level: 1 })).toBeVisible();
-        await expect(page.getByText("Hogar: Familia Gómez")).toBeVisible();
+        await expect(page.getByTestId("investments-kicker")).toHaveText("Hogar · Familia Gómez");
         await expectNavCurrent(page, "Inversiones");
         const asked: string[] = [];
         page.on("request", (req) => asked.push(new URL(req.url()).pathname));
@@ -125,7 +132,7 @@ test.describe("E1 menú y marco", () => {
         await expect(page).toHaveURL(/\/prestamos$/);
         await page.goto("/inversiones?hogar=basura");
         await expect(page).toHaveURL(/\/inversiones$/);
-        await expect(page.getByText("Hogar: Familia Gómez")).toBeVisible();
+        await expect(page.getByTestId("investments-kicker")).toHaveText("Hogar · Familia Gómez");
     });
 });
 
@@ -604,7 +611,9 @@ test.describe("E5 inversiones: alta y lista", () => {
         await open(page, s.ana, "/inversiones");
         await expect(page.getByText("Todavía no hay inversiones en este hogar")).toBeVisible();
         await page.getByRole("link", { name: "Registrar inversión" }).first().click();
-        await expect(page).toHaveURL("/inversiones/nueva");
+        await expect(page).toHaveURL(NEW_INVESTMENT);
+        await expect(form(page).getByRole("heading", { name: "Registrar inversión" })).toBeVisible();
+        await expect(form(page).getByText("Hogar: Familia Gómez")).toBeVisible();
         const first = page.waitForRequest(
             (req) => req.method() === "POST" && req.url().endsWith("/api/v1/inversiones"),
         );
@@ -612,9 +621,10 @@ test.describe("E5 inversiones: alta y lista", () => {
         await page.getByLabel("Rendimiento esperado").fill("10.5");
         await page.getByTestId("submit").click();
         expect((await first).postDataJSON()).toMatchObject({ name: "Fondo CETES", expectedReturn: 10.5 });
-        await expect(page).toHaveURL(/\/inversiones\/[0-9a-f-]{36}$/);
-        await expect(toast(page, "Inversión registrada.")).toBeVisible();
-        await page.goto("/inversiones/nueva");
+        await registered(page);
+        await expect(cards(page)).toHaveCount(1);
+        await expect(page.getByRole("link", { name: "Ver inversión" })).toBeVisible();
+        await page.getByTestId("register").click();
         const second = page.waitForRequest(
             (req) => req.method() === "POST" && req.url().endsWith("/api/v1/inversiones"),
         );
@@ -622,8 +632,7 @@ test.describe("E5 inversiones: alta y lista", () => {
         await page.getByTestId("submit").click();
         const body = (await second).postDataJSON() as Record<string, unknown>;
         expect("expectedReturn" in body).toBe(false);
-        await expect(page).toHaveURL(/\/inversiones\/[0-9a-f-]{36}$/);
-        await page.goto("/inversiones");
+        await registered(page);
         await expect(cards(page)).toHaveCount(2);
         const withRate = cards(page).filter({ hasText: "10.5 % anual" });
         await expect(withRate).toHaveCount(1);
@@ -656,30 +665,86 @@ test.describe("E5 inversiones: alta y lista", () => {
         expect(writes.urls).toEqual([]);
         await page.getByLabel("Nombre").fill("a".repeat(120));
         await page.getByTestId("submit").click();
-        await expect(page).toHaveURL(/\/inversiones\/[0-9a-f-]{36}$/);
+        await registered(page);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test("R8, R9: el miembro y la lectora no ven «Registrar inversión» y por URL directa vuelven con el aviso", async ({
+    test("R3, R9: el miembro y la lectora no ven «Registrar inversión» y por URL directa ven el aviso en el modal", async ({
         page,
         request,
     }) => {
         const s = await scenario(page, request);
+        const writes = trackWrites(page);
         await open(page, s.luis, "/inversiones");
         await expect(page.getByRole("link", { name: "Registrar inversión" })).toHaveCount(0);
         await expect(page.getByTestId("only-admin")).toContainText(
             "Solo la administración del hogar registra inversiones",
         );
         await page.goto("/inversiones/nueva");
+        await expect(page).toHaveURL(NEW_INVESTMENT);
+        await expect(form(page).getByTestId("read-only")).toContainText(
+            "Solo la administración del hogar puede registrar inversiones.",
+        );
+        await expect(page.getByTestId("submit")).toHaveCount(0);
+        await form(page).getByRole("button", { name: "Cerrar", exact: true }).click();
+        await expect(form(page)).toHaveCount(0);
         await expect(page).toHaveURL(/\/inversiones$/);
-        await expect(toast(page, "Solo la administración del hogar puede registrar inversiones.")).toBeVisible();
+        expect(writes.urls).toEqual([]);
     });
 
-    test("R9: la lectora por URL directa vuelve a /inversiones con el aviso", async ({ page, request }) => {
+    test("R3, R9: la lectora por URL directa ve el aviso, sin formulario enviable", async ({ page, request }) => {
         const s = await scenario(page, request);
         await open(page, s.rea, "/inversiones/nueva");
+        await expect(page).toHaveURL(NEW_INVESTMENT);
+        await expect(form(page).getByTestId("read-only")).toBeVisible();
+        await expect(page.getByTestId("submit")).toHaveCount(0);
+    });
+
+    test("R3: el enlace anterior conserva la query, «atrás» no reabre el modal y cerrar con datos pide descartar", async ({
+        page,
+        request,
+    }) => {
+        const s = await scenario(page, request);
+        await open(page, s.ana, "/inversiones/nueva?pagina=1");
+        await expect(form(page).getByRole("button", { name: "Volver a inversiones" })).toBeVisible();
+        await form(page).getByRole("button", { name: "Volver a inversiones" }).click();
+        await expect(form(page)).toHaveCount(0);
         await expect(page).toHaveURL(/\/inversiones$/);
-        await expect(toast(page, "Solo la administración del hogar puede registrar inversiones.")).toBeVisible();
+        await page.getByTestId("register").click();
+        await page.getByLabel("Nombre").fill("Sin registrar");
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("alertdialog")).toContainText("¿Descartar la inversión?");
+        await page.getByRole("button", { name: "Descartar", exact: true }).click();
+        await expect(page.getByLabel("Nombre")).toHaveCount(0);
+        await page.goBack();
+        await expect(page.getByLabel("Nombre")).toHaveCount(0);
+    });
+
+    test("R3: a 412 px el alta es hoja inferior y a 360 px un nombre de 120 caracteres sin espacios no desborda", async ({
+        page,
+        request,
+    }) => {
+        const s = await scenario(page, request);
+        const inv = await createInvestmentViaApi(request, s.ana, { groupId: s.group.id, name: "n".repeat(120) });
+        expect(inv.status).toBe(201);
+        await page.setViewportSize({ width: 360, height: 800 });
+        await open(page, s.ana, "/inversiones");
+        await expect(cards(page)).toHaveCount(1);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await page.goto(`/inversiones/${inv.id}`);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await page.goto("/inversiones");
+        await page.setViewportSize({ width: 412, height: 900 });
+        await page.getByTestId("register").click();
+        await expect(page.getByLabel("Nombre")).toBeVisible();
+        await expect
+            .poll(async () => {
+                const box = await page.locator("zx-modal-frame").boundingBox();
+                return box ? [Math.round(box.width), Math.round(box.y + box.height)] : null;
+            })
+            .toEqual([412, 900]);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
     test("R8, R17: con rendimiento negativo la tarjeta muestra icono, signo y «Pérdida»", async ({ page, request }) => {
@@ -699,7 +764,7 @@ test.describe("E5 inversiones: alta y lista", () => {
         await open(page, s.ana, "/inversiones/nueva");
         await page.getByLabel("Nombre").fill("Repetido");
         await page.getByTestId("submit").click();
-        await expect(page).toHaveURL(/\/inversiones\/[0-9a-f-]{36}$/);
+        await registered(page);
         const list = await listInvestmentsViaApi(request, s.ana, s.group.id);
         expect(list.data.filter((item) => item.name === "Repetido")).toHaveLength(2);
     });
@@ -879,9 +944,9 @@ test.describe("E7 rendimientos", () => {
         await tab(page, "Rendimientos").click();
         const returns = page.getByTestId("return-row");
         await expect(returns).toHaveCount(2);
-        await expect(returns.first().getByTestId("return-label")).toHaveText("Pérdida");
-        await expect(returns.first().getByTestId("return-amount")).toContainText("−$200.00");
-        await expect(returns.last().getByTestId("return-label")).toHaveText("Ganancia");
+        await expect(returns.first().getByTestId("return-amount")).toHaveText("−$200.00");
+        await expect(returns.last().getByTestId("return-amount")).toHaveText("+$500.00");
+        await expect(returns.getByTestId("return-label")).toHaveCount(0);
         expect((await getInvestmentViaApi(request, s.ana, id)).totalReturnInCents).toBe(30_000);
         expect(await balanceOf(request, s.ana, s.debit.ana.id)).toBe(before);
     });
@@ -963,10 +1028,11 @@ test.describe("E8 errores y doble envío sin clave", () => {
         await page.goto("/inversiones/nueva");
         await page.getByLabel("Nombre").fill("Doble inversión");
         await page.getByTestId("submit").dblclick();
-        await expect(page).toHaveURL(/\/inversiones\/[0-9a-f-]{36}$/);
+        await registered(page);
         const investments = await listInvestmentsViaApi(request, s.ana, s.group.id);
         expect(investments.data.filter((item) => item.name === "Doble inversión")).toHaveLength(1);
         const invId = investments.data[0]?.id ?? "";
+        await page.goto(`/inversiones/${invId}`);
         await page.getByTestId("open-return").click();
         await page.getByLabel("Monto", { exact: true }).fill("1.00");
         await page.getByTestId("return-confirm").dblclick();
@@ -1356,10 +1422,18 @@ test.describe("E11 movimiento y accesibilidad", () => {
         await expectTouchTarget(page.getByTestId("submit"), { axis: "height" });
         await expectTouchTarget(form(page).getByRole("button", { name: "Volver a préstamos" }), { axis: "height" });
         await page.goto(`/inversiones/${inv.id}`);
-        await expectTouchTarget(tab(page, "Rendimientos"), { axis: "height" });
+        await expectTouchTarget(tab(page, "Rendimientos"), segment);
         await page.getByTestId("open-contribute").click();
         await expectTouchTarget(page.getByRole("radio", { name: /Nómina Luis/ }), { axis: "height" });
         await expectTouchTarget(page.getByTestId("contribute-confirm"), { axis: "height" });
+        await page.context().clearCookies();
+        await page.evaluate(() => {
+            sessionStorage.clear();
+            localStorage.clear();
+        });
+        await open(page, s.ana, "/inversiones/nueva");
+        await expectTouchTarget(page.getByTestId("submit"), { axis: "height" });
+        await expectTouchTarget(form(page).getByRole("button", { name: "Volver a inversiones" }), { axis: "height" });
     });
 
     test("R19: el alta de préstamo se recorre con Tab y Enter envía; el panel de abono y el de aporte se manejan con teclado", async ({
@@ -1559,7 +1633,10 @@ test.describe("cierre de la tabla R → aserción", () => {
         await page.goto(`/prestamos/${id}`);
         await expectTouchTarget(page.getByTestId("liquidate"), { axis: "height" });
         await page.goto(`/inversiones/${inv.id}`);
-        await expectTouchTarget(tab(page, "Aportes"), { axis: "height" });
+        await expectTouchTarget(tab(page, "Aportes"), {
+            axis: "height",
+            ...desktopMin(test.info().project.name, 36),
+        });
         await page.getByTestId("open-return").click();
         await expectTouchTarget(page.getByRole("radio", { name: "Ganancia" }), { axis: "height" });
         await expectTouchTarget(page.getByRole("radio", { name: "Pérdida" }), { axis: "height" });

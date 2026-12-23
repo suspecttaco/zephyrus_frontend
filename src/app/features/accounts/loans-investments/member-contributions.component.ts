@@ -30,7 +30,7 @@ import { personOf } from "./person";
     host: { class: "block" },
     template: `
         <section
-            class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
+            class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
             aria-labelledby="member-contributions-heading"
             [attr.aria-busy]="state().status === 'loading'"
         >
@@ -48,35 +48,30 @@ import { personOf } from "./person";
                     <ul class="m-0 flex list-none flex-col gap-gutter-md p-0" [attr.aria-label]="texts.byMemberRegion">
                         @for (row of totals().rows; track row.userId; let index = $index) {
                             <li
-                                class="zx-item-in flex flex-col gap-gutter-xs"
+                                class="zx-item-in flex flex-col gap-gutter-sm"
                                 [style.--zx-index]="index"
                                 data-testid="member-row"
                             >
-                                <span class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                                <span class="flex flex-wrap items-center justify-between gap-gutter-md">
                                     <span class="flex min-w-0 items-center gap-gutter-sm">
                                         <zx-avatar
-                                            size="sm"
+                                            size="row"
                                             [name]="person(row.userId).known ? person(row.userId).name : null"
-                                            [tone]="person(row.userId).known ? 'primary' : 'neutral'"
+                                            [tone]="person(row.userId).known ? 'primary' : 'muted'"
                                         />
                                         <span
-                                            class="font-title text-title-md text-on-surface [overflow-wrap:anywhere]"
+                                            class="font-label text-title-md text-on-surface [overflow-wrap:anywhere]"
                                             data-testid="member-name"
                                             >{{ person(row.userId).name }}</span
                                         >
                                     </span>
-                                    <span class="flex items-baseline gap-gutter-sm">
-                                        <span
-                                            class="font-mono text-mono-md tabular-nums text-on-surface"
-                                            data-testid="member-amount"
-                                            [zxValueFlash]="row.amountInCents"
-                                            >{{ row.amountInCents | zxMoney }}</span
-                                        >
-                                        <span
-                                            class="font-label text-label-lg text-on-surface-variant"
-                                            data-testid="member-share"
-                                            >{{ texts.share(row.percent) }}</span
-                                        >
+                                    <span class="font-mono text-body-md tabular-nums text-on-surface">
+                                        <span data-testid="member-amount" [zxValueFlash]="row.amountInCents">{{
+                                            row.amountInCents | zxMoney
+                                        }}</span>
+                                        &ngsp;<span class="text-on-surface-variant" data-testid="member-share">{{
+                                            texts.share(row.percent)
+                                        }}</span>
                                     </span>
                                 </span>
                                 <zx-progress-bar

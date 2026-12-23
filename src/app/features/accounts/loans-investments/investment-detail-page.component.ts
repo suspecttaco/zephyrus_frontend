@@ -16,24 +16,22 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError, describeApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { isUuid, MemberDirectory } from "@app/core/groups";
+import { ActiveGroup, isUuid, MemberDirectory } from "@app/core/groups";
 import {
     AlertComponent,
     Block,
     ButtonComponent,
     buttonClasses,
-    CardDirective,
     ConfirmDialogService,
     ErrorStateComponent,
     formatMoney,
     leavePane,
     MoneyPipe,
-    PageHeaderComponent,
+    SectionTabsComponent,
     SkeletonComponent,
-    TabsComponent,
     ToastService,
     ValueFlashDirective,
-    type TabOption,
+    type SectionTab,
 } from "@app/shared";
 import type { Account } from "../account-model";
 import { AccountsApi } from "../accounts-api.service";
@@ -69,8 +67,11 @@ import { ReturnsListComponent } from "./returns-list.component";
 import { ReturnValueComponent } from "./return-value.component";
 
 const BACK_LINK =
-    "inline-flex min-h-11 w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-on-surface-variant " +
-    "hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    "inline-flex min-h-11 w-fit items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant transition duration-state-change " +
+    "hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-0";
+const REFRESH =
+    "inline-flex min-h-11 shrink-0 items-center justify-center gap-gutter-xs self-start whitespace-nowrap rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-lg text-on-surface transition duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:self-center";
+const CARD = "flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg";
 const TAB_PREFIX = "investment-tab";
 
 interface Notice {
@@ -87,240 +88,277 @@ type Panel = "contribute" | "return";
     imports: [
         AlertComponent,
         ButtonComponent,
-        CardDirective,
         ContributePanelComponent,
         ContributionsListComponent,
         ErrorStateComponent,
         InvestmentStatusComponent,
         MemberContributionsComponent,
         MoneyPipe,
-        PageHeaderComponent,
         ReturnPanelComponent,
         ReturnsListComponent,
         ReturnValueComponent,
         RouterLink,
         SkeletonComponent,
-        TabsComponent,
+        SectionTabsComponent,
         ValueFlashDirective,
     ],
-    host: { class: "flex flex-col gap-gutter-lg" },
+    host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
-        <a [class]="backClasses" routerLink="/inversiones">
-            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
-            {{ shared.backToInvestments }}
-        </a>
+        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
+            <a [class]="backClasses" routerLink="/inversiones">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+                {{ shared.backToInvestments }}
+            </a>
 
-        @if (invalidId) {
-            <zx-error-state
-                icon="search_off"
-                [title]="texts.notFoundTitle"
-                [message]="texts.notFoundMessage"
-                [retryable]="false"
-            >
-                <a [class]="secondaryClasses" routerLink="/inversiones">{{ texts.goToList }}</a>
-            </zx-error-state>
-        } @else if (forbidden()) {
-            <zx-error-state
-                icon="lock"
-                [title]="texts.noAccessTitle"
-                [message]="texts.noAccessMessage"
-                [retryable]="false"
-            >
-                <a [class]="secondaryClasses" routerLink="/inversiones">{{ texts.goToList }}</a>
-            </zx-error-state>
-        } @else if (state.investment.state().status === "error") {
-            <zx-error-state [error]="state.investment.state().error" (retry)="state.reloadInvestment()" />
-        } @else if (investment(); as data) {
-            <zx-page-header [title]="data.name">
-                <button
-                    zxPageActions
-                    type="button"
-                    data-testid="refresh"
-                    [class]="secondaryClasses"
-                    [attr.aria-busy]="state.busy() ? 'true' : null"
-                    (click)="refreshAll()"
+            @if (invalidId) {
+                <zx-error-state
+                    icon="search_off"
+                    [title]="texts.notFoundTitle"
+                    [message]="texts.notFoundMessage"
+                    [retryable]="false"
                 >
-                    <span
-                        class="material-symbols-outlined text-title-md"
-                        [class.animate-spin]="state.busy()"
-                        [class.motion-reduce:animate-none]="state.busy()"
-                        aria-hidden="true"
-                        >refresh</span
-                    >
-                    {{ shared.refresh }}
-                </button>
-            </zx-page-header>
-
-            <section zxCard class="zx-item-in flex flex-col gap-gutter-md" style="--zx-index: 1">
-                <zx-investment-status [status]="data.status" />
-                <div class="grid grid-cols-1 gap-gutter-md sm:grid-cols-3">
-                    <span class="flex flex-col gap-gutter-xs">
-                        <span class="font-label text-label-md text-on-surface-variant">{{ texts.invested }}</span>
-                        <span
-                            class="font-mono text-headline-md tabular-nums text-on-surface"
-                            data-testid="detail-invested"
-                            [zxValueFlash]="data.investedInCents"
-                            >{{ data.investedInCents | zxMoney }}</span
-                        >
-                    </span>
-                    <span class="flex flex-col gap-gutter-xs">
-                        <span class="font-label text-label-md text-on-surface-variant">{{ texts.returns }}</span>
-                        <zx-return-value [amount]="data.totalReturnInCents" data-testid="detail-returns" />
-                    </span>
-                    @if (data.expectedReturn !== null) {
-                        <span class="flex flex-col gap-gutter-xs">
-                            <span class="font-label text-label-md text-on-surface-variant">{{ texts.expected }}</span>
-                            <span class="font-mono text-mono-md tabular-nums" data-testid="detail-rate">{{
-                                texts.expectedValue(rateText(data.expectedReturn))
-                            }}</span>
-                        </span>
-                    }
-                </div>
-                <zx-alert variant="info" icon="info" data-testid="investment-notice">{{ texts.notice }}</zx-alert>
-            </section>
-
-            <section zxCard class="flex flex-col gap-gutter-md" aria-labelledby="investment-actions-heading">
-                <h2 id="investment-actions-heading" class="font-headline text-title-lg text-on-surface">
-                    {{ texts.actionsTitle }}
-                </h2>
-                @if (roleState() === "failed") {
-                    <zx-error-state
-                        [compact]="true"
-                        [title]="frame.rosterError"
-                        [message]="unknown.review"
-                        (retry)="retryRoster()"
-                        data-testid="roster-error"
-                    />
-                }
-                @if (roleKnown()) {
-                    @if (!mayContribute()) {
-                        <p class="m-0 text-body-md text-on-surface-variant" data-testid="contribute-hint">
-                            {{ texts.contribute.cannot }}
-                        </p>
-                    }
-                    @if (!mayReturn()) {
-                        <p class="m-0 text-body-md text-on-surface-variant" data-testid="return-hint">
-                            {{ texts.returnPanel.cannot }}
-                        </p>
-                    }
-                }
-                @if (mayContribute() || mayReturn()) {
-                    <div
-                        class="flex flex-col gap-gutter-sm sm:flex-row sm:flex-wrap"
-                        role="group"
-                        [attr.aria-label]="texts.actionsTitle"
-                    >
-                        @if (mayContribute()) {
-                            <button
-                                #openContribute
-                                zxButton
-                                type="button"
-                                data-testid="open-contribute"
-                                [attr.aria-expanded]="panel() === 'contribute'"
-                                [loading]="busy() === 'contribute'"
-                                [loadingLabel]="shared.working"
-                                [blocked]="busy() === 'return'"
-                                (click)="toggle('contribute')"
+                    <a [class]="secondaryClasses" routerLink="/inversiones">{{ texts.goToList }}</a>
+                </zx-error-state>
+            } @else if (forbidden()) {
+                <zx-error-state
+                    icon="lock"
+                    [title]="texts.noAccessTitle"
+                    [message]="texts.noAccessMessage"
+                    [retryable]="false"
+                >
+                    <a [class]="secondaryClasses" routerLink="/inversiones">{{ texts.goToList }}</a>
+                </zx-error-state>
+            } @else if (state.investment.state().status === "error") {
+                <zx-error-state [error]="state.investment.state().error" (retry)="state.reloadInvestment()" />
+            } @else if (investment(); as data) {
+                <section class="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex min-w-0 flex-col gap-gutter-xs">
+                        @if (kicker(); as text) {
+                            <span
+                                class="font-label text-label-md uppercase tracking-wider text-on-surface-variant [overflow-wrap:anywhere]"
+                                data-testid="investment-kicker"
+                                >{{ text }}</span
                             >
-                                {{ texts.contribute.open }}
-                            </button>
                         }
-                        @if (mayReturn()) {
-                            <button
-                                #openReturn
-                                zxButton
-                                type="button"
-                                variant="secondary"
-                                data-testid="open-return"
-                                [attr.aria-expanded]="panel() === 'return'"
-                                [loading]="busy() === 'return'"
-                                [loadingLabel]="shared.working"
-                                [blocked]="busy() === 'contribute'"
-                                (click)="toggle('return')"
+                        <h1
+                            class="font-headline text-headline-lg text-balance text-on-surface [overflow-wrap:anywhere]"
+                        >
+                            {{ data.name }}
+                        </h1>
+                    </div>
+                    <button
+                        type="button"
+                        data-testid="refresh"
+                        [class]="refreshClasses"
+                        [attr.aria-busy]="state.busy() ? 'true' : null"
+                        (click)="refreshAll()"
+                    >
+                        <span
+                            class="material-symbols-outlined text-[18px]"
+                            [class.animate-spin]="state.busy()"
+                            [class.motion-reduce:animate-none]="state.busy()"
+                            aria-hidden="true"
+                            >refresh</span
+                        >
+                        <span>{{ shared.refresh }}</span>
+                    </button>
+                </section>
+
+                <section
+                    [class]="cardClasses + ' zx-item-in'"
+                    style="--zx-index: 1"
+                    [attr.aria-label]="texts.summaryLabel"
+                >
+                    <div>
+                        <zx-investment-status [status]="data.status" />
+                    </div>
+                    <div class="grid grid-cols-1 gap-gutter-md sm:grid-cols-3">
+                        <span class="flex min-w-0 flex-col gap-1">
+                            <span class="font-label text-label-sm text-on-surface-variant">{{ texts.invested }}</span>
+                            <span
+                                class="font-mono text-headline-md font-medium tabular-nums text-on-surface [overflow-wrap:anywhere]"
+                                data-testid="detail-invested"
+                                [zxValueFlash]="data.investedInCents"
+                                >{{ data.investedInCents | zxMoney }}</span
                             >
-                                {{ texts.returnPanel.open }}
-                            </button>
+                        </span>
+                        <span class="flex min-w-0 flex-col gap-1">
+                            <span class="font-label text-label-sm text-on-surface-variant">{{ texts.returns }}</span>
+                            <zx-return-value [amount]="data.totalReturnInCents" data-testid="detail-returns" />
+                        </span>
+                        @if (data.expectedReturn !== null) {
+                            <span class="flex min-w-0 flex-col gap-1">
+                                <span class="font-label text-label-sm text-on-surface-variant">{{
+                                    texts.expected
+                                }}</span>
+                                <span
+                                    class="font-label text-title-md tabular-nums text-on-surface"
+                                    data-testid="detail-rate"
+                                    >{{ texts.expectedValue(rateText(data.expectedReturn)) }}</span
+                                >
+                            </span>
                         }
                     </div>
-                    <zx-contribute-panel
-                        [open]="panel() === 'contribute'"
-                        [busy]="busy() === 'contribute'"
-                        [accounts]="accounts.state().data"
-                        [loadFailed]="accounts.state().status === 'error'"
-                        [amountError]="amountError()"
-                        [accountError]="accountError()"
-                        (contribute)="contribute($event)"
-                        (closed)="closePanel()"
-                        (retryAccounts)="loadAccounts()"
-                    />
-                    <zx-return-panel
-                        [open]="panel() === 'return'"
-                        [busy]="busy() === 'return'"
-                        (register)="registerReturn($event)"
-                        (closed)="closePanel()"
-                    />
-                }
-                <div class="grid empty:hidden" aria-live="polite" data-testid="notice-region">
-                    @if (notice(); as current) {
-                        <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
-                            <div class="flex min-h-0 flex-col gap-gutter-sm">
-                                <zx-alert [variant]="current.variant" data-testid="notice">{{ current.text }}</zx-alert>
-                                @if (current.review) {
-                                    <button
-                                        type="button"
-                                        class="w-fit"
-                                        [class]="secondaryClasses"
-                                        data-testid="review"
-                                        (click)="review()"
-                                    >
-                                        {{ unknown.review }}
-                                    </button>
-                                }
-                            </div>
+                    <p
+                        class="m-0 flex items-center gap-gutter-sm rounded-md border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm"
+                        data-testid="investment-notice"
+                    >
+                        <span
+                            class="material-symbols-outlined shrink-0 text-[18px] text-on-surface-variant"
+                            aria-hidden="true"
+                            >info</span
+                        >
+                        <span class="font-label text-label-md text-on-surface-variant">{{ texts.notice }}</span>
+                    </p>
+                </section>
+
+                <section [class]="cardClasses" aria-labelledby="investment-actions-heading">
+                    <h2 id="investment-actions-heading" class="font-headline text-title-lg text-on-surface">
+                        {{ texts.actionsTitle }}
+                    </h2>
+                    @if (roleState() === "failed") {
+                        <zx-error-state
+                            [compact]="true"
+                            [title]="frame.rosterError"
+                            [message]="unknown.review"
+                            (retry)="retryRoster()"
+                            data-testid="roster-error"
+                        />
+                    }
+                    @if (roleKnown()) {
+                        @if (!mayContribute()) {
+                            <p class="m-0 text-body-md text-on-surface-variant" data-testid="contribute-hint">
+                                {{ texts.contribute.cannot }}
+                            </p>
+                        }
+                        @if (!mayReturn()) {
+                            <p class="m-0 text-body-md text-on-surface-variant" data-testid="return-hint">
+                                {{ texts.returnPanel.cannot }}
+                            </p>
+                        }
+                    }
+                    @if (mayContribute() || mayReturn()) {
+                        <div
+                            class="flex flex-wrap items-center gap-gutter-sm"
+                            role="group"
+                            [attr.aria-label]="texts.actionsTitle"
+                        >
+                            @if (mayContribute()) {
+                                <button
+                                    #openContribute
+                                    zxButton
+                                    type="button"
+                                    class="rounded-full! px-gutter-lg!"
+                                    data-testid="open-contribute"
+                                    [attr.aria-expanded]="panel() === 'contribute'"
+                                    [loading]="busy() === 'contribute'"
+                                    [loadingLabel]="shared.working"
+                                    [blocked]="busy() === 'return'"
+                                    (click)="toggle('contribute')"
+                                >
+                                    {{ texts.contribute.open }}
+                                </button>
+                            }
+                            @if (mayReturn()) {
+                                <button
+                                    #openReturn
+                                    zxButton
+                                    type="button"
+                                    variant="secondary"
+                                    class="rounded-full! px-gutter-lg!"
+                                    data-testid="open-return"
+                                    [attr.aria-expanded]="panel() === 'return'"
+                                    [loading]="busy() === 'return'"
+                                    [loadingLabel]="shared.working"
+                                    [blocked]="busy() === 'contribute'"
+                                    (click)="toggle('return')"
+                                >
+                                    {{ texts.returnPanel.open }}
+                                </button>
+                            }
                         </div>
+                        <zx-contribute-panel
+                            [open]="panel() === 'contribute'"
+                            [busy]="busy() === 'contribute'"
+                            [accounts]="accounts.state().data"
+                            [loadFailed]="accounts.state().status === 'error'"
+                            [amountError]="amountError()"
+                            [accountError]="accountError()"
+                            (contribute)="contribute($event)"
+                            (closed)="closePanel()"
+                            (retryAccounts)="loadAccounts()"
+                        />
+                        <zx-return-panel
+                            [open]="panel() === 'return'"
+                            [busy]="busy() === 'return'"
+                            (register)="registerReturn($event)"
+                            (closed)="closePanel()"
+                        />
                     }
-                </div>
-            </section>
+                    <div class="grid empty:hidden" aria-live="polite" data-testid="notice-region">
+                        @if (notice(); as current) {
+                            <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
+                                <div class="flex min-h-0 flex-col gap-gutter-sm">
+                                    <zx-alert [variant]="current.variant" data-testid="notice">{{
+                                        current.text
+                                    }}</zx-alert>
+                                    @if (current.review) {
+                                        <button
+                                            type="button"
+                                            class="w-fit"
+                                            [class]="secondaryClasses"
+                                            data-testid="review"
+                                            (click)="review()"
+                                        >
+                                            {{ unknown.review }}
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </section>
 
-            <zx-member-contributions
-                [state]="state.aggregate.state()"
-                [investedInCents]="data.investedInCents"
-                (retry)="state.reloadAggregate()"
-            />
-
-            <section
-                class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
-                aria-labelledby="investment-lists-heading"
-            >
-                <h2 id="investment-lists-heading" class="font-headline text-title-lg text-on-surface">
-                    {{ texts.tabsLabel }}
-                </h2>
-                <zx-tabs
-                    [idPrefix]="tabPrefix"
-                    [label]="texts.tabsLabel"
-                    [options]="tabOptions"
-                    [value]="params().view"
-                    (valueChange)="changeView($event)"
+                <zx-member-contributions
+                    [state]="state.aggregate.state()"
+                    [investedInCents]="data.investedInCents"
+                    (retry)="state.reloadAggregate()"
                 />
-                <div role="tabpanel" id="investment-panel" [attr.aria-labelledby]="tabPrefix + '-' + params().view">
-                    @if (params().view === "aportes") {
-                        <zx-contributions-list
-                            [state]="state.contributions.state()"
-                            (retry)="state.reloadContributions()"
-                            (pageChange)="goToPage($event)"
-                        />
-                    } @else {
-                        <zx-returns-list
-                            [state]="state.returns.state()"
-                            (retry)="state.reloadReturns()"
-                            (pageChange)="goToPage($event)"
-                        />
-                    }
-                </div>
-            </section>
-        } @else {
-            <zx-skeleton kind="card" [rows]="4" />
-        }
+
+                <section [class]="cardClasses" aria-labelledby="investment-lists-heading">
+                    <h2 id="investment-lists-heading" class="font-headline text-title-lg text-on-surface">
+                        {{ texts.tabsLabel }}
+                    </h2>
+                    <zx-section-tabs
+                        shape="segmented"
+                        [idPrefix]="tabPrefix"
+                        [active]="params().view"
+                        [items]="tabs"
+                        [ariaLabel]="texts.historyLabel"
+                        panelId="investment-panel"
+                    />
+                    <div role="tabpanel" id="investment-panel" [attr.aria-labelledby]="tabPrefix + '-' + params().view">
+                        @if (params().view === "aportes") {
+                            <zx-contributions-list
+                                class="zx-content-in"
+                                [state]="state.contributions.state()"
+                                (retry)="state.reloadContributions()"
+                                (pageChange)="goToPage($event)"
+                            />
+                        } @else {
+                            <zx-returns-list
+                                class="zx-content-in"
+                                [state]="state.returns.state()"
+                                (retry)="state.reloadReturns()"
+                                (pageChange)="goToPage($event)"
+                            />
+                        }
+                    </div>
+                </section>
+            } @else {
+                <zx-skeleton kind="card" [rows]="4" />
+            }
+        </div>
     `,
 })
 export class InvestmentDetailPageComponent {
@@ -333,6 +371,7 @@ export class InvestmentDetailPageComponent {
     private readonly router = inject(Router);
     private readonly route = inject(ActivatedRoute);
     private readonly injector = inject(Injector);
+    private readonly active = inject(ActiveGroup);
     private readonly investmentId = this.route.snapshot.paramMap.get("id") ?? "";
     private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
     private readonly openContribute = viewChild<unknown, ElementRef<HTMLButtonElement>>("openContribute", {
@@ -346,12 +385,10 @@ export class InvestmentDetailPageComponent {
     protected readonly frame = LI_TEXTS.frame;
     protected readonly unknown = LI_TEXTS.unknown;
     protected readonly backClasses = BACK_LINK;
+    protected readonly refreshClasses = REFRESH;
+    protected readonly cardClasses = CARD;
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly tabPrefix = TAB_PREFIX;
-    protected readonly tabOptions: readonly TabOption[] = [
-        { value: "aportes", label: LI_TEXTS.investmentDetail.tabContributions, controls: "investment-panel" },
-        { value: "rendimientos", label: LI_TEXTS.investmentDetail.tabReturns, controls: "investment-panel" },
-    ];
     protected readonly invalidId = !isUuid(this.investmentId);
     protected readonly accounts = new Block<Account[]>();
     protected readonly panel = signal<Panel | null>(null);
@@ -374,6 +411,24 @@ export class InvestmentDetailPageComponent {
     );
     protected readonly mayContribute = computed(() => canContribute(this.ctx()));
     protected readonly mayReturn = computed(() => canRegisterReturn(this.ctx()));
+
+    protected readonly kicker = computed(() => {
+        const name = this.active.groups()?.find((group) => group.id === this.groupId())?.name;
+        return name === undefined ? null : LI_TEXTS.loans.kicker(name);
+    });
+    protected readonly tabs: readonly SectionTab[] = [
+        {
+            key: "aportes",
+            label: LI_TEXTS.investmentDetail.tabContributions,
+            path: ["/inversiones", this.investmentId],
+        },
+        {
+            key: "rendimientos",
+            label: LI_TEXTS.investmentDetail.tabReturns,
+            path: ["/inversiones", this.investmentId],
+            queryParams: { vista: "rendimientos" },
+        },
+    ];
 
     constructor() {
         if (!this.invalidId) {
@@ -458,13 +513,6 @@ export class InvestmentDetailPageComponent {
             this.state.reloadAggregate();
         }
         this.reloadList();
-    }
-
-    protected changeView(value: string): void {
-        const view: DetailViewParam = value === "rendimientos" ? "rendimientos" : "aportes";
-        if (view !== this.params().view) {
-            void this.navigate({ view, page: 1 });
-        }
     }
 
     protected goToPage(page: number): void {

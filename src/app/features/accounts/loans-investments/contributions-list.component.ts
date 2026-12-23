@@ -7,12 +7,12 @@ import {
     ErrorStateComponent,
     formatTime,
     MoneyPipe,
-    PaginationComponent,
     SkeletonComponent,
     TIME_ZONE,
     ValueFlashDirective,
     type BlockState,
 } from "@app/shared";
+import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import type { ContributionPage } from "./loans-investments-model";
 import { LI_TEXTS } from "./loans-investments-texts";
 import { personOf } from "./person";
@@ -27,42 +27,44 @@ const MAX_STAGGER = 8;
         EmptyStateComponent,
         ErrorStateComponent,
         MoneyPipe,
-        PaginationComponent,
+        MovementsPagerComponent,
         SkeletonComponent,
         ValueFlashDirective,
     ],
     host: { class: "block" },
     template: `
-        <div class="flex flex-col gap-gutter-md" [attr.aria-busy]="state().status === 'loading'">
+        <div class="flex flex-col gap-gutter-sm" [attr.aria-busy]="state().status === 'loading'">
             @if (state().status === "error") {
                 <zx-error-state [compact]="true" [error]="state().error" (retry)="retry.emit()" />
             } @else if (state().data; as page) {
-                <span class="font-label text-label-lg text-on-surface-variant" data-testid="contributions-total">{{
-                    texts.contributionsTotal(page.total)
-                }}</span>
+                <span
+                    class="font-label text-label-md text-on-surface-variant tabular-nums"
+                    data-testid="contributions-total"
+                    >{{ texts.contributionsTotal(page.total) }}</span
+                >
                 @if (page.data.length === 0) {
                     <zx-empty-state icon="savings" [title]="texts.contributionsEmpty" [message]="texts.notice" />
                 } @else {
                     <ul
-                        class="m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
+                        class="m-0 flex list-none flex-col gap-gutter-sm p-0"
                         [attr.aria-label]="texts.contributionsRegion"
                     >
                         @for (item of page.data; track item.id; let index = $index) {
                             <li
-                                class="zx-item-in flex flex-col gap-gutter-xs py-gutter-md sm:flex-row sm:items-center sm:justify-between"
+                                class="zx-item-in flex items-center justify-between gap-gutter-md border-t border-outline-variant py-gutter-sm"
                                 [style.--zx-index]="stagger(index)"
                                 data-testid="contribution-row"
                             >
-                                <span class="flex min-w-0 flex-col gap-gutter-xs">
-                                    <span class="font-title text-title-md text-on-surface [overflow-wrap:anywhere]">{{
+                                <span class="flex min-w-0 flex-col gap-0.5">
+                                    <span class="font-label text-title-md text-on-surface [overflow-wrap:anywhere]">{{
                                         texts.contributedBy(nameOf(item.userId))
                                     }}</span>
-                                    <span class="font-label text-label-md text-on-surface-variant"
+                                    <span class="font-label text-label-sm text-on-surface-variant tabular-nums"
                                         >{{ item.createdAt | zxDate }} · {{ timeOf(item.createdAt) }}</span
                                     >
                                 </span>
                                 <span
-                                    class="font-mono text-mono-md tabular-nums text-on-surface sm:text-right"
+                                    class="shrink-0 font-mono text-title-md font-medium tabular-nums text-on-surface"
                                     data-testid="contribution-amount"
                                     [zxValueFlash]="item.amountInCents"
                                     >{{ item.amountInCents | zxMoney }}</span
@@ -71,7 +73,7 @@ const MAX_STAGGER = 8;
                         }
                     </ul>
                     @if (page.totalPages > 1) {
-                        <zx-pagination
+                        <zx-movements-pager
                             [page]="page.page"
                             [totalPages]="page.totalPages"
                             [label]="texts.contributionsPagination"

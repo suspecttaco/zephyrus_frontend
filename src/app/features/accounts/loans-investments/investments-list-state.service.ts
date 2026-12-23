@@ -2,7 +2,7 @@ import { Injectable, effect, inject, untracked } from "@angular/core";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
-import { Block } from "@app/shared";
+import { Block, onModalOutcome } from "@app/shared";
 import { InvestmentsApi } from "./investments-api.service";
 import type { InvestmentPage } from "./loans-investments-model";
 
@@ -32,6 +32,13 @@ export class InvestmentsListState {
             untracked(() => {
                 this.sync(key);
             });
+        });
+        // Recarga sin esqueleto y conservando lo mostrado si falla.
+        onModalOutcome(["investment-saved"], () => {
+            const id = this.activeId();
+            if (id !== null && this.list.state().status === "ready") {
+                this.list.refresh(this.api.list(id, { page: this.page }));
+            }
         });
     }
 

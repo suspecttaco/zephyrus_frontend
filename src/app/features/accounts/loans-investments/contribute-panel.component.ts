@@ -47,7 +47,7 @@ import { LI_TEXTS } from "./loans-investments-texts";
                 <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
                     <div class="min-h-0">
                         <div
-                            class="flex flex-col gap-gutter-sm rounded border border-outline-variant p-gutter-md"
+                            class="flex flex-col gap-gutter-sm rounded-md border border-outline-variant bg-surface-container-low p-gutter-md"
                             data-testid="contribute-panel"
                         >
                             @if (loadFailed()) {

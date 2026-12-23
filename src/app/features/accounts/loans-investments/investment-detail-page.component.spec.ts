@@ -61,6 +61,23 @@ describe("InvestmentDetailPageComponent", () => {
         expect(text(query(env.el, "[data-testid=detail-returns]"))).toContain("+$1,420.00");
         expect(text(query(env.el, "[data-testid=detail-rate]"))).toContain("10.5");
         expect(env.el.querySelectorAll("[data-testid=member-row]").length).toBeGreaterThan(0);
+        const line = query(env.el, "[data-testid=member-amount]").parentElement;
+        expect(line?.textContent.replace(/\s+/g, " ").trim()).toBe("$600.00 100 %");
+    });
+
+    it("R1: cabecera, pestañas y filas del historial como en el mockup", async () => {
+        const env = await open(LUIS_ID);
+        expect(text(query(env.el, "[data-testid=investment-kicker]"))).toBe("Hogar · Familia Gómez");
+        expect(query(env.el, "[role=tablist]").getAttribute("aria-label")).toBe("Historial de inversión");
+        expect(query(env.el, "[data-testid=section-tab-aportes]").getAttribute("aria-selected")).toBe("true");
+        expect(text(query(env.el, "[data-testid=contribution-row]"))).toContain("Aportó Tú");
+        await click(env, query(env.el, "[data-testid=section-tab-rendimientos]"));
+        await answer(env, table());
+        expect(env.router.url).toBe(`/inversiones/${INVESTMENT_ID}?vista=rendimientos`);
+        const row = query(env.el, "[data-testid=return-row]");
+        expect(text(query(row, "[data-testid=return-amount]"))).toBe("+$500.00");
+        expect(row.querySelector("[data-testid=return-label]")).toBeNull();
+        expect(text(row)).not.toContain("Registró");
     });
 
     it("R13: el miembro aporta pero no registra rendimientos y se le dice por qué", async () => {

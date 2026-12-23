@@ -1,10 +1,9 @@
 import type { Routes } from "@angular/router";
+import { redirectToModal } from "@app/shared";
 import { InvestmentDetailPageComponent } from "./investment-detail-page.component";
 import { InvestmentDetailState } from "./investment-detail-state.service";
-import { InvestmentFormPageComponent } from "./investment-form-page.component";
 import { InvestmentsListPageComponent } from "./investments-list-page.component";
 import { InvestmentsListState } from "./investments-list-state.service";
-import { investmentCreateGuard, unsavedInvestmentGuard } from "./loans-investments.guards";
 import { LI_TEXTS } from "./loans-investments-texts";
 
 const { routeTitles } = LI_TEXTS;
@@ -19,10 +18,8 @@ export const INVESTMENTS_ROUTES: Routes = [
     },
     {
         path: "nueva",
-        title: routeTitles.newInvestment,
-        component: InvestmentFormPageComponent,
-        canActivate: [investmentCreateGuard],
-        canDeactivate: [unsavedInvestmentGuard],
+        canActivate: [redirectToModal(() => ({ primary: "/inversiones", modal: "inversion/nueva" }))],
+        children: [],
     },
     {
         path: ":id",

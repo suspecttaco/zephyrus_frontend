@@ -2,7 +2,7 @@ import { provideHttpClient, withInterceptors, type HttpInterceptorFn } from "@an
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
 import { DIALOG_DATA } from "@angular/cdk/dialog";
 import { vi } from "vitest";
-import { signal } from "@angular/core";
+import { signal, type Type } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { convertToParamMap, provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
@@ -14,6 +14,7 @@ import { RealtimeClient } from "@app/core/realtime";
 import { fakeRealtime } from "@app/core/realtime/realtime-testing";
 import { ConfirmDialogService, ModalSession, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { spacedText } from "@app/testing/dom";
+import { InvestmentFormDialogComponent } from "./investment-form-dialog.component";
 import INVESTMENTS_ROUTES from "./investments.routes";
 import { LoanFormDialogComponent } from "./loan-form-dialog.component";
 import LOANS_ROUTES from "./loans.routes";
@@ -236,7 +237,7 @@ export async function click(env: Pick<Mounted, "fixture">, element: Element): Pr
     await settle(env.fixture);
 }
 
-export function mountLoanForm(options: SetupOptions = {}) {
+function mountDialog<T>(component: Type<T>, options: SetupOptions) {
     const auth = testAuth(options.role ?? "MEMBER", options.me ?? ANA_ID, options.name);
     const requests: { method: string; url: string; headers: string[]; body: unknown }[] = [];
     const recorder: HttpInterceptorFn = (request, next) => {
@@ -267,7 +268,7 @@ export function mountLoanForm(options: SetupOptions = {}) {
     directory.remember(LUIS_ID, "Luis");
     directory.remember(MARIANA_ID, "Mariana");
     directory.remember(REA_ID, "Rea");
-    const fixture = TestBed.createComponent(LoanFormDialogComponent);
+    const fixture = TestBed.createComponent(component);
     document.body.append(fixture.nativeElement as HTMLElement);
     fixture.detectChanges();
     return {
@@ -280,3 +281,6 @@ export function mountLoanForm(options: SetupOptions = {}) {
         router: TestBed.inject(Router),
     };
 }
+
+export const mountLoanForm = (options: SetupOptions = {}) => mountDialog(LoanFormDialogComponent, options);
+export const mountInvestmentForm = (options: SetupOptions = {}) => mountDialog(InvestmentFormDialogComponent, options);
