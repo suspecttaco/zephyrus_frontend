@@ -908,20 +908,17 @@ test.describe("modales del hogar (liquidación, deuda y contacto): hoja móvil y
 });
 
 test.describe("modales del hogar: medidas", () => {
-    // Medida x 1,05 con tres miembros; el tope del marco (100dvh - 2rem; 92 % en móvil) no se rebasa.
+    // Medida x 1,05 con tres miembros; el tope del marco (100dvh - 2rem; 92 % en móvil) no se rebasa: a 412 px el gasto lo toca y su tope es el del marco.
     const CAPS: Partial<Record<string, Partial<Record<number, number>>>> = {
         "grupo-nuevo": { 412: 522, 768: 465, 1280: 465 },
         "grupo-editar": { 412: 522, 768: 465, 1280: 465 },
         "miembro-nuevo": { 412: 447, 768: 410, 1280: 410 },
-        "gasto-iguales": { 768: 732, 1280: 732 },
-        "gasto-personalizada": { 768: 778, 1280: 768 },
-        "gasto-editar": { 768: 753, 1280: 753 },
+        "gasto-iguales": { 412: 842, 768: 732, 1280: 732 },
+        "gasto-personalizada": { 412: 842, 768: 778, 1280: 768 },
+        "gasto-editar": { 412: 842, 768: 753, 1280: 753 },
     };
 
-    test("MEDIDA alto de los modales a 412, 768 y 1280 px (topes solo en grupo y miembro)", async ({
-        page,
-        request,
-    }) => {
+    test("MEDIDA alto de los modales a 412, 768 y 1280 px (con topes)", async ({ page, request }) => {
         test.setTimeout(240_000);
         const { ana, luis, group, categories, expenses, api } = await home(request, page);
         const rea = await register(request, "Rea Díaz");

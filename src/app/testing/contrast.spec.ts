@@ -41,6 +41,13 @@ const PAIRS: [string, string, string][] = [
     ["saldo a favor", "--zx-success", "--zx-surface"],
     ["deuda cargada sobre la tarjeta", "--zx-error", "--zx-surface-container-low"],
     ["subtotal de sección", "--zx-success", "--zx-surface-container-low"],
+    ["título de tarjeta del hogar", "--zx-on-surface", "--zx-surface"],
+    ["cifra de fila del hogar", "--zx-on-surface", "--zx-surface-container-low"],
+    ["texto secundario en la barra de pestañas", "--zx-on-surface-variant", "--zx-surface-container"],
+    ["texto secundario en un selector resaltado", "--zx-on-surface-variant", "--zx-surface-container-high"],
+    ["pestaña activa de contactos", "--zx-primary", "--zx-surface-container"],
+    ["saldo a favor en una barra", "--zx-success", "--zx-surface-container"],
+    ["error de campo sobre el contenedor", "--zx-error", "--zx-surface-container-high"],
 ];
 
 describe.each([
