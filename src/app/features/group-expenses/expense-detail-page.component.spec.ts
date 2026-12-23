@@ -13,7 +13,7 @@ import {
     REA_ID,
     trio,
 } from "@app/core/groups/group-fixtures";
-import { HeaderContext, ToastService } from "@app/shared";
+import { HeaderContext, ModalOutcome, ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
 import { ExpenseDetailPageComponent } from "./expense-detail-page.component";
 import { expense } from "./expense-fixtures";
@@ -265,7 +265,7 @@ describe("ExpenseDetailPageComponent: acciones de gasto", () => {
     it("quien pagó ve «Editar» y «Eliminar» aunque su rol de grupo sea miembro", async () => {
         const env = await setup(`/gastos-grupo/${ID}`, LUIS_ID);
         await arriveWithRoster(env, trio());
-        expect(actions(env).edit?.getAttribute("href")).toBe(`/gastos-grupo/${ID}/editar`);
+        expect(actions(env).edit?.getAttribute("href")).toBe(`/gastos-grupo/${ID}(modal:gasto-grupo/${ID}/editar)`);
         expect(actions(env).remove).not.toBeNull();
         expect(env.el.querySelector("[role='group'][aria-label='Acciones del gasto']")).not.toBeNull();
     });
@@ -421,5 +421,26 @@ describe("ExpenseDetailPageComponent: deudas del hogar", () => {
         const reader = await setup(`/gastos-grupo/${ID}`, LUIS_ID, [FAMILIA], "READER");
         await arriveWithRoster(reader, trio());
         expect(reader.el.querySelector("[data-testid='register-debt']")).toBeNull();
+    });
+});
+
+describe("ExpenseDetailPageComponent: refresco por el modal", () => {
+    it("expense-saved del gasto abierto lo recarga en silencio y muestra la descripción nueva", async () => {
+        const env = await setup();
+        await arriveWithRoster(env, trio());
+        TestBed.inject(ModalOutcome).emit({ type: "expense-saved", id: ID });
+        await settle(env.fixture);
+        expect(env.el.querySelector("zx-expense-detail-skeleton, [aria-busy='true']")).toBeNull();
+        env.http.expectOne(`${EXPENSES_URL}/${ID}`).flush(expense({ description: "Renta actualizada" }));
+        await settle(env.fixture);
+        expect(env.el.textContent).toContain("Renta actualizada");
+    });
+
+    it("un evento de otro gasto no recarga", async () => {
+        const env = await setup();
+        await arriveWithRoster(env, trio());
+        TestBed.inject(ModalOutcome).emit({ type: "expense-saved", id: "otro" });
+        await settle(env.fixture);
+        env.http.expectNone(`${EXPENSES_URL}/${ID}`);
     });
 });

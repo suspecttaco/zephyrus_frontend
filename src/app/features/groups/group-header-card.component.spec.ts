@@ -87,7 +87,7 @@ describe("GroupHeaderCardComponent: escritorio", () => {
         const { card } = setup();
         expect(buttons(card)).toEqual(["Editar", "Agregar miembro", "Eliminar grupo"]);
         const edit = query(card, "[data-testid='edit-group']");
-        expect(edit.getAttribute("href")).toBe(`/grupo/${GROUP_ID}/editar`);
+        expect(edit.getAttribute("href")).toBe(`/(modal:grupo/${GROUP_ID}/editar)`);
         expect(
             has(edit, [
                 "min-h-11",
@@ -101,7 +101,7 @@ describe("GroupHeaderCardComponent: escritorio", () => {
         ).toBe(true);
         expect(edit.textContent).toContain("edit");
         const add = query(card, "[data-testid='add-member']");
-        expect(add.getAttribute("href")).toBe(`/grupo/${GROUP_ID}/miembros/nuevo`);
+        expect(add.getAttribute("href")).toBe(`/(modal:grupo/${GROUP_ID}/miembros/nuevo)`);
         expect(has(add, ["bg-primary", "text-on-primary", "rounded-full", "min-h-11"])).toBe(true);
         expect(add.textContent).toContain("person_add");
         const remove = query(card, "[data-testid='remove-group']");

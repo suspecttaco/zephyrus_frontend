@@ -18,7 +18,7 @@ import {
 import { RealtimeClient } from "@app/core/realtime";
 import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
 import { fakeRealtime } from "@app/core/realtime/realtime-testing";
-import { HeaderContext, ToastService } from "@app/shared";
+import { HeaderContext, ModalOutcome, ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
 import {
     categoryId,
@@ -54,7 +54,6 @@ async function setup(role: GlobalRole = "MEMBER", url = "/gastos-grupo", groups 
         providers: [
             provideRouter([
                 { path: "gastos-grupo", component: ExpensesListPageComponent },
-                { path: "gastos-grupo/nuevo", children: [] },
                 { path: "gastos-grupo/:id", children: [] },
                 { path: "grupo", children: [] },
             ]),
@@ -160,7 +159,11 @@ describe("ExpensesListPageComponent", () => {
             title: "Gastos del grupo",
             backLabel: "Volver a hogar",
             backLink: `/grupo/${GROUP_ID}`,
-            action: { label: "Agregar gasto", icon: "add", link: "/gastos-grupo/nuevo" },
+            action: {
+                label: "Agregar gasto",
+                icon: "add",
+                link: [{ outlets: { modal: ["gasto-grupo", "nuevo"] } }],
+            },
         });
     });
 
@@ -283,7 +286,7 @@ describe("ExpensesListPageComponent", () => {
         });
         expect(env.el.querySelectorAll("[data-testid='share']")).toHaveLength(0);
         expect(text(rows(env)[0])).not.toContain("No participas");
-        expect(query(env.el, "a[href='/gastos-grupo/nuevo']")).not.toBeNull();
+        expect(query(env.el, "a[href^='/gastos-grupo(modal:gasto-grupo/nuevo)']")).not.toBeNull();
     });
 
     it("el total del mes es el del reporte aunque la página traiga 20 de 45 gastos", async () => {
@@ -445,12 +448,12 @@ describe("ExpensesListPageComponent", () => {
         const writer = await setup();
         await load(writer, { expenses: [] });
         expect(writer.el.textContent).toContain("No hay gastos en diciembre de 2026");
-        expect(writer.el.querySelectorAll("a[href='/gastos-grupo/nuevo']")).toHaveLength(2);
+        expect(writer.el.querySelectorAll("a[href^='/gastos-grupo(modal:gasto-grupo/nuevo)']")).toHaveLength(2);
         resetBody();
         const reader = await setup("MEMBER", "/gastos-grupo", [FAMILIA], REA_ID);
         await load(reader, { expenses: [] });
         expect(reader.el.textContent).toContain("Cuando alguien registre un gasto, aparecerá aquí");
-        expect(reader.el.querySelector("a[href='/gastos-grupo/nuevo']")).toBeNull();
+        expect(reader.el.querySelector("a[href^='/gastos-grupo(modal:gasto-grupo/nuevo)']")).toBeNull();
     });
 
     it("vacío con filtros ofrece «Limpiar filtros», que vuelve al mes en curso sin categoría", async () => {
@@ -526,20 +529,20 @@ describe("ExpensesListPageComponent", () => {
     it("un lector del grupo no ve «Agregar gasto» pero sí la lista", async () => {
         const env = await setup("MEMBER", "/gastos-grupo", [FAMILIA], REA_ID);
         await load(env);
-        expect(env.el.querySelector("a[href='/gastos-grupo/nuevo']")).toBeNull();
+        expect(env.el.querySelector("a[href^='/gastos-grupo(modal:gasto-grupo/nuevo)']")).toBeNull();
         expect(rows(env)).toHaveLength(3);
     });
 
     it("un lector global tampoco ve «Agregar gasto»", async () => {
         const env = await setup("READER");
         await load(env);
-        expect(env.el.querySelector("a[href='/gastos-grupo/nuevo']")).toBeNull();
+        expect(env.el.querySelector("a[href^='/gastos-grupo(modal:gasto-grupo/nuevo)']")).toBeNull();
     });
 
     it("el administrador del grupo ve «Agregar gasto» en la cabecera", async () => {
         const env = await setup();
         await load(env);
-        expect(text(query(env.el, "a[href='/gastos-grupo/nuevo']"))).toMatch(/Agregar gasto$/);
+        expect(text(query(env.el, "a[href^='/gastos-grupo(modal:gasto-grupo/nuevo)']"))).toMatch(/Agregar gasto$/);
     });
 
     it("las filas entran escalonadas con zx-item-in y --zx-index", async () => {
@@ -635,5 +638,30 @@ describe("ExpensesListPageComponent: recarga en vivo", () => {
         const env = await liveSetup(false);
         trigger(env, REAL_MESSAGES.balanceChanged);
         expect(listRequests(env.http)).toHaveLength(1);
+    });
+});
+
+describe("ExpensesListPageComponent: refresco por el modal", () => {
+    it("expense-saved recarga lista y total en silencio y refleja el gasto nuevo", async () => {
+        const env = await setup();
+        await load(env);
+        const before = rows(env).length;
+        TestBed.inject(ModalOutcome).emit({ type: "expense-saved", id: CENT_ID });
+        const lists = listRequests(env.http);
+        expect(lists).toHaveLength(1);
+        expect(env.el.querySelector("zx-expenses-skeleton")).toBeNull();
+        expect(rows(env)).toHaveLength(before);
+        lists[0]?.flush(expensePage(probeExpenses().slice(0, 2)));
+        reportRequests(env.http)[0]?.flush(distributionReport(777_000));
+        await settle(env.fixture);
+        expect(rows(env)).toHaveLength(2);
+        expect(text(env.el.querySelector("[data-testid='period-total']"))).toContain("7,770.00");
+    });
+
+    it("otros eventos del modal no recargan la lista", async () => {
+        const env = await setup();
+        await load(env);
+        TestBed.inject(ModalOutcome).emit({ type: "group-saved", id: GROUP_ID });
+        expect(listRequests(env.http)).toHaveLength(0);
     });
 });

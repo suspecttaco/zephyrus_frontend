@@ -134,10 +134,11 @@ test.describe("balances y plan", () => {
         await open(page, s.ana, "/gastos-grupo/nuevo");
         await page.getByLabel("Descripción", { exact: true }).fill("Despensa");
         await page.getByLabel("Monto total").fill("90.00");
-        await page.getByLabel("Categoría", { exact: true }).selectOption({ label: "Alimentos" });
+        await page.getByRole("dialog").getByLabel("Categoría", { exact: true }).selectOption({ label: "Alimentos" });
         await page.getByRole("checkbox", { name: anonymous(s.rea.id) }).uncheck();
         await page.getByRole("button", { name: "Guardar gasto del grupo" }).click();
-        await expect(page).toHaveURL(/\/gastos-grupo\/[0-9a-f-]{36}$/);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL("/gastos-grupo");
         await page.goto("/balances");
         await expect(cards(page).nth(0)).toContainText("+$60.00");
         await expect(cards(page).filter({ hasText: anonymous(s.luis.id) })).toContainText("-$30.00");

@@ -75,6 +75,26 @@ describe("ModalOutcome", () => {
         expect(movements).toEqual([{ type: "movement-saved", id: "m1" }]);
     });
 
+    it("los eventos de grupo, miembro y gasto llegan solo a quien los pide", () => {
+        const household: ModalEvent[] = [];
+        const accounts: ModalEvent[] = [];
+        TestBed.runInInjectionContext(() => {
+            onModalOutcome(["group-saved", "member-saved", "expense-saved"], (event) => household.push(event));
+            onModalOutcome(["account-saved"], (event) => accounts.push(event));
+        });
+        const outcome = TestBed.inject(ModalOutcome);
+        outcome.emit({ type: "group-saved", id: "g1" });
+        outcome.emit({ type: "member-saved", id: "g1" });
+        outcome.emit({ type: "expense-saved", id: "e1" });
+        outcome.emit({ type: "movement-saved", id: "m1" });
+        expect(household).toEqual([
+            { type: "group-saved", id: "g1" },
+            { type: "member-saved", id: "g1" },
+            { type: "expense-saved", id: "e1" },
+        ]);
+        expect(accounts).toEqual([]);
+    });
+
     it("al destruir el componente deja de escuchar", () => {
         const fixture = TestBed.createComponent(ListenerComponent);
         fixture.destroy();

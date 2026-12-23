@@ -45,7 +45,7 @@ async function open(page: Page, user: TestUser, url: string) {
 async function fillForm(page: Page, description: string, amount: string, category = "Alimentos") {
     await page.getByLabel("Descripción", { exact: true }).fill(description);
     await page.getByLabel("Monto total").fill(amount);
-    await page.getByLabel("Categoría", { exact: true }).selectOption({ label: category });
+    await page.getByRole("dialog").getByLabel("Categoría", { exact: true }).selectOption({ label: category });
 }
 
 function countPosts(page: Page): string[] {
@@ -80,16 +80,18 @@ test.describe("gastos del grupo: alta y lectura", () => {
             page.getByText("Cuando alguien registre un gasto").or(page.getByText("Registra el primer gasto")),
         ).toBeVisible();
         await page.getByRole("link", { name: "Agregar gasto" }).first().click();
-        await expect(page).toHaveURL("/gastos-grupo/nuevo");
-        await expect(page).toHaveTitle("Registrar gasto del grupo · Zephyrus");
+        await expect(page).toHaveURL("/gastos-grupo(modal:gasto-grupo/nuevo)");
+        await expect(page.getByRole("dialog", { name: "Registrar gasto compartido" })).toBeVisible();
+        await expect(page).toHaveTitle("Gastos del grupo · Zephyrus");
         await fillForm(page, "Despensa", "100.00");
-        await expect(page.getByTestId("share")).toHaveText(["$33.34", "$33.33", "$33.33"]);
+        await expect(page.getByRole("dialog").getByTestId("share")).toHaveText(["$33.34", "$33.33", "$33.33"]);
         await expect(page.getByTestId("split-exact")).toContainText("División exacta");
         await expect(page.getByTestId("cents-note")).toBeVisible();
         const posts = countPosts(page);
         await page.getByRole("button", { name: "Guardar gasto del grupo" }).click();
         await expect(toast(page, "Gasto registrado.")).toBeVisible();
-        await expect(page).toHaveURL(/\/gastos-grupo\/[0-9a-f-]{36}$/);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL("/gastos-grupo");
         expect(posts).toHaveLength(1);
 
         const { data } = await ana_api.list(group.id);
@@ -98,6 +100,8 @@ test.describe("gastos del grupo: alta y lectura", () => {
         expect(parts).toEqual([3334, 3333, 3333]);
         expect(data[0]?.participations.map((part) => part.userId).sort()).toEqual([ana.id, luis.id, rea.id].sort());
 
+        await expect(rowOf(page, "Despensa")).toBeVisible();
+        await rows(page).getByRole("link").click();
         await expect(page.getByRole("heading", { name: "Despensa", level: 1 })).toBeVisible();
         await expect(page.getByTestId("my-share")).toHaveText("$33.34");
         await expect(page.getByTestId("participations-total")).toContainText("$100.00");
@@ -174,10 +178,11 @@ test.describe("gastos del grupo: alta y lectura", () => {
         const { ana } = await home(request, page);
         await open(page, ana, "/gastos-grupo/nuevo");
         await page.getByLabel("Descripción", { exact: true }).fill("Borrador");
-        await page.getByRole("link", { name: "Cancelar" }).click();
+        await page.getByRole("button", { name: "Cancelar" }).click();
         await expect(page.getByRole("alertdialog").getByText("¿Descartar el gasto?")).toBeVisible();
         await page.getByRole("alertdialog").getByRole("button", { name: "Seguir editando" }).click();
-        await expect(page).toHaveURL("/gastos-grupo/nuevo");
+        await expect(page).toHaveURL("/gastos-grupo(modal:gasto-grupo/nuevo)");
+        await expect(page.getByLabel("Descripción", { exact: true })).toHaveValue("Borrador");
     });
 
     test("un 422 real: si alguien sale del hogar tras abrir el formulario, se explica y se conserva lo escrito", async ({
@@ -199,6 +204,7 @@ test.describe("gastos del grupo: alta y lectura", () => {
         await expect(page.getByLabel("Monto total")).toHaveValue("90.00");
         await page.getByRole("button", { name: "Guardar gasto del grupo" }).click();
         await expect(toast(page, "Gasto registrado.")).toBeVisible();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
     });
 });
 
@@ -259,7 +265,7 @@ test.describe("gastos del grupo: personas y permisos", () => {
         await expect(rowOf(page, "Gasolina")).toContainText(`Pagó ${anonymous(luis.id)}`);
     });
 
-    test("una lectora ve la lista y el detalle, no ve «Agregar gasto», la URL directa la devuelve y la API responde 403", async ({
+    test("una lectora ve la lista y el detalle, no ve «Agregar gasto», la URL del modal muestra el aviso de solo lectura dentro del marco y la API responde 403", async ({
         page,
         request,
     }) => {
@@ -277,8 +283,13 @@ test.describe("gastos del grupo: personas y permisos", () => {
         await page.goto(`/gastos-grupo/${created.id}`);
         await expect(page.getByRole("heading", { name: "Farmacia", level: 1 })).toBeVisible();
         await page.goto("/gastos-grupo/nuevo");
-        await expect(page).toHaveURL("/gastos-grupo");
-        await expect(toast(page, "Tu rol en este hogar es de solo lectura")).toBeVisible();
+        await expect(page).toHaveURL("/gastos-grupo(modal:gasto-grupo/nuevo)");
+        const blocked = page.getByRole("dialog", { name: "Registrar gasto compartido" });
+        await expect(blocked).toContainText("No puedes registrar gastos");
+        await expect(blocked).toContainText("Tu rol en este hogar es de solo lectura");
+        await expect(blocked.getByLabel("Descripción", { exact: true })).toHaveCount(0);
+        await blocked.getByRole("button", { name: "Cerrar" }).first().click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         const reaApi = await expensesApi(request, rea);
         const attempt = await reaApi.tryCreate({
             groupId: group.id,
@@ -457,7 +468,7 @@ test.describe("gastos del grupo: aspecto y movimiento", () => {
             expect(contrast(colors.color, colors.background)).toBeGreaterThanOrEqual(4.5);
 
             await page.goto("/gastos-grupo/nuevo");
-            await expect(page.getByRole("heading", { name: "Registrar gasto compartido", level: 1 })).toBeVisible();
+            await expect(page.getByRole("heading", { name: "Registrar gasto compartido", level: 2 })).toBeVisible();
             expect(await overflow(page)).toBeLessThanOrEqual(0);
             await page.getByLabel("Monto total").fill("100.00");
             await page.getByRole("radio", { name: "Personalizada" }).click();
@@ -470,17 +481,25 @@ test.describe("gastos del grupo: aspecto y movimiento", () => {
                 background: getComputedStyle(el).backgroundColor,
             }));
             expect(contrast(alertColors.color, alertColors.background)).toBeGreaterThanOrEqual(4.5);
+            const minimum = controlMin(test.info().project.name);
             await expectTouchTarget(page.getByRole("checkbox", { name: "Tú" }).locator("xpath=ancestor::label"), {
                 axis: "height",
+                minimum,
             });
-            await expectTouchTarget(page.getByRole("radio", { name: "Partes iguales" }), { axis: "height" });
-            await expectTouchTarget(page.getByLabel("Categoría", { exact: true }), { axis: "height" });
-            await expectTouchTarget(page.getByRole("button", { name: "Guardar gasto del grupo" }), { axis: "height" });
+            await expectTouchTarget(page.getByRole("radio", { name: "Partes iguales" }), { axis: "height", minimum });
+            await expectTouchTarget(page.getByRole("dialog").getByLabel("Categoría", { exact: true }), {
+                axis: "height",
+                minimum,
+            });
+            await expectTouchTarget(page.getByRole("button", { name: "Guardar gasto del grupo" }), {
+                axis: "height",
+                minimum,
+            });
 
             await page.getByRole("radio", { name: "Personalizada" }).focus();
             await page.keyboard.press("ArrowLeft");
             await expect(page.getByRole("radio", { name: "Partes iguales" })).toHaveAttribute("aria-checked", "true");
-            await expect(page.getByTestId("share")).toHaveCount(2);
+            await expect(page.getByRole("dialog").getByTestId("share")).toHaveCount(2);
         });
     }
 
@@ -579,16 +598,17 @@ test.describe("gastos del grupo: edición y eliminación", () => {
         await open(page, env.ana, `/gastos-grupo/${env.expense.id}`);
         await expect(page.getByRole("heading", { name: "Despensa", level: 1 })).toBeVisible();
         await page.getByRole("link", { name: "Editar", exact: true }).click();
-        await expect(page).toHaveURL(`/gastos-grupo/${env.expense.id}/editar`);
-        await expect(page).toHaveTitle("Editar gasto del grupo · Zephyrus");
+        await expect(page).toHaveURL(`/gastos-grupo/${env.expense.id}(modal:gasto-grupo/${env.expense.id}/editar)`);
+        await expect(page.getByRole("dialog", { name: "Editar gasto compartido" })).toBeVisible();
         await expect(page.getByLabel("Descripción", { exact: true })).toHaveValue("Despensa");
         await expect(page.getByLabel("Quién pagó")).toHaveCount(0);
         await expect(page.getByTestId("fixed-payer")).toHaveText(anonymous(env.luis.id));
         await page.getByLabel("Descripción", { exact: true }).fill("Despensa de diciembre");
         await page.getByLabel("Monto total").fill("3000.00");
-        await expect(page.getByTestId("share")).toHaveText(["$1,000.00", "$1,000.00", "$1,000.00"]);
+        await expect(page.getByRole("dialog").getByTestId("share")).toHaveText(["$1,000.00", "$1,000.00", "$1,000.00"]);
         await page.getByRole("button", { name: "Guardar cambios" }).click();
         await expect(toast(page, "Gasto actualizado.")).toBeVisible();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page).toHaveURL(`/gastos-grupo/${env.expense.id}`);
         await expect(page.getByRole("heading", { name: "Despensa de diciembre", level: 1 })).toBeVisible();
         await expect(page.getByTestId("my-share")).toHaveText("$1,000.00");
@@ -618,7 +638,7 @@ test.describe("gastos del grupo: edición y eliminación", () => {
         await page.getByRole("button", { name: "Guardar cambios" }).click();
         await expect(page.getByTestId("split-error")).toContainText("La división debe sumar $3,000.00");
         expect(patches).toHaveLength(0);
-        await page.getByRole("link", { name: "Cancelar" }).click();
+        await page.getByRole("button", { name: "Cancelar" }).click();
         await expect(page.getByRole("alertdialog", { name: "¿Descartar el gasto?" })).toBeVisible();
     });
 
@@ -661,7 +681,7 @@ test.describe("gastos del grupo: edición y eliminación", () => {
         await expect(page.getByLabel("Monto total")).toHaveValue("100.00");
     });
 
-    test("quien no pagó ni administra no ve las acciones y la URL de edición lo devuelve al detalle", async ({
+    test("quien no pagó ni administra no ve las acciones y la URL de edición abre el aviso de que no puede editar sobre el detalle", async ({
         page,
         request,
     }) => {
@@ -671,8 +691,13 @@ test.describe("gastos del grupo: edición y eliminación", () => {
         await expect(page.getByRole("link", { name: "Editar", exact: true })).toHaveCount(0);
         await expect(page.getByRole("button", { name: "Eliminar", exact: true })).toHaveCount(0);
         await page.goto(`/gastos-grupo/${env.expense.id}/editar`);
+        const blocked = page.getByRole("dialog", { name: "Editar gasto compartido" });
+        await expect(blocked).toContainText("No puedes editar este gasto");
+        await expect(blocked).toContainText("No puedes editar este gasto con tu rol en el hogar.");
+        await expect(blocked.getByLabel("Descripción", { exact: true })).toHaveCount(0);
+        await blocked.getByRole("button", { name: "Cerrar" }).first().click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page).toHaveURL(`/gastos-grupo/${env.expense.id}`);
-        await expect(toast(page, "No puedes editar este gasto con tu rol en el hogar.")).toBeVisible();
     });
 
     test("un id ajeno o mal formado en la URL de edición muestra «No encontramos este gasto»", async ({
@@ -681,8 +706,8 @@ test.describe("gastos del grupo: edición y eliminación", () => {
     }) => {
         const env = await household(request, page);
         await open(page, env.ana, "/gastos-grupo/no-es-un-id/editar");
-        await expect(page.getByText("No encontramos este gasto")).toBeVisible();
+        await expect(page.getByRole("dialog").getByText("No encontramos este gasto")).toBeVisible();
         await page.goto(`/gastos-grupo/${randomUUID()}/editar`);
-        await expect(page.getByText("No encontramos este gasto")).toBeVisible();
+        await expect(page.getByRole("dialog").getByText("No encontramos este gasto")).toBeVisible();
     });
 });

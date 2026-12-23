@@ -31,6 +31,7 @@ const overflow = (page: Page) =>
 const toast = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
 const selectors = (page: Page) => page.getByRole("combobox", { name: "Hogar activo:" });
 const dialog = (page: Page) => page.getByRole("alertdialog");
+const modal = (page: Page, name: string) => page.getByRole("dialog", { name });
 const suffix = (id: string) => id.slice(-4).toLowerCase();
 const anonymous = (id: string) => `Miembro ·${suffix(id)}`;
 
@@ -62,28 +63,32 @@ test.describe("grupo familiar: lista y alta", () => {
         const { ana } = await start(page, request);
         await open(page, ana, "/grupo");
         await page.getByRole("link", { name: "Nuevo grupo" }).first().click();
-        await expect(page).toHaveURL("/grupo/nuevo");
+        await expect(page).toHaveURL("/grupo(modal:grupo/nuevo)");
+        await expect(modal(page, "Nuevo grupo")).toBeVisible();
         await page.getByLabel("Nombre").fill("Familia Gómez");
         await page.getByLabel("Descripción").fill("Gastos de la casa");
         await page.getByRole("button", { name: "Crear grupo" }).click();
         await expect(toast(page, "Grupo creado.")).toBeVisible();
-        await expect(page).toHaveURL(/\/grupo\/[0-9a-f-]{36}$/);
-        await expect(page.getByRole("heading", { name: "Familia Gómez", level: 1 })).toBeVisible();
-        await expect(page.getByText("1 miembro", { exact: true })).toBeVisible();
-        await expect(page.getByRole("article", { name: "Ana Gómez" })).toContainText("Tú");
-        await expect(page.getByTestId("group-header")).toContainText("Activo");
-        await page.goto("/grupo");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL("/grupo");
         const card = page.getByRole("article", { name: "Familia Gómez" });
         await expect(card).toContainText("Activo");
         await expect(card).toContainText("Administrador");
         await expect(card).toContainText("· 1 miembro");
         await expect(card).not.toContainText("Gastos de la casa");
+        await card.getByRole("link", { name: /^Ver detalle/ }).click();
+        await expect(page).toHaveURL(/\/grupo\/[0-9a-f-]{36}$/);
+        await expect(page.getByRole("heading", { name: "Familia Gómez", level: 1 })).toBeVisible();
+        await expect(page.getByText("1 miembro", { exact: true })).toBeVisible();
+        await expect(page.getByRole("article", { name: "Ana Gómez" })).toContainText("Tú");
+        await expect(page.getByTestId("group-header")).toContainText("Activo");
     });
 
     test("un nombre vacío no llama a la API y los nombres repetidos se aceptan", async ({ page, request }) => {
         const { ana, api } = await start(page, request);
         await api.create("Casa");
-        await open(page, ana, "/grupo/nuevo");
+        await open(page, ana, "/grupo");
+        await page.getByRole("link", { name: "Nuevo grupo" }).first().click();
         const calls: string[] = [];
         page.on("request", (req) => {
             if (req.method() === "POST" && req.url().endsWith("/grupohogares")) {
@@ -96,18 +101,20 @@ test.describe("grupo familiar: lista y alta", () => {
         await page.getByLabel("Nombre").fill("Casa");
         await page.getByRole("button", { name: "Crear grupo" }).click();
         await expect(toast(page, "Grupo creado.")).toBeVisible();
-        await page.goto("/grupo");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page.getByRole("article", { name: "Casa" })).toHaveCount(2);
     });
 
     test("la guarda de salida avisa con datos sin enviar", async ({ page, request }) => {
         const { ana } = await start(page, request);
         await open(page, ana, "/grupo/nuevo");
+        await expect(page).toHaveURL("/grupo(modal:grupo/nuevo)");
         await page.getByLabel("Nombre").fill("Borrador");
-        await page.getByRole("link", { name: "Cancelar" }).click();
+        await page.getByRole("button", { name: "Cancelar" }).click();
         await expect(dialog(page).getByText("¿Descartar los cambios?")).toBeVisible();
         await dialog(page).getByRole("button", { name: "Seguir editando" }).click();
-        await expect(page).toHaveURL("/grupo/nuevo");
+        await expect(page).toHaveURL("/grupo(modal:grupo/nuevo)");
+        await expect(page.getByLabel("Nombre")).toHaveValue("Borrador");
     });
 });
 
@@ -117,7 +124,8 @@ test.describe("grupo familiar: edición y baja", () => {
         const group = await api.create("Casa", "Vieja");
         await open(page, ana, `/grupo/${group.id}`);
         await page.getByRole("link", { name: "Editar" }).click();
-        await expect(page).toHaveURL(`/grupo/${group.id}/editar`);
+        await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/editar)`);
+        await expect(modal(page, "Editar grupo")).toBeVisible();
         await page.getByRole("button", { name: "Guardar cambios" }).click();
         await expect(page.getByText("Cambia al menos un dato.")).toBeVisible();
         await page.getByLabel("Nombre").fill("Hogar");
@@ -130,6 +138,7 @@ test.describe("grupo familiar: edición y baja", () => {
         });
         await page.getByRole("button", { name: "Guardar cambios" }).click();
         await expect(toast(page, "Grupo actualizado.")).toBeVisible();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page.getByRole("heading", { name: "Hogar", level: 1 })).toBeVisible();
         expect(patches).toEqual([{ name: "Hogar", description: null }]);
 
@@ -166,10 +175,12 @@ test.describe("grupo familiar: miembros", () => {
 
         await page.goto(`/grupo/${group.id}`);
         await page.getByRole("link", { name: "Agregar miembro" }).click();
+        await expect(modal(page, "Agregar miembro")).toBeVisible();
         await page.getByLabel("Identificador de la persona").fill(luis.id);
         await expect(page.getByLabel("Rol", { exact: true })).toHaveValue("MEMBER");
         await page.getByRole("button", { name: "Agregar", exact: true }).click();
         await expect(toast(page, "La persona se agregó al grupo.")).toBeVisible();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page).toHaveURL(`/grupo/${group.id}`);
         await expect(page.getByText("2 miembros", { exact: true })).toBeVisible();
         const row = page.getByRole("article", { name: anonymous(luis.id) });
@@ -278,8 +289,14 @@ test.describe("grupo familiar: lector y autorización", () => {
         await expect(page.getByRole("button", { name: "Abandonar grupo" })).toBeVisible();
 
         await page.goto(`/grupo/${group.id}/editar`);
+        await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/editar)`);
+        const blocked = modal(page, "Editar grupo");
+        await expect(blocked).toContainText("No puedes editar este grupo");
+        await expect(blocked).toContainText("Solo el administrador del grupo puede editarlo.");
+        await expect(blocked.getByLabel("Nombre")).toHaveCount(0);
+        await blocked.getByRole("button", { name: "Cerrar" }).first().click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page).toHaveURL(`/grupo/${group.id}`);
-        await expect(toast(page, "Solo el administrador del grupo puede editarlo.")).toBeVisible();
 
         const luisApi = await groupsApi(request, luis);
         const patch = await luisApi.tryUpdate(group.id, { name: "Otro" });
@@ -419,8 +436,10 @@ test.describe("grupo familiar: móvil y escritorio", () => {
         await expect(page.getByTestId("header-context-title")).toHaveText("Alfa");
         await expect(page.getByTestId("header-action")).toHaveText(/Miembro/);
         await page.getByTestId("header-action").click();
-        await expect(page).toHaveURL(`/grupo/${group.id}/miembros/nuevo`);
+        await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/miembros/nuevo)`);
+        await expect(modal(page, "Agregar miembro")).toBeVisible();
         await page.goBack();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         const card = page.getByTestId("group-header");
         const sections = page.getByRole("region", { name: "Secciones del grupo" });
         await expect(sections).toBeVisible();
@@ -486,7 +505,7 @@ test.describe("grupo familiar: aspecto", () => {
 
             for (const url of ["/grupo/nuevo", `/grupo/${group.id}/editar`, `/grupo/${group.id}/miembros/nuevo`]) {
                 await page.goto(url);
-                await expect(page.getByRole("button").last()).toBeVisible();
+                await expect(page.getByRole("dialog")).toBeVisible();
                 expect(await overflow(page)).toBeLessThanOrEqual(0);
             }
         });

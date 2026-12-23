@@ -13,7 +13,7 @@ import {
     OTHER_GROUP_ID,
     trio,
 } from "@app/core/groups/group-fixtures";
-import { HeaderContext, ToastService } from "@app/shared";
+import { HeaderContext, ModalOutcome, ToastService } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import type { GlobalRole } from "@app/core/auth";
 import { GroupsListPageComponent } from "./groups-list-page.component";
@@ -28,7 +28,6 @@ async function setup(role: GlobalRole = "MEMBER", url = "/grupo") {
         providers: [
             provideRouter([
                 { path: "grupo", component: GroupsListPageComponent },
-                { path: "grupo/nuevo", children: [] },
                 { path: "grupo/:id", children: [] },
             ]),
             ...baseProviders(auth, vi.fn()),
@@ -99,7 +98,7 @@ describe("GroupsListPageComponent: apertura", () => {
         }
         expect(query(card, "p").textContent.trim()).toBe("Tus grupos y los roles que tienes en cada uno.");
         const create = query(card, "a[data-testid='new-group']");
-        expect(create.getAttribute("href")).toBe("/grupo/nuevo");
+        expect(create.getAttribute("href")).toBe("/grupo(modal:grupo/nuevo)");
         expect(create.textContent).toContain("add");
         expect(create.textContent).toContain("Nuevo grupo");
         for (const name of [
@@ -173,13 +172,17 @@ describe("GroupsListPageComponent: apertura", () => {
         const context = TestBed.inject(HeaderContext).value();
         expect(context?.title).toBe("Hogar");
         expect(context?.backLink).toBeUndefined();
-        expect(context?.action).toEqual({ label: "Nuevo grupo", icon: "add", link: "/grupo/nuevo" });
+        expect(context?.action).toEqual({
+            label: "Nuevo grupo",
+            icon: "add",
+            link: [{ outlets: { modal: ["grupo", "nuevo"] } }],
+        });
     });
 
     it("un lector global no ve «Nuevo grupo» ni en la tarjeta ni en la cabecera del shell", async () => {
         const env = await setup("READER");
         await load(env, [FAMILIA, CASA]);
-        expect(env.el.querySelector("a[href='/grupo/nuevo']")).toBeNull();
+        expect(env.el.querySelector("a[href*='modal:grupo']")).toBeNull();
         expect(TestBed.inject(HeaderContext).value()?.action).toBeUndefined();
     });
 });
@@ -373,7 +376,7 @@ describe("GroupsListPageComponent: vacío y errores", () => {
             "Crea tu primer grupo para compartir gastos con tu familia o con quienes vives.",
         );
         const create = query(empty, "a[data-testid='new-group-empty']");
-        expect(create.getAttribute("href")).toBe("/grupo/nuevo");
+        expect(create.getAttribute("href")).toBe("/grupo(modal:grupo/nuevo)");
         expect(spacedText(create)).toBe("Nuevo grupo");
         expect(create.classList.contains("px-gutter-lg")).toBe(true);
     });
@@ -492,5 +495,30 @@ describe("GroupsListPageComponent: movimiento", () => {
         expect(removed === undefined || removed.classList.contains("zx-item-out")).toBe(true);
         const kept = items.find((li) => li.querySelector("h2")?.textContent.trim() === "Casa de playa");
         expect(kept?.classList.contains("zx-item-out")).toBe(false);
+    });
+});
+
+describe("GroupsListPageComponent: refresco por el modal", () => {
+    it("group-saved recarga la página actual sin vaciar la lista y muestra el grupo nuevo", async () => {
+        const env = await setup();
+        await load(env);
+        expect(cards(env)).toHaveLength(2);
+        TestBed.inject(ModalOutcome).emit({ type: "group-saved", id: GROUP_ID });
+        await settle(env.fixture);
+        expect(cards(env)).toHaveLength(2);
+        const [request] = listRequests(env.http);
+        expect(request.request.params.get("page")).toBe("1");
+        request.flush(groupPage([FAMILIA, CASA, group({ id: "dddddddd-dddd-4ddd-8ddd-dddddddd0003", name: "Zeta" })]));
+        await settle(env.fixture);
+        expect(cards(env)).toHaveLength(3);
+        expect(env.el.textContent).toContain("Zeta");
+    });
+
+    it("otros eventos del modal no recargan la lista", async () => {
+        const env = await setup();
+        await load(env);
+        TestBed.inject(ModalOutcome).emit({ type: "expense-saved", id: "e1" });
+        await settle(env.fixture);
+        expect(listRequests(env.http)).toHaveLength(0);
     });
 });

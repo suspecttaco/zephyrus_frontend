@@ -645,6 +645,8 @@ describe("DashboardPageComponent: resultado del modal", () => {
         "recurring-saved",
         "recurring-removed",
         "recurring-confirmed",
+        "group-saved",
+        "expense-saved",
     ] as const)("%s recarga el resumen", async (type) => {
         const v = await open();
         await v.respond(v.one(), fullSummary());

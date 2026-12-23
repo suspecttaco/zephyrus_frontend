@@ -1,15 +1,11 @@
-import { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
-import { provideRouter, Router } from "@angular/router";
-import { RouterTestingHarness } from "@angular/router/testing";
-import type { GlobalRole } from "@app/core/auth";
+import { AuthService, type GlobalRole } from "@app/core/auth";
 import { MemberDirectory } from "@app/core/groups";
 import { ANA_ID, group, GROUP_ID, LUIS_ID, member, REA_ID, trio } from "@app/core/groups/group-fixtures";
 import { ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
-import { unsavedGroupChangesGuard } from "./groups.guards";
-import { MemberFormPageComponent } from "./member-form-page.component";
-import { baseProviders, failure, formView, GROUPS_URL, resetBody, settle, testAuth } from "./groups-testing";
+import { failure, GROUPS_URL, mountDialog, resetBody, settle, testAuth } from "./groups-testing";
+import { MemberFormDialogComponent } from "./member-form-dialog.component";
 
 const MEMBERS_URL = `${GROUPS_URL}/${GROUP_ID}/miembros`;
 const toasts = () =>
@@ -20,32 +16,16 @@ const USERS_URL = "/api/v1/usuarios";
 const SYSTEM_ID = "99999999-9999-4999-8999-999999999999";
 
 async function setup(role: GlobalRole = "MEMBER", me = ANA_ID, members = trio(), id = GROUP_ID) {
-    const confirm = vi.fn().mockResolvedValue(true);
-    TestBed.configureTestingModule({
-        providers: [
-            provideRouter([
-                { path: "grupo", children: [] },
-                {
-                    path: "grupo/:id/miembros/nuevo",
-                    component: MemberFormPageComponent,
-                    canDeactivate: [unsavedGroupChangesGuard],
-                },
-                { path: "grupo/:id", children: [] },
-            ]),
-            ...baseProviders(testAuth(role, me), confirm),
-        ],
-    });
-    const harness = await RouterTestingHarness.create();
-    document.body.append(harness.fixture.nativeElement as HTMLElement);
-    const http = TestBed.inject(HttpTestingController);
-    await harness.navigateByUrl(`/grupo/${id}/miembros/nuevo`);
-    await settle(harness.fixture);
+    const v = mountDialog(MemberFormDialogComponent, { id }, role, [
+        { provide: AuthService, useValue: testAuth(role, me) },
+    ]);
+    await settle(v.fixture);
     if (id === GROUP_ID) {
-        http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(group());
-        http.expectOne(MEMBERS_URL).flush({ data: members });
-        await settle(harness.fixture);
+        v.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(group());
+        v.http.expectOne(MEMBERS_URL).flush({ data: members });
+        await settle(v.fixture);
     }
-    return { harness, http, confirm, router: TestBed.inject(Router), ...formView(harness.fixture) };
+    return v;
 }
 
 const usersPage = (total = 3) => ({
@@ -72,16 +52,19 @@ afterEach(() => {
     resetBody();
 });
 
-describe("MemberFormPageComponent", () => {
+describe("MemberFormDialogComponent", () => {
     it("muestra el identificador con su ayuda, el rol «Miembro» por omisión y los botones", async () => {
         const v = await setup();
-        expect(query(v.el, "h1").textContent.trim()).toBe("Agregar miembro");
+        expect(query(v.el, "h2").textContent.trim()).toBe("Agregar miembro");
+        expect(v.el.textContent).toContain("Se agregará a Familia Gómez.");
         expect(v.el.textContent).toContain("Pídele que lo copie desde su Perfil.");
+        expect(v.field("Identificador de la persona").getAttribute("placeholder")).toBe("Ej. usr_9f3a...");
+        expect(v.field("Identificador de la persona").className).toContain("font-mono");
         expect(v.field("Rol").value).toBe("MEMBER");
         expect([...v.field("Rol").querySelectorAll("option")].map((o) => o.textContent.trim())).toEqual([
             "Miembro",
-            "Lector",
             "Administrador",
+            "Lector",
         ]);
         expect(v.el.querySelector("button[type='submit']")?.textContent.trim()).toBe("Agregar");
         expect(v.el.querySelector("zx-user-picker")).toBeNull();
@@ -97,7 +80,7 @@ describe("MemberFormPageComponent", () => {
         ]);
     });
 
-    it("envía { userId, role: MEMBER } exacto y con 201 avisa, vuelve al detalle", async () => {
+    it("envía { userId, role: MEMBER } exacto y con 201 avisa y completa con member-saved", async () => {
         const v = await setup();
         v.type("Identificador de la persona", ` ${LUIS_ID} `);
         await v.submit();
@@ -105,9 +88,9 @@ describe("MemberFormPageComponent", () => {
         expect(request.request.method).toBe("POST");
         expect(request.request.body).toEqual({ userId: LUIS_ID, role: "MEMBER" });
         request.flush(member(LUIS_ID, "MEMBER"), { status: 201, statusText: "Created" });
-        await settle(v.harness.fixture);
+        await settle(v.fixture);
         expect(toasts()).toContain("La persona se agregó al grupo.");
-        expect(v.router.url).toBe(`/grupo/${GROUP_ID}`);
+        expect(v.complete).toHaveBeenCalledWith({ type: "member-saved", id: GROUP_ID });
     });
 
     it("el rol elegido viaja tal cual", async () => {
@@ -126,7 +109,7 @@ describe("MemberFormPageComponent", () => {
         await v.submit();
         const { body, init } = failure(422, "unprocessable_entity");
         v.http.expectOne(MEMBERS_URL).flush(body, init);
-        await settle(v.harness.fixture);
+        await settle(v.fixture);
         expect(v.errors("Identificador de la persona")).toEqual(["No existe ninguna persona con ese identificador."]);
         expect(v.el.textContent).not.toContain("backend text");
     });
@@ -137,7 +120,7 @@ describe("MemberFormPageComponent", () => {
         await v.submit();
         const { body, init } = failure(409);
         v.http.expectOne(MEMBERS_URL).flush(body, init);
-        await settle(v.harness.fixture);
+        await settle(v.fixture);
         expect(v.errors("Identificador de la persona")).toEqual(["Esa persona ya pertenece al grupo."]);
     });
 
@@ -147,21 +130,25 @@ describe("MemberFormPageComponent", () => {
         await v.submit();
         const { body, init } = failure(400, "invalid_request", [{ field: "userId", message: "Invalid format." }]);
         v.http.expectOne(MEMBERS_URL).flush(body, init);
-        await settle(v.harness.fixture);
+        await settle(v.fixture);
         expect(v.errors("Identificador de la persona")).toEqual([
             "Escribe el identificador completo, como aparece en el perfil de la persona.",
         ]);
     });
 
-    it("un 403 avisa que solo el administrador puede agregar y vuelve al detalle", async () => {
+    it("un 403 muestra dentro del marco que solo el administrador puede agregar, con «Cerrar»", async () => {
         const v = await setup();
         v.type("Identificador de la persona", LUIS_ID);
         await v.submit();
         const { body, init } = failure(403, "forbidden");
         v.http.expectOne(MEMBERS_URL).flush(body, init);
-        await settle(v.harness.fixture);
-        expect(toasts()).toContain("Solo el administrador del grupo puede agregar miembros.");
-        expect(v.router.url).toBe(`/grupo/${GROUP_ID}`);
+        await settle(v.fixture);
+        expect(query(v.el, "zx-error-state").textContent).toContain(
+            "Solo el administrador del grupo puede agregar miembros.",
+        );
+        expect(v.el.querySelector("form")).toBeNull();
+        expect(v.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+        expect(v.complete).not.toHaveBeenCalled();
     });
 
     it("un 404 al agregar muestra «No encontramos este grupo»", async () => {
@@ -170,7 +157,7 @@ describe("MemberFormPageComponent", () => {
         await v.submit();
         const { body, init } = failure(404, "not_found");
         v.http.expectOne(MEMBERS_URL).flush(body, init);
-        await settle(v.harness.fixture);
+        await settle(v.fixture);
         expect(v.el.textContent).toContain("No encontramos este grupo");
     });
 
@@ -180,18 +167,21 @@ describe("MemberFormPageComponent", () => {
         const form = v.el.querySelector("form");
         form?.dispatchEvent(new Event("submit", { cancelable: true }));
         form?.dispatchEvent(new Event("submit", { cancelable: true }));
-        await settle(v.harness.fixture);
+        await settle(v.fixture);
         expect(v.el.querySelector("button[type='submit']")?.getAttribute("aria-busy")).toBe("true");
         const requests = v.http.match(MEMBERS_URL);
         expect(requests).toHaveLength(1);
         requests[0]?.flush(member(LUIS_ID, "MEMBER"), { status: 201, statusText: "Created" });
     });
 
-    it("un miembro sin gestión es llevado al detalle con el aviso y no ve el formulario", async () => {
+    it("un miembro sin gestión no ve el formulario: «No puedes agregar miembros» con el motivo y «Cerrar»", async () => {
         const v = await setup("MEMBER", LUIS_ID);
-        expect(v.router.url).toBe(`/grupo/${GROUP_ID}`);
-        expect(toasts()).toContain("Solo el administrador del grupo puede editarlo.");
+        const state = query(v.el, "zx-error-state");
+        expect(state.textContent).toContain("No puedes agregar miembros");
+        expect(state.textContent).toContain("Solo el administrador del grupo puede agregar miembros.");
         expect(v.el.querySelector("form")).toBeNull();
+        [...state.querySelectorAll("button")].find((b) => b.textContent.trim() === "Cerrar")?.click();
+        expect(v.requestClose).toHaveBeenCalledTimes(1);
     });
 
     it("un id que no es UUID muestra el estado sin petición", async () => {
@@ -200,13 +190,16 @@ describe("MemberFormPageComponent", () => {
         expect(v.el.textContent).toContain("No encontramos este grupo");
     });
 
-    it("la guarda de salida avisa con datos escritos", async () => {
+    it("hasUnsavedChanges es verdadero con un identificador escrito o con otro rol", async () => {
         const v = await setup();
+        const dialog = v.fixture.componentInstance;
+        expect(dialog.hasUnsavedChanges()).toBe(false);
         v.type("Identificador de la persona", LUIS_ID);
-        v.confirm.mockResolvedValueOnce(false);
-        await v.harness.navigateByUrl("/grupo");
-        expect(v.confirm).toHaveBeenCalledTimes(1);
-        expect(v.router.url).toBe(`/grupo/${GROUP_ID}/miembros/nuevo`);
+        expect(dialog.hasUnsavedChanges()).toBe(true);
+        v.type("Identificador de la persona", "");
+        expect(dialog.hasUnsavedChanges()).toBe(false);
+        v.choose("Rol", "READER");
+        expect(dialog.hasUnsavedChanges()).toBe(true);
     });
 
     describe("administrador global", () => {
@@ -224,7 +217,7 @@ describe("MemberFormPageComponent", () => {
             expect(request.request.params.get("limit")).toBe("100");
             expect(request.request.params.get("sortBy")).toBe("name");
             request.flush(usersPage(4));
-            await settle(v.harness.fixture);
+            await settle(v.fixture);
             const options = [...v.field("Persona").querySelectorAll("option")].map((o) => o.textContent.trim());
             expect(options).toEqual([
                 "Elige a una persona",
@@ -236,15 +229,15 @@ describe("MemberFormPageComponent", () => {
         it("elegir a una persona llena el identificador y el aviso usa su nombre", async () => {
             const v = await adminSetup();
             v.http.expectOne((r) => r.url === USERS_URL).flush(usersPage(4));
-            await settle(v.harness.fixture);
+            await settle(v.fixture);
             v.choose("Persona", LUIS_ID);
-            await settle(v.harness.fixture);
+            await settle(v.fixture);
             expect(v.field("Identificador de la persona").value).toBe(LUIS_ID);
             await v.submit();
             const request = v.http.expectOne(MEMBERS_URL);
             expect(request.request.body).toEqual({ userId: LUIS_ID, role: "MEMBER" });
             request.flush(member(LUIS_ID, "MEMBER"), { status: 201, statusText: "Created" });
-            await settle(v.harness.fixture);
+            await settle(v.fixture);
             expect(toasts()).toContain("Luis Pérez se agregó al grupo.");
             expect(TestBed.inject(MemberDirectory).nameOf(LUIS_ID)).toBe("Luis Pérez");
         });
@@ -252,13 +245,13 @@ describe("MemberFormPageComponent", () => {
         it("con más usuarios que los cargados ofrece «Cargar más personas»", async () => {
             const v = await adminSetup();
             v.http.expectOne((r) => r.url === USERS_URL).flush(usersPage(250));
-            await settle(v.harness.fixture);
+            await settle(v.fixture);
             const more = [...v.el.querySelectorAll("button")].find((b) =>
                 b.textContent.includes("Cargar más personas"),
             );
             expect(more).toBeDefined();
             more?.click();
-            await settle(v.harness.fixture);
+            await settle(v.fixture);
             const request = v.http.expectOne((r) => r.url === USERS_URL);
             expect(request.request.params.get("page")).toBe("2");
             request.flush(usersPage(250));
@@ -268,7 +261,7 @@ describe("MemberFormPageComponent", () => {
             const v = await adminSetup();
             const { body, init } = failure(500, "internal_server_error");
             v.http.expectOne((r) => r.url === USERS_URL).flush(body, init);
-            await settle(v.harness.fixture);
+            await settle(v.fixture);
             expect(query(v.el, "zx-user-picker zx-alert").textContent).toContain(
                 "No pudimos cargar la lista de personas.",
             );

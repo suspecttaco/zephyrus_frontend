@@ -8,6 +8,8 @@ import type { Routes } from "@angular/router";
 import { routes } from "@app/app.routes";
 import { anonymousGuard, authGuard, AuthService, type AuthStatus, type GlobalRole } from "@app/core/auth";
 import { writeAccessGuard } from "@app/features/accounts/accounts.guards";
+import { expenseCreateGuard, expenseEditGuard } from "@app/features/group-expenses/expenses.guards";
+import { groupCreateGuard } from "@app/features/groups/groups.guards";
 import { modalLeaveGuard, ModalRouteHostComponent } from "@app/shared";
 import { AllMovementsPageComponent } from "@app/features/accounts/movements/all-movements-page.component";
 import { ADMIN_NAV_ITEM, availableNavItems, NAV_ITEMS } from "@app/features/shell/nav-items";
@@ -754,7 +756,7 @@ describe("app.routes", () => {
     describe("grupo", () => {
         it("existe antes de ** con carga diferida y trae las cinco rutas en orden con sus títulos y guardas", async () => {
             const children = routes.find((route) => route.path === "")?.children ?? [];
-            const index = children.findIndex((route) => route.path === "grupo");
+            const index = children.findIndex((route) => route.path === "grupo" && route.outlet === undefined);
             expect(index).toBeGreaterThan(-1);
             expect(index).toBeLessThan(children.findIndex((route) => route.path === "**"));
             expect(children[index]?.loadChildren).toBeTypeOf("function");
@@ -762,14 +764,73 @@ describe("app.routes", () => {
             expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":id", ":id/editar", ":id/miembros/nuevo"]);
             expect(module.map((route) => route.title)).toEqual([
                 "Grupo familiar · Zephyrus",
-                "Nuevo grupo · Zephyrus",
+                undefined,
                 "Detalle del grupo · Zephyrus",
-                "Editar grupo · Zephyrus",
-                "Agregar miembro · Zephyrus",
+                undefined,
+                undefined,
             ]);
-            expect(module.filter((route) => route.canActivate !== undefined).map((route) => route.path)).toEqual([
-                "nuevo",
-            ]);
+            for (const route of module.filter((item) =>
+                ["nuevo", ":id/editar", ":id/miembros/nuevo"].includes(item.path ?? ""),
+            )) {
+                expect(route.component).toBeUndefined();
+                expect(route.canActivate).toHaveLength(1);
+            }
+        });
+
+        it("las rutas auxiliares de grupo y miembro cuelgan de un prefijo diferido de la salida «modal» con la guarda de salida y el tamaño xl", async () => {
+            const prefix = (routes.find((route) => route.path === "")?.children ?? []).find(
+                (route) => route.outlet === "modal" && route.path === "grupo",
+            );
+            expect(prefix?.loadChildren).toBeTypeOf("function");
+            expect(prefix?.component).toBeUndefined();
+            const children = (await (prefix?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            expect(children.map((route) => route.path)).toEqual(["nuevo", ":id/editar", ":id/miembros/nuevo"]);
+            expect(children[0]?.canActivate).toEqual([groupCreateGuard]);
+            expect(children[1]?.canActivate).toBeUndefined();
+            expect(children[2]?.canActivate).toBeUndefined();
+            for (const route of children) {
+                expect(route.canDeactivate).toEqual([modalLeaveGuard]);
+                expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(ModalRouteHostComponent);
+                expect(route.data?.["modal"]).toMatchObject({ size: "xl" });
+            }
+        });
+
+        it("el enlace anterior /grupo/nuevo abre el alta como modal sobre la lista", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/grupo/nuevo", ShellComponent);
+            expect(router.url).toBe("/grupo(modal:grupo/nuevo)");
+            expect(dom(harness).querySelector("zx-groups-list-page")).not.toBeNull();
+            expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
+            expect(document.title).toBe("Grupo familiar · Zephyrus");
+            await vi.waitFor(async () => {
+                await settleModal();
+                expect(document.querySelector("zx-group-form-dialog")).not.toBeNull();
+            });
+        });
+
+        it("los enlaces anteriores /grupo/:id/editar y /grupo/:id/miembros/nuevo abren el modal sobre el detalle", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/grupo/abc/editar?x=1", ShellComponent);
+            expect(router.url).toBe("/grupo/abc(modal:grupo/abc/editar)?x=1");
+            expect(dom(harness).querySelector("zx-group-detail-page")).not.toBeNull();
+            await harness.navigateByUrl("/grupo/abc/miembros/nuevo", ShellComponent);
+            expect(router.url).toBe("/grupo/abc(modal:grupo/abc/miembros/nuevo)");
+            expect(dom(harness).querySelector("zx-group-detail-page")).not.toBeNull();
+            await vi.waitFor(async () => {
+                await settleModal();
+                expect(document.querySelector("zx-member-form-dialog")).not.toBeNull();
+            });
+        });
+
+        it("sin origen (enlace directo) el modal de grupo abre sobre Inicio", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/(modal:grupo/nuevo)", ShellComponent);
+            expect(router.url).toBe("/(modal:grupo/nuevo)");
+            expect(dom(harness).querySelector("zx-dashboard-page")).not.toBeNull();
+            expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
         });
 
         it("«Hogar» queda activo en /grupo/abc/miembros/nuevo", async () => {
@@ -778,18 +839,21 @@ describe("app.routes", () => {
             await harness.navigateByUrl("/perfil", ShellComponent);
             expect(navEntry(harness, "/grupo")?.textContent).toContain("Hogar");
             await harness.navigateByUrl("/grupo/abc/miembros/nuevo", ShellComponent);
-            expect(dom(harness).querySelector("zx-shell main#contenido zx-member-form-page")).not.toBeNull();
-            expect(document.title).toBe("Agregar miembro · Zephyrus");
+            expect(dom(harness).querySelector("zx-shell main#contenido zx-group-detail-page")).not.toBeNull();
+            expect(document.title).toBe("Detalle del grupo · Zephyrus");
             expect(navEntry(harness, "/grupo")?.getAttribute("aria-current")).toBe("page");
         });
 
-        it("un lector global que abre /grupo/nuevo vuelve a /grupo", async () => {
-            const router = setup("authenticated", "READER");
-            const harness = await RouterTestingHarness.create();
-            await harness.navigateByUrl("/grupo/nuevo", ShellComponent);
-            expect(router.url).toBe("/grupo");
-            expect(dom(harness).querySelector("zx-group-form-page")).toBeNull();
-        });
+        it.each(["/grupo/nuevo", "/grupo(modal:grupo/nuevo)"])(
+            "un lector global que abre %s vuelve a /grupo sin modal",
+            async (url) => {
+                const router = setup("authenticated", "READER");
+                const harness = await RouterTestingHarness.create();
+                await harness.navigateByUrl(url, ShellComponent);
+                expect(router.url).toBe("/grupo");
+                expect(dom(harness).querySelector("zx-modal-route-host")).toBeNull();
+            },
+        );
 
         it("sin sesión, /grupo lleva a /acceso conservando el retorno", async () => {
             const router = setup("anonymous");
@@ -810,16 +874,68 @@ describe("app.routes", () => {
             expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":id/editar", ":id"]);
             expect(module.map((route) => route.title)).toEqual([
                 "Gastos del grupo · Zephyrus",
-                "Registrar gasto del grupo · Zephyrus",
-                "Editar gasto del grupo · Zephyrus",
+                undefined,
+                undefined,
                 "Detalle del gasto · Zephyrus",
             ]);
             expect(module.filter((route) => route.canActivate !== undefined).map((route) => route.path)).toEqual([
                 "nuevo",
                 ":id/editar",
             ]);
+            expect(module.filter((route) => route.component === undefined).map((route) => route.path)).toEqual([
+                "nuevo",
+                ":id/editar",
+            ]);
         });
 
+        it("las rutas auxiliares del gasto cuelgan de un prefijo diferido con las guardas de rol, la guarda de salida y el tamaño 2xl", async () => {
+            const prefix = (routes.find((route) => route.path === "")?.children ?? []).find(
+                (route) => route.outlet === "modal" && route.path === "gasto-grupo",
+            );
+            expect(prefix?.loadChildren).toBeTypeOf("function");
+            const children = (await (prefix?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            expect(children.map((route) => route.path)).toEqual(["nuevo", ":id/editar"]);
+            expect(children[0]?.canActivate).toEqual([expenseCreateGuard]);
+            expect(children[1]?.canActivate).toEqual([expenseEditGuard]);
+            for (const route of children) {
+                expect(route.canDeactivate).toEqual([modalLeaveGuard]);
+                expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(ModalRouteHostComponent);
+                expect(route.data?.["modal"]).toMatchObject({ size: "2xl" });
+            }
+        });
+
+        it("el enlace anterior /gastos-grupo/nuevo abre el alta como modal sobre la lista y conserva la consulta", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/gastos-grupo/nuevo?mes=2026-11", ShellComponent);
+            expect(router.url).toBe("/gastos-grupo(modal:gasto-grupo/nuevo)?mes=2026-11");
+            expect(dom(harness).querySelector("zx-expenses-list-page")).not.toBeNull();
+            expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
+            await vi.waitFor(async () => {
+                await settleModal();
+                expect(document.querySelector("zx-expense-form-dialog")).not.toBeNull();
+            });
+        });
+
+        it("el enlace anterior /gastos-grupo/:id/editar abre el modal sobre el detalle del gasto", async () => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl("/gastos-grupo/abc/editar", ShellComponent);
+            expect(router.url).toBe("/gastos-grupo/abc(modal:gasto-grupo/abc/editar)");
+            expect(dom(harness).querySelector("zx-expense-detail-page")).not.toBeNull();
+            expect(document.title).toBe("Detalle del gasto · Zephyrus");
+        });
+
+        it.each([
+            ["/gastos-grupo(modal:gasto-grupo/nuevo)", "/gastos-grupo"],
+            ["/gastos-grupo/abc(modal:gasto-grupo/abc/editar)", "/gastos-grupo/abc"],
+        ])("un lector global que abre %s vuelve a %s sin modal", async (url, expected) => {
+            const router = setup("authenticated", "READER");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl(url, ShellComponent);
+            expect(router.url).toBe(expected);
+            expect(dom(harness).querySelector("zx-modal-route-host")).toBeNull();
+        });
         it("«Hogar» queda activo en /gastos-grupo/abc", async () => {
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
@@ -836,7 +952,7 @@ describe("app.routes", () => {
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/gastos-grupo/nuevo", ShellComponent);
             expect(router.url).toBe("/gastos-grupo");
-            expect(dom(harness).querySelector("zx-expense-form-page")).toBeNull();
+            expect(dom(harness).querySelector("zx-modal-route-host")).toBeNull();
         });
 
         it("sin sesión, /gastos-grupo lleva a /acceso conservando el retorno", async () => {

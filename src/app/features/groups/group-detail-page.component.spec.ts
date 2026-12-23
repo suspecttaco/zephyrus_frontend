@@ -17,7 +17,7 @@ import {
     trio,
 } from "@app/core/groups/group-fixtures";
 import type { Member } from "@app/core/groups";
-import { HeaderContext, ToastService } from "@app/shared";
+import { HeaderContext, ModalOutcome, ToastService } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { GroupDetailPageComponent } from "./group-detail-page.component";
 import { baseProviders, failure, flushActive, GROUPS_URL, resetBody, settle, testAuth } from "./groups-testing";
@@ -152,7 +152,7 @@ describe("GroupDetailPageComponent: lectura", () => {
         expect(context?.action).toEqual({
             label: "Miembro",
             icon: "person_add",
-            link: ["/grupo", GROUP_ID, "miembros", "nuevo"],
+            link: [{ outlets: { modal: ["grupo", GROUP_ID, "miembros", "nuevo"] } }],
         });
     });
 
@@ -279,8 +279,12 @@ describe("GroupDetailPageComponent: lectura", () => {
 describe("GroupDetailPageComponent: autorización", () => {
     it("el administrador del grupo ve editar, agregar, eliminar, selectores y quitar", async () => {
         const env = await open();
-        expect(query(env.el, `a[href='/grupo/${GROUP_ID}/editar']`).textContent).toContain("Editar");
-        expect(query(env.el, `a[href='/grupo/${GROUP_ID}/miembros/nuevo']`).textContent).toContain("Agregar miembro");
+        expect(query(env.el, `a[href='/grupo/${GROUP_ID}(modal:grupo/${GROUP_ID}/editar)']`).textContent).toContain(
+            "Editar",
+        );
+        expect(
+            query(env.el, `a[href='/grupo/${GROUP_ID}(modal:grupo/${GROUP_ID}/miembros/nuevo)']`).textContent,
+        ).toContain("Agregar miembro");
         expect(buttonByText(env.el, "Eliminar grupo")).toBeDefined();
         expect(env.el.querySelectorAll("zx-member-row select")).toHaveLength(3);
         expect([...env.el.querySelectorAll("zx-member-row button")].map((b) => b.getAttribute("aria-label"))).toEqual([
@@ -294,8 +298,8 @@ describe("GroupDetailPageComponent: autorización", () => {
         ["READER", REA_ID],
     ] as const)("un %s del grupo no ve ninguna acción de escritura pero sí «Abandonar grupo»", async (_role, me) => {
         const env = await open({ me });
-        expect(env.el.querySelector(`a[href$='/editar']`)).toBeNull();
-        expect(env.el.querySelector(`a[href$='/miembros/nuevo']`)).toBeNull();
+        expect(env.el.querySelector(`a[href*='/editar)']`)).toBeNull();
+        expect(env.el.querySelector(`a[href*='/miembros/nuevo)']`)).toBeNull();
         expect(buttonByText(env.el, "Eliminar grupo")).toBeUndefined();
         expect(env.el.querySelector("zx-member-row select")).toBeNull();
         expect(env.el.querySelector("zx-member-row button")).toBeNull();
@@ -775,5 +779,38 @@ describe("GroupDetailPageComponent: enlaces a las secciones del grupo", () => {
         expect(select).not.toHaveBeenCalled();
         expect(toasts()).toEqual([]);
         expect(env.router.url).toBe(`/prestamos?hogar=${GROUP_ID}`);
+    });
+});
+
+describe("GroupDetailPageComponent: refresco por el modal", () => {
+    it("group-saved del grupo abierto recarga el grupo y los miembros sin vaciar la vista", async () => {
+        const env = await open();
+        TestBed.inject(ModalOutcome).emit({ type: "group-saved", id: GROUP_ID });
+        await settle(env.fixture);
+        expect(query(env.el, "[data-testid='group-header'] h1").textContent.trim()).toBe("Familia Gómez");
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(group({ name: "Hogar renombrado" }));
+        env.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+        await settle(env.fixture);
+        expect(query(env.el, "[data-testid='group-header'] h1").textContent.trim()).toBe("Hogar renombrado");
+    });
+
+    it("member-saved recarga solo los miembros y muestra el conteo nuevo", async () => {
+        const env = await open();
+        TestBed.inject(ModalOutcome).emit({ type: "member-saved", id: GROUP_ID });
+        await settle(env.fixture);
+        env.http.expectNone(`${GROUPS_URL}/${GROUP_ID}`);
+        env.http
+            .expectOne(MEMBERS_URL)
+            .flush({ data: [...trio(), member("ffffffff-ffff-4fff-8fff-ffffffff0001", "MEMBER")] });
+        await settle(env.fixture);
+        expect(query(env.el, "[data-testid='member-count']").textContent.trim()).toBe("4 miembros");
+    });
+
+    it("un evento de otro grupo no recarga nada", async () => {
+        const env = await open();
+        TestBed.inject(ModalOutcome).emit({ type: "member-saved", id: OTHER_GROUP_ID });
+        await settle(env.fixture);
+        env.http.expectNone(MEMBERS_URL);
+        env.http.expectNone(`${GROUPS_URL}/${GROUP_ID}`);
     });
 });

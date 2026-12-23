@@ -17,7 +17,7 @@ async function setup(role: GlobalRole = "MEMBER") {
                 { path: "movimiento/nuevo", outlet: "modal", children: [] },
                 { path: "compras/nueva", outlet: "modal", children: [] },
                 { path: "pago-recurrente/nuevo", outlet: "modal", children: [] },
-                { path: "gastos-grupo/nuevo", children: [] },
+                { path: "gasto-grupo/nuevo", outlet: "modal", children: [] },
             ]),
             { provide: AuthService, useValue: { role: signal(role) } },
         ],
@@ -60,7 +60,7 @@ describe("RegisterMenuComponent", () => {
             "/(modal:movimiento/nuevo)",
             "/(modal:compras/nueva)",
             "/(modal:pago-recurrente/nuevo)",
-            "/gastos-grupo/nuevo",
+            "/(modal:gasto-grupo/nuevo)",
         ]);
         expect(document.activeElement?.getAttribute("href")).toBe("/(modal:movimiento/nuevo)");
     });
@@ -69,10 +69,10 @@ describe("RegisterMenuComponent", () => {
         const { root, flush } = await setup();
         root.querySelector("button")?.click();
         await flush();
-        panel()?.querySelector<HTMLAnchorElement>("a[href='/gastos-grupo/nuevo']")?.click();
+        panel()?.querySelector<HTMLAnchorElement>("a[href='/(modal:gasto-grupo/nuevo)']")?.click();
         await flush();
         await wait(20);
-        expect(TestBed.inject(Router).url).toBe("/gastos-grupo/nuevo");
+        expect(TestBed.inject(Router).url).toBe("/(modal:gasto-grupo/nuevo)");
         expect(root.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
     });
 
@@ -88,7 +88,7 @@ describe("RegisterMenuComponent", () => {
             "/cuentas(modal:compras/nueva)?x=1",
             "/cuentas(modal:pago-recurrente/nuevo)?x=1",
         ]);
-        expect(hrefs.slice(3)).toEqual(["/gastos-grupo/nuevo"]);
+        expect(hrefs.slice(3)).toEqual(["/cuentas(modal:gasto-grupo/nuevo)?x=1"]);
     });
 
     it("activar «Movimiento» abre el modal sobre la vista actual y cierra el menú", async () => {

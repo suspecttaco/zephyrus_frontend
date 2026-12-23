@@ -10,6 +10,7 @@ import { ANA_ID, GROUP_ID, OTHER_GROUP_ID } from "@app/core/groups/group-fixture
 import { RealtimeClient } from "@app/core/realtime";
 import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
 import { fakeRealtime } from "@app/core/realtime/realtime-testing";
+import { ModalOutcome } from "@app/shared";
 import { BalancesState } from "./balances-state.service";
 import { BASE, failure, URLS } from "./balances-testing";
 
@@ -237,6 +238,22 @@ describe("BalancesState: recarga en vivo", () => {
         expect(env.state.nets.state().data).toEqual([{ userId: ANA_ID, netInCents: 77 }]);
         vi.advanceTimersByTime(5000);
         env.http.expectNone(URLS.nets);
+    });
+
+    it("expense-saved del modal recarga los cuatro bloques al instante y en silencio; group-saved no", async () => {
+        const env = liveSetup();
+        await loaded(env);
+        TestBed.inject(ModalOutcome).emit({ type: "group-saved", id: GROUP_ID });
+        env.http.expectNone(URLS.nets);
+        TestBed.inject(ModalOutcome).emit({ type: "expense-saved", id: "e1" });
+        const nets = env.http.expectOne(URLS.nets);
+        env.http.expectOne(URLS.plan);
+        env.http.expectOne(URLS.direct);
+        env.http.expectOne(URLS.summary);
+        expect(env.state.nets.loading()).toBe(false);
+        nets.flush({ data: [{ userId: ANA_ID, netInCents: 99 }] });
+        await flushTick();
+        expect(env.state.nets.state().data).toEqual([{ userId: ANA_ID, netInCents: 99 }]);
     });
 
     it("un mensaje de otro hogar no recarga nada", async () => {

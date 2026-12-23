@@ -10,6 +10,7 @@ import { debtPage, oneOfEachDebt, summary } from "@app/core/household-debts/hous
 import { RealtimeClient } from "@app/core/realtime";
 import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
 import { fakeRealtime } from "@app/core/realtime/realtime-testing";
+import { ModalOutcome } from "@app/shared";
 import { DebtsState } from "./debts-state.service";
 import { failure } from "./debts-testing";
 
@@ -184,6 +185,19 @@ describe("DebtsState: recarga en vivo", () => {
         expect(env.state.busy()).toBe(false);
         vi.advanceTimersByTime(5000);
         expect(summaries(env)).toHaveLength(0);
+    });
+
+    it("expense-saved del modal recarga el resumen y la lista con su consulta; group-saved no", async () => {
+        const env = await loaded();
+        TestBed.inject(ModalOutcome).emit({ type: "group-saved", id: GROUP_ID });
+        expect(summaries(env)).toHaveLength(0);
+        TestBed.inject(ModalOutcome).emit({ type: "expense-saved", id: "e1" });
+        const [one] = summaries(env);
+        const [list] = lists(env);
+        expect(one.request.params.get("grupo")).toBe(GROUP_ID);
+        expect(list.request.params.get("page")).toBe("3");
+        expect(env.state.summary.state().status).toBe("ready");
+        expect(env.state.busy()).toBe(false);
     });
 
     it("un mensaje de otro hogar no recarga", async () => {

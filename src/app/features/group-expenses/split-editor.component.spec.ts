@@ -5,9 +5,9 @@ import type { SplitState } from "./expense-split";
 import { SplitEditorComponent, type EditorMember } from "./split-editor.component";
 
 const MEMBERS: EditorMember[] = [
-    { userId: ANA_ID, name: "Tú", avatarName: "Ana Gómez", known: true, mine: true },
-    { userId: LUIS_ID, name: "Miembro ·c3d4", known: false, mine: false },
-    { userId: REA_ID, name: "Miembro ·e5f6", known: false, mine: false },
+    { userId: ANA_ID, name: "Tú", avatarName: "Ana Gómez", mine: true },
+    { userId: LUIS_ID, name: "Miembro ·c3d4", mine: false },
+    { userId: REA_ID, name: "Miembro ·e5f6", mine: false },
 ];
 
 function initial(patch: Partial<SplitState> = {}): SplitState {
@@ -37,10 +37,14 @@ async function setup(total: number | null = 10_000, members = MEMBERS, state = i
         radio: (label: string) =>
             [...el.querySelectorAll("[role='radio']")].find((r) => r.textContent.trim() === label) as HTMLElement,
         checkbox: (label: string) => {
-            const found = [...el.querySelectorAll("label")].find(
-                (l) => l.textContent.replace("check", "").trim() === label,
+            const found = [...el.querySelectorAll<HTMLInputElement>("input[type='checkbox']")].find(
+                (input) =>
+                    el.querySelector(`#${input.getAttribute("aria-labelledby") ?? "-"}`)?.textContent.trim() === label,
             );
-            return queryInput(el, `#${found?.htmlFor ?? ""}`);
+            if (!found) {
+                throw new Error(`Sin casilla para ${label}`);
+            }
+            return found;
         },
         money: (name: string) => {
             const found = [...el.querySelectorAll("label")].find((l) => l.textContent.trim() === `Monto de ${name}`);
@@ -118,7 +122,6 @@ describe("SplitEditorComponent", () => {
         const many = Array.from({ length: 201 }, (_, i) => ({
             userId: `u${String(i)}`,
             name: `Persona ${String(i)}`,
-            known: true,
             mine: false,
         }));
         const big = await setup(10_000, many, initial({ marked: new Set(many.map((m) => m.userId)) }));
@@ -220,12 +223,51 @@ describe("SplitEditorComponent", () => {
         );
     });
 
-    it("las filas son una lista con casillas etiquetadas y avatar neutro para quien no tiene nombre", async () => {
+    it("las filas son una lista con casillas nativas etiquetadas por el nombre y un avatar con iniciales por persona", async () => {
         const v = await setup();
         expect(v.el.querySelectorAll("ul > li[data-testid='split-row']")).toHaveLength(3);
         expect(v.checkbox("Tú").checked).toBe(true);
-        expect(v.el.querySelectorAll("[data-testid='neutral-avatar']")).toHaveLength(2);
-        expect(v.el.querySelectorAll("zx-avatar")).toHaveLength(1);
+        const avatars = [...v.el.querySelectorAll("zx-avatar")].map((avatar) => avatar.textContent.trim());
+        expect(avatars).toEqual(["AG", "C3", "E5"]);
+        expect(v.el.querySelectorAll("li zx-avatar.bg-primary-container")).toHaveLength(1);
+    });
+
+    it("calca el mockup: la línea de división, el control en píldora y la lista con borde y divisores", async () => {
+        const v = await setup();
+        expect(v.el.querySelector("span.font-label.text-label-lg")?.textContent.trim()).toBe("División");
+        const group = query(v.el, "[role='radiogroup']");
+        expect(group.className).toContain("rounded-full");
+        expect(group.className).toContain("grid-cols-2");
+        expect(v.radio("Partes iguales").className).toContain("shadow-sm");
+        expect(v.radio("Personalizada").className).not.toContain("shadow-sm");
+        const list = query(v.el, "ul");
+        expect(list.className).toContain("divide-y");
+        expect(list.className).toContain("rounded-md");
+        const row = v.checkbox("Tú").closest("label");
+        expect(row?.className).toContain("min-h-12");
+        expect(row?.className).toContain("sm:min-h-0");
+        expect(row?.className).toContain("pl-gutter-md");
+        expect(v.radio("Personalizada").className).toContain("sm:min-h-8");
+        expect(v.checkbox("Tú").className).toContain("h-5");
+        expect(v.checkbox("Tú").className).toContain("sm:h-4");
+    });
+
+    it("las flechas mueven el modo entre «Partes iguales» y «Personalizada» y llevan el foco", async () => {
+        const v = await setup();
+        v.radio("Partes iguales").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+        await v.flush();
+        expect(v.radio("Personalizada").getAttribute("aria-checked")).toBe("true");
+        expect(document.activeElement).toBe(v.radio("Personalizada"));
+        expect(v.radio("Personalizada").tabIndex).toBe(0);
+        expect(v.radio("Partes iguales").tabIndex).toBe(-1);
+    });
+
+    it("un nombre largo se corta por palabra para no desbordar la fila", async () => {
+        const long = [{ userId: ANA_ID, name: "x".repeat(200), mine: false }];
+        const v = await setup(10_000, long, initial({ marked: new Set([ANA_ID]) }));
+        const name = query(v.el, "li span.min-w-0");
+        expect(name.className).toContain("[overflow-wrap:anywhere]");
+        expect(name.textContent).toHaveLength(200);
     });
 
     it("las filas entran escalonadas y las cifras usan zxValueFlash", async () => {
