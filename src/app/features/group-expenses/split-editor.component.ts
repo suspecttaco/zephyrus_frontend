@@ -86,58 +86,72 @@ let editors = 0;
                 [attr.aria-label]="texts.splitMembers"
             >
                 @for (member of members(); track member.userId; let index = $index) {
-                    <li
-                        class="zx-item-in flex items-center justify-between gap-gutter-md pr-gutter-md"
-                        [style.--zx-index]="index"
-                        data-testid="split-row"
-                    >
-                        <label
-                            class="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-gutter-sm self-stretch py-1.5 pl-gutter-md sm:min-h-0"
-                        >
-                            <input
-                                type="checkbox"
-                                class="h-5 w-5 shrink-0 cursor-pointer accent-primary sm:h-4 sm:w-4"
-                                [checked]="isMarked(member.userId)"
-                                [attr.aria-labelledby]="nameId(index)"
-                                (change)="toggle(member.userId, isChecked($event))"
-                            />
-                            <zx-avatar
-                                size="sm"
-                                class="sm:h-6 sm:w-6"
-                                [tone]="member.mine ? 'container' : 'muted'"
-                                [name]="member.avatarName ?? member.name"
-                            />
-                            <span
-                                [id]="nameId(index)"
-                                class="min-w-0 font-body text-body-md text-on-surface [overflow-wrap:anywhere]"
-                                >{{ member.name }}</span
+                    <li class="zx-item-in flex flex-col" [style.--zx-index]="index" data-testid="split-row">
+                        <div class="flex items-center justify-between gap-gutter-md pr-gutter-md">
+                            <label
+                                class="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-gutter-sm self-stretch py-1.5 pl-gutter-md sm:min-h-0"
                             >
-                        </label>
-                        @if (isMarked(member.userId)) {
-                            @if (state().mode === "equal") {
-                                <span
-                                    class="font-mono text-mono-md tabular-nums whitespace-nowrap text-on-surface"
-                                    data-testid="share"
-                                    [zxValueFlash]="shareOf(member.userId)"
-                                    >{{ shareOf(member.userId) | zxMoney }}</span
-                                >
-                            } @else {
-                                <zx-money-field
-                                    class="zx-content-in w-36 shrink-0 [&>label]:sr-only"
-                                    [label]="texts.amountOf(member.name)"
-                                    [value]="state().amounts.get(member.userId) ?? ''"
-                                    [invalid]="rowInvalid(member.userId)"
-                                    [touched]="rowInvalid(member.userId)"
-                                    [errors]="rowErrors(member)"
-                                    (valueChange)="setAmount(member.userId, $event)"
+                                <input
+                                    #box
+                                    type="checkbox"
+                                    class="h-5 w-5 shrink-0 cursor-pointer accent-primary sm:h-4 sm:w-4"
+                                    [checked]="isMarked(member.userId)"
+                                    [attr.aria-labelledby]="nameId(index)"
+                                    [attr.aria-invalid]="serverRowIssue(member.userId) !== null ? 'true' : null"
+                                    [attr.aria-describedby]="
+                                        serverRowIssue(member.userId) !== null ? issueId(index) : null
+                                    "
+                                    (change)="toggle(member.userId, isChecked($event))"
                                 />
+                                <zx-avatar
+                                    size="sm"
+                                    class="sm:h-6 sm:w-6"
+                                    [tone]="member.mine ? 'container' : 'muted'"
+                                    [name]="member.avatarName ?? member.name"
+                                />
+                                <span
+                                    [id]="nameId(index)"
+                                    class="min-w-0 font-body text-body-md text-on-surface [overflow-wrap:anywhere]"
+                                    >{{ member.name }}</span
+                                >
+                            </label>
+                            @if (isMarked(member.userId)) {
+                                @if (state().mode === "equal") {
+                                    <span
+                                        class="font-mono text-mono-md tabular-nums whitespace-nowrap text-on-surface"
+                                        data-testid="share"
+                                        [zxValueFlash]="shareOf(member.userId)"
+                                        >{{ shareOf(member.userId) | zxMoney }}</span
+                                    >
+                                } @else {
+                                    <zx-money-field
+                                        class="zx-content-in w-36 shrink-0 [&>label]:sr-only"
+                                        [label]="texts.amountOf(member.name)"
+                                        [value]="state().amounts.get(member.userId) ?? ''"
+                                        [invalid]="rowInvalid(member.userId)"
+                                        [touched]="rowInvalid(member.userId)"
+                                        [errors]="rowErrors(member)"
+                                        (valueChange)="setAmount(member.userId, $event)"
+                                    />
+                                }
+                            } @else {
+                                <span
+                                    class="font-mono text-mono-md whitespace-nowrap text-on-surface-variant"
+                                    aria-hidden="true"
+                                    >{{ texts.unmarkedShare }}</span
+                                >
                             }
-                        } @else {
-                            <span
-                                class="font-mono text-mono-md whitespace-nowrap text-on-surface-variant"
-                                aria-hidden="true"
-                                >{{ texts.unmarkedShare }}</span
+                        </div>
+                        @if (serverRowIssue(member.userId); as issue) {
+                            <p
+                                [id]="issueId(index)"
+                                role="alert"
+                                class="zx-content-in m-0 flex items-center gap-gutter-xs pb-gutter-xs pl-gutter-md pr-gutter-md font-label text-label-md text-error"
+                                data-testid="split-row-issue"
                             >
+                                <span class="material-symbols-outlined text-title-md" aria-hidden="true">error</span>
+                                {{ issue }}
+                            </p>
                         }
                     </li>
                 }
@@ -199,15 +213,6 @@ let editors = 0;
                     </div>
                 }
             </div>
-            <div class="grid empty:hidden">
-                @if (zeroNote()) {
-                    <div [class]="alertPane" (animate.leave)="leaveBackward($event)">
-                        <p class="m-0 min-h-0 font-label text-label-md text-on-surface-variant" data-testid="zero-note">
-                            {{ texts.zeroNote }}
-                        </p>
-                    </div>
-                }
-            </div>
             @if (blockingMessage(); as message) {
                 <p
                     #blocking
@@ -229,10 +234,12 @@ export class SplitEditorComponent {
     readonly state = model.required<SplitState>();
     readonly submitted = input(false);
     readonly serverIssue = input<string | null>(null);
+    readonly serverRowIssues = input<ReadonlyMap<string, string>>(new Map());
 
     private readonly alert = viewChild<ElementRef<HTMLElement>>("alert");
     private readonly blocking = viewChild<ElementRef<HTMLElement>>("blocking");
     private readonly fields = viewChildren(MoneyFieldComponent);
+    private readonly boxes = viewChildren<ElementRef<HTMLInputElement>>("box");
     private readonly radios = viewChildren<ElementRef<HTMLButtonElement>>("radio");
 
     protected readonly texts = EXPENSE_TEXTS;
@@ -273,9 +280,6 @@ export class SplitEditorComponent {
             total % this.markedCount() !== 0
         );
     });
-    protected readonly zeroNote = computed(
-        () => this.state().mode === "equal" && [...this.shares().values()].some((share) => share === 0),
-    );
     protected readonly blockingMessage = computed(() => {
         const server = this.serverIssue();
         if (server !== null) {
@@ -285,7 +289,10 @@ export class SplitEditorComponent {
         if (first?.kind === "none_marked") {
             return this.texts.noneMarked;
         }
-        return first?.kind === "too_many" ? this.texts.tooMany : null;
+        if (first?.kind === "too_many") {
+            return this.texts.tooMany;
+        }
+        return first?.kind === "zero_share" ? this.texts.zeroShare : null;
     });
 
     protected isChecked(event: Event): boolean {
@@ -321,6 +328,14 @@ export class SplitEditorComponent {
 
     protected shareOf(userId: string): number | null {
         return this.shares().get(userId) ?? null;
+    }
+
+    protected serverRowIssue(userId: string): string | null {
+        return this.serverRowIssues().get(userId) ?? null;
+    }
+
+    protected issueId(index: number): string {
+        return `${this.uid}-issue-${String(index)}`;
     }
 
     protected rowInvalid(userId: string): boolean {
@@ -378,6 +393,11 @@ export class SplitEditorComponent {
     }
 
     focusProblem(): void {
+        const flagged = this.members().findIndex((member) => this.serverRowIssue(member.userId) !== null);
+        if (flagged >= 0) {
+            this.focusRow(flagged);
+            return;
+        }
         const index = markedMembers(this.members(), this.state().marked).findIndex((member) =>
             this.missingIds().has(member.userId),
         );
@@ -386,5 +406,19 @@ export class SplitEditorComponent {
             return;
         }
         (this.alert() ?? this.blocking())?.nativeElement.focus();
+    }
+
+    private focusRow(index: number): void {
+        const member = this.members()[index];
+        if (this.state().mode === "custom" && this.isMarked(member.userId)) {
+            const position = markedMembers(this.members(), this.state().marked).findIndex(
+                (item) => item.userId === member.userId,
+            );
+            if (position >= 0) {
+                this.fields().at(position)?.focus();
+                return;
+            }
+        }
+        this.boxes().at(index)?.nativeElement.focus();
     }
 }

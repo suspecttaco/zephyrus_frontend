@@ -1,4 +1,4 @@
-import type { ValidationMessageSet } from "@app/core/api";
+import type { ExpenseRejectionReason, ValidationMessageSet } from "@app/core/api";
 import { formatMoney } from "@app/shared";
 import { EXPENSE_DISCARD_TEXTS } from "./expense-discard-texts";
 
@@ -42,9 +42,7 @@ export const EXPENSE_TEXTS = {
     totalMonthMobile: "Total del mes",
     totalOfCategory: (category: string) => `Total de ${category}`,
     totalAll: "Total",
-    totalCount: (count: number) => (count === 1 ? "1 gasto" : `${String(count)} gastos`),
     totalUnavailable: "—",
-    totalFailed: "No se pudo calcular el total.",
 
     paidYou: "Pagaste tú",
     paidBy: (name: string) => `Pagó ${name}`,
@@ -136,7 +134,10 @@ export const EXPENSE_TEXTS = {
     updateUnprocessable:
         "No se pudo guardar: revisa que la categoría exista, que todas las personas sigan en el hogar y que la división sume el total.",
     editReadOnlyNotice: "No puedes editar este gasto con tu rol en el hogar.",
-    unknownResult: "No sabemos si el gasto se guardó. Revisa la lista antes de volver a intentarlo.",
+    unknownResult:
+        "No pudimos confirmar si el gasto se guardó. Puedes volver a enviarlo: si ya estaba guardado, no se duplicará.",
+    expenseReplayConflict:
+        "Este envío ya se había guardado y el gasto cambió o se eliminó. Revisa la lista antes de volver a enviarlo.",
     viewExpenses: "Ver gastos",
     ...EXPENSE_DISCARD_TEXTS,
 
@@ -153,8 +154,8 @@ export const EXPENSE_TEXTS = {
     missing: (amount: string) => `Faltan ${amount}`,
     over: (amount: string) => `Sobran ${amount}`,
     centsNote: "Los centavos que sobran se asignan a los primeros de la lista.",
-    get zeroNote() {
-        return `Algunas partes son de ${formatMoney(0)}.`;
+    get zeroShare() {
+        return `Cada persona debe recibir al menos ${formatMoney(1)}.`;
     },
     noneMarked: "Elige al menos una persona para dividir el gasto.",
     tooMany: "Un gasto admite hasta 200 personas.",
@@ -163,6 +164,19 @@ export const EXPENSE_TEXTS = {
     unmarkedShare: "—",
     participantsRejected: "Revisa quién participa en la división.",
 } as const;
+
+export const REJECTION_TEXTS = {
+    split_mismatch: (total: string) => `La división debe sumar ${total}.`,
+    unknown_category: "Esa categoría ya no existe. Elige otra.",
+    not_a_member_payer: "Quien pagó ya no pertenece al hogar. Elige a otra persona.",
+    not_a_member: (name: string) => `${name} ya no pertenece al hogar.`,
+    group_deleted: "Este hogar ya no existe.",
+    unknown_shopping_list: "La lista de compras ya no existe en este hogar.",
+    split_required: "Si cambias el monto, vuelve a dividir el gasto.",
+    get share_below_minimum() {
+        return EXPENSE_TEXTS.zeroShare;
+    },
+} as const satisfies Record<ExpenseRejectionReason | "not_a_member_payer", string | ((argument: string) => string)>;
 
 export const EXPENSE_MESSAGES: ValidationMessageSet = {
     fields: {

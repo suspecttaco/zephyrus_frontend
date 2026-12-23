@@ -13,6 +13,7 @@ export interface SplitState {
 export type SplitIssue =
     | { kind: "none_marked" }
     | { kind: "too_many" }
+    | { kind: "zero_share" }
     | { kind: "missing_amount"; userId: string }
     | { kind: "mismatch"; difference: number };
 
@@ -85,7 +86,7 @@ export function validateSplit(members: readonly Identified[], state: SplitState,
         return [{ kind: "too_many" }];
     }
     if (state.mode === "equal") {
-        return [];
+        return total !== null && equalSplit(total, chosen.length).includes(0) ? [{ kind: "zero_share" }] : [];
     }
     const issues: SplitIssue[] = [];
     const parsed = customAmounts(members, state);

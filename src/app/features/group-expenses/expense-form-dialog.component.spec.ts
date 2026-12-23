@@ -13,7 +13,8 @@ import {
 } from "@app/core/groups/group-fixtures";
 import { ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
-import { ALIMENTOS_ID, expense } from "./expense-fixtures";
+import { ALIMENTOS_ID, categories, expense } from "./expense-fixtures";
+import { ExpenseMutations } from "./expense-mutations.service";
 import { ExpenseFormDialogComponent } from "./expense-form-dialog.component";
 import {
     CATEGORIES_URL,
@@ -368,7 +369,7 @@ describe("ExpenseFormDialogComponent", () => {
         v.http.expectOne(SPLIT_URL).flush(body, init);
         await settle(v.fixture);
         expect(v.el.textContent).toContain(
-            "No sabemos si el gasto se guardó. Revisa la lista antes de volver a intentarlo.",
+            "No pudimos confirmar si el gasto se guardó. Puedes volver a enviarlo: si ya estaba guardado, no se duplicará.",
         );
         expect(query(v.el, "[data-testid='unknown-panel'] a").getAttribute("href")).toBe("/gastos-grupo");
         expect(query(v.el, "button[type='submit']").getAttribute("aria-disabled")).toBeNull();
@@ -381,7 +382,9 @@ describe("ExpenseFormDialogComponent", () => {
         await v.submit();
         v.http.expectOne(SPLIT_URL).error(new ProgressEvent("error"));
         await settle(v.fixture);
-        expect(query(v.el, "[data-testid='unknown-panel']").textContent).toContain("No sabemos si el gasto se guardó");
+        expect(query(v.el, "[data-testid='unknown-panel']").textContent).toContain(
+            "No pudimos confirmar si el gasto se guardó.",
+        );
         v.http.expectNone(SPLIT_URL);
     });
 
@@ -701,15 +704,432 @@ describe("ExpenseFormDialogComponent: edición", () => {
             "Cerrar",
         );
     });
+});
 
-    it("el alta sigue igual: el 409 de un registro nuevo no se trata como deudas del hogar", async () => {
+const CREATED = { status: 201, statusText: "Created" };
+const KEY = /^[A-Za-z0-9_-]{8,64}$/;
+const keyOf = (request: { request: { headers: { get(name: string): string | null } } }) =>
+    request.request.headers.get("Idempotency-Key") ?? "";
+const panel = (v: View, testId: string) => query(v.el, `[data-testid='${testId}']`);
+
+async function reject(
+    v: View,
+    url: string,
+    reason: string,
+    field: string,
+    status = 422,
+    code = "unprocessable_entity",
+) {
+    const { body, init } = failure(status, code, [{ field, reason, message: "The user is not a member." }]);
+    v.http.expectOne(url).flush(body, init);
+    await settle(v.fixture);
+}
+
+describe("ExpenseFormDialogComponent: clave de idempotencia del alta", () => {
+    it("el alta envía Idempotency-Key de 36 caracteres con el formato del servidor", async () => {
         const v = await setup();
         fillValid(v);
         await v.submit();
+        const request = v.http.expectOne(SPLIT_URL);
+        expect(keyOf(request)).toHaveLength(36);
+        expect(keyOf(request)).toMatch(KEY);
+        request.flush(expense({ id: CREATED_ID }), CREATED);
+    });
+
+    it("la edición envía PATCH sin Idempotency-Key", async () => {
+        const v = await setupEdit();
+        v.type("Descripción", "Otra");
+        await v.submit();
+        const patch = v.http.expectOne(EXPENSE_URL);
+        expect(patch.request.headers.has("Idempotency-Key")).toBe(false);
+        patch.flush(expense());
+    });
+
+    it("tras un error de red reenviar el mismo cuerpo usa la misma clave y un 200 de repetición cierra igual que un 201", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        const first = v.http.expectOne(SPLIT_URL);
+        const key = keyOf(first);
+        first.error(new ProgressEvent("error"));
+        await settle(v.fixture);
+        expect(panel(v, "unknown-panel").textContent).toContain("No pudimos confirmar si el gasto se guardó.");
+        await v.submit();
+        expect(panel(v, "unknown-panel").textContent).toBe("");
+        const second = v.http.expectOne(SPLIT_URL);
+        expect(keyOf(second)).toBe(key);
+        second.flush(expense({ id: CREATED_ID }), {
+            status: 200,
+            statusText: "OK",
+            headers: { "Idempotent-Replayed": "true" },
+        });
+        await settle(v.fixture);
+        expect(toasts()).toContain("Gasto registrado.");
+        expect(v.complete).toHaveBeenCalledWith({ type: "expense-saved", id: CREATED_ID });
+    });
+
+    it("si cambia el monto entre intentos la clave cambia", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        const first = v.http.expectOne(SPLIT_URL);
+        const key = keyOf(first);
+        first.error(new ProgressEvent("error"));
+        await settle(v.fixture);
+        v.type("Monto total", "1900.00");
+        await v.submit();
+        const second = v.http.expectOne(SPLIT_URL);
+        expect(keyOf(second)).not.toBe(key);
+        second.flush(expense({ id: CREATED_ID }), CREATED);
+    });
+
+    it("tras un 422 el siguiente envío lleva otra clave", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        const first = v.http.expectOne(SPLIT_URL);
+        const key = keyOf(first);
+        const { body, init } = failure(422, "unprocessable_entity");
+        first.flush(body, init);
+        await settle(v.fixture);
+        v.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+        await settle(v.fixture);
+        await v.submit();
+        const second = v.http.expectOne(SPLIT_URL);
+        expect(keyOf(second)).not.toBe(key);
+        second.flush(expense({ id: CREATED_ID }), CREATED);
+    });
+
+    it("un 409 muestra un texto único, deja el botón habilitado y el siguiente envío usa otra clave", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        const first = v.http.expectOne(SPLIT_URL);
+        const key = keyOf(first);
         const { body, init } = failure(409, "conflict");
+        first.flush(body, init);
+        await settle(v.fixture);
+        expect(panel(v, "form-error-panel").textContent).toContain(
+            "Este envío ya se había guardado y el gasto cambió o se eliminó. Revisa la lista antes de volver a enviarlo.",
+        );
+        expect(v.el.textContent).not.toContain("deudas del hogar sin respaldo");
+        expect(query(v.el, "button[type='submit']").getAttribute("aria-disabled")).toBeNull();
+        expect(v.complete).not.toHaveBeenCalled();
+        await v.submit();
+        const second = v.http.expectOne(SPLIT_URL);
+        expect(keyOf(second)).not.toBe(key);
+        second.flush(expense({ id: CREATED_ID }), CREATED);
+    });
+
+    it("un 400 por la clave cae en el aviso general sin enlazarse a un campo y descarta la clave", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        const first = v.http.expectOne(SPLIT_URL);
+        const key = keyOf(first);
+        const { body, init } = failure(400, "invalid_request", [
+            { field: "Idempotency-Key", message: "The value is invalid." },
+        ]);
+        first.flush(body, init);
+        await settle(v.fixture);
+        expect(panel(v, "form-error-panel").textContent).toContain("Revisa los datos e inténtalo de nuevo.");
+        expect(v.el.textContent).not.toContain("The value is invalid.");
+        expect(v.el.querySelectorAll("[aria-invalid='true']")).toHaveLength(0);
+        await v.submit();
+        const second = v.http.expectOne(SPLIT_URL);
+        expect(keyOf(second)).not.toBe(key);
+        second.flush(expense({ id: CREATED_ID }), CREATED);
+    });
+
+    it("al destruir el diálogo se olvida el ámbito de la clave", async () => {
+        const v = await setup();
+        const forget = vi.spyOn(TestBed.inject(ExpenseMutations), "forget");
+        v.fixture.destroy();
+        expect(forget).toHaveBeenCalledTimes(1);
+        expect(forget.mock.calls[0][0]).toMatch(/^gasto\|/);
+    });
+});
+
+describe("ExpenseFormDialogComponent: bloqueo del reparto con una parte de $0", () => {
+    it("$0.02 entre tres personas no envía, muestra la frase en el bloque y le da el foco", async () => {
+        const v = await setup();
+        fillValid(v, { amount: "0.02" });
+        await settle(v.fixture);
+        const blocking = panel(v, "split-blocking");
+        expect(blocking.textContent).toContain("Cada persona debe recibir al menos $0.01.");
+        expect(v.el.querySelector("[data-testid='zero-note']")).toBeNull();
+        await v.submit();
+        v.http.expectNone(SPLIT_URL);
+        expect(document.activeElement).toBe(blocking);
+    });
+
+    it("$0.03 entre tres envía y quitar a una persona desbloquea $0.02", async () => {
+        const v = await setup();
+        fillValid(v, { amount: "0.03" });
+        await v.submit();
+        const request = v.http.expectOne(SPLIT_URL);
+        expect(sent(request).participants).toHaveLength(3);
+        request.flush(expense({ id: CREATED_ID }), CREATED);
+        await settle(v.fixture);
+        resetBody();
+        const other = await setup();
+        fillValid(other, { amount: "0.02" });
+        box(other, "Miembro ·e5f6")?.click();
+        await settle(other.fixture);
+        expect(other.el.querySelector("[data-testid='split-blocking']")).toBeNull();
+        await other.submit();
+        expect(sent(other.http.expectOne(SPLIT_URL)).participants).toHaveLength(2);
+    });
+
+    it("la edición también bloquea y no envía el PATCH", async () => {
+        const v = await setupEdit({
+            data: expense({
+                amountInCents: 10_000,
+                shares: [
+                    [ANA_ID, 3_334],
+                    [LUIS_ID, 3_333],
+                    [REA_ID, 3_333],
+                ],
+            }),
+        });
+        v.type("Monto total", "0.02");
+        await v.submit();
+        v.http.expectNone(EXPENSE_URL);
+        expect(panel(v, "split-blocking").textContent).toContain("Cada persona debe recibir al menos $0.01.");
+        expect(document.activeElement).toBe(panel(v, "split-blocking"));
+    });
+});
+
+describe("ExpenseFormDialogComponent: rechazos 422 del alta por reason", () => {
+    const ENGLISH = /The user|The category|The shares|The household|English|not a member/;
+
+    it("split_mismatch en participants: texto en el editor, foco y sin refrescar miembros", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        await reject(v, SPLIT_URL, "split_mismatch", "participants");
+        const blocking = panel(v, "split-blocking");
+        expect(blocking.textContent).toContain("La división debe sumar $1,860.00.");
+        expect(document.activeElement).toBe(blocking);
+        v.http.expectNone(MEMBERS_URL);
+        expect(v.el.textContent).not.toMatch(ENGLISH);
+        expect(v.el.textContent).not.toContain("No se pudo registrar el gasto: revisa que la categoría exista");
+        expect(v.field("Descripción").value).toBe("Despensa");
+    });
+
+    it("share_below_minimum en participants usa la misma frase del bloqueo", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        await reject(v, SPLIT_URL, "share_below_minimum", "participants");
+        expect(panel(v, "split-blocking").textContent).toContain("Cada persona debe recibir al menos $0.01.");
+        expect(document.activeElement).toBe(panel(v, "split-blocking"));
+    });
+
+    it("split_required en split se muestra en el editor", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        await reject(v, SPLIT_URL, "split_required", "split");
+        expect(panel(v, "split-blocking").textContent).toContain("Si cambias el monto, vuelve a dividir el gasto.");
+    });
+
+    it("unknown_category enlaza el select, recarga el catálogo, limpia la selección ausente y enfoca", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        const { body, init } = failure(422, "unprocessable_entity", [
+            { field: "categoryId", reason: "unknown_category", message: "The category does not exist." },
+        ]);
         v.http.expectOne(SPLIT_URL).flush(body, init);
         await settle(v.fixture);
-        expect(v.el.textContent).not.toContain("deudas del hogar sin respaldo");
-        expect(v.el.textContent).toContain("No sabemos si el gasto se guardó");
+        const reload = v.http.expectOne((r) => r.url === CATEGORIES_URL);
+        const remaining = categories().filter((item) => item.id !== ALIMENTOS_ID);
+        reload.flush({ data: remaining, page: 1, limit: 100, total: remaining.length, totalPages: 1 });
+        await settle(v.fixture);
+        const select = v.field("Categoría");
+        expect(v.errors("Categoría")).toContain("Esa categoría ya no existe. Elige otra.");
+        expect(select.getAttribute("aria-invalid")).toBe("true");
+        expect(select.value).toBe("");
+        expect(document.activeElement).toBe(select);
+        expect(v.el.textContent).not.toMatch(ENGLISH);
+        expect(v.field("Descripción").value).toBe("Despensa");
+    });
+
+    it("not_a_member en paidBy marca «Quién pagó», refresca miembros y limpia al pagador ausente", async () => {
+        const v = await setup();
+        fillValid(v);
+        v.choose("Quién pagó", LUIS_ID);
+        await v.submit();
+        const { body, init } = failure(422, "unprocessable_entity", [
+            { field: "paidBy", reason: "not_a_member", message: "The user is not a member." },
+        ]);
+        v.http.expectOne(SPLIT_URL).flush(body, init);
+        await settle(v.fixture);
+        v.http.expectOne(MEMBERS_URL).flush({ data: [member(ANA_ID, "GROUP_ADMIN"), member(REA_ID, "MEMBER")] });
+        await settle(v.fixture);
+        const select = v.field("Quién pagó");
+        expect(v.errors("Quién pagó")).toContain("Quien pagó ya no pertenece al hogar. Elige a otra persona.");
+        expect(select.getAttribute("aria-invalid")).toBe("true");
+        expect(document.activeElement).toBe(select);
+        expect(v.el.textContent).not.toMatch(ENGLISH);
+    });
+
+    it("not_a_member en participants.<i>.userId nombra a esa persona, la saca al refrescar y deja el aviso en el editor", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        const { body, init } = failure(422, "unprocessable_entity", [
+            { field: "participants.1.userId", reason: "not_a_member", message: "The user is not a member." },
+        ]);
+        v.http.expectOne(SPLIT_URL).flush(body, init);
+        await settle(v.fixture);
+        v.http.expectOne(MEMBERS_URL).flush({ data: [member(ANA_ID, "GROUP_ADMIN"), member(REA_ID, "MEMBER")] });
+        await settle(v.fixture);
+        expect(box(v, "Miembro ·c3d4")).toBeNull();
+        const blocking = panel(v, "split-blocking");
+        expect(blocking.textContent).toContain("Miembro ·c3d4 ya no pertenece al hogar.");
+        expect(document.activeElement).toBe(blocking);
+        expect(v.el.textContent).not.toMatch(ENGLISH);
+    });
+
+    it("not_a_member en participants.<i>.userId con la fila aún presente la marca y enfoca su casilla", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        const { body, init } = failure(422, "unprocessable_entity", [
+            { field: "participants.2.userId", reason: "not_a_member", message: "The user is not a member." },
+        ]);
+        v.http.expectOne(SPLIT_URL).flush(body, init);
+        await settle(v.fixture);
+        v.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+        await settle(v.fixture);
+        const issue = panel(v, "split-row-issue");
+        expect(issue.textContent).toContain("Miembro ·e5f6 ya no pertenece al hogar.");
+        expect(box(v, "Miembro ·e5f6")?.getAttribute("aria-invalid")).toBe("true");
+        expect(document.activeElement).toBe(box(v, "Miembro ·e5f6"));
+        expect(box(v, "Tú")?.hasAttribute("aria-invalid")).toBe(false);
+    });
+
+    it("un índice fuera de rango cae en el editor con el texto genérico de participantes", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        const { body, init } = failure(422, "unprocessable_entity", [
+            { field: "participants.9.userId", reason: "not_a_member", message: "The user is not a member." },
+        ]);
+        v.http.expectOne(SPLIT_URL).flush(body, init);
+        await settle(v.fixture);
+        v.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+        await settle(v.fixture);
+        expect(panel(v, "split-blocking").textContent).toContain("Revisa quién participa en la división.");
+        expect(v.el.querySelector("[data-testid='split-row-issue']")).toBeNull();
+    });
+
+    it("group_deleted avisa con un aviso de error, saca el hogar y muestra que no hay hogar", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        await reject(v, SPLIT_URL, "group_deleted", "groupId");
+        expect(toasts()).toContain("Este hogar ya no existe.");
+        expect(TestBed.inject(ActiveGroup).groups()).toEqual([]);
+        expect(query(v.el, "zx-empty-state").textContent).toContain("Todavía no tienes un hogar");
+    });
+
+    it("unknown_shopping_list va al aviso general del formulario", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        await reject(v, SPLIT_URL, "unknown_shopping_list", "shoppingListId");
+        expect(panel(v, "form-error-panel").textContent).toContain("La lista de compras ya no existe en este hogar.");
+        expect(v.el.textContent).not.toMatch(ENGLISH);
+    });
+
+    it("un 422 con una reason desconocida conserva el texto genérico y refresca miembros", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        await reject(v, SPLIT_URL, "nueva_causa", "split");
+        expect(v.el.textContent).toContain("No se pudo registrar el gasto: revisa que la categoría exista");
+        v.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+    });
+
+    it("al reenviar se limpian los avisos del servidor del intento anterior", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        await reject(v, SPLIT_URL, "split_mismatch", "participants");
+        expect(v.el.querySelector("[data-testid='split-blocking']")).not.toBeNull();
+        await v.submit();
+        expect(v.el.querySelector("[data-testid='split-blocking']")).toBeNull();
+        v.http.expectOne(SPLIT_URL).flush(expense({ id: CREATED_ID }), CREATED);
+    });
+});
+
+describe("ExpenseFormDialogComponent: rechazos 422 de la edición por reason", () => {
+    async function submitEdit(reason: string, field: string) {
+        const v = await setupEdit();
+        v.type("Descripción", "Otra");
+        await v.submit();
+        const { body, init } = failure(422, "unprocessable_entity", [
+            { field, reason, message: "The user is not a member." },
+        ]);
+        v.http.expectOne(EXPENSE_URL).flush(body, init);
+        await settle(v.fixture);
+        return v;
+    }
+
+    it("split_mismatch en split se muestra en el editor y enfoca el bloque", async () => {
+        const v = await submitEdit("split_mismatch", "split");
+        expect(panel(v, "split-blocking").textContent).toContain("La división debe sumar $1,860.00.");
+        expect(document.activeElement).toBe(panel(v, "split-blocking"));
+        expect(v.el.textContent).not.toContain("No se pudo guardar: revisa que la categoría exista");
+    });
+
+    it("split_required en split se muestra en el editor", async () => {
+        const v = await submitEdit("split_required", "split");
+        expect(panel(v, "split-blocking").textContent).toContain("Si cambias el monto, vuelve a dividir el gasto.");
+    });
+
+    it("unknown_category enlaza el select de categoría", async () => {
+        const v = await setupEdit();
+        v.type("Descripción", "Otra");
+        await v.submit();
+        const { body, init } = failure(422, "unprocessable_entity", [
+            { field: "categoryId", reason: "unknown_category", message: "The category does not exist." },
+        ]);
+        v.http.expectOne(EXPENSE_URL).flush(body, init);
+        await settle(v.fixture);
+        v.http
+            .expectOne((r) => r.url === CATEGORIES_URL)
+            .flush({ data: categories(), page: 1, limit: 100, total: 7, totalPages: 1 });
+        await settle(v.fixture);
+        expect(v.errors("Categoría")).toContain("Esa categoría ya no existe. Elige otra.");
+        expect(v.field("Categoría").getAttribute("aria-invalid")).toBe("true");
+        expect(document.activeElement).toBe(v.field("Categoría"));
+    });
+
+    it("unknown_shopping_list va al aviso general", async () => {
+        const v = await submitEdit("unknown_shopping_list", "shoppingListId");
+        expect(panel(v, "form-error-panel").textContent).toContain("La lista de compras ya no existe en este hogar.");
+    });
+
+    it("not_a_member en split.<i>.userId usa el orden enviado y nombra a esa persona", async () => {
+        const v = await submitEdit("not_a_member", "split.1.userId");
+        v.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+        await settle(v.fixture);
+        expect(panel(v, "split-row-issue").textContent).toContain("Miembro ·c3d4 ya no pertenece al hogar.");
+        expect(document.activeElement).toBe(v.field("Monto de Miembro ·c3d4"));
+    });
+
+    it("un 422 sin reason conserva el texto de edición y refresca miembros", async () => {
+        const v = await setupEdit();
+        v.type("Descripción", "Otra");
+        await v.submit();
+        const { body, init } = failure(422, "unprocessable_entity");
+        v.http.expectOne(EXPENSE_URL).flush(body, init);
+        await settle(v.fixture);
+        expect(v.el.textContent).toContain("No se pudo guardar: revisa que la categoría exista");
+        v.http.expectOne(MEMBERS_URL).flush({ data: trio() });
     });
 });

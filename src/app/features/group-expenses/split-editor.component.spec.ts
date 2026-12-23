@@ -108,10 +108,35 @@ describe("SplitEditorComponent", () => {
         expect(v.el.querySelector("[data-testid='split-exact']")).toBeNull();
     });
 
-    it("un monto menor que las personas deja partes de $0.00 con el aviso", async () => {
+    it("un monto menor que las personas bloquea con la frase mínima y ya no hay nota de $0.00", async () => {
         const v = await setup(1, MEMBERS.slice(0, 2), initial({ marked: new Set([ANA_ID, LUIS_ID]) }));
         expect(v.shares()).toEqual(["$0.01", "$0.00"]);
-        expect(v.el.querySelector("[data-testid='zero-note']")?.textContent).toContain("Algunas partes son de $0.00.");
+        expect(v.el.querySelector("[data-testid='zero-note']")).toBeNull();
+        expect(v.el.textContent).not.toContain("Algunas partes son de");
+        const blocking = query(v.el, "[data-testid='split-blocking']");
+        expect(blocking.textContent).toContain("Cada persona debe recibir al menos $0.01.");
+        expect(blocking.getAttribute("role")).toBe("alert");
+    });
+
+    it("el bloqueo de $0 desaparece al subir el monto o quitar a una persona", async () => {
+        const v = await setup(2, MEMBERS, initial());
+        expect(v.el.querySelector("[data-testid='split-blocking']")?.textContent).toContain("al menos $0.01");
+        v.fixture.componentRef.setInput("total", 3);
+        await v.flush();
+        expect(v.el.querySelector("[data-testid='split-blocking']")).toBeNull();
+        v.fixture.componentRef.setInput("total", 2);
+        await v.flush();
+        v.checkbox("Miembro ·e5f6").click();
+        await v.flush();
+        expect(v.el.querySelector("[data-testid='split-blocking']")).toBeNull();
+    });
+
+    it("el bloqueo de $0 no aparece sin monto y el foco de focusProblem va a ese bloque", async () => {
+        const none = await setup(null);
+        expect(none.el.querySelector("[data-testid='split-blocking']")).toBeNull();
+        const v = await setup(2);
+        v.fixture.componentInstance.focusProblem();
+        expect(document.activeElement).toBe(query(v.el, "[data-testid='split-blocking']"));
     });
 
     it("sin nadie marcado muestra el mensaje y con más de 200 el tope", async () => {
@@ -221,6 +246,54 @@ describe("SplitEditorComponent", () => {
         expect(query(v.el, "[data-testid='split-blocking']").textContent).toContain(
             "Cada persona puede aparecer una sola vez.",
         );
+    });
+
+    it("un aviso del servidor por fila se pinta bajo esa fila, marca su casilla y recibe el foco", async () => {
+        const v = await setup();
+        v.fixture.componentRef.setInput(
+            "serverRowIssues",
+            new Map([[LUIS_ID, "Miembro ·c3d4 ya no pertenece al hogar."]]),
+        );
+        await v.flush();
+        const issue = query(v.el, "[data-testid='split-row-issue']");
+        expect(issue.textContent).toContain("Miembro ·c3d4 ya no pertenece al hogar.");
+        expect(issue.getAttribute("role")).toBe("alert");
+        expect(issue.classList.contains("zx-content-in")).toBe(true);
+        const row = v.checkbox("Miembro ·c3d4").closest("li");
+        expect(row?.contains(issue)).toBe(true);
+        expect(v.checkbox("Miembro ·c3d4").getAttribute("aria-invalid")).toBe("true");
+        expect(v.checkbox("Miembro ·c3d4").getAttribute("aria-describedby")).toBe(issue.id);
+        expect(v.checkbox("Tú").hasAttribute("aria-invalid")).toBe(false);
+        expect(v.el.querySelectorAll("[data-testid='split-row-issue']")).toHaveLength(1);
+        v.fixture.componentInstance.focusProblem();
+        expect(document.activeElement).toBe(v.checkbox("Miembro ·c3d4"));
+    });
+
+    it("en personalizada el foco del aviso por fila va al campo de monto de esa persona", async () => {
+        const v = await setup();
+        await v.custom();
+        v.fixture.componentRef.setInput(
+            "serverRowIssues",
+            new Map([[REA_ID, "Miembro ·e5f6 ya no pertenece al hogar."]]),
+        );
+        await v.flush();
+        v.fixture.componentInstance.focusProblem();
+        expect(document.activeElement).toBe(v.money("Miembro ·e5f6"));
+        expect(query(v.el, "[data-testid='split-row-issue']").textContent).toContain("ya no pertenece al hogar");
+    });
+
+    it("el aviso por fila gana al foco de un monto faltante", async () => {
+        const v = await setup();
+        await v.custom();
+        await v.write("Tú", "");
+        v.fixture.componentRef.setInput("submitted", true);
+        v.fixture.componentRef.setInput(
+            "serverRowIssues",
+            new Map([[REA_ID, "Miembro ·e5f6 ya no pertenece al hogar."]]),
+        );
+        await v.flush();
+        v.fixture.componentInstance.focusProblem();
+        expect(document.activeElement).toBe(v.money("Miembro ·e5f6"));
     });
 
     it("las filas son una lista con casillas nativas etiquetadas por el nombre y un avatar con iniciales por persona", async () => {

@@ -3,6 +3,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    DestroyRef,
     effect,
     inject,
     Injector,
@@ -12,12 +13,13 @@ import {
     type AnimationCallbackEvent,
 } from "@angular/core";
 import { DIALOG_DATA } from "@angular/cdk/dialog";
-import { form, FormField, submit, validate, type FieldTree } from "@angular/forms/signals";
+import { form, FormField, submit, validate, type FieldTree, type ValidationError } from "@angular/forms/signals";
 import { RouterLink } from "@angular/router";
 import {
     ApiError,
     describeApiError,
     groupFieldErrors,
+    type ExpenseRejection,
     splitFieldPath,
     translateValidationMessage,
 } from "@app/core/api";
@@ -31,6 +33,7 @@ import {
     DateFieldComponent,
     EmptyStateComponent,
     ErrorStateComponent,
+    formatMoney,
     isCivilDate,
     leavePane,
     MoneyFieldComponent,
@@ -61,9 +64,10 @@ import {
     type Expense,
     type ExpenseFormValue,
 } from "./expense-model";
+import { viewOfRejection } from "./expense-rejection-view";
 import { ExpenseMutations, type ExpenseOutcome } from "./expense-mutations.service";
 import { ExpensesApi } from "./expenses-api.service";
-import { validateSplit, type SplitState } from "./expense-split";
+import { markedMembers, validateSplit, type SplitState } from "./expense-split";
 import { EXPENSE_MESSAGES, EXPENSE_TEXTS } from "./expenses-texts";
 import { SplitEditorComponent, type EditorMember } from "./split-editor.component";
 
@@ -250,6 +254,7 @@ const PAYER_BOX =
                             [(state)]="split"
                             [submitted]="splitSubmitted()"
                             [serverIssue]="participantsIssue()"
+                            [serverRowIssues]="rowIssues()"
                         />
                     </form>
                 }
@@ -283,6 +288,8 @@ export class ExpenseFormDialogComponent {
     private readonly injector = inject(Injector);
     private readonly now = inject(NOW);
     private readonly timeZone = inject(TIME_ZONE);
+    private readonly scope = `gasto|${crypto.randomUUID()}`;
+    private sentUserIds: readonly string[] = [];
     private readonly editor = viewChild(SplitEditorComponent);
     private attempt = 0;
     private loadedGroup: string | null = null;
@@ -310,6 +317,7 @@ export class ExpenseFormDialogComponent {
     private readonly loaded = signal<Expense | null>(null);
     protected readonly splitSubmitted = signal(false);
     protected readonly participantsIssue = signal<string | null>(null);
+    protected readonly rowIssues = signal<ReadonlyMap<string, string>>(new Map());
     protected readonly split = signal<SplitState>({ mode: "equal", marked: new Set(), amounts: new Map() });
 
     private readonly model = signal<ExpenseFormValue>({
@@ -409,6 +417,9 @@ export class ExpenseFormDialogComponent {
     });
 
     constructor() {
+        inject(DestroyRef).onDestroy(() => {
+            this.mutations.forget(this.scope);
+        });
         this.categories.load();
         let focused = false;
         effect(() => {
@@ -473,6 +484,7 @@ export class ExpenseFormDialogComponent {
         this.formError.set(null);
         this.unknownResult.set(false);
         this.participantsIssue.set(null);
+        this.rowIssues.set(new Map());
         const blocked = this.splitIssues().length > 0;
         this.splitSubmitted.set(blocked);
         this.sending = true;
@@ -599,6 +611,7 @@ export class ExpenseFormDialogComponent {
         if (amountInCents === null) {
             return undefined;
         }
+        this.sentUserIds = markedMembers(this.editorMembers(), this.split().marked).map((member) => member.userId);
         const body = buildUpdateExpenseBody(this.model(), {
             amountInCents,
             originalDate: todayCivil(new Date(current.date), this.timeZone),
@@ -632,6 +645,9 @@ export class ExpenseFormDialogComponent {
                 await this.session.complete({ type: "expense-saved", id: current.id });
                 return undefined;
             case "unprocessable":
+                if (outcome.rejection !== null) {
+                    return this.applyRejection(outcome.rejection, current.groupId);
+                }
                 this.formError.set(EXPENSE_TEXTS.updateUnprocessable);
                 void this.refreshMembers(current.groupId);
                 return undefined;
@@ -664,7 +680,8 @@ export class ExpenseFormDialogComponent {
             members: this.editorMembers(),
             split: this.split(),
         });
-        const outcome = await this.mutations.create(body);
+        this.sentUserIds = markedMembers(this.editorMembers(), this.split().marked).map((member) => member.userId);
+        const outcome = await this.mutations.create(body, this.scope);
         return this.handle(outcome, groupId, body.paidBy !== undefined);
     }
 
@@ -691,7 +708,13 @@ export class ExpenseFormDialogComponent {
                 this.toasts.show({ variant: "error", message: EXPENSE_TEXTS.householdGone });
                 this.active.drop(groupId);
                 return undefined;
+            case "conflict":
+                this.formError.set(EXPENSE_TEXTS.expenseReplayConflict);
+                return undefined;
             case "unprocessable":
+                if (outcome.rejection !== null) {
+                    return this.applyRejection(outcome.rejection, groupId);
+                }
                 this.formError.set(EXPENSE_TEXTS.unprocessable);
                 void this.refreshMembers(groupId);
                 return undefined;
@@ -701,6 +724,60 @@ export class ExpenseFormDialogComponent {
             default:
                 this.unknownResult.set(true);
                 return undefined;
+        }
+    }
+
+    private async applyRejection(
+        rejection: ExpenseRejection,
+        groupId: string,
+    ): Promise<ValidationError.WithFieldTree[] | undefined> {
+        const view = viewOfRejection(rejection, {
+            sentUserIds: this.sentUserIds,
+            totalText: formatMoney(this.total() ?? 0),
+            nameOf: (userId) => this.directory.nameOf(userId),
+        });
+        const { target } = view;
+        if (view.refresh === "members") {
+            await this.refreshMembers(groupId);
+        } else if (view.refresh === "categories") {
+            await this.refreshCategories();
+        }
+        switch (target.kind) {
+            case "split":
+                this.participantsIssue.set(view.text);
+                this.focusSplit();
+                return undefined;
+            case "row":
+                if ((this.members() ?? []).some((member) => member.userId === target.userId)) {
+                    this.rowIssues.set(new Map([[target.userId, view.text]]));
+                } else {
+                    this.participantsIssue.set(view.text);
+                }
+                this.focusSplit();
+                return undefined;
+            case "category":
+                return [{ kind: "server", fieldTree: this.expenseForm.categoryId, message: view.text }];
+            case "payer":
+                if (this.choosePayer()) {
+                    return [{ kind: "server", fieldTree: this.expenseForm.paidBy, message: view.text }];
+                }
+                this.formError.set(view.text);
+                return undefined;
+            case "household":
+                this.toasts.show({ variant: "error", message: view.text });
+                this.active.drop(groupId);
+                return undefined;
+            case "general":
+                this.formError.set(view.text);
+                return undefined;
+        }
+    }
+
+    private async refreshCategories(): Promise<void> {
+        await this.categories.refresh();
+        const current = this.model().categoryId;
+        if (current !== "" && this.categories.byId(current) === undefined) {
+            this.model.update((value) => ({ ...value, categoryId: "" }));
         }
     }
 

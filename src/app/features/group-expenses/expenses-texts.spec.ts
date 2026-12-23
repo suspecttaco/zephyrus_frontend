@@ -1,6 +1,6 @@
-import { translateValidationMessage, VALIDATION_FALLBACK } from "@app/core/api";
+import { EXPENSE_REJECTION_REASONS, translateValidationMessage, VALIDATION_FALLBACK } from "@app/core/api";
 import { expandBackendMessages } from "@app/core/api/validation-messages.fixture";
-import { EXPENSE_MESSAGES, EXPENSE_TEXTS } from "./expenses-texts";
+import { EXPENSE_MESSAGES, EXPENSE_TEXTS, REJECTION_TEXTS } from "./expenses-texts";
 
 const ENGLISH = /\b(Must|Required|Invalid|Unknown|Cannot|The|Each|from|characters|items|value)\b/;
 const FIELDS = ["description", "amountInCents", "categoryId", "date", "notes", "paidBy"];
@@ -61,8 +61,12 @@ describe("EXPENSE_TEXTS", () => {
             "Tu rol en este hogar es de solo lectura: no puedes registrar gastos.",
         );
         expect(EXPENSE_TEXTS.unknownResult).toBe(
-            "No sabemos si el gasto se guardó. Revisa la lista antes de volver a intentarlo.",
+            "No pudimos confirmar si el gasto se guardó. Puedes volver a enviarlo: si ya estaba guardado, no se duplicará.",
         );
+        expect(EXPENSE_TEXTS.expenseReplayConflict).toBe(
+            "Este envío ya se había guardado y el gasto cambió o se eliminó. Revisa la lista antes de volver a enviarlo.",
+        );
+        expect(EXPENSE_TEXTS.zeroShare).toBe("Cada persona debe recibir al menos $0.01.");
         expect(EXPENSE_TEXTS.householdChanged).toBe("Cambiaste de hogar: revisa quién paga y cómo se divide.");
     });
 
@@ -73,9 +77,38 @@ describe("EXPENSE_TEXTS", () => {
         expect(EXPENSE_TEXTS.totalMonthDesktop).toBe("Total del mes:");
         expect(EXPENSE_TEXTS.totalMonthMobile).toBe("Total del mes");
         expect(EXPENSE_TEXTS.totalOfCategory("Renta")).toBe("Total de Renta");
-        expect(EXPENSE_TEXTS.totalCount(1)).toBe("1 gasto");
-        expect(EXPENSE_TEXTS.totalCount(45)).toBe("45 gastos");
+        expect(EXPENSE_TEXTS.totalAll).toBe("Total");
+        expect(EXPENSE_TEXTS.totalUnavailable).toBe("—");
+        expect("totalCount" in EXPENSE_TEXTS).toBe(false);
+        expect("totalFailed" in EXPENSE_TEXTS).toBe(false);
+        expect("zeroNote" in EXPENSE_TEXTS).toBe(false);
         expect(EXPENSE_TEXTS.detailShellTitle).toBe("Detalle del gasto");
         expect(EXPENSE_TEXTS.participationsRegion).toBe("Participaciones");
+    });
+});
+
+describe("REJECTION_TEXTS", () => {
+    it("tiene un texto por cada causa del backend y el del pagador", () => {
+        expect(Object.keys(REJECTION_TEXTS).sort()).toEqual(
+            [...EXPENSE_REJECTION_REASONS, "not_a_member_payer"].sort(),
+        );
+    });
+
+    it("textos exactos en español", () => {
+        expect(REJECTION_TEXTS.split_mismatch("$12.00")).toBe("La división debe sumar $12.00.");
+        expect(REJECTION_TEXTS.unknown_category).toBe("Esa categoría ya no existe. Elige otra.");
+        expect(REJECTION_TEXTS.not_a_member_payer).toBe("Quien pagó ya no pertenece al hogar. Elige a otra persona.");
+        expect(REJECTION_TEXTS.not_a_member("Luis")).toBe("Luis ya no pertenece al hogar.");
+        expect(REJECTION_TEXTS.group_deleted).toBe("Este hogar ya no existe.");
+        expect(REJECTION_TEXTS.unknown_shopping_list).toBe("La lista de compras ya no existe en este hogar.");
+        expect(REJECTION_TEXTS.split_required).toBe("Si cambias el monto, vuelve a dividir el gasto.");
+        expect(REJECTION_TEXTS.share_below_minimum).toBe("Cada persona debe recibir al menos $0.01.");
+    });
+
+    it("ningún texto queda en inglés ni vacío", () => {
+        for (const text of flatten(REJECTION_TEXTS)) {
+            expect(text.trim(), text).not.toBe("");
+            expect(text, text).not.toMatch(ENGLISH);
+        }
     });
 });

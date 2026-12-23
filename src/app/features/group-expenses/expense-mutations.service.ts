@@ -1,5 +1,6 @@
 import { Injectable, inject } from "@angular/core";
-import { ApiError } from "@app/core/api";
+import { ApiError, expenseRejectionOf, type ExpenseRejection } from "@app/core/api";
+import { IntentKeys } from "@app/core/idempotency";
 import { firstValueFrom } from "rxjs";
 import type { Expense, SplitExpenseBody, UpdateExpenseBody } from "./expense-model";
 import { ExpensesApi } from "./expenses-api.service";
@@ -12,7 +13,7 @@ export type ExpenseOutcome =
     | { kind: "invalid"; error: ApiError }
     | { kind: "forbidden" }
     | { kind: "gone" }
-    | { kind: "unprocessable" }
+    | { kind: "unprocessable"; rejection: ExpenseRejection | null }
     | { kind: "throttled"; error: ApiError }
     | { kind: "unknown"; error: unknown };
 
@@ -28,7 +29,7 @@ function classify(error: unknown, withConflict = false): ExpenseOutcome {
         case 404:
             return { kind: "gone" };
         case 422:
-            return { kind: "unprocessable" };
+            return { kind: "unprocessable", rejection: expenseRejectionOf(error) };
         case 409:
             return withConflict ? { kind: "conflict" } : { kind: "unknown", error };
         case 429:
@@ -41,24 +42,34 @@ function classify(error: unknown, withConflict = false): ExpenseOutcome {
 @Injectable({ providedIn: "root" })
 export class ExpenseMutations {
     private readonly api = inject(ExpensesApi);
+    private readonly keys = inject(IntentKeys);
     private readonly pending = new Map<string, Promise<ExpenseOutcome>>();
 
-    // Sin clave de idempotencia en el servidor, un segundo disparo del mismo hogar comparte la petición en vuelo.
-    create(body: SplitExpenseBody): Promise<ExpenseOutcome> {
-        const inFlight = this.pending.get(body.groupId);
+    // El ámbito es una apertura del diálogo: un segundo disparo comparte la petición en vuelo y solo un resultado
+    // desconocido con el mismo cuerpo reutiliza la clave, de modo que el servidor devuelva el gasto en vez de duplicarlo.
+    create(body: SplitExpenseBody, scope: string): Promise<ExpenseOutcome> {
+        const inFlight = this.pending.get(scope);
         if (inFlight) {
             return inFlight;
         }
-        const promise = firstValueFrom(this.api.split(body))
+        const promise = firstValueFrom(this.api.split(body, this.keys.keyFor(scope, body)))
             .then(
                 (expense): ExpenseOutcome => ({ kind: "created", expense }),
-                (error: unknown): ExpenseOutcome => classify(error),
+                (error: unknown): ExpenseOutcome => classify(error, true),
             )
+            .then((outcome) => {
+                this.keys.settle(scope, body, outcome.kind === "unknown" ? "unknown" : "definitive");
+                return outcome;
+            })
             .finally(() => {
-                this.pending.delete(body.groupId);
+                this.pending.delete(scope);
             });
-        this.pending.set(body.groupId, promise);
+        this.pending.set(scope, promise);
         return promise;
+    }
+
+    forget(scope: string): void {
+        this.keys.forget(scope);
     }
 
     update(id: string, body: UpdateExpenseBody): Promise<ExpenseOutcome> {

@@ -140,4 +140,46 @@ describe("validateSplit", () => {
         expect(validateSplit(members, state({ mode: "custom", amounts }), 10_000)).toEqual([]);
         expect(validateSplit(members, state({ mode: "custom", amounts }), null)).toEqual([]);
     });
+
+    it.each([
+        [1, ["a", "b"], true],
+        [2, ["a", "b"], false],
+        [2, ["a", "b", "c"], true],
+        [3, ["a", "b", "c"], false],
+        [5, ["a"], false],
+        [0, ["a"], true],
+    ])("partes iguales: %i centavos entre %j bloquea %s", (total, marked, blocks) => {
+        const found = validateSplit(members, state({ marked: new Set(marked) }), total);
+        expect(found).toEqual(blocks ? [{ kind: "zero_share" }] : []);
+    });
+
+    it("partes iguales: 200 participantes con menos de 200 centavos bloquea y con 200 no", () => {
+        const many = Array.from({ length: 200 }, (_, index) => ({ userId: `u${String(index)}` }));
+        const marked = new Set(many.map((member) => member.userId));
+        expect(validateSplit(many, state({ marked }), 199)).toEqual([{ kind: "zero_share" }]);
+        expect(validateSplit(many, state({ marked }), 200)).toEqual([]);
+    });
+
+    it("partes iguales sin monto no tiene parte que evaluar", () => {
+        expect(validateSplit(members, state(), null)).toEqual([]);
+    });
+
+    it("un solo participante nunca queda en cero con monto positivo", () => {
+        expect(validateSplit(members, state({ marked: new Set(["b"]) }), 1)).toEqual([]);
+    });
+
+    it("sin nadie marcado manda none_marked antes que zero_share", () => {
+        expect(validateSplit(members, state({ marked: new Set() }), 0)).toEqual([{ kind: "none_marked" }]);
+    });
+
+    it("personalizada con monto menor que los participantes no usa zero_share", () => {
+        const amounts = new Map([
+            ["a", "0.01"],
+            ["b", "0.00"],
+            ["c", "0.00"],
+        ]);
+        const found = validateSplit(members, state({ mode: "custom", amounts }), 1);
+        expect(found.some((issue) => issue.kind === "zero_share")).toBe(false);
+        expect(found.filter((issue) => issue.kind === "missing_amount")).toHaveLength(2);
+    });
 });

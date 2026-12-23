@@ -6,7 +6,7 @@ import { INSTALLMENT_MESSAGES, INSTALLMENT_TEXTS } from "./accounts/installments
 import { LI_MESSAGES, LI_TEXTS } from "./accounts/loans-investments/loans-investments-texts";
 import { MOVEMENT_MESSAGES, MOVEMENT_TEXTS } from "./accounts/movements/movements-texts";
 import { RECURRING_MESSAGES, RECURRING_TEXTS } from "./accounts/recurring/recurring-texts";
-import { EXPENSE_TEXTS } from "./group-expenses/expenses-texts";
+import { EXPENSE_TEXTS, REJECTION_TEXTS } from "./group-expenses/expenses-texts";
 import { REPORTS_MESSAGES, REPORTS_TEXTS } from "./reports/reports-texts";
 import { SHOPPING_MESSAGES, SHOPPING_TEXTS } from "./shopping-lists/shopping-texts";
 
@@ -79,9 +79,11 @@ describe("textos con el importe cero: usan la moneda vigente al mostrarse", () =
     });
 
     it("gastos del grupo", () => {
-        expect(EXPENSE_TEXTS.zeroNote).toBe("Algunas partes son de $0.00.");
+        expect(EXPENSE_TEXTS.zeroShare).toBe("Cada persona debe recibir al menos $0.01.");
+        expect(REJECTION_TEXTS.share_below_minimum).toBe("Cada persona debe recibir al menos $0.01.");
         setFormat({ locale: "en-GB", currency: "GBP" });
-        expect(EXPENSE_TEXTS.zeroNote).toBe("Algunas partes son de £0.00.");
+        expect(EXPENSE_TEXTS.zeroShare).toBe("Cada persona debe recibir al menos £0.01.");
+        expect(REJECTION_TEXTS.share_below_minimum).toBe("Cada persona debe recibir al menos £0.01.");
     });
 });
 
