@@ -3,7 +3,6 @@ const SAVE_WARNING =
 
 export const CONNECTION_TEXTS = {
     region: "Estado de la conexión",
-    saveWarning: SAVE_WARNING,
     reconnecting: {
         title: "Reconectando con el servidor",
         body: `El servidor puede tardar hasta un minuto en despertar. Espera antes de reintentar. ${SAVE_WARNING}`,

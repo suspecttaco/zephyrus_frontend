@@ -29,12 +29,9 @@ const UNKNOWN_REGISTER =
 export const PEOPLE_TEXTS = {
     routeTitles: {
         list: "Contactos · Zephyrus",
-        newPerson: "Agregar contacto · Zephyrus",
         debts: "Deudas por cobrar · Zephyrus",
-        newDebt: "Registrar deuda · Zephyrus",
         debtDetail: "Deuda por cobrar · Zephyrus",
         person: "Contacto · Zephyrus",
-        editPerson: "Editar contacto · Zephyrus",
     },
 
     title: "Contactos",
@@ -183,7 +180,6 @@ export const PEOPLE_TEXTS = {
         personLabel: "Contacto",
         allPeople: "Todos",
         region: "Deudas por cobrar",
-        pagination: "Paginación de deudas",
         emptyTitle: "Todavía no tienes deudas por cobrar",
         emptyMessage: "Registra lo que te deben para llevar el control de los cobros.",
         emptyFiltered: "No hay deudas registradas con este filtro.",
@@ -202,9 +198,6 @@ export const PEOPLE_TEXTS = {
     },
 
     origin: {
-        MOVEMENT: "Gasto",
-        INSTALLMENT_PURCHASE: "Compra a meses",
-        CASH_LOAN: "Préstamo en efectivo",
         sentence: {
             CASH_LOAN: (account: string) => `Préstamo en efectivo desde ${account}`,
             MOVEMENT: (account: string) => `Gasto registrado en ${account}`,
@@ -339,8 +332,6 @@ export const PEOPLE_TEXTS = {
                 ? `La compra supera el crédito disponible de ${account}.`
                 : `La compra supera el crédito disponible de ${account}: ${available}.`,
         loadFailed: "No pudimos cargar los datos del formulario.",
-        noPeopleTitle: "Primero agrega un contacto",
-        noPeopleMessage: "Para registrar una deuda necesitas al menos un contacto activo.",
     },
 
     debt: {

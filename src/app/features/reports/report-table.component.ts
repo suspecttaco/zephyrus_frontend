@@ -45,13 +45,10 @@ let nextId = 0;
                                 } @else {
                                     <td
                                         class="whitespace-nowrap py-gutter-xs pr-gutter-sm tabular-nums last:pr-0"
-                                        [class]="
-                                            columns()[$index]?.muted
-                                                ? 'text-on-surface-variant'
-                                                : columns()[$index]?.align === 'right'
-                                                  ? 'text-right font-mono text-on-surface'
-                                                  : 'text-on-surface'
-                                        "
+                                        [class.text-on-surface-variant]="columns()[$index]?.muted"
+                                        [class.text-on-surface]="!columns()[$index]?.muted"
+                                        [class.text-right]="columns()[$index]?.align === 'right'"
+                                        [class.font-mono]="columns()[$index]?.align === 'right'"
                                     >
                                         {{ cell }}
                                     </td>

@@ -5,7 +5,6 @@ export const LUIS_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbc3d4";
 export const REA_ID = "cccccccc-cccc-4ccc-8ccc-cccccccce5f6";
 export const GROUP_ID = "dddddddd-dddd-4ddd-8ddd-dddddddd0001";
 export const OTHER_GROUP_ID = "dddddddd-dddd-4ddd-8ddd-dddddddd0002";
-export const MISSING_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeee0000";
 
 export function group(patch: Partial<Group> = {}): Group {
     return {

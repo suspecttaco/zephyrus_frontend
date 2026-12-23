@@ -7,7 +7,6 @@ import {
     canWriteDebts,
     collectLimit,
     DEBT_STATUS_META,
-    debtSentence,
     DISPUTE_LABELS,
     explainConflict,
     isActingAsManager,
@@ -198,15 +197,6 @@ describe("explainConflict (D14)", () => {
 });
 
 describe("funciones pequeñas", () => {
-    it("debtSentence se conjuga por parte", () => {
-        const me = { name: "Tú", isMe: true };
-        const ana = { name: "Ana", isMe: false };
-        const mariana = { name: "Mariana", isMe: false };
-        expect(debtSentence(me, ana)).toBe("Debes a Ana");
-        expect(debtSentence(mariana, me)).toBe("Mariana te debe");
-        expect(debtSentence(mariana, ana)).toBe("Mariana debe a Ana");
-    });
-
     it("canResolveWithCancel, collectLimit e isActingAsManager leen el propio objeto", () => {
         expect(canResolveWithCancel(debtIn("DISPUTED"))).toBe(true);
         expect(canResolveWithCancel(withCollected(debtIn("DISPUTED"), 1))).toBe(false);

@@ -26,8 +26,6 @@ describe("SHOPPING_TEXTS (R11)", () => {
         expect(SHOPPING_TEXTS.index.progress(2, 5)).toBe("2 de 5 comprados");
         expect(SHOPPING_TEXTS.index.progress(1, 1)).toBe("1 de 1 comprado");
         expect(SHOPPING_TEXTS.detail.progress(5, 5)).toBe("5 de 5 comprados");
-        expect(SHOPPING_TEXTS.detail.itemsCount(1)).toBe("1 producto");
-        expect(SHOPPING_TEXTS.detail.itemsCount(2)).toBe("2 productos");
         expect(SHOPPING_TEXTS.purchase.priceHelp(1)).toBe(
             "El total por el producto completo (1 unidad), no por pieza.",
         );

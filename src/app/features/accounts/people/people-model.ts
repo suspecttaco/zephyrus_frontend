@@ -20,22 +20,10 @@ export type CreateContactBody = components["schemas"]["CreateContactRequest"];
 export type UpdateContactBody = components["schemas"]["UpdateContactRequest"];
 
 export type DebtStatus = PersonalDebt["status"];
-export type DebtOrigin = PersonalDebt["source"]["type"];
 export type CancelReason = NonNullable<PersonalDebt["cancelReason"]>;
 export type ExpenseCategory = NonNullable<Extract<CreateDebtBody["source"], { type: "NEW_EXPENSE" }>["category"]>;
 
 export type OriginParam = "gasto" | "movimiento" | "compra" | "prestamo";
-
-export interface OriginMeta {
-    label: string;
-    icon: string;
-}
-
-export const DEBT_ORIGIN_META = {
-    MOVEMENT: { label: PEOPLE_TEXTS.origin.MOVEMENT, icon: "receipt_long" },
-    INSTALLMENT_PURCHASE: { label: PEOPLE_TEXTS.origin.INSTALLMENT_PURCHASE, icon: "credit_card" },
-    CASH_LOAN: { label: PEOPLE_TEXTS.origin.CASH_LOAN, icon: "request_quote" },
-} satisfies Record<DebtOrigin, OriginMeta>;
 
 export const PERSONAL_STATUS_META = {
     ACTIVE: DEBT_STATUS_META.ACTIVE,
@@ -49,13 +37,6 @@ export const CANCEL_REASON_TEXT = {
         PEOPLE_TEXTS.cancel.PURCHASE_CANCELLED(formatMoney(collectedInCents)),
 } satisfies Record<CancelReason, (collectedInCents: number) => string>;
 
-export const ORIGIN_SOURCE = {
-    gasto: "NEW_EXPENSE",
-    movimiento: "MOVEMENT",
-    compra: "INSTALLMENT_PURCHASE",
-    prestamo: "CASH_LOAN",
-} as const satisfies Record<OriginParam, CreateDebtBody["source"]["type"]>;
-
 export const ORIGIN_PARAMS: readonly OriginParam[] = ["gasto", "movimiento", "compra", "prestamo"];
 
 const UNKNOWN_ICON = "help";
@@ -68,14 +49,6 @@ export function personalStatusMeta(status: string): DebtStatusMeta {
     return isKnownStatus(status)
         ? PERSONAL_STATUS_META[status]
         : { label: status, icon: UNKNOWN_ICON, tone: "neutral" };
-}
-
-export function isKnownOrigin(value: string): value is DebtOrigin {
-    return Object.hasOwn(DEBT_ORIGIN_META, value);
-}
-
-export function originMeta(origin: string): OriginMeta {
-    return isKnownOrigin(origin) ? DEBT_ORIGIN_META[origin] : { label: origin, icon: UNKNOWN_ICON };
 }
 
 export function canWritePeople(role: GlobalRole | null): boolean {

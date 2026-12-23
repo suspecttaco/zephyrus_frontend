@@ -31,13 +31,6 @@ export const ACTIVITY_TEXTS = {
     noHouseTitle: "Todavía no tienes un hogar",
     noHouseMessage: "Crea un grupo o pide que te agreguen a uno para ver su actividad.",
     goToGroup: "Ir a Grupo familiar",
-    reloadFailed: "No se pudo actualizar la actividad. Mostramos lo que ya tenías.",
-    retry: "Reintentar",
-    channel: {
-        live: "En vivo",
-        reconnecting: "Reconectando…",
-        offline: "Sin conexión en vivo",
-    },
     detail: (phrase: string) => `Ver detalle: ${phrase}`,
     fallbackPhrase: (who: string) => `${who} realizó un cambio en el hogar.`,
 } as const;

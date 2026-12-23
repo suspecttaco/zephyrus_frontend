@@ -47,6 +47,7 @@ const layerRules = [
                                           `**/features/${other}/**`,
                                           `../../${other}`,
                                           `../../${other}/**`,
+                                          `../${other}/**`,
                                       ]),
                                       message,
                                   },

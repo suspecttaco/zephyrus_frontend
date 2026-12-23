@@ -26,6 +26,7 @@ import {
     onModalOutcome,
     TIME_ZONE,
     todayCivil,
+    MovementsPagerComponent,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import type { AccountSummary } from "../account-model";
@@ -40,7 +41,6 @@ import {
 } from "../installments/installment-model";
 import { InstallmentsApi } from "../installments/installments-api.service";
 import { INSTALLMENT_TEXTS } from "../installments/installments-texts";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { CardInstallmentItemComponent } from "./card-installment-item.component";
 import { CardListSkeletonComponent } from "./card-list-skeleton.component";
 import { CARD_TEXTS } from "./card-texts";

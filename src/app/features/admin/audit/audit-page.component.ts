@@ -3,10 +3,14 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
 import { MemberDirectory } from "@app/core/groups";
-import { AlertComponent, ErrorStateComponent, NOW, SkeletonComponent, TIME_ZONE } from "@app/shared";
-// El paginador de las listas rediseñadas aún vive en `accounts`; subirlo a `shared/` es un cambio aparte.
-// eslint-disable-next-line no-restricted-imports
-import { MovementsPagerComponent } from "../../accounts/movements/movements-pager.component";
+import {
+    AlertComponent,
+    ErrorStateComponent,
+    NOW,
+    SkeletonComponent,
+    TIME_ZONE,
+    MovementsPagerComponent,
+} from "@app/shared";
 import type { AuditQuery } from "../admin-api.service";
 import { ADMIN_TEXTS } from "../admin-texts";
 import { PILL_BUTTON } from "../admin-ui";

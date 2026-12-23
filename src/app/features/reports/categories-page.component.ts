@@ -12,8 +12,8 @@ import {
     SkeletonComponent,
     TextFieldComponent,
     ToastService,
+    MovementsPagerComponent,
 } from "@app/shared";
-import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { BudgetsOpeningComponent } from "./budgets-opening.component";
 import { CategoriesState } from "./categories-state.service";
 import { CategoryDialogService } from "./category-dialog.component";

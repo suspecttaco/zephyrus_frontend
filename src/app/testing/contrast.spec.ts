@@ -48,6 +48,12 @@ const PAIRS: [string, string, string][] = [
     ["pestaña activa de contactos", "--zx-primary", "--zx-surface-container"],
     ["saldo a favor en una barra", "--zx-success", "--zx-surface-container"],
     ["error de campo sobre el contenedor", "--zx-error", "--zx-surface-container-high"],
+    ["texto de la portada", "--zx-on-surface", "--zx-background"],
+    ["texto del cuerpo de la página", "--zx-on-background", "--zx-background"],
+    ["texto secundario de la portada", "--zx-on-surface-variant", "--zx-background"],
+    ["rótulo de paso en la portada", "--zx-primary", "--zx-background"],
+    ["título de aviso sin leer", "--zx-on-surface", "--zx-primary-container"],
+    ["texto de aviso sin leer", "--zx-on-surface-variant", "--zx-primary-container"],
 ];
 
 describe.each([

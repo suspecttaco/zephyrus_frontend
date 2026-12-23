@@ -53,13 +53,6 @@ describe("ACCOUNT_TEXTS", () => {
         expect(ACCOUNT_TEXTS.deleteGone).toBe("La cuenta ya no existe.");
     });
 
-    it("los avisos de corte distinguen singular, plural y hoy", () => {
-        expect(ACCOUNT_TEXTS.cutOffInDays(1)).toBe("En 1 día");
-        expect(ACCOUNT_TEXTS.cutOffInDays(5)).toBe("En 5 días");
-        expect(ACCOUNT_TEXTS.pendingPayment("1 ene", 0)).toBe("Pago pendiente de tu último corte: vence 1 ene (hoy)");
-        expect(ACCOUNT_TEXTS.pendingPayment("5 ene", 4)).toContain("(en 4 días)");
-    });
-
     it("los textos de la lista y del detalle coinciden literalmente con el spec", () => {
         expect(ACCOUNT_TEXTS.listTitle).toBe("Mis cuentas privadas");
         expect(ACCOUNT_TEXTS.routeTitles.list).toBe("Cuentas · Zephyrus");
@@ -69,8 +62,6 @@ describe("ACCOUNT_TEXTS", () => {
         expect(ACCOUNT_TEXTS.registerMovement).toBe("Registrar movimiento");
         expect(ACCOUNT_TEXTS.installmentsSummary("$1,500.00", 3)).toBe("$1,500.00 · 3 compras");
         expect(ACCOUNT_TEXTS.installmentsSummary("$500.00", 1)).toBe("$500.00 · 1 compra");
-        expect(ACCOUNT_TEXTS.showInstallments).toBe("Mostrar");
-        expect(ACCOUNT_TEXTS.hideInstallments).toBe("Ocultar");
     });
 
     it.each([

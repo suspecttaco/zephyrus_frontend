@@ -12,11 +12,7 @@ export { ConfirmDialogService } from "./dialog/confirm-dialog.service";
 export type { ConfirmDialogOptions } from "./dialog/confirm-dialog.component";
 export { CheckboxComponent } from "./checkbox/checkbox.component";
 export { ChipGroupComponent, type ChipOption } from "./chip/chip-group.component";
-export {
-    createUnsavedChangesGuard,
-    type HasUnsavedChanges,
-    type UnsavedChangesTexts,
-} from "./guards/unsaved-changes.guard";
+export { type HasUnsavedChanges, type UnsavedChangesTexts } from "./guards/unsaved-changes.guard";
 export { bindServerErrors, type BoundServerErrors } from "./form-field/server-errors";
 export { MoneyFieldComponent } from "./form-field/money-field.component";
 export { DateFieldComponent } from "./form-field/date-field.component";
@@ -60,6 +56,8 @@ export { SeenValues, ValueFlashDirective } from "./motion/value-flash.directive"
 export { leaveItem, leavePane, paneClass, type PaneDirection } from "./overlay/pane-animation";
 export { NumericStepperComponent } from "./numeric-stepper/numeric-stepper.component";
 export { PaginationComponent } from "./pagination/pagination.component";
+export { MovementsPagerComponent } from "./pagination/movements-pager.component";
+export { BackToGroupComponent } from "./back-to-group/back-to-group.component";
 export { PageHeaderComponent } from "./page-header/page-header.component";
 export { PopoverComponent } from "./popover/popover.component";
 export { DESKTOP_QUERY } from "./layout/desktop-query";
@@ -69,7 +67,6 @@ export { ErrorStateComponent, ERROR_STATE_TEXTS } from "./states/error-state.com
 export { ProgressBarComponent, type ProgressVariant } from "./progress/progress-bar.component";
 export { RingGaugeComponent, type RingSegment, type RingTone } from "./progress/ring-gauge.component";
 export { SplitBarComponent, type SplitBarVariant } from "./progress/split-bar.component";
-export { SplitLegendComponent } from "./progress/split-legend.component";
 export { SegmentedControlComponent, type SegmentedOption } from "./segmented-control/segmented-control.component";
 export { SkeletonComponent, type SkeletonKind } from "./states/skeleton.component";
 export { SwitchComponent } from "./switch/switch.component";

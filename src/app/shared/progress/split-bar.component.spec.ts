@@ -1,11 +1,10 @@
 import { Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { query, spacedText } from "@app/testing/dom";
+import { query } from "@app/testing/dom";
 import { SplitBarComponent, type SplitBarVariant } from "./split-bar.component";
-import { SplitLegendComponent } from "./split-legend.component";
 
 @Component({
-    imports: [SplitBarComponent, SplitLegendComponent],
+    imports: [SplitBarComponent],
     template: `
         <zx-split-bar
             label="Uso del límite: tu parte $150.00, te deben $50.00"
@@ -14,7 +13,6 @@ import { SplitLegendComponent } from "./split-legend.component";
             [reservedPercent]="reserved()"
             [variant]="variant()"
         />
-        <zx-split-legend own="Tu parte $150.00" owed="Te deben $50.00" />
     `,
 })
 class HostComponent {
@@ -35,7 +33,6 @@ function setup() {
         own: () => el.querySelector<HTMLElement>("[data-segment='own']"),
         owed: () => el.querySelector<HTMLElement>("[data-segment='owed']"),
         reserved: () => el.querySelector<HTMLElement>("[data-segment='reserved']"),
-        legend: () => query(el, "zx-split-legend"),
     };
 }
 
@@ -114,10 +111,5 @@ describe("SplitBarComponent", () => {
         host.variant.set("exceeded");
         fixture.detectChanges();
         expect(own()?.classList.contains("bg-error")).toBe(true);
-    });
-
-    it("la leyenda trae los importes en texto", () => {
-        const { legend } = setup();
-        expect(spacedText(legend())).toBe("Tu parte $150.00 Te deben $50.00");
     });
 });

@@ -20,3 +20,4 @@ export {
 } from "./group-model";
 export { GroupsApi, type GroupBody, type GroupSortBy } from "./groups-api.service";
 export { fallbackName, MemberDirectory, type RosterEntry, type UsersStatus } from "./member-directory.service";
+export { GroupPanelLink } from "./group-panel-link.service";

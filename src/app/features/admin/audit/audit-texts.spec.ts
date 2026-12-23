@@ -7,7 +7,6 @@ import {
     AUDIT_REASON_LABELS,
     actionLabel,
     entityLabel,
-    outcomeLabel,
     reasonLabel,
     type AuditAction,
     type AuditEntity,
@@ -74,7 +73,6 @@ describe("catálogos de la bitácora", () => {
     it("un código desconocido se muestra entre comillas y no rompe", () => {
         expect(actionLabel("nueva.accion")).toBe("«nueva.accion»");
         expect(entityLabel("galaxia")).toBe("«galaxia»");
-        expect(outcomeLabel("raro")).toBe("«raro»");
         expect(reasonLabel("otro")).toBe("«otro»");
         expect(actionLabel("toString")).toBe("«toString»");
         expect(actionLabel("expense.created")).toBe("Registró un gasto");

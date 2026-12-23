@@ -3,7 +3,6 @@ import {
     clampPage,
     parseFormParams,
     parseListParams,
-    serializeFormParams,
     serializeListParams,
     type ParamSource,
 } from "./settlements-params";
@@ -92,22 +91,7 @@ describe("parseFormParams", () => {
     });
 });
 
-describe("serializeFormParams y clampPage", () => {
-    it("omite el modo por omisión y el monto ausente", () => {
-        expect(serializeFormParams({ from: LUIS_ID, to: ANA_ID, amountInCents: null, mode: "saldar" })).toEqual({
-            de: LUIS_ID,
-            a: ANA_ID,
-            monto: null,
-            modo: null,
-        });
-        expect(serializeFormParams({ from: LUIS_ID, to: ANA_ID, amountInCents: 100, mode: "liquidacion" })).toEqual({
-            de: LUIS_ID,
-            a: ANA_ID,
-            monto: "100",
-            modo: "liquidacion",
-        });
-    });
-
+describe("clampPage", () => {
     it("clampPage no pasa de la última página ni baja de la primera", () => {
         expect(clampPage(5, 3)).toBe(3);
         expect(clampPage(2, 3)).toBe(2);

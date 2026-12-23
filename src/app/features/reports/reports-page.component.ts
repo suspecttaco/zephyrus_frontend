@@ -130,13 +130,17 @@ const VIEW_LABELS: Record<ReportView, string> = {
                                 [periodLabel]="effectiveLabel()"
                             />
                         </div>
-                        @if (updatedAt(); as time) {
-                            <span
-                                class="shrink-0 font-label text-label-sm tabular-nums text-on-surface-variant"
-                                data-testid="updated-at"
-                                >{{ reports.updatedAt(time) }}</span
-                            >
-                        }
+                        <!-- Siempre presente: una región viva que aparece ya llena no se anuncia. -->
+                        <span
+                            class="shrink-0 font-label text-label-sm tabular-nums text-on-surface-variant"
+                            [class.sr-only]="updatedAt() === null"
+                            data-testid="updated-at"
+                            aria-live="polite"
+                        >
+                            @if (updatedAt(); as time) {
+                                {{ reports.updatedAt(time) }}
+                            }
+                        </span>
                     </div>
                 </section>
 

@@ -3,7 +3,6 @@ import {
     civilOf,
     clampMonth,
     currentMonth,
-    monthBounds,
     monthWindow,
     reportQuery,
     shiftMonth,
@@ -21,10 +20,6 @@ describe("reports-time", () => {
         ["2026-03-31T23:00:00Z", "2026-03"],
     ])("mes en curso de %s en la zona de negocio → %s", (now, expected) => {
         expect(currentMonth(at(now))).toBe(expected);
-    });
-
-    it("monthBounds usa el inicio del primer día de cada mes con -06:00", () => {
-        expect(monthBounds("2026-12")).toEqual({ from: "2026-12-01T00:00:00-06:00", to: "2027-01-01T00:00:00-06:00" });
     });
 
     it.each([
@@ -79,9 +74,8 @@ describe("reports-time con la zona del usuario", () => {
         expect(currentMonth(edge)).toBe("2026-11");
     });
 
-    it("los límites de mes y la ventana usan el desfase de la zona del usuario", () => {
+    it("la ventana usa el desfase de la zona del usuario", () => {
         setFormat({ locale: "es-MX", currency: "MXN", timeZone: "America/Mazatlan" });
-        expect(monthBounds("2026-12")).toEqual({ from: "2026-12-01T00:00:00-07:00", to: "2027-01-01T00:00:00-07:00" });
         expect(windowFor("3m", edge)).toEqual({ from: "2026-09-01T00:00:00-07:00", to: "2026-12-01T00:00:00-07:00" });
         expect(civilOf("2026-12-01T06:30:00Z")).toBe("2026-11-30");
     });

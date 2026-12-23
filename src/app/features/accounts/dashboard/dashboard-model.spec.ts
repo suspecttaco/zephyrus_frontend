@@ -482,16 +482,12 @@ describe("textos del tablero", () => {
         expect(DASHBOARD_TEXTS.owesMonthNote).toBe(
             "Lo que vence este mes: tarjetas con fecha límite en el mes o sin fecha, y lo que debes en hogares.",
         );
-        expect(DASHBOARD_TEXTS.owesNote).toBe(
-            "Este desglose reparte lo que debes en hogares por persona; no se suma otra vez.",
-        );
         expect(DASHBOARD_TEXTS.balanceNote).toBe(
             "Lo que te deben hoy menos lo que vence este mes; es una cifra orientativa.",
         );
         expect(DASHBOARD_TEXTS.upcomingTruncated).toBe("Se muestran los primeros 50 pagos; acota la ventana.");
         expect(DASHBOARD_TEXTS.upcomingEmpty(7)).toBe("Sin pagos en los próximos 7 días");
         expect(DASHBOARD_TEXTS.owesTruncated).toBe("Se muestran los 20 hogares más antiguos.");
-        expect(DASHBOARD_TEXTS.owesEmpty).toBe("No debes nada a otras personas");
         expect(DASHBOARD_TEXTS.owedEmpty).toBe("Nadie te debe por ahora");
         expect(DASHBOARD_TEXTS.nothingDueTitle).toBe("No tienes pagos pendientes este mes");
         expect(DASHBOARD_TEXTS.welcomeTitle).toBe("Empieza creando una cuenta");

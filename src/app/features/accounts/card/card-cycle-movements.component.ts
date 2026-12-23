@@ -1,14 +1,13 @@
 import type { ElementRef } from "@angular/core";
 import { ChangeDetectionStrategy, Component, computed, input, output, signal, viewChild } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { buttonClasses, EmptyStateComponent, modalLink } from "@app/shared";
+import { buttonClasses, EmptyStateComponent, modalLink, MovementsPagerComponent } from "@app/shared";
 import { CUTOFF_TEXTS } from "../cutoffs/cutoffs-texts";
 import { movementNames, type CycleMovement } from "../cutoffs/cutoff-model";
 import { AccountMovementRowComponent } from "../movements/account-movement-row.component";
 import { EMPTY_FILTERS, type MovementFilters } from "../movements/movement-filters";
 import { MovementFiltersComponent } from "../movements/movement-filters.component";
 import type { Movement } from "../movements/movement-model";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { MOVEMENT_TEXTS } from "../movements/movements-texts";
 import { CARD_TEXTS } from "./card-texts";
 

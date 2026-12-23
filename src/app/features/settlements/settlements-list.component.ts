@@ -4,8 +4,7 @@ import { ActivatedRoute, Router } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import type { ActionContext, SettlementsQuery } from "@app/core/settlements";
-import { buttonClasses, EmptyStateComponent, ErrorStateComponent } from "@app/shared";
-import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
+import { buttonClasses, EmptyStateComponent, ErrorStateComponent, MovementsPagerComponent } from "@app/shared";
 import { SettlementRowComponent } from "./settlement-row.component";
 import { SettlementsFiltersComponent } from "./settlements-filters.component";
 import {

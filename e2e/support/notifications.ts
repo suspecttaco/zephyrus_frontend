@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from "@playwright/test";
-import { createDebtViaApi, transitionDebtViaApi } from "./household-debts";
+import { createDebtViaApi } from "./household-debts";
 import { createViaApi, transitionViaApi } from "./settlements";
 import type { Scenario } from "./balances";
 import { loginViaApi, type TestUser } from "./users";
@@ -63,10 +63,6 @@ export async function seedDebtNotices(request: APIRequestContext, s: Scenario, c
         ids.push(created.id);
     }
     return ids;
-}
-
-export async function disputeDebt(request: APIRequestContext, by: TestUser, id: string): Promise<void> {
-    await transitionDebtViaApi(request, by, id, "disputar");
 }
 
 export async function useRealUnreadCount(page: Page): Promise<void> {

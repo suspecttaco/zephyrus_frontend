@@ -7,9 +7,7 @@ export const SHELL_TEXTS = {
     more: "Más",
     moreSections: "Más secciones",
     closeMoreSheet: "Cerrar menú Más",
-    payments: "Pagos",
     household: "Hogar",
-    tracking: "Seguimiento",
     register: "Registrar",
     registerMenu: "Registrar nuevo",
     registerMovement: "Movimiento",
@@ -23,7 +21,6 @@ export const SHELL_TEXTS = {
     userMenu: "Menú de cuenta",
     signOut: "Cerrar sesión",
     signedOut: "Cerraste sesión.",
-    noUnread: "No tienes avisos sin leer.",
     notFoundTitle: "No encontramos esta página",
     notFoundMessage: "La dirección no existe o ya no está disponible.",
     goHome: "Ir al inicio",
@@ -44,22 +41,10 @@ export function bellLabel(count: number | null): string {
         : SHELL_TEXTS.notifications;
 }
 
-export function unreadMessage(count: number): string {
-    return count === 0
-        ? SHELL_TEXTS.noUnread
-        : count === 1
-          ? "Tienes 1 aviso sin leer."
-          : `Tienes ${String(count)} avisos sin leer.`;
-}
-
 export function sheetSubtitle(name: string | undefined, household: string | null): string {
     return [name, household].filter((part): part is string => part !== undefined && part !== "").join(" · ");
 }
 
 export function accountMenuLabel(name: string | undefined): string {
     return `Menú de cuenta de ${name ?? ""}`.trim();
-}
-
-export function profileLinkLabel(name: string | undefined): string {
-    return `Perfil de ${name ?? ""}`.trim();
 }

@@ -11,8 +11,6 @@ import {
     buildLoanBody,
     buildReturnBody,
     canContribute,
-    canRegisterInvestment,
-    canRegisterLoan,
     canRegisterReturn,
     describeFunds,
     explainAbonoConflict,
@@ -23,7 +21,6 @@ import {
     investmentStatusMeta,
     loanActions,
     LOAN_STATUS_META,
-    loanSides,
     loanStatusMeta,
     memberTotals,
     parseRate,
@@ -68,13 +65,11 @@ describe("tablas de estado (R17)", () => {
 describe("permisos por rol (R13)", () => {
     const rows = GLOBALS.flatMap((global) => GROUPS.map((group) => [global, group] as const));
 
-    it.each(rows)("registrar, aportar y rendimiento con rol global %s y de grupo %s", (global, group) => {
+    it.each(rows)("aportar y rendimiento con rol global %s y de grupo %s", (global, group) => {
         const ctx = ctxOf(global, group);
         const write =
             global === "HOUSEHOLD_ADMIN" || (global !== "READER" && (group === "GROUP_ADMIN" || group === "MEMBER"));
         const manage = global === "HOUSEHOLD_ADMIN" || (global !== "READER" && group === "GROUP_ADMIN");
-        expect(canRegisterLoan(ctx)).toBe(write);
-        expect(canRegisterInvestment(ctx)).toBe(manage);
         expect(canRegisterReturn(ctx)).toBe(manage);
         expect(canContribute(ctx)).toBe(write && group !== null);
     });
@@ -82,7 +77,7 @@ describe("permisos por rol (R13)", () => {
     it("el administrador global sin membresía no aporta pero sí administra", () => {
         const ctx = ctxOf("HOUSEHOLD_ADMIN", null);
         expect(canContribute(ctx)).toBe(false);
-        expect(canRegisterInvestment(ctx)).toBe(true);
+        expect(canRegisterReturn(ctx)).toBe(true);
     });
 
     const loanRows: [string, GlobalRole, GroupRole | null, string, string, boolean, boolean, string | null][] = [
@@ -100,12 +95,6 @@ describe("permisos por rol (R13)", () => {
     it.each(loanRows)("loanActions: %s", (_name, global, group, me, status, pay, liquidate, hint) => {
         const current = status === "PAID" ? paidLoan() : loan();
         expect(loanActions(current, ctxOf(global, group, me))).toEqual({ pay, liquidate, hint });
-    });
-
-    it("loanSides: la administración elige ambos lados y los demás el contrario a su papel", () => {
-        expect(loanSides(ctxOf("MEMBER", "GROUP_ADMIN"), "lend")).toBe("both");
-        expect(loanSides(ctxOf("MEMBER", "MEMBER"), "lend")).toBe("borrower");
-        expect(loanSides(ctxOf("MEMBER", "MEMBER"), "borrow")).toBe("lender");
     });
 });
 

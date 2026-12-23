@@ -55,30 +55,12 @@ export interface GroupContext {
     member: boolean;
 }
 
-export function canRegisterLoan(ctx: GroupContext): boolean {
-    return ctx.canWrite;
-}
-
-export function canRegisterInvestment(ctx: GroupContext): boolean {
-    return ctx.manager;
-}
-
 export function canContribute(ctx: GroupContext): boolean {
     return ctx.canWrite && ctx.member;
 }
 
 export function canRegisterReturn(ctx: GroupContext): boolean {
     return ctx.manager;
-}
-
-export type LoanMode = "lend" | "borrow";
-export type FreeSide = "both" | "lender" | "borrower";
-
-export function loanSides(ctx: GroupContext, mode: LoanMode): FreeSide {
-    if (ctx.manager) {
-        return "both";
-    }
-    return mode === "lend" ? "borrower" : "lender";
 }
 
 export type LoanHint = "paid" | "lender-cannot-pay" | "borrower-cannot-liquidate" | "read-only" | "not-party";

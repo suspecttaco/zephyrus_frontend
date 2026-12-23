@@ -68,7 +68,6 @@ export class TabsComponent {
     readonly options = input.required<readonly TabOption[]>();
     readonly label = input.required<string>();
     readonly idPrefix = input(`zx-tab-${String(nextId++)}`);
-    // Pestañas en caja de Reportes: rejilla de 2 o 4 columnas sin indicador deslizante.
     readonly boxed = input(false);
 
     private readonly tabs = viewChildren<ElementRef<HTMLButtonElement>>("tab");

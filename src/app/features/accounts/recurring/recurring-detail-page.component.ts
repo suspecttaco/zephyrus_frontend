@@ -24,13 +24,13 @@ import {
     onModalOutcome,
     TIME_ZONE,
     todayCivil,
+    MovementsPagerComponent,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { injectIsPhone } from "../../../shared/layout/phone-query";
 import type { Account } from "../account-model";
 import { AccountsApi } from "../accounts-api.service";
 import { CATEGORY_LABELS } from "../movements/movement-model";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { OccurrenceListComponent } from "./occurrence-list.component";
 import { RecurringApi } from "./recurring-api.service";
 import {

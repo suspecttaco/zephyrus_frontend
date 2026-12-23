@@ -4,8 +4,6 @@ import {
     barValue,
     buildItemBody,
     canContribute,
-    ITEM_STATUS_LABELS,
-    labelOfItemStatus,
     LIST_STATUS_META,
     metaOfListStatus,
     toCents,
@@ -27,11 +25,7 @@ describe("shopping-model: etiquetas (R11)", () => {
         expect(metaOfListStatus(status)).toMatchObject({ label, icon });
     });
 
-    it("las etiquetas de ítem son exhaustivas y un valor desconocido no rompe", () => {
-        expect(Object.keys(ITEM_STATUS_LABELS).sort()).toEqual(["PENDING", "PURCHASED"]);
-        expect(labelOfItemStatus("PENDING")).toBe("Pendiente");
-        expect(labelOfItemStatus("PURCHASED")).toBe("Comprado");
-        expect(labelOfItemStatus("ARCHIVED")).toBe("Estado desconocido");
+    it("un estado de lista desconocido no rompe", () => {
         expect(metaOfListStatus("ARCHIVED").label).toBe("Estado desconocido");
         expect(metaOfListStatus("toString").label).toBe("Estado desconocido");
     });

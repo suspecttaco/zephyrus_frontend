@@ -42,11 +42,6 @@ export const MOVEMENT_TEXTS = {
     viewCashLoan: "Préstamo en efectivo: ver la deuda",
     shownOf: (shown: number, total: number) =>
         `Mostrando ${String(shown)} de ${String(total)} ${total === 1 ? "movimiento reciente" : "movimientos recientes"}`,
-    pagerLabel: "Paginación de movimientos",
-    pagerPrevious: "Anterior",
-    pagerNext: "Siguiente",
-    pagerPage: (page: number) => `Página ${String(page)}`,
-    pagerStatus: (page: number, total: number) => `Página ${String(page)} de ${String(total)}`,
     filtersGroup: "Filtrar movimientos",
     registerDebtAction: "Registrar deuda",
     registerDebtLabel: "Registrar deuda por cobrar",

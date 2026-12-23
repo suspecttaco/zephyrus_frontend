@@ -1,7 +1,6 @@
 import type { UserPage, UserRecord } from "./users-model";
 
 export const ADMIN_ID = "11111111-1111-4111-8111-111111111101";
-export const OTHER_ADMIN_ID = "11111111-1111-4111-8111-111111111102";
 export const MEMBER_ID = "11111111-1111-4111-8111-111111111103";
 export const READER_ID = "11111111-1111-4111-8111-111111111104";
 

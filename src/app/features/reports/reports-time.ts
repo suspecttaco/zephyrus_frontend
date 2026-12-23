@@ -23,13 +23,6 @@ export function currentMonth(now: Date): string {
 
 export { shiftMonth };
 
-export function monthBounds(month: string): { from: string; to: string } {
-    return {
-        from: civilStartIso(`${month}-01`, undefined),
-        to: civilStartIso(`${shiftMonth(month, 1)}-01`, undefined),
-    };
-}
-
 export function monthWindow(now: Date): { min: string; max: string } {
     const current = currentMonth(now);
     return { min: shiftMonth(current, -MONTHS_BACK), max: shiftMonth(current, MONTHS_FORWARD) };

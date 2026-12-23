@@ -22,9 +22,14 @@ import {
     type MyShareLinePage,
 } from "@app/core/balances";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
-import { ButtonComponent, EmptyStateComponent, ErrorStateComponent, leaveItem } from "@app/shared";
+import {
+    ButtonComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    leaveItem,
+    MovementsPagerComponent,
+} from "@app/shared";
 import { firstValueFrom } from "rxjs";
-import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { BalancesSkeletonComponent } from "./balances-skeleton.component";
 import { BalancesState } from "./balances-state.service";
 import { BALANCE_TEXTS } from "./balances-texts";

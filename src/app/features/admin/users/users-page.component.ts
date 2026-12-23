@@ -10,10 +10,8 @@ import {
     SkeletonComponent,
     buttonClasses,
     type SegmentedOption,
+    MovementsPagerComponent,
 } from "@app/shared";
-// El paginador de las listas rediseñadas aún vive en `accounts`; subirlo a `shared/` es un cambio aparte.
-// eslint-disable-next-line no-restricted-imports
-import { MovementsPagerComponent } from "../../accounts/movements/movements-pager.component";
 import { injectDesktop } from "../admin-dialog";
 import { ADMIN_TEXTS } from "../admin-texts";
 import { PILL_BUTTON } from "../admin-ui";

@@ -12,7 +12,6 @@ export {
     canWriteDebts,
     collectLimit,
     DEBT_STATUS_META,
-    debtSentence,
     DISPUTE_LABELS,
     explainConflict,
     isActingAsManager,

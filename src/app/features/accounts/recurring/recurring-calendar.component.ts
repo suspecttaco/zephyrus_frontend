@@ -18,10 +18,10 @@ import {
     onModalOutcome,
     TIME_ZONE,
     todayCivil,
+    MovementsPagerComponent,
 } from "@app/shared";
 import { RouterLink } from "@angular/router";
 import { injectIsPhone } from "../../../shared/layout/phone-query";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { RecurringSkeletonComponent } from "./recurring-skeleton.component";
 import { firstValueFrom } from "rxjs";
 import type { Account } from "../account-model";

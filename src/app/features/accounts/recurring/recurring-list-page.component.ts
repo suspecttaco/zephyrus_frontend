@@ -27,12 +27,12 @@ import {
     SHARED_TEXTS,
     TIME_ZONE,
     todayCivil,
+    MovementsPagerComponent,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { injectIsPhone } from "../../../shared/layout/phone-query";
 import type { Account } from "../account-model";
 import { AccountsApi } from "../accounts-api.service";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { PaymentsTabsComponent } from "../payments-tabs.component";
 import { RecurringApi, type ListQuery } from "./recurring-api.service";
 import { RecurringCalendarComponent } from "./recurring-calendar.component";

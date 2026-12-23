@@ -7,8 +7,8 @@ import {
     SkeletonComponent,
     TIME_ZONE,
     type BlockState,
+    MovementsPagerComponent,
 } from "@app/shared";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import type { ReturnPage } from "./loans-investments-model";
 import { LI_TEXTS } from "./loans-investments-texts";
 import { ReturnValueComponent } from "./return-value.component";

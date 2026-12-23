@@ -1,6 +1,5 @@
 import {
     cleanSearch,
-    countHiddenGlobalFilters,
     EMPTY_GLOBAL_FILTERS,
     globalKey,
     hasActiveGlobalFilters,
@@ -122,17 +121,14 @@ describe("serializeGlobalFilters", () => {
     });
 });
 
-describe("hasActiveGlobalFilters y countHiddenGlobalFilters", () => {
-    it("sin filtros no hay activos ni ocultos", () => {
+describe("hasActiveGlobalFilters", () => {
+    it("sin filtros no hay activos", () => {
         expect(hasActiveGlobalFilters(EMPTY_GLOBAL_FILTERS)).toBe(false);
-        expect(countHiddenGlobalFilters(EMPTY_GLOBAL_FILTERS)).toBe(0);
     });
 
-    it("la búsqueda y las cuentas cuentan como filtros; solo las cuentas van en «Más filtros»", () => {
+    it("la búsqueda y las cuentas cuentan como filtros", () => {
         expect(hasActiveGlobalFilters(filters({ q: "x" }))).toBe(true);
         expect(hasActiveGlobalFilters(filters({ accounts: [A] }))).toBe(true);
-        expect(countHiddenGlobalFilters(filters({ q: "x" }))).toBe(0);
-        expect(countHiddenGlobalFilters(filters({ accounts: [A, B], category: "RENT", from: "2026-12-01" }))).toBe(3);
     });
 });
 

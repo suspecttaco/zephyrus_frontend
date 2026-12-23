@@ -11,8 +11,8 @@ import {
     TIME_ZONE,
     ValueFlashDirective,
     type BlockState,
+    MovementsPagerComponent,
 } from "@app/shared";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import type { ContributionPage } from "./loans-investments-model";
 import { LI_TEXTS } from "./loans-investments-texts";
 import { personOf } from "./person";

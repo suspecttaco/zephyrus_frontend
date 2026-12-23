@@ -10,9 +10,6 @@ const mariana = person("Mariana");
 
 describe("DEBT_TEXTS", () => {
     it("conjuga las frases por parte", () => {
-        expect(DEBT_TEXTS.owes(me, ana)).toBe("Debes a Ana");
-        expect(DEBT_TEXTS.owes(mariana, me)).toBe("Mariana te debe");
-        expect(DEBT_TEXTS.owes(mariana, ana)).toBe("Mariana debe a Ana");
         expect(DEBT_TEXTS.pair(me, ana)).toBe("Tú → Ana");
         expect(DEBT_TEXTS.pair(mariana, me)).toBe("Mariana → Tú");
     });
@@ -61,7 +58,9 @@ describe("DEBT_TEXTS", () => {
         expect(DEBT_TEXTS.waiting.has_collections_no_cancel()).toBe(
             "Una deuda con cobros no se puede anular: cobra lo que falta o resuélvelo con el deudor.",
         );
-        expect(DEBT_TEXTS.waiting.kept_no_dispute()).toBe(DEBT_TEXTS.keptNote);
+        expect(DEBT_TEXTS.waiting.kept_no_dispute()).toBe(
+            "Esta deuda ya se mantuvo tras una disputa: no se puede disputar de nuevo.",
+        );
         expect(DEBT_TEXTS.unknownResult).toBe(
             "No pudimos confirmar si se registró. Puedes volver a intentarlo: si ya se había registrado, no se duplicará.",
         );

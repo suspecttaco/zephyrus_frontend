@@ -19,7 +19,6 @@ export const GROUP_TEXTS = {
     shellTitle: "Hogar",
     householdSectionsLabel: "Secciones del hogar",
     householdSections: { expenses: "Gastos del grupo", balances: "Balances", settlements: "Liquidaciones" },
-    paginationLabel: "Paginación de grupos",
     newGroup: "Nuevo grupo",
     emptyTitle: "Todavía no perteneces a ningún grupo",
     emptyMessage: "Crea tu primer grupo para compartir gastos con tu familia o con quienes vives.",

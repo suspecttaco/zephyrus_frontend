@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 
 export const PATTERN_KINDS = ["stripes", "dots", "grid", "stripes-reverse", "waves", "diamonds"] as const;
-export type PatternKind = (typeof PATTERN_KINDS)[number];
 
 export const PATTERNS = PATTERN_KINDS.map((kind, index) => ({ kind, index, color: index + 1 }));
 

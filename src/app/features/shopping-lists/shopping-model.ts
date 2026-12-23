@@ -9,7 +9,6 @@ export type ShoppingListPage = components["schemas"]["ShoppingListPage"];
 export type ShoppingListItem = components["schemas"]["ShoppingListItem"];
 export type ShoppingListItemPage = components["schemas"]["ShoppingListItemPage"];
 export type ShoppingListStatus = components["schemas"]["ShoppingListStatus"];
-export type ItemStatus = ShoppingListItem["status"];
 export type AddItemBody = components["schemas"]["CreateShoppingListItemRequest"];
 
 export interface StatusMeta {
@@ -24,21 +23,10 @@ export const LIST_STATUS_META = {
     CANCELLED: { label: "Cancelada", icon: "cancel", tone: "neutral" },
 } as const satisfies Record<ShoppingListStatus, StatusMeta>;
 
-export const ITEM_STATUS_LABELS = {
-    PENDING: "Pendiente",
-    PURCHASED: "Comprado",
-} as const satisfies Record<ItemStatus, string>;
-
 const UNKNOWN_META: StatusMeta = { label: SHOPPING_TEXTS.unknownState, icon: "help", tone: "neutral" };
 
 export function metaOfListStatus(status: string): StatusMeta {
     return Object.hasOwn(LIST_STATUS_META, status) ? LIST_STATUS_META[status as ShoppingListStatus] : UNKNOWN_META;
-}
-
-export function labelOfItemStatus(status: string): string {
-    return Object.hasOwn(ITEM_STATUS_LABELS, status)
-        ? ITEM_STATUS_LABELS[status as ItemStatus]
-        : SHOPPING_TEXTS.unknownState;
 }
 
 // Sale del permiso de escritura propia del servidor: administración global, o rol global de miembro o más con rol de grupo que escribe.

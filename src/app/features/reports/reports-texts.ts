@@ -26,7 +26,6 @@ export const REPORTS_TEXTS = {
     cancel: "Cancelar",
     retry: "Reintentar",
     review: "Revisar",
-    ended: "Terminado",
 
     frame: {
         budgetsTitle: "Presupuestos",
@@ -46,7 +45,6 @@ export const REPORTS_TEXTS = {
         noHouseMessage: "Crea un grupo o pide que te agreguen a uno para ver presupuestos y reportes del hogar.",
         goToGroup: "Ir a Grupo familiar",
         rosterError: "No pudimos comprobar tu rol en este hogar.",
-        accessLost: "Ya no tienes acceso a este hogar.",
     },
 
     budgets: {
@@ -63,7 +61,6 @@ export const REPORTS_TEXTS = {
         totalUsed: "Usado",
         usedText: (percent: string) => `${percent} usado`,
         ofLimit: (limit: string) => `de ${limit}`,
-        periodOf: (from: string, to: string) => `${from} – ${to}`,
         warning: "Aviso: superaste el 80 % del presupuesto.",
         exceededBy: (amount: string) => `Excedido por ${amount} este periodo.`,
         longPeriod: "El consumo corresponde a todo el periodo del presupuesto.",
@@ -77,7 +74,6 @@ export const REPORTS_TEXTS = {
         listEmpty: "Este hogar aún no tiene presupuestos.",
         phases: { active: "Vigente", future: "Futuro", ended: "Terminado" },
         pickMonth: "Elige un mes para ver el consumo",
-        seeMonth: "Ver el mes",
         total: (count: number) => plural(count, "presupuesto", "presupuestos"),
         paginationLabel: "Páginas de presupuestos",
         limitLabel: "Límite",
@@ -246,7 +242,6 @@ export const REPORTS_TEXTS = {
         byPerson: "Por persona",
         noName: "Sin nombre",
         count: "Gastos",
-        center: "Total",
         paid: "Pagó",
         owed: "Le correspondía",
         empty: "No hay gastos del hogar en este periodo.",
@@ -323,8 +318,6 @@ export const REPORTS_TEXTS = {
         access: "No tienes acceso a este hogar.",
         generic: "No pudimos cargar esta información.",
     },
-
-    trendWindow: (months: number) => plural(months, "mes", "meses"),
 } as const;
 
 export const REPORTS_MESSAGES: ValidationMessageSet = {

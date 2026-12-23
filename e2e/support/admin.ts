@@ -34,7 +34,6 @@ export interface SimAudit {
 
 export const TARGET_ID = "11111111-1111-4111-8111-111111111103";
 export const OTHER_ID = "11111111-1111-4111-8111-111111111104";
-export const HOUSEHOLD_ID = "33333333-3333-4333-8333-333333333301";
 export const LIST_ID = "77777777-7777-4777-8777-777777777701";
 
 export function simUser(patch: Partial<SimUser> = {}): SimUser {

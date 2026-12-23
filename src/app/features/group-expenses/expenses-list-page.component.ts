@@ -14,11 +14,9 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { ActiveGroup, MemberDirectory } from "@app/core/groups";
-import { BackToGroupComponent } from "../groups/back-to-group.component";
-import { GroupPanelLink } from "../groups/group-panel-link.service";
-import { liveRefresh } from "@app/core/realtime";
+import { ActiveGroup, MemberDirectory, GroupPanelLink } from "@app/core/groups";
 import {
+    BackToGroupComponent,
     buttonClasses,
     EmptyStateComponent,
     ErrorStateComponent,
@@ -31,11 +29,12 @@ import {
     TIME_ZONE,
     todayCivil,
     ValueFlashDirective,
+    MovementsPagerComponent,
 } from "@app/shared";
+import { liveRefresh } from "@app/core/realtime";
 import { firstValueFrom } from "rxjs";
 import { ExpenseCategories } from "@app/core/expense-categories";
 import { canRegisterExpense, type Expense } from "./expense-model";
-import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { ExpenseRowComponent } from "./expense-row.component";
 import { ExpensesSkeletonComponent } from "./expenses-skeleton.component";
 import { ExpensesFiltersComponent } from "./expenses-filters.component";

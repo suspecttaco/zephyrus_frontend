@@ -22,8 +22,8 @@ import {
     leavePane,
     type SelectOption,
     modalLink,
+    MovementsPagerComponent,
 } from "@app/shared";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { DebtRowComponent } from "./debt-row.component";
 import { DebtsListState } from "./debts-list-state.service";
 import { canWritePeople } from "./people-model";

@@ -48,7 +48,6 @@ export const SETTLEMENT_TEXTS = {
     readOnlyNote: "Tu rol en este hogar es de solo lectura: puedes consultar, no registrar pagos.",
     ...SETTLEMENT_DISCARD_TEXTS,
     readOnlyForm: "Tu rol en este hogar es de solo lectura: no puedes registrar pagos.",
-    you: "Tú",
 
     pairsTitle: "Saldos por pares",
     pairsRegion: "Saldos directos entre personas",

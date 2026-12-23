@@ -17,8 +17,8 @@ import {
     SkeletonComponent,
     ValueFlashDirective,
     type ChipOption,
+    MovementsPagerComponent,
 } from "@app/shared";
-import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { BudgetCardComponent } from "./budget-card.component";
 import { BudgetRowComponent } from "./budget-row.component";
 import { BudgetsOpeningComponent } from "./budgets-opening.component";

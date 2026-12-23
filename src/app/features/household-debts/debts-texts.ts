@@ -1,5 +1,5 @@
 import type { ValidationMessageSet } from "@app/core/api";
-import { debtSentence, type DebtAction, type WaitingHint } from "@app/core/household-debts";
+import { type DebtAction, type WaitingHint } from "@app/core/household-debts";
 import type { Person } from "./people";
 import { DEBT_DISCARD_TEXTS } from "./debt-discard-texts";
 
@@ -34,9 +34,7 @@ export const DEBT_TEXTS = {
     readOnlyForm: "Tu rol en este hogar es de solo lectura: no puedes registrar deudas.",
     participationNote:
         "Aquí ves las deudas en las que participas: quien debe, quien cobra y quien administra el hogar.",
-    you: "Tú",
     pair: (debtor: Person, creditor: Person) => `${debtor.name} → ${creditor.name}`,
-    owes: (debtor: Person, creditor: Person) => debtSentence(debtor, creditor),
 
     summaryRegion: "Resumen",
     owedToMe: "Te deben",
@@ -91,7 +89,6 @@ export const DEBT_TEXTS = {
     previousDispute: (label: string) => `Disputa anterior: ${label}`,
     previousReason: (reason: string) => `Motivo: ${reason}`,
     previousLabels: { WITHDRAWN: "retirada", KEPT: "resuelta a favor del acreedor" },
-    keptNote: KEPT_NOTE,
 
     collectionsTitle: "Cobros",
     collectionsRegion: "Cobros",

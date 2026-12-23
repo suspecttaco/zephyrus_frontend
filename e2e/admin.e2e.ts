@@ -485,6 +485,16 @@ test.describe("R15: móvil, escritorio, tema y movimiento", () => {
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
+    test("un nombre de 200 caracteres en la Bitácora a 360 px no desborda la página", async ({ page, request }) => {
+        await adminSession(page, request, (me) => ({
+            users: [me, simUser({ id: TARGET_ID, name: "N".repeat(200), email: "largo@example.com" })],
+        }));
+        await page.setViewportSize({ width: 360, height: 780 });
+        await page.goto("/administracion/auditoria");
+        await expect(auditRows(page).filter({ hasText: "N".repeat(200) })).not.toHaveCount(0);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+
     test("con movimiento reducido el cambio de pestaña es un fundido", async ({ page, request }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await adminSession(page, request);

@@ -195,13 +195,6 @@ export interface DebtPerson {
     isMe: boolean;
 }
 
-export function debtSentence(debtor: DebtPerson, creditor: DebtPerson): string {
-    if (debtor.isMe) {
-        return `Debes a ${creditor.name}`;
-    }
-    return creditor.isMe ? `${debtor.name} te debe` : `${debtor.name} debe a ${creditor.name}`;
-}
-
 // Quien puede usar un gasto como origen: su pagador, o quien administra el hogar; el servidor decide el resto.
 export function canUseExpense(
     expense: Pick<DebtExpense, "paidBy">,

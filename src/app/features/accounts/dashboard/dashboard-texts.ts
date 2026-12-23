@@ -1,7 +1,6 @@
 const plural = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${String(count)} ${many}`);
 
 export const DASHBOARD_TEXTS = {
-    routeTitle: "Inicio · Zephyrus",
     greeting: (name: string) => `Hola, ${name}`,
     updatedAt: (time: string) => `Actualizado a las ${time}`,
     updatedPrefix: "Actualizado a las",
@@ -46,7 +45,6 @@ export const DASHBOARD_TEXTS = {
     flowAria: (percent: string, income: string, expense: string, net: string) =>
         `Flujo del mes: gastaste ${percent} de tus ingresos. Ingresos ${income}, gastos ${expense}, neto ${net}`,
     afterMonthNote: "Saldo disponible menos lo que vence este mes; es una cifra orientativa.",
-    creditUsage: "Uso del crédito",
     creditAria: (percent: number, used: string, available: string, limit: string) =>
         `Uso del crédito: ${String(percent)} % usado. Usado ${used}, disponible ${available}, límite ${limit}`,
     installmentDebt: "Deuda a plazos",
@@ -71,7 +69,6 @@ export const DASHBOARD_TEXTS = {
     owesMonthHouseholds: "Hogares",
     owesMonthNote: "Lo que vence este mes: tarjetas con fecha límite en el mes o sin fecha, y lo que debes en hogares.",
     howCalculated: "Cómo se calcula",
-    byPerson: (count: number) => `Por persona (${String(count)})`,
     seeMore: (count: number) => `Ver ${String(count)} más`,
     installmentsTitle: "Cuotas a plazos por cargar",
     installmentsCount: (count: number) => plural(count, "mensualidad", "mensualidades"),
@@ -97,9 +94,6 @@ export const DASHBOARD_TEXTS = {
     cardOwed: "Te deben",
     cardOwnShare: "Tu parte",
     cardUsage: (percent: number) => `Uso del límite (${String(percent)} %)`,
-
-    owesNote: "Este desglose reparte lo que debes en hogares por persona; no se suma otra vez.",
-    owesEmpty: "No debes nada a otras personas",
     owesTruncated: "Se muestran los 20 hogares más antiguos.",
     owedTitle: "Te deben",
     viewBalances: "Ver balances",
@@ -108,9 +102,6 @@ export const DASHBOARD_TEXTS = {
     owedEmpty: "Nadie te debe por ahora",
     contact: "Contacto",
     exMember: "Ex integrante del hogar",
-    dueNow: (amount: string) => `Exigible ya ${amount}`,
-    lines: (count: number) => plural(count, "movimiento", "movimientos"),
-    debts: (count: number) => plural(count, "deuda", "deudas"),
 
     agendaTitle: "Agenda de pagos y cortes",
     agendaSubtitle: "Pagos recurrentes, mensualidades y cortes próximos",
@@ -152,7 +143,6 @@ export const DASHBOARD_TEXTS = {
     viewAll: "Ver todos",
     houseViewDebts: "Hogar · Ver deudas",
     householdMember: "Integrante del hogar",
-    viewDebts: "Ver deudas del hogar",
     viewDebtsOf: (name: string) => `Ver deudas del hogar ${name}`,
     viewPersonOf: (name: string) => `Ver a ${name}`,
 

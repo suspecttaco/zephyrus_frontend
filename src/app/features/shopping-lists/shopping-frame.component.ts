@@ -14,8 +14,14 @@ import {
 import { RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
-import { AlertComponent, buttonClasses, EmptyStateComponent, ErrorStateComponent, formatTime } from "@app/shared";
-import { BackToGroupComponent } from "../groups/back-to-group.component";
+import {
+    AlertComponent,
+    buttonClasses,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    formatTime,
+    BackToGroupComponent,
+} from "@app/shared";
 import { contextFor, roleStateOf } from "./shopping-context";
 import { ShoppingSkeletonComponent } from "./shopping-skeleton.component";
 import { SHOPPING_TEXTS } from "./shopping-texts";

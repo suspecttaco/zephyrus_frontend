@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNavCurrent, mockUnreadCount, signIn, isDesktop } from "./support/access";
 
-import { seedBalancesScenario, type Scenario } from "./support/balances";
+import { register, seedBalancesScenario, type Scenario } from "./support/balances";
 import { createDebtViaApi, transitionDebtViaApi } from "./support/household-debts";
 import { createInvestmentViaApi, createLoanViaApi } from "./support/loans";
 import { shoppingApi } from "./support/shopping-lists";
@@ -374,22 +374,15 @@ test.describe("actividad", () => {
         await expectNavCurrent(page, "Actividad");
     });
 
-    test("cabecera del mockup, medidas por ancho y descripción larga sin desborde a 360 px", async ({
-        page,
-        request,
-    }) => {
+    test("cabecera del mockup, medidas por ancho y frase larga sin desborde a 360 px", async ({ page, request }) => {
         const s = await scenario(page, request);
-        const list = await (await shoppingApi(request, s.luis)).createList(s.group.id, "x".repeat(100));
-        expect(list.id).toBeTruthy();
-        await createLoanViaApi(request, s.ana, {
-            groupId: s.group.id,
-            lenderId: s.ana.id,
-            borrowerId: s.luis.id,
-            amountInCents: 10_000,
-            description: "d".repeat(200),
-        });
-        await open(page, s.ana, "/actividad");
-        await expect(page.getByTestId("activity-event").first()).toBeVisible();
+        // La frase solo pinta el nombre de quien actuó, y sin administración global solo se conoce el propio.
+        const longName = "N".repeat(100);
+        const long = await register(request, longName);
+        await s.groups.addMember(s.group.id, long.id, "MEMBER");
+        await (await shoppingApi(request, long)).createList(s.group.id, "Despensa");
+        await open(page, long, "/actividad");
+        await expect(page.getByTestId("activity-event").filter({ hasText: longName }).first()).toBeVisible();
         await expect(page.getByTestId("back-to-group")).toContainText("Volver al grupo");
         await expect(page.getByTestId("kicker")).toContainText(s.group.name);
         const height = async (name: string) =>

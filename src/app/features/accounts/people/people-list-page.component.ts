@@ -13,8 +13,13 @@ import {
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
-import { buttonClasses, EmptyStateComponent, ErrorStateComponent, modalLink } from "@app/shared";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
+import {
+    buttonClasses,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    modalLink,
+    MovementsPagerComponent,
+} from "@app/shared";
 import { canWritePeople, summaryEntry } from "./people-model";
 import { PeopleOverview } from "./people-overview.service";
 import { PeopleDebtsSkeletonComponent } from "./people-debts-skeleton.component";

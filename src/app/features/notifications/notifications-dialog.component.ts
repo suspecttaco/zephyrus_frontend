@@ -27,8 +27,8 @@ import {
     ModalFrameComponent,
     SkeletonComponent,
     type ModalData,
+    MovementsPagerComponent,
 } from "@app/shared";
-import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { NotificationRowComponent } from "./notification-row.component";
 import { clampPage, parseNotificationParams, STATE_FILTER, type StateParam } from "./notifications-params";
 import { NotificationsState } from "./notifications-state.service";

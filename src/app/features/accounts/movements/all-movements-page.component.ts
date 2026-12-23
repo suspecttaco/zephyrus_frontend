@@ -22,6 +22,7 @@ import {
     modalLink,
     onModalOutcome,
     TIME_ZONE,
+    MovementsPagerComponent,
 } from "@app/shared";
 import { firstValueFrom, type Subscription } from "rxjs";
 import { sortByName, type Account } from "../account-model";
@@ -44,7 +45,6 @@ import { MovementActions } from "./movement-actions.service";
 import { AccountMovementRowComponent } from "./account-movement-row.component";
 import { MovementsGlobalSkeletonComponent } from "./movements-global-skeleton.component";
 import { MovementsOpeningComponent } from "./movements-opening.component";
-import { MovementsPagerComponent } from "./movements-pager.component";
 import { MovementsSummaryComponent } from "./movements-summary.component";
 import { MovementsTabsComponent, type MovementsTab } from "./movements-tabs.component";
 import { MovementRowsSkeletonComponent } from "./movement-rows-skeleton.component";

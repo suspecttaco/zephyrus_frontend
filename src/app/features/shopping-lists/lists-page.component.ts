@@ -3,10 +3,15 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
 import { AuthService } from "@app/core/auth";
-import { ActiveGroup, MemberDirectory } from "@app/core/groups";
-import { buttonClasses, EmptyStateComponent, ErrorStateComponent, formatTime, HeaderContext } from "@app/shared";
-import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
-import { GroupPanelLink } from "../groups/group-panel-link.service";
+import { ActiveGroup, MemberDirectory, GroupPanelLink } from "@app/core/groups";
+import {
+    buttonClasses,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    formatTime,
+    HeaderContext,
+    MovementsPagerComponent,
+} from "@app/shared";
 import { ListCardComponent } from "./list-card.component";
 import { NewListDialogService } from "./new-list-dialog.component";
 import type { ShoppingListStatus } from "./shopping-model";

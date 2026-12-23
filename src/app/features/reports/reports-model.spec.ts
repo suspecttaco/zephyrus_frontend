@@ -6,7 +6,6 @@ import {
     parseContentDisposition,
     progressState,
     PROGRESS_META,
-    trendLabel,
     validateBudgetForm,
     type BudgetDraft,
 } from "./reports-model";
@@ -126,9 +125,7 @@ describe("archivos y frases", () => {
         expect(exportFileName("pdf", { mes: "2028-02" }, civilOf)).toBe("reporte-ejecutivo-20280201-20280229.pdf");
     });
 
-    it("netPhrase y trendLabel", () => {
+    it("netPhrase", () => {
         expect([netPhrase(5), netPhrase(-5), netPhrase(0)]).toEqual(["Le deben", "Debe", "Saldado"]);
-        expect(trendLabel({ direction: "up" })).toBe("Al alza");
-        expect(trendLabel({ direction: "insufficient_data" })).toContain("3 meses completos");
     });
 });

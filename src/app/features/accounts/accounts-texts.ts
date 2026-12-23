@@ -53,9 +53,6 @@ export const ACCOUNT_TEXTS = {
         cutOffDay === null ? `Disp. ${available}` : `Corte día ${String(cutOffDay)} · Disp. ${available}`,
     cutOffAndAvailable: (cutOffDay: number | null, available: string) =>
         cutOffDay === null ? `Disponible ${available}` : `Corte día ${String(cutOffDay)} · Disponible ${available}`,
-    viewDetail: "Ver detalle",
-    cutoffsLink: "Cortes y pagos",
-    viewCycle: "Ver ciclo",
     payCard: "Pagar tarjeta",
     editAccount: (name: string) => `Editar ${name}`,
     deleteAccount: (name: string) => `Eliminar ${name}`,
@@ -106,40 +103,20 @@ export const ACCOUNT_TEXTS = {
     deleteGone: "La cuenta ya no existe.",
 
     backToList: "Volver a cuentas",
-    notFoundTitle: "No encontramos lo que buscas",
-    metricsRegion: "Resumen de la cuenta",
-    balance: "Saldo",
     availableCredit: "Crédito disponible",
     totalLimit: (amount: string) => `Límite total de ${amount}`,
     totalDebt: "Deuda total",
-    owedToMe: "Te deben de esto",
     owedToMeAccount: "Te deben de esta cuenta",
     owedToMeAccountNote: "Préstamos y deudas activas ligadas a esta cuenta.",
     ownShare: "Tu parte",
-    ownShareNote: "Deuda total menos lo que te deben",
-    nobodyOwes: "Nadie te debe de esta tarjeta",
     viewAccountDebts: "Ver las deudas de esta cuenta",
     includesInstallments: (amount: string) => `Incluye ${amount} de compras a meses por cargar`,
     nextCutOff: (date: string) => `Próximo corte: ${date}`,
-    cutOffToday: "Hoy",
-    cutOffInDays: (days: number) => (days === 1 ? "En 1 día" : `En ${String(days)} días`),
-    paymentDeadline: (date: string) => `Fecha límite de pago: ${date}`,
-    pendingPayment: (date: string, days: number) =>
-        `Pago pendiente de tu último corte: vence ${date} (${days === 0 ? "hoy" : days === 1 ? "en 1 día" : `en ${String(days)} días`})`,
 
     installmentsTitle: "Próximas parcialidades",
-    installmentsEmpty: "No tienes compras a meses pendientes en esta tarjeta.",
-    newInstallment: "Nueva compra a plazos",
-    viewInstallments: "Ver compras a plazos",
-    installmentProgress: (paid: number, total: number) => `${String(paid)} de ${String(total)} mensualidades`,
-    installmentRemaining: (remaining: string, monthly: string) => `Restan ${remaining} · ${monthly} por mes`,
-    installmentNext: (date: string, amount: string) => `Próximo cargo ${date} · ${amount}`,
     registerMovement: "Registrar movimiento",
     installmentsSummary: (total: string, count: number) =>
         `${total} · ${count === 1 ? "1 compra" : `${String(count)} compras`}`,
-    showInstallments: "Mostrar",
-    hideInstallments: "Ocultar",
-    installmentsTotal: (amount: string) => `Próximas parcialidades: ${amount}`,
 } as const;
 
 export const ACCOUNT_MESSAGES: ValidationMessageSet = {

@@ -2,8 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, un
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ActiveGroup } from "@app/core/groups";
-import { buttonClasses, EmptyStateComponent, ErrorStateComponent, modalLink } from "@app/shared";
-import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
+import {
+    buttonClasses,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    modalLink,
+    MovementsPagerComponent,
+} from "@app/shared";
 import { DebtRowComponent } from "./debt-row.component";
 import type { DebtsContext } from "./debts-context";
 import { DebtsFiltersComponent } from "./debts-filters.component";

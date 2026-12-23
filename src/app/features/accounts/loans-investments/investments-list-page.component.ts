@@ -12,8 +12,8 @@ import {
     SectionTabsComponent,
     SkeletonComponent,
     type SectionTab,
+    MovementsPagerComponent,
 } from "@app/shared";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { contextFor, roleStateOf } from "./group-context";
 import { consumeHogar } from "./hogar-param";
 import { InvestmentCardComponent } from "./investment-card.component";

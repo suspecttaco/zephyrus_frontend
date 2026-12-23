@@ -30,5 +30,4 @@ export const NOTIFICATION_TEXTS = {
     newNotices: (count: number) => (count === 1 ? "Hay 1 aviso nuevo" : `Hay ${String(count)} avisos nuevos`),
     showNew: "Mostrar",
     manyNew: (count: number) => `Tienes ${String(count)} avisos nuevos.`,
-    unreadStatus: (count: number) => (count === 1 ? "1 sin leer" : `${String(count)} sin leer`),
 } as const;

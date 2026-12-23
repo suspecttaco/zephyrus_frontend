@@ -42,8 +42,6 @@ export const INSTALLMENT_TEXTS = {
         detail: "Compra a plazos · Zephyrus",
     },
     ...INSTALLMENT_DISCARD_TEXTS,
-
-    title: "Tarjetas y compras a plazos",
     routeTitle: "Nueva compra a plazos",
     newPurchase: "Nueva compra a plazos",
     cardLabel: "Tarjeta",

@@ -115,12 +115,6 @@ describe("MOVEMENT_TEXTS: pie de la lista de la cuenta", () => {
         expect(MOVEMENT_TEXTS.shownOf(shown, total)).toBe(expected);
     });
 
-    it("textos del paginador", () => {
-        expect(MOVEMENT_TEXTS.pagerLabel).toBe("Paginación de movimientos");
-        expect(MOVEMENT_TEXTS.pagerPage(3)).toBe("Página 3");
-        expect(MOVEMENT_TEXTS.pagerStatus(2, 5)).toBe("Página 2 de 5");
-    });
-
     it("el grupo de filtros se llama «Filtrar movimientos»", () => {
         expect(MOVEMENT_TEXTS.filtersGroup).toBe("Filtrar movimientos");
     });

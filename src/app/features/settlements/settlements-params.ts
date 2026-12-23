@@ -60,15 +60,6 @@ export function parseFormParams(params: ParamSource): FormParams | null {
     };
 }
 
-export function serializeFormParams(params: FormParams): Record<string, string | null> {
-    return {
-        de: params.from,
-        a: params.to,
-        monto: params.amountInCents === null ? null : String(params.amountInCents),
-        modo: params.mode === "saldar" ? null : params.mode,
-    };
-}
-
 export interface SettleQuery {
     de: string;
     a: string;

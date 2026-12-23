@@ -169,10 +169,6 @@ export const TREND_META = {
     insufficient_data: { label: REPORTS_TEXTS.analytics.trendNone, icon: "hourglass_empty" },
 } as const satisfies Record<TrendDirection, { label: string; icon: string }>;
 
-export function trendLabel(trend: Pick<AnalyticsReport["trend"], "direction">): string {
-    return TREND_META[trend.direction].label;
-}
-
 // Compara fechas civiles de la zona de negocio: un presupuesto largo se mide en todo su periodo, no solo en el mes pedido.
 export function exceedsMonth(row: Pick<BudgetReportRow, "periodStart" | "periodEnd">, month: string): boolean {
     return civilOf(row.periodStart) < `${month}-01` || civilOf(row.periodEnd) > `${shiftMonth(month, 1)}-01`;

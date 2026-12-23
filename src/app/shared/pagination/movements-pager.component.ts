@@ -1,6 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
-import { MOVEMENT_TEXTS } from "./movements-texts";
 import { pagerItems } from "./movements-pager";
+
+const PAGER_TEXTS = {
+    pagerLabel: "Paginación de movimientos",
+    pagerPrevious: "Anterior",
+    pagerNext: "Siguiente",
+    pagerPage: (page: number) => `Página ${String(page)}`,
+    pagerStatus: (page: number, total: number) => `Página ${String(page)} de ${String(total)}`,
+};
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const NAV = `inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-md text-on-surface transition-colors duration-state-change hover:bg-surface-container disabled:opacity-60 disabled:hover:bg-surface md:min-h-10 ${FOCUS}`;
@@ -72,7 +79,7 @@ export class MovementsPagerComponent {
     readonly label = input<string>();
     readonly pageChange = output<number>();
 
-    protected readonly texts = MOVEMENT_TEXTS;
+    protected readonly texts = PAGER_TEXTS;
     protected readonly nav = NAV;
     protected readonly items = computed(() => pagerItems(this.page(), this.totalPages()));
 

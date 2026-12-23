@@ -12,7 +12,6 @@ export const EXPENSE_TEXTS = {
     routeTitles: {
         list: "Gastos del grupo · Zephyrus",
         create: "Registrar gasto del grupo · Zephyrus",
-        edit: "Editar gasto del grupo · Zephyrus",
         detail: "Detalle del gasto · Zephyrus",
     },
     listKicker: (household: string) => `Hogar · ${household}`,
@@ -24,7 +23,6 @@ export const EXPENSE_TEXTS = {
     listRegion: "Lista de gastos del grupo",
     addExpense: "Agregar gasto",
     history: "Historial cronológico",
-    retry: "Reintentar",
     readOnlyNotice: "Tu rol en este hogar es de solo lectura: no puedes registrar gastos.",
 
     noHouseTitle: "Todavía no tienes un hogar",
@@ -50,7 +48,6 @@ export const EXPENSE_TEXTS = {
     notParticipating: "No participas",
 
     filtersLabel: "Filtros de gastos",
-    period: "Periodo",
     previousMonth: "Mes anterior",
     nextMonth: "Mes siguiente",
     allPeriods: "Todos",
@@ -97,7 +94,6 @@ export const EXPENSE_TEXTS = {
     categoryRequired: CATEGORY_INVALID,
     payerRequired: PAYER_INVALID,
     dateInvalid: DATE_INVALID,
-    loadFailed: "No pudimos cargar los datos del hogar.",
     categoriesFailed: "No pudimos cargar las categorías.",
     householdChanged: "Cambiaste de hogar: revisa quién paga y cómo se divide.",
     forbiddenPayer: "Solo quien administra el hogar puede registrar gastos pagados por otra persona.",

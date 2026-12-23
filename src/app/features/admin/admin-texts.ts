@@ -14,7 +14,6 @@ export const ADMIN_TEXTS = {
     working: "Procesando…",
     cancel: "Cancelar",
     close: "Cerrar",
-    copy: "Copiar",
     copied: "Copiado al portapapeles.",
     copyFailed: "No se pudo copiar. Selecciona el texto y cópialo.",
     empty: "—",
@@ -86,7 +85,6 @@ export const ADMIN_TEXTS = {
         clearFilters: "Quitar filtros",
         reloadFailed: "No se pudo actualizar la bitácora. Mostramos lo que ya tenías.",
         skeleton: "Cargando la bitácora…",
-        invalidFilters: "Revisa los filtros e inténtalo de nuevo.",
     },
 
     filters: {
@@ -136,7 +134,6 @@ export const ADMIN_TEXTS = {
         noBefore: "Sin estado previo.",
         noAfter: "Sin estado posterior.",
         changed: "Cambió",
-        unchanged: "Sin cambios",
         expand: "Ver completo",
         collapse: "Ocultar",
         otherGroup: (short: string) => `Otro hogar ·${short}`,

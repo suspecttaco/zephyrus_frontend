@@ -23,8 +23,8 @@ import {
     formatMoney,
     HeaderContext,
     ToastService,
+    MovementsPagerComponent,
 } from "@app/shared";
-import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { ItemFormComponent, type ItemFormOutcome } from "./item-form.component";
 import { ItemRowComponent, type BuyRequest } from "./item-row.component";
 import { ListSummaryComponent } from "./list-summary.component";

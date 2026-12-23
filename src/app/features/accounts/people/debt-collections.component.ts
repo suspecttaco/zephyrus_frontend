@@ -8,8 +8,8 @@ import {
     TIME_ZONE,
     ValueFlashDirective,
     type BlockState,
+    MovementsPagerComponent,
 } from "@app/shared";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import type { DebtCollectionPage } from "./people-model";
 import { PeopleDebtsSkeletonComponent } from "./people-debts-skeleton.component";
 import { PEOPLE_TEXTS } from "./people-texts";

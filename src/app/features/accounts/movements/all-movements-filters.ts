@@ -1,7 +1,6 @@
 import type { paths } from "@app/core/api";
 import { addCivilDays, civilStartIso } from "@app/shared";
 import {
-    countHiddenFilters,
     hasActiveFilters,
     PAGE_SIZE,
     parseFilters,
@@ -72,10 +71,6 @@ export function serializeGlobalFilters(filters: GlobalFilters): Record<string, s
 
 export function hasActiveGlobalFilters(filters: GlobalFilters): boolean {
     return hasActiveFilters(filters) || filters.accounts.length > 0 || filters.q !== "";
-}
-
-export function countHiddenGlobalFilters(filters: GlobalFilters): number {
-    return countHiddenFilters(filters) + (filters.accounts.length > 0 ? 1 : 0);
 }
 
 export function toGlobalQuery(

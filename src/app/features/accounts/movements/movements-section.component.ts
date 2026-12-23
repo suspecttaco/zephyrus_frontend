@@ -21,6 +21,7 @@ import {
     onModalOutcome,
     SHARED_TEXTS,
     TIME_ZONE,
+    MovementsPagerComponent,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { AccountsApi } from "../accounts-api.service";
@@ -32,7 +33,6 @@ import type { Movement, MovementPage } from "./movement-model";
 import { MovementActions } from "./movement-actions.service";
 import { MovementRowsSkeletonComponent } from "./movement-rows-skeleton.component";
 import { MovementsApi } from "./movements-api.service";
-import { MovementsPagerComponent } from "./movements-pager.component";
 import { MOVEMENT_TEXTS } from "./movements-texts";
 
 const MAX_STAGGER = 6;

@@ -17,7 +17,6 @@ export const BALANCE_TEXTS = {
         `Quién tiene saldo a favor o en contra en ${household} y transferencias mínimas para saldar.`,
     helpFallback: "Quién tiene saldo a favor o en contra y transferencias mínimas para saldar.",
     refresh: "Actualizar",
-    retry: "Reintentar",
     tabsLabel: "Secciones de balances",
     tabMain: "Balances y plan",
     tabMyShare: "Mi parte",
@@ -53,7 +52,6 @@ export const BALANCE_TEXTS = {
     badgeEven: "Al corriente",
     formerMember: "Ya no es miembro",
     sumLine: (amount: string) => `La suma de los saldos es ${amount}`,
-    allEven: "Todos están al corriente",
 
     planTitle: "Plan mínimo de pagos",
     planRegion: "Pagos del plan mínimo",

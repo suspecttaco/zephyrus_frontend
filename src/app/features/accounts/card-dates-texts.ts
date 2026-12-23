@@ -5,8 +5,5 @@ export const CARD_DATE_TEXTS = {
     openState: (cutOff: string) => `ciclo que cierra el ${cutOff}`,
     closedStateLabel: (cutOff: string) => `Estado cerrado el ${cutOff}`,
     openStateLabel: (cutOff: string) => `Ciclo que cierra el ${cutOff}`,
-    closedShort: "Pago de estado cerrado",
-    openShort: "Pago del ciclo abierto",
-    noDeadline: "Sin fecha límite",
     noCutOff: "Sin corte configurado",
 } as const;

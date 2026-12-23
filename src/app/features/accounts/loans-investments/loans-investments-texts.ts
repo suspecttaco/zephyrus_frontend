@@ -190,7 +190,6 @@ export const LI_TEXTS = {
         invested: "Total aportado",
         returns: "Rendimientos",
         expected: (rate: string) => `Rendimiento esperado ${rate} % anual`,
-        statusUnknown: "Estado desconocido",
     },
 
     investmentForm: {
@@ -247,11 +246,9 @@ export const LI_TEXTS = {
         noDescription: "Sin descripción",
         contributedBy: (name: string) => `Aportó ${name}`,
         notice: "Los aportes se descuentan de tu cuenta como un egreso. Los rendimientos son un registro del hogar: no mueven dinero de ninguna cuenta.",
-        refreshNote: "Las inversiones no se actualizan solas: usa «Actualizar» para ver cambios de otras personas.",
         actionsTitle: "Acciones",
         gain: "Ganancia",
         loss: "Pérdida",
-        noTrend: "Sin rendimientos",
         contribute: {
             open: "Registrar aporte",
             accountLabel: "Cuenta de la que sale",
@@ -267,7 +264,6 @@ export const LI_TEXTS = {
             cannot: "Solo los miembros del hogar con permiso de escritura pueden aportar.",
             done: "Aporte registrado.",
             unprocessable: "La cuenta elegida ya no está disponible. Elige otra.",
-            accountsError: "No pudimos cargar tus cuentas.",
             insufficient: (account: string, available: string | null) =>
                 available === null
                     ? `No hay saldo suficiente en ${account}.`
@@ -308,10 +304,6 @@ export const LI_TEXTS = {
         investmentList: "la lista de inversiones",
         contributions: "los aportes",
         returns: "los rendimientos",
-    },
-
-    blocks: {
-        loadError: "No pudimos cargar esta sección.",
     },
 } as const;
 

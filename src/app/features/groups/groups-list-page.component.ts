@@ -14,9 +14,15 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup, canCreate, GroupsApi, MemberDirectory, type Group } from "@app/core/groups";
-import { ErrorStateComponent, HeaderContext, leaveItem, modalLink, onModalOutcome } from "@app/shared";
+import {
+    ErrorStateComponent,
+    HeaderContext,
+    leaveItem,
+    modalLink,
+    onModalOutcome,
+    MovementsPagerComponent,
+} from "@app/shared";
 import { firstValueFrom } from "rxjs";
-import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { GroupCardComponent } from "./group-card.component";
 import { clampPage, parseGroupsParams, serializeGroupsParams } from "./groups-params";
 import { GroupsSkeletonComponent } from "./groups-skeleton.component";

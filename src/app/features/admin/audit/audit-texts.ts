@@ -120,7 +120,6 @@ function lookup(table: Readonly<Record<string, string>>, code: string): string {
 
 export const actionLabel = (code: string): string => lookup(AUDIT_ACTION_LABELS, code);
 export const entityLabel = (code: string): string => lookup(AUDIT_ENTITY_LABELS, code);
-export const outcomeLabel = (code: string): string => lookup(AUDIT_OUTCOME_LABELS, code);
 export const reasonLabel = (code: string): string => lookup(AUDIT_REASON_LABELS, code);
 
 export const isAction = (value: string | null): value is AuditAction =>

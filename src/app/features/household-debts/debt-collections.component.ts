@@ -11,8 +11,8 @@ import {
     TIME_ZONE,
     ValueFlashDirective,
     type BlockState,
+    MovementsPagerComponent,
 } from "@app/shared";
-import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { DebtsSkeletonComponent } from "./debts-skeleton.component";
 import { DEBT_TEXTS } from "./debts-texts";
 import { personOf } from "./people";

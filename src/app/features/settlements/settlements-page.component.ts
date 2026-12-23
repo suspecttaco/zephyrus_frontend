@@ -1,10 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
-import { ActiveGroup, MemberDirectory } from "@app/core/groups";
-import { AlertComponent, buttonClasses, EmptyStateComponent, ErrorStateComponent, HeaderContext } from "@app/shared";
-import { BackToGroupComponent } from "../groups/back-to-group.component";
-import { GroupPanelLink } from "../groups/group-panel-link.service";
+import { ActiveGroup, MemberDirectory, GroupPanelLink } from "@app/core/groups";
+import {
+    AlertComponent,
+    buttonClasses,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    HeaderContext,
+    BackToGroupComponent,
+} from "@app/shared";
 import { PairBalancesComponent } from "./pair-balances.component";
 import { SettlePlanComponent } from "./settle-plan.component";
 import { contextFor, roleStateOf } from "./settlements-context";

@@ -35,12 +35,10 @@ import {
     collectLimit,
     collectShortcuts,
     contactToForm,
-    DEBT_ORIGIN_META,
     deleteAvailability,
     explainContactConflict,
     explainDebtConflict,
     isCollectionAccount,
-    originMeta,
     originSentence,
     originShort,
     PERSONAL_STATUS_META,
@@ -53,12 +51,10 @@ import {
     validateDebtForm,
     type DebtDraft,
     type DebtStatus,
-    type DebtOrigin,
     type CancelReason,
 } from "./people-model";
 
 const STATUSES: DebtStatus[] = ["ACTIVE", "SETTLED", "CANCELLED"];
-const ORIGINS: DebtOrigin[] = ["MOVEMENT", "INSTALLMENT_PURCHASE", "CASH_LOAN"];
 const REASONS: CancelReason[] = ["CREDITOR", "PURCHASE_CANCELLED"];
 
 function draft(patch: Partial<DebtDraft> = {}): DebtDraft {
@@ -86,15 +82,12 @@ describe("tablas exhaustivas", () => {
         expect(PERSONAL_STATUS_META.CANCELLED.icon).toBe("block");
     });
 
-    it("el origen y la causa de anulación cubren los valores del esquema", () => {
-        expect(Object.keys(DEBT_ORIGIN_META).sort()).toEqual([...ORIGINS].sort());
+    it("la causa de anulación cubre los valores del esquema", () => {
         expect(Object.keys(CANCEL_REASON_TEXT).sort()).toEqual([...REASONS].sort());
-        expect(DEBT_ORIGIN_META.CASH_LOAN.label).toBe("Préstamo en efectivo");
     });
 
     it("una etiqueta desconocida se muestra tal cual con insignia neutra", () => {
         expect(personalStatusMeta("PAUSED")).toEqual({ label: "PAUSED", icon: "help", tone: "neutral" });
-        expect(originMeta("BARTER")).toEqual({ label: "BARTER", icon: "help" });
         expect(personalStatusMeta("SETTLED").tone).toBe("success");
     });
 });

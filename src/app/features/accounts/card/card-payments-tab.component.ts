@@ -22,6 +22,7 @@ import {
     MoneyPipe,
     NOW,
     TIME_ZONE,
+    MovementsPagerComponent,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { ACCOUNT_TEXTS } from "../accounts-texts";
@@ -31,7 +32,6 @@ import type { CardPayment, CardPaymentPage } from "../cutoffs/cutoff-model";
 import { clampPage, type CycleParams } from "../cutoffs/cutoff-params";
 import { CutoffsApi } from "../cutoffs/cutoffs-api.service";
 import { CUTOFF_TEXTS } from "../cutoffs/cutoffs-texts";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { CardListSkeletonComponent } from "./card-list-skeleton.component";
 import { CARD_TEXTS } from "./card-texts";
 

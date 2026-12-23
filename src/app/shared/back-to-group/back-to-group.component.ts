@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { GroupPanelLink } from "./group-panel-link.service";
+import { GroupPanelLink } from "@app/core/groups";
 
 @Component({
     selector: "zx-back-to-group",

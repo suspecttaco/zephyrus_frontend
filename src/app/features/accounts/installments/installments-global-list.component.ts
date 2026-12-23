@@ -27,11 +27,11 @@ import {
     SHARED_TEXTS,
     TIME_ZONE,
     todayCivil,
+    MovementsPagerComponent,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { isCredit, type Account } from "../account-model";
 import { AccountsApi } from "../accounts-api.service";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { InstallmentCardComponent } from "./installment-card.component";
 import {
     clampPage,

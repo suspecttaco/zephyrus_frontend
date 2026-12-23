@@ -27,7 +27,6 @@ export const SHOPPING_TEXTS = {
     refresh: "Actualizar",
     refreshHelp: "Otras personas pueden haber agregado productos; actualiza para verlos",
     updatedAt: (time: string) => `Actualizado a las ${time}`,
-    retry: "Reintentar",
     cancel: "Cancelar",
     working: "Procesando…",
     noHouseTitle: "Aún no perteneces a ningún hogar",
@@ -54,7 +53,6 @@ export const SHOPPING_TEXTS = {
         emptyFilteredTitle: "Ninguna lista coincide con este filtro.",
         emptyFilteredMessage: "Prueba con otro estado.",
         clearFilter: "Ver todas",
-        noItems: "Sin productos aún",
         progress: (purchased: number, total: number) =>
             `${String(purchased)} de ${String(total)} ${total === 1 ? "comprado" : "comprados"}`,
         spent: (amount: string) => `Gastado ${amount}`,
@@ -92,7 +90,6 @@ export const SHOPPING_TEXTS = {
         markPurchased: (name: string) => `Marcar comprado: ${name}`,
         buy: "Marcar comprado",
         status: "Resumen de la lista",
-        itemsCount: (count: number) => plural(count, "producto", "productos"),
     },
 
     itemForm: {
@@ -141,7 +138,6 @@ export const SHOPPING_TEXTS = {
     },
 
     errors: {
-        generic: "No se pudo completar la operación. Inténtalo de nuevo.",
         createListForbidden: "No tienes permiso para crear listas en este hogar.",
         createListUnconfirmed: "No se pudo confirmar. Revisa tus listas antes de intentar de nuevo.",
         viewLists: "Ver listas",

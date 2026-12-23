@@ -2,10 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
-import { ActiveGroup, MemberDirectory } from "@app/core/groups";
-import { AlertComponent, EmptyStateComponent, ErrorStateComponent, HeaderContext, modalLink } from "@app/shared";
-import { BackToGroupComponent } from "../groups/back-to-group.component";
-import { GroupPanelLink } from "../groups/group-panel-link.service";
+import { ActiveGroup, MemberDirectory, GroupPanelLink } from "@app/core/groups";
+import {
+    AlertComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    HeaderContext,
+    modalLink,
+    BackToGroupComponent,
+} from "@app/shared";
 import { contextFor, roleStateOf } from "./debts-context";
 import { DebtsListComponent } from "./debts-list.component";
 import { parseHogar } from "./debts-params";

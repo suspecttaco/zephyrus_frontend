@@ -30,8 +30,8 @@ import {
     ValueFlashDirective,
     modalLink,
     onModalOutcome,
+    MovementsPagerComponent,
 } from "@app/shared";
-import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { DebtRowComponent } from "./debt-row.component";
 import { PeopleApi } from "./people-api.service";
 import {

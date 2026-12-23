@@ -127,6 +127,7 @@ describe("ReportsPage: marco, periodo y pestañas (R8)", () => {
         const env = await openReports("/reportes?vista=analitica&periodo=6m");
         expect(text(byTestId(env, "effective-period"))).toContain("julio – diciembre de 2026");
         expect(text(byTestId(env, "updated-at"))).toMatch(/^Actualizado a las \d{2}:\d{2}$/);
+        expect(byTestId(env, "updated-at")?.getAttribute("aria-live")).toBe("polite");
         resetBody();
         const monthly = await openReports();
         expect(text(byTestId(monthly, "effective-period"))).toContain("diciembre de 2026");

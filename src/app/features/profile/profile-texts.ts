@@ -17,8 +17,6 @@ export const PROFILE_TEXTS = {
     copied: "Identificador copiado.",
     copyFallback: "Selecciona el identificador y cópialo.",
     preferences: "Preferencias",
-    darkMode: "Modo oscuro",
-    darkModeHint: "Se guarda en tu cuenta y se aplica en todos tus dispositivos.",
     session: "Sesión",
     signOut: "Cerrar sesión",
     signedOut: "Cerraste sesión.",
