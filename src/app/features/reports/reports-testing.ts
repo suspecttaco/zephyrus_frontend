@@ -1,8 +1,10 @@
 import { provideHttpClient, withInterceptors, type HttpInterceptorFn } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
+import { vi } from "vitest";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
-import { provideRouter, Router } from "@angular/router";
+import { DIALOG_DATA } from "@angular/cdk/dialog";
+import { convertToParamMap, provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
@@ -11,7 +13,9 @@ import { RealtimeClient } from "@app/core/realtime";
 import { fakeRealtime } from "@app/core/realtime/realtime-testing";
 import { ANA_ID, group, GROUP_ID, groupPage, LUIS_ID, REA_ID, trio } from "@app/core/groups/group-fixtures";
 import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
+import { ModalSession } from "@app/shared/modal/modal-session";
 import { query, spacedText } from "@app/testing/dom";
+import { BudgetFormDialogComponent } from "./budget-form-dialog.component";
 import { BUDGETS_ROUTES } from "./budgets.routes";
 import { CATEGORIES_ROUTES } from "./categories.routes";
 import { REPORTS_ROUTES } from "./reports.routes";
@@ -132,7 +136,12 @@ export async function setup(options: SetupOptions = {}) {
 
 export type Env = Awaited<ReturnType<typeof setup>>;
 
-export async function flushGroups(env: Env, groups: Group[] = [group()]): Promise<void> {
+interface Mounted {
+    http: HttpTestingController;
+    fixture: ComponentFixture<unknown>;
+}
+
+export async function flushGroups(env: Mounted, groups: Group[] = [group()]): Promise<void> {
     TestBed.tick();
     for (const request of env.http.match((r) => r.url === GROUPS_URL && r.params.get("limit") === "100")) {
         request.flush(groupPage(groups));
@@ -152,7 +161,11 @@ function respond(request: TestRequest, reply: Reply, fallback: unknown): void {
     request.flush((reply.body ?? fallback) as Record<string, unknown>);
 }
 
-export async function answer(env: Env, table: Table, replies: Replies = {}): Promise<Record<string, TestRequest[]>> {
+export async function answer(
+    env: Mounted,
+    table: Table,
+    replies: Replies = {},
+): Promise<Record<string, TestRequest[]>> {
     TestBed.tick();
     const seen: Record<string, TestRequest[]> = {};
     for (const [key, { url, fallback }] of Object.entries(table)) {
@@ -197,7 +210,7 @@ export const toastMessages = () =>
         .toasts()
         .map((toast) => toast.message);
 
-export function fill(env: Pick<Env, "el" | "fixture">, label: string, value: string): void {
+export function fill(env: { el: HTMLElement; fixture: ComponentFixture<unknown> }, label: string, value: string): void {
     const found = [...env.el.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith(label));
     const input = env.el.querySelector<HTMLInputElement>(`#${found?.htmlFor ?? "-"}`);
     if (!input) {
@@ -208,7 +221,11 @@ export function fill(env: Pick<Env, "el" | "fixture">, label: string, value: str
     env.fixture.detectChanges();
 }
 
-export function choose(env: Pick<Env, "el" | "fixture">, label: string, value: string): void {
+export function choose(
+    env: { el: HTMLElement; fixture: ComponentFixture<unknown> },
+    label: string,
+    value: string,
+): void {
     const found = [...env.el.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith(label));
     const select = env.el.querySelector<HTMLSelectElement>(`#${found?.htmlFor ?? "-"}`);
     if (!select) {
@@ -217,6 +234,42 @@ export function choose(env: Pick<Env, "el" | "fixture">, label: string, value: s
     select.value = value;
     select.dispatchEvent(new Event("change"));
     env.fixture.detectChanges();
+}
+
+// El alta vive en un modal: se monta el formulario con la sesión del marco simulada.
+export function mountBudgetForm(options: SetupOptions = {}, params: Record<string, string> = {}) {
+    const auth = testAuth(options.role ?? "MEMBER", options.me ?? ANA_ID);
+    const requestClose = vi.fn(() => Promise.resolve());
+    const complete = vi.fn(() => Promise.resolve());
+    const session = new ModalSession(convertToParamMap(params), "xl", "t-id", "d-id", { requestClose, complete });
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([{ path: "**", children: [] }]),
+            provideHttpClient(withInterceptors([errorInterceptor])),
+            provideHttpClientTesting(),
+            { provide: DIALOG_DATA, useValue: { session } },
+            { provide: AuthService, useValue: auth },
+            { provide: RealtimeClient, useValue: fakeRealtime().client },
+            { provide: HOUSEHOLD_STORAGE, useValue: null },
+            { provide: NOW, useValue: () => new Date(options.now ?? NOW_ISO) },
+            { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+        ],
+    });
+    const directory = TestBed.inject(MemberDirectory);
+    directory.remember(ANA_ID, "Ana");
+    directory.remember(LUIS_ID, "Luis");
+    directory.remember(REA_ID, "Rea");
+    const fixture = TestBed.createComponent(BudgetFormDialogComponent);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    return {
+        fixture,
+        http: TestBed.inject(HttpTestingController),
+        requestClose,
+        complete,
+        el: fixture.nativeElement as HTMLElement,
+        router: TestBed.inject(Router),
+    };
 }
 
 // Abre una ruta, responde grupos y plantea el resto con la tabla dada.

@@ -44,7 +44,7 @@ import { FieldBase } from "./field-base";
     `,
 })
 export class TextFieldComponent extends FieldBase {
-    readonly type = input<"text" | "email">("text");
+    readonly type = input<"text" | "email" | "search">("text");
     readonly autocomplete = input<string>();
     readonly inputmode = input<"numeric" | "decimal">();
     readonly maxlength = input<number>();

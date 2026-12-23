@@ -26,8 +26,8 @@ const SHAPES = {
     host: { class: "block" },
     template: `
         <div
-            class="grid grid-cols-2 border border-outline-variant bg-surface-container p-1"
-            [class]="shapes[shape()].list"
+            class="grid border border-outline-variant bg-surface-container p-1"
+            [class]="shapes[shape()].list + (items().length === 3 ? ' grid-cols-3' : ' grid-cols-2')"
             role="tablist"
             [attr.aria-label]="ariaLabel()"
             data-testid="section-tabs"
@@ -45,6 +45,7 @@ const SHAPES = {
                     [attr.data-testid]="'section-tab-' + item.key"
                     [class]="
                         shapes[shape()].tab +
+                        (items().length === 3 ? ' max-md:px-0.5' : '') +
                         ' ' +
                         (item.key === active()
                             ? 'bg-surface text-on-surface shadow-sm'

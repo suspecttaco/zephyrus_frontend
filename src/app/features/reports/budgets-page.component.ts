@@ -5,22 +5,25 @@ import { AuthService } from "@app/core/auth";
 import { ExpenseCategories, categoryIcon } from "@app/core/expense-categories";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
 import {
+    AlertComponent,
     buttonClasses,
     ChipGroupComponent,
     EmptyStateComponent,
     ErrorStateComponent,
     formatMoney,
+    modalLink,
     MonthStepperComponent,
     NOW,
-    PaginationComponent,
     SkeletonComponent,
     ValueFlashDirective,
     type ChipOption,
 } from "@app/shared";
+import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { BudgetCardComponent } from "./budget-card.component";
 import { BudgetRowComponent } from "./budget-row.component";
+import { BudgetsOpeningComponent } from "./budgets-opening.component";
 import { BudgetsState } from "./budgets-state.service";
-import { contextFor } from "./reports-context";
+import { contextFor, roleStateOf } from "./reports-context";
 import { formatPercent } from "./reports-format";
 import { exceedsMonth } from "./reports-model";
 import {
@@ -30,9 +33,9 @@ import {
     serializeBudgetListParams,
     type BudgetListParams,
 } from "./reports-params";
-import { ReportsFrameComponent } from "./reports-frame.component";
 import { REPORTS_TEXTS } from "./reports-texts";
-import { currentMonth, monthWindow } from "./reports-time";
+import { monthWindow } from "./reports-time";
+import { LINK_ACTION, OUTLINE_PILL, PAGE_HOST, PRIMARY_PILL } from "./reports-ui";
 
 const MAX_STAGGER = 8;
 
@@ -40,257 +43,307 @@ const MAX_STAGGER = 8;
     selector: "zx-budgets-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        AlertComponent,
         BudgetCardComponent,
         BudgetRowComponent,
+        BudgetsOpeningComponent,
         ChipGroupComponent,
         EmptyStateComponent,
         ErrorStateComponent,
         MonthStepperComponent,
-        PaginationComponent,
-        ReportsFrameComponent,
+        MovementsPagerComponent,
         RouterLink,
         SkeletonComponent,
         ValueFlashDirective,
     ],
-    host: { class: "block" },
+    host: { class: PAGE_HOST },
     template: `
-        <zx-reports-frame tab="budgets" gate="required" [busy]="state.busy()" (refresh)="state.reload()">
-            <ng-template>
-                <div class="flex flex-col gap-gutter-md">
-                    <div class="flex flex-wrap items-center gap-gutter-md">
-                        <zx-chip-group
-                            [label]="texts.viewLabel"
-                            [options]="viewOptions"
-                            [value]="params().view"
-                            (valueChange)="changeView($event)"
-                        />
-                        @if (params().view === "month") {
-                            <zx-month-stepper
-                                [label]="texts.monthLabel"
-                                [value]="params().month"
-                                [min]="bounds().min"
-                                [max]="bounds().max"
-                                [current]="thisMonth()"
-                                (valueChange)="changeMonth($event)"
-                            />
-                        }
-                    </div>
+        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
+            <zx-budgets-opening
+                tab="budgets"
+                [title]="frame.budgetsTitle"
+                [help]="frame.budgetsHelp"
+                [tabsLabel]="texts.tabsLabel"
+            >
+                @if (ready()) {
+                    <button
+                        type="button"
+                        [class]="outlineClasses"
+                        data-testid="refresh"
+                        [attr.aria-busy]="state.busy() ? 'true' : null"
+                        (click)="state.reload()"
+                    >
+                        <span
+                            class="material-symbols-outlined text-[18px]"
+                            [class.animate-spin]="state.busy()"
+                            [class.motion-reduce:animate-none]="state.busy()"
+                            aria-hidden="true"
+                            >refresh</span
+                        >
+                        <span>{{ refreshLabel }}</span>
+                    </button>
+                    @if (ctx().canWrite) {
+                        <a
+                            [class]="primaryPill"
+                            [routerLink]="budgetLink"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
+                            data-testid="register"
+                        >
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                            <span>{{ frame.registerBudget }}</span>
+                        </a>
+                    }
+                }
+            </zx-budgets-opening>
 
-                    @if (params().view === "month") {
-                        <section
-                            class="flex flex-col gap-gutter-md"
-                            aria-labelledby="budgets-month-heading"
-                            [attr.aria-busy]="state.report.loading() ? 'true' : null"
-                        >
-                            <h2 id="budgets-month-heading" class="sr-only">{{ texts.listRegion }}</h2>
-                            @if (state.report.state().status === "error") {
-                                <zx-error-state
-                                    [compact]="true"
-                                    [error]="state.report.state().error"
-                                    (retry)="state.loadMonth(params().month)"
-                                />
-                            } @else if (state.report.state().data; as report) {
-                                @if (report.rows.length === 0 && report.unbudgeted.length === 0) {
-                                    <zx-empty-state
-                                        icon="savings"
-                                        [title]="texts.empty"
-                                        [message]="ctx().canWrite ? texts.emptyWithPermission : texts.emptyMessage"
-                                    >
-                                        @if (ctx().canWrite) {
-                                            <a [class]="primaryClasses" routerLink="/presupuestos/nuevo">{{
-                                                texts.unbudgetedRegister
-                                            }}</a>
-                                        }
-                                    </zx-empty-state>
-                                } @else {
-                                    @if (report.rows.length > 0) {
-                                        <dl
-                                            class="zx-content-in m-0 grid grid-cols-2 gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg sm:grid-cols-4"
-                                            [attr.aria-label]="texts.totalsRegion"
-                                            data-testid="totals"
-                                        >
-                                            <div>
-                                                <dt class="font-label text-label-md text-on-surface-variant">
-                                                    {{ texts.totalLimit }}
-                                                </dt>
-                                                <dd class="m-0 font-title text-title-md text-on-surface">
-                                                    {{ money(report.totals.limitInCents) }}
-                                                </dd>
-                                            </div>
-                                            <div>
-                                                <dt class="font-label text-label-md text-on-surface-variant">
-                                                    {{ texts.totalConsumed }}
-                                                </dt>
-                                                <dd
-                                                    class="m-0 font-title text-title-md text-on-surface"
-                                                    [zxValueFlash]="report.totals.consumedInCents"
-                                                >
-                                                    {{ money(report.totals.consumedInCents) }}
-                                                </dd>
-                                            </div>
-                                            <div>
-                                                <dt class="font-label text-label-md text-on-surface-variant">
-                                                    {{ texts.totalDeviation }}
-                                                </dt>
-                                                <dd class="m-0 font-title text-title-md text-on-surface">
-                                                    {{ signed(report.totals.deviationInCents) }}
-                                                </dd>
-                                            </div>
-                                            <div>
-                                                <dt class="font-label text-label-md text-on-surface-variant">
-                                                    {{ texts.totalUsed }}
-                                                </dt>
-                                                <dd
-                                                    class="m-0 font-title text-title-md text-on-surface"
-                                                    data-testid="total-used"
-                                                >
-                                                    {{
-                                                        usedOf(
-                                                            report.totals.usedPercent,
-                                                            report.totals.deviationInCents
-                                                        )
-                                                    }}
-                                                </dd>
-                                            </div>
-                                        </dl>
-                                        <ul
-                                            class="m-0 grid list-none grid-cols-1 gap-gutter-md p-0 md:grid-cols-2 xl:grid-cols-3"
-                                            [attr.aria-label]="texts.listRegion"
-                                        >
-                                            @for (row of report.rows; track row.budgetId; let index = $index) {
-                                                <li class="zx-item-in" [style.--zx-index]="stagger(index)">
-                                                    <zx-budget-card [row]="row" [longPeriod]="longPeriod(row)" />
-                                                </li>
-                                            }
-                                        </ul>
-                                    }
-                                    @if (report.unbudgeted.length > 0) {
-                                        <section
-                                            class="zx-content-in flex flex-col gap-gutter-sm rounded border border-outline-variant bg-surface p-gutter-lg"
-                                            aria-labelledby="unbudgeted-heading"
-                                            data-testid="unbudgeted"
-                                        >
-                                            <h2
-                                                id="unbudgeted-heading"
-                                                class="m-0 font-headline text-title-lg text-on-surface"
-                                            >
-                                                {{ texts.unbudgetedTitle }}
-                                            </h2>
-                                            <p class="m-0 text-body-md text-on-surface-variant">
-                                                {{ texts.unbudgetedHelp }}
-                                            </p>
-                                            <ul class="m-0 flex list-none flex-col divide-y divide-outline-variant p-0">
-                                                @for (item of report.unbudgeted; track item.categoryId) {
-                                                    <li
-                                                        class="flex flex-wrap items-center justify-between gap-gutter-sm py-gutter-sm"
-                                                    >
-                                                        <span class="flex items-center gap-gutter-sm text-on-surface">
-                                                            <span
-                                                                class="material-symbols-outlined text-primary"
-                                                                aria-hidden="true"
-                                                                >{{ icon(item.categoryName) }}</span
-                                                            >
-                                                            {{ item.categoryName || texts.deletedCategory }}
-                                                        </span>
-                                                        <span class="flex flex-wrap items-center gap-gutter-sm">
-                                                            <span class="font-label text-label-lg text-on-surface">{{
-                                                                money(item.spentInCents)
-                                                            }}</span>
-                                                            @if (ctx().canWrite) {
-                                                                <a
-                                                                    class="inline-flex min-h-11 items-center font-label text-label-lg text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                                                    routerLink="/presupuestos/nuevo"
-                                                                    [queryParams]="{ categoria: item.categoryId }"
-                                                                    >{{ texts.unbudgetedRegister }}</a
-                                                                >
-                                                            }
-                                                        </span>
-                                                    </li>
-                                                }
-                                            </ul>
-                                        </section>
-                                    }
-                                }
-                            } @else {
-                                <zx-skeleton kind="card" [rows]="3" />
-                            }
-                        </section>
-                    } @else {
-                        <section
-                            class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
-                            aria-labelledby="budgets-all-heading"
-                            [attr.aria-busy]="state.all.loading() ? 'true' : null"
-                        >
-                            <div class="flex flex-wrap items-baseline justify-between gap-gutter-sm">
-                                <h2 id="budgets-all-heading" class="m-0 font-headline text-title-lg text-on-surface">
-                                    {{ texts.listTitle }}
-                                </h2>
-                                @if (state.all.state().data; as page) {
-                                    <span
-                                        class="font-label text-label-lg text-on-surface-variant"
-                                        data-testid="total"
-                                        >{{ texts.total(page.total) }}</span
-                                    >
-                                }
+            @if (active.status() === "error") {
+                <zx-error-state (retry)="active.refresh()" />
+            } @else if (active.status() === "idle" || active.status() === "loading") {
+                <zx-skeleton kind="card" [rows]="3" />
+            } @else if (active.activeId() === null) {
+                <zx-empty-state icon="family_restroom" [title]="frame.noHouseTitle" [message]="frame.noHouseMessage">
+                    <a [class]="secondaryClasses" routerLink="/grupo/nuevo">{{ frame.goToGroup }}</a>
+                </zx-empty-state>
+            } @else {
+                <div class="grid empty:hidden" aria-live="polite">
+                    @if (readOnly()) {
+                        <div class="zx-pane zx-pane-in-forward">
+                            <div class="min-h-0">
+                                <zx-alert variant="info" icon="visibility" data-testid="read-only-note">{{
+                                    frame.readOnlyNote
+                                }}</zx-alert>
                             </div>
-                            @if (state.all.state().status === "error") {
-                                <zx-error-state
-                                    [compact]="true"
-                                    [error]="state.all.state().error"
-                                    (retry)="state.loadAll(params().page)"
-                                />
-                            } @else if (state.all.state().data; as page) {
-                                @if (page.data.length === 0) {
-                                    <zx-empty-state
-                                        icon="savings"
-                                        [title]="texts.listEmpty"
-                                        [message]="texts.emptyMessage"
+                        </div>
+                    }
+                </div>
+                @if (roleState() === "failed") {
+                    <zx-error-state
+                        [compact]="true"
+                        [title]="frame.rosterError"
+                        [message]="reviewLabel"
+                        (retry)="retryRoster()"
+                        data-testid="roster-error"
+                    />
+                }
+
+                <section class="flex flex-wrap items-center gap-gutter-sm" [attr.aria-label]="texts.periodRegion">
+                    <zx-chip-group
+                        [label]="texts.periodRegion"
+                        [solid]="true"
+                        [options]="viewOptions"
+                        [value]="params().view"
+                        (valueChange)="changeView($event)"
+                    />
+                    @if (params().view === "month") {
+                        <zx-month-stepper
+                            class="zx-content-in md:ml-1"
+                            size="sm"
+                            [label]="texts.monthLabel"
+                            [value]="params().month"
+                            [min]="bounds().min"
+                            [max]="bounds().max"
+                            (valueChange)="changeMonth($event)"
+                        />
+                    }
+                </section>
+
+                @if (params().view === "month") {
+                    <div class="flex flex-col gap-gutter-lg" [attr.aria-busy]="state.report.loading() ? 'true' : null">
+                        @if (state.report.state().status === "error") {
+                            <zx-error-state
+                                [compact]="true"
+                                [error]="state.report.state().error"
+                                (retry)="state.loadMonth(params().month)"
+                            />
+                        } @else if (state.report.state().data; as report) {
+                            @if (report.rows.length === 0 && report.unbudgeted.length === 0) {
+                                <zx-empty-state
+                                    icon="savings"
+                                    [title]="texts.empty"
+                                    [message]="ctx().canWrite ? texts.emptyWithPermission : texts.emptyMessage"
+                                >
+                                    @if (ctx().canWrite) {
+                                        <a
+                                            [class]="primaryClasses"
+                                            [routerLink]="budgetLink"
+                                            [relativeTo]="null"
+                                            queryParamsHandling="preserve"
+                                            data-testid="empty-register"
+                                            >{{ texts.unbudgetedRegister }}</a
+                                        >
+                                    }
+                                </zx-empty-state>
+                            } @else {
+                                @if (report.rows.length > 0) {
+                                    <dl
+                                        class="zx-content-in m-0 grid grid-cols-2 gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg sm:grid-cols-4"
+                                        [attr.aria-label]="texts.totalsRegion"
+                                        data-testid="totals"
                                     >
-                                        @if (ctx().canWrite) {
-                                            <a [class]="primaryClasses" routerLink="/presupuestos/nuevo">{{
-                                                texts.unbudgetedRegister
-                                            }}</a>
-                                        }
-                                    </zx-empty-state>
-                                } @else {
+                                        <div class="flex min-w-0 flex-col gap-1">
+                                            <dt [class]="kpiLabel">{{ texts.totalLimit }}</dt>
+                                            <dd [class]="kpiValue">{{ money(report.totals.limitInCents) }}</dd>
+                                        </div>
+                                        <div class="flex min-w-0 flex-col gap-1">
+                                            <dt [class]="kpiLabel">{{ texts.totalConsumed }}</dt>
+                                            <dd [class]="kpiValue" [zxValueFlash]="report.totals.consumedInCents">
+                                                {{ money(report.totals.consumedInCents) }}
+                                            </dd>
+                                        </div>
+                                        <div class="flex min-w-0 flex-col gap-1">
+                                            <dt [class]="kpiLabel">{{ texts.totalDeviation }}</dt>
+                                            <dd [class]="kpiValue">{{ signed(report.totals.deviationInCents) }}</dd>
+                                        </div>
+                                        <div class="flex min-w-0 flex-col gap-1">
+                                            <dt [class]="kpiLabel">{{ texts.totalUsed }}</dt>
+                                            <dd [class]="kpiValue" data-testid="total-used">
+                                                {{ usedOf(report.totals.usedPercent, report.totals.deviationInCents) }}
+                                            </dd>
+                                        </div>
+                                    </dl>
                                     <ul
-                                        class="zx-content-in m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
+                                        class="m-0 grid list-none grid-cols-1 items-stretch gap-gutter-md p-0 md:grid-cols-3"
+                                        [attr.aria-label]="texts.listRegion"
                                     >
-                                        @for (item of page.data; track item.id; let index = $index) {
-                                            <li class="zx-item-in" [style.--zx-index]="stagger(index)">
-                                                <zx-budget-row
-                                                    [budget]="item"
-                                                    [categoryName]="categoryName(item.categoryId)"
-                                                    [now]="now()"
-                                                />
+                                        @for (row of report.rows; track row.budgetId; let index = $index) {
+                                            <li class="zx-item-in min-w-0" [style.--zx-index]="stagger(index)">
+                                                <zx-budget-card [row]="row" [longPeriod]="longPeriod(row)" />
                                             </li>
                                         }
                                     </ul>
-                                    @if (page.totalPages > 1) {
-                                        <zx-pagination
-                                            [page]="page.page"
-                                            [totalPages]="page.totalPages"
-                                            [label]="texts.paginationLabel"
-                                            (pageChange)="goToPage($event)"
-                                        />
-                                    }
                                 }
-                            } @else {
-                                <zx-skeleton kind="list" [rows]="4" />
+                                @if (report.unbudgeted.length > 0) {
+                                    <section
+                                        class="zx-content-in flex flex-col gap-gutter-sm rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+                                        aria-labelledby="unbudgeted-heading"
+                                        data-testid="unbudgeted"
+                                    >
+                                        <h2 id="unbudgeted-heading" class="font-headline text-title-lg text-on-surface">
+                                            {{ texts.unbudgetedTitle }}
+                                        </h2>
+                                        <p class="m-0 text-body-md text-on-surface-variant">
+                                            {{ texts.unbudgetedHelp }}
+                                        </p>
+                                        <ul class="m-0 flex list-none flex-col divide-y divide-outline-variant p-0">
+                                            @for (item of report.unbudgeted; track item.categoryId) {
+                                                <li
+                                                    class="flex flex-wrap items-center justify-between gap-gutter-sm py-gutter-sm"
+                                                >
+                                                    <span
+                                                        class="flex min-w-0 items-center gap-gutter-sm font-label text-title-md text-on-surface"
+                                                    >
+                                                        <span
+                                                            class="material-symbols-outlined shrink-0 text-[20px] text-primary"
+                                                            aria-hidden="true"
+                                                            >{{ icon(item.categoryName) }}</span
+                                                        >
+                                                        <span class="min-w-0 [overflow-wrap:anywhere]">{{
+                                                            item.categoryName || texts.deletedCategory
+                                                        }}</span>
+                                                    </span>
+                                                    <span class="flex flex-wrap items-center gap-gutter-sm">
+                                                        <span
+                                                            class="font-mono text-body-md font-medium text-on-surface tabular-nums"
+                                                            >{{ money(item.spentInCents) }}</span
+                                                        >
+                                                        @if (ctx().canWrite) {
+                                                            <a
+                                                                [class]="linkClasses"
+                                                                [routerLink]="budgetLinkFor(item.categoryId)"
+                                                                [relativeTo]="null"
+                                                                queryParamsHandling="preserve"
+                                                                >{{ texts.unbudgetedRegister }}</a
+                                                            >
+                                                        }
+                                                    </span>
+                                                </li>
+                                            }
+                                        </ul>
+                                    </section>
+                                }
                             }
-                        </section>
-                    }
+                        } @else {
+                            <zx-skeleton kind="card" [rows]="3" />
+                        }
+                    </div>
+                } @else {
+                    <section
+                        class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+                        aria-labelledby="budgets-all-heading"
+                        [attr.aria-busy]="state.all.loading() ? 'true' : null"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                            <h2 id="budgets-all-heading" class="font-headline text-title-lg text-on-surface">
+                                {{ texts.listTitle }}
+                            </h2>
+                            @if (state.all.state().data; as page) {
+                                <span
+                                    class="font-label text-label-md text-on-surface-variant tabular-nums"
+                                    data-testid="total"
+                                    >{{ texts.total(page.total) }}</span
+                                >
+                            }
+                        </div>
+                        @if (state.all.state().status === "error") {
+                            <zx-error-state
+                                [compact]="true"
+                                [error]="state.all.state().error"
+                                (retry)="state.loadAll(params().page)"
+                            />
+                        } @else if (state.all.state().data; as page) {
+                            @if (page.data.length === 0) {
+                                <zx-empty-state icon="savings" [title]="texts.listEmpty" [message]="texts.emptyMessage">
+                                    @if (ctx().canWrite) {
+                                        <a
+                                            [class]="primaryClasses"
+                                            [routerLink]="budgetLink"
+                                            [relativeTo]="null"
+                                            queryParamsHandling="preserve"
+                                            >{{ texts.unbudgetedRegister }}</a
+                                        >
+                                    }
+                                </zx-empty-state>
+                            } @else {
+                                <ul
+                                    class="zx-content-in m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
+                                >
+                                    @for (item of page.data; track item.id; let index = $index) {
+                                        <li class="zx-item-in" [style.--zx-index]="stagger(index)">
+                                            <zx-budget-row
+                                                [budget]="item"
+                                                [categoryName]="categoryName(item.categoryId)"
+                                                [now]="now()"
+                                            />
+                                        </li>
+                                    }
+                                </ul>
+                                @if (page.totalPages > 1) {
+                                    <zx-movements-pager
+                                        [page]="page.page"
+                                        [totalPages]="page.totalPages"
+                                        [label]="texts.paginationLabel"
+                                        (pageChange)="goToPage($event)"
+                                    />
+                                }
+                            }
+                        } @else {
+                            <zx-skeleton kind="list" [rows]="4" />
+                        }
+                    </section>
+                }
 
-                    <p class="m-0 text-body-md text-on-surface-variant" data-testid="no-edit">{{ texts.noEdit }}</p>
-                </div>
-            </ng-template>
-        </zx-reports-frame>
+                <p class="m-0 font-body text-body-md text-on-surface-variant" data-testid="no-edit">
+                    {{ texts.noEdit }}
+                </p>
+            }
+        </div>
     `,
 })
 export class BudgetsPageComponent {
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
-    private readonly active = inject(ActiveGroup);
+    protected readonly active = inject(ActiveGroup);
     private readonly auth = inject(AuthService);
     private readonly directory = inject(MemberDirectory);
     private readonly categories = inject(ExpenseCategories);
@@ -298,13 +351,21 @@ export class BudgetsPageComponent {
     private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
     protected readonly state = inject(BudgetsState);
-    protected readonly texts = {
-        ...REPORTS_TEXTS.budgets,
-        viewLabel: "Vista de presupuestos",
-    };
+    protected readonly texts = REPORTS_TEXTS.budgets;
+    protected readonly frame = REPORTS_TEXTS.frame;
+    protected readonly refreshLabel = REPORTS_TEXTS.refresh;
+    protected readonly reviewLabel = REPORTS_TEXTS.review;
     protected readonly primaryClasses = buttonClasses("primary");
+    protected readonly secondaryClasses = buttonClasses("secondary");
+    protected readonly primaryPill = PRIMARY_PILL;
+    protected readonly outlineClasses = OUTLINE_PILL;
+    protected readonly linkClasses = LINK_ACTION;
+    protected readonly kpiLabel = "font-label text-label-sm text-on-surface-variant";
+    protected readonly kpiValue =
+        "m-0 font-mono text-title-lg font-medium text-on-surface tabular-nums [overflow-wrap:anywhere]";
+    protected readonly budgetLink = modalLink("presupuesto", "nuevo");
     protected readonly viewOptions: readonly ChipOption[] = [
-        { value: "month", label: "Por mes" },
+        { value: "month", label: REPORTS_TEXTS.budgets.byMonth },
         { value: "all", label: REPORTS_TEXTS.budgets.allPeriods },
     ];
     protected readonly now = computed(() => {
@@ -315,10 +376,22 @@ export class BudgetsPageComponent {
         equal: (a, b) => a.view === b.view && a.month === b.month && a.page === b.page,
     });
     protected readonly bounds = computed(() => monthWindow(this.now()));
-    protected readonly thisMonth = computed(() => currentMonth(this.now()));
     protected readonly ctx = computed(() => contextFor(this.auth, this.directory, this.active.activeId()));
+    protected readonly ready = computed(() => this.active.status() === "ready" && this.active.activeId() !== null);
+    protected readonly roleState = computed(() => roleStateOf(this.directory, this.active.activeId()));
+    protected readonly readOnly = computed(
+        () => this.ready() && (this.auth.role() === "READER" || (this.roleState() === "ready" && !this.ctx().canWrite)),
+    );
 
     constructor() {
+        effect(() => {
+            const id = this.active.activeId();
+            if (this.ready() && id !== null) {
+                untracked(() => {
+                    this.directory.requestRosters([id]);
+                });
+            }
+        });
         effect(() => {
             const id = this.active.activeId();
             const params = this.params();
@@ -358,6 +431,18 @@ export class BudgetsPageComponent {
                 });
             }
         });
+    }
+
+    protected budgetLinkFor(categoryId: string) {
+        return modalLink("presupuesto", "nuevo", { categoria: categoryId });
+    }
+
+    protected retryRoster(): void {
+        const id = this.active.activeId();
+        if (id !== null) {
+            this.directory.invalidateRoster(id);
+            this.directory.requestRosters([id]);
+        }
     }
 
     protected money(cents: number): string {

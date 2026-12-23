@@ -6,7 +6,7 @@ describe("categoryIcon", () => {
         ["Renta", "home"],
         ["Servicios", "receipt_long"],
         ["Transporte", "directions_car"],
-        ["Entretenimiento", "theaters"],
+        ["Entretenimiento", "confirmation_number"],
         ["Salud", "health_and_safety"],
         ["Otros", "sell"],
         ["Mascotas", "sell"],

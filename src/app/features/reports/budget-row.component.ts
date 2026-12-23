@@ -5,6 +5,7 @@ import { BadgeComponent, formatMoney, type BadgeTone } from "@app/shared";
 import { civilRangeLabel } from "./reports-format";
 import { budgetPeriodRange, budgetPhase, monthOfBudget, type Budget, type BudgetPhase } from "./reports-model";
 import { REPORTS_TEXTS } from "./reports-texts";
+import { LINK_ACTION } from "./reports-ui";
 
 const PHASE_TONES: Record<BudgetPhase, BadgeTone> = { active: "success", future: "info", ended: "neutral" };
 
@@ -18,22 +19,25 @@ const PHASE_TONES: Record<BudgetPhase, BadgeTone> = { active: "success", future:
             class="flex flex-col gap-gutter-sm py-gutter-md sm:flex-row sm:items-center sm:justify-between"
             data-testid="budget-row"
         >
-            <div class="flex min-w-0 items-center gap-gutter-sm">
-                <span class="material-symbols-outlined text-primary" aria-hidden="true">{{ icon() }}</span>
-                <div class="min-w-0">
-                    <p class="m-0 font-title text-title-md text-on-surface [overflow-wrap:anywhere]">{{ name() }}</p>
-                    <p class="m-0 text-body-md text-on-surface-variant" data-testid="period">{{ period() }}</p>
+            <div class="flex min-w-0 items-start gap-gutter-sm">
+                <span class="material-symbols-outlined mt-0.5 shrink-0 text-[20px] text-primary" aria-hidden="true">{{
+                    icon()
+                }}</span>
+                <div class="flex min-w-0 flex-col gap-0.5">
+                    <p class="m-0 font-label text-title-md text-on-surface [overflow-wrap:anywhere]">{{ name() }}</p>
+                    <p class="m-0 font-label text-label-sm text-on-surface-variant tabular-nums" data-testid="period">
+                        {{ period() }}
+                    </p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-gutter-sm">
-                <span class="font-label text-label-lg text-on-surface" data-testid="limit">{{ limit() }}</span>
+                <span class="font-mono text-body-md font-medium text-on-surface tabular-nums" data-testid="limit">{{
+                    limit()
+                }}</span>
                 <zx-badge [tone]="tone()" data-testid="phase">{{ phaseLabel() }}</zx-badge>
-                <a
-                    class="inline-flex min-h-11 items-center font-label text-label-lg text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    [routerLink]="['/presupuestos']"
-                    [queryParams]="{ mes: month() }"
-                    >{{ texts.pickMonth }}</a
-                >
+                <a [class]="linkClasses" [routerLink]="['/presupuestos']" [queryParams]="{ mes: month() }">{{
+                    texts.pickMonth
+                }}</a>
             </div>
         </div>
     `,
@@ -44,6 +48,7 @@ export class BudgetRowComponent {
     readonly now = input.required<Date>();
 
     protected readonly texts = REPORTS_TEXTS.budgets;
+    protected readonly linkClasses = LINK_ACTION;
     protected readonly name = computed(() => this.categoryName() ?? this.texts.deletedCategory);
     protected readonly icon = computed(() => categoryIcon(this.categoryName() ?? undefined));
     protected readonly phase = computed(() => budgetPhase(this.budget(), this.now()));

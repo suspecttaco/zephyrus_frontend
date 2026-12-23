@@ -137,3 +137,16 @@ describe("SectionTabsComponent", () => {
         expect(tab("mine").getAttribute("href")).toBe("/balances/mi-parte");
     });
 });
+describe("SectionTabsComponent con tres pestañas", () => {
+    it("F46: reparte tres columnas", () => {
+        TestBed.configureTestingModule({ providers: [provideRouter([])] });
+        const fixture = TestBed.createComponent(SectionTabsComponent);
+        fixture.componentRef.setInput("items", [...ITEMS, { key: "third", label: "Otra", path: "/otra" }]);
+        fixture.componentRef.setInput("active", "third");
+        fixture.componentRef.setInput("ariaLabel", "Secciones");
+        fixture.detectChanges();
+        const list = query(fixture.nativeElement as HTMLElement, "[role='tablist']");
+        expect(list.classList.contains("grid-cols-3")).toBe(true);
+        expect(list.classList.contains("grid-cols-2")).toBe(false);
+    });
+});

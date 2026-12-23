@@ -17,6 +17,9 @@ const PILL_OPTION =
     "min-h-11 rounded-full px-gutter-md font-label text-label-md transition duration-state-change " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60 " +
     "active:scale-[0.98] motion-reduce:active:scale-100 sm:min-h-8";
+const BOXED_OPTION =
+    "min-h-11 rounded-md px-gutter-md font-label text-label-lg transition duration-state-change md:min-h-0 md:py-2 " +
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60";
 const PILL_SELECTED = "bg-surface text-on-surface shadow-sm";
 const PILL_IDLE = "text-on-surface-variant hover:text-on-surface";
 
@@ -30,9 +33,11 @@ const PILL_IDLE = "text-on-surface-variant hover:text-on-surface";
             [class]="groupClasses()"
             [attr.aria-label]="label()"
             [attr.aria-disabled]="disabled() ? 'true' : null"
-            [style.grid-template-columns]="pill() ? 'repeat(' + options().length + ', minmax(0, 1fr))' : null"
+            [style.grid-template-columns]="
+                pill() || boxed() ? 'repeat(' + options().length + ', minmax(0, 1fr))' : null
+            "
         >
-            @if (selectedIndex() >= 0 && !pill()) {
+            @if (selectedIndex() >= 0 && !pill() && !boxed()) {
                 <span
                     class="pointer-events-none absolute inset-y-gutter-xs left-gutter-xs rounded-sm border border-outline-variant bg-surface transition-transform duration-base ease-standard"
                     data-testid="segment-indicator"
@@ -68,6 +73,8 @@ export class SegmentedControlComponent implements FormValueControl<string> {
     readonly size = input<"md" | "lg">("lg");
     // Forma de píldora de los mockups del hogar: sin indicador deslizante, la opción activa lleva superficie y sombra.
     readonly pill = input(false);
+    // Forma de pestañas en caja de los modales rediseñados.
+    readonly boxed = input(false);
     readonly touch = output();
 
     private readonly radios = viewChildren<ElementRef<HTMLButtonElement>>("radio");
@@ -95,12 +102,18 @@ export class SegmentedControlComponent implements FormValueControl<string> {
     }
 
     protected groupClasses(): string {
+        if (this.boxed()) {
+            return "grid rounded-lg border border-outline-variant bg-surface-container p-1";
+        }
         return this.pill()
             ? "grid rounded-full border border-outline-variant bg-surface-container p-1"
             : "relative flex gap-gutter-xs rounded border border-outline-variant bg-surface-container-low p-gutter-xs";
     }
 
     protected optionClasses(option: SegmentedOption): string {
+        if (this.boxed()) {
+            return `${BOXED_OPTION} ${option.value === this.value() ? PILL_SELECTED : PILL_IDLE}`;
+        }
         if (this.pill()) {
             return `${PILL_OPTION} ${option.value === this.value() ? PILL_SELECTED : PILL_IDLE}`;
         }

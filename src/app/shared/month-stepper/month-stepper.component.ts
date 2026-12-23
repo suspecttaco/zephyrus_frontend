@@ -1,8 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
 import { monthLabel, shiftMonth } from "./month";
 
+const ARROW_SIZES = {
+    default: "min-h-11 min-w-11",
+    sm: "h-11 w-11 md:h-9 md:w-9",
+    md: "h-11 w-11 md:h-10 md:w-10",
+} as const;
 const ARROW =
-    "inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-outline-variant bg-surface text-on-surface " +
+    "inline-flex items-center justify-center rounded-full border border-outline-variant bg-surface text-on-surface " +
     "transition-colors duration-state-change hover:bg-surface-container-low active:scale-95 motion-reduce:active:scale-100 " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 
@@ -14,15 +19,16 @@ const ARROW =
         <button
             type="button"
             data-testid="month-previous"
-            [class]="arrow"
+            [class]="arrow()"
             [attr.aria-label]="previousLabel()"
             [attr.aria-disabled]="atMin() ? 'true' : null"
             (click)="step(-1)"
         >
-            <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+            <span class="material-symbols-outlined" [class]="iconSize()" aria-hidden="true">chevron_left</span>
         </button>
         <span
-            class="min-w-40 text-center font-label text-label-lg capitalize text-on-surface"
+            class="min-w-40 text-center font-label capitalize text-on-surface"
+            [class]="size() === 'default' ? 'text-label-lg' : 'text-title-md tabular-nums'"
             data-testid="month-label"
             aria-live="polite"
             aria-atomic="true"
@@ -31,12 +37,12 @@ const ARROW =
         <button
             type="button"
             data-testid="month-next"
-            [class]="arrow"
+            [class]="arrow()"
             [attr.aria-label]="nextLabel()"
             [attr.aria-disabled]="atMax() ? 'true' : null"
             (click)="step(1)"
         >
-            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+            <span class="material-symbols-outlined" [class]="iconSize()" aria-hidden="true">chevron_right</span>
         </button>
         @if (current() !== null && current() !== value()) {
             <button
@@ -59,9 +65,12 @@ export class MonthStepperComponent {
     readonly previousLabel = input("Mes anterior");
     readonly nextLabel = input("Mes siguiente");
     readonly todayLabel = input("Este mes");
+    // Medidas de los mockups de presupuestos: 36 px (lista) y 40 px (modal) en escritorio.
+    readonly size = input<keyof typeof ARROW_SIZES>("default");
     readonly valueChange = output<string>();
 
-    protected readonly arrow = ARROW;
+    protected readonly arrow = computed(() => `${ARROW_SIZES[this.size()]} ${ARROW}`);
+    protected readonly iconSize = computed(() => (this.size() === "default" ? "" : "text-[18px]"));
     protected readonly text = computed(() => monthLabel(this.value()));
     protected readonly atMin = computed(() => {
         const min = this.min();

@@ -103,3 +103,20 @@ describe("monthLabel por locale", () => {
         expect(monthLabel("2026-12", "es-MX")).toBe("diciembre de 2026");
     });
 });
+
+describe("MonthStepperComponent compacto", () => {
+    it.each([
+        ["sm", "md:h-9"],
+        ["md", "md:h-10"],
+    ] as const)("F46: el tamaño %s mide 44 px en móvil y %s en escritorio", (size, desktop) => {
+        const fixture = TestBed.createComponent(MonthStepperComponent);
+        fixture.componentRef.setInput("value", "2026-12");
+        fixture.componentRef.setInput("size", size);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        const previous = query(el, "[data-testid='month-previous']");
+        expect(previous.classList.contains("h-11")).toBe(true);
+        expect(previous.classList.contains(desktop)).toBe(true);
+        expect(query(el, "[data-testid='month-label']").classList.contains("text-title-md")).toBe(true);
+    });
+});

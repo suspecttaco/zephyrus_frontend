@@ -4,17 +4,17 @@ import { ActivatedRoute, Router } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { categoryIcon, ExpenseCategories } from "@app/core/expense-categories";
 import {
-    AlertComponent,
     buttonClasses,
     ConfirmDialogService,
     DatePipe,
     EmptyStateComponent,
     ErrorStateComponent,
-    PaginationComponent,
     SkeletonComponent,
     TextFieldComponent,
     ToastService,
 } from "@app/shared";
+import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
+import { BudgetsOpeningComponent } from "./budgets-opening.component";
 import { CategoriesState } from "./categories-state.service";
 import { CategoryDialogService } from "./category-dialog.component";
 import { CategoryMutations } from "./mutations.service";
@@ -26,8 +26,8 @@ import {
     serializeCategoryParams,
     type CategoryParams,
 } from "./reports-params";
-import { ReportsFrameComponent } from "./reports-frame.component";
 import { REPORTS_LIMITS, REPORTS_TEXTS } from "./reports-texts";
+import { OUTLINE_PILL, PAGE_HOST, PRIMARY_PILL } from "./reports-ui";
 
 const SEARCH_WAIT_MS = 300;
 const MAX_STAGGER = 8;
@@ -36,142 +36,173 @@ const MAX_STAGGER = 8;
     selector: "zx-categories-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        AlertComponent,
+        BudgetsOpeningComponent,
         DatePipe,
         EmptyStateComponent,
         ErrorStateComponent,
-        PaginationComponent,
-        ReportsFrameComponent,
+        MovementsPagerComponent,
         SkeletonComponent,
         TextFieldComponent,
     ],
-    host: { class: "block" },
+    host: { class: PAGE_HOST },
     template: `
-        <zx-reports-frame
-            tab="categories"
-            gate="none"
-            [busy]="state.busy()"
-            (refresh)="state.reload()"
-            (newCategory)="create()"
-        >
-            <ng-template>
-                <div class="flex flex-col gap-gutter-md">
-                    <section
-                        class="flex flex-col gap-gutter-md rounded border border-outline-variant bg-surface p-gutter-lg"
-                        aria-labelledby="categories-heading"
-                        [attr.aria-busy]="state.list.loading() ? 'true' : null"
+        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
+            <zx-budgets-opening
+                tab="categories"
+                [title]="frame.categoriesTitle"
+                [help]="frame.categoriesHelp"
+                [tabsLabel]="texts.tabsLabel"
+            >
+                <button
+                    type="button"
+                    [class]="outlineClasses"
+                    data-testid="refresh"
+                    [attr.aria-busy]="state.busy() ? 'true' : null"
+                    (click)="state.reload()"
+                >
+                    <span
+                        class="material-symbols-outlined text-[18px]"
+                        [class.animate-spin]="state.busy()"
+                        [class.motion-reduce:animate-none]="state.busy()"
+                        aria-hidden="true"
+                        >refresh</span
                     >
-                        <div class="flex flex-wrap items-baseline justify-between gap-gutter-sm">
-                            <h2 id="categories-heading" class="m-0 font-headline text-title-lg text-on-surface">
-                                {{ texts.listRegion }}
-                            </h2>
-                            @if (state.list.state().data; as page) {
-                                <span class="font-label text-label-lg text-on-surface-variant" data-testid="total">{{
-                                    texts.total(page.total)
-                                }}</span>
-                            }
-                        </div>
-                        <zx-text-field
-                            [label]="texts.searchLabel"
-                            autocomplete="off"
-                            [value]="search()"
-                            [invalid]="tooLong()"
-                            [touched]="tooLong()"
-                            [errors]="tooLong() ? [{ kind: 'q', message: texts.searchTooLong }] : []"
-                            (valueChange)="onSearch($event)"
-                        />
-                        @if (state.list.state().status === "error") {
-                            <zx-error-state
-                                [compact]="true"
-                                [error]="state.list.state().error"
-                                (retry)="state.reload()"
-                            />
-                        } @else if (state.list.state().data; as page) {
-                            @if (page.data.length === 0) {
-                                <zx-empty-state icon="search_off" [title]="texts.empty" [message]="texts.emptyMessage">
-                                    @if (params().q !== "") {
-                                        <button type="button" [class]="secondaryClasses" (click)="clearSearch()">
-                                            {{ texts.clearSearch }}
-                                        </button>
-                                    }
-                                </zx-empty-state>
-                            } @else {
-                                <ul
-                                    class="zx-content-in m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
-                                    [attr.aria-label]="texts.listRegion"
-                                >
-                                    @for (item of page.data; track item.id; let index = $index) {
-                                        <li
-                                            class="zx-item-in flex flex-col gap-gutter-sm py-gutter-md sm:flex-row sm:items-center sm:justify-between"
-                                            [style.--zx-index]="stagger(index)"
-                                            data-testid="category-row"
-                                        >
-                                            <div class="flex min-w-0 items-center gap-gutter-sm">
-                                                <span
-                                                    class="material-symbols-outlined text-primary"
-                                                    aria-hidden="true"
-                                                    >{{ icon(item.name) }}</span
-                                                >
-                                                <div class="min-w-0">
-                                                    <p
-                                                        class="m-0 font-title text-title-md text-on-surface [overflow-wrap:anywhere]"
-                                                    >
-                                                        {{ item.name }}
-                                                    </p>
-                                                    <p class="m-0 text-body-md text-on-surface-variant">
-                                                        {{ texts.created(item.createdAt | zxDate) }}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            @if (isAdmin()) {
-                                                <div class="flex flex-wrap gap-gutter-sm">
-                                                    <button
-                                                        type="button"
-                                                        [class]="secondaryClasses"
-                                                        data-testid="rename"
-                                                        [attr.aria-label]="texts.rename + ' ' + item.name"
-                                                        [attr.aria-busy]="busyIds().has(item.id) ? 'true' : null"
-                                                        (click)="rename(item)"
-                                                    >
-                                                        {{ texts.rename }}
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        [class]="secondaryClasses"
-                                                        data-testid="remove"
-                                                        [attr.aria-label]="texts.remove + ' ' + item.name"
-                                                        [attr.aria-busy]="busyIds().has(item.id) ? 'true' : null"
-                                                        (click)="remove(item)"
-                                                    >
-                                                        {{ texts.remove }}
-                                                    </button>
-                                                </div>
-                                            }
-                                        </li>
-                                    }
-                                </ul>
-                                @if (page.totalPages > 1) {
-                                    <zx-pagination
-                                        [page]="page.page"
-                                        [totalPages]="page.totalPages"
-                                        [label]="texts.paginationLabel"
-                                        (pageChange)="goToPage($event)"
-                                    />
-                                }
-                            }
-                        } @else {
-                            <zx-skeleton kind="list" [rows]="4" />
-                        }
-                    </section>
-                    <p class="m-0 text-body-md text-on-surface-variant" data-testid="shared-note">
-                        {{ texts.sharedNote }}
-                    </p>
-                    @if (!isAdmin()) {
-                        <zx-alert variant="info" icon="lock" data-testid="admin-note">{{ texts.adminOnly }}</zx-alert>
+                    <span>{{ refreshLabel }}</span>
+                </button>
+                @if (isAdmin()) {
+                    <button type="button" [class]="primaryPill" data-testid="new-category" (click)="create()">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                        <span>{{ frame.newCategory }}</span>
+                    </button>
+                }
+            </zx-budgets-opening>
+
+            <section
+                class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+                [attr.aria-label]="texts.region"
+                [attr.aria-busy]="state.list.loading() ? 'true' : null"
+            >
+                <div class="flex items-center justify-between gap-gutter-sm">
+                    <h2 class="font-headline text-title-lg text-on-surface">{{ texts.listRegion }}</h2>
+                    @if (state.list.state().data; as page) {
+                        <span
+                            class="font-label text-label-md text-on-surface-variant tabular-nums"
+                            data-testid="total"
+                            >{{ texts.total(page.total) }}</span
+                        >
                     }
                 </div>
-            </ng-template>
-        </zx-reports-frame>
+                <zx-text-field
+                    type="search"
+                    [label]="texts.searchLabel"
+                    [placeholder]="texts.searchPlaceholder"
+                    autocomplete="off"
+                    [value]="search()"
+                    [invalid]="tooLong()"
+                    [touched]="tooLong()"
+                    [errors]="tooLong() ? [{ kind: 'q', message: texts.searchTooLong }] : []"
+                    (valueChange)="onSearch($event)"
+                />
+                @if (state.list.state().status === "error") {
+                    <zx-error-state [compact]="true" [error]="state.list.state().error" (retry)="state.reload()" />
+                } @else if (state.list.state().data; as page) {
+                    @if (page.data.length === 0) {
+                        <zx-empty-state icon="search_off" [title]="texts.empty" [message]="texts.emptyMessage">
+                            @if (params().q !== "") {
+                                <button type="button" [class]="secondaryClasses" (click)="clearSearch()">
+                                    {{ texts.clearSearch }}
+                                </button>
+                            }
+                        </zx-empty-state>
+                    } @else {
+                        <ul
+                            class="zx-content-in m-0 flex list-none flex-col divide-y divide-outline-variant p-0"
+                            [attr.aria-label]="texts.listRegion"
+                        >
+                            @for (item of page.data; track item.id; let index = $index) {
+                                <li
+                                    class="zx-item-in flex flex-col gap-gutter-sm py-gutter-sm sm:flex-row sm:items-center sm:justify-between"
+                                    [style.--zx-index]="stagger(index)"
+                                    data-testid="category-row"
+                                >
+                                    <div class="flex min-w-0 items-center gap-gutter-md">
+                                        <span
+                                            class="material-symbols-outlined shrink-0 text-[20px] text-primary"
+                                            aria-hidden="true"
+                                            >{{ icon(item.name) }}</span
+                                        >
+                                        <div class="flex min-w-0 flex-col">
+                                            <span
+                                                class="font-label text-title-md text-on-surface [overflow-wrap:anywhere]"
+                                                data-testid="category-name"
+                                                >{{ item.name }}</span
+                                            >
+                                            <span
+                                                class="font-label text-label-sm text-on-surface-variant tabular-nums"
+                                                >{{ texts.created(item.createdAt | zxDate) }}</span
+                                            >
+                                        </div>
+                                    </div>
+                                    @if (isAdmin()) {
+                                        <div class="flex shrink-0 flex-wrap gap-gutter-sm">
+                                            <button
+                                                type="button"
+                                                [class]="outlineClasses"
+                                                data-testid="rename"
+                                                [attr.aria-label]="texts.rename + ' ' + item.name"
+                                                [attr.aria-busy]="busyIds().has(item.id) ? 'true' : null"
+                                                (click)="rename(item)"
+                                            >
+                                                {{ texts.rename }}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                [class]="outlineClasses"
+                                                data-testid="remove"
+                                                [attr.aria-label]="texts.remove + ' ' + item.name"
+                                                [attr.aria-busy]="busyIds().has(item.id) ? 'true' : null"
+                                                (click)="remove(item)"
+                                            >
+                                                {{ texts.remove }}
+                                            </button>
+                                        </div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                        @if (page.totalPages > 1) {
+                            <zx-movements-pager
+                                [page]="page.page"
+                                [totalPages]="page.totalPages"
+                                [label]="texts.paginationLabel"
+                                (pageChange)="goToPage($event)"
+                            />
+                        }
+                    }
+                } @else {
+                    <zx-skeleton kind="list" [rows]="4" />
+                }
+            </section>
+
+            <div class="flex flex-col gap-gutter-xs">
+                <p class="m-0 font-body text-body-md text-on-surface-variant" data-testid="shared-note">
+                    {{ texts.sharedNote }}
+                </p>
+                @if (!isAdmin()) {
+                    <div
+                        class="flex items-center gap-gutter-sm rounded-md border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-sm"
+                        data-testid="admin-note"
+                    >
+                        <span
+                            class="material-symbols-outlined shrink-0 text-[18px] text-on-surface-variant"
+                            aria-hidden="true"
+                            >lock</span
+                        >
+                        <span class="font-label text-label-md text-on-surface-variant">{{ texts.adminOnly }}</span>
+                    </div>
+                }
+            </div>
+        </div>
     `,
 })
 export class CategoriesPageComponent {
@@ -188,6 +219,10 @@ export class CategoriesPageComponent {
 
     protected readonly state = inject(CategoriesState);
     protected readonly texts = REPORTS_TEXTS.categories;
+    protected readonly frame = REPORTS_TEXTS.frame;
+    protected readonly refreshLabel = REPORTS_TEXTS.refresh;
+    protected readonly outlineClasses = OUTLINE_PILL;
+    protected readonly primaryPill = PRIMARY_PILL;
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly search = signal(parseCategoryParams(this.query()).q);
     protected readonly busyIds = signal<ReadonlySet<string>>(new Set());

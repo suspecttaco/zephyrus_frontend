@@ -98,3 +98,18 @@ describe("ProgressBarComponent", () => {
         expect(bar().classList.contains("h-2.5")).toBe(false);
     });
 });
+
+describe("ProgressBarComponent con riel neutro", () => {
+    it("F46: excedida conserva el relleno rojo sin teñir el riel", () => {
+        const fixture = TestBed.createComponent(ProgressBarComponent);
+        fixture.componentRef.setInput("label", "Uso");
+        fixture.componentRef.setInput("value", 120);
+        fixture.componentRef.setInput("variant", "exceeded");
+        fixture.componentRef.setInput("neutralTrack", true);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        expect(el.classList.contains("bg-surface-container")).toBe(true);
+        expect(el.classList.contains("bg-error-container")).toBe(false);
+        expect(el.firstElementChild?.classList.contains("bg-error")).toBe(true);
+    });
+});

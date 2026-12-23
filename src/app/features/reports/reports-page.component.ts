@@ -58,7 +58,7 @@ const VIEW_LABELS: Record<ReportView, string> = {
     ],
     host: { class: "block" },
     template: `
-        <zx-reports-frame tab="reports" gate="optional" [busy]="state.busy(params().view)" (refresh)="refresh()">
+        <zx-reports-frame [busy]="state.busy(params().view)" (refresh)="refresh()">
             <ng-template>
                 <div class="flex flex-col gap-gutter-md">
                     <section

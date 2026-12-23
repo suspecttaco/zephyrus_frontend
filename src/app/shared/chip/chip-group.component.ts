@@ -15,6 +15,9 @@ const SOFT_CHIP =
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100";
 const SOFT_ACTIVE = "border-transparent bg-primary-container text-on-primary-container";
 const SOFT_IDLE = "border-outline-variant bg-surface text-on-surface-variant hover:text-on-surface";
+const SOLID_CHIP =
+    "min-h-11 rounded-full border px-gutter-md font-label text-label-md transition-colors duration-state-change md:min-h-10 " +
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100";
 const IDLE = "border-outline-variant bg-surface text-on-surface hover:bg-surface-container-low";
 
 @Component({
@@ -50,6 +53,8 @@ export class ChipGroupComponent {
     readonly label = input.required<string>();
     // Chips de las listas rediseñadas: texto label-md, activo en `primary-container`.
     readonly soft = input(false);
+    // Selector de periodo de presupuestos: texto label-md y activo en `primary`.
+    readonly solid = input(false);
 
     private readonly chips = viewChildren<ElementRef<HTMLButtonElement>>("chip");
 
@@ -59,6 +64,9 @@ export class ChipGroupComponent {
 
     protected chipClasses(option: ChipOption): string {
         const active = option.value === this.value();
+        if (this.solid()) {
+            return `${SOLID_CHIP} ${active ? ACTIVE : SOFT_IDLE}`;
+        }
         if (this.soft()) {
             return `${SOFT_CHIP} ${active ? SOFT_ACTIVE : SOFT_IDLE}`;
         }

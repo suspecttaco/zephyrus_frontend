@@ -3,7 +3,7 @@ const CATEGORY_ICONS: Readonly<Record<string, string>> = {
     Renta: "home",
     Servicios: "receipt_long",
     Transporte: "directions_car",
-    Entretenimiento: "theaters",
+    Entretenimiento: "confirmation_number",
     Salud: "health_and_safety",
     Otros: "sell",
 };

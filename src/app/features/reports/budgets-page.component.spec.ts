@@ -1,6 +1,7 @@
 import { query } from "@app/testing/dom";
 import { TestBed } from "@angular/core/testing";
 import { ActiveGroup } from "@app/core/groups";
+import { ModalOutcome } from "@app/shared/modal/modal-outcome.service";
 import { group, GROUP_ID, LUIS_ID, OTHER_GROUP_ID, REA_ID } from "@app/core/groups/group-fixtures";
 import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
 import { budget, budgetPage, budgetReport, budgetRow, categoryPage, RENTA_ID, threeBudgets } from "./reports-fixtures";
@@ -31,6 +32,8 @@ const reportTable = (report = budgetReport(threeBudgets())): Table => ({
 
 const openMonth = (report = budgetReport(threeBudgets()), options = {}, replies: Replies = {}, url = "/presupuestos") =>
     open(url, reportTable(report), options, replies);
+
+const NEW_BUDGET = "/presupuestos(modal:presupuesto/nuevo)";
 
 const progress = (env: Pick<Env, "el">) =>
     allByTestId(env, "budget-card").map((card) => card.querySelector("zx-progress-bar"));
@@ -68,7 +71,8 @@ describe("BudgetsPage: presupuestos del mes (R2, R3)", () => {
         expect(fills[0]).toContain("bg-success".replace("success", "primary"));
         expect(fills[1]).toContain("bg-warning");
         expect(fills[2]).toContain("bg-error");
-        expect(progress(env)[2]?.classList.contains("bg-error-container")).toBe(true);
+        expect(progress(env)[2]?.classList.contains("bg-surface-container")).toBe(true);
+        expect(progress(env)[2]?.classList.contains("bg-error-container")).toBe(false);
         expect(text(must(cards[1]).querySelector("[data-testid='amounts']"))).toBe("$3,520.00 de $4,000.00");
         expect(text(must(cards[2]).querySelector("[data-testid='percent']"))).toBe("111.4 %");
         expect(text(must(cards[2]).querySelector("[data-testid='message']"))).toBe(
@@ -82,7 +86,7 @@ describe("BudgetsPage: presupuestos del mes (R2, R3)", () => {
 
     it("respeta el orden del servidor y muestra el periodo con el último día incluido", async () => {
         const env = await openMonth();
-        const names = allByTestId(env, "budget-card").map((card) => text(card.querySelector("h3")));
+        const names = allByTestId(env, "budget-card").map((card) => text(card.querySelector("h2")));
         expect(names).toEqual(["Renta", "Alimentos", "Servicios"]);
         expect(text(must(allByTestId(env, "budget-card")[0]).querySelector("[data-testid='period']"))).toBe(
             "1 dic – 31 dic de 2026",
@@ -163,7 +167,7 @@ describe("BudgetsPage: presupuestos del mes (R2, R3)", () => {
         expect(text(block)).toContain("Transporte");
         expect(text(block)).toContain("$510.00");
         const link = [...block.querySelectorAll("a")].find((a) => text(a) === "Registrar presupuesto");
-        expect(link?.getAttribute("href")).toBe(`/presupuestos/nuevo?categoria=${RENTA_ID}`);
+        expect(link?.getAttribute("href")).toBe(`/presupuestos(modal:presupuesto/nuevo;categoria=${RENTA_ID})`);
         resetBody();
         const none = await openMonth(budgetReport(threeBudgets()));
         expect(byTestId(none, "unbudgeted")).toBeNull();
@@ -179,9 +183,7 @@ describe("BudgetsPage: presupuestos del mes (R2, R3)", () => {
         const admin = await openMonth(empty);
         expect(text(admin.el)).toContain("No hay presupuestos para este mes.");
         expect(
-            links(admin).some(
-                (a) => text(a) === "Registrar presupuesto" && a.getAttribute("href") === "/presupuestos/nuevo",
-            ),
+            links(admin).some((a) => text(a) === "Registrar presupuesto" && a.getAttribute("href") === NEW_BUDGET),
         ).toBe(true);
         resetBody();
         const member = await openMonth(empty, { me: LUIS_ID });
@@ -191,7 +193,7 @@ describe("BudgetsPage: presupuestos del mes (R2, R3)", () => {
 
     it("muestra «Nuevo presupuesto» solo a quien administra y la nota de solo lectura al resto", async () => {
         const admin = await openMonth();
-        expect(byTestId(admin, "register")?.getAttribute("href")).toBe("/presupuestos/nuevo");
+        expect(byTestId(admin, "register")?.getAttribute("href")).toBe(NEW_BUDGET);
         expect(byTestId(admin, "read-only-note")).toBeNull();
         resetBody();
         for (const me of [LUIS_ID, REA_ID]) {
@@ -225,14 +227,15 @@ describe("BudgetsPage: presupuestos del mes (R2, R3)", () => {
         expect(text(env.el)).not.toContain("Vieja");
     });
 
-    it("el mes en curso no se escribe en la URL y «Este mes» vuelve a él", async () => {
+    it("el mes en curso no se escribe en la URL y no hay «Este mes»", async () => {
         const env = await openMonth(budgetReport(threeBudgets()), {}, {}, "/presupuestos?mes=2026-12");
         await settle(env.fixture);
         expect(env.router.url).toBe("/presupuestos");
         query(env.el, "[data-testid='month-previous']").click();
         await settle(env.fixture);
         expect(env.router.url).toBe("/presupuestos?mes=2026-11");
-        query(env.el, "[data-testid='month-today']").click();
+        expect(byTestId(env, "month-today")).toBeNull();
+        query(env.el, "[data-testid='month-next']").click();
         await settle(env.fixture);
         expect(env.router.url).toBe("/presupuestos");
     });
@@ -253,13 +256,48 @@ describe("BudgetsPage: presupuestos del mes (R2, R3)", () => {
     it("el esqueleto se ve mientras llega la respuesta", async () => {
         const env = await openMonth(budgetReport(threeBudgets()), {}, { report: "hold" });
         expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
-        expect(env.el.querySelector("section[aria-busy='true']")).not.toBeNull();
+        expect(env.el.querySelector("div[aria-busy='true'] zx-skeleton")).not.toBeNull();
     });
 
     it("un 403 descarta el hogar", async () => {
         const env = await openMonth(budgetReport(threeBudgets()), {}, { report: { fail: 403, code: "forbidden" } });
         expect(TestBed.inject(ActiveGroup).activeId()).toBeNull();
         expect(text(env.el)).toContain("Todavía no tienes un hogar");
+    });
+});
+
+describe("BudgetsPage: calca del mockup (F46 R1)", () => {
+    it("volver al grupo, kicker, pestañas, chips de periodo y regiones", async () => {
+        const env = await openMonth();
+        expect(byTestId(env, "back-to-group")?.getAttribute("href")).toBe(`/grupo/${GROUP_ID}`);
+        expect(text(byTestId(env, "back-to-group"))).toContain("Volver al grupo");
+        expect(text(byTestId(env, "kicker"))).toBe("Hogar · Familia Gómez");
+        const tablist = must(env.el.querySelector("[role='tablist']"));
+        expect(tablist.getAttribute("aria-label")).toBe("Vistas de presupuestos");
+        expect([...tablist.querySelectorAll("[role='tab']")].map((tab) => text(tab))).toEqual([
+            "Presupuestos",
+            "Reportes",
+            "Categorías",
+        ]);
+        expect(tablist.querySelector("[aria-selected='true']")?.textContent.trim()).toBe("Presupuestos");
+        expect([...env.el.querySelectorAll("zx-chip-group button")].map((chip) => text(chip))).toEqual([
+            "Por mes",
+            "Todos los periodos",
+        ]);
+        expect(env.el.querySelector("section[aria-label='Selector de periodo']")).not.toBeNull();
+        expect(byTestId(env, "totals")?.getAttribute("aria-label")).toBe("Resumen de presupuestos");
+        expect(env.el.querySelector("ul[aria-label='Presupuestos por categoría']")).not.toBeNull();
+    });
+
+    it("el alta desde el modal recarga el mes a la vista sin esqueleto", async () => {
+        const env = await openMonth();
+        TestBed.inject(ModalOutcome).emit({ type: "budget-saved", id: "x" });
+        await settle(env.fixture);
+        expect(allByTestId(env, "budget-card")).toHaveLength(3);
+        const [request] = env.http.match((r) => r.url === BUDGET_REPORT_URL);
+        must(request).flush({ data: budgetReport([budgetRow()]) });
+        await settle(env.fixture);
+        expect(allByTestId(env, "budget-card")).toHaveLength(1);
     });
 });
 
@@ -416,7 +454,7 @@ describe("BudgetsPage: todos los periodos (R4)", () => {
         );
         await settle(env.fixture);
         expect(env.router.url).toBe("/presupuestos?mes=todos&pagina=2");
-        expect(env.el.querySelector("zx-pagination")).not.toBeNull();
+        expect(env.el.querySelector("zx-movements-pager")).not.toBeNull();
     });
 
     it("vacío, error y cambio de vista", async () => {

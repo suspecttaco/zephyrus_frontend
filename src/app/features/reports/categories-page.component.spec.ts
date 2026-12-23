@@ -57,13 +57,26 @@ describe("CategoriesPage: catálogo (R6)", () => {
         expect(text(env.el.querySelector("h1"))).toBe("Categorías");
     });
 
+    it("F46: kicker, pestañas, buscador con su marcador y sin «Nueva categoría» para un miembro", async () => {
+        const env = await openCategories();
+        expect(text(byTestId(env, "kicker"))).toBe("Hogar · Familia Gómez");
+        expect(env.el.querySelector("[role='tablist']")?.getAttribute("aria-label")).toBe(
+            "Vistas de presupuestos y reportes",
+        );
+        expect(env.el.querySelector("[role='tab'][aria-selected='true']")?.textContent.trim()).toBe("Categorías");
+        const input = queryInput(env.el, "zx-text-field input");
+        expect(input.getAttribute("placeholder")).toBe("Buscar por nombre…");
+        expect(input.type).toBe("search");
+        expect(env.el.querySelector("section[aria-label='Categorías del hogar']")).not.toBeNull();
+    });
+
     it("un MEMBER y un lector leen sin botones de gestión y ven la nota de administración", async () => {
         for (const role of ["MEMBER", "READER"] as const) {
             const env = await openCategories("/categorias", { role });
             expect(byTestId(env, "new-category")).toBeNull();
             expect(allByTestId(env, "rename")).toHaveLength(0);
             expect(allByTestId(env, "remove")).toHaveLength(0);
-            expect(text(byTestId(env, "admin-note"))).toBe(
+            expect(text(byTestId(env, "admin-note"))).toContain(
                 "Solo la administración del sistema gestiona las categorías.",
             );
             resetBody();
@@ -153,7 +166,7 @@ describe("CategoriesPage: catálogo (R6)", () => {
         );
         await settle(env.fixture);
         expect(env.router.url).toBe("/categorias?pagina=2");
-        expect(env.el.querySelector("zx-pagination")).not.toBeNull();
+        expect(env.el.querySelector("zx-movements-pager")).not.toBeNull();
     });
 
     it("una respuesta tardía de una consulta anterior se descarta", async () => {
@@ -174,7 +187,7 @@ describe("CategoriesPage: gestión del administrador global (R7)", () => {
 
     it("el administrador ve «Nueva categoría», «Renombrar» y «Eliminar» y no la nota", async () => {
         const env = await openCategories("/categorias", admin);
-        expect(text(byTestId(env, "new-category"))).toBe("Nueva categoría");
+        expect(text(byTestId(env, "new-category"))).toContain("Nueva categoría");
         expect(allByTestId(env, "rename")).toHaveLength(7);
         expect(allByTestId(env, "remove")).toHaveLength(7);
         expect(byTestId(env, "admin-note")).toBeNull();

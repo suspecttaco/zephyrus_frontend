@@ -13,13 +13,14 @@ function plural(count: number, one: string, many: string): string {
 export const REPORTS_TEXTS = {
     routeTitles: {
         budgets: "Presupuestos · Zephyrus",
-        newBudget: "Registrar presupuesto · Zephyrus",
         reports: "Reportes · Zephyrus",
         categories: "Categorías · Zephyrus",
     },
     working: "Procesando…",
     you: "Tú",
     household: (name: string) => `Hogar: ${name}`,
+    kicker: (name: string) => `Hogar · ${name}`,
+    backToGroup: "Volver al grupo",
     refresh: "Actualizar",
     updatedAt: (time: string) => `Actualizado a las ${time}`,
     cancel: "Cancelar",
@@ -50,15 +51,18 @@ export const REPORTS_TEXTS = {
 
     budgets: {
         monthLabel: "Mes de los presupuestos",
+        tabsLabel: "Vistas de presupuestos",
+        periodRegion: "Selector de periodo",
+        byMonth: "Por mes",
         allPeriods: "Todos los periodos",
-        listRegion: "Presupuestos del mes",
-        totalsRegion: "Resumen del periodo",
+        listRegion: "Presupuestos por categoría",
+        totalsRegion: "Resumen de presupuestos",
         totalLimit: "Límite total",
         totalConsumed: "Consumido",
         totalDeviation: "Desvío",
         totalUsed: "Usado",
         usedText: (percent: string) => `${percent} usado`,
-        spentOf: (spent: string, limit: string) => `${spent} de ${limit}`,
+        ofLimit: (limit: string) => `de ${limit}`,
         periodOf: (from: string, to: string) => `${from} – ${to}`,
         warning: "Aviso: superaste el 80 % del presupuesto.",
         exceededBy: (amount: string) => `Excedido por ${amount} este periodo.`,
@@ -91,7 +95,7 @@ export const REPORTS_TEXTS = {
         get limitInvalid() {
             return amountInvalid();
         },
-        periodLabel: "Periodo",
+        periodLabel: "Tipo de periodo",
         modeMonth: "Un mes",
         modeRange: "Otro periodo",
         monthLabel: "Mes del presupuesto",
@@ -119,7 +123,10 @@ export const REPORTS_TEXTS = {
     },
 
     categories: {
+        tabsLabel: "Vistas de presupuestos y reportes",
+        region: "Categorías del hogar",
         searchLabel: "Buscar categoría",
+        searchPlaceholder: "Buscar por nombre…",
         searchTooLong: "La búsqueda puede tener hasta 100 caracteres.",
         listRegion: "Categorías",
         created: (date: string) => `Alta: ${date}`,

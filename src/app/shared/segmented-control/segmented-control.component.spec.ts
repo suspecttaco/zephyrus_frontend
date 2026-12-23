@@ -177,3 +177,20 @@ describe("SegmentedControlComponent", () => {
         expect(first.className).not.toContain("shadow-sm");
     });
 });
+
+describe("SegmentedControlComponent en caja", () => {
+    it("F46: la opción activa lleva superficie y sombra, sin indicador deslizante", () => {
+        const fixture = TestBed.createComponent(SegmentedControlComponent);
+        fixture.componentRef.setInput("label", "Tipo de periodo");
+        fixture.componentRef.setInput("options", OPTIONS.slice(0, 2));
+        fixture.componentRef.setInput("boxed", true);
+        fixture.componentRef.setInput("value", "DEBIT");
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        const first = query(el, "[role='radio']");
+        expect(first.classList.contains("shadow-sm")).toBe(true);
+        expect(first.classList.contains("rounded-md")).toBe(true);
+        expect(query(el, "[role='radiogroup']").classList.contains("rounded-lg")).toBe(true);
+        expect(el.querySelector("[data-testid='segment-indicator']")).toBeNull();
+    });
+});

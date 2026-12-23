@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { categoryIcon } from "@app/core/expense-categories";
-import { CardDirective, formatMoney, ProgressBarComponent, ValueFlashDirective } from "@app/shared";
+import { formatMoney, ProgressBarComponent, ValueFlashDirective } from "@app/shared";
 import { civilRangeLabel, formatPercent } from "./reports-format";
 import { budgetPeriodRange, progressState, PROGRESS_META, type BudgetReportRow } from "./reports-model";
 import { REPORTS_TEXTS } from "./reports-texts";
@@ -14,52 +14,71 @@ const TONES = {
 @Component({
     selector: "zx-budget-card",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CardDirective, ProgressBarComponent, ValueFlashDirective],
-    host: { class: "block" },
+    imports: [ProgressBarComponent, ValueFlashDirective],
+    host: { class: "block h-full min-w-0" },
     template: `
-        <article zxCard class="flex flex-col gap-gutter-sm" [attr.data-state]="state()" data-testid="budget-card">
-            <header class="flex items-start justify-between gap-gutter-sm">
-                <div class="flex min-w-0 items-center gap-gutter-sm">
-                    <span class="material-symbols-outlined text-primary" aria-hidden="true">{{ icon() }}</span>
-                    <div class="min-w-0">
-                        <h3 class="m-0 font-title text-title-md text-on-surface [overflow-wrap:anywhere]">
+        <article
+            class="flex h-full flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+            [attr.data-state]="state()"
+            data-testid="budget-card"
+        >
+            <div class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex min-w-0 items-start gap-gutter-sm">
+                    <span
+                        class="material-symbols-outlined mt-0.5 shrink-0 text-[20px] text-primary"
+                        aria-hidden="true"
+                        >{{ icon() }}</span
+                    >
+                    <div class="flex min-w-0 flex-col gap-0.5">
+                        <h2 class="font-label text-title-md text-on-surface [overflow-wrap:anywhere]">
                             {{ row().categoryName || texts.deletedCategory }}
-                        </h3>
-                        <p class="m-0 text-body-md text-on-surface-variant" data-testid="period">{{ period() }}</p>
+                        </h2>
+                        <span
+                            class="font-label text-label-sm text-on-surface-variant tabular-nums"
+                            data-testid="period"
+                            >{{ period() }}</span
+                        >
                     </div>
                 </div>
-                <span class="whitespace-nowrap font-title text-title-md" [class]="tone()" data-testid="percent">{{
-                    percent()
-                }}</span>
-            </header>
+                <span
+                    class="shrink-0 whitespace-nowrap font-mono text-title-md font-medium tabular-nums"
+                    [class]="tone()"
+                    data-testid="percent"
+                    >{{ percent() }}</span
+                >
+            </div>
             <zx-progress-bar
                 [label]="barLabel()"
                 [value]="row().usedPercent"
                 [variant]="meta().variant"
+                [neutralTrack]="true"
                 [valueText]="texts.usedText(percent())"
             />
-            <p
-                class="m-0 font-label text-label-lg text-on-surface"
-                data-testid="amounts"
-                [zxValueFlash]="row().consumedInCents"
-                [zxValueFlashKey]="'budget:' + row().budgetId"
-            >
-                {{ amounts() }}
-            </p>
-            <p
-                class="m-0 flex items-center gap-gutter-xs font-label text-label-lg"
-                [class]="tone()"
-                data-testid="state"
-            >
-                <span class="material-symbols-outlined text-title-md" aria-hidden="true">{{ meta().icon }}</span>
-                {{ meta().label }}
-            </p>
-            @if (message(); as text) {
-                <p class="m-0 text-body-md" [class]="tone()" data-testid="message">{{ text }}</p>
-            }
-            @if (longPeriod()) {
-                <p class="m-0 text-body-md text-on-surface-variant" data-testid="long-period">{{ texts.longPeriod }}</p>
-            }
+            <div class="flex flex-col gap-1">
+                <span
+                    class="font-mono text-body-md font-medium text-on-surface tabular-nums"
+                    data-testid="amounts"
+                    [zxValueFlash]="row().consumedInCents"
+                    [zxValueFlashKey]="'budget:' + row().budgetId"
+                    >{{ consumed() }}&ngsp;<span class="font-body text-on-surface-variant">{{ limit() }}</span></span
+                >
+                <div
+                    class="inline-flex items-center gap-1 font-label text-label-md"
+                    [class]="tone()"
+                    data-testid="state"
+                >
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">{{ meta().icon }}</span>
+                    <span>{{ meta().label }}</span>
+                </div>
+                @if (message(); as text) {
+                    <span class="font-label text-label-sm" [class]="tone()" data-testid="message">{{ text }}</span>
+                }
+                @if (longPeriod()) {
+                    <span class="font-label text-label-sm text-on-surface-variant" data-testid="long-period">{{
+                        texts.longPeriod
+                    }}</span>
+                }
+            </div>
         </article>
     `,
 })
@@ -79,9 +98,8 @@ export class BudgetCardComponent {
         const { first, last } = budgetPeriodRange(this.row());
         return civilRangeLabel(first, last);
     });
-    protected readonly amounts = computed(() =>
-        this.texts.spentOf(formatMoney(this.row().consumedInCents), formatMoney(this.row().limitInCents)),
-    );
+    protected readonly consumed = computed(() => formatMoney(this.row().consumedInCents));
+    protected readonly limit = computed(() => this.texts.ofLimit(formatMoney(this.row().limitInCents)));
     protected readonly barLabel = computed(
         () => `${this.row().categoryName || this.texts.deletedCategory}: ${this.meta().label}`,
     );

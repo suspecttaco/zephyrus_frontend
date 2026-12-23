@@ -115,3 +115,20 @@ describe("ChipGroupComponent suave", () => {
         expect(idle.className).not.toContain("bg-primary-container");
     });
 });
+
+describe("ChipGroupComponent sólido", () => {
+    it("F46: el activo va en `primary`, con texto label-md y 40 px en escritorio", () => {
+        const fixture = TestBed.createComponent(ChipGroupComponent);
+        fixture.componentRef.setInput("label", "Periodo");
+        fixture.componentRef.setInput("options", OPTIONS);
+        fixture.componentRef.setInput("solid", true);
+        fixture.componentRef.setInput("value", "INCOME");
+        fixture.detectChanges();
+        const chips = [...(fixture.nativeElement as HTMLElement).querySelectorAll("button")];
+        expect(chips[1]?.classList.contains("bg-primary")).toBe(true);
+        expect(chips[0]?.classList.contains("text-on-surface-variant")).toBe(true);
+        for (const name of ["text-label-md", "min-h-11", "md:min-h-10"]) {
+            expect(chips[0]?.classList.contains(name), name).toBe(true);
+        }
+    });
+});

@@ -40,6 +40,11 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/accounts/loans-investments/investment-modal.routes"),
             },
             {
+                path: "presupuesto",
+                outlet: "modal",
+                loadChildren: () => import("@app/features/reports/budget-modal.routes"),
+            },
+            {
                 path: "",
                 pathMatch: "full",
                 title: "Inicio · Zephyrus",

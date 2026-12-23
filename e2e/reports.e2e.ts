@@ -10,6 +10,8 @@ import type { TestUser } from "./support/users";
 
 const toast = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
 const cards = (page: Page) => page.getByTestId("budget-card");
+const form = (page: Page) => page.locator("zx-modal-frame");
+const NEW_BUDGET = /\/presupuestos\(modal:presupuesto\/nuevo\)$/;
 const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -116,24 +118,25 @@ test.describe("registrar presupuesto", () => {
     }) => {
         const s = await seedBudgetScenario(request, page);
         await open(page, s.ana, "/presupuestos/nuevo");
-        await page.getByLabel("Categoría").selectOption({ label: "Salud" });
-        await page.getByLabel("Límite").fill("300.50");
+        await expect(page).toHaveURL(NEW_BUDGET);
+        await form(page).getByLabel("Categoría").selectOption({ label: "Salud" });
+        await form(page).getByLabel("Límite").fill("300.50");
         await page.getByTestId("submit").click();
         await expect(page).toHaveURL(/\/presupuestos$/);
         await expect(toast(page, "Presupuesto registrado.")).toBeVisible();
         await expect(cards(page)).toHaveCount(4);
         await expect(cards(page).filter({ hasText: "Salud" })).toContainText("$300.50");
-        await page.goto("/presupuestos/nuevo");
-        await page.getByLabel("Categoría").selectOption({ label: "Salud" });
-        await page.getByLabel("Límite").fill("10");
+        await page.getByTestId("register").click();
+        await form(page).getByLabel("Categoría").selectOption({ label: "Salud" });
+        await form(page).getByLabel("Límite").fill("10");
         await page.getByTestId("submit").click();
         await expect(
             page.getByText("Ya existe un presupuesto de esa categoría que se cruza con ese periodo."),
         ).toBeVisible();
-        await expect(page.getByLabel("Límite")).toHaveValue("10");
+        await expect(form(page).getByLabel("Límite")).toHaveValue("10");
     });
 
-    test("R15: miembro y lector no ven «Nuevo presupuesto» y la ruta de alta los devuelve con aviso", async ({
+    test("R15: miembro y lectora no ven «Nuevo presupuesto» y por URL directa ven el aviso en el modal", async ({
         page,
         request,
     }) => {
@@ -143,8 +146,83 @@ test.describe("registrar presupuesto", () => {
         await expect(page.getByRole("link", { name: "Nuevo presupuesto" })).toHaveCount(0);
         await expect(page.getByText("Tu rol en este hogar es de solo lectura.")).toBeVisible();
         await page.goto("/presupuestos/nuevo");
+        await expect(page).toHaveURL(NEW_BUDGET);
+        await expect(form(page).getByTestId("read-only")).toContainText(
+            "Solo la administración del hogar puede registrar presupuestos.",
+        );
+        await expect(page.getByTestId("submit")).toHaveCount(0);
+        await form(page).getByRole("button", { name: "Cerrar", exact: true }).click();
+        await expect(form(page)).toHaveCount(0);
         await expect(page).toHaveURL(/\/presupuestos$/);
-        await expect(toast(page, "Solo la administración del hogar puede registrar presupuestos.")).toBeVisible();
+    });
+
+    test("R3: el enlace anterior abre el modal con la categoría, «atrás» no lo reabre y cerrar con cambios pide descartar", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        const salud = s.categories["Salud"] ?? "";
+        await open(page, s.ana, `/presupuestos/nuevo?categoria=${salud}`);
+        await expect(page).toHaveURL(new RegExp(`presupuesto/nuevo;categoria=${salud}\\)$`));
+        await expect(form(page).getByLabel("Categoría")).toHaveValue(salud);
+        await form(page).getByRole("button", { name: "Volver a presupuestos" }).click();
+        await expect(form(page)).toHaveCount(0);
+        await expect(page).toHaveURL(/\/presupuestos$/);
+        await page.getByTestId("register").click();
+        await form(page).getByLabel("Límite").fill("10");
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("alertdialog")).toContainText("¿Salir sin guardar?");
+        await page.getByRole("alertdialog").getByRole("button", { name: "Salir", exact: true }).click();
+        await expect(form(page)).toHaveCount(0);
+        await expect(page).toHaveURL(/\/presupuestos$/);
+        await page.goBack();
+        await expect(form(page)).toHaveCount(0);
+    });
+
+    test("R1: a 412 px el alta es hoja inferior y a 360 px una categoría de 200 caracteres no desborda", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        const long = "c".repeat(200);
+        await page.route("**/api/v1/reportes/gasto-vs-presupuesto**", async (route) => {
+            const response = await route.fetch();
+            const body = (await response.json()) as { data: { rows: { categoryName: string }[] } };
+            for (const row of body.data.rows) {
+                row.categoryName = long;
+            }
+            await route.fulfill({ response, json: body });
+        });
+        await page.route("**/api/v1/categoriagastos**", async (route) => {
+            const response = await route.fetch();
+            const body = (await response.json()) as { data: { name: string }[] };
+            for (const item of body.data) {
+                item.name = long;
+            }
+            await route.fulfill({ response, json: body });
+        });
+        await page.setViewportSize({ width: 360, height: 800 });
+        await open(page, s.ana, "/presupuestos");
+        await expect(cards(page)).toHaveCount(3);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        for (const tab of await page.getByRole("tab").all()) {
+            await expectTouchTarget(tab, { axis: "height" });
+        }
+        await page.goto("/categorias");
+        await expect(page.getByTestId("category-row")).toHaveCount(7);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await page.setViewportSize({ width: 412, height: 900 });
+        await page.goto("/presupuestos");
+        await page.getByTestId("register").click();
+        await expect(form(page).getByLabel("Límite")).toBeVisible();
+        await expect
+            .poll(async () => {
+                const box = await form(page).boundingBox();
+                return box ? [Math.round(box.width), Math.round(box.y + box.height)] : null;
+            })
+            .toEqual([412, 900]);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await expectTouchTarget(form(page).getByRole("button", { name: "Mes anterior" }));
     });
 });
 

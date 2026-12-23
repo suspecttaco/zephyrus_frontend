@@ -1,8 +1,8 @@
-import { query } from "@app/testing/dom";
 import { TestBed } from "@angular/core/testing";
 import { ActiveGroup } from "@app/core/groups";
-import { group, GROUP_ID, LUIS_ID, OTHER_GROUP_ID, trio } from "@app/core/groups/group-fixtures";
-import type { BudgetFormPageComponent } from "./budget-form-page.component";
+import { group, GROUP_ID, LUIS_ID, OTHER_GROUP_ID, REA_ID, trio } from "@app/core/groups/group-fixtures";
+import { ToastService } from "@app/shared";
+import { query } from "@app/testing/dom";
 import { ALIMENTOS_ID, budget, categoryPage } from "./reports-fixtures";
 import {
     answer,
@@ -14,33 +14,39 @@ import {
     fill,
     flushGroups,
     MEMBERS_URL,
-    open,
+    mountBudgetForm,
     must,
     resetBody,
-    selectOf,
     rosterTable,
+    selectOf,
     settle,
-    setup,
     text,
     toastMessages,
-    type Env,
+    type SetupOptions,
     type Table,
 } from "./reports-testing";
 
-const table = (): Table => ({ categories: { url: CATEGORIES_URL, fallback: categoryPage() } });
-const openForm = (query = "", options = {}) => open(`/presupuestos/nuevo${query}`, table(), options);
+const table = (): Table => ({ ...rosterTable(), categories: { url: CATEGORIES_URL, fallback: categoryPage() } });
 
-function hasUnsaved(env: Pick<Env, "harness">): boolean {
-    const page = env.harness.routeDebugElement?.componentInstance as BudgetFormPageComponent | undefined;
-    return must(page).hasUnsavedChanges();
+type Env = ReturnType<typeof mountBudgetForm>;
+
+async function openForm(options: SetupOptions = {}, params: Record<string, string> = {}) {
+    const env = mountBudgetForm(options, params);
+    await flushGroups(env);
+    await answer(env, table());
+    await answer(env, table());
+    return env;
 }
 
-const posts = (env: Pick<Env, "http">) => env.http.match((r) => r.method === "POST" && r.url === BUDGETS_URL);
+const posts = (env: Env) => env.http.match((r) => r.method === "POST" && r.url === BUDGETS_URL);
 
-async function submit(env: Env): Promise<void> {
-    must(byTestId(env, "submit")).click();
+async function press(env: Env, element: HTMLElement): Promise<void> {
+    element.click();
     await settle(env.fixture);
 }
+
+const submit = (env: Env) => press(env, must(byTestId(env, "submit")));
+const otherPeriod = (env: Env) => press(env, query(env.el, "[role='radio']:not([aria-checked='true'])"));
 
 function fillValid(env: Env, amount = "4000.10"): void {
     choose(env, "Categoría", ALIMENTOS_ID);
@@ -51,20 +57,36 @@ afterEach(() => {
     resetBody();
 });
 
-describe("BudgetFormPage (R5, R16)", () => {
-    it("muestra los campos y el aviso fijo de que no se edita ni se elimina", async () => {
+describe("BudgetFormDialogComponent", () => {
+    it("R1: título, hogar, nota de no edición, campos, periodo y pie del mockup", async () => {
         const env = await openForm();
-        expect(text(env.el.querySelector("h1"))).toBe("Registrar presupuesto");
-        expect(text(byTestId(env, "no-edit"))).toBe(
+        expect(text(env.el.querySelector("h2"))).toBe("Registrar presupuesto");
+        expect(text(env.el.querySelector("#d-id"))).toBe("Hogar: Familia Gómez");
+        expect(text(byTestId(env, "no-edit"))).toContain(
             "Un presupuesto no se puede editar ni eliminar después; si te equivocas, tendrás que dejarlo hasta que termine su periodo.",
         );
-        expect([...env.el.querySelectorAll("label")].map((l) => text(l))).toEqual(
-            expect.arrayContaining(["Categoría", "Límite"]),
-        );
-        expect(env.el.querySelector("zx-month-stepper")).not.toBeNull();
+        expect([...env.el.querySelectorAll("label")].map((label) => text(label))).toEqual(["Categoría", "Límite"]);
+        expect(text(selectOf(env.el).options[0])).toBe("Elige una categoría");
+        expect(env.el.querySelector("input[placeholder='0.00']")).not.toBeNull();
+        expect(env.el.querySelector("[role='radiogroup'][aria-label='Tipo de periodo']")).not.toBeNull();
+        expect([...env.el.querySelectorAll("[role='radio']")].map((radio) => text(radio))).toEqual([
+            "Un mes",
+            "Otro periodo",
+        ]);
+        expect(text(env.el.querySelector("[data-testid='month-label']"))).toBe("diciembre de 2026");
+        expect(env.el.querySelector("[data-testid='month-today']")).toBeNull();
+        expect(text(env.el)).toContain("Volver a presupuestos");
+        expect(text(byTestId(env, "submit"))).toBe("Guardar");
     });
 
-    it("«Un mes» envía un solo POST con el cuerpo exacto y vuelve al mes con el aviso", async () => {
+    it("«Volver a presupuestos» pide cerrar el modal", async () => {
+        const env = await openForm();
+        const back = must([...env.el.querySelectorAll("button")].find((b) => text(b) === "Volver a presupuestos"));
+        await press(env, back);
+        expect(env.requestClose).toHaveBeenCalledOnce();
+    });
+
+    it("«Un mes» envía un solo POST con el cuerpo exacto, cierra y avisa a la lista", async () => {
         const env = await openForm();
         fillValid(env);
         await submit(env);
@@ -77,22 +99,23 @@ describe("BudgetFormPage (R5, R16)", () => {
             periodEnd: "2027-01-01T00:00:00-06:00",
         });
         expect(must(request).request.headers.has("Idempotency-Key")).toBe(false);
-        must(request).flush(budget(), { status: 201, statusText: "Created" });
+        const created = budget();
+        must(request).flush(created, { status: 201, statusText: "Created" });
         await settle(env.fixture);
+        expect(env.complete).toHaveBeenCalledExactlyOnceWith({ type: "budget-saved", id: created.id });
         expect(env.router.url).toBe("/presupuestos");
         expect(toastMessages()).toContain("Presupuesto registrado.");
+        expect(env.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
     });
 
     it("«Otro periodo» incluye el día «Hasta»: periodEnd es el inicio del día siguiente", async () => {
         const env = await openForm();
-        query(env.el, "[role='radio']:not([aria-checked='true'])").click();
-        env.fixture.detectChanges();
+        await otherPeriod(env);
         fillValid(env, "250");
         fill(env, "Desde", "2026-12-01");
         fill(env, "Hasta", "2026-12-15");
         await submit(env);
-        const [request] = posts(env);
-        expect(must(request).request.body).toMatchObject({
+        expect(must(posts(env)[0]).request.body).toMatchObject({
             limitAmountInCents: 25_000,
             periodStart: "2026-12-01T00:00:00-06:00",
             periodEnd: "2026-12-16T00:00:00-06:00",
@@ -102,17 +125,13 @@ describe("BudgetFormPage (R5, R16)", () => {
     it("un mes futuro navega al mes de periodStart con el parámetro", async () => {
         const env = await openForm();
         fillValid(env);
-        query(env.el, "[data-testid='month-next']").click();
-        await settle(env.fixture);
+        await press(env, query(env.el, "[data-testid='month-next']"));
         await submit(env);
         const [request] = posts(env);
         expect(must(request).request.body).toMatchObject({ periodStart: "2027-01-01T00:00:00-06:00" });
         must(request).flush(
             budget({ periodStart: "2027-01-01T06:00:00.000Z", periodEnd: "2027-02-01T06:00:00.000Z" }),
-            {
-                status: 201,
-                statusText: "Created",
-            },
+            { status: 201, statusText: "Created" },
         );
         await settle(env.fixture);
         expect(env.router.url).toBe("/presupuestos?mes=2027-01");
@@ -136,12 +155,11 @@ describe("BudgetFormPage (R5, R16)", () => {
     });
 
     it.each([
-        ["2026-12-10", "2026-12-09", "anterior a «Desde»".replace("anterior a «Desde»", "anterior")],
+        ["2026-12-10", "2026-12-09", "anterior"],
         ["2028-01-01", "2029-01-01", "366 días"],
     ])("el periodo %s a %s se rechaza antes de enviar (%s)", async (from, to, fragment) => {
         const env = await openForm();
-        query(env.el, "[role='radio']:not([aria-checked='true'])").click();
-        env.fixture.detectChanges();
+        await otherPeriod(env);
         fillValid(env);
         fill(env, "Desde", from);
         fill(env, "Hasta", to);
@@ -152,8 +170,7 @@ describe("BudgetFormPage (R5, R16)", () => {
 
     it("366 días exactos se envían", async () => {
         const env = await openForm();
-        query(env.el, "[role='radio']:not([aria-checked='true'])").click();
-        env.fixture.detectChanges();
+        await otherPeriod(env);
         fillValid(env);
         fill(env, "Desde", "2028-01-01");
         fill(env, "Hasta", "2028-12-31");
@@ -171,28 +188,24 @@ describe("BudgetFormPage (R5, R16)", () => {
         expect(posts(env)).toHaveLength(1);
     });
 
-    it("409 dice que se cruza y deja los datos intactos; sin segundo POST", async () => {
-        const env = await openForm();
-        fillValid(env);
-        await submit(env);
-        const { body, init } = failure(409, "conflict");
-        must(posts(env)[0]).flush(body, init);
-        await settle(env.fixture);
-        expect(text(env.el)).toContain("Ya existe un presupuesto de esa categoría que se cruza con ese periodo.");
-        expect(selectOf(env.el).value).toBe(ALIMENTOS_ID);
-        expect(env.http.match((r) => r.method === "POST")).toHaveLength(0);
-    });
-
-    it("422 usa la frase de causas posibles", async () => {
-        const env = await openForm();
-        fillValid(env);
-        await submit(env);
-        const { body, init } = failure(422, "unprocessable_entity");
-        must(posts(env)[0]).flush(body, init);
-        await settle(env.fixture);
-        expect(text(env.el)).toContain(
+    it.each([
+        [409, "conflict", "Ya existe un presupuesto de esa categoría que se cruza con ese periodo."],
+        [
+            422,
+            "unprocessable_entity",
             "No se pudo registrar: revisa que la categoría exista y que el periodo no pase de 366 días.",
-        );
+        ],
+    ])("un %i muestra su texto, deja los datos intactos y no reenvía", async (status, code, message) => {
+        const env = await openForm();
+        fillValid(env);
+        await submit(env);
+        const { body, init } = failure(status, code);
+        must(posts(env)[0]).flush(body, init);
+        await settle(env.fixture);
+        expect(text(env.el)).toContain(message);
+        expect(selectOf(env.el).value).toBe(ALIMENTOS_ID);
+        expect(env.complete).not.toHaveBeenCalled();
+        expect(posts(env)).toHaveLength(0);
     });
 
     it("400 se ve en el campo que corresponde", async () => {
@@ -233,18 +246,10 @@ describe("BudgetFormPage (R5, R16)", () => {
         expect(text(byTestId(env, "unknown-panel"))).toContain(
             "No pudimos confirmar si se guardó. Revisa tus presupuestos antes de reintentar.",
         );
-        expect(text(byTestId(env, "review"))).toBe("Revisar");
-        expect(selectOf(env.el).value).toBe(ALIMENTOS_ID);
-        expect(env.http.match((r) => r.method === "POST")).toHaveLength(0);
-    });
-
-    it("un error de red también queda como no confirmado", async () => {
-        const env = await openForm();
-        fillValid(env);
-        await submit(env);
-        must(posts(env)[0]).error(new ProgressEvent("error"));
-        await settle(env.fixture);
-        expect(byTestId(env, "unknown-panel")?.textContent).toContain("No pudimos confirmar");
+        expect(posts(env)).toHaveLength(0);
+        await press(env, must(byTestId(env, "review")));
+        expect(env.complete).toHaveBeenCalledExactlyOnceWith({ type: "budget-saved", id: "" });
+        expect(env.router.url).toBe("/presupuestos");
     });
 
     it("403 muestra el texto de permiso y conserva el hogar si todavía se puede leer", async () => {
@@ -254,16 +259,12 @@ describe("BudgetFormPage (R5, R16)", () => {
         const { body, init } = failure(403, "forbidden");
         must(posts(env)[0]).flush(body, init);
         await settle(env.fixture);
-        const members = env.http.match((r) => r.url === MEMBERS_URL);
-        expect(members.length).toBeGreaterThan(0);
-        for (const request of members) {
-            request.flush({ data: trio() });
+        for (let round = 0; round < 2; round++) {
+            for (const request of env.http.match((r) => r.url === MEMBERS_URL)) {
+                request.flush({ data: trio() });
+            }
+            await settle(env.fixture);
         }
-        await settle(env.fixture);
-        for (const request of env.http.match((r) => r.url === MEMBERS_URL)) {
-            request.flush({ data: trio() });
-        }
-        await settle(env.fixture);
         expect(text(env.el)).toContain("Solo la administración del hogar puede registrar presupuestos.");
         expect(TestBed.inject(ActiveGroup).activeId()).toBe(GROUP_ID);
     });
@@ -283,9 +284,9 @@ describe("BudgetFormPage (R5, R16)", () => {
     });
 
     it("el hogar del cuerpo se fija al enviar aunque se cambie de hogar a mitad de vuelo", async () => {
-        const env = await setup({ url: "/presupuestos/nuevo" });
+        const env = mountBudgetForm();
         await flushGroups(env, [group(), group({ id: OTHER_GROUP_ID, name: "Otra casa" })]);
-        await answer(env, { ...table(), ...rosterTable() });
+        await answer(env, table());
         fillValid(env);
         await submit(env);
         const [request] = posts(env);
@@ -294,66 +295,58 @@ describe("BudgetFormPage (R5, R16)", () => {
         must(request).flush(budget(), { status: 201, statusText: "Created" });
         await settle(env.fixture);
         expect((must(request).request.body as { groupId: string }).groupId).toBe(GROUP_ID);
-        expect(env.http.match((r) => r.method === "POST")).toHaveLength(0);
+        expect(posts(env)).toHaveLength(0);
     });
 
-    it("con cambios sin guardar la guarda de salida avisa y sin cambios no", async () => {
+    it("con cambios sin guardar pide descartar y sin cambios no", async () => {
         const env = await openForm();
-        expect(hasUnsaved(env)).toBe(false);
+        expect(env.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
         fill(env, "Límite", "10");
-        expect(hasUnsaved(env)).toBe(true);
+        expect(env.fixture.componentInstance.hasUnsavedChanges()).toBe(true);
     });
 
-    it("«Cancelar» vuelve a /presupuestos", async () => {
-        const env = await openForm();
-        const back = [...env.el.querySelectorAll("a")].find((a) => text(a) === "Volver a presupuestos");
-        expect(back?.getAttribute("href")).toBe("/presupuestos");
+    it.each([
+        ["miembro", { me: LUIS_ID }],
+        ["lector del grupo", { me: REA_ID }],
+        ["lector global", { role: "READER" }],
+    ] as const)("R3: el %s ve el aviso y ningún formulario", async (_, options) => {
+        const env = await openForm(options);
+        expect(text(byTestId(env, "read-only"))).toBe("Solo la administración del hogar puede registrar presupuestos.");
+        expect(env.el.querySelector("form")).toBeNull();
+        expect(byTestId(env, "submit")).toBeNull();
     });
 
-    it("quien no administra vuelve a /presupuestos con un aviso (miembro y lector de grupo)", async () => {
-        for (const me of [LUIS_ID, "cccccccc-cccc-4ccc-8ccc-cccccccce5f6"]) {
-            const env = await openForm("", { me });
-            await settle(env.fixture);
-            expect(env.router.url).toBe("/presupuestos");
-            expect(toastMessages()).toContain("Solo la administración del hogar puede registrar presupuestos.");
-            resetBody();
-        }
-    });
-
-    it("el lector global ni siquiera entra: la guarda lo redirige con el aviso", async () => {
-        const env = await setup({ role: "READER", url: "/presupuestos/nuevo" });
-        expect(env.router.url).toBe("/presupuestos");
-        expect(toastMessages()).toContain("Solo la administración del hogar puede registrar presupuestos.");
-    });
-
-    it("?categoria= precarga el selector si existe y se ignora si no", async () => {
-        const known = await openForm(`?categoria=${ALIMENTOS_ID}`);
+    it("R3: la categoría del enlace llega puesta y no cuenta como cambio; una desconocida se ignora", async () => {
+        const known = await openForm({}, { categoria: ALIMENTOS_ID });
         expect(selectOf(known.el).value).toBe(ALIMENTOS_ID);
-        expect(hasUnsaved(known)).toBe(false);
+        expect(known.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
         resetBody();
-        const unknown = await openForm("?categoria=c0000000-0000-4000-8000-0000000000ff");
+        const unknown = await openForm({}, { categoria: "c0000000-0000-4000-8000-0000000000ff" });
         expect(selectOf(unknown.el).value).toBe("");
         resetBody();
-        const garbage = await openForm("?categoria=nada");
+        const garbage = await openForm({}, { categoria: "nada" });
         expect(selectOf(garbage.el).value).toBe("");
     });
 
     it("si el catálogo falla muestra «Reintentar» y lo vuelve a pedir", async () => {
-        const env = await open("/presupuestos/nuevo", table(), {}, { categories: { fail: 500 } });
+        const env = mountBudgetForm();
+        await flushGroups(env);
+        await answer(env, table(), { categories: { fail: 500 } });
         expect(text(byTestId(env, "categories-error"))).toContain("No pudimos cargar las categorías.");
         const retry = must(
             [...must(byTestId(env, "categories-error")).querySelectorAll("button")].find(
                 (b) => text(b) === "Reintentar",
             ),
         );
-        retry.click();
-        await settle(env.fixture);
+        await press(env, retry);
         expect(env.http.match((r) => r.url === CATEGORIES_URL)).toHaveLength(1);
     });
 
-    it("sin hogar activo vuelve a /presupuestos", async () => {
-        const env = await setup({ url: "/presupuestos/nuevo" });
+    it("sin hogar lo dice dentro del modal", async () => {
+        const env = mountBudgetForm();
         await flushGroups(env, []);
-        expect(env.router.url).toBe("/presupuestos");
+        expect(byTestId(env, "no-house")).not.toBeNull();
+        expect(env.el.querySelector("form")).toBeNull();
+        expect(TestBed.inject(ToastService).toasts()).toHaveLength(0);
     });
 });

@@ -3,7 +3,7 @@ import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import { liveRefresh } from "@app/core/realtime";
-import { Block } from "@app/shared";
+import { Block, onModalOutcome } from "@app/shared";
 import { BudgetsApi } from "./budgets-api.service";
 import type { BudgetPage, BudgetReport } from "./reports-model";
 import { ReportsApi } from "./reports-api.service";
@@ -39,6 +39,14 @@ export class BudgetsState {
             untracked(() => {
                 this.sync(key);
             });
+        });
+        // Tras el alta desde el modal: recarga sin esqueleto lo que esté a la vista.
+        onModalOutcome(["budget-saved"], () => {
+            this.refreshSilently();
+            const id = this.activeId();
+            if (id !== null && this.page !== null && this.all.state().status === "ready") {
+                this.all.refresh(this.budgets.list(id, this.page));
+            }
         });
         liveRefresh({
             kinds: ["balance"],

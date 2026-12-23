@@ -16,8 +16,8 @@ const FILLS: Record<ProgressVariant, string> = {
         role: "progressbar",
         class: "block w-full overflow-hidden rounded-full",
         "[class]": "height()",
-        "[class.bg-surface-container]": "variant() !== 'exceeded'",
-        "[class.bg-error-container]": "variant() === 'exceeded'",
+        "[class.bg-surface-container]": "variant() !== 'exceeded' || neutralTrack()",
+        "[class.bg-error-container]": "variant() === 'exceeded' && !neutralTrack()",
         "aria-valuemin": "0",
         "aria-valuemax": "100",
         "[attr.aria-valuenow]": "percent()",
@@ -39,6 +39,8 @@ export class ProgressBarComponent {
     readonly valueText = input<string>();
     // El mockup de las listas de deudas dibuja la barra de 8 px; la del detalle, de 10.
     readonly slim = input(false);
+    // El mockup de presupuestos no tiñe el riel cuando se excede.
+    readonly neutralTrack = input(false);
 
     protected readonly percent = computed(() => {
         const value = this.value();
