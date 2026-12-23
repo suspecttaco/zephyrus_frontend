@@ -401,10 +401,12 @@ describe("ExpenseDetailPageComponent: deudas del hogar", () => {
         expect(bare.el.querySelector("[data-testid='expense-debts']")).toBeNull();
     });
 
-    it("quien puede gestionar el gasto ve «Registrar deuda de este gasto» hacia /deudas/nueva?gasto=; quien no, no", async () => {
+    it("quien puede gestionar el gasto ve «Registrar deuda de este gasto» hacia el modal de deuda con el gasto; quien no, no", async () => {
         const env = await setup();
         await arriveWithRoster(env, trio());
-        expect(query(env.el, "[data-testid='register-debt']").getAttribute("href")).toBe(`/deudas/nueva?gasto=${ID}`);
+        expect(query(env.el, "[data-testid='register-debt']").getAttribute("href")).toBe(
+            `/gastos-grupo/${ID}(modal:deuda-hogar/nueva;gasto=${ID})`,
+        );
         resetBody();
         const member_ = await setup();
         await arriveWithRoster(member_, [member(ANA_ID, "MEMBER"), member(LUIS_ID, "GROUP_ADMIN")]);

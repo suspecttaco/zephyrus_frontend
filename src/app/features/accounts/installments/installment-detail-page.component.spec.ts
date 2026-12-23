@@ -310,7 +310,9 @@ describe("InstallmentDetailPageComponent: deuda por cobrar", () => {
         await view.load(purchase());
         const action = view.el.querySelector<HTMLAnchorElement>("[data-testid='register-debt']");
         expect(action?.textContent.trim()).toBe("Registrar deuda de esta compra");
-        expect(action?.getAttribute("href")).toBe(`/contactos/deudas/nueva?origen=compra&compra=${PURCHASE_ID}`);
+        expect(action?.getAttribute("href")).toBe(
+            `/tarjetas/${PURCHASE_ID}(modal:deuda-personal/nueva;origen=compra;compra=${PURCHASE_ID})`,
+        );
     });
 
     it("una compra liquidada o cancelada, o un lector, no lo ve", async () => {

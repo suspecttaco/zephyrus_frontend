@@ -256,6 +256,19 @@ describe("BalancesState: recarga en vivo", () => {
         expect(env.state.nets.state().data).toEqual([{ userId: ANA_ID, netInCents: 99 }]);
     });
 
+    it.each(["settlement-saved", "household-debt-saved"] as const)(
+        "%s del modal recarga los cuatro bloques en silencio",
+        async (type) => {
+            const env = liveSetup();
+            await loaded(env);
+            TestBed.inject(ModalOutcome).emit({ type, id: "x1" });
+            env.http.expectOne(URLS.nets);
+            env.http.expectOne(URLS.plan);
+            env.http.expectOne(URLS.direct);
+            env.http.expectOne(URLS.summary);
+        },
+    );
+
     it("un mensaje de otro hogar no recarga nada", async () => {
         const env = liveSetup();
         await loaded(env);

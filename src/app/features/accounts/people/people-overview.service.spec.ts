@@ -1,3 +1,4 @@
+import { ModalOutcome } from "@app/shared";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
@@ -50,6 +51,20 @@ describe("PeopleOverview", () => {
         expect(overview.refreshes()).toBe(1);
         http.expectOne(SUMMARY).flush(emptySummary());
     });
+
+    it.each(["contact-saved", "personal-debt-saved"] as const)(
+        "%s del modal recarga el resumen y avisa a las listas",
+        (type) => {
+            const { overview, http } = setup();
+            overview.load();
+            http.expectOne(SUMMARY).flush(summary());
+            TestBed.inject(ModalOutcome).emit({ type: "group-saved", id: "g" });
+            http.expectNone(SUMMARY);
+            TestBed.inject(ModalOutcome).emit({ type, id: "x" });
+            expect(overview.refreshes()).toBe(1);
+            http.expectOne(SUMMARY).flush(emptySummary());
+        },
+    );
 
     it("refreshSilently conserva lo mostrado si falla", () => {
         const { overview, http } = setup();

@@ -1,3 +1,4 @@
+import { ToastService } from "@app/shared";
 import { TestBed } from "@angular/core/testing";
 import { MARIANA_ID } from "@app/core/balances/balances-fixtures";
 import { ActiveGroup } from "@app/core/groups";
@@ -6,6 +7,7 @@ import { settlementIn } from "@app/core/settlements/settlements-fixtures";
 import { query } from "@app/testing/dom";
 import {
     answer,
+    buttons,
     failure,
     fill,
     formTable,
@@ -17,6 +19,7 @@ import {
     toastMessages,
     valueOf,
     type Env,
+    type Mounted,
 } from "./settlements-testing";
 
 afterEach(resetBody);
@@ -25,7 +28,7 @@ const LIST = "/api/v1/liquidaciones";
 const mariana = { me: MARIANA_ID, name: "Mariana" };
 const toAna = `de=${MARIANA_ID}&a=${ANA_ID}`;
 
-const submit = async (env: Pick<Env, "el" | "fixture">) => {
+const submit = async (env: Mounted) => {
     query(env.el, "form").dispatchEvent(new Event("submit", { cancelable: true }));
     await settle(env.fixture);
 };
@@ -34,10 +37,10 @@ const radio = (env: Pick<Env, "el">, label: string) =>
 const submitButton = (env: Pick<Env, "el">) => query(env.el, "button[type='submit']") as HTMLButtonElement;
 const alerts = (env: Pick<Env, "el">) => [...env.el.querySelectorAll("zx-alert")].map(text);
 
-describe("formulario de pago (R5)", () => {
+describe("diálogo de pago (R5)", () => {
     it("muestra el par, el saldo directo del servidor y rellena el monto con ese saldo", async () => {
         const env = await openForm({ ...mariana, query: toAna });
-        expect(text(query(env.el, "h1"))).toBe("Registrar pago");
+        expect(text(query(env.el, "h2"))).toBe("Registrar pago");
         expect(text(query(env.el, "[data-testid='form-pair']"))).toBe("Tú → Ana");
         expect(text(query(env.el, "[data-testid='direct-balance']"))).toBe("Saldo directo: $40.00");
         expect(valueOf(env, "Monto")).toBe("40.00");
@@ -95,7 +98,10 @@ describe("formulario de pago (R5)", () => {
             { status: 201, statusText: "Created" },
         );
         await settle(env.fixture);
-        expect(env.router.url).toBe(`/liquidaciones/${settlementIn("VERIFIED_SETTLED").id}`);
+        expect(env.complete).toHaveBeenCalledExactlyOnceWith({
+            type: "settlement-saved",
+            id: settlementIn("VERIFIED_SETTLED").id,
+        });
         env.http.match(() => true);
     });
 
@@ -143,7 +149,11 @@ describe("formulario de pago (R5)", () => {
         request.flush(created, { status: 201, statusText: "Created" });
         await settle(env.fixture);
         expect(toastMessages()).toContain("Liquidación creada.");
-        expect(env.router.url).toBe(`/liquidaciones/${created.id}`);
+        expect(TestBed.inject(ToastService).toasts()[0]?.action).toEqual({
+            label: "Ver liquidación",
+            link: ["/liquidaciones", created.id],
+        });
+        expect(env.complete).toHaveBeenCalledExactlyOnceWith({ type: "settlement-saved", id: created.id });
         env.http.match(() => true);
     });
 
@@ -258,13 +268,14 @@ describe("formulario de pago (R5)", () => {
         expect(alerts(env)).toContain("Alguna de las dos personas ya no pertenece al hogar.");
     });
 
-    it("un 404 saca del hogar con aviso y vuelve a la lista", async () => {
+    it("un 404 avisa que el hogar ya no existe y cierra el modal", async () => {
         const env = await openForm({ ...mariana, query: toAna });
         await submit(env);
         env.http.expectOne(`${LIST}/saldar`).flush(failure(404, "not_found").body, failure(404).init);
         await settle(env.fixture);
         expect(toastMessages()).toContain("Este hogar ya no existe o ya no tienes acceso.");
-        expect(env.router.url).toBe("/liquidaciones");
+        expect(env.requestClose).toHaveBeenCalledOnce();
+        expect(env.complete).not.toHaveBeenCalled();
         env.http.match(() => true);
     });
 
@@ -316,7 +327,7 @@ describe("formulario de pago (R5)", () => {
     });
 });
 
-describe("formulario: permisos, par y estados (R5, R11, R12)", () => {
+describe("diálogo: permisos, par y estados (R5, R11, R12)", () => {
     it("quien administra registra en nombre de otra persona con el aviso", async () => {
         const env = await openForm({ query: toAna });
         expect(text(query(env.el, "[data-testid='on-behalf']"))).toBe("Registras este pago en nombre de Mariana.");
@@ -339,18 +350,23 @@ describe("formulario: permisos, par y estados (R5, R11, R12)", () => {
         expect(same.el.querySelector("form")).toBeNull();
     });
 
-    it("sin de y a válidos vuelve a la lista", async () => {
+    it("sin de y a válidos muestra «pareja no válida» y no hay formulario", async () => {
         const env = await openForm({ ...mariana, query: "de=abc" });
-        await settle(env.fixture);
-        expect(env.router.url).toBe("/liquidaciones");
+        expect(text(query(env.el, "[data-testid='invalid-pair']"))).toBe(
+            "Esta pareja no pertenece a este hogar o no es válida.",
+        );
+        expect(env.el.querySelector("form")).toBeNull();
         env.http.match(() => true);
     });
 
-    it("el lector del grupo vuelve a la lista con aviso de solo lectura", async () => {
+    it("el lector del grupo ve el aviso de solo lectura y un botón para cerrar", async () => {
         const env = await openForm({ me: REA_ID, name: "Rea", query: `de=${REA_ID}&a=${ANA_ID}` });
-        await settle(env.fixture);
-        expect(toastMessages()).toContain("Tu rol en este hogar es de solo lectura: no puedes registrar pagos.");
-        expect(env.router.url).toBe("/liquidaciones");
+        expect(text(query(env.el, "[data-testid='read-only']"))).toBe(
+            "Tu rol en este hogar es de solo lectura: no puedes registrar pagos.",
+        );
+        expect(env.el.querySelector("form")).toBeNull();
+        pick(buttons(env), (button) => text(button) === "Cerrar").click();
+        expect(env.requestClose).toHaveBeenCalledOnce();
         env.http.match(() => true);
     });
 
@@ -386,14 +402,31 @@ describe("formulario: permisos, par y estados (R5, R11, R12)", () => {
         }
     });
 
-    it("avisa antes de salir con cambios sin guardar y no avisa sin cambios", async () => {
-        const env = await openForm({ ...mariana, query: toAna, confirm: () => Promise.resolve(false) });
-        expect(await env.router.navigateByUrl("/grupo")).toBe(true);
-        resetBody();
-        const dirty = await openForm({ ...mariana, query: toAna, confirm: () => Promise.resolve(false) });
-        fill(dirty, "Nota", "algo");
-        expect(await dirty.router.navigateByUrl("/grupo")).toBe(false);
-        expect(dirty.confirmCalls[0]).toMatchObject({ title: "¿Salir sin registrar el pago?", confirmLabel: "Salir" });
-        expect(dirty.router.url).toContain("/liquidaciones/nueva");
+    it("hasUnsavedChanges es falso al abrir y verdadero tras editar la nota", async () => {
+        const env = await openForm({ ...mariana, query: toAna });
+        const dialog = env.fixture.componentInstance as { hasUnsavedChanges(): boolean };
+        expect(dialog.hasUnsavedChanges()).toBe(false);
+        fill(env, "Nota", "algo");
+        expect(dialog.hasUnsavedChanges()).toBe(true);
+    });
+
+    it("el pie dice «Volver a liquidaciones» en escritorio y «Volver» en móvil, y cierra el modal", async () => {
+        const env = await openForm({ ...mariana, query: toAna });
+        const cancel = pick(buttons(env), (button) => text(button).startsWith("Volver"));
+        expect(text(cancel)).toBe(env.session.mobile() ? "Volver" : "Volver a liquidaciones");
+        cancel.click();
+        expect(env.requestClose).toHaveBeenCalledOnce();
+    });
+
+    it("tras guardar ya no pide descartar", async () => {
+        const env = await openForm({ ...mariana, query: `${toAna}&modo=liquidacion` });
+        fill(env, "Nota", "x");
+        await submit(env);
+        env.http
+            .expectOne((r) => r.url === LIST && r.method === "POST")
+            .flush(settlementIn("CALCULATED_PENDING"), { status: 201, statusText: "c" });
+        await settle(env.fixture);
+        expect((env.fixture.componentInstance as { hasUnsavedChanges(): boolean }).hasUnsavedChanges()).toBe(false);
+        env.http.match(() => true);
     });
 });

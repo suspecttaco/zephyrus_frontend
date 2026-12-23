@@ -37,6 +37,15 @@ class FormHostComponent {
     readonly f = form(this.model);
 }
 
+@Component({
+    imports: [SegmentedControlComponent],
+    template: `<zx-segmented-control label="Cómo" [pill]="true" [options]="options" [(value)]="value" />`,
+})
+class PillHostComponent {
+    readonly options = OPTIONS.slice(0, 2);
+    readonly value = signal("DEBIT");
+}
+
 function setup() {
     const fixture = TestBed.createComponent(HostComponent);
     document.body.append(fixture.nativeElement as HTMLElement);
@@ -147,5 +156,24 @@ describe("SegmentedControlComponent", () => {
         radios[0]?.click();
         fixture.detectChanges();
         expect(fixture.componentInstance.model().type).toBe("DEBIT");
+    });
+
+    it("en forma de píldora no dibuja el indicador y la opción activa lleva superficie y sombra", () => {
+        const fixture = TestBed.createComponent(PillHostComponent);
+        document.body.append(fixture.nativeElement as HTMLElement);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        const group = query(el, "[role='radiogroup']");
+        expect(group.className).toContain("rounded-full");
+        expect(group.style.gridTemplateColumns).toBe("repeat(2, minmax(0px, 1fr))");
+        expect(el.querySelector("[data-testid='segment-indicator']")).toBeNull();
+        const [first, second] = [...el.querySelectorAll<HTMLButtonElement>("[role='radio']")];
+        expect(first.className).toContain("bg-surface");
+        expect(first.className).toContain("shadow-sm");
+        expect(second.className).not.toContain("shadow-sm");
+        second.click();
+        fixture.detectChanges();
+        expect(second.className).toContain("shadow-sm");
+        expect(first.className).not.toContain("shadow-sm");
     });
 });

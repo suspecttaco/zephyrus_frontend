@@ -264,22 +264,22 @@ describe("MovementFormDialogComponent: nuevo movimiento, escritorio", () => {
         expect(v.origins()[0].classList.contains("p-gutter-sm")).toBe(true);
     });
 
-    it("Egreso nuevo ofrece registrarlo como deuda con el enlace a /contactos/deudas/nueva", async () => {
+    it("Egreso nuevo ofrece registrarlo como deuda con el enlace al modal de deuda personal", async () => {
         const v = await open();
         const line = query(v.el, "[data-testid='register-debt-line']");
         expect(spacedText(line)).toBe("¿Lo pagaste por otra persona? Regístralo como deuda por cobrar.");
         const link = query(v.el, "[data-testid='register-debt-link']");
-        expect(link.getAttribute("href")).toBe("/contactos/deudas/nueva?origen=gasto");
+        expect(link.getAttribute("href")).toBe("/(modal:deuda-personal/nueva;origen=gasto)");
         expect(link.classList.contains("underline")).toBe(true);
     });
 
-    it("«Regístralo como deuda» cierra el modal al navegar y conserva `origen=gasto`", async () => {
+    it("«Regístralo como deuda» sustituye este modal por el de deuda personal con `origen=gasto`", async () => {
         const v = await open();
         const navigate = vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
         query(v.el, "[data-testid='register-debt-link']").click();
         expect(navigate).toHaveBeenCalledExactlyOnceWith(
-            [{ outlets: { primary: ["contactos", "deudas", "nueva"], modal: null } }],
-            { queryParams: { origen: "gasto" } },
+            [{ outlets: { modal: ["deuda-personal", "nueva", { origen: "gasto" }] } }],
+            { queryParamsHandling: "preserve", replaceUrl: true },
         );
     });
 

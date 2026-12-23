@@ -190,7 +190,7 @@ describe("AccountMovementRowComponent", () => {
         expect(edit.classList.contains("min-h-11")).toBe(true);
         expect(edit.classList.contains("md:min-h-0")).toBe(true);
         expect(query(view.row, "[data-testid='register-debt']").getAttribute("href")).toContain(
-            "/contactos/deudas/nueva",
+            "(modal:deuda-personal/nueva;origen=movimiento;movimiento=",
         );
         expect(query(view.row, "[data-testid='delete-movement']").hasAttribute("disabled")).toBe(false);
     });

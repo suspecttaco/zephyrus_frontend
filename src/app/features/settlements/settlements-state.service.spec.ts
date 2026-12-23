@@ -1,3 +1,4 @@
+import { ModalOutcome } from "@app/shared";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
@@ -206,6 +207,16 @@ describe("SettlementsState: recarga en vivo", () => {
         expect(env.state.busy()).toBe(false);
         vi.advanceTimersByTime(5000);
         env.http.expectNone(direct());
+    });
+
+    it("settlement-saved del modal recarga balance, deudas y la lista con su consulta, en silencio", async () => {
+        const env = await loaded();
+        TestBed.inject(ModalOutcome).emit({ type: "settlement-saved", id: "s1" });
+        env.http.expectOne(direct());
+        env.http.expectOne(plan());
+        const [list] = listRequests(env);
+        expect(list.request.params.get("page")).toBe("2");
+        expect(env.state.busy()).toBe(false);
     });
 
     it("un mensaje de otro hogar no recarga", async () => {

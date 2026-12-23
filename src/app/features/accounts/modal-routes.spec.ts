@@ -13,6 +13,10 @@ const HOUSEHOLD_EAGER = "src/app/features/household-modal.routes.ts";
 const HOUSEHOLD_LAZY = [
     "src/app/features/groups/group-modal.routes.ts",
     "src/app/features/group-expenses/expense-modal.routes.ts",
+    "src/app/features/settlements/settlement-modal.routes.ts",
+    "src/app/features/household-debts/debt-modal.routes.ts",
+    "src/app/features/accounts/people/personal-debt-modal.routes.ts",
+    "src/app/features/accounts/people/contact-modal.routes.ts",
 ];
 
 const importsFrom = (source: string) =>
@@ -60,6 +64,10 @@ describe("rutas auxiliares de los modales", () => {
         expect([...source.matchAll(/loadChildren: \(\) => import\("([^"]+)"\)/g)].map((match) => match[1])).toEqual([
             "./groups/group-modal.routes",
             "./group-expenses/expense-modal.routes",
+            "./settlements/settlement-modal.routes",
+            "./household-debts/debt-modal.routes",
+            "./accounts/people/personal-debt-modal.routes",
+            "./accounts/people/contact-modal.routes",
         ]);
     });
 

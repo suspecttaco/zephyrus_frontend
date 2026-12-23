@@ -316,8 +316,8 @@ describe("saldos por pares (R3)", () => {
         expect(settleLinks(env)).toHaveLength(2);
         const hrefs = settleLinks(env).map((a) => a.getAttribute("href"));
         expect(hrefs).toEqual([
-            `/liquidaciones/nueva?de=${MARIANA_ID}&a=${ANA_ID}`,
-            `/liquidaciones/nueva?de=${MARIANA_ID}&a=${LUIS_ID}`,
+            `/liquidaciones(modal:liquidacion/nueva;de=${MARIANA_ID};a=${ANA_ID})`,
+            `/liquidaciones(modal:liquidacion/nueva;de=${MARIANA_ID};a=${LUIS_ID})`,
         ]);
     });
 
@@ -395,7 +395,9 @@ describe("plan mínimo (R4)", () => {
         const env = await openList(as("mariana"));
         const [button] = planSettle(env);
         expect(text(button)).toBe("Saldar $40.00");
-        expect(button.getAttribute("href")).toBe(`/liquidaciones/nueva?de=${MARIANA_ID}&a=${ANA_ID}&monto=4000`);
+        expect(button.getAttribute("href")).toBe(
+            `/liquidaciones(modal:liquidacion/nueva;de=${MARIANA_ID};a=${ANA_ID};monto=4000)`,
+        );
         expect(text(query(env.el, "[data-testid='plan-partial-hint']"))).toBe(
             "Salda ahora lo que tiene saldo directo; el resto del plan cambiará al registrarlo.",
         );
@@ -406,7 +408,9 @@ describe("plan mínimo (R4)", () => {
         const env = await openList(as("luis"));
         const [button] = planSettle(env);
         expect(text(button)).toBe("Saldar $25.00");
-        expect(button.getAttribute("href")).toBe(`/liquidaciones/nueva?de=${LUIS_ID}&a=${ANA_ID}&monto=2500`);
+        expect(button.getAttribute("href")).toBe(
+            `/liquidaciones(modal:liquidacion/nueva;de=${LUIS_ID};a=${ANA_ID};monto=2500)`,
+        );
         expect(env.el.querySelector("[data-testid='plan-partial-hint']")).toBeNull();
     });
 

@@ -2,7 +2,7 @@ import { Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router, RouterLink, type ActivatedRouteSnapshot, type UrlTree } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
-import { modalLink, redirectToModal } from "./modal-link";
+import { matrixParams, modalLink, redirectToModal } from "./modal-link";
 
 @Component({
     imports: [RouterLink],
@@ -94,5 +94,14 @@ describe("redirectToModal", () => {
         expect(TestBed.inject(Router).serializeUrl(tree)).toBe(
             "/movimientos(modal:movimiento/nuevo)?vista=plazos&tipo=EGRESO",
         );
+    });
+});
+
+describe("matrixParams", () => {
+    it("arma «;clave=valor» en el orden dado, escapa y omite lo nulo o indefinido", () => {
+        expect(matrixParams({ de: "a", a: "b c", monto: null, modo: undefined, x: "1;2" })).toBe(
+            ";de=a;a=b%20c;x=1%3B2",
+        );
+        expect(matrixParams({})).toBe("");
     });
 });

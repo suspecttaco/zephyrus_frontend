@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import { TestBed } from "@angular/core/testing";
 import { ActiveGroup } from "@app/core/groups";
 import { ANA_ID, GROUP_ID, LUIS_ID, member, REA_ID } from "@app/core/groups/group-fixtures";
@@ -22,12 +23,13 @@ import {
     openForm,
     pick,
     resetBody,
-    setup,
+    mountForm,
     settle,
     text,
     toastMessages,
     valueOf,
     type Env,
+    type Mounted,
 } from "./debts-testing";
 
 afterEach(resetBody);
@@ -36,7 +38,7 @@ const FORMAT = /^[A-Za-z0-9_-]{8,64}$/;
 const mariana = { me: MARIANA_ID, name: "Mariana" };
 const luis = { me: LUIS_ID, name: "Luis" };
 
-const submit = async (env: Pick<Env, "el" | "fixture">) => {
+const submit = async (env: Mounted) => {
     query(env.el, "form").dispatchEvent(new Event("submit", { cancelable: true }));
     await settle(env.fixture);
 };
@@ -45,7 +47,7 @@ const submitButton = (env: Pick<Env, "el">) => query(env.el, "button[type='submi
 const origin = (env: Pick<Env, "el">, label: string) =>
     pick([...env.el.querySelectorAll<HTMLElement>("[role='radio']")], (node) => text(node) === label);
 
-async function fillNew(env: Env, debtor = MARIANA_ID) {
+async function fillNew(env: Mounted, debtor = MARIANA_ID) {
     choose(env, "¿Quién debe?", debtor);
     fill(env, "Concepto", "Súper de la semana");
     fill(env, "Monto de la deuda", "40.00");
@@ -54,10 +56,10 @@ async function fillNew(env: Env, debtor = MARIANA_ID) {
     await settle(env.fixture);
 }
 
-describe("formulario: gasto nuevo (R5)", () => {
+describe("diálogo: gasto nuevo (R5)", () => {
     it("muestra el hogar, los campos del gasto nuevo y pide categorías y miembros", async () => {
         const env = await openForm(luis);
-        expect(text(query(env.el, "h1"))).toBe("Registrar deuda");
+        expect(text(query(env.el, "h2"))).toBe("Registrar deuda");
         expect(env.el.textContent).toContain("Hogar: Familia Gómez");
         expect(origin(env, "Gasto nuevo").getAttribute("aria-checked")).toBe("true");
         for (const label of [
@@ -148,7 +150,7 @@ describe("formulario: gasto nuevo (R5)", () => {
         request.flush(created, { status: 201, statusText: "Created" });
         await settle(env.fixture);
         expect(toastMessages()).toContain("Deuda registrada.");
-        expect(env.router.url).toBe(`/deudas/${created.id}`);
+        expect(env.complete).toHaveBeenCalledExactlyOnceWith({ type: "household-debt-saved", id: created.id });
     });
 
     it("con una fecha distinta de hoy envía el mediodía local en ISO", async () => {
@@ -184,12 +186,12 @@ describe("formulario: gasto nuevo (R5)", () => {
         expect("paidBy" in (request.request.body as { source: object }).source).toBe(false);
     });
 
-    it("un lector global o de grupo no entra: avisa y vuelve a la lista", async () => {
-        const reader = await setup({ me: REA_ID, name: "Rea", url: "/deudas/nueva" });
-        await flushGroups(reader);
-        await answer(reader, formTable());
-        expect(toastMessages()).toContain("Tu rol en este hogar es de solo lectura: no puedes registrar deudas.");
-        expect(reader.router.url).toBe("/deudas");
+    it("un lector global o de grupo ve el aviso de solo lectura y no hay formulario", async () => {
+        const reader = await openForm({ me: REA_ID, name: "Rea" });
+        expect(text(query(reader.el, "[data-testid='read-only']"))).toBe(
+            "Tu rol en este hogar es de solo lectura: no puedes registrar deudas.",
+        );
+        expect(reader.el.querySelector("form")).toBeNull();
     });
 
     it("el 400 por campo se pega al campo en español y deja el formulario editable", async () => {
@@ -229,14 +231,15 @@ describe("formulario: gasto nuevo (R5)", () => {
         env.http.match((r) => r.url.includes("/miembros"));
     });
 
-    it("un 404 de hogar avisa, descarta el hogar y vuelve a la lista", async () => {
+    it("un 404 de hogar avisa, descarta el hogar y cierra el modal", async () => {
         const env = await openForm(luis);
         await fillNew(env);
         await submit(env);
         env.http.expectOne((r) => r.method === "POST").flush(failure(404, "not_found").body, failure(404).init);
         await settle(env.fixture);
         expect(toastMessages()).toContain("Este hogar ya no existe o ya no tienes acceso.");
-        expect(env.router.url).toBe("/deudas");
+        expect(env.requestClose).toHaveBeenCalledOnce();
+        expect(env.complete).not.toHaveBeenCalled();
         env.http.match(() => true);
     });
 
@@ -257,21 +260,19 @@ describe("formulario: gasto nuevo (R5)", () => {
         expect(second.request.headers.get("Idempotency-Key")).toBe(key);
         second.flush(debtIn("ACTIVE"), { status: 200, statusText: "OK" });
         await settle(env.fixture);
-        expect(env.router.url).toContain("/deudas/");
+        expect(env.complete).toHaveBeenCalledOnce();
     });
 
     it("sin otras personas en el hogar avisa y no hay a quién elegir", async () => {
         const only = [member(ANA_ID, "GROUP_ADMIN")];
-        const env = await setup({ url: "/deudas/nueva" });
-        await flushGroups(env);
-        await answer(env, formTable(), { members: { body: { data: only } } });
+        const env = await openForm({}, { members: { body: { data: only } } });
         expect(text(query(env.el, "[data-testid='no-debtors']"))).toBe(
             "No hay otras personas en el hogar a quienes registrar una deuda.",
         );
     });
 });
 
-describe("formulario: gasto existente (R5)", () => {
+describe("diálogo: gasto existente (R5)", () => {
     const own = () => debtExpense({ paidBy: LUIS_ID });
     const foreign = () =>
         debtExpense({ id: "55555555-5555-4555-8555-555555555502", description: "Renta", paidBy: ANA_ID });
@@ -348,19 +349,19 @@ describe("formulario: gasto existente (R5)", () => {
                 } as never,
             ],
         });
-        const env = await setup({ ...luis, url: `/deudas/nueva?gasto=${EXPENSE_ID}` });
+        const env = mountForm({ ...luis, query: `gasto=${EXPENSE_ID}` });
         await flushGroups(env);
         env.http.expectOne(`/api/v1/gastos/${EXPENSE_ID}`).flush(withDebts);
         await settle(env.fixture);
         await answer(env, formTable());
         expect(origin(env, "Gasto existente").getAttribute("aria-checked")).toBe("true");
-        expect(env.el.querySelector("[data-testid='change-expense']")).toBeNull();
+        expect(env.el.querySelector("[data-testid='change-expense']")).not.toBeNull();
         expect(env.el.querySelectorAll("[data-testid='expense-debts'] li")).toHaveLength(1);
         expect(text(query(env.el, "[data-testid='expense-debts']"))).toContain("Activa");
     });
 
     it("?gasto= de un gasto ajeno al usuario no se puede registrar: aviso y botón bloqueado", async () => {
-        const env = await setup({ ...mariana, url: `/deudas/nueva?gasto=${EXPENSE_ID}` });
+        const env = mountForm({ ...mariana, query: `gasto=${EXPENSE_ID}` });
         await flushGroups(env);
         env.http.expectOne(`/api/v1/gastos/${EXPENSE_ID}`).flush(debtExpense({ paidBy: ANA_ID }));
         await settle(env.fixture);
@@ -370,7 +371,7 @@ describe("formulario: gasto existente (R5)", () => {
     });
 
     it("?gasto= inexistente muestra «ya no existe»; uno que no es UUID se ignora sin pedir nada", async () => {
-        const gone = await setup({ ...luis, url: `/deudas/nueva?gasto=${EXPENSE_ID}` });
+        const gone = mountForm({ ...luis, query: `gasto=${EXPENSE_ID}` });
         await flushGroups(gone);
         gone.http.expectOne(`/api/v1/gastos/${EXPENSE_ID}`).flush(failure(404, "not_found").body, failure(404).init);
         await settle(gone.fixture);
@@ -378,14 +379,14 @@ describe("formulario: gasto existente (R5)", () => {
             "Ese gasto ya no existe o no está disponible.",
         );
         resetBody();
-        const invalid = await setup({ ...luis, url: "/deudas/nueva?gasto=abc" });
+        const invalid = mountForm({ ...luis, query: "gasto=abc" });
         await flushGroups(invalid);
         expect(invalid.el.querySelector("[data-testid='expense-gone']")).toBeNull();
         invalid.http.expectNone((r) => r.url.startsWith("/api/v1/gastos"));
     });
 
     it("un 409 sobre un gasto existente explica los motivos posibles", async () => {
-        const env = await setup({ ...luis, url: `/deudas/nueva?gasto=${EXPENSE_ID}&deudor=${MARIANA_ID}` });
+        const env = mountForm({ ...luis, query: `gasto=${EXPENSE_ID}&deudor=${MARIANA_ID}` });
         await flushGroups(env);
         env.http.expectOne(`/api/v1/gastos/${EXPENSE_ID}`).flush(debtExpense({ paidBy: LUIS_ID }));
         await settle(env.fixture);
@@ -400,35 +401,41 @@ describe("formulario: gasto existente (R5)", () => {
     });
 });
 
-describe("formulario: cambios sin guardar y carga (R5, R12)", () => {
-    it("con cambios, salir pide confirmación; sin cambios no", async () => {
-        const clean = await openForm(luis);
-        await clean.router.navigateByUrl("/deudas");
-        await settle(clean.fixture);
-        expect(clean.confirmCalls).toHaveLength(0);
-        resetBody();
-        const dirty = await openForm({ ...luis, confirm: () => Promise.resolve(false) });
-        fill(dirty, "Concepto", "algo");
-        await dirty.router.navigateByUrl("/deudas");
-        await settle(dirty.fixture);
-        expect(dirty.confirmCalls).toHaveLength(1);
-        expect(dirty.router.url).toBe("/deudas/nueva");
+describe("diálogo: cambios sin guardar y carga (R5, R12)", () => {
+    it("hasUnsavedChanges es falso al abrir, verdadero tras escribir y falso tras guardar", async () => {
+        const env = await openForm(luis);
+        const dialog = env.fixture.componentInstance as { hasUnsavedChanges(): boolean };
+        expect(dialog.hasUnsavedChanges()).toBe(false);
+        await fillNew(env);
+        expect(dialog.hasUnsavedChanges()).toBe(true);
+        await submit(env);
+        env.http
+            .expectOne((r) => r.method === "POST")
+            .flush(debtIn("ACTIVE", { creditorUserId: LUIS_ID }), { status: 201, statusText: "c" });
+        await settle(env.fixture);
+        expect(dialog.hasUnsavedChanges()).toBe(false);
     });
 
-    it("mientras cargan los miembros muestra el esqueleto y ActiveGroup en error muestra el error", async () => {
-        const env = await setup({ ...luis, url: "/deudas/nueva" });
+    it("«Cancelar» cierra el modal", async () => {
+        const env = await openForm(luis);
+        query(env.el, "[data-testid='cancel']").click();
+        expect(env.requestClose).toHaveBeenCalledOnce();
+    });
+
+    it("mientras cargan los miembros muestra el esqueleto y sin formulario", async () => {
+        const env = mountForm(luis);
         await flushGroups(env);
         expect(env.el.querySelector("zx-skeleton")).not.toBeNull();
         expect(env.el.querySelector("form")).toBeNull();
         env.http.match(() => true);
     });
 
-    it("sin hogar activo vuelve a la lista", async () => {
-        const env = await setup({ ...luis, url: "/deudas/nueva" });
+    it("sin hogar activo muestra el aviso y ofrece cerrar", async () => {
+        const env = mountForm(luis);
         await flushGroups(env, []);
-        await settle(env.fixture);
-        expect(env.router.url).toBe("/deudas");
+        expect(env.el.querySelector("form")).toBeNull();
         expect(TestBed.inject(ActiveGroup).activeId()).toBeNull();
+        env.http.match(() => true);
     });
 
     it("no guarda nada en localStorage ni pide cuentas, movimientos o tablero", async () => {

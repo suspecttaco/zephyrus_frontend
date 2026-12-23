@@ -1,5 +1,5 @@
 import { TestBed } from "@angular/core/testing";
-import { formatMoney, HeaderContext } from "@app/shared";
+import { formatMoney, HeaderContext, ModalOutcome } from "@app/shared";
 import {
     ANA_ID,
     ARCHIVED_ID,
@@ -51,6 +51,19 @@ describe("detalle de contacto", () => {
         expect(env.el.querySelectorAll("zx-personal-debt-row").length).toBe(oneOfEachDebt().length);
     });
 
+    it("contact-saved del modal refresca la persona: el nombre y el correo cambian sin recargar", async () => {
+        const env = await open(`/contactos/${SOFIA_ID}`);
+        expect(text(env.el.querySelector("h1"))).toBe("Sofía Ramírez");
+        TestBed.inject(ModalOutcome).emit({ type: "contact-saved", id: SOFIA_ID });
+        await serve(env, (request) =>
+            request.request.url.endsWith(`/contactos/${SOFIA_ID}`)
+                ? { body: contact({ name: "Sofía R.", email: "nuevo@example.com" }) }
+                : undefined,
+        );
+        expect(text(env.el.querySelector("h1"))).toBe("Sofía R.");
+        expect(text(byId(env, "person-email"))).toBe("nuevo@example.com");
+    });
+
     it("sin entrada en el resumen dice «No te debe nada»", async () => {
         const none = await open(`/contactos/${ANA_ID}`);
         expect(text(byId(none, "owes-nothing"))).toBe("No te debe nada");
@@ -85,8 +98,12 @@ describe("detalle de contacto", () => {
 
     it("«Registrar deuda» y «Editar» llevan a su destino con la persona", async () => {
         const env = await open(`/contactos/${SOFIA_ID}`);
-        expect(byId(env, "register-debt")?.getAttribute("href")).toBe(`/contactos/deudas/nueva?persona=${SOFIA_ID}`);
-        expect(byId(env, "edit-person")?.getAttribute("href")).toBe(`/contactos/${SOFIA_ID}/editar`);
+        expect(byId(env, "register-debt")?.getAttribute("href")).toBe(
+            `/contactos/${SOFIA_ID}(modal:deuda-personal/nueva;persona=${SOFIA_ID})`,
+        );
+        expect(byId(env, "edit-person")?.getAttribute("href")).toBe(
+            `/contactos/${SOFIA_ID}(modal:contacto/${SOFIA_ID}/editar)`,
+        );
     });
 
     it("calca la apertura del diseño: avatar grande, correo, acciones y enlace de regreso solo en escritorio", async () => {

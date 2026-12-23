@@ -101,4 +101,13 @@ describe("ModalOutcome", () => {
         TestBed.inject(ModalOutcome).emit({ type: "account-saved", id: "a" });
         expect(seen).toEqual([]);
     });
+
+    it.each(["settlement-saved", "household-debt-saved", "personal-debt-saved", "contact-saved"] as const)(
+        "emite %s con el identificador de lo guardado",
+        (type) => {
+            const outcome = TestBed.inject(ModalOutcome);
+            outcome.emit({ type, id: "n1" });
+            expect(outcome.last()).toEqual({ type, id: "n1" });
+        },
+    );
 });

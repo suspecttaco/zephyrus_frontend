@@ -66,7 +66,7 @@ describe("marco y estados (R2)", () => {
         );
         expect(text(refresh(env))).toBe("Actualizar");
         const register = pick(links(env), (a) => text(a) === "Registrar deuda");
-        expect(register.getAttribute("href")).toBe("/deudas/nueva");
+        expect(register.getAttribute("href")).toBe("/deudas(modal:deuda-hogar/nueva)");
         expect(register.querySelector(".material-symbols-outlined")?.textContent).toBe("add");
         const loans = query(env.el, "[data-testid='loans-link']");
         expect(text(loans)).toBe("Préstamos");
@@ -455,7 +455,7 @@ describe("lista (R4)", () => {
             [...listSection(env).querySelectorAll("a")]
                 .find((a) => text(a) === "Registrar deuda")
                 ?.getAttribute("href"),
-        ).toBe("/deudas/nueva");
+        ).toBe("/deudas(modal:deuda-hogar/nueva)");
         resetBody();
         const reader = await openList(as("rea"), { list: { body: debtPage([]) } });
         expect(listSection(reader).textContent).toContain("Todavía no hay deudas en este hogar");

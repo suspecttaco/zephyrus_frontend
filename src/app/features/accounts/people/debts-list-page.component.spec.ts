@@ -134,7 +134,9 @@ describe("lista de deudas por cobrar", () => {
             request.request.url.endsWith("/deudas-personales") ? { body: debtPage([]) } : undefined;
         const env = await open("/contactos/deudas", {}, empty);
         expect(text(env.el)).toContain("Todavía no tienes deudas por cobrar");
-        expect(byId(env, "empty-register-debt")?.getAttribute("href")).toBe("/contactos/deudas/nueva");
+        expect(byId(env, "empty-register-debt")?.getAttribute("href")).toBe(
+            "/contactos/deudas(modal:deuda-personal/nueva)",
+        );
         resetBody();
         const filtered = await open("/contactos/deudas?estado=cobradas", {}, empty);
         expect(text(byId(filtered, "debts-empty"))).toBe("No hay deudas registradas con este filtro.");
@@ -231,7 +233,7 @@ describe("lista de deudas por cobrar", () => {
         expect(text(env.el.querySelector("h1"))).toBe("Deudas por cobrar");
         expect(text(byId(env, "help"))).toBe("Lo que te deben los contactos registrados, con sus cobros.");
         expect(text(byId(env, "refresh"))).toContain("Actualizar");
-        expect(byId(env, "register-debt")?.getAttribute("href")).toBe("/contactos/deudas/nueva");
+        expect(byId(env, "register-debt")?.getAttribute("href")).toBe("/contactos/deudas(modal:deuda-personal/nueva)");
         expect(byId(env, "add-person")).toBeNull();
         const list = env.el.querySelector("[role='tablist']");
         expect(list?.getAttribute("aria-label")).toBe("Vistas de contactos");

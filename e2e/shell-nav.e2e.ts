@@ -365,9 +365,8 @@ test.describe("shell: móvil", () => {
         request,
     }) => {
         await loggedIn(page, request);
-        await page.goto("/contactos/deudas/nueva");
+        await page.goto("/perfil");
         await expect(mobileNav(page)).toBeVisible();
-        await goToProfile(page);
         await page.getByLabel("Nombre completo").fill("Nombre con aviso");
         await page.getByRole("button", { name: "Guardar cambios" }).click();
         const toast = page.getByRole("status").filter({ hasText: "Perfil actualizado." });

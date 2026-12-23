@@ -1,4 +1,5 @@
 import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
 import { query } from "@app/testing/dom";
 import { ToastHostComponent } from "./toast-host.component";
 import { ToastService, type ToastVariant } from "./toast.service";
@@ -16,6 +17,17 @@ describe("ToastHostComponent", () => {
 
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    it("un aviso con acción muestra el enlace, que lo cierra al pulsarlo", () => {
+        TestBed.configureTestingModule({ providers: [provideRouter([])] });
+        const { fixture, service, root } = setup();
+        service.show({ variant: "success", message: "Hecho", action: { label: "Ver deuda", link: ["/x", "1"] } });
+        fixture.detectChanges();
+        const link = query(root, "[data-testid='toast-action']");
+        expect(link.textContent.trim()).toBe("Ver deuda");
+        expect(link.getAttribute("href")).toBe("/x/1");
+        expect(link.classList.contains("min-h-11")).toBe(true);
     });
 
     it("es una región con nombre «Avisos» y respeta el área segura inferior", () => {

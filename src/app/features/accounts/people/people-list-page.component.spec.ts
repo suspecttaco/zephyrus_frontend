@@ -81,7 +81,7 @@ describe("lista de contactos", () => {
             return request.request.url.endsWith("/resumen") ? { body: emptySummary() } : undefined;
         });
         expect(text(env.el)).toContain("Todavía no registras contactos");
-        expect(byId(env, "empty-add-person")?.getAttribute("href")).toBe("/contactos/nueva");
+        expect(byId(env, "empty-add-person")?.getAttribute("href")).toBe("/contactos(modal:contacto/nuevo)");
         expect(text(byId(env, "summary-total"))).toBe("$0.00");
         expect(text(byId(env, "summary-count"))).toBe("0 deudas abiertas");
     });
@@ -161,11 +161,13 @@ describe("lista de contactos", () => {
 
     it("quien escribe ve «Agregar contacto» en la pestaña de contactos y «Registrar deuda» en la de deudas", async () => {
         const env = await open("/contactos");
-        expect(byId(env, "add-person")?.getAttribute("href")).toBe("/contactos/nueva");
+        expect(byId(env, "add-person")?.getAttribute("href")).toBe("/contactos(modal:contacto/nuevo)");
         expect(byId(env, "register-debt")).toBeNull();
         resetBody();
         const debts = await open("/contactos/deudas");
-        expect(byId(debts, "register-debt")?.getAttribute("href")).toBe("/contactos/deudas/nueva");
+        expect(byId(debts, "register-debt")?.getAttribute("href")).toBe(
+            "/contactos/deudas(modal:deuda-personal/nueva)",
+        );
         expect(byId(debts, "add-person")).toBeNull();
     });
 

@@ -112,8 +112,15 @@ test.describe("lista y resumen", () => {
         await expect(page.getByTestId("read-only-note")).toBeVisible();
         await expect(page.getByRole("link", { name: "Registrar deuda" })).toHaveCount(0);
         await page.goto("/deudas/nueva");
+        await expect(page).toHaveURL("/deudas(modal:deuda-hogar/nueva)");
+        const blocked = page.getByRole("dialog", { name: "Registrar deuda" });
+        await expect(blocked.getByTestId("read-only")).toContainText(
+            "Tu rol en este hogar es de solo lectura: no puedes registrar deudas.",
+        );
+        await expect(blocked.getByLabel("Concepto")).toHaveCount(0);
+        await blocked.getByRole("button", { name: "Cerrar" }).first().click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page).toHaveURL("/deudas");
-        await expect(toast(page, "Tu rol en este hogar es de solo lectura: no puedes registrar deudas.")).toBeVisible();
         const forbidden = await createDebtViaApi(request, s.rea, {
             groupId: s.group.id,
             debtorId: s.mariana.id,
@@ -126,19 +133,24 @@ test.describe("lista y resumen", () => {
 });
 
 test.describe("registro", () => {
-    test("Luis registra una deuda con un gasto nuevo y llega a su detalle", async ({ page, request }) => {
+    test("Luis registra una deuda con un gasto nuevo: el modal se cierra y la lista se actualiza por detrás", async ({
+        page,
+        request,
+    }) => {
         const s = await scenario(page, request);
         await open(page, s.luis, "/deudas/nueva");
-        await page.getByLabel("¿Quién debe?").selectOption(s.mariana.id);
-        await page.getByLabel("Concepto").fill("Cena en casa");
-        await page.getByLabel("Monto de la deuda").fill("50.00");
-        await page.getByLabel("Monto del gasto").fill("100.00");
-        await page.getByLabel("Categoría").selectOption(s.categories["Alimentos"] ?? "");
-        await page.getByRole("button", { name: "Registrar deuda" }).last().click();
-        await expect(page).toHaveURL(/\/deudas\/[0-9a-f-]{36}$/);
+        const form = page.getByRole("dialog", { name: "Registrar deuda" });
+        await expect(form).toBeVisible();
+        await form.getByLabel("¿Quién debe?").selectOption(s.mariana.id);
+        await form.getByLabel("Concepto").fill("Cena en casa");
+        await form.getByLabel("Monto de la deuda").fill("50.00");
+        await form.getByLabel("Monto del gasto").fill("100.00");
+        await form.getByLabel("Categoría").selectOption(s.categories["Alimentos"] ?? "");
+        await form.getByRole("button", { name: "Registrar deuda" }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL("/deudas");
         await expect(toast(page, "Deuda registrada.")).toBeVisible();
-        await expect(page.getByTestId("detail-amount")).toHaveText("$50.00");
-        await expect(page.getByTestId("detail-concept")).toHaveText("Cena en casa");
+        await expect(page.getByText("Cena en casa").first()).toBeVisible();
     });
 
     test("sobre un gasto existente desde el detalle del gasto y con la deuda vista en la sección del gasto", async ({
@@ -149,44 +161,49 @@ test.describe("registro", () => {
         const expenseId = await rentExpenseId(s);
         await open(page, s.ana, `/gastos-grupo/${expenseId}`);
         await page.getByTestId("register-debt").click();
-        await expect(page).toHaveURL(`/deudas/nueva?gasto=${expenseId}`);
-        await page.getByLabel("¿Quién debe?").selectOption(s.mariana.id);
-        await page.getByLabel("Concepto").fill("Parte de la renta");
-        await page.getByLabel("Monto de la deuda").fill("30.00");
-        await page.getByRole("button", { name: "Registrar deuda" }).last().click();
-        await expect(page).toHaveURL(/\/deudas\/[0-9a-f-]{36}$/);
-        await page.getByTestId("view-expense").click();
-        await expect(page.getByTestId("expense-debts")).toContainText("$30.00");
-        await page.getByTestId("expense-debt-link").click();
-        await expect(page).toHaveURL(/\/deudas\/[0-9a-f-]{36}$/);
+        await expect(page).toHaveURL(`/gastos-grupo/${expenseId}(modal:deuda-hogar/nueva;gasto=${expenseId})`);
+        const form = page.getByRole("dialog", { name: "Registrar deuda" });
+        await form.getByLabel("¿Quién debe?").selectOption(s.mariana.id);
+        await form.getByLabel("Concepto").fill("Parte de la renta");
+        await form.getByLabel("Monto de la deuda").fill("30.00");
+        await form.getByRole("button", { name: "Registrar deuda" }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(toast(page, "Deuda registrada.")).toBeVisible();
+        await expect(page).toHaveURL(`/gastos-grupo/${expenseId}`);
+        const list = await listDebtsViaApi(request, s.ana, s.group.id);
+        expect(list.data.filter((debt) => debt.amountInCents === 3000)).toHaveLength(1);
     });
 
     test("un monto mayor al gasto no se envía y el formulario cabe en móvil", async ({ page, request }) => {
         const s = await scenario(page, request);
         await open(page, s.luis, "/deudas/nueva");
-        await page.getByLabel("¿Quién debe?").selectOption(s.mariana.id);
-        await page.getByLabel("Concepto").fill("x");
-        await page.getByLabel("Monto de la deuda").fill("200.00");
-        await page.getByLabel("Monto del gasto").fill("100.00");
-        await page.getByLabel("Categoría").selectOption(s.categories["Alimentos"] ?? "");
-        await page.getByRole("button", { name: "Registrar deuda" }).last().click();
+        const form = page.getByRole("dialog", { name: "Registrar deuda" });
+        await expect(form).toBeVisible();
+        await form.getByLabel("¿Quién debe?").selectOption(s.mariana.id);
+        await form.getByLabel("Concepto").fill("x");
+        await form.getByLabel("Monto de la deuda").fill("200.00");
+        await form.getByLabel("Monto del gasto").fill("100.00");
+        await form.getByLabel("Categoría").selectOption(s.categories["Alimentos"] ?? "");
+        await form.getByRole("button", { name: "Registrar deuda" }).click();
         await expect(page.getByText("La deuda no puede superar el monto del gasto.")).toBeVisible();
-        await expect(page).toHaveURL("/deudas/nueva");
+        await expect(page).toHaveURL("/deudas(modal:deuda-hogar/nueva)");
         expect(await overflow(page)).toBeLessThanOrEqual(0);
-        await expectTouchTarget(page.getByRole("button", { name: "Registrar deuda" }).last(), { axis: "height" });
+        await expectTouchTarget(form.getByRole("button", { name: "Registrar deuda" }), { axis: "height" });
     });
 
     test("un doble clic envía una sola deuda", async ({ page, request }) => {
         const s = await scenario(page, request);
         await open(page, s.luis, "/deudas/nueva");
-        await page.getByLabel("¿Quién debe?").selectOption(s.mariana.id);
-        await page.getByLabel("Concepto").fill("Doble clic");
-        await page.getByLabel("Monto de la deuda").fill("10.00");
-        await page.getByLabel("Monto del gasto").fill("10.00");
-        await page.getByLabel("Categoría").selectOption(s.categories["Alimentos"] ?? "");
-        const button = page.getByRole("button", { name: "Registrar deuda" }).last();
+        const form = page.getByRole("dialog", { name: "Registrar deuda" });
+        await expect(form).toBeVisible();
+        await form.getByLabel("¿Quién debe?").selectOption(s.mariana.id);
+        await form.getByLabel("Concepto").fill("Doble clic");
+        await form.getByLabel("Monto de la deuda").fill("10.00");
+        await form.getByLabel("Monto del gasto").fill("10.00");
+        await form.getByLabel("Categoría").selectOption(s.categories["Alimentos"] ?? "");
+        const button = form.getByRole("button", { name: "Registrar deuda" });
         await button.dblclick();
-        await expect(page).toHaveURL(/\/deudas\/[0-9a-f-]{36}$/);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         const list = await listDebtsViaApi(request, s.luis, s.group.id);
         expect(list.data.filter((debt) => debt.amountInCents === 1000)).toHaveLength(1);
     });
@@ -194,11 +211,13 @@ test.describe("registro", () => {
     test("si se corta la respuesta, el reintento no duplica la deuda", async ({ page, request }) => {
         const s = await scenario(page, request);
         await open(page, s.luis, "/deudas/nueva");
-        await page.getByLabel("¿Quién debe?").selectOption(s.mariana.id);
-        await page.getByLabel("Concepto").fill("Respuesta cortada");
-        await page.getByLabel("Monto de la deuda").fill("12.00");
-        await page.getByLabel("Monto del gasto").fill("12.00");
-        await page.getByLabel("Categoría").selectOption(s.categories["Alimentos"] ?? "");
+        const form = page.getByRole("dialog", { name: "Registrar deuda" });
+        await expect(form).toBeVisible();
+        await form.getByLabel("¿Quién debe?").selectOption(s.mariana.id);
+        await form.getByLabel("Concepto").fill("Respuesta cortada");
+        await form.getByLabel("Monto de la deuda").fill("12.00");
+        await form.getByLabel("Monto del gasto").fill("12.00");
+        await form.getByLabel("Categoría").selectOption(s.categories["Alimentos"] ?? "");
         let cut = true;
         await page.route("**/api/v1/deudas-hogar", async (route) => {
             if (route.request().method() === "POST" && cut) {
@@ -209,10 +228,10 @@ test.describe("registro", () => {
             }
             await route.continue();
         });
-        await page.getByRole("button", { name: "Registrar deuda" }).last().click();
-        await expect(page.getByTestId("unknown-panel")).toContainText("No pudimos confirmar si se registró");
-        await page.getByRole("button", { name: "Registrar deuda" }).last().click();
-        await expect(page).toHaveURL(/\/deudas\/[0-9a-f-]{36}$/);
+        await form.getByRole("button", { name: "Registrar deuda" }).click();
+        await expect(form.getByTestId("unknown-panel")).toContainText("No pudimos confirmar si se registró");
+        await form.getByRole("button", { name: "Registrar deuda" }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         const list = await listDebtsViaApi(request, s.luis, s.group.id);
         expect(list.data.filter((debt) => debt.amountInCents === 1200)).toHaveLength(1);
     });

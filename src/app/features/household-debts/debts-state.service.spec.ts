@@ -200,6 +200,15 @@ describe("DebtsState: recarga en vivo", () => {
         expect(env.state.busy()).toBe(false);
     });
 
+    it("household-debt-saved del modal recarga el resumen y la lista con su consulta", async () => {
+        const env = await loaded();
+        TestBed.inject(ModalOutcome).emit({ type: "household-debt-saved", id: "d1" });
+        const [one] = summaries(env);
+        const [list] = lists(env);
+        expect(one.request.params.get("grupo")).toBe(GROUP_ID);
+        expect(list.request.params.get("page")).toBe("3");
+    });
+
     it("un mensaje de otro hogar no recarga", async () => {
         const env = await loaded();
         env.realtime.emit({ ...REAL_MESSAGES.balanceChanged, groupId: OTHER_GROUP_ID });

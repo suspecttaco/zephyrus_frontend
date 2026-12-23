@@ -1104,6 +1104,57 @@ describe("app.routes", () => {
             },
         );
     });
+    describe("liquidaciones, deudas y contactos como modal", () => {
+        const prefixes = [
+            ["liquidacion", ["nueva"], "xl"],
+            ["deuda-hogar", ["nueva"], "xl"],
+            ["deuda-personal", ["nueva"], "2xl"],
+            ["contacto", ["nuevo", ":id/editar"], "lg"],
+        ] as const;
+
+        it.each(prefixes)(
+            "el prefijo %s cuelga de la salida «modal» con carga diferida, la guarda de salida y el tamaño %s",
+            async (path, expectedPaths, size) => {
+                const prefix = (routes.find((route) => route.path === "")?.children ?? []).find(
+                    (route) => route.outlet === "modal" && route.path === path,
+                );
+                expect(prefix?.loadChildren).toBeTypeOf("function");
+                expect(prefix?.component).toBeUndefined();
+                const children = (await (prefix?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+                expect(children.map((route) => route.path)).toEqual(expectedPaths);
+                for (const route of children) {
+                    expect(route.canActivate).toHaveLength(1);
+                    expect(route.canDeactivate).toEqual([modalLeaveGuard]);
+                    expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(ModalRouteHostComponent);
+                    expect(route.data?.["modal"]).toMatchObject({ size });
+                }
+            },
+        );
+
+        const A = "a1000000-0000-4000-8000-000000000001";
+        const B = "b2000000-0000-4000-8000-000000000002";
+        it.each([
+            [
+                `/liquidaciones/nueva?de=${A}&a=${B}&monto=2500&modo=liquidacion`,
+                `/liquidaciones(modal:liquidacion/nueva;de=${A};a=${B};monto=2500;modo=liquidacion)`,
+            ],
+            [`/deudas/nueva?gasto=${A}&deudor=${B}&x=1`, `/deudas(modal:deuda-hogar/nueva;gasto=${A};deudor=${B})?x=1`],
+            ["/contactos/nueva", "/contactos(modal:contacto/nuevo)"],
+            ["/contactos/nueva?volver=deuda", "/contactos(modal:contacto/nuevo;volver=deuda)"],
+            [`/contactos/${A}/editar`, `/contactos/${A}(modal:contacto/${A}/editar)`],
+            [
+                `/contactos/deudas/nueva?persona=${A}&origen=movimiento&movimiento=${B}&cuenta=${A}`,
+                `/contactos/deudas(modal:deuda-personal/nueva;persona=${A};origen=movimiento;movimiento=${B};cuenta=${A})`,
+            ],
+            ["/contactos/deudas/nueva", "/contactos/deudas(modal:deuda-personal/nueva)"],
+        ])("el enlace anterior %s abre el modal sobre su origen: %s", async (url, expected) => {
+            const router = setup("authenticated");
+            const harness = await RouterTestingHarness.create();
+            await harness.navigateByUrl(url, ShellComponent);
+            expect(router.url).toBe(expected);
+        });
+    });
+
     describe("contactos", () => {
         it("el hijo contactos existe antes de ** y carga diferido", () => {
             const children = routes.find((route) => route.path === "")?.children ?? [];

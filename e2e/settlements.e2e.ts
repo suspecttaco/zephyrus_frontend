@@ -80,20 +80,20 @@ test.describe("saldos, plan y lista", () => {
         const s = await seedBalancesScenario(request, page);
         await open(page, s.luis, "/liquidaciones");
         await page.getByRole("link", { name: "Saldar $25.00" }).click();
-        await expect(page).toHaveURL(/\/liquidaciones\/nueva\?de=.*&a=.*&monto=2500$/);
-        await expect(page.getByLabel("Monto")).toHaveValue("25.00");
-        await expect(page.getByTestId("direct-balance")).toHaveText("Saldo directo: $40.00");
-        await page.getByRole("button", { name: "Saldar ahora" }).last().click();
-        const dialog = dialogOf(page);
+        await expect(page).toHaveURL(
+            /\/liquidaciones\(modal:liquidacion\/nueva;de=[0-9a-f-]{36};a=[0-9a-f-]{36};monto=2500\)$/,
+        );
+        const form = page.getByRole("dialog", { name: "Registrar pago" });
+        await expect(form.getByLabel("Monto")).toHaveValue("25.00");
+        await expect(form.getByTestId("direct-balance")).toHaveText("Saldo directo: $40.00");
+        await form.getByRole("button", { name: "Saldar ahora" }).click();
+        const dialog = page.getByRole("dialog", { name: /^¿Saldar/ });
         await expect(dialog).toContainText("¿Saldar $25.00 con");
-        await confirm(page, "Saldar");
-        await expect(page).toHaveURL(/\/liquidaciones\/[0-9a-f-]{36}$/);
+        await dialog.getByRole("button", { name: "Saldar", exact: true }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL("/liquidaciones");
         await expect(toast(page, "Pago registrado. Quedan $15.00 por saldar con")).toBeVisible();
-        await expect(page.getByTestId("detail-amount")).toHaveText("$25.00");
-        await expect(
-            page.getByRole("list", { name: "Avance de la liquidación" }).getByTestId("step").nth(3),
-        ).toHaveAttribute("aria-current", "step");
-        await expect(page.getByText("Saldada al instante").first()).toBeVisible();
+        await expect(pairRows(page).filter({ hasText: "Debes a" })).toContainText("$15.00");
         const nets = await balancesViaApi(request, s.ana, s.group.id);
         expect(nets.find((row) => row.userId === s.luis.id)?.netInCents).toBe(0);
         expect(nets.reduce((total, row) => total + row.netInCents, 0)).toBe(0);
@@ -111,8 +111,15 @@ test.describe("saldos, plan y lista", () => {
         const forbidden = await createViaApi(request, s.rea, debt(s, "mariana", "ana", 100));
         expect(forbidden.status).toBe(403);
         await page.goto(`/liquidaciones/nueva?de=${s.mariana.id}&a=${s.ana.id}`);
+        await expect(page).toHaveURL(/\/liquidaciones\(modal:liquidacion\/nueva;/);
+        const blocked = page.getByRole("dialog", { name: "Registrar pago" });
+        await expect(blocked.getByTestId("read-only")).toContainText(
+            "Tu rol en este hogar es de solo lectura: no puedes registrar pagos.",
+        );
+        await expect(blocked.getByLabel("Monto")).toHaveCount(0);
+        await blocked.getByRole("button", { name: "Cerrar" }).first().click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page).toHaveURL("/liquidaciones");
-        await expect(toast(page, "Tu rol en este hogar es de solo lectura: no puedes registrar pagos.")).toBeVisible();
     });
 
     test("quien administra ve «Saldar» en las tres filas y registra en nombre de otra persona", async ({
@@ -123,7 +130,9 @@ test.describe("saldos, plan y lista", () => {
         await open(page, s.ana, "/liquidaciones");
         await expect(page.getByTestId("pair-settle")).toHaveCount(3);
         await page.getByTestId("pair-settle").first().click();
-        await expect(page.getByTestId("on-behalf")).toContainText("Registras este pago en nombre de");
+        await expect(page.getByRole("dialog", { name: "Registrar pago" }).getByTestId("on-behalf")).toContainText(
+            "Registras este pago en nombre de",
+        );
     });
 
     test("el triángulo no ofrece botón de pago y remite a los saldos por pares", async ({ page, request }) => {
@@ -224,12 +233,19 @@ test.describe("ciclo de vida", () => {
     test("Mariana, deudora sin gestión, crea, declara y elimina por la interfaz", async ({ page, request }) => {
         const s = await seedBalancesScenario(request, page);
         await open(page, s.mariana, `/liquidaciones/nueva?de=${s.mariana.id}&a=${s.ana.id}`);
-        await page.getByRole("radio", { name: "Crear liquidación" }).click();
-        await page.getByLabel("Monto").fill("12.00");
-        await page.getByLabel("Nota (opcional)").fill("Primera parte");
-        await page.getByRole("button", { name: "Crear liquidación" }).click();
-        await expect(page).toHaveURL(/\/liquidaciones\/[0-9a-f-]{36}$/);
+        const form = page.getByRole("dialog", { name: "Registrar pago" });
+        await form.getByRole("radio", { name: "Crear liquidación" }).click();
+        await form.getByLabel("Monto").fill("12.00");
+        await form.getByLabel("Nota (opcional)").fill("Primera parte");
+        await form.getByRole("button", { name: "Crear liquidación" }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(toast(page, "Liquidación creada.")).toBeVisible();
+        await expect(page).toHaveURL("/liquidaciones");
+        const view = page.getByTestId("toast-action");
+        await expect(view).toHaveText("Ver liquidación");
+        await expectTouchTarget(view, { axis: "height" });
+        await view.click();
+        await expect(page).toHaveURL(/\/liquidaciones\/[0-9a-f-]{36}$/);
         const id = page.url().split("/").at(-1) ?? "";
         await expect(page.getByTestId("detail-amount")).toHaveText("$12.00");
         await expect(page.getByTestId("notes")).toHaveText("Nota: Primera parte");

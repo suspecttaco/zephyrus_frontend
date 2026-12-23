@@ -164,11 +164,7 @@ async function seedHousehold(page: Page, request: Request) {
 }
 
 test.describe("hogar: línea base de geometría", () => {
-    test("medidas de las 17 vistas y de las 10 pantallas de formulario a cada ancho", async ({
-        page,
-        request,
-        browser,
-    }, info) => {
+    test("medidas de las 17 vistas a cada ancho", async ({ page, request, browser }, info) => {
         test.skip(info.project.name !== "desktop", "Cada ancho se fija con setViewportSize en un solo proyecto");
         test.setTimeout(900_000);
         const { s, expense, settlement, debt, list, marta, personal } = await seedHousehold(page, request);
@@ -190,11 +186,6 @@ test.describe("hogar: línea base de geometría", () => {
             { name: "contacto", url: `/contactos/${marta.id}`, ready: mainContent },
             { name: "listas", url: "/listas", ready: mainContent },
             { name: "lista", url: `/listas/${list.id}`, ready: mainContent },
-            { name: "formulario-liquidacion", url: "/liquidaciones/nueva", ready: mainContent },
-            { name: "formulario-deuda-hogar", url: "/deudas/nueva", ready: mainContent },
-            { name: "formulario-contacto", url: "/contactos/nueva", ready: mainContent },
-            { name: "formulario-contacto-editar", url: `/contactos/${marta.id}/editar`, ready: mainContent },
-            { name: "formulario-deuda-personal", url: "/contactos/deudas/nueva", ready: mainContent },
         ];
         const report: string[] = [];
         const measureAll = (target: Page, list_: Surface[]) => measureSurfaces(target, list_, report);
