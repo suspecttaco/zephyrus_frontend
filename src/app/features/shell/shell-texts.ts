@@ -27,8 +27,6 @@ export const SHELL_TEXTS = {
     notFoundTitle: "No encontramos esta página",
     notFoundMessage: "La dirección no existe o ya no está disponible.",
     goHome: "Ir al inicio",
-    householdLabel: "Hogar activo:",
-    householdLoading: "Cargando hogares",
     zoneProposalLabel: "Zona horaria",
     zoneProposalAccept: "Usar esta zona",
     zoneProposalLater: "Ahora no",
