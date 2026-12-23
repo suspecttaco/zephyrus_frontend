@@ -65,7 +65,7 @@ import { PersonActionsComponent } from "./person-actions.component";
                 [message]="detailTexts.notFoundMessage"
                 [retryable]="false"
             >
-                <a [class]="secondaryClasses" routerLink="/personas">{{ detailTexts.goToPeople }}</a>
+                <a [class]="secondaryClasses" routerLink="/contactos">{{ detailTexts.goToPeople }}</a>
             </zx-error-state>
         } @else if (loadError() !== null) {
             <zx-error-state [error]="loadError()" (retry)="load()" />
@@ -77,7 +77,7 @@ import { PersonActionsComponent } from "./person-actions.component";
                 @if (contact(); as archived) {
                     <zx-person-actions [contact]="archived" [restoreOnly]="true" (acted)="load()" />
                 }
-                <a [class]="secondaryClasses" routerLink="/personas">{{ texts.cancel }}</a>
+                <a [class]="secondaryClasses" routerLink="/contactos">{{ texts.cancel }}</a>
             </section>
         } @else {
             <form zxCard class="zx-content-in flex flex-col gap-gutter-md" novalidate (submit)="onSubmit($event)">
@@ -169,10 +169,10 @@ export class PersonFormPageComponent implements HasUnsavedChanges {
     protected readonly backToDebt = this.query().get("volver") === "deuda";
     protected readonly cancelLink = computed(() =>
         this.backToDebt
-            ? "/personas/deudas/nueva"
+            ? "/contactos/deudas/nueva"
             : this.personId !== null
-              ? `/personas/${this.personId}`
-              : "/personas",
+              ? `/contactos/${this.personId}`
+              : "/contactos",
     );
 
     private readonly model = signal<ContactFormValue>({ name: "", email: "" });
@@ -300,7 +300,7 @@ export class PersonFormPageComponent implements HasUnsavedChanges {
             case "gone":
                 this.toasts.show({ variant: "error", message: this.texts.gone });
                 this.leaving = true;
-                void this.router.navigate(["/personas"], { replaceUrl: true });
+                void this.router.navigate(["/contactos"], { replaceUrl: true });
                 return undefined;
             case "conflict":
                 this.formError.set(this.editing ? this.texts.conflictEdit : this.texts.conflictCreate);
@@ -319,7 +319,7 @@ export class PersonFormPageComponent implements HasUnsavedChanges {
 
     private navigateAfter(id: string): Promise<boolean> {
         return this.backToDebt && !this.editing
-            ? this.router.navigate(["/personas/deudas/nueva"], { queryParams: { persona: id }, replaceUrl: true })
-            : this.router.navigate(["/personas", id], { replaceUrl: true });
+            ? this.router.navigate(["/contactos/deudas/nueva"], { queryParams: { persona: id }, replaceUrl: true })
+            : this.router.navigate(["/contactos", id], { replaceUrl: true });
     }
 }

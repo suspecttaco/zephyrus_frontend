@@ -1,3 +1,4 @@
+import type { ElementRef } from "@angular/core";
 import {
     ChangeDetectionStrategy,
     Component,
@@ -7,23 +8,16 @@ import {
     inject,
     signal,
     untracked,
+    viewChildren,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
-import {
-    buttonClasses,
-    CardDirective,
-    ChipGroupComponent,
-    EmptyStateComponent,
-    ErrorStateComponent,
-    PaginationComponent,
-    SkeletonComponent,
-    TextFieldComponent,
-    type ChipOption,
-} from "@app/shared";
+import { buttonClasses, EmptyStateComponent, ErrorStateComponent } from "@app/shared";
+import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { canWritePeople, summaryEntry } from "./people-model";
 import { PeopleOverview } from "./people-overview.service";
+import { PeopleDebtsSkeletonComponent } from "./people-debts-skeleton.component";
 import { PeopleListState } from "./people-list-state.service";
 import { clampPage, cleanSearch, parseListParams, serializeListParams, type ListParams } from "./people-params";
 import { PEOPLE_TEXTS } from "./people-texts";
@@ -31,74 +25,107 @@ import { PersonRowComponent, type SummaryStatus } from "./person-row.component";
 
 const MAX_STAGGER = 8;
 const SEARCH_DELAY_MS = 300;
+const CHIP =
+    "min-h-11 rounded-full px-gutter-md font-label text-label-md transition duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-10";
+const CHIP_ACTIVE = "bg-primary-container text-on-primary-container";
+const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface-variant hover:text-on-surface";
+const SEARCH =
+    "min-h-11 w-full rounded border border-outline-variant bg-surface-container-low pl-10 pr-gutter-md font-body text-body-md text-on-surface placeholder:text-outline hover:border-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-state-change";
 
 @Component({
     selector: "zx-people-list-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        CardDirective,
-        ChipGroupComponent,
         EmptyStateComponent,
         ErrorStateComponent,
-        PaginationComponent,
+        MovementsPagerComponent,
+        PeopleDebtsSkeletonComponent,
         PersonRowComponent,
         RouterLink,
-        SkeletonComponent,
-        TextFieldComponent,
     ],
-    host: { class: "block" },
+    host: { class: "block min-w-0" },
     template: `
         <section
-            zxCard
-            class="flex flex-col gap-gutter-md"
-            aria-labelledby="people-list-heading"
+            class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
+            [attr.aria-label]="texts.title"
             [attr.aria-busy]="state.people.state().status === 'loading'"
         >
-            <h2 id="people-list-heading" class="font-headline text-title-lg text-on-surface">{{ texts.title }}</h2>
-            <zx-chip-group
-                [label]="texts.stateLabel"
-                [options]="stateOptions"
-                [value]="params().state"
-                (valueChange)="changeState($event)"
-            />
-            <zx-text-field
-                [label]="texts.searchLabel"
-                [hint]="texts.searchHint"
-                autocomplete="off"
-                [value]="searchText()"
-                (valueChange)="onSearch($event)"
-            />
+            <div class="flex flex-col gap-gutter-sm sm:flex-row sm:items-center sm:justify-between">
+                <h2 id="people-list-heading" class="font-headline text-title-lg text-on-surface">{{ texts.title }}</h2>
+                <div
+                    class="flex flex-wrap items-center gap-gutter-xs"
+                    role="group"
+                    [attr.aria-label]="texts.stateLabel"
+                >
+                    @for (option of stateOptions; track option.value) {
+                        <button
+                            #chip
+                            type="button"
+                            [class]="chipClasses(option.value)"
+                            [attr.aria-pressed]="option.value === params().state ? 'true' : 'false'"
+                            [attr.data-testid]="'state-' + option.value"
+                            (click)="changeState(option.value)"
+                            (keydown)="onChipKey($event, option.value)"
+                        >
+                            {{ option.label }}
+                        </button>
+                    }
+                </div>
+            </div>
+            <div class="flex flex-col gap-1">
+                <label for="contact-search" class="font-label text-label-md text-on-surface">{{
+                    texts.searchLabel
+                }}</label>
+                <div class="relative flex items-center">
+                    <span
+                        class="material-symbols-outlined pointer-events-none absolute left-gutter-md text-[18px] text-on-surface-variant"
+                        aria-hidden="true"
+                        >search</span
+                    >
+                    <input
+                        id="contact-search"
+                        type="search"
+                        autocomplete="off"
+                        aria-describedby="contact-search-hint"
+                        [class]="searchClasses"
+                        [attr.placeholder]="texts.searchPlaceholder"
+                        [value]="searchText()"
+                        (input)="onSearch($any($event.target).value)"
+                    />
+                </div>
+                <span id="contact-search-hint" class="font-label text-label-sm text-on-surface-variant">{{
+                    texts.searchHint
+                }}</span>
+            </div>
             @if (state.people.state().status === "error") {
                 <zx-error-state [compact]="true" [error]="state.people.state().error" (retry)="state.load(params())" />
             } @else if (state.people.state().data; as page) {
                 @if (page.data.length === 0) {
-                    @if (params().search !== "") {
-                        <zx-empty-state
-                            icon="search_off"
-                            [title]="texts.emptySearchTitle"
-                            [message]="texts.emptySearchMessage"
-                        >
-                            <button
-                                type="button"
-                                [class]="secondaryClasses"
-                                data-testid="clear-search"
-                                (click)="clearSearch()"
+                    @if (filtered()) {
+                        <div class="flex flex-col items-center gap-gutter-sm py-gutter-lg">
+                            <p
+                                class="m-0 text-center font-body text-body-md text-on-surface-variant"
+                                data-testid="people-empty"
                             >
-                                {{ texts.clearSearch }}
-                            </button>
-                        </zx-empty-state>
-                    } @else if (params().state === "archivadas") {
-                        <zx-empty-state
-                            icon="inventory_2"
-                            [title]="texts.emptyArchivedTitle"
-                            [message]="texts.emptyArchivedMessage"
-                        />
+                                {{ texts.emptyFiltered }}
+                            </p>
+                            @if (params().search !== "") {
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-11 items-center rounded px-gutter-sm font-label text-label-md text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-0"
+                                    data-testid="clear-search"
+                                    (click)="clearSearch()"
+                                >
+                                    {{ texts.clearSearch }}
+                                </button>
+                            }
+                        </div>
                     } @else {
                         <zx-empty-state icon="group" [title]="texts.emptyTitle" [message]="texts.emptyMessage">
                             @if (canWrite()) {
                                 <a
                                     [class]="primaryClasses"
-                                    routerLink="/personas/nueva"
+                                    routerLink="/contactos/nueva"
                                     data-testid="empty-add-person"
                                     >{{ addLabel }}</a
                                 >
@@ -111,7 +138,11 @@ const SEARCH_DELAY_MS = 300;
                         [attr.aria-label]="texts.region"
                     >
                         @for (item of page.data; track item.id; let index = $index) {
-                            <li class="zx-item-in" [style.--zx-index]="stagger(index)" data-testid="person-item">
+                            <li
+                                class="zx-item-in min-w-0"
+                                [style.--zx-index]="stagger(index)"
+                                data-testid="person-item"
+                            >
                                 <zx-person-row
                                     [contact]="item"
                                     [entry]="entryOf(item.id)"
@@ -123,16 +154,17 @@ const SEARCH_DELAY_MS = 300;
                         }
                     </ul>
                     @if (page.totalPages > 1) {
-                        <zx-pagination
-                            [page]="page.page"
-                            [totalPages]="page.totalPages"
-                            [label]="texts.pagination"
-                            (pageChange)="goToPage($event)"
-                        />
+                        <div class="flex justify-end" data-testid="people-pager">
+                            <zx-movements-pager
+                                [page]="page.page"
+                                [totalPages]="page.totalPages"
+                                (pageChange)="goToPage($event)"
+                            />
+                        </div>
                     }
                 }
             } @else {
-                <zx-skeleton kind="list" [rows]="4" />
+                <zx-people-debts-skeleton kind="rows" />
             }
         </section>
     `,
@@ -149,11 +181,13 @@ export class PeopleListPageComponent {
     protected readonly texts = PEOPLE_TEXTS.list;
     protected readonly addLabel = PEOPLE_TEXTS.addPerson;
     protected readonly primaryClasses = buttonClasses("primary");
-    protected readonly secondaryClasses = buttonClasses("secondary");
-    protected readonly stateOptions: readonly ChipOption[] = [
+    protected readonly searchClasses = SEARCH;
+    protected readonly stateOptions: readonly { value: "activas" | "archivadas"; label: string }[] = [
         { value: "activas", label: PEOPLE_TEXTS.list.active },
         { value: "archivadas", label: PEOPLE_TEXTS.list.archived },
     ];
+    private readonly chips = viewChildren<ElementRef<HTMLButtonElement>>("chip");
+    protected readonly filtered = computed(() => this.params().search !== "" || this.params().state === "archivadas");
     protected readonly params = computed(() => parseListParams(this.query()));
     protected readonly canWrite = computed(() => canWritePeople(this.auth.role()));
     protected readonly searchText = signal(parseListParams(this.query()).search);
@@ -219,8 +253,23 @@ export class PeopleListPageComponent {
         return Math.min(index, MAX_STAGGER);
     }
 
-    protected changeState(value: string): void {
-        void this.navigate({ ...this.params(), state: value === "archivadas" ? "archivadas" : "activas", page: 1 });
+    protected changeState(value: "activas" | "archivadas"): void {
+        void this.navigate({ ...this.params(), state: value, page: 1 });
+    }
+
+    protected chipClasses(value: string): string {
+        return `${CHIP} ${value === this.params().state ? CHIP_ACTIVE : CHIP_IDLE}`;
+    }
+
+    protected onChipKey(event: KeyboardEvent, current: string): void {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        if (step === undefined) {
+            return;
+        }
+        event.preventDefault();
+        const count = this.stateOptions.length;
+        const index = this.stateOptions.findIndex((option) => option.value === current);
+        this.chips()[(index + step + count) % count].nativeElement.focus();
     }
 
     protected onSearch(text: string): void {

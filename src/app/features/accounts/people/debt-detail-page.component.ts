@@ -92,7 +92,7 @@ interface Notice {
     template: `
         <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
             <div class="max-md:hidden">
-                <a [class]="backClasses" routerLink="/personas/deudas" data-testid="back-to-debts">
+                <a [class]="backClasses" routerLink="/contactos/deudas" data-testid="back-to-debts">
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
                     <span>{{ texts.back }}</span>
                 </a>
@@ -105,7 +105,7 @@ interface Notice {
                     [message]="texts.notFoundMessage"
                     [retryable]="false"
                 >
-                    <a [class]="secondaryClasses" routerLink="/personas/deudas">{{ texts.goToDebts }}</a>
+                    <a [class]="secondaryClasses" routerLink="/contactos/deudas">{{ texts.goToDebts }}</a>
                 </zx-error-state>
             } @else if (debtError() !== null) {
                 <zx-error-state [error]="debtError()" [message]="texts.failed" (retry)="loadAll()" />
@@ -128,7 +128,7 @@ interface Notice {
                             <a
                                 class="font-label text-title-md [overflow-wrap:anywhere]"
                                 [class]="textLink"
-                                [routerLink]="['/personas', data.contact.id]"
+                                [routerLink]="['/contactos', data.contact.id]"
                                 data-testid="detail-person"
                                 >{{ data.contact.name }}</a
                             >
@@ -369,7 +369,7 @@ export class DebtDetailPageComponent {
                 this.headerContext.connect({
                     title: PEOPLE_TEXTS.debt.title,
                     backLabel: PEOPLE_TEXTS.debt.back,
-                    backLink: "/personas/deudas",
+                    backLink: "/contactos/deudas",
                 }),
             );
         });
@@ -478,7 +478,7 @@ export class DebtDetailPageComponent {
                 return;
             case "gone":
                 this.toasts.show({ variant: "error", message: PEOPLE_TEXTS.collect.gone });
-                void this.router.navigate(["/personas/deudas"]);
+                void this.router.navigate(["/contactos/deudas"]);
                 return;
             case "conflict":
                 await this.explain("collect", before, request.amountInCents);
@@ -510,7 +510,7 @@ export class DebtDetailPageComponent {
                 return;
             case "gone":
                 this.toasts.show({ variant: "error", message: this.texts.gone });
-                void this.router.navigate(["/personas/deudas"]);
+                void this.router.navigate(["/contactos/deudas"]);
                 return;
             case "conflict":
                 await this.explain("cancel", before);

@@ -93,6 +93,29 @@ export function serializeDebtListParams(params: DebtListParams): Record<string, 
     };
 }
 
+export interface ContactDebtParams {
+    state: DebtStateParam;
+    search: string;
+    page: number;
+}
+
+export function parseContactDebtParams(params: ParamSource): ContactDebtParams {
+    const state = params.get("estado");
+    return {
+        state: isDebtState(state) ? state : "todas",
+        search: cleanSearch(params.get("buscar")),
+        page: pageOf(params.get("pagina")),
+    };
+}
+
+export function serializeContactDebtParams(params: ContactDebtParams): Record<string, string | null> {
+    return {
+        estado: params.state === "todas" ? null : params.state,
+        buscar: params.search === "" ? null : params.search,
+        pagina: params.page > 1 ? String(params.page) : null,
+    };
+}
+
 export function parseFormParams(params: ParamSource): FormParams {
     const person = params.get("persona");
     const movement = params.get("movimiento");

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from "@angular/core";
 import { describeApiError } from "@app/core/api";
-import { AlertComponent, ButtonComponent, ConfirmDialogService, leavePane, ToastService } from "@app/shared";
+import { AlertComponent, ConfirmDialogService, leavePane, ToastService } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { PeopleApi } from "./people-api.service";
 import {
@@ -19,87 +19,107 @@ export type PersonActed = "archived" | "restored" | "deleted" | "refresh";
 
 type Busy = "archive" | "restore" | "delete";
 
+export const ARCHIVE_REASON_ID = "person-archive-reason";
+
+const PILL =
+    "inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full px-gutter-md font-label text-label-lg transition duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-60 active:scale-[0.98] motion-reduce:active:scale-100 aria-disabled:active:scale-100";
+const OUTLINE = `${PILL} border border-outline-variant bg-surface text-on-surface hover:bg-surface-container`;
+const BLOCKED = `${PILL} cursor-not-allowed border border-outline-variant bg-surface-container text-on-surface-variant opacity-60`;
+const DESTRUCTIVE = `${PILL} bg-error-container text-on-error-container hover:opacity-90`;
+const LINK =
+    "inline-flex min-h-11 items-center rounded font-label text-label-md text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-disabled:opacity-60 md:min-h-0";
+
 @Component({
     selector: "zx-person-actions",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AlertComponent, ButtonComponent],
-    host: { class: "block" },
+    imports: [AlertComponent],
+    // Los botones son hijos de la fila de acciones de la cabecera; el aviso ocupa su propia línea.
+    host: { class: "contents" },
     template: `
-        <div class="flex flex-col gap-gutter-sm">
-            <div
-                class="flex flex-col gap-gutter-sm sm:flex-row sm:flex-wrap"
-                role="group"
-                [attr.aria-label]="texts.cancel"
+        @if (restoreOnly()) {
+            <button
+                type="button"
+                [class]="linkClasses"
+                data-testid="restore-person"
+                [attr.aria-label]="listTexts.restoreOf(contact().name)"
+                [attr.aria-disabled]="busy() !== null ? 'true' : null"
+                (click)="busy() === null && restore()"
             >
-                @if (contact().archived) {
-                    <button
-                        zxButton
-                        type="button"
-                        variant="secondary"
-                        data-testid="restore-person"
-                        [attr.aria-label]="restoreOnly() ? listTexts.restoreOf(contact().name) : null"
-                        [loading]="busy() === 'restore'"
-                        [loadingLabel]="texts.working"
-                        [blocked]="busy() !== null && busy() !== 'restore'"
-                        (click)="restore()"
-                    >
-                        {{ texts.restore }}
-                    </button>
-                } @else if (!restoreOnly()) {
-                    <button
-                        zxButton
-                        type="button"
-                        variant="secondary"
-                        data-testid="archive-person"
-                        [attr.aria-describedby]="blockedCount() > 0 ? reasonId : null"
-                        [loading]="busy() === 'archive'"
-                        [loadingLabel]="texts.working"
-                        [blocked]="blockedCount() > 0 || (busy() !== null && busy() !== 'archive')"
-                        (click)="archive()"
-                    >
-                        {{ texts.archive }}
-                    </button>
-                    @if (deletion() === "allowed") {
-                        <button
-                            zxButton
-                            type="button"
-                            variant="destructive"
-                            data-testid="delete-person"
-                            [loading]="busy() === 'delete'"
-                            [loadingLabel]="texts.working"
-                            [blocked]="busy() !== null && busy() !== 'delete'"
-                            (click)="remove()"
+                {{ texts.restore }}
+            </button>
+        } @else {
+            @if (contact().archived) {
+                <button
+                    type="button"
+                    [class]="outlineClasses"
+                    data-testid="restore-person"
+                    [attr.aria-busy]="busy() === 'restore' ? 'true' : null"
+                    [attr.aria-disabled]="busy() !== null ? 'true' : null"
+                    (click)="busy() === null && restore()"
+                >
+                    @if (busy() === "restore") {
+                        <span
+                            class="material-symbols-outlined animate-spin text-title-md motion-reduce:animate-none"
+                            aria-hidden="true"
+                            >progress_activity</span
                         >
-                            {{ texts.delete }}
-                        </button>
+                        <span>{{ texts.working }}</span>
+                    } @else {
+                        {{ texts.restore }}
                     }
-                }
-            </div>
-            @if (!restoreOnly() && !contact().archived) {
-                @if (blockedCount() > 0) {
-                    <p
-                        class="m-0 font-label text-label-md text-on-surface-variant"
-                        [id]="reasonId"
-                        data-testid="archive-reason"
+                </button>
+            } @else {
+                <button
+                    type="button"
+                    [class]="blockedCount() > 0 ? blockedClasses : outlineClasses"
+                    data-testid="archive-person"
+                    [attr.aria-describedby]="blockedCount() > 0 ? reasonId : null"
+                    [attr.aria-busy]="busy() === 'archive' ? 'true' : null"
+                    [attr.aria-disabled]="blockedCount() > 0 || busy() !== null ? 'true' : null"
+                    (click)="blockedCount() === 0 && busy() === null && archive()"
+                >
+                    @if (busy() === "archive") {
+                        <span
+                            class="material-symbols-outlined animate-spin text-title-md motion-reduce:animate-none"
+                            aria-hidden="true"
+                            >progress_activity</span
+                        >
+                        <span>{{ texts.working }}</span>
+                    } @else {
+                        {{ texts.archive }}
+                    }
+                </button>
+                @if (deletion() === "allowed") {
+                    <button
+                        type="button"
+                        [class]="destructiveClasses"
+                        data-testid="delete-person"
+                        [attr.aria-busy]="busy() === 'delete' ? 'true' : null"
+                        [attr.aria-disabled]="busy() !== null ? 'true' : null"
+                        (click)="busy() === null && remove()"
                     >
-                        {{ texts.archiveBlocked(blockedCount()) }}
-                    </p>
-                }
-                @if (deletion() === "history") {
-                    <p class="m-0 font-label text-label-md text-on-surface-variant" data-testid="delete-reason">
-                        {{ texts.history }}
-                    </p>
+                        @if (busy() === "delete") {
+                            <span
+                                class="material-symbols-outlined animate-spin text-title-md motion-reduce:animate-none"
+                                aria-hidden="true"
+                                >progress_activity</span
+                            >
+                            <span>{{ texts.working }}</span>
+                        } @else {
+                            {{ texts.delete }}
+                        }
+                    </button>
                 }
             }
-            <div class="grid empty:hidden" aria-live="polite">
-                @if (notice(); as text) {
-                    <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
-                        <div class="min-h-0">
-                            <zx-alert variant="error" data-testid="person-notice">{{ text }}</zx-alert>
-                        </div>
+        }
+        <div class="grid basis-full empty:hidden" aria-live="polite">
+            @if (notice(); as text) {
+                <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
+                    <div class="min-h-0">
+                        <zx-alert variant="error" data-testid="person-notice">{{ text }}</zx-alert>
                     </div>
-                }
-            </div>
+                </div>
+            }
         </div>
     `,
 })
@@ -117,7 +137,11 @@ export class PersonActionsComponent {
 
     protected readonly texts = PEOPLE_TEXTS.actions;
     protected readonly listTexts = PEOPLE_TEXTS.list;
-    protected readonly reasonId = "person-archive-reason";
+    protected readonly reasonId = ARCHIVE_REASON_ID;
+    protected readonly outlineClasses = OUTLINE;
+    protected readonly blockedClasses = BLOCKED;
+    protected readonly destructiveClasses = DESTRUCTIVE;
+    protected readonly linkClasses = LINK;
     protected readonly busy = signal<Busy | null>(null);
     protected readonly notice = signal<string | null>(null);
     protected readonly blockedCount = computed(() => {

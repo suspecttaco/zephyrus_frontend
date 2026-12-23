@@ -93,7 +93,7 @@ export async function setup(options: SetupOptions = {}) {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([
-                { path: "personas", children: PEOPLE_ROUTES },
+                { path: "contactos", children: PEOPLE_ROUTES },
                 { path: "cuentas", children: [] },
                 { path: "movimientos", children: [] },
                 { path: "compras-plazos", children: [] },
@@ -110,7 +110,7 @@ export async function setup(options: SetupOptions = {}) {
     const harness = await RouterTestingHarness.create();
     document.body.append(harness.fixture.nativeElement as HTMLElement);
     const http = TestBed.inject(HttpTestingController);
-    await harness.navigateByUrl(options.url ?? "/personas");
+    await harness.navigateByUrl(options.url ?? "/contactos");
     return {
         harness,
         http,

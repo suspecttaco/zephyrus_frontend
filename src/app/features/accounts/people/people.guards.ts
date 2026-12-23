@@ -15,7 +15,7 @@ export const peopleWriteGuard: CanActivateFn = (route) => {
         variant: "warning",
         message: forDebt ? PEOPLE_TEXTS.readOnlyDebtForm : PEOPLE_TEXTS.readOnlyPersonForm,
     });
-    return inject(Router).createUrlTree(forDebt ? ["/personas/deudas"] : ["/personas"]);
+    return inject(Router).createUrlTree(forDebt ? ["/contactos/deudas"] : ["/contactos"]);
 };
 
 const PERSON_DISCARD: UnsavedChangesTexts = {

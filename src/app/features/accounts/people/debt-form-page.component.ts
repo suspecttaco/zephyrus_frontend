@@ -170,7 +170,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                     />
                     <a
                         class="inline-flex min-h-11 w-fit items-center font-label text-label-lg text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        routerLink="/personas/nueva"
+                        routerLink="/contactos/nueva"
                         [queryParams]="{ volver: 'deuda' }"
                         data-testid="add-person-link"
                         >{{ texts.addPersonLink }}</a
@@ -352,7 +352,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                 }
 
                 <div class="flex flex-col-reverse gap-gutter-sm sm:flex-row sm:justify-end">
-                    <a [class]="secondaryClasses" routerLink="/personas/deudas" data-testid="cancel">{{
+                    <a [class]="secondaryClasses" routerLink="/contactos/deudas" data-testid="cancel">{{
                         texts.cancel
                     }}</a>
                     <button
@@ -678,7 +678,7 @@ export class DebtFormPageComponent implements HasUnsavedChanges {
             case "done":
                 this.toasts.show({ variant: "success", message: this.texts.created });
                 this.leaving = true;
-                void this.router.navigate(["/personas/deudas", outcome.debt.id], { replaceUrl: true });
+                void this.router.navigate(["/contactos/deudas", outcome.debt.id], { replaceUrl: true });
                 return undefined;
             case "invalid":
                 return this.bindInvalid(outcome.error);

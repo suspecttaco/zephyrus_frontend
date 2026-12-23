@@ -5,7 +5,7 @@ import { Block } from "@app/shared";
 import { PeopleApi } from "./people-api.service";
 import type { DebtSummary } from "./people-model";
 
-// Vive con el marco de /personas: al salir de las dos pestañas se destruye y nada se conserva entre visitas.
+// Vive con el marco de /contactos: al salir de las dos pestañas se destruye y nada se conserva entre visitas.
 @Injectable()
 export class PeopleOverview {
     private readonly api = inject(PeopleApi);

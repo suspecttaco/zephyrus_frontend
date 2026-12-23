@@ -67,13 +67,17 @@ function tabOf(url: string): Tab {
                             <span>{{ texts.refresh }}</span>
                         </button>
                         @if (canWrite() && tab() === "people") {
-                            <a [class]="primaryClasses" routerLink="/personas/nueva" data-testid="add-person">
+                            <a [class]="primaryClasses" routerLink="/contactos/nueva" data-testid="add-person">
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
                                 <span>{{ texts.addPerson }}</span>
                             </a>
                         }
                         @if (canWrite() && tab() === "debts") {
-                            <a [class]="primaryClasses" routerLink="/personas/deudas/nueva" data-testid="register-debt">
+                            <a
+                                [class]="primaryClasses"
+                                routerLink="/contactos/deudas/nueva"
+                                data-testid="register-debt"
+                            >
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                                 <span>{{ texts.registerDebt }}</span>
                             </a>
@@ -139,8 +143,8 @@ export class PeopleFrameComponent {
     protected readonly tabs = computed<readonly SectionTab[]>(() => {
         const kept = this.remembered();
         return [
-            { key: "people", label: PEOPLE_TEXTS.tabPeople, path: ["/personas"], queryParams: kept.people },
-            { key: "debts", label: PEOPLE_TEXTS.tabDebts, path: ["/personas", "deudas"], queryParams: kept.debts },
+            { key: "people", label: PEOPLE_TEXTS.tabPeople, path: ["/contactos"], queryParams: kept.people },
+            { key: "debts", label: PEOPLE_TEXTS.tabDebts, path: ["/contactos", "deudas"], queryParams: kept.debts },
         ];
     });
     protected readonly canWrite = computed(() => canWritePeople(this.auth.role()));

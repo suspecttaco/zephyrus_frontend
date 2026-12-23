@@ -162,7 +162,7 @@ const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface-vari
                             @if (canWrite()) {
                                 <a
                                     [class]="primaryClasses"
-                                    routerLink="/personas/deudas/nueva"
+                                    routerLink="/contactos/deudas/nueva"
                                     data-testid="empty-register-debt"
                                     >{{ registerLabel }}</a
                                 >
