@@ -23,6 +23,7 @@ export { DateFieldComponent } from "./form-field/date-field.component";
 export { SelectFieldComponent, type SelectOption } from "./form-field/select-field.component";
 export { PasswordFieldComponent } from "./form-field/password-field.component";
 export { TextFieldComponent } from "./form-field/text-field.component";
+export { TextareaFieldComponent } from "./form-field/textarea-field.component";
 export {
     addCivilDays,
     civilDaysBetween,

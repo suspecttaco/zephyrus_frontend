@@ -11,7 +11,10 @@ export type ModalEvent =
     | { type: "movement-removed"; id: string }
     | { type: "recurring-saved"; id: string }
     | { type: "recurring-removed"; id: string }
-    | { type: "recurring-confirmed"; id: string };
+    | { type: "recurring-confirmed"; id: string }
+    | { type: "group-saved"; id: string }
+    | { type: "member-saved"; id: string }
+    | { type: "expense-saved"; id: string };
 
 export type ModalEventType = ModalEvent["type"];
 

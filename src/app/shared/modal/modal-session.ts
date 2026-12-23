@@ -2,7 +2,7 @@ import { signal } from "@angular/core";
 import type { ParamMap } from "@angular/router";
 import type { ModalEvent } from "./modal-outcome.service";
 
-export type ModalSize = "xl" | "2xl";
+export type ModalSize = "lg" | "xl" | "2xl";
 
 export interface ModalHost {
     requestClose(): Promise<void>;

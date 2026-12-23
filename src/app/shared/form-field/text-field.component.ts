@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { FieldBase } from "./field-base";
 
 @Component({
@@ -9,13 +9,14 @@ import { FieldBase } from "./field-base";
         <input
             #control
             [id]="inputId"
-            [class]="inputClasses()"
+            [class]="classes()"
             [type]="type()"
             [value]="value()"
             [disabled]="disabled()"
             [attr.autocomplete]="autocomplete() ?? null"
             [attr.inputmode]="inputmode() ?? null"
             [attr.placeholder]="placeholder() ?? null"
+            [attr.maxlength]="maxlength() ?? null"
             [attr.aria-invalid]="showErrors() ? 'true' : null"
             [attr.aria-describedby]="describedBy()"
             [class.zx-field-shake]="shaking()"
@@ -46,4 +47,12 @@ export class TextFieldComponent extends FieldBase {
     readonly type = input<"text" | "email">("text");
     readonly autocomplete = input<string>();
     readonly inputmode = input<"numeric" | "decimal">();
+    readonly maxlength = input<number>();
+    readonly mono = input(false);
+
+    protected readonly classes = computed(() =>
+        this.mono()
+            ? this.inputClasses().replace("font-body text-body-md", "font-mono text-mono-md")
+            : this.inputClasses(),
+    );
 }
