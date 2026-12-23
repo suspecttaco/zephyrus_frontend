@@ -284,6 +284,9 @@ export class DashboardPageComponent {
                 "recurring-confirmed",
                 "group-saved",
                 "expense-saved",
+                "settlement-saved",
+                "household-debt-saved",
+                "personal-debt-saved",
             ],
             () => {
                 this.store.load(this.days());

@@ -1,7 +1,7 @@
 import { Injectable, effect, inject, signal, untracked } from "@angular/core";
 import { AuthService } from "@app/core/auth";
 import { LIVE_ANY, liveRefresh } from "@app/core/realtime";
-import { Block } from "@app/shared";
+import { Block, onModalOutcome } from "@app/shared";
 import { PeopleApi } from "./people-api.service";
 import type { DebtSummary } from "./people-model";
 
@@ -34,6 +34,9 @@ export class PeopleOverview {
             reload: () => {
                 this.refreshSilently();
             },
+        });
+        onModalOutcome(["contact-saved", "personal-debt-saved"], () => {
+            this.refreshAll();
         });
     }
 

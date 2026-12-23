@@ -10,6 +10,7 @@ import {
     DatePipe,
     ErrorStateComponent,
     formatMoney,
+    modalLink,
     MoneyPipe,
     NOW,
     TIME_ZONE,
@@ -195,8 +196,9 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
                         <div class="flex items-center justify-start border-t border-outline-variant pt-gutter-sm">
                             <a
                                 [class]="debtLinkClasses"
-                                routerLink="/contactos/deudas/nueva"
-                                [queryParams]="{ origen: 'compra', compra: data.id }"
+                                [routerLink]="debtLink(data.id)"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 data-testid="register-debt"
                                 >{{ texts.registerDebt }}</a
                             >
@@ -232,6 +234,8 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
     `,
 })
 export class InstallmentDetailPageComponent {
+    protected readonly debtLink = (purchaseId: string) =>
+        modalLink("deuda-personal", "nueva", { origen: "compra", compra: purchaseId });
     private readonly installments = inject(InstallmentsApi);
     private readonly accounts = inject(AccountsApi);
     private readonly auth = inject(AuthService);

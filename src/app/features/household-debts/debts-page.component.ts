@@ -3,7 +3,7 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
-import { AlertComponent, EmptyStateComponent, ErrorStateComponent, HeaderContext } from "@app/shared";
+import { AlertComponent, EmptyStateComponent, ErrorStateComponent, HeaderContext, modalLink } from "@app/shared";
 import { BackToGroupComponent } from "../groups/back-to-group.component";
 import { GroupPanelLink } from "../groups/group-panel-link.service";
 import { contextFor, roleStateOf } from "./debts-context";
@@ -83,7 +83,13 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
                                 <span>{{ texts.refresh }}</span>
                             </button>
                             @if (ctx().canWrite) {
-                                <a [class]="primaryClasses" routerLink="/deudas/nueva" data-testid="register-debt">
+                                <a
+                                    [class]="primaryClasses"
+                                    [routerLink]="debtLink"
+                                    [relativeTo]="null"
+                                    queryParamsHandling="preserve"
+                                    data-testid="register-debt"
+                                >
                                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                                     <span>{{ texts.registerDebt }}</span>
                                 </a>
@@ -136,6 +142,7 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
     `,
 })
 export class DebtsPageComponent {
+    protected readonly debtLink = modalLink("deuda-hogar", "nueva");
     private readonly auth = inject(AuthService);
     private readonly directory = inject(MemberDirectory);
     private readonly route = inject(ActivatedRoute);

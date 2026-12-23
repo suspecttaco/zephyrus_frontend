@@ -13,7 +13,7 @@ import {
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
-import { buttonClasses, EmptyStateComponent, ErrorStateComponent } from "@app/shared";
+import { buttonClasses, EmptyStateComponent, ErrorStateComponent, modalLink } from "@app/shared";
 import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { canWritePeople, summaryEntry } from "./people-model";
 import { PeopleOverview } from "./people-overview.service";
@@ -125,7 +125,9 @@ const SEARCH =
                             @if (canWrite()) {
                                 <a
                                     [class]="primaryClasses"
-                                    routerLink="/contactos/nueva"
+                                    [routerLink]="contactLink"
+                                    [relativeTo]="null"
+                                    queryParamsHandling="preserve"
                                     data-testid="empty-add-person"
                                     >{{ addLabel }}</a
                                 >
@@ -170,6 +172,7 @@ const SEARCH =
     `,
 })
 export class PeopleListPageComponent {
+    protected readonly contactLink = modalLink("contacto", "nuevo");
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
     private readonly auth = inject(AuthService);

@@ -13,6 +13,7 @@ import {
     type BlockState,
 } from "@app/shared";
 import { personOf, plainName, type Person } from "./people";
+import { settleLink } from "./settlements-params";
 import { SettlementsSkeletonComponent } from "./settlements-skeleton.component";
 import { SETTLEMENT_TEXTS } from "./settlements-texts";
 
@@ -95,8 +96,9 @@ interface PairView {
                                     <a
                                         class="col-start-3 row-span-2 row-start-1 inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-primary px-gutter-md font-label text-label-md text-on-primary transition duration-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 md:col-start-4 md:row-span-1 md:row-start-auto md:min-h-9"
                                         data-testid="pair-settle"
-                                        routerLink="/liquidaciones/nueva"
-                                        [queryParams]="row.query"
+                                        [routerLink]="settleLink(row.query)"
+                                        [relativeTo]="null"
+                                        queryParamsHandling="preserve"
                                         [attr.aria-label]="settleAria(row)"
                                         >{{ texts.settle }}</a
                                     >
@@ -118,6 +120,7 @@ interface PairView {
     `,
 })
 export class PairBalancesComponent {
+    protected readonly settleLink = settleLink;
     private readonly directory = inject(MemberDirectory);
     private readonly auth = inject(AuthService);
 

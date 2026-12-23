@@ -1,6 +1,6 @@
-import type { Routes } from "@angular/router";
+import type { ActivatedRouteSnapshot, Routes } from "@angular/router";
+import { matrixParams, redirectToModal } from "@app/shared";
 import { DebtDetailPageComponent } from "./debt-detail-page.component";
-import { DebtFormPageComponent } from "./debt-form-page.component";
 import { DebtsListPageComponent } from "./debts-list-page.component";
 import { DebtsListState } from "./debts-list-state.service";
 import { PeopleFrameComponent } from "./people-frame.component";
@@ -8,11 +8,14 @@ import { PeopleListPageComponent } from "./people-list-page.component";
 import { PeopleListState } from "./people-list-state.service";
 import { PeopleOverview } from "./people-overview.service";
 import { PEOPLE_TEXTS } from "./people-texts";
-import { peopleWriteGuard, unsavedDebtGuard, unsavedPersonGuard } from "./people.guards";
 import { PersonDetailPageComponent } from "./person-detail-page.component";
-import { PersonFormPageComponent } from "./person-form-page.component";
 
 const { routeTitles } = PEOPLE_TEXTS;
+
+const idOf = (route: ActivatedRouteSnapshot): string => encodeURIComponent(route.paramMap.get("id") ?? "");
+
+// Los enlaces anteriores a los formularios traían el contexto en la query: ahora viaja en el modal.
+const DEBT_QUERY = ["persona", "origen", "movimiento", "cuenta", "compra"] as const;
 
 export const PEOPLE_ROUTES: Routes = [
     {
@@ -38,28 +41,46 @@ export const PEOPLE_ROUTES: Routes = [
     },
     {
         path: "nueva",
-        title: routeTitles.newPerson,
-        component: PersonFormPageComponent,
-        data: { readOnly: "person" },
-        canActivate: [peopleWriteGuard],
-        canDeactivate: [unsavedPersonGuard],
+        canActivate: [
+            redirectToModal(
+                (route) => ({
+                    primary: "/contactos",
+                    modal: `contacto/nuevo${matrixParams({ volver: route.queryParamMap.get("volver") })}`,
+                }),
+                ["volver"],
+            ),
+        ],
+        children: [],
     },
     {
         path: "deudas/nueva",
-        title: routeTitles.newDebt,
-        component: DebtFormPageComponent,
-        data: { readOnly: "debt" },
-        canActivate: [peopleWriteGuard],
-        canDeactivate: [unsavedDebtGuard],
+        canActivate: [
+            redirectToModal(
+                (route) => ({
+                    primary: "/contactos/deudas",
+                    modal: `deuda-personal/nueva${matrixParams({
+                        persona: route.queryParamMap.get("persona"),
+                        origen: route.queryParamMap.get("origen"),
+                        movimiento: route.queryParamMap.get("movimiento"),
+                        cuenta: route.queryParamMap.get("cuenta"),
+                        compra: route.queryParamMap.get("compra"),
+                    })}`,
+                }),
+                DEBT_QUERY,
+            ),
+        ],
+        children: [],
     },
     { path: "deudas/:id", title: routeTitles.debtDetail, component: DebtDetailPageComponent },
     {
         path: ":id/editar",
-        title: routeTitles.editPerson,
-        component: PersonFormPageComponent,
-        data: { readOnly: "person" },
-        canActivate: [peopleWriteGuard],
-        canDeactivate: [unsavedPersonGuard],
+        canActivate: [
+            redirectToModal((route) => ({
+                primary: `/contactos/${idOf(route)}`,
+                modal: `contacto/${idOf(route)}/editar`,
+            })),
+        ],
+        children: [],
     },
     { path: ":id", title: routeTitles.person, component: PersonDetailPageComponent },
     { path: "**", redirectTo: "" },

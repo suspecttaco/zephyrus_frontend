@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { toSignal } from "@angular/core/rxjs-interop";
 import { NavigationEnd, Router, RouterLink, RouterOutlet, type Params } from "@angular/router";
 import { AuthService } from "@app/core/auth";
-import { AlertComponent, SectionTabsComponent, type SectionTab } from "@app/shared";
+import { AlertComponent, SectionTabsComponent, type SectionTab, modalLink } from "@app/shared";
 import { filter, map } from "rxjs";
 import { canWritePeople } from "./people-model";
 import { PeopleOverview } from "./people-overview.service";
@@ -67,7 +67,13 @@ function tabOf(url: string): Tab {
                             <span>{{ texts.refresh }}</span>
                         </button>
                         @if (canWrite() && tab() === "people") {
-                            <a [class]="primaryClasses" routerLink="/contactos/nueva" data-testid="add-person">
+                            <a
+                                [class]="primaryClasses"
+                                [routerLink]="contactLink"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
+                                data-testid="add-person"
+                            >
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
                                 <span>{{ texts.addPerson }}</span>
                             </a>
@@ -75,7 +81,9 @@ function tabOf(url: string): Tab {
                         @if (canWrite() && tab() === "debts") {
                             <a
                                 [class]="primaryClasses"
-                                routerLink="/contactos/deudas/nueva"
+                                [routerLink]="debtLink"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 data-testid="register-debt"
                             >
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
@@ -121,6 +129,8 @@ function tabOf(url: string): Tab {
     `,
 })
 export class PeopleFrameComponent {
+    protected readonly contactLink = modalLink("contacto", "nuevo");
+    protected readonly debtLink = modalLink("deuda-personal", "nueva");
     private readonly router = inject(Router);
     private readonly auth = inject(AuthService);
     private readonly url = toSignal(

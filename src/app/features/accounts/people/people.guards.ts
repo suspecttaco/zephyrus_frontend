@@ -1,7 +1,7 @@
 import { inject } from "@angular/core";
 import { Router, type CanActivateFn } from "@angular/router";
 import { AuthService } from "@app/core/auth";
-import { createUnsavedChangesGuard, ToastService, type UnsavedChangesTexts } from "@app/shared";
+import { ToastService } from "@app/shared";
 import { canWritePeople } from "./people-model";
 import { PEOPLE_TEXTS } from "./people-texts";
 
@@ -17,20 +17,3 @@ export const peopleWriteGuard: CanActivateFn = (route) => {
     });
     return inject(Router).createUrlTree(forDebt ? ["/contactos/deudas"] : ["/contactos"]);
 };
-
-const PERSON_DISCARD: UnsavedChangesTexts = {
-    discardTitle: PEOPLE_TEXTS.person.discardTitle,
-    discardMessage: PEOPLE_TEXTS.person.discardMessage,
-    discardConfirm: PEOPLE_TEXTS.person.discardConfirm,
-    discardCancel: PEOPLE_TEXTS.person.discardCancel,
-};
-
-const DEBT_DISCARD: UnsavedChangesTexts = {
-    discardTitle: PEOPLE_TEXTS.form.discardTitle,
-    discardMessage: PEOPLE_TEXTS.form.discardMessage,
-    discardConfirm: PEOPLE_TEXTS.form.discardConfirm,
-    discardCancel: PEOPLE_TEXTS.form.discardCancel,
-};
-
-export const unsavedPersonGuard = createUnsavedChangesGuard(PERSON_DISCARD);
-export const unsavedDebtGuard = createUnsavedChangesGuard(DEBT_DISCARD);

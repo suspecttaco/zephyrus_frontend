@@ -15,6 +15,7 @@ import {
     type BlockState,
 } from "@app/shared";
 import { personOf, type Person } from "./people";
+import { settleLink } from "./settlements-params";
 import { SettlementsSkeletonComponent } from "./settlements-skeleton.component";
 import { SETTLEMENT_TEXTS } from "./settlements-texts";
 
@@ -106,8 +107,9 @@ interface PlanView {
                                             <a
                                                 class="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-primary px-gutter-md font-label text-label-md text-on-primary transition duration-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 md:min-h-9"
                                                 data-testid="plan-settle"
-                                                routerLink="/liquidaciones/nueva"
-                                                [queryParams]="row.query"
+                                                [routerLink]="settleLink(row.query)"
+                                                [relativeTo]="null"
+                                                queryParamsHandling="preserve"
                                                 >{{ texts.planSettle(money(settleAmount(row))) }}</a
                                             >
                                         }
@@ -162,6 +164,7 @@ interface PlanView {
     `,
 })
 export class SettlePlanComponent {
+    protected readonly settleLink = settleLink;
     private readonly directory = inject(MemberDirectory);
     private readonly auth = inject(AuthService);
     private readonly document = inject(DOCUMENT);

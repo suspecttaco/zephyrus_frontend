@@ -12,4 +12,24 @@ export const householdModalRoutes: Routes = [
         outlet: "modal",
         loadChildren: () => import("./group-expenses/expense-modal.routes"),
     },
+    {
+        path: "liquidacion",
+        outlet: "modal",
+        loadChildren: () => import("./settlements/settlement-modal.routes"),
+    },
+    {
+        path: "deuda-hogar",
+        outlet: "modal",
+        loadChildren: () => import("./household-debts/debt-modal.routes"),
+    },
+    {
+        path: "deuda-personal",
+        outlet: "modal",
+        loadChildren: () => import("./accounts/people/personal-debt-modal.routes"),
+    },
+    {
+        path: "contacto",
+        outlet: "modal",
+        loadChildren: () => import("./accounts/people/contact-modal.routes"),
+    },
 ];

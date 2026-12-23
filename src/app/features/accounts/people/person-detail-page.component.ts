@@ -28,6 +28,8 @@ import {
     MoneyPipe,
     SkeletonComponent,
     ValueFlashDirective,
+    modalLink,
+    onModalOutcome,
 } from "@app/shared";
 import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { DebtRowComponent } from "./debt-row.component";
@@ -152,8 +154,9 @@ const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").t
                                 @if (!contact.archived) {
                                     <a
                                         [class]="primaryClasses"
-                                        routerLink="/contactos/deudas/nueva"
-                                        [queryParams]="{ persona: contact.id }"
+                                        [routerLink]="debtLink(contact.id)"
+                                        [relativeTo]="null"
+                                        queryParamsHandling="preserve"
                                         data-testid="register-debt"
                                     >
                                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
@@ -163,7 +166,9 @@ const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").t
                                     </a>
                                     <a
                                         [class]="outlineClasses"
-                                        [routerLink]="['/contactos', contact.id, 'editar']"
+                                        [routerLink]="editLink(contact.id)"
+                                        [relativeTo]="null"
+                                        queryParamsHandling="preserve"
                                         data-testid="edit-person"
                                         >{{ texts.edit }}</a
                                     >
@@ -382,6 +387,8 @@ const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").t
     `,
 })
 export class PersonDetailPageComponent {
+    protected readonly debtLink = (id: string) => modalLink("deuda-personal", "nueva", { persona: id });
+    protected readonly editLink = (id: string) => modalLink("contacto", id, "editar");
     private readonly api = inject(PeopleApi);
     private readonly auth = inject(AuthService);
     private readonly router = inject(Router);
@@ -496,6 +503,9 @@ export class PersonDetailPageComponent {
                     this.refreshSilently();
                 },
             });
+            onModalOutcome(["contact-saved", "personal-debt-saved"], () => {
+                this.refreshSilently();
+            });
         }
     }
 
@@ -604,6 +614,9 @@ export class PersonDetailPageComponent {
     }
 
     private refreshSilently(): void {
+        if (this.person.state().status === "ready") {
+            this.person.refresh(this.api.contact(this.personId));
+        }
         if (this.summary.state().status === "ready") {
             this.summary.refresh(this.api.summary());
         }

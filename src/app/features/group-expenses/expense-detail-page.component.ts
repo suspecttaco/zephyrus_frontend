@@ -114,8 +114,9 @@ function isMissing(error: unknown): boolean {
                             </a>
                             <a
                                 [class]="primaryActionClasses"
-                                routerLink="/deudas/nueva"
-                                [queryParams]="{ gasto: data.id }"
+                                [routerLink]="debtLink"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 data-testid="register-debt"
                             >
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
@@ -378,6 +379,7 @@ export class ExpenseDetailPageComponent {
         })),
     );
     protected readonly editLink = modalLink("gasto-grupo", this.expenseId, "editar");
+    protected readonly debtLink = modalLink("deuda-hogar", "nueva", { gasto: this.expenseId });
     protected readonly partsTotal = computed(() =>
         (this.expense()?.participations ?? []).reduce((sum, part) => sum + part.amountInCents, 0),
     );
@@ -394,6 +396,11 @@ export class ExpenseDetailPageComponent {
         });
         onModalOutcome(["expense-saved"], (event) => {
             if (event.id === this.expenseId && !this.gone()) {
+                void this.fetch(true);
+            }
+        });
+        onModalOutcome(["household-debt-saved"], () => {
+            if (!this.gone()) {
                 void this.fetch(true);
             }
         });

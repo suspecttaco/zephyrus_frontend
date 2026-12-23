@@ -21,6 +21,7 @@ import {
     ErrorStateComponent,
     leavePane,
     type SelectOption,
+    modalLink,
 } from "@app/shared";
 import { MovementsPagerComponent } from "../movements/movements-pager.component";
 import { DebtRowComponent } from "./debt-row.component";
@@ -162,7 +163,9 @@ const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface-vari
                             @if (canWrite()) {
                                 <a
                                     [class]="primaryClasses"
-                                    routerLink="/contactos/deudas/nueva"
+                                    [routerLink]="debtLink"
+                                    [relativeTo]="null"
+                                    queryParamsHandling="preserve"
                                     data-testid="empty-register-debt"
                                     >{{ registerLabel }}</a
                                 >
@@ -197,6 +200,7 @@ const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface-vari
     `,
 })
 export class DebtsListPageComponent {
+    protected readonly debtLink = modalLink("deuda-personal", "nueva");
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
     private readonly auth = inject(AuthService);

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, un
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ActiveGroup } from "@app/core/groups";
-import { buttonClasses, EmptyStateComponent, ErrorStateComponent } from "@app/shared";
+import { buttonClasses, EmptyStateComponent, ErrorStateComponent, modalLink } from "@app/shared";
 import { MovementsPagerComponent } from "../accounts/movements/movements-pager.component";
 import { DebtRowComponent } from "./debt-row.component";
 import type { DebtsContext } from "./debts-context";
@@ -70,7 +70,13 @@ const MAX_STAGGER = 8;
                             [message]="texts.emptyListMessage"
                         >
                             @if (ctx().canWrite) {
-                                <a [class]="primaryClasses" routerLink="/deudas/nueva">{{ texts.registerDebt }}</a>
+                                <a
+                                    [class]="primaryClasses"
+                                    [routerLink]="debtLink"
+                                    [relativeTo]="null"
+                                    queryParamsHandling="preserve"
+                                    >{{ texts.registerDebt }}</a
+                                >
                             }
                         </zx-empty-state>
                     }
@@ -102,6 +108,7 @@ const MAX_STAGGER = 8;
     `,
 })
 export class DebtsListComponent {
+    protected readonly debtLink = modalLink("deuda-hogar", "nueva");
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
     private readonly active = inject(ActiveGroup);

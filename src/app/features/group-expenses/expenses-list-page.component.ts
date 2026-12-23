@@ -378,7 +378,7 @@ export class ExpensesListPageComponent {
             }
         };
         liveRefresh({ kinds: ["balance"], scope: () => this.active.activeId(), reload });
-        onModalOutcome(["expense-saved"], reload);
+        onModalOutcome(["expense-saved", "household-debt-saved"], reload);
     }
 
     protected stagger(index: number): number {

@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, input, output } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { AvatarComponent, BadgeComponent, MoneyPipe, ValueFlashDirective } from "@app/shared";
+import { AvatarComponent, BadgeComponent, MoneyPipe, ValueFlashDirective, modalLink } from "@app/shared";
 import type { Contact, SummaryContact } from "./people-model";
 import { PEOPLE_TEXTS } from "./people-texts";
 import { PersonActionsComponent, type PersonActed } from "./person-actions.component";
@@ -82,8 +82,9 @@ const LINK =
                         } @else {
                             <a
                                 [class]="linkClasses"
-                                routerLink="/contactos/deudas/nueva"
-                                [queryParams]="{ persona: contact().id }"
+                                [routerLink]="debtLink()"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 [attr.aria-label]="texts.registerDebtFor(contact().name)"
                                 data-testid="register-debt-person"
                                 >{{ registerLabel }}</a
@@ -105,4 +106,5 @@ export class PersonRowComponent {
     protected readonly texts = PEOPLE_TEXTS.list;
     protected readonly linkClasses = LINK;
     protected readonly registerLabel = PEOPLE_TEXTS.registerDebt;
+    protected readonly debtLink = computed(() => modalLink("deuda-personal", "nueva", { persona: this.contact().id }));
 }

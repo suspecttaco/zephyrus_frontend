@@ -180,8 +180,9 @@ const CHIP = "items-center rounded-full px-gutter-sm py-0.5 font-label text-labe
                             <a
                                 class="min-h-11 text-on-surface md:min-h-0 md:hover:text-primary"
                                 [class]="action"
-                                routerLink="/contactos/deudas/nueva"
-                                [queryParams]="registerDebtParams()"
+                                [routerLink]="registerDebtLink()"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
                                 [attr.aria-label]="texts.registerDebtLabel + ': ' + view().title"
                                 data-testid="register-debt"
                             >
@@ -359,11 +360,13 @@ export class AccountMovementRowComponent {
         const movement = this.movement();
         return movement.type === "EXPENSE" && movement.cashLoan === null && movement.destinationAccountId === null;
     });
-    protected readonly registerDebtParams = computed(() => ({
-        origen: "movimiento",
-        movimiento: this.movement().id,
-        cuenta: this.movement().accountId,
-    }));
+    protected readonly registerDebtLink = computed(() =>
+        modalLink("deuda-personal", "nueva", {
+            origen: "movimiento",
+            movimiento: this.movement().id,
+            cuenta: this.movement().accountId,
+        }),
+    );
     protected readonly reasonId = computed(() => `movement-reason-${this.movement().id}`);
     // La ruta del PUT lleva la cuenta dueña del movimiento, también al editarlo desde la cuenta destino de una transferencia.
     protected readonly editLink = computed(() =>

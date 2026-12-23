@@ -68,7 +68,7 @@ export class BalancesState {
                 this.refreshAll();
             },
         });
-        onModalOutcome(["expense-saved"], () => {
+        onModalOutcome(["expense-saved", "settlement-saved", "household-debt-saved"], () => {
             this.refreshAll();
         });
     }

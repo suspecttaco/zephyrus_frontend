@@ -30,6 +30,7 @@ import {
     TIME_ZONE,
     ToastService,
     ValueFlashDirective,
+    onModalOutcome,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import type { Account } from "../account-model";
@@ -381,6 +382,9 @@ export class DebtDetailPageComponent {
                 reload: () => {
                     this.refreshSilently();
                 },
+            });
+            onModalOutcome(["contact-saved", "personal-debt-saved"], () => {
+                this.refreshSilently();
             });
         }
     }

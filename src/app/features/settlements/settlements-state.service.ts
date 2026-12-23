@@ -5,7 +5,7 @@ import { BalancesApi, type DebtPayment, type DirectBalance } from "@app/core/bal
 import { ActiveGroup } from "@app/core/groups";
 import { liveRefresh } from "@app/core/realtime";
 import { SettlementsApi, type SettlementPage, type SettlementsQuery } from "@app/core/settlements";
-import { Block } from "@app/shared";
+import { Block, onModalOutcome } from "@app/shared";
 import { map } from "rxjs";
 
 export type SettlementsBlock = "direct" | "plan" | "list";
@@ -48,6 +48,9 @@ export class SettlementsState {
             reload: () => {
                 this.refreshAll();
             },
+        });
+        onModalOutcome(["settlement-saved"], () => {
+            this.refreshAll();
         });
     }
 

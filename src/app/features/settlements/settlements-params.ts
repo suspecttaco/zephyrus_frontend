@@ -1,4 +1,5 @@
 import { isUuid } from "@app/core/groups";
+import { modalLink } from "@app/shared";
 
 export type ListView = "pendientes" | "cerradas";
 export type Participation = "todas" | "pago" | "cobro";
@@ -66,6 +67,21 @@ export function serializeFormParams(params: FormParams): Record<string, string |
         monto: params.amountInCents === null ? null : String(params.amountInCents),
         modo: params.mode === "saldar" ? null : params.mode,
     };
+}
+
+export interface SettleQuery {
+    de: string;
+    a: string;
+    monto?: number;
+}
+
+// Con `[relativeTo]="null"` abre el modal de pago sobre la vista actual: el par y el monto viajan como parámetros de matriz.
+export function settleLink(query: SettleQuery | null) {
+    return modalLink("liquidacion", "nueva", {
+        de: query?.de ?? "",
+        a: query?.a ?? "",
+        ...(query?.monto === undefined ? {} : { monto: String(query.monto) }),
+    });
 }
 
 export function clampPage(page: number, totalPages: number): number {
