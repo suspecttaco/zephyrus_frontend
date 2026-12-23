@@ -1,4 +1,5 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import { GROUP_DISCARD_TEXTS } from "./group-discard-texts";
 
 const NAME_REQUIRED = "Escribe el nombre del grupo.";
 const USER_ID_INVALID = "Escribe el identificador completo, como aparece en el perfil de la persona.";
@@ -46,7 +47,11 @@ export const GROUP_TEXTS = {
     formCreateTitle: "Nuevo grupo",
     formCreateSubtitle: "Quien crea el grupo queda como su administrador.",
     formEditTitle: "Editar grupo",
+    formEditSubtitle: (group: string) => `Actualiza el nombre o la descripción de ${group}.`,
+    noAccessTitle: "No puedes editar este grupo",
     name: "Nombre",
+    namePlaceholder: "Ej. Familia Gómez",
+    descriptionPlaceholder: "Notas o propósito del grupo",
     nameHint: "Hasta 200 caracteres.",
     description: "Descripción",
     descriptionHint: "Opcional, hasta 1000 caracteres.",
@@ -60,10 +65,7 @@ export const GROUP_TEXTS = {
     nameRequired: NAME_REQUIRED,
     noChanges: "Cambia al menos un dato.",
     onlyAdminEdit: "Solo el administrador del grupo puede editarlo.",
-    discardTitle: "¿Descartar los cambios?",
-    discardMessage: "Los cambios que hiciste en el grupo no se han guardado.",
-    discardConfirm: "Descartar",
-    discardCancel: "Seguir editando",
+    ...GROUP_DISCARD_TEXTS,
 
     detailKicker: "Hogar · Grupo familiar",
     backToList: "Volver a grupos",
@@ -102,6 +104,8 @@ export const GROUP_TEXTS = {
     memberFormTitle: "Agregar miembro",
     memberFormSubtitle: (group: string) => `Se agregará a ${group}.`,
     person: "Identificador de la persona",
+    personPlaceholder: "Ej. usr_9f3a...",
+    noAccessAddTitle: "No puedes agregar miembros",
     personHint: "Pídele que lo copie desde su Perfil.",
     personPick: "Persona",
     personPickEmpty: "Elige a una persona",

@@ -1,5 +1,6 @@
 import type { ValidationMessageSet } from "@app/core/api";
 import { formatMoney } from "@app/shared";
+import { EXPENSE_DISCARD_TEXTS } from "./expense-discard-texts";
 
 const DESCRIPTION_REQUIRED = "Escribe la descripción del gasto.";
 const AMOUNT_INVALID = "Escribe un monto mayor que cero.";
@@ -77,6 +78,9 @@ export const EXPENSE_TEXTS = {
     formTitle: "Registrar gasto compartido",
     formSubtitle: (household: string) => `Se registrará en ${household}.`,
     description: "Descripción",
+    descriptionPlaceholder: "Ej. Súper de la quincena",
+    registerBlockedTitle: "No puedes registrar gastos",
+    editBlockedTitle: "No puedes editar este gasto",
     amount: "Monto total",
     categoryField: "Categoría",
     categoryPlaceholder: "Elige una categoría",
@@ -134,10 +138,7 @@ export const EXPENSE_TEXTS = {
     editReadOnlyNotice: "No puedes editar este gasto con tu rol en el hogar.",
     unknownResult: "No sabemos si el gasto se guardó. Revisa la lista antes de volver a intentarlo.",
     viewExpenses: "Ver gastos",
-    discardTitle: "¿Descartar el gasto?",
-    discardMessage: "Los datos que escribiste no se han guardado.",
-    discardConfirm: "Descartar",
-    discardCancel: "Seguir editando",
+    ...EXPENSE_DISCARD_TEXTS,
 
     splitTitle: "División",
     splitTypeLabel: "Tipo de división",

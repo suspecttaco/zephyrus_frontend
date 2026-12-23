@@ -1,13 +1,16 @@
+import { vi } from "vitest";
+import { DIALOG_DATA } from "@angular/cdk/dialog";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
-import { provideHttpClientTesting, type HttpTestingController } from "@angular/common/http/testing";
-import { signal, type EnvironmentProviders, type Provider } from "@angular/core";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { signal, type EnvironmentProviders, type Provider, type Type } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { convertToParamMap, provideRouter } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
 import { HOUSEHOLD_STORAGE } from "@app/core/groups";
 import { ANA_ID, groupPage } from "@app/core/groups/group-fixtures";
 import type { Group } from "@app/core/groups";
-import { ConfirmDialogService } from "@app/shared";
+import { ConfirmDialogService, ModalSession } from "@app/shared";
 import { queryInput } from "@app/testing/dom";
 
 export const API = "/api/v1";
@@ -102,5 +105,36 @@ export function formView(fixture: ComponentFixture<unknown>) {
                 .map((li) => li.textContent.replace("error", "").trim());
         },
         alert: () => el.querySelector("zx-alert")?.textContent.trim() ?? null,
+    };
+}
+
+// Monta un diálogo de formulario dentro de un marco de modal simulado: la sesión expone `requestClose` y `complete` como espías.
+export function mountDialog<T>(
+    component: Type<T>,
+    params: Record<string, string> = {},
+    role: GlobalRole = "MEMBER",
+    providers: (Provider | EnvironmentProviders)[] = [],
+) {
+    const requestClose = vi.fn().mockResolvedValue(undefined);
+    const complete = vi.fn().mockResolvedValue(undefined);
+    const session = new ModalSession(convertToParamMap(params), "xl", "t", "d", { requestClose, complete });
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([]),
+            ...baseProviders(testAuth(role), vi.fn()),
+            { provide: DIALOG_DATA, useValue: { session } },
+            ...providers,
+        ],
+    });
+    const fixture = TestBed.createComponent(component);
+    document.body.append(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+    return {
+        fixture,
+        session,
+        requestClose,
+        complete,
+        http: TestBed.inject(HttpTestingController),
+        ...formView(fixture),
     };
 }
