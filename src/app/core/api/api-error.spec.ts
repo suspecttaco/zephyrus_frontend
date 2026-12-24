@@ -1,3 +1,4 @@
+import { isAccountRejectionReason } from "./account-rejection";
 import { ApiError, BACKEND_ERROR_CODES, isBackendErrorCode, type ApiErrorDetail } from "./api-error";
 import type { components } from "./generated/schema";
 import { ERROR_MESSAGES } from "./error-messages";
@@ -33,6 +34,17 @@ describe("ApiError", () => {
         const assignable: ApiErrorDetail = detail;
         expect(assignable.availableInCents).toBe(0);
     });
+
+    it.each(["code_required", "code_invalid_or_expired", "email_not_verified"] as const)(
+        "%s está en el esquema generado y es una causa de cuenta conocida",
+        (reason) => {
+            type SchemaDetail = NonNullable<components["schemas"]["Error"]["error"]["details"]>[number];
+            const detail = { field: "code", message: "m", reason } satisfies SchemaDetail;
+            const assignable: ApiErrorDetail = detail;
+            expect(assignable.reason).toBe(reason);
+            expect(isAccountRejectionReason(reason)).toBe(true);
+        },
+    );
 
     it("un detalle con reason del esquema generado es asignable a ApiErrorDetail", () => {
         type SchemaDetail = NonNullable<components["schemas"]["Error"]["error"]["details"]>[number];

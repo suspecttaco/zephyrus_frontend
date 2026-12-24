@@ -6,6 +6,8 @@ const OUTBOX = fileURLToPath(new URL("../../tmp/mail-outbox", import.meta.url));
 
 export const VERIFY_SUBJECT = "Confirma tu correo en Zephyrus";
 export const RESET_SUBJECT = "Restablece tu contraseña de Zephyrus";
+export const PASSWORD_CODE_SUBJECT = "Tu código para cambiar la contraseña de Zephyrus";
+export const EMAIL_CODE_SUBJECT = "Tu código para cambiar el correo de Zephyrus";
 
 interface Mail {
     to: string;
@@ -13,21 +15,30 @@ interface Mail {
     text: string;
 }
 
-async function links(to: string, subject: string): Promise<string[]> {
+async function matches(to: string, subject: string, pattern: RegExp): Promise<string[]> {
     const names = await readdir(OUTBOX).catch(() => []);
     const found: string[] = [];
     // El nombre empieza por el instante de envío: el orden alfabético es el de llegada.
     for (const name of names.filter((candidate) => candidate.endsWith(".json")).sort()) {
         const mail = JSON.parse(await readFile(`${OUTBOX}/${name}`, "utf8")) as Mail;
-        const link = /https?:\/\/\S+#token=[\w-]+/.exec(mail.text)?.[0];
-        if (mail.to === to && mail.subject === subject && link) {
-            found.push(link);
+        const match = pattern.exec(mail.text);
+        if (mail.to === to && mail.subject === subject && match) {
+            // El último grupo es lo que se busca; sin grupos, la coincidencia entera.
+            found.push(match.at(-1) ?? "");
         }
     }
     return found;
 }
 
-export async function mailedLink(to: string, subject: string): Promise<string> {
-    await expect.poll(async () => (await links(to, subject)).length).toBeGreaterThan(0);
-    return (await links(to, subject)).at(-1) ?? "";
+async function latest(to: string, subject: string, pattern: RegExp): Promise<string> {
+    await expect.poll(async () => (await matches(to, subject, pattern)).length).toBeGreaterThan(0);
+    return (await matches(to, subject, pattern)).at(-1) ?? "";
+}
+
+export function mailedLink(to: string, subject: string): Promise<string> {
+    return latest(to, subject, /https?:\/\/\S+#token=[\w-]+/);
+}
+
+export function mailedCode(to: string, subject: string): Promise<string> {
+    return latest(to, subject, /Código: (\d{6})/);
 }

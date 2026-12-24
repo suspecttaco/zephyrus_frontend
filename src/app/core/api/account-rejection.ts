@@ -6,6 +6,8 @@ export const ACCOUNT_REJECTION_REASONS = [
     "token_invalid_or_expired",
     "current_password_required",
     "current_password_incorrect",
+    "code_required",
+    "code_invalid_or_expired",
     "user_not_found",
     "email_not_verified",
 ] as const satisfies readonly NonNullable<RejectionDetailSchema["reason"]>[];

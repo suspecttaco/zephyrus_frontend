@@ -23,6 +23,7 @@ export const PROFILE_TEXTS = {
     discardCancel: "Seguir editando",
 } as const;
 
+export const EMAIL_INVALID = "Escribe un correo electrónico válido.";
 const EMAIL_FALLBACK = "Revisa tu correo electrónico.";
 
 export const PROFILE_MESSAGES: ValidationMessageSet = {
@@ -35,9 +36,9 @@ export const PROFILE_MESSAGES: ValidationMessageSet = {
         },
         email: {
             required: PROFILE_TEXTS.emailRequired,
-            invalid_type: "Escribe un correo electrónico válido.",
-            invalid_format: "Escribe un correo electrónico válido.",
-            email: "Escribe un correo electrónico válido.",
+            invalid_type: EMAIL_INVALID,
+            invalid_format: EMAIL_INVALID,
+            email: EMAIL_INVALID,
             max_length: (n) => `El correo admite hasta ${n} caracteres.`,
         },
     },

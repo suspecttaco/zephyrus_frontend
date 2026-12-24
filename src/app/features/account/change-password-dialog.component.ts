@@ -7,6 +7,7 @@ import { AlertComponent } from "@app/shared/alert/alert.component";
 import { buttonClasses, ButtonComponent } from "@app/shared/button/button.component";
 import { Countdown } from "@app/shared/countdown/countdown";
 import { PasswordFieldComponent } from "@app/shared/form-field/password-field.component";
+import { leaveItem } from "@app/shared/overlay/pane-animation";
 import { bindServerErrors } from "@app/shared/form-field/server-errors";
 import { ModalFrameComponent } from "@app/shared/modal/modal-frame.component";
 import type { ModalData } from "@app/shared/modal/modal-session";
@@ -15,8 +16,15 @@ import { firstValueFrom, timeout, TimeoutError } from "rxjs";
 import { accountRejectionOf } from "@app/shared/account/account-rejection-of";
 import { ACCOUNT_TEXTS, PASSWORD_MESSAGES } from "@app/shared/account/account-texts";
 import { EmailCooldowns } from "@app/shared/account/email-cooldown.service";
+import { injectCodeStep, requireCode } from "@app/shared/account/email-code/code-step";
+import { EmailCodeFieldComponent } from "@app/shared/account/email-code/email-code-field.component";
+import { EmailCodeRequest } from "@app/shared/account/email-code/email-code-request.service";
+import { CODE_MESSAGES, CODE_TEXTS, currentPasswordProblem } from "@app/shared/account/email-code/email-code-texts";
+import { EmailCodeWaitComponent } from "@app/shared/account/email-code/email-code-wait.component";
+import { EmailNotVerifiedComponent } from "@app/shared/account/email-code/email-not-verified.component";
 import { EmailSendStatusComponent } from "@app/shared/account/email-send-status.component";
 import { requestEmail } from "@app/shared/account/request-email";
+import { ResendVerificationComponent } from "@app/shared/account/resend-verification.component";
 
 export const CHANGE_TIMEOUT_MS = 70_000;
 const DEFAULT_RETRY_SECONDS = 60;
@@ -27,11 +35,16 @@ const DEFAULT_RETRY_SECONDS = 60;
     imports: [
         AlertComponent,
         ButtonComponent,
+        EmailCodeFieldComponent,
+        EmailCodeWaitComponent,
+        EmailNotVerifiedComponent,
         EmailSendStatusComponent,
         FormField,
         ModalFrameComponent,
         PasswordFieldComponent,
+        ResendVerificationComponent,
     ],
+    providers: [EmailCodeRequest],
     host: { class: "block" },
     template: `
         <zx-modal-frame [session]="session" [title]="texts.changeTitle" [subtitle]="texts.changeNotice">
@@ -54,6 +67,15 @@ const DEFAULT_RETRY_SECONDS = 60;
                         <span class="tabular-nums" aria-live="off" data-testid="retry-clock">{{ wait.clock() }}</span>.
                     </zx-alert>
                 }
+                @if (step.notVerified()) {
+                    <zx-email-not-verified
+                        class="zx-content-in"
+                        [message]="codeTexts.confirmForPassword(email())"
+                        (animate.leave)="leave($event)"
+                    >
+                        <zx-resend-verification />
+                    </zx-email-not-verified>
+                }
                 <zx-password-field
                     data-autofocus
                     [label]="texts.currentPassword"
@@ -66,6 +88,23 @@ const DEFAULT_RETRY_SECONDS = 60;
                     autocomplete="new-password"
                     [formField]="passwordForm.newPassword"
                 />
+                @if (code.active()) {
+                    <zx-email-code-field
+                        class="zx-content-in"
+                        [label]="codeTexts.label"
+                        [email]="email()"
+                        [cooldown]="step.cooldown()"
+                        [sent]="code.sent()"
+                        [sending]="code.sending()"
+                        [error]="code.resendError()"
+                        [announcement]="code.announcement()"
+                        [formField]="passwordForm.code"
+                        (resend)="step.resend()"
+                        (animate.leave)="leave($event)"
+                    />
+                } @else {
+                    <zx-email-code-wait [cooldown]="step.cooldown()" [offer]="true" (opened)="step.show()" />
+                }
                 <div class="flex flex-col gap-gutter-xs">
                     @if (recoveryError(); as message) {
                         <zx-alert variant="error">{{ message }}</zx-alert>
@@ -88,11 +127,11 @@ const DEFAULT_RETRY_SECONDS = 60;
                     type="submit"
                     data-testid="submit"
                     [attr.form]="formId"
-                    [blocked]="wait.active()"
+                    [blocked]="blocked()"
                     [loading]="passwordForm().submitting()"
-                    [loadingLabel]="texts.saving"
+                    [loadingLabel]="code.sending() ? codeTexts.sending : texts.saving"
                 >
-                    {{ texts.changeTitle }}
+                    {{ code.active() ? texts.changeTitle : codeTexts.continue }}
                 </button>
             </div>
         </zx-modal-frame>
@@ -104,8 +143,11 @@ export class ChangePasswordDialogComponent {
     private readonly toasts = inject(ToastService);
     private readonly cooldowns = inject(EmailCooldowns);
     protected readonly session = inject<ModalData>(DIALOG_DATA).session;
+    protected readonly code = inject(EmailCodeRequest);
 
     protected readonly texts = ACCOUNT_TEXTS;
+    protected readonly codeTexts = CODE_TEXTS;
+    protected readonly leave = leaveItem;
     protected readonly secondary = buttonClasses("secondary");
     protected readonly formId = "zx-change-password-form";
     protected readonly email = computed(() => this.auth.user()?.email ?? "");
@@ -114,24 +156,32 @@ export class ChangePasswordDialogComponent {
     protected readonly failure = signal<string | null>(null);
     protected readonly recoveryError = signal<string | null>(null);
     protected readonly requesting = signal(false);
+    protected readonly step = injectCodeStep({
+        purpose: "password",
+        code: () => this.passwordForm.code,
+        currentPassword: () => this.passwordForm.currentPassword,
+    });
+    protected readonly blocked = computed(() => this.wait.active() || this.step.limited());
     private finished = false;
-    private readonly model = signal({ currentPassword: "", newPassword: "" });
+    private readonly model = signal({ currentPassword: "", newPassword: "", code: "" });
     protected readonly passwordForm = form(this.model, (path) => {
         required(path.currentPassword, { message: ACCOUNT_TEXTS.currentRequired });
         required(path.newPassword, { message: ACCOUNT_TEXTS.newRequired });
+        requireCode(path.code, this.code);
     });
 
     hasUnsavedChanges(): boolean {
-        const { currentPassword, newPassword } = this.model();
-        return !this.finished && (currentPassword !== "" || newPassword !== "");
+        const { currentPassword, newPassword, code } = this.model();
+        return !this.finished && (currentPassword !== "" || newPassword !== "" || code !== "");
     }
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
-        if (this.wait.active()) {
+        if (this.blocked()) {
             return;
         }
         this.failure.set(null);
+        this.step.restart();
         const succeeded = await submit(this.passwordForm, {
             action: async () => this.attempt(),
             onInvalid: () => {
@@ -163,14 +213,19 @@ export class ChangePasswordDialogComponent {
 
     // La petición lleva su propia cabecera: así un 401 suyo no espera a la sustitución que ella misma ocupa.
     private async change(retry: boolean): Promise<void> {
-        const { currentPassword, newPassword } = this.model();
+        const { currentPassword, newPassword, code } = this.model();
         const token = this.auth.accessToken() ?? "";
         try {
             await this.auth.replaceSession(() =>
                 firstValueFrom(
                     this.api
                         .post("/auth/password", {
-                            body: { currentPassword, newPassword, refreshTransport: "cookie" },
+                            body: {
+                                currentPassword,
+                                newPassword,
+                                refreshTransport: "cookie",
+                                ...(this.code.active() ? { code } : {}),
+                            },
                             headers: { Authorization: `Bearer ${this.auth.accessToken() ?? token}` },
                         })
                         .pipe(timeout(CHANGE_TIMEOUT_MS)),
@@ -186,6 +241,22 @@ export class ChangePasswordDialogComponent {
     }
 
     private async attempt() {
+        if (!this.code.active()) {
+            const outcome = await this.code.advance("password", this.model().currentPassword);
+            if (outcome instanceof ApiError) {
+                return this.handle(outcome, false);
+            }
+            if (outcome === "sent") {
+                this.step.show({ sent: true });
+            }
+            if (outcome !== "not_required") {
+                return undefined;
+            }
+        }
+        return this.apply();
+    }
+
+    private async apply() {
         try {
             await this.change(true);
         } catch (caught) {
@@ -193,33 +264,47 @@ export class ChangePasswordDialogComponent {
                 this.failure.set(ACCOUNT_TEXTS.unknownResult);
                 return undefined;
             }
-            return this.handle(toApiError(caught));
+            return this.handle(toApiError(caught), true);
         }
         this.finished = true;
+        this.code.finish("password");
         this.toasts.show({ variant: "success", message: ACCOUNT_TEXTS.changed });
         await this.session.complete();
         return undefined;
     }
 
-    private handle(error: ApiError) {
+    private handle(error: ApiError, changing: boolean) {
         const reason = accountRejectionOf(error);
-        if (reason === "current_password_incorrect" || reason === "current_password_required") {
-            const message =
-                reason === "current_password_required" ? ACCOUNT_TEXTS.currentRequired : ACCOUNT_TEXTS.currentIncorrect;
-            return [{ kind: "server", fieldTree: this.passwordForm.currentPassword, message }];
+        const password = currentPasswordProblem(reason);
+        if (password !== null) {
+            return [{ kind: "server", fieldTree: this.passwordForm.currentPassword, message: password }];
+        }
+        if (reason === "email_not_verified") {
+            this.step.refuse();
+            return undefined;
+        }
+        if (reason === "code_required") {
+            this.step.show({ demanded: true });
+            return undefined;
+        }
+        if (reason === "code_invalid_or_expired") {
+            return [{ kind: "server", fieldTree: this.passwordForm.code, message: CODE_TEXTS.invalid }];
         }
         if (error.status === 429) {
             this.wait.start(error.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS);
             return undefined;
         }
         if (error.status === 400 && error.details.length > 0) {
-            const bound = bindServerErrors(error, this.passwordForm, PASSWORD_MESSAGES);
+            const bound = bindServerErrors(error, this.passwordForm, {
+                fields: { ...PASSWORD_MESSAGES.fields, ...CODE_MESSAGES.fields },
+                fieldFallbacks: { ...PASSWORD_MESSAGES.fieldFallbacks, ...CODE_MESSAGES.fieldFallbacks },
+            });
             if (bound.unbound.length > 0) {
                 this.failure.set(describeApiError(error));
             }
             return bound.errors;
         }
-        const lost = error.status === 0 || error.status >= 500;
+        const lost = changing && (error.status === 0 || error.status >= 500);
         this.failure.set(lost ? ACCOUNT_TEXTS.unknownResult : describeApiError(error));
         return undefined;
     }

@@ -29,7 +29,7 @@ describe("catálogos de la bitácora", () => {
         expectTypeOf<keyof typeof AUDIT_OUTCOME_LABELS>().toEqualTypeOf<Schemas["AuditOutcome"]>();
         expectTypeOf<keyof typeof AUDIT_OUTCOME_LABELS>().toEqualTypeOf<AuditOutcome>();
         expectTypeOf<keyof typeof AUDIT_REASON_LABELS>().toEqualTypeOf<AuditReason>();
-        expect(Object.keys(AUDIT_ACTION_LABELS)).toHaveLength(69);
+        expect(Object.keys(AUDIT_ACTION_LABELS)).toHaveLength(71);
         expect(Object.keys(AUDIT_ENTITY_LABELS)).toHaveLength(18);
         expect(Object.keys(AUDIT_OUTCOME_LABELS)).toHaveLength(5);
         expect(Object.keys(AUDIT_REASON_LABELS)).toHaveLength(10);
@@ -80,13 +80,13 @@ describe("catálogos de la bitácora", () => {
     });
 
     it("el agrupado por entidad contiene las 69 acciones, cada una bajo la entidad de su prefijo", () => {
-        expect(ACTION_GROUPS.reduce((total, group) => total + group.actions.length, 0)).toBe(69);
+        expect(ACTION_GROUPS.reduce((total, group) => total + group.actions.length, 0)).toBe(71);
         for (const group of ACTION_GROUPS) {
             expect(group.label).toBe(entityLabel(group.entity));
             for (const action of group.actions) {
                 expect(action.value.startsWith(`${group.entity}.`)).toBe(true);
             }
         }
-        expect(ACTION_GROUPS.find((group) => group.entity === "auth")?.actions).toHaveLength(14);
+        expect(ACTION_GROUPS.find((group) => group.entity === "auth")?.actions).toHaveLength(16);
     });
 });

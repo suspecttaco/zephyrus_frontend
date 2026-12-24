@@ -47,6 +47,14 @@ describe("leavePane", () => {
 });
 
 describe("leaveItem", () => {
+    it("quita la clase de entrada para que mande la de salida", () => {
+        const { target, event } = leaving();
+        target.classList.add("zx-content-in");
+        leaveItem(event);
+        expect(target.classList.contains("zx-content-in")).toBe(false);
+        expect(target.classList.contains("zx-item-out")).toBe(true);
+    });
+
     it("marca el elemento con zx-item-out y espera animationend", () => {
         const { target, animationComplete, event } = leaving();
         leaveItem(event);

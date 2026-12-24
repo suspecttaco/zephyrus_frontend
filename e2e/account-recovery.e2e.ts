@@ -10,8 +10,15 @@ import {
     storedSession,
 } from "./support/access";
 import { expectTouchTarget } from "./support/geometry";
-import { RESET_SUBJECT, VERIFY_SUBJECT, mailedLink } from "./support/mail";
-import { loginViaApi, registerViaApi, uniqueEmail, type TestUser } from "./support/users";
+import {
+    EMAIL_CODE_SUBJECT,
+    PASSWORD_CODE_SUBJECT,
+    RESET_SUBJECT,
+    VERIFY_SUBJECT,
+    mailedCode,
+    mailedLink,
+} from "./support/mail";
+import { confirmEmail, loginViaApi, registerViaApi, uniqueEmail, type TestUser } from "./support/users";
 
 const NEW_PASSWORD = "otra-clave-2";
 const SENT = "Si hay una cuenta con ese correo, te enviamos un enlace.";
@@ -202,6 +209,7 @@ test.describe("sesión iniciada", () => {
         request,
     }) => {
         const user = await registerViaApi(request);
+        await confirmEmail(request, user);
         await signIn(page, user, { remember: true });
         const other = await context.newPage();
         await other.goto("/");
@@ -219,6 +227,8 @@ test.describe("sesión iniciada", () => {
         await expect(dialog.getByText("La contraseña actual no es correcta.")).toBeVisible();
         await current.fill(user.password);
         await dialog.getByTestId("submit").click();
+        await dialog.getByLabel("Código de 6 dígitos").fill(await mailedCode(user.email, PASSWORD_CODE_SUBJECT));
+        await dialog.getByRole("button", { name: "Cambiar contraseña" }).click();
         await expect(page.getByText("Contraseña actualizada.")).toBeVisible();
         await expect(dialog).toHaveCount(0);
         await expect(page).toHaveURL("/perfil");
@@ -278,9 +288,11 @@ test.describe("sesión iniciada", () => {
         await expect(main.getByLabel("Contraseña actual")).toHaveCount(0);
         await email.fill(next);
         await main.getByLabel("Contraseña actual").fill("equivocada-9");
-        await main.getByRole("button", { name: "Guardar cambios" }).click();
+        await main.getByRole("button", { name: "Continuar" }).click();
         await expect(main.getByText("La contraseña actual no es correcta.")).toBeVisible();
         await main.getByLabel("Contraseña actual").fill(user.password);
+        await main.getByRole("button", { name: "Continuar" }).click();
+        await main.getByLabel("Código de 6 dígitos").fill(await mailedCode(user.email, EMAIL_CODE_SUBJECT));
         await main.getByRole("button", { name: "Guardar cambios" }).click();
         await expect(main.getByText("Te enviamos un correo a la dirección nueva.")).toBeVisible();
         await expect(main.getByTestId("email-status")).toContainText("Correo sin confirmar");

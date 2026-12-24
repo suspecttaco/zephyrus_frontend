@@ -77,6 +77,8 @@ export const AUDIT_ACTION_LABELS = {
     "auth.account_token_rejected": "Se rechazó un enlace de cuenta",
     "auth.password_change_failed": "Cambio de contraseña fallido",
     "auth.account_email_throttled": "Correos de cuenta limitados por demasiadas solicitudes",
+    "auth.change_code_requested": "Solicitó un código de cambio",
+    "auth.change_code_rejected": "Código de cambio rechazado",
 } as const satisfies Record<AuditAction, string>;
 
 export const AUDIT_ENTITY_LABELS = {

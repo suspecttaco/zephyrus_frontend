@@ -2,7 +2,7 @@ import { DOCUMENT } from "@angular/common";
 import { DestroyRef, Injectable, inject, signal, untracked } from "@angular/core";
 import { Countdown } from "../countdown/countdown";
 
-export type CooldownPurpose = "verify" | "reset";
+export type CooldownPurpose = "verify" | "reset" | `code-${string}`;
 export type CooldownKind = "sent" | "limited";
 
 export const RESEND_SECONDS = 60;
@@ -35,6 +35,16 @@ export class EmailCooldown {
             this.storage?.setItem(this.key, JSON.stringify({ until: Date.now() + seconds * 1000, kind }));
         } catch {
             // Sin almacenamiento la espera no sobrevive a una recarga; el servidor sigue limitando.
+        }
+    }
+
+    clear(): void {
+        this.countdown.cancel();
+        this.kindState.set(null);
+        try {
+            this.storage?.removeItem(this.key);
+        } catch {
+            // Sin almacenamiento no hay nada que borrar.
         }
     }
 

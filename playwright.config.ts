@@ -4,6 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
 // Los puertos se pueden cambiar (E2E_BACKEND_PORT, E2E_FRONTEND_PORT) para aislar la suite de otros servidores en marcha.
 const backendPort = process.env["E2E_BACKEND_PORT"] ?? "3000";
 const frontendPort = process.env["E2E_FRONTEND_PORT"] ?? "4200";
+// E2E_BACKEND_DIR permite probar contra otra copia del backend sin tocar ../backend.
+const backendDir = process.env["E2E_BACKEND_DIR"] ?? "../backend";
 const defaultPorts = backendPort === "3000" && frontendPort === "4200";
 const ci = !!process.env["CI"];
 // En tmp/ (ignorado por git y fuera de los artefactos): los correos llevan enlaces que abren cuentas.
@@ -46,7 +48,7 @@ export default defineConfig({
     webServer: [
         {
             command: "node --import tsx src/server.ts",
-            cwd: "../backend",
+            cwd: backendDir,
             url: `http://localhost:${backendPort}/api/v1/health`,
             env: {
                 PORT: backendPort,

@@ -18,6 +18,8 @@ export function leaveItem({ target, animationComplete }: AnimationCallbackEvent)
     const item = target as HTMLElement;
     item.inert = true;
     item.setAttribute("aria-hidden", "true");
+    // La entrada por fundido gana en la hoja a la de salida y animationend no llegaría.
+    item.classList.remove("zx-content-in");
     item.classList.add("zx-item-out");
     item.addEventListener("animationend", animationComplete, { once: true });
 }

@@ -4,15 +4,24 @@ import {
     Component,
     computed,
     DestroyRef,
+    effect,
     inject,
     Injector,
     signal,
+    untracked,
 } from "@angular/core";
 import { form, FormField, required, requiredError, submit, validate, type FieldTree } from "@angular/forms/signals";
 import { ApiClient, ApiError, describeApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { accountRejectionOf } from "@app/shared/account/account-rejection-of";
 import { ACCOUNT_TEXTS, PASSWORD_MESSAGES } from "@app/shared/account/account-texts";
+import { injectCodeStep, requireCode } from "@app/shared/account/email-code/code-step";
+import { EmailCodeFieldComponent } from "@app/shared/account/email-code/email-code-field.component";
+import { EmailCodeRequest } from "@app/shared/account/email-code/email-code-request.service";
+import { CODE_MESSAGES, CODE_TEXTS, currentPasswordProblem } from "@app/shared/account/email-code/email-code-texts";
+import { EmailCodeWaitComponent } from "@app/shared/account/email-code/email-code-wait.component";
+import { EmailNotVerifiedComponent } from "@app/shared/account/email-code/email-not-verified.component";
+import { leaveItem } from "@app/shared/overlay/pane-animation";
 import {
     AlertComponent,
     ButtonComponent,
@@ -24,7 +33,10 @@ import {
 import { Countdown } from "@app/shared/countdown/countdown";
 import { firstValueFrom } from "rxjs";
 import { PROFILE_FIELDS } from "./field-classes";
-import { PROFILE_MESSAGES, PROFILE_TEXTS } from "./profile-texts";
+import { EMAIL_INVALID, PROFILE_MESSAGES, PROFILE_TEXTS } from "./profile-texts";
+
+// La misma regla que aplica el servidor: un correo mal escrito no llega a pedir código.
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function focusFirstInvalid(root: FieldTree<unknown>): void {
     root().errorSummary().at(0)?.fieldTree().focusBoundControl();
@@ -33,7 +45,17 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
 @Component({
     selector: "zx-profile-form",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AlertComponent, ButtonComponent, FormField, PasswordFieldComponent, TextFieldComponent],
+    imports: [
+        AlertComponent,
+        ButtonComponent,
+        EmailCodeFieldComponent,
+        EmailCodeWaitComponent,
+        EmailNotVerifiedComponent,
+        FormField,
+        PasswordFieldComponent,
+        TextFieldComponent,
+    ],
+    providers: [EmailCodeRequest],
     host: { class: "block" },
     template: `
         <form [class]="formClasses" novalidate (submit)="onSubmit($event)">
@@ -42,6 +64,13 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
             }
             <zx-text-field [label]="texts.fullName" autocomplete="name" [formField]="profileForm.name" />
             <zx-text-field [label]="texts.email" type="email" autocomplete="email" [formField]="profileForm.email" />
+            @if (needsPassword() && step.notVerified()) {
+                <zx-email-not-verified
+                    class="zx-content-in"
+                    [message]="codeTexts.confirmForEmail(currentEmail())"
+                    (animate.leave)="leave($event)"
+                />
+            }
             @if (needsPassword()) {
                 <zx-password-field
                     class="zx-content-in"
@@ -49,7 +78,25 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                     [hint]="account.currentPasswordHint"
                     autocomplete="current-password"
                     [formField]="profileForm.currentPassword"
+                    (animate.leave)="leave($event)"
                 />
+                @if (code.active()) {
+                    <zx-email-code-field
+                        class="zx-content-in"
+                        [label]="codeTexts.label"
+                        [email]="currentEmail()"
+                        [cooldown]="step.cooldown()"
+                        [sent]="code.sent()"
+                        [sending]="code.sending()"
+                        [error]="code.resendError()"
+                        [announcement]="code.announcement()"
+                        [formField]="profileForm.code"
+                        (resend)="step.resend()"
+                        (animate.leave)="leave($event)"
+                    />
+                } @else {
+                    <zx-email-code-wait [cooldown]="step.cooldown()" [offer]="true" (opened)="step.show()" />
+                }
             }
             @if (wait.active()) {
                 <zx-alert variant="error" icon="lock_clock">
@@ -69,11 +116,11 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                     [class.sm:text-on-primary-container]="!dirty()"
                     [class.sm:hover:opacity-90]="!dirty()"
                     type="submit"
-                    [blocked]="!dirty() || wait.active()"
+                    [blocked]="!dirty() || blocked()"
                     [loading]="profileForm().submitting()"
-                    [loadingLabel]="texts.saving"
+                    [loadingLabel]="code.sending() ? codeTexts.sending : texts.saving"
                 >
-                    {{ texts.save }}
+                    {{ needsPassword() && !code.active() ? codeTexts.continue : texts.save }}
                 </button>
             </div>
         </form>
@@ -85,9 +132,12 @@ export class ProfileFormComponent {
     private readonly toasts = inject(ToastService);
 
     private readonly injector = inject(Injector);
+    protected readonly code = inject(EmailCodeRequest);
 
     protected readonly texts = PROFILE_TEXTS;
     protected readonly account = ACCOUNT_TEXTS;
+    protected readonly codeTexts = CODE_TEXTS;
+    protected readonly leave = leaveItem;
     protected readonly wait = new Countdown(inject(DestroyRef));
     protected readonly formClasses = `flex flex-col gap-3.5 sm:gap-gutter-md ${PROFILE_FIELDS}`;
     protected readonly formError = signal<string | null>(null);
@@ -95,16 +145,21 @@ export class ProfileFormComponent {
         name: this.auth.user()?.name ?? "",
         email: this.auth.user()?.email ?? "",
         currentPassword: "",
+        code: "",
     });
-    // El servidor puede saber que el correo ya se confirmó antes que esta pestaña.
-    private readonly requiredByServer = signal(false);
     private readonly newAddress = signal<string | null>(null);
     private readonly emailChanged = computed(
         () => this.model().email.trim().toLowerCase() !== this.auth.user()?.email.toLowerCase(),
     );
-    protected readonly needsPassword = computed(
-        () => this.emailChanged() && (this.auth.user()?.emailVerified === true || this.requiredByServer()),
-    );
+    protected readonly needsPassword = computed(() => this.emailChanged());
+    protected readonly currentEmail = computed(() => this.auth.user()?.email ?? "");
+    protected readonly step = injectCodeStep({
+        purpose: "email",
+        code: () => this.profileForm.code,
+        currentPassword: () => this.profileForm.currentPassword,
+        wanted: () => this.needsPassword(),
+    });
+    protected readonly blocked = computed(() => this.wait.active() || (this.needsPassword() && this.step.limited()));
     protected readonly sentToNewAddress = computed(
         () => this.newAddress() !== null && this.model().email === this.newAddress(),
     );
@@ -113,11 +168,19 @@ export class ProfileFormComponent {
             value().trim() === "" ? requiredError({ message: PROFILE_TEXTS.nameRequired }) : undefined,
         );
         required(path.email, { message: PROFILE_TEXTS.emailRequired });
+        validate(path.email, ({ value }) => {
+            const email = value().trim();
+            const changed = email.toLowerCase() !== this.auth.user()?.email.toLowerCase();
+            return email !== "" && changed && !EMAIL_PATTERN.test(email)
+                ? { kind: "email", message: EMAIL_INVALID }
+                : undefined;
+        });
         validate(path.currentPassword, ({ value }) =>
             value() === "" && this.needsPassword()
                 ? requiredError({ message: ACCOUNT_TEXTS.currentRequired })
                 : undefined,
         );
+        requireCode(path.code, this.code);
     });
     protected readonly dirty = computed(() => {
         const user = this.auth.user();
@@ -125,16 +188,27 @@ export class ProfileFormComponent {
         return user !== null && (name !== user.name || email !== user.email);
     });
 
+    constructor() {
+        effect(() => {
+            if (!this.needsPassword()) {
+                untracked(() => {
+                    this.dropPasswordStep();
+                });
+            }
+        });
+    }
+
     hasUnsavedChanges(): boolean {
         return this.dirty();
     }
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
-        if (!this.dirty() || this.wait.active()) {
+        if (!this.dirty() || this.blocked()) {
             return;
         }
         this.formError.set(null);
+        this.step.restart();
         const succeeded = await submit(this.profileForm, {
             action: async () => this.attempt(),
             onInvalid: () => {
@@ -152,13 +226,38 @@ export class ProfileFormComponent {
         }
     }
 
+    private dropPasswordStep(): void {
+        const { currentPassword, code } = this.model();
+        this.step.forget();
+        if (currentPassword !== "" || code !== "") {
+            this.model.update((value) => ({ ...value, currentPassword: "", code: "" }));
+        }
+        this.profileForm.currentPassword().reset();
+        this.profileForm.code().reset();
+    }
+
     private async attempt() {
         const user = this.auth.user();
         if (!user) {
             return undefined;
         }
-        const { name, email, currentPassword } = this.model();
-        const body: { name?: string; email?: string; currentPassword?: string } = {};
+        if (this.needsPassword() && !this.code.active()) {
+            const outcome = await this.code.advance("email", this.model().currentPassword);
+            if (!this.needsPassword()) {
+                return undefined;
+            }
+            if (outcome instanceof ApiError) {
+                return this.handleError(outcome, false);
+            }
+            if (outcome === "sent") {
+                this.step.show({ sent: true });
+            }
+            if (outcome !== "not_required") {
+                return undefined;
+            }
+        }
+        const { name, email, currentPassword, code } = this.model();
+        const body: { name?: string; email?: string; currentPassword?: string; code?: string } = {};
         if (name !== user.name) {
             body.name = name;
         }
@@ -167,14 +266,19 @@ export class ProfileFormComponent {
         }
         if (this.needsPassword()) {
             body.currentPassword = currentPassword;
+            if (this.code.active()) {
+                body.code = code;
+            }
         }
         try {
             const updated = await firstValueFrom(
                 this.api.patch("/usuarios/{id}", { params: { path: { id: user.id } }, body }),
             );
+            if (body.currentPassword !== undefined) {
+                this.code.finish("email");
+            }
             this.auth.updateUser(updated);
-            this.profileForm().reset({ name: updated.name, email: updated.email, currentPassword: "" });
-            this.requiredByServer.set(false);
+            this.profileForm().reset({ name: updated.name, email: updated.email, currentPassword: "", code: "" });
             this.newAddress.set(updated.email !== user.email && !updated.emailVerified ? updated.email : null);
             this.toasts.show({ variant: "success", message: PROFILE_TEXTS.saved });
         } catch (error) {
@@ -192,11 +296,20 @@ export class ProfileFormComponent {
             return [{ kind: "server", fieldTree: this.profileForm.email, message: PROFILE_TEXTS.emailTaken }];
         }
         const reason = accountRejectionOf(error);
-        if (reason === "current_password_required" || reason === "current_password_incorrect") {
-            this.requiredByServer.set(true);
-            const message =
-                reason === "current_password_required" ? ACCOUNT_TEXTS.currentRequired : ACCOUNT_TEXTS.currentIncorrect;
-            return [{ kind: "server", fieldTree: this.profileForm.currentPassword, message }];
+        const password = currentPasswordProblem(reason);
+        if (password !== null) {
+            return [{ kind: "server", fieldTree: this.profileForm.currentPassword, message: password }];
+        }
+        if (reason === "email_not_verified") {
+            this.step.refuse();
+            return undefined;
+        }
+        if (reason === "code_required") {
+            this.step.show({ demanded: true });
+            return undefined;
+        }
+        if (reason === "code_invalid_or_expired") {
+            return [{ kind: "server", fieldTree: this.profileForm.code, message: CODE_TEXTS.invalid }];
         }
         // Sin contraseña en el cuerpo, un 429 viene de la renovación de sesión y se explica como siempre.
         if (error.status === 429 && sentPassword) {
@@ -205,8 +318,12 @@ export class ProfileFormComponent {
         }
         if (error.status === 400 && error.details.length > 0) {
             const bound = bindServerErrors(error, this.profileForm, {
-                fields: { ...PROFILE_MESSAGES.fields, ...PASSWORD_MESSAGES.fields },
-                fieldFallbacks: { ...PROFILE_MESSAGES.fieldFallbacks, ...PASSWORD_MESSAGES.fieldFallbacks },
+                fields: { ...PROFILE_MESSAGES.fields, ...PASSWORD_MESSAGES.fields, ...CODE_MESSAGES.fields },
+                fieldFallbacks: {
+                    ...PROFILE_MESSAGES.fieldFallbacks,
+                    ...PASSWORD_MESSAGES.fieldFallbacks,
+                    ...CODE_MESSAGES.fieldFallbacks,
+                },
             });
             if (bound.unbound.length > 0) {
                 this.formError.set(describeApiError(error));

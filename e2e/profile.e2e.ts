@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { goHome, goToProfile, isDesktop, mockUnreadCount, signIn, signOut, storedSession } from "./support/access";
-import { newUser, registerViaApi, type TestUser } from "./support/users";
+import { EMAIL_CODE_SUBJECT, mailedCode } from "./support/mail";
+import { confirmEmail, newUser, registerViaApi, type TestUser } from "./support/users";
 
 async function toProfile(page: Page, request: Parameters<typeof registerViaApi>[0], name?: string): Promise<TestUser> {
     const user = await registerViaApi(request, newUser(name));
@@ -79,8 +80,15 @@ test.describe("perfil", () => {
 
     test("un correo que ya existe muestra el 409 bajo el correo y conserva lo escrito", async ({ page, request }) => {
         const other = await registerViaApi(request, newUser("Otra Persona"));
-        await toProfile(page, request);
+        const user = await registerViaApi(request);
+        await confirmEmail(request, user);
+        await mockUnreadCount(page, 0);
+        await signIn(page, user);
+        await goToProfile(page);
         await page.getByLabel("Correo electrónico").fill(other.email);
+        await page.getByLabel("Contraseña actual").fill(user.password);
+        await page.getByRole("button", { name: "Continuar" }).click();
+        await page.getByLabel("Código de 6 dígitos").fill(await mailedCode(user.email, EMAIL_CODE_SUBJECT));
         await page.getByRole("button", { name: "Guardar cambios" }).click();
         const email = page.getByLabel("Correo electrónico");
         await expect(page.getByText("Ya existe una cuenta con este correo.")).toBeVisible();
@@ -92,7 +100,7 @@ test.describe("perfil", () => {
     test("un correo inválido muestra el error del campo en español", async ({ page, request }) => {
         await toProfile(page, request);
         await page.getByLabel("Correo electrónico").fill("nope");
-        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        await page.getByRole("button", { name: "Continuar" }).click();
         await expect(page.getByText("Escribe un correo electrónico válido.")).toBeVisible();
         expect(await page.getByRole("main").innerText()).not.toMatch(/\b(Must be|Required|Invalid)\b/);
     });
