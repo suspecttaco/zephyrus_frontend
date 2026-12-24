@@ -1,4 +1,5 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import { ACCOUNT_DISCARD_TEXTS } from "./account-discard-texts";
 
 const NAME_REQUIRED = "Escribe el nombre de la cuenta.";
 const LIMIT_INVALID = "Escribe un límite de crédito mayor que cero.";
@@ -88,10 +89,7 @@ export const ACCOUNT_TEXTS = {
     cutOffRequired: CUT_OFF_INVALID,
     paymentDaysInvalid: PAYMENT_DAYS_INVALID,
     limitBelowDebt: "El límite no puede ser menor que la deuda usada más las compras a meses reservadas.",
-    discardTitle: "¿Descartar los cambios?",
-    discardMessage: "Los cambios que hiciste en la cuenta no se han guardado.",
-    discardConfirm: "Descartar",
-    discardCancel: "Seguir editando",
+    ...ACCOUNT_DISCARD_TEXTS,
 
     deleteTitle: (name: string) => `¿Eliminar "${name}"?`,
     deleteMessage:

@@ -1,12 +1,14 @@
 import { HttpClient, HttpContext } from "@angular/common/http";
-import { DOCUMENT, Injectable, inject, signal, type OnDestroy } from "@angular/core";
+import { DOCUMENT, Injectable, computed, inject, signal, type OnDestroy } from "@angular/core";
 import { API_BASE_URL, ApiError } from "@app/core/api";
 import { catchError, map, of, timeout, type Subscription } from "rxjs";
 import {
     MAX_ATTEMPTS,
     PROBE_TIMEOUT_MS,
     RECOVERED_MS,
+    SLOW_MS,
     WAKE_TIMEOUT_MS,
+    WARM_MS,
     backoffDelay,
     parseHealth,
     rateLimitDelayMs,
@@ -31,6 +33,7 @@ export class ConnectionMonitor implements OnDestroy {
     private readonly healthUrl = `${inject(API_BASE_URL)}/health`;
     private readonly state = signal<ConnectionPhase>("ok");
     private readonly wakingState = signal(false);
+    private readonly slowCount = signal(0);
     private timer: ReturnType<typeof setTimeout> | null = null;
     private recoveredTimer: ReturnType<typeof setTimeout> | null = null;
     private inflight: Subscription | null = null;
@@ -40,6 +43,7 @@ export class ConnectionMonitor implements OnDestroy {
 
     readonly phase = this.state.asReadonly();
     readonly waking = this.wakingState.asReadonly();
+    readonly slow = computed(() => this.slowCount() > 0);
     lastAliveAt = 0;
 
     report(outcome: ConnectionOutcome): void {
@@ -62,6 +66,25 @@ export class ConnectionMonitor implements OnDestroy {
             this.state.set("reconnecting");
             this.startPolling();
         }
+    }
+
+    // Devuelve la función que hay que llamar al terminar la petición, responda o no.
+    watchSlow(): () => void {
+        if (Date.now() - this.lastAliveAt < WARM_MS) {
+            return () => undefined;
+        }
+        let counted = false;
+        const timer = setTimeout(() => {
+            counted = true;
+            this.slowCount.update((count) => count + 1);
+        }, SLOW_MS);
+        return () => {
+            clearTimeout(timer);
+            if (counted) {
+                counted = false;
+                this.slowCount.update((count) => count - 1);
+            }
+        };
     }
 
     ping(): void {

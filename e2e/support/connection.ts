@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
+import { openLogin } from "./access";
 
 export const HEALTH_URL = "**/api/v1/health";
 export const LOGIN_URL = "**/api/v1/auth/login";
@@ -78,6 +79,13 @@ export async function breakLogin(page: Page, mode: "abort" | "gateway" | "alive-
             });
         }
     });
+}
+
+// /acceso despierta el servidor al abrirse: se espera esa respuesta antes de interceptar o contar /health.
+export async function openLoginAwake(page: Page): Promise<void> {
+    const warm = page.waitForResponse(HEALTH_URL);
+    await openLogin(page);
+    await (await warm).finished();
 }
 
 export async function submitLogin(page: Page): Promise<void> {

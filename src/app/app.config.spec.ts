@@ -12,6 +12,7 @@ import { SESSION_STORAGE_KEY, STORAGE } from "@app/core/auth/session-store";
 import { PREFERENCES_STORAGE, PreferencesLifecycle } from "@app/core/preferences";
 import { THEME_STORAGE } from "@app/core/theme";
 import { formatCurrency, formatLocale } from "@app/shared";
+import { AWAKE_SERVER } from "@app/testing/awake-server";
 
 const USER = {
     id: "0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11",
@@ -51,6 +52,7 @@ describe("appConfig", () => {
                 { provide: Router, useValue: { url: "/", navigate: vi.fn() } },
                 { provide: AuthChannel, useValue: { onLogout: vi.fn(), postLogout: vi.fn() } },
                 { provide: SESSION_LIFECYCLE, multi: true, useExisting: PreferencesLifecycle },
+                AWAKE_SERVER,
             ],
         });
         const http = TestBed.inject(HttpTestingController);

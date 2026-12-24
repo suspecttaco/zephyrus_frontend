@@ -11,6 +11,10 @@ export const CONNECTION_TEXTS = {
         title: "Despertando el servidor…",
         body: SAVE_WARNING,
     },
+    slow: {
+        title: "Despertando el servidor…",
+        body: "La primera vez puede tardar hasta un minuto.",
+    },
     databaseDown: {
         title: "Sin conexión con la base de datos",
         body: "Los cambios no se guardarán hasta que se recupere. Si estabas guardando algo, revisa si quedó guardado antes de repetirlo.",

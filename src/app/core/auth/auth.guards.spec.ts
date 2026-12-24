@@ -9,7 +9,10 @@ import { AuthService, type AuthStatus } from "./auth.service";
 function setup(status: AuthStatus) {
     const state = signal<AuthStatus>(status);
     TestBed.configureTestingModule({
-        providers: [provideRouter([]), { provide: AuthService, useValue: { status: state.asReadonly() } }],
+        providers: [
+            provideRouter([]),
+            { provide: AuthService, useValue: { status: state.asReadonly(), restorePhase: () => "done" } },
+        ],
     });
     return { router: TestBed.inject(Router), state };
 }
@@ -57,12 +60,40 @@ describe("anonymousGuard", () => {
     });
 });
 
+describe("guardas durante la restauración", () => {
+    it.each([
+        ["authGuard", authGuard, "authenticated", true],
+        ["anonymousGuard", anonymousGuard, "anonymous", true],
+    ] as const)("%s decide solo cuando la restauración termina", async (_name, guard, final, expected) => {
+        const state = signal<AuthStatus>("checking");
+        let settle: () => void = () => undefined;
+        const ready = new Promise<void>((resolve) => (settle = resolve));
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([]),
+                { provide: AuthService, useValue: { status: state, restorePhase: () => "restoring", ready } },
+            ],
+        });
+        let result: unknown;
+        const pending = Promise.resolve(run(guard, "/cuentas")).then((value) => (result = value));
+        await Promise.resolve();
+        expect(result).toBeUndefined();
+        state.set(final);
+        settle();
+        await pending;
+        expect(result).toBe(expected);
+    });
+});
+
 describe("rutas protegidas", () => {
     it("sin sesión, una ruta desconocida termina en /acceso con retorno de la URL pedida", async () => {
         TestBed.configureTestingModule({
             providers: [
                 provideRouter(routes),
-                { provide: AuthService, useValue: { status: signal<AuthStatus>("anonymous").asReadonly() } },
+                {
+                    provide: AuthService,
+                    useValue: { status: signal<AuthStatus>("anonymous").asReadonly(), restorePhase: () => "done" },
+                },
             ],
         });
         const harness = await RouterTestingHarness.create();

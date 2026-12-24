@@ -41,6 +41,9 @@ export const appConfig: ApplicationConfig = {
         provideAppInitializer(() => {
             inject(IdlePing);
         }),
-        provideAppInitializer(() => inject(AuthService).restore()),
+        // Sin devolver la promesa: con el servidor dormido la restauración tarda y la pantalla de espera debe pintarse.
+        provideAppInitializer(() => {
+            void inject(AuthService).restore();
+        }),
     ],
 };

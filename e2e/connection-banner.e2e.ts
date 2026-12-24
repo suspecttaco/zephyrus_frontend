@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { openLogin, signIn, greeting } from "./support/access";
+import { signIn, greeting } from "./support/access";
 import {
     banner,
     breakLogin,
     controlHealth,
     expectCalls,
     fixRandomness,
+    openLoginAwake,
     recordRequestTimes,
     requestTimes,
     settle,
@@ -19,9 +20,9 @@ const SAVE_WARNING =
 
 test.describe("aviso de conexión", () => {
     test("red caída: «Reconectando con el servidor» con el texto de guardado, también en /acceso", async ({ page }) => {
+        await openLoginAwake(page);
         await controlHealth(page, "abort");
         await breakLogin(page, "abort");
-        await openLogin(page);
         await submitLogin(page);
         const region = banner(page);
         await expect(region).toContainText("Reconectando con el servidor");
@@ -33,9 +34,9 @@ test.describe("aviso de conexión", () => {
     });
 
     test("503 sin cuerpo del backend (página de un intermediario) también muestra «Reconectando»", async ({ page }) => {
+        await openLoginAwake(page);
         await controlHealth(page, "gateway");
         await breakLogin(page, "gateway");
-        await openLogin(page);
         await submitLogin(page);
         await expect(banner(page)).toContainText("Reconectando con el servidor");
     });
@@ -43,9 +44,9 @@ test.describe("aviso de conexión", () => {
     test("503 con cuerpo del backend lanza un sondeo silencioso y, si /health responde ok, no muestra aviso", async ({
         page,
     }) => {
+        await openLoginAwake(page);
         const health = await controlHealth(page, "ok");
         await breakLogin(page, "alive-error");
-        await openLogin(page);
         await submitLogin(page);
         await expectCalls(health, 1);
         await expect(banner(page)).toHaveCount(0);
@@ -56,9 +57,9 @@ test.describe("aviso de conexión", () => {
     }) => {
         await fixRandomness(page);
         await page.clock.install();
+        await openLoginAwake(page);
         const health = await controlHealth(page, "degraded");
         await breakLogin(page, "abort");
-        await openLogin(page);
         await submitLogin(page);
         await expect(banner(page)).toContainText("Reconectando con el servidor");
         await page.clock.runFor(2000);
@@ -84,9 +85,9 @@ test.describe("aviso de conexión", () => {
         await fixRandomness(page);
         await page.clock.install();
         await recordRequestTimes(page);
+        await openLoginAwake(page);
         const health = await controlHealth(page, "abort");
         await breakLogin(page, "abort");
-        await openLogin(page);
         await submitLogin(page);
         await expect(banner(page)).toBeVisible();
         const waits = [2000, 4000, 8000, 16000, 30000, 30000];
@@ -96,7 +97,8 @@ test.describe("aviso de conexión", () => {
         }
         const stamps = [
             ...(await requestTimes(page, "/api/v1/auth/login")),
-            ...(await requestTimes(page, "/api/v1/health")),
+            // La primera es la del calentamiento de /acceso.
+            ...(await requestTimes(page, "/api/v1/health")).slice(1),
         ];
         expect(stamps).toHaveLength(waits.length + 1);
         for (const [index, wait] of waits.entries()) {
@@ -115,6 +117,7 @@ test.describe("aviso de conexión", () => {
             release = resolve;
         });
         let calls = 0;
+        await openLoginAwake(page);
         await page.route("**/api/v1/health", async (route) => {
             calls += 1;
             await gate;
@@ -123,7 +126,6 @@ test.describe("aviso de conexión", () => {
             });
         });
         await breakLogin(page, "abort");
-        await openLogin(page);
         await submitLogin(page);
         const region = banner(page);
         await expect(region).toContainText("Reconectando con el servidor");
@@ -154,9 +156,9 @@ test.describe("aviso de conexión", () => {
         await fixRandomness(page);
         await page.clock.install();
         await recordRequestTimes(page);
+        await openLoginAwake(page);
         const health = await controlHealth(page, "abort");
         await breakLogin(page, "abort");
-        await openLogin(page);
         await submitLogin(page);
         const region = banner(page);
         await expect(region).toContainText("Reconectando con el servidor");
@@ -166,7 +168,7 @@ test.describe("aviso de conexión", () => {
         await expect(region.getByRole("button", { name: "Reintentar" })).toBeEnabled();
         await page.clock.runFor(2000);
         await expectCalls(health, 2);
-        const times = await requestTimes(page, "/api/v1/health");
+        const times = (await requestTimes(page, "/api/v1/health")).slice(1);
         const gap = (times[1] ?? 0) - (times[0] ?? 0);
         expect(gap).toBeGreaterThanOrEqual(2000);
         expect(gap).toBeLessThan(2600);
@@ -176,6 +178,7 @@ test.describe("aviso de conexión", () => {
         page,
     }) => {
         await page.clock.install();
+        await openLoginAwake(page);
         const health = await controlHealth(page, "ok");
         const api: string[] = [];
         page.on("request", (request) => {
@@ -183,7 +186,6 @@ test.describe("aviso de conexión", () => {
                 api.push(request.url());
             }
         });
-        await openLogin(page);
         await page.clock.runFor("30:00");
         await settle();
         expect(api).toEqual([]);
@@ -208,8 +210,8 @@ test.describe("aviso de conexión", () => {
 
     test("el ping que falla activa «Reconectando» y empieza el sondeo", async ({ page }) => {
         await page.clock.install();
+        await openLoginAwake(page);
         const health = await controlHealth(page, "abort");
-        await openLogin(page);
         await page.clock.fastForward("11:00");
         await page.keyboard.press("Tab");
         await expect(banner(page)).toContainText("Reconectando con el servidor");
@@ -217,18 +219,18 @@ test.describe("aviso de conexión", () => {
     });
 
     test("un 429 de /health no mantiene «Reconectando»", async ({ page }) => {
+        await openLoginAwake(page);
         await controlHealth(page, "limited");
         await breakLogin(page, "abort");
-        await openLogin(page);
         await submitLogin(page);
         await expect(banner(page)).toContainText("Reconectando con el servidor");
         await expect(banner(page)).toContainText("Conexión restablecida", { timeout: 10_000 });
     });
 
     test("en /acceso con red caída el aviso empuja el formulario sin taparlo y sin mover el foco", async ({ page }) => {
+        await openLoginAwake(page);
         await controlHealth(page, "abort");
         await breakLogin(page, "abort");
-        await openLogin(page);
         const tab = page.getByRole("tab", { name: "Iniciar sesión" });
         const before = await tab.boundingBox();
         await submitLogin(page);

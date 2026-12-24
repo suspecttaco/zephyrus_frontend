@@ -6,6 +6,7 @@ import { ApiError, errorInterceptor } from "@app/core/api";
 import { firstValueFrom } from "rxjs";
 import { authInterceptor } from "./auth.interceptor";
 import { AuthService, type UnauthorizedResolution } from "./auth.service";
+import { AWAKE_SERVER } from "@app/testing/awake-server";
 import { HINT_STORAGE } from "./session-hint";
 import { STORAGE } from "./session-store";
 
@@ -280,6 +281,7 @@ describe("authInterceptor con AuthService real", () => {
                 { provide: STORAGE, useValue: sessionStorage },
                 { provide: HINT_STORAGE, useValue: localStorage },
                 { provide: Router, useValue: router },
+                AWAKE_SERVER,
             ],
         });
         return {

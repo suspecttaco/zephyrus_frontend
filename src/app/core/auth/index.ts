@@ -2,6 +2,7 @@ export {
     AuthService,
     type AuthStatus,
     type EndReason,
+    type RestorePhase,
     type SessionUser,
     type UnauthorizedResolution,
 } from "./auth.service";

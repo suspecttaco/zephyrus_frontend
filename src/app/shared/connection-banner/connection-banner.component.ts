@@ -14,11 +14,12 @@ import {
 import { CONNECTION_TEXTS, ConnectionMonitor, type ConnectionPhase } from "@app/core/connection";
 import { ButtonComponent } from "../button/button.component";
 
-type View = Exclude<ConnectionPhase, "ok">;
+type View = Exclude<ConnectionPhase, "ok"> | "slow";
 
 const TONES: Record<View, string> = {
     reconnecting: "bg-warning-container text-on-warning-container border-b border-outline-variant",
     "gave-up": "bg-warning-container text-on-warning-container border-b border-outline-variant",
+    slow: "bg-warning-container text-on-warning-container border-b border-outline-variant",
     "database-down": "bg-error-container text-on-error-container",
     recovered: "bg-surface-container-low text-on-surface border-b border-outline-variant",
 };
@@ -26,6 +27,7 @@ const TONES: Record<View, string> = {
 const ICONS: Record<View, string> = {
     reconnecting: "cloud_off",
     "gave-up": "cloud_off",
+    slow: "cloud_off",
     "database-down": "database",
     recovered: "check_circle",
 };
@@ -64,7 +66,7 @@ const OFFSET_VAR = "--zx-connection-offset";
                             <div class="flex min-w-0 flex-1 flex-col gap-gutter-xs">
                                 <p class="font-label text-label-lg">{{ content().title }}</p>
                                 <p class="font-body text-body-sm">{{ content().body }}</p>
-                                @if (waking()) {
+                                @if (waking() || view === "slow") {
                                     <div
                                         role="progressbar"
                                         [attr.aria-label]="texts.waking.title"
@@ -80,7 +82,7 @@ const OFFSET_VAR = "--zx-connection-offset";
                                 <span class="material-symbols-outlined text-title-md" aria-hidden="true">refresh</span>
                                 {{ texts.refreshView }}
                             </button>
-                        } @else {
+                        } @else if (view !== "slow") {
                             <button
                                 zxButton
                                 variant="secondary"
@@ -128,6 +130,8 @@ export class ConnectionBannerComponent {
                 return this.texts.gaveUp;
             case "recovered":
                 return this.texts.recovered;
+            case "slow":
+                return this.texts.slow;
             default:
                 return this.texts.reconnecting;
         }
@@ -136,9 +140,10 @@ export class ConnectionBannerComponent {
     constructor() {
         effect(() => {
             const phase = this.monitor.phase();
+            const view = phase !== "ok" ? phase : this.monitor.slow() ? "slow" : null;
             untracked(() => {
-                if (phase !== "ok") {
-                    this.current.set(phase);
+                if (view !== null) {
+                    this.current.set(view);
                     this.leaving.set(false);
                 } else if (this.current() !== null) {
                     this.leaving.set(true);

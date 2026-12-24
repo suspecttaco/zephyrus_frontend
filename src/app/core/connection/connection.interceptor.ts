@@ -1,7 +1,7 @@
 import { HttpContextToken, HttpResponse, type HttpInterceptorFn } from "@angular/common/http";
 import { inject } from "@angular/core";
 import { API_BASE_URL, ApiError } from "@app/core/api";
-import { tap } from "rxjs";
+import { finalize, tap } from "rxjs";
 import { classifyFailure } from "./connection-model";
 import { ConnectionMonitor } from "./connection-monitor.service";
 
@@ -12,6 +12,7 @@ export const connectionInterceptor: HttpInterceptorFn = (req, next) => {
         return next(req);
     }
     const monitor = inject(ConnectionMonitor);
+    const settled = monitor.watchSlow();
     return next(req).pipe(
         tap({
             next: (event) => {
@@ -31,5 +32,6 @@ export const connectionInterceptor: HttpInterceptorFn = (req, next) => {
                 }
             },
         }),
+        finalize(settled),
     );
 };

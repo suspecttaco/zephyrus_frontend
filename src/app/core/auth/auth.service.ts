@@ -2,6 +2,7 @@ import { DOCUMENT } from "@angular/common";
 import { DestroyRef, Injectable, Injector, computed, inject, signal } from "@angular/core";
 import { Router } from "@angular/router";
 import { ApiClient, ApiError, type components } from "@app/core/api";
+import { ConnectionMonitor, ServerWake } from "@app/core/connection";
 import { firstValueFrom, timeout } from "rxjs";
 import { AuthChannel } from "./auth-channel";
 import { safeReturnUrl } from "./return-url";
@@ -13,13 +14,14 @@ import { TokenRenewer } from "./token-renewer";
 
 export type AuthStatus = "checking" | "authenticated" | "anonymous";
 export type SessionUser = components["schemas"]["User"];
+export type RestorePhase = "restoring" | "unreachable" | "done";
 export type EndReason = "expirada" | "terminada";
 export type UnauthorizedResolution =
     { kind: "token"; token: string } | { kind: "ended" } | { kind: "failed"; error: ApiError };
 
 type AuthSession = components["schemas"]["AuthSession"];
 
-const RESTORE_TIMEOUT_MS = 8000;
+const RESTORE_TIMEOUT_MS = 70_000;
 const MAX_TIMER_MS = 2 ** 31 - 1;
 const MAX_LEAD_MS = 60_000;
 const LEAD_FRACTION = 0.2;
@@ -40,6 +42,8 @@ export class AuthService {
     private readonly session = signal<StoredSession | null>(null);
     private readonly statusState = signal<AuthStatus>("anonymous");
     private readonly userState = signal<SessionUser | null>(null);
+    private readonly phaseState = signal<RestorePhase>("done");
+    private settleReady: () => void = () => undefined;
     private timer: ReturnType<typeof setTimeout> | null = null;
     private renewAt = 0;
     private pendingRenew = false;
@@ -48,6 +52,11 @@ export class AuthService {
     private inflight: Promise<UnauthorizedResolution> | null = null;
 
     readonly status = this.statusState.asReadonly();
+    readonly restorePhase = this.phaseState.asReadonly();
+    // Se resuelve al acabar en autenticado o anónimo, no mientras el servidor no responde.
+    readonly ready = new Promise<void>((resolve) => {
+        this.settleReady = resolve;
+    });
     readonly user = this.userState.asReadonly();
     readonly role = computed<GlobalRole | null>(() => this.userState()?.role ?? null);
     readonly isAuthenticated = computed(() => this.statusState() === "authenticated");
@@ -74,6 +83,7 @@ export class AuthService {
                 this.store.clear();
                 this.hint.clear();
                 this.setAnonymous();
+                this.finishRestore();
                 void this.router.navigate(ACCESS);
             }
         });
@@ -85,9 +95,20 @@ export class AuthService {
 
     async restore(): Promise<void> {
         try {
-            await this.restoreSession();
+            if (await this.restoreSession()) {
+                this.finishRestore();
+            } else {
+                this.phaseState.set("unreachable");
+            }
         } catch {
             this.setAnonymous();
+            this.finishRestore();
+        }
+    }
+
+    async retryRestore(): Promise<void> {
+        if (this.phaseState() === "unreachable") {
+            await this.restore();
         }
     }
 
@@ -121,7 +142,7 @@ export class AuthService {
         if (token === null && this.hint.read() === null) {
             return;
         }
-        this.epoch++;
+        const epoch = ++this.epoch;
         this.store.clear();
         this.hint.clear();
         this.setAnonymous();
@@ -131,7 +152,7 @@ export class AuthService {
             token === null
                 ? Promise.resolve()
                 : firstValueFrom(this.api.post("/auth/logout", { body: {}, headers: bearer(token) })),
-            this.renewer.revoke(),
+            this.renewer.revoke(() => epoch === this.epoch),
         ]);
     }
 
@@ -177,57 +198,95 @@ export class AuthService {
         return this.injector.get(TokenRenewer);
     }
 
-    private async restoreSession(): Promise<void> {
+    private get wake(): ServerWake {
+        return this.injector.get(ServerWake);
+    }
+
+    private finishRestore(): void {
+        if (this.phaseState() !== "done") {
+            this.phaseState.set("done");
+            this.injector.get(ConnectionMonitor).dismissRecovered();
+        }
+        this.settleReady();
+    }
+
+    // false: el servidor no respondió y la sesión guardada se conserva para reintentar.
+    private async restoreSession(): Promise<boolean> {
         const stored = this.store.read();
         if (stored && stored.expiresAt > Date.now()) {
             this.statusState.set("checking");
+            this.phaseState.set("restoring");
+            const epoch = this.epoch;
+            if (!this.wake.isWarm() && !(await this.wake.ensureAwake())) {
+                return epoch !== this.epoch;
+            }
+            if (epoch !== this.epoch) {
+                return true;
+            }
             try {
                 const user = await firstValueFrom(
                     this.api.get("/auth/me", { headers: bearer(stored.accessToken) }).pipe(timeout(RESTORE_TIMEOUT_MS)),
                 );
+                if (epoch !== this.epoch) {
+                    return true;
+                }
                 this.session.set(stored);
                 this.userState.set(user);
                 this.statusState.set("authenticated");
                 this.schedule(stored.expiresAt, stored.expiresAt - Date.now());
                 await this.notifyStart(user);
-                return;
+                return true;
             } catch (error) {
-                this.store.clear();
-                if (!(error instanceof ApiError && error.status === 401)) {
-                    this.setAnonymous();
-                    return;
+                if (epoch !== this.epoch) {
+                    return true;
                 }
+                const status = error instanceof ApiError ? error.status : 0;
+                if (status === 400 || status === 415) {
+                    this.store.clear();
+                    this.setAnonymous();
+                    return true;
+                }
+                if (status !== 401) {
+                    return false;
+                }
+                this.store.clear();
             }
         } else if (stored) {
             this.store.clear();
         }
-        await this.restoreFromCookie();
+        return this.restoreFromCookie();
     }
 
-    private async restoreFromCookie(): Promise<void> {
+    private async restoreFromCookie(): Promise<boolean> {
         const mode = this.hint.read();
         if (mode === null) {
             this.setAnonymous();
-            return;
+            return true;
         }
+        this.phaseState.set("restoring");
         if (mode === "browser" && !this.hint.browserAlive()) {
             // El marcador se conserva hasta que la revocación tenga éxito: si falla, la siguiente apertura la reintenta.
-            if (await this.renewer.revoke()) {
+            // Si entretanto otra pestaña inició sesión, su cookie no se revoca.
+            if (await this.renewer.revoke(() => this.hint.read() === "browser" && !this.hint.browserAlive())) {
                 this.hint.clear();
             }
             this.setAnonymous();
-            return;
+            return true;
         }
         this.statusState.set("checking");
         const result = await this.renew(true);
-        if (result.kind !== "token") {
+        if (result.kind === "failed") {
+            return false;
+        }
+        if (result.kind === "ended") {
             this.setAnonymous();
-            return;
+            return true;
         }
         const user = this.userState();
         if (user !== null) {
             await this.notifyStart(user);
         }
+        return true;
     }
 
     private startSession(response: AuthSession, remember: boolean): void {
@@ -255,7 +314,7 @@ export class AuthService {
 
     private async doRenew(silent: boolean): Promise<UnauthorizedResolution> {
         const epoch = this.epoch;
-        const outcome = await this.renewer.request();
+        const outcome = await this.renewer.request(() => epoch === this.epoch);
         if (epoch !== this.epoch) {
             return { kind: "ended" };
         }

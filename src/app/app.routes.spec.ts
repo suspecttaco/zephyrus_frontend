@@ -36,6 +36,7 @@ const settleModal = async () => {
 function setup(status: AuthStatus, role: GlobalRole = "MEMBER") {
     const auth = {
         status: signal<AuthStatus>(status).asReadonly(),
+        restorePhase: () => "done",
         user: signal({
             id: "1",
             email: "a@b.c",

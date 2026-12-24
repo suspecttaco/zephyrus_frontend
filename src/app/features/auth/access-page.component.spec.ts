@@ -4,8 +4,11 @@ import { of } from "rxjs";
 import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { AuthService } from "@app/core/auth";
+import { ServerWake } from "@app/core/connection";
 import { AccessPageComponent } from "./access-page.component";
 import { query, queryInput, spacedText } from "@app/testing/dom";
+
+const ensureAwake = vi.fn(() => Promise.resolve(false));
 
 async function setup(url: string, phone = false) {
     TestBed.configureTestingModule({
@@ -13,6 +16,7 @@ async function setup(url: string, phone = false) {
             provideRouter([{ path: "acceso", component: AccessPageComponent }]),
             { provide: BreakpointObserver, useValue: { observe: () => of({ matches: phone }) } },
             { provide: AuthService, useValue: { login: vi.fn(), register: vi.fn() } },
+            { provide: ServerWake, useValue: { ensureAwake } },
         ],
     });
     const harness = await RouterTestingHarness.create();
@@ -33,6 +37,15 @@ async function setup(url: string, phone = false) {
 }
 
 describe("AccessPageComponent", () => {
+    it("al abrir despierta el servidor una sola vez, sin avisar si falla", async () => {
+        ensureAwake.mockClear();
+        const { el, tabs, harness } = await setup("/acceso");
+        tabs()[1]?.click();
+        await harness.fixture.whenStable();
+        expect(ensureAwake).toHaveBeenCalledTimes(1);
+        expect(el.querySelector('[role="alert"]')).toBeNull();
+    });
+
     it("calca la portada de escritorio: cabecera, propuesta, tarjetas, formulario y secciones", async () => {
         const { el, tabs, panel } = await setup("/acceso");
         expect(el.querySelector("h1")?.textContent.trim()).toBe(

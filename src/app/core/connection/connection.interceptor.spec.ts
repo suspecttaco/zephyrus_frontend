@@ -12,7 +12,7 @@ function setup() {
         providers: [
             provideHttpClient(withInterceptors([connectionInterceptor, errorInterceptor])),
             provideHttpClientTesting(),
-            { provide: ConnectionMonitor, useValue: { report } },
+            { provide: ConnectionMonitor, useValue: { report, watchSlow: () => () => undefined } },
         ],
     });
     return { report, http: TestBed.inject(HttpClient), controller: TestBed.inject(HttpTestingController) };
@@ -94,5 +94,70 @@ describe("connectionInterceptor", () => {
         subscription.unsubscribe();
         expect(controller.expectOne("/api/v1/accounts").cancelled).toBe(true);
         expect(report).not.toHaveBeenCalled();
+    });
+});
+
+describe("connectionInterceptor con peticiones lentas", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date("2026-12-23T12:00:00Z"));
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    function real() {
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(withInterceptors([connectionInterceptor, errorInterceptor])),
+                provideHttpClientTesting(),
+            ],
+        });
+        return {
+            monitor: TestBed.inject(ConnectionMonitor),
+            http: TestBed.inject(HttpClient),
+            controller: TestBed.inject(HttpTestingController),
+        };
+    }
+
+    it("marca lenta a los 5 s una petición enviada sin respuesta reciente y la retira al terminar", () => {
+        const { monitor, http, controller } = real();
+        http.post("/api/v1/auth/login", {}).subscribe();
+        vi.advanceTimersByTime(4999);
+        expect(monitor.slow()).toBe(false);
+        vi.advanceTimersByTime(1);
+        expect(monitor.slow()).toBe(true);
+        controller.expectOne("/api/v1/auth/login").flush({});
+        expect(monitor.slow()).toBe(false);
+    });
+
+    it("también la retira cuando falla y no deja el temporizador si responde antes", () => {
+        const { monitor, http, controller } = real();
+        http.get("/api/v1/accounts").subscribe({ error: () => undefined });
+        vi.advanceTimersByTime(5000);
+        controller
+            .expectOne("/api/v1/accounts")
+            .flush({ error: { code: "invalid_request", message: "x" } }, { status: 400, statusText: "x" });
+        expect(monitor.slow()).toBe(false);
+        monitor.lastAliveAt = 0;
+        http.get("/api/v1/accounts").subscribe();
+        controller.expectOne("/api/v1/accounts").flush([]);
+        vi.advanceTimersByTime(10_000);
+        expect(monitor.slow()).toBe(false);
+    });
+
+    it("con respuesta en los últimos 10 min no avisa; pasado ese plazo sí", () => {
+        const { monitor, http, controller } = real();
+        monitor.lastAliveAt = Date.now();
+        http.get("/api/v1/accounts").subscribe();
+        vi.advanceTimersByTime(20_000);
+        expect(monitor.slow()).toBe(false);
+        controller.expectOne("/api/v1/accounts").flush([]);
+        vi.advanceTimersByTime(600_000);
+        http.get("/api/v1/accounts").subscribe();
+        vi.advanceTimersByTime(5000);
+        expect(monitor.slow()).toBe(true);
+        controller.expectOne("/api/v1/accounts").flush([]);
     });
 });

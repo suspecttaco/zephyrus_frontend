@@ -12,6 +12,7 @@ import {
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
+import { ServerWake } from "@app/core/connection";
 import { AlertComponent, injectIsPhone, leavePane, TAB_LIST, tabClass } from "@app/shared";
 import { AUTH_TEXTS } from "./auth-texts";
 import { FeatureCardsComponent } from "./feature-cards.component";
@@ -207,6 +208,8 @@ export class AccessPageComponent {
     protected readonly returnTo = computed(() => this.params().get("retorno"));
 
     constructor() {
+        // El servidor empieza a despertar mientras se escriben las credenciales; si falla no se avisa.
+        void inject(ServerWake).ensureAwake();
         // En móvil el formulario queda bajo la propuesta: al llegar ya en «Crear cuenta» se desplaza hasta él.
         afterNextRender(() => {
             if (this.phone() && this.mode() === "register") {

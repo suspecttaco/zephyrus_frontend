@@ -4,9 +4,11 @@ import type { Provider } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { ApiError, errorInterceptor, type components } from "@app/core/api";
+import { AWAKE_SERVER } from "@app/testing/awake-server";
 import { AuthChannel } from "./auth-channel";
 import { authInterceptor } from "./auth.interceptor";
 import { AuthService } from "./auth.service";
+import { ServerWake } from "@app/core/connection";
 import { HINT_KEY, HINT_STORAGE, SessionHint } from "./session-hint";
 import { SESSION_LIFECYCLE, type SessionLifecycle } from "./session-lifecycle";
 import { SESSION_STORAGE_KEY, STORAGE } from "./session-store";
@@ -52,6 +54,7 @@ function setup(url = "/cuentas?x=1", extra: Provider[] = []) {
             { provide: HINT_STORAGE, useValue: localStorage },
             { provide: Router, useValue: router },
             { provide: AuthChannel, useValue: channel },
+            AWAKE_SERVER,
             ...extra,
         ],
     });
@@ -193,42 +196,104 @@ describe("AuthService", () => {
             http.expectNone("/api/v1/auth/me");
         });
 
-        it.each([500, 503])(
-            "/auth/me con %i queda anónimo conservando el marcador y vacía el almacenamiento",
+        it.each([409, 429, 500, 503])(
+            "/auth/me con %i conserva la sesión guardada y el marcador a la espera de reintento",
             async (status) => {
                 stored(NOW + 600_000);
-                const { service, http, hint } = setup();
+                const { service, http, hint, router } = setup();
                 hint.write("remember");
                 const done = service.restore();
+                expect(service.restorePhase()).toBe("restoring");
                 const { body, init } = problem(status, "internal_server_error");
                 http.expectOne("/api/v1/auth/me").flush(body, init);
                 await done;
-                expect(service.status()).toBe("anonymous");
-                expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+                expect(service.restorePhase()).toBe("unreachable");
+                expect(service.status()).toBe("checking");
+                expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).not.toBeNull();
                 expect(localStorage.getItem(HINT_KEY)).toBe("remember");
+                expect(router.navigate).not.toHaveBeenCalled();
                 http.expectNone(REFRESH);
             },
         );
 
-        it("sin red queda anónimo", async () => {
+        it.each([400, 415])("/auth/me con %i borra la sesión y queda anónimo como antes", async (status) => {
             stored(NOW + 600_000);
             const { service, http } = setup();
             const done = service.restore();
-            http.expectOne("/api/v1/auth/me").error(new ProgressEvent("error"));
+            const { body, init } = problem(status, "invalid_request");
+            http.expectOne("/api/v1/auth/me").flush(body, init);
             await done;
             expect(service.status()).toBe("anonymous");
+            expect(service.restorePhase()).toBe("done");
+            expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
         });
 
-        it("tras 8 s de espera queda anónimo, cancela la petición y no rechaza", async () => {
+        it("tras 70 s sin respuesta cancela /auth/me y conserva la sesión", async () => {
             stored(NOW + 600_000);
             const { service, http } = setup();
             const done = service.restore();
             const req = http.expectOne("/api/v1/auth/me");
-            await tick(8000);
-            await expect(done).resolves.toBeUndefined();
+            await tick(69_999);
+            expect(req.cancelled).toBe(false);
+            await tick(1);
+            await done;
             expect(req.cancelled).toBe(true);
+            expect(service.restorePhase()).toBe("unreachable");
+            expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).not.toBeNull();
+        });
+
+        it("reintentar repite la restauración y solo entonces resuelve ready", async () => {
+            stored(NOW + 600_000);
+            const { service, http } = setup();
+            let ready = false;
+            void service.ready.then(() => {
+                ready = true;
+            });
+            const first = service.restore();
+            http.expectOne("/api/v1/auth/me").error(new ProgressEvent("error"));
+            await first;
+            expect(ready).toBe(false);
+            const second = service.retryRestore();
+            expect(service.restorePhase()).toBe("restoring");
+            http.expectOne("/api/v1/auth/me").flush(USER);
+            await second;
+            await tick();
+            expect(ready).toBe(true);
+            expect(service.restorePhase()).toBe("done");
+            expect(service.status()).toBe("authenticated");
+        });
+
+        it("con el servidor sin despertar no envía /auth/me ni borra nada", async () => {
+            stored(NOW + 600_000);
+            const { service, http } = setup("/", [
+                {
+                    provide: ServerWake,
+                    useValue: { isWarm: () => false, ensureAwake: () => Promise.resolve(false) },
+                },
+            ]);
+            await service.restore();
+            expect(service.restorePhase()).toBe("unreachable");
+            expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).not.toBeNull();
+            http.expectNone(() => true);
+        });
+
+        it("si otra pestaña cierra la sesión durante la espera, termina anónimo y va al acceso", async () => {
+            stored(NOW + 600_000);
+            const { service, http, router, channel } = setup();
+            const done = service.restore();
+            const req = http.expectOne("/api/v1/auth/me");
+            channel.handler?.();
+            expect(service.restorePhase()).toBe("done");
+            req.flush(USER);
+            await done;
             expect(service.status()).toBe("anonymous");
-            expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+            expect(router.navigate).toHaveBeenCalledWith(ACCESS);
+        });
+
+        it("sin nada que restaurar no hay fase de espera", () => {
+            const { service } = setup();
+            void service.restore();
+            expect(service.restorePhase()).toBe("done");
         });
 
         it("sin sesión pero con marcador renueva por cookie y autentica sin pedir /auth/me", async () => {
@@ -322,6 +387,31 @@ describe("AuthService", () => {
             second.http.expectNone(REFRESH);
         });
 
+        it.each(["remember", "browser"] as const)(
+            "si mientras despierta el servidor otra pestaña inicia sesión (%s), no revoca su cookie",
+            async (mode) => {
+                let awake: (value: boolean) => void = () => undefined;
+                const { service, http, hint } = setup("/", [
+                    {
+                        provide: ServerWake,
+                        useValue: {
+                            isWarm: () => false,
+                            ensureAwake: () => new Promise<boolean>((resolve) => (awake = resolve)),
+                        },
+                    },
+                ]);
+                hint.write("browser");
+                clearCookies();
+                const done = service.restore();
+                hint.write(mode);
+                awake(true);
+                await done;
+                http.expectNone(REVOKE);
+                expect(localStorage.getItem(HINT_KEY)).toBe(mode);
+                expect(service.status()).toBe("anonymous");
+            },
+        );
+
         it("con /auth/me 401, marcador browser y sin zx_live aplica la revocación, no la renovación", async () => {
             stored(NOW + 600_000);
             const { service, http, hint } = setup();
@@ -349,14 +439,15 @@ describe("AuthService", () => {
             expect(router.navigate).not.toHaveBeenCalled();
         });
 
-        it("renovación fallida al restaurar queda anónimo conservando el marcador", async () => {
+        it("renovación fallida al restaurar espera reintento conservando el marcador", async () => {
             const { service, http, hint, router } = setup();
             hint.write("remember");
             const done = service.restore();
             const { body, init } = problem(500, "internal_server_error");
             http.expectOne(REFRESH).flush(body, init);
             await expect(done).resolves.toBeUndefined();
-            expect(service.status()).toBe("anonymous");
+            expect(service.status()).toBe("checking");
+            expect(service.restorePhase()).toBe("unreachable");
             expect(localStorage.getItem(HINT_KEY)).toBe("remember");
             expect(router.navigate).not.toHaveBeenCalled();
         });
@@ -1078,7 +1169,7 @@ describe("AuthService", () => {
             stored(NOW + 600_000);
             const failed = hooked();
             const done = failed.service.restore();
-            const { body, init } = problem(500, "internal_server_error");
+            const { body, init } = problem(400, "invalid_request");
             failed.http.expectOne("/api/v1/auth/me").flush(body, init);
             await done;
             expect(failed.hook.onEnd).toHaveBeenCalledTimes(1);

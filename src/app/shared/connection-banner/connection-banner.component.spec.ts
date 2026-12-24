@@ -9,7 +9,8 @@ const OFFSET = "--zx-connection-offset";
 function setup() {
     const phase = signal<ConnectionPhase>("ok");
     const waking = signal(false);
-    const monitor = { phase, waking, manualRetry: vi.fn(), reloadView: vi.fn() };
+    const slow = signal(false);
+    const monitor = { phase, waking, slow, manualRetry: vi.fn(), reloadView: vi.fn() };
     TestBed.configureTestingModule({ providers: [{ provide: ConnectionMonitor, useValue: monitor }] });
     const fixture = TestBed.createComponent(ConnectionBannerComponent);
     fixture.detectChanges();
@@ -18,7 +19,7 @@ function setup() {
         phase.set(next);
         fixture.detectChanges();
     };
-    return { fixture, root, phase, waking, monitor, show };
+    return { fixture, root, phase, waking, slow, monitor, show };
 }
 
 function wrapperOf(root: HTMLElement): HTMLElement {
@@ -44,6 +45,26 @@ describe("ConnectionBannerComponent", () => {
         vi.unstubAllGlobals();
         document.documentElement.style.removeProperty(OFFSET);
         FakeResizeObserver.instances = [];
+    });
+
+    it("petición lenta: aviso «Despertando el servidor…» sin botón, y cede ante una fase de conexión", () => {
+        const { fixture, root, slow, show } = setup();
+        slow.set(true);
+        fixture.detectChanges();
+        const region = query(root, "[data-testid=connection-banner]");
+        expect(region.getAttribute("data-phase")).toBe("slow");
+        expect(region.textContent).toContain("Despertando el servidor…");
+        expect(region.textContent).toContain("La primera vez puede tardar hasta un minuto.");
+        expect(region.querySelector("button")).toBeNull();
+        expect(region.querySelector(".zx-indeterminate")).not.toBeNull();
+        expect(region.innerHTML).toContain("bg-warning-container");
+        show("reconnecting");
+        expect(region.getAttribute("data-phase")).toBe("reconnecting");
+        show("ok");
+        expect(region.getAttribute("data-phase")).toBe("slow");
+        slow.set(false);
+        fixture.detectChanges();
+        expect(root.querySelector(".zx-connection-out")).not.toBeNull();
     });
 
     it("en ok no se renderiza nada", () => {

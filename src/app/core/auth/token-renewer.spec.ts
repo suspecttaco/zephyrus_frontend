@@ -2,6 +2,7 @@ import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { errorInterceptor, type ApiError, type components } from "@app/core/api";
+import { AWAKE_SERVER } from "@app/testing/awake-server";
 import { TokenRenewer, type RenewOutcome } from "./token-renewer";
 
 const URL = "/api/v1/auth/refresh-token";
@@ -24,7 +25,7 @@ function problem(status: number, code: string, headers: Record<string, string> =
 
 function setup() {
     TestBed.configureTestingModule({
-        providers: [provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting()],
+        providers: [provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting(), AWAKE_SERVER],
     });
     return { renewer: TestBed.inject(TokenRenewer), http: TestBed.inject(HttpTestingController) };
 }
@@ -203,11 +204,11 @@ describe("TokenRenewer", () => {
         expect((outcome as { error: ApiError }).error.code).toBe("network_error");
     });
 
-    it("tras 8 s sin respuesta cancela la petición y es failed con network_error", async () => {
+    it("tras 70 s sin respuesta cancela la petición y es failed con network_error", async () => {
         const { renewer, http } = setup();
         const result = renewer.request();
         const req = http.expectOne(URL);
-        await vi.advanceTimersByTimeAsync(7999);
+        await vi.advanceTimersByTimeAsync(69_999);
         expect(req.cancelled).toBe(false);
         await vi.advanceTimersByTimeAsync(1);
         const outcome: RenewOutcome = await result;
@@ -273,6 +274,66 @@ describe("TokenRenewer", () => {
             const done = renewer.revoke();
             http.expectOne("/api/v1/auth/refresh-token/revoke").flush(null, { status: 204, statusText: "No Content" });
             await done;
+        });
+    });
+
+    describe("con el servidor sin responder desde hace rato", () => {
+        const HEALTH = "/api/v1/health";
+        const REVOKE = "/api/v1/auth/refresh-token/revoke";
+        const OK = { status: "ok", services: { database: "up" } };
+
+        function cold() {
+            TestBed.configureTestingModule({
+                providers: [provideHttpClient(withInterceptors([errorInterceptor])), provideHttpClientTesting()],
+            });
+            return { renewer: TestBed.inject(TokenRenewer), http: TestBed.inject(HttpTestingController) };
+        }
+
+        it("no envía la renovación hasta que /health responde", async () => {
+            const { renewer, http } = cold();
+            const result = renewer.request();
+            const health = http.expectOne(HEALTH);
+            await vi.advanceTimersByTimeAsync(30_000);
+            http.expectNone(URL);
+            health.flush(OK);
+            await flushMicrotasks();
+            http.expectOne(URL).flush(SESSION);
+            expect((await result).kind).toBe("renewed");
+        });
+
+        it("si el servidor no despierta en 90 s falla con network_error sin haber rotado", async () => {
+            const { renewer, http } = cold();
+            const result = renewer.request();
+            for (let elapsed = 0; elapsed <= 90_000; elapsed += 2000) {
+                http.match(HEALTH).forEach((request) => {
+                    request.error(new ProgressEvent("error"));
+                });
+                await vi.advanceTimersByTimeAsync(2000);
+            }
+            const outcome = await result;
+            expect(outcome.kind).toBe("failed");
+            expect((outcome as { error: ApiError }).error.code).toBe("network_error");
+            http.expectNone(URL);
+        });
+
+        it("la revocación también espera a /health y no sale si mientras tanto ya no se quiere", async () => {
+            const { renewer, http } = cold();
+            let wanted = true;
+            const done = renewer.revoke(() => wanted);
+            const health = http.expectOne(HEALTH);
+            http.expectNone(REVOKE);
+            wanted = false;
+            health.flush(OK);
+            await expect(done).resolves.toBe(false);
+            http.expectNone(REVOKE);
+        });
+
+        it("una renovación que ya no se quiere tampoco rota el token", async () => {
+            const { renewer, http } = cold();
+            const result = renewer.request(() => false);
+            http.expectOne(HEALTH).flush(OK);
+            expect((await result).kind).toBe("failed");
+            http.expectNone(URL);
         });
     });
 });
