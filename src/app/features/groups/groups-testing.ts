@@ -51,7 +51,11 @@ export async function settle(fixture: ComponentFixture<unknown>): Promise<void> 
     fixture.detectChanges();
 }
 
-export function failure(status: number, code = "conflict", details?: { field: string; message: string }[]) {
+export function failure(
+    status: number,
+    code = "conflict",
+    details?: { field: string; message: string; reason?: string }[],
+) {
     return {
         body: { error: { code, message: "backend text in english", ...(details ? { details } : {}) } },
         init: { status, statusText: "e" },
@@ -86,7 +90,7 @@ export function formView(fixture: ComponentFixture<unknown>) {
         type(label: string, value: string) {
             const input = field(label);
             input.value = value;
-            input.dispatchEvent(new Event("input"));
+            input.dispatchEvent(new Event("input", { bubbles: true }));
             fixture.detectChanges();
         },
         choose(label: string, value: string) {

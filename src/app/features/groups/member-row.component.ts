@@ -10,7 +10,7 @@ import {
     signal,
 } from "@angular/core";
 import { describeApiError, ERROR_MESSAGES } from "@app/core/api";
-import { GROUP_ROLE_LABELS, MemberDirectory, roleOptionsFor, type GroupRole, type Member } from "@app/core/groups";
+import { GROUP_ROLE_LABELS, roleOptionsFor, type GroupRole, type Member } from "@app/core/groups";
 import { AvatarComponent, ConfirmDialogService, DatePipe, ToastService } from "@app/shared";
 import { injectIsPhone } from "../../shared/layout/phone-query";
 import { GroupChipComponent } from "./group-chip.component";
@@ -30,17 +30,12 @@ const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-varia
     host: { class: "block min-w-0" },
     template: `
         <ng-template #identity>
-            @if (known()) {
-                <zx-avatar size="lg" [name]="name()" />
-            } @else {
-                <span
-                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface-variant"
-                    aria-hidden="true"
-                    data-testid="member-neutral-avatar"
-                >
-                    <span class="material-symbols-outlined text-[20px]">person</span>
-                </span>
-            }
+            <zx-avatar size="lg" [name]="name()" />
+        </ng-template>
+        <ng-template #email>
+            <span class="zx-content-in font-label text-label-md text-on-surface-variant [overflow-wrap:anywhere]">{{
+                member().email
+            }}</span>
         </ng-template>
         <ng-template #roleSelect let-extra="extra">
             <select
@@ -77,15 +72,14 @@ const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-varia
                     <ng-container *ngTemplateOutlet="identity" />
                     <div class="flex min-w-0 flex-col gap-gutter-xs">
                         <div class="flex flex-wrap items-center gap-gutter-xs">
-                            <span
-                                class="font-title text-title-md text-on-surface [overflow-wrap:anywhere]"
-                                [class]="model().mono ? 'font-mono tabular-nums' : ''"
-                                >{{ name() }}</span
-                            >
+                            <span class="font-title text-title-md text-on-surface [overflow-wrap:anywhere]">{{
+                                name()
+                            }}</span>
                             @if (model().showYou) {
                                 <zx-group-chip tone="success">{{ texts.you }}</zx-group-chip>
                             }
                         </div>
+                        <ng-container *ngTemplateOutlet="email" />
                         <span class="font-body text-body-md text-on-surface-variant tabular-nums">{{
                             texts.joinedOn(member().joinedAt | zxDate: "medium")
                         }}</span>
@@ -124,7 +118,6 @@ const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-varia
                         <div class="flex flex-wrap items-center gap-gutter-xs">
                             <span
                                 class="font-label text-title-md text-on-surface [overflow-wrap:anywhere]"
-                                [class]="model().mono ? 'font-mono tabular-nums' : ''"
                                 [title]="name()"
                                 >{{ name() }}</span
                             >
@@ -132,6 +125,7 @@ const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-varia
                                 <zx-group-chip tone="success">{{ texts.you }}</zx-group-chip>
                             }
                         </div>
+                        <ng-container *ngTemplateOutlet="email" />
                         <span class="font-body text-body-md text-on-surface-variant tabular-nums">{{
                             texts.joinedOn(member().joinedAt | zxDate: "medium")
                         }}</span>
@@ -163,7 +157,6 @@ const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-varia
     `,
 })
 export class MemberRowComponent {
-    private readonly directory = inject(MemberDirectory);
     private readonly mutations = inject(GroupMutations);
     private readonly confirm = inject(ConfirmDialogService);
     private readonly toasts = inject(ToastService);
@@ -185,13 +178,11 @@ export class MemberRowComponent {
     protected readonly removePhone = REMOVE_PHONE;
     protected readonly saving = signal(false);
     protected readonly shown = linkedSignal<GroupRole>(() => this.member().role);
-    protected readonly name = computed(() => this.directory.nameOf(this.member().userId));
-    protected readonly known = computed(() => this.directory.knownName(this.member().userId) !== null);
+    protected readonly name = computed(() => this.member().name);
     protected readonly model = computed(() =>
         memberRowModel({
             member: this.member(),
             members: this.members(),
-            known: this.known(),
             isSelf: this.isSelf(),
             canManage: this.canManage(),
         }),

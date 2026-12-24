@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from "@angular/core";
-import { MemberDirectory, fallbackName } from "@app/core/groups";
+import { MemberDirectory, SystemUsers } from "@app/core/groups";
 import { ChipGroupComponent, DateFieldComponent, type ChipOption, type SelectOption } from "@app/shared";
 import { ADMIN_TEXTS } from "../admin-texts";
 import { FOCUS_RING, PILL_BUTTON } from "../admin-ui";
@@ -132,7 +132,8 @@ interface Filter {
     `,
 })
 export class AuditFiltersComponent {
-    protected readonly directory = inject(MemberDirectory);
+    protected readonly directory = inject(SystemUsers);
+    private readonly members = inject(MemberDirectory);
 
     readonly filters = input.required<AuditFilters>();
     readonly rangeError = input<string | null>(null);
@@ -184,7 +185,7 @@ export class AuditFiltersComponent {
         const known = current === null || people.some((person) => person.value === current);
         return [
             { value: ALL, label: ADMIN_TEXTS.filters.actorAll },
-            ...(known ? [] : [{ value: current, label: fallbackName(current) }]),
+            ...(known ? [] : [{ value: current, label: this.members.nameOf(current) }]),
             ...people,
         ];
     });

@@ -1,5 +1,5 @@
 import { TestBed } from "@angular/core/testing";
-import { ANA_ID, GROUP_ID, LUIS_ID, REA_ID } from "@app/core/groups/group-fixtures";
+import { ANA_ID, GROUP_ID, LUIS_ID, REA_ID, member } from "@app/core/groups/group-fixtures";
 import { ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
 import { LOAN_ID, loan, MARIANA_ID } from "./loans-investments-fixtures";
@@ -160,5 +160,19 @@ describe("LoanFormDialogComponent", () => {
         await click(env, query(env.el, "[data-testid=review]"));
         expect(env.complete).toHaveBeenCalledExactlyOnceWith({ type: "loan-saved", id: "" });
         expect(env.router.url).toBe("/prestamos");
+    });
+});
+
+describe("LoanFormDialogComponent: homónimos", () => {
+    it("distingue por correo a las personas con el mismo nombre", async () => {
+        const env = mountLoanForm({ role: "HOUSEHOLD_ADMIN", me: REA_ID });
+        await flushGroups(env);
+        const members = [
+            member(ANA_ID, "GROUP_ADMIN", { name: "Luis", email: "otro@example.com" }),
+            member(LUIS_ID, "MEMBER"),
+        ];
+        await answer(env, membersTable(GROUP_ID, members));
+        const labels = [...select(env.el, "Quién presta").options].map((o) => o.textContent.trim());
+        expect(labels.slice(1)).toEqual(["Luis (otro@example.com)", "Luis (luis@example.com)"]);
     });
 });

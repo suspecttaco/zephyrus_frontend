@@ -8,6 +8,7 @@ import {
     type GroupBody,
     type GroupRole,
     type Member,
+    type NewMember,
 } from "@app/core/groups";
 import { firstValueFrom } from "rxjs";
 
@@ -17,7 +18,7 @@ export type GroupOutcome<T = void> =
     | { kind: "not_found" }
     | { kind: "gone" }
     | { kind: "conflict" }
-    | { kind: "unprocessable" }
+    | { kind: "unprocessable"; error: ApiError }
     | { kind: "forbidden" }
     | { kind: "error"; error: unknown };
 
@@ -31,7 +32,10 @@ function classify(error: unknown, table: Table): GroupOutcome<never> {
         return { kind: "invalid", error };
     }
     const kind = table[error.status];
-    return kind === undefined ? { kind: "error", error } : { kind };
+    if (kind === undefined) {
+        return { kind: "error", error };
+    }
+    return kind === "unprocessable" ? { kind, error } : { kind };
 }
 
 @Injectable({ providedIn: "root" })
@@ -71,10 +75,10 @@ export class GroupMutations {
         });
     }
 
-    addMember(id: string, userId: string, role: GroupRole): Promise<GroupOutcome<Member>> {
+    addMember(id: string, target: NewMember, role: GroupRole): Promise<GroupOutcome<Member>> {
         const errors: Table = { 403: "forbidden", 404: "not_found", 409: "conflict", 422: "unprocessable" };
         return this.once(`add:${id}`, errors, async () => {
-            const member = await firstValueFrom(this.api.addMember(id, { userId, role }));
+            const member = await firstValueFrom(this.api.addMember(id, { ...target, role }));
             this.directory.invalidateRoster(id);
             return member;
         });

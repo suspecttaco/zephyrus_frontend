@@ -13,7 +13,7 @@ import {
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
-import { ActiveGroup, canCreate, GroupsApi, MemberDirectory, type Group } from "@app/core/groups";
+import { ActiveGroup, canCreate, GroupsApi, type Group } from "@app/core/groups";
 import {
     ErrorStateComponent,
     HeaderContext,
@@ -179,7 +179,6 @@ interface GroupsData {
                                     <zx-group-card
                                         [group]="group"
                                         [isActive]="group.id === active.activeId()"
-                                        [roster]="directory.rosterOf(group.id)"
                                         (activate)="activation.activate($event)"
                                     />
                                 </li>
@@ -216,7 +215,6 @@ export class GroupsListPageComponent {
 
     protected readonly active = inject(ActiveGroup);
     protected readonly activation = inject(HouseholdActivation);
-    protected readonly directory = inject(MemberDirectory);
     protected readonly texts = GROUP_TEXTS;
     protected readonly newClasses = NEW_GROUP;
     protected readonly newLink = modalLink("grupo", "nuevo");
@@ -237,7 +235,7 @@ export class GroupsListPageComponent {
                 }),
             );
         });
-        onModalOutcome(["group-saved"], () => {
+        onModalOutcome(["group-saved", "member-saved"], () => {
             void this.fetch(this.requestedPage(), true);
         });
         effect(() => {
@@ -303,7 +301,6 @@ export class GroupsListPageComponent {
                 return;
             }
             this.data.set({ groups: result.data, page: result.page, totalPages: result.totalPages });
-            this.directory.requestRosters(result.data.map((group) => group.id));
             if (this.focusOnArrival) {
                 this.focusOnArrival = false;
                 queueMicrotask(() => {

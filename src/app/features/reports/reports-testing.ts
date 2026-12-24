@@ -8,10 +8,10 @@ import { convertToParamMap, provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
-import { HOUSEHOLD_STORAGE, MemberDirectory, type Group, type Member } from "@app/core/groups";
+import { HOUSEHOLD_STORAGE, MemberIdentities, type Group, type Member } from "@app/core/groups";
 import { RealtimeClient } from "@app/core/realtime";
 import { fakeRealtime } from "@app/core/realtime/realtime-testing";
-import { ANA_ID, group, GROUP_ID, groupPage, LUIS_ID, REA_ID, trio } from "@app/core/groups/group-fixtures";
+import { ANA_ID, group, GROUP_ID, groupPage, LUIS_ID, REA_ID, trio, learnNames } from "@app/core/groups/group-fixtures";
 import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { ModalSession } from "@app/shared/modal/modal-session";
 import { query, spacedText } from "@app/testing/dom";
@@ -113,10 +113,7 @@ export async function setup(options: SetupOptions = {}) {
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
     });
-    const directory = TestBed.inject(MemberDirectory);
-    directory.remember(ANA_ID, "Ana");
-    directory.remember(LUIS_ID, "Luis");
-    directory.remember(REA_ID, "Rea");
+    learnNames(TestBed.inject(MemberIdentities), { [ANA_ID]: "Ana", [LUIS_ID]: "Luis", [REA_ID]: "Rea" });
     const harness = await RouterTestingHarness.create();
     document.body.append(harness.fixture.nativeElement as HTMLElement);
     const http = TestBed.inject(HttpTestingController);
@@ -256,10 +253,7 @@ export function mountBudgetForm(options: SetupOptions = {}, params: Record<strin
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
     });
-    const directory = TestBed.inject(MemberDirectory);
-    directory.remember(ANA_ID, "Ana");
-    directory.remember(LUIS_ID, "Luis");
-    directory.remember(REA_ID, "Rea");
+    learnNames(TestBed.inject(MemberIdentities), { [ANA_ID]: "Ana", [LUIS_ID]: "Luis", [REA_ID]: "Rea" });
     const fixture = TestBed.createComponent(BudgetFormDialogComponent);
     document.body.append(fixture.nativeElement as HTMLElement);
     fixture.detectChanges();

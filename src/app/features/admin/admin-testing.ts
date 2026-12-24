@@ -8,7 +8,7 @@ import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
-import { ActiveGroup, MemberDirectory } from "@app/core/groups";
+import { ActiveGroup, MemberDirectory, SystemUsers } from "@app/core/groups";
 import { group } from "@app/core/groups/group-fixtures";
 import { spacedText } from "@app/testing/dom";
 import { NOW, TIME_ZONE, ToastService } from "@app/shared";
@@ -101,6 +101,7 @@ export async function setup(options: SetupOptions = {}) {
             provideHttpClientTesting(),
             { provide: AuthService, useValue: auth },
             { provide: MemberDirectory, useValue: directory },
+            { provide: SystemUsers, useValue: directory },
             { provide: ActiveGroup, useValue: groups },
             {
                 provide: BreakpointObserver,

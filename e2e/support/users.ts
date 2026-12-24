@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { APIRequestContext } from "@playwright/test";
+import { VERIFY_SUBJECT, mailedLink } from "./mail";
 
 export const TEST_PASSWORD = "clave-de-prueba-1";
 
@@ -33,4 +34,14 @@ export async function loginViaApi(request: APIRequestContext, user: TestUser): P
         throw new Error(`No se pudo iniciar sesión de prueba: HTTP ${String(response.status())}`);
     }
     return ((await response.json()) as { accessToken: string }).accessToken;
+}
+
+// El alta de miembros por correo exige la cuenta confirmada.
+export async function confirmEmail(request: APIRequestContext, user: TestUser): Promise<void> {
+    const link = await mailedLink(user.email, VERIFY_SUBJECT);
+    const token = link.slice(link.indexOf("#token=") + "#token=".length);
+    const response = await request.post("/api/v1/auth/email-verification/confirm", { data: { token } });
+    if (!response.ok()) {
+        throw new Error(`No se pudo confirmar el correo: HTTP ${String(response.status())}`);
+    }
 }

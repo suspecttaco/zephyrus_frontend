@@ -65,6 +65,13 @@ describe("GroupsApi", () => {
         expect(kick.request.method).toBe("DELETE");
     });
 
+    it("addMember por correo envía { email, role } y aprende el nombre de la respuesta", () => {
+        const { api, http } = setup();
+        api.addMember(GROUP_ID, { email: "luis@example.com", role: "MEMBER" }).subscribe();
+        const add = http.expectOne(`/api/v1/grupohogares/${GROUP_ID}/miembros`);
+        expect(add.request.body).toEqual({ email: "luis@example.com", role: "MEMBER" });
+    });
+
     it("users pide GET /usuarios con límite 100 ordenado por nombre", () => {
         const { api, http } = setup();
         api.users().subscribe();

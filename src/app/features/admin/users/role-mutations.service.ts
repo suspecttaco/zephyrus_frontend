@@ -1,5 +1,5 @@
 import { Injectable, inject } from "@angular/core";
-import { MemberDirectory } from "@app/core/groups";
+import { SystemUsers } from "@app/core/groups";
 import { ROLE_LABELS, type GlobalRole } from "@app/core/auth";
 import { ToastService } from "@app/shared";
 import { AdminAccess } from "../admin-access.service";
@@ -13,7 +13,7 @@ import { UsersState } from "./users-state.service";
 export class RoleMutations {
     private readonly api = inject(AdminApi);
     private readonly state = inject(UsersState);
-    private readonly directory = inject(MemberDirectory);
+    private readonly users = inject(SystemUsers);
     private readonly access = inject(AdminAccess);
     private readonly toast = inject(ToastService);
     private readonly flights = new SingleFlight();
@@ -24,7 +24,7 @@ export class RoleMutations {
         switch (outcome.kind) {
             case "ok":
                 this.state.applyRole(outcome.value);
-                void this.directory.loadUsers(true);
+                void this.users.loadUsers(true);
                 this.toast.show({
                     variant: "success",
                     message: ADMIN_TEXTS.roleDialog.changed(outcome.value.name, ROLE_LABELS[outcome.value.role]),
@@ -33,7 +33,7 @@ export class RoleMutations {
             case "notFound":
                 this.toast.show({ variant: "warning", message: ADMIN_TEXTS.roleDialog.gone });
                 this.state.reload();
-                void this.directory.loadUsers(true);
+                void this.users.loadUsers(true);
                 break;
             case "conflict":
                 this.state.reload();

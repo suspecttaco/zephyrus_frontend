@@ -9,8 +9,19 @@ import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
 import type { Category } from "@app/core/expense-categories";
-import { HOUSEHOLD_STORAGE, MemberDirectory, type Group, type Member } from "@app/core/groups";
-import { ANA_ID, group, GROUP_ID, groupPage, LUIS_ID, member, REA_ID, trio } from "@app/core/groups/group-fixtures";
+import { HOUSEHOLD_STORAGE, MemberIdentities, type Group, type Member } from "@app/core/groups";
+import {
+    ANA_ID,
+    group,
+    GROUP_ID,
+    groupPage,
+    LUIS_ID,
+    member,
+    REA_ID,
+    trio,
+    learnNames,
+    NO_IDENTITIES,
+} from "@app/core/groups/group-fixtures";
 import {
     collectionPage,
     debtExpensePage,
@@ -140,6 +151,7 @@ export async function setup(options: SetupOptions = {}) {
             provideHttpClient(withInterceptors([recorder, errorInterceptor])),
             provideHttpClientTesting(),
             { provide: AuthService, useValue: auth },
+            ...(options.names === false ? [{ provide: MemberIdentities, useValue: NO_IDENTITIES }] : []),
             { provide: ConfirmDialogService, useValue: { confirm } },
             { provide: HOUSEHOLD_STORAGE, useValue: null },
             { provide: NOW, useValue: () => new Date("2026-12-15T18:00:00Z") },
@@ -147,11 +159,12 @@ export async function setup(options: SetupOptions = {}) {
         ],
     });
     if (options.names !== false) {
-        const directory = TestBed.inject(MemberDirectory);
-        directory.remember(ANA_ID, "Ana");
-        directory.remember(LUIS_ID, "Luis");
-        directory.remember(MARIANA_ID, "Mariana");
-        directory.remember(REA_ID, "Rea");
+        learnNames(TestBed.inject(MemberIdentities), {
+            [ANA_ID]: "Ana",
+            [LUIS_ID]: "Luis",
+            [MARIANA_ID]: "Mariana",
+            [REA_ID]: "Rea",
+        });
     }
     const harness = await RouterTestingHarness.create();
     document.body.append(harness.fixture.nativeElement as HTMLElement);
@@ -291,11 +304,12 @@ export function mountForm(options: DialogOptions = {}) {
             { provide: DIALOG_DATA, useValue: { session } },
         ],
     });
-    const directory = TestBed.inject(MemberDirectory);
-    directory.remember(ANA_ID, "Ana");
-    directory.remember(LUIS_ID, "Luis");
-    directory.remember(MARIANA_ID, "Mariana");
-    directory.remember(REA_ID, "Rea");
+    learnNames(TestBed.inject(MemberIdentities), {
+        [ANA_ID]: "Ana",
+        [LUIS_ID]: "Luis",
+        [MARIANA_ID]: "Mariana",
+        [REA_ID]: "Rea",
+    });
     const fixture = TestBed.createComponent(HouseholdDebtFormDialogComponent);
     document.body.append(fixture.nativeElement as HTMLElement);
     fixture.detectChanges();

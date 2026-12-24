@@ -82,15 +82,8 @@ describe("ProfilePageComponent", () => {
         expect(pill?.classList.contains("rounded-full")).toBe(true);
     });
 
-    it("calca del mockup: textos de ayuda por ancho, interruptor nombrado y buscador de zona", () => {
+    it("calca del mockup: interruptor nombrado y buscador de zona", () => {
         const { el } = setup();
-        const hint = el.querySelector("[data-testid='profile-identifier']");
-        expect(hint?.querySelector("span.max-sm\\:hidden")?.textContent).toBe(
-            "Compártelo con quien administre un grupo para que te agregue.",
-        );
-        expect(hint?.querySelector("span.sm\\:hidden")?.textContent).toBe(
-            "Compártelo si alguien te invitará a un grupo familiar o necesitarás soporte.",
-        );
         expect(el.querySelector("button[role='switch']")?.getAttribute("aria-label")).toBe("Activar modo oscuro");
         expect(el.querySelector("h1")?.classList.contains("max-sm:sr-only")).toBe(true);
     });
@@ -217,68 +210,14 @@ describe("ProfilePageComponent", () => {
         expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
     });
 
-    describe("Tu identificador", () => {
-        const ID = "0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11";
-        const own = { ...USER, id: ID };
-        const copyButton = (el: HTMLElement) =>
-            [...el.querySelectorAll("[data-testid='profile-identifier'] button")].find((button) =>
-                button.textContent.includes("Copiar"),
-            ) as HTMLButtonElement;
-        const toasts = () =>
-            TestBed.inject(ToastService)
-                .toasts()
-                .map((toast) => toast.message);
-
-        const original = Object.getOwnPropertyDescriptor(Navigator.prototype, "clipboard");
-        const stubClipboard = (value: unknown) => {
-            Object.defineProperty(navigator, "clipboard", { value, configurable: true });
-        };
-
-        afterEach(() => {
-            Reflect.deleteProperty(navigator, "clipboard");
-            if (original) {
-                Object.defineProperty(Navigator.prototype, "clipboard", original);
-            }
-            TestBed.inject(ToastService).clear();
-        });
-
-        it("muestra el identificador completo de la sesión con su ayuda", () => {
-            const { el } = setup(own);
-            const block = el.querySelector("[data-testid='profile-identifier']");
-            expect(block?.textContent).toContain("Tu identificador");
-            expect(block?.querySelector("code")?.textContent.trim()).toBe(ID);
-            expect(block?.textContent).toContain("Compártelo con quien administre un grupo para que te agregue.");
-        });
-
-        it("«Copiar» escribe el identificador exacto en el portapapeles y avisa", async () => {
-            const writeText = vi.fn().mockResolvedValue(undefined);
-            stubClipboard({ writeText });
-            const { el } = setup(own);
-            copyButton(el).click();
-            await Promise.resolve();
-            await Promise.resolve();
-            expect(writeText).toHaveBeenCalledExactlyOnceWith(ID);
-            expect(toasts()).toContain("Identificador copiado.");
-        });
-
-        it("si el portapapeles rechaza, el texto queda y se avisa que lo seleccione", async () => {
-            stubClipboard({ writeText: vi.fn().mockRejectedValue(new Error("denied")) });
-            const { el } = setup(own);
-            copyButton(el).click();
-            await Promise.resolve();
-            await Promise.resolve();
-            expect(toasts()).toContain("Selecciona el identificador y cópialo.");
-            expect(el.querySelector("[data-testid='profile-identifier'] code")?.textContent.trim()).toBe(ID);
-        });
-
-        it("sin portapapeles disponible también avisa y no rompe", async () => {
-            stubClipboard(undefined);
-            const { el } = setup(own);
-            copyButton(el).click();
-            await Promise.resolve();
-            await Promise.resolve();
-            expect(toasts()).toContain("Selecciona el identificador y cópialo.");
-        });
+    it("ya no muestra el identificador de la cuenta ni «Copiar»", () => {
+        const { el } = setup({ ...USER, id: "0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11" });
+        expect(el.querySelector("[data-testid='profile-identifier']")).toBeNull();
+        expect(el.textContent).not.toContain("identificador");
+        expect(el.textContent).not.toContain("Copiar");
+        expect(el.textContent).not.toContain("0b6f6d52");
+        const card = el.querySelector("section[aria-label]");
+        expect(card?.querySelector("zx-avatar")?.classList.contains("sm:row-span-2")).toBe(false);
     });
 
     it("muestra el estado del correo, «Cambiar contraseña» como modal y los enlaces legales", () => {

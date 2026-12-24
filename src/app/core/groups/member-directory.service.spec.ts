@@ -4,6 +4,7 @@ import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
 import { ANA_ID, GROUP_ID, LUIS_ID, REA_ID, trio } from "./group-fixtures";
+import { GroupsApi } from "./groups-api.service";
 import { fallbackName, MemberDirectory } from "./member-directory.service";
 
 function user(id: string, role: GlobalRole): SessionUser {
@@ -33,21 +34,6 @@ const settle = async () => {
     }
 };
 
-const usersPage = (names: [string, string][], total = names.length) => ({
-    data: names.map(([id, name]) => ({
-        id,
-        name,
-        email: `${name.toLowerCase()}@example.com`,
-        role: "MEMBER",
-        createdAt: "2026-12-01T00:00:00.000Z",
-        emailVerified: true,
-    })),
-    page: 1,
-    limit: 100,
-    total,
-    totalPages: 1,
-});
-
 describe("MemberDirectory: nombres", () => {
     it("la persona de la sesión se resuelve por su nombre", () => {
         const { directory } = setup();
@@ -62,71 +48,47 @@ describe("MemberDirectory: nombres", () => {
         expect(directory.knownName(LUIS_ID)).toBeNull();
     });
 
-    it("el nombre recordado al agregar se reutiliza durante la sesión", () => {
-        const { directory } = setup();
-        directory.remember(LUIS_ID, "Luis Pérez");
-        expect(directory.nameOf(LUIS_ID)).toBe("Luis Pérez");
+    it("pedir los miembros enseña sus nombres", () => {
+        const { directory, http } = setup();
+        TestBed.inject(GroupsApi).members(GROUP_ID).subscribe();
+        http.expectOne((r) => r.url.endsWith("/miembros")).flush({ data: trio() });
+        expect(directory.nameOf(LUIS_ID)).toBe("Luis");
+        expect(directory.emailOf(LUIS_ID)).toBe("luis@example.com");
     });
 
-    it("el administrador global resuelve a todos con una sola consulta de 100 por nombre", async () => {
+    it("nunca consulta /usuarios ni /usuarios/{id} para resolver un nombre", () => {
         const { directory, http } = setup("HOUSEHOLD_ADMIN");
-        const loading = directory.loadUsers();
-        const request = http.expectOne((r) => r.url === "/api/v1/usuarios");
-        expect(request.request.params.get("limit")).toBe("100");
-        expect(request.request.params.get("sortBy")).toBe("name");
-        request.flush(
-            usersPage([
-                [LUIS_ID, "Luis Pérez"],
-                [REA_ID, "Rea Díaz"],
-            ]),
-        );
-        await loading;
-        await directory.loadUsers();
-        http.expectNone((r) => r.url.startsWith("/api/v1/usuarios"));
-        expect(directory.nameOf(LUIS_ID)).toBe("Luis Pérez");
-        expect(directory.nameOf(REA_ID)).toBe("Rea Díaz");
-        expect(directory.usersStatus()).toBe("ready");
-    });
-
-    it("loadUsers(true) repite la consulta", async () => {
-        const { directory, http } = setup("HOUSEHOLD_ADMIN");
-        const first = directory.loadUsers();
-        http.expectOne((r) => r.url === "/api/v1/usuarios").flush(usersPage([[LUIS_ID, "Luis"]]));
-        await first;
-        const again = directory.loadUsers(true);
-        http.expectOne((r) => r.url === "/api/v1/usuarios").flush(usersPage([[LUIS_ID, "Luis"]]));
-        await again;
-        expect(directory.users()).toHaveLength(1);
-    });
-
-    it("quien no es administrador global nunca consulta /usuarios ni /usuarios/{id}", async () => {
-        const { directory, http } = setup("MEMBER");
-        await directory.loadUsers();
         directory.nameOf(LUIS_ID);
         http.expectNone((r) => r.url.startsWith("/api/v1/usuarios"));
     });
 
-    it("loadMoreUsers pide la página siguiente cuando total supera lo cargado", async () => {
-        const { directory, http } = setup("HOUSEHOLD_ADMIN");
-        const first = directory.loadUsers();
-        http.expectOne((r) => r.url === "/api/v1/usuarios").flush(usersPage([[LUIS_ID, "Luis"]], 2));
-        await first;
-        expect(directory.hasMoreUsers()).toBe(true);
-        const more = directory.loadMoreUsers();
-        const request = http.expectOne((r) => r.url === "/api/v1/usuarios");
-        expect(request.request.params.get("page")).toBe("2");
-        request.flush(usersPage([[REA_ID, "Rea"]], 2));
-        await more;
-        expect(directory.users().map((item) => item.id)).toEqual([LUIS_ID, REA_ID]);
-        expect(directory.hasMoreUsers()).toBe(false);
-    });
-
-    it("al cambiar de usuario se olvidan nombres recordados y lista", () => {
-        const { directory, session } = setup();
-        directory.remember(LUIS_ID, "Luis Pérez");
+    it("al cambiar de persona se olvidan los nombres, también los de una respuesta en vuelo", () => {
+        const { directory, http, session } = setup();
+        const api = TestBed.inject(GroupsApi);
+        api.members(GROUP_ID).subscribe();
+        http.expectOne((r) => r.url.endsWith("/miembros")).flush({ data: trio() });
+        api.members(GROUP_ID).subscribe();
+        const late = http.expectOne((r) => r.url.endsWith("/miembros"));
         session.set(user(REA_ID, "MEMBER"));
         TestBed.tick();
+        late.flush({ data: trio() });
         expect(directory.knownName(LUIS_ID)).toBeNull();
+    });
+
+    it("ensureName pide los miembros una vez solo si no conoce el nombre", async () => {
+        const { directory, http } = setup();
+        const first = directory.ensureName(GROUP_ID, LUIS_ID);
+        http.expectOne((r) => r.url.endsWith("/miembros")).flush({ data: trio() });
+        expect(await first).toBe("Luis");
+        expect(await directory.ensureName(GROUP_ID, LUIS_ID)).toBe("Luis");
+        http.expectNone((r) => r.url.endsWith("/miembros"));
+    });
+
+    it("ensureName devuelve el respaldo si la consulta falla", async () => {
+        const { directory, http } = setup();
+        const name = directory.ensureName(GROUP_ID, LUIS_ID);
+        http.expectOne((r) => r.url.endsWith("/miembros")).flush("x", { status: 500, statusText: "x" });
+        expect(await name).toBe("Miembro ·c3d4");
     });
 });
 

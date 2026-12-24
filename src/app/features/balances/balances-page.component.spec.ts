@@ -10,8 +10,8 @@ import {
     triangleNets,
     trianglePlan,
 } from "@app/core/balances/balances-fixtures";
-import { ActiveGroup, MemberDirectory } from "@app/core/groups";
-import { ANA_ID, group, LUIS_ID, OTHER_GROUP_ID, trio } from "@app/core/groups/group-fixtures";
+import { ActiveGroup, MemberIdentities } from "@app/core/groups";
+import { ANA_ID, group, LUIS_ID, OTHER_GROUP_ID, trio, learnNames } from "@app/core/groups/group-fixtures";
 import { query } from "@app/testing/dom";
 import { answer, buttons, open, resetBody, settle, text, URLS, type Env } from "./balances-testing";
 
@@ -40,27 +40,27 @@ describe("balance neto por miembro (R3)", () => {
         expect(rows[0]).toContain("Pagó $120.00");
         expect(rows[0]).toContain("A favor");
         expect(rows[0]).toContain("+$80.00");
-        expect(rows[1]).toContain("Miembro ·e5f6");
+        expect(rows[1]).toContain("Rea");
         expect(rows[1]).toContain("Pagó $0.00");
         expect(rows[1]).toContain("Al corriente");
         expect(rows[1]).toContain("$0.00");
-        expect(rows[2]).toContain("Miembro ·c3d4");
+        expect(rows[2]).toContain("Luis");
         expect(rows[2]).toContain("Pagó $30.00");
         expect(rows[2]).toContain("Debe");
         expect(rows[2]).toContain("-$25.00");
-        expect(rows[3]).toContain("Miembro ·7a8b");
+        expect(rows[3]).toContain("Mariana");
         expect(rows[3]).toContain("Pagó $0.00");
         expect(rows[3]).toContain("-$55.00");
     });
 
-    it("«(tú)» solo en la persona de la sesión y avatar neutro solo en los sin nombre", async () => {
+    it("«(tú)» y avatar primario solo en la persona de la sesión, con iniciales del nombre", async () => {
         const env = await open();
         expect(env.el.textContent.match(/\(tú\)/g)).toHaveLength(1);
         const avatars = cards(env).map((card) => query(card, "zx-avatar").className);
         expect(avatars[0]).toContain("bg-primary");
         expect(avatars[1]).toContain("bg-surface-container");
         expect(query(cards(env)[0], "zx-avatar").textContent.trim()).toBe("AG");
-        expect(query(cards(env)[1], "zx-avatar").textContent.trim()).toBe("E5");
+        expect(query(cards(env)[1], "zx-avatar").textContent.trim()).toBe("R");
     });
 
     it("la tarjeta calca el mockup: avatar de 40 px, nombre con quiebre de palabras y monto en una línea", async () => {
@@ -75,7 +75,7 @@ describe("balance neto por miembro (R3)", () => {
 
     it("usa el nombre recordado de un miembro con avatar de iniciales", async () => {
         const env = await open({}, { nets: "hold" });
-        TestBed.inject(MemberDirectory).remember(LUIS_ID, "Luis Pérez");
+        learnNames(TestBed.inject(MemberIdentities), { [LUIS_ID]: "Luis Pérez" });
         await answer(env);
         const luis = cards(env).find((card) => text(card).includes("Luis Pérez"));
         expect(luis).toBeDefined();
@@ -199,10 +199,10 @@ describe("plan mínimo de pagos (R4)", () => {
         expect(text(query(env.el, "[data-testid='plan-headline']"))).toBe("2 transferencias saldan el grupo");
         const rows = planRowsOf(env).map(text);
         expect(rows).toHaveLength(2);
-        expect(rows[0]).toContain("Miembro ·7a8b → Tú");
+        expect(rows[0]).toContain("Mariana → Tú");
         expect(rows[0]).toContain("$55.00");
         expect(rows[0]).toContain("Saldo directo parcial: $40.00");
-        expect(rows[1]).toContain("Miembro ·c3d4 → Tú");
+        expect(rows[1]).toContain("Luis → Tú");
         expect(rows[1]).toContain("$25.00");
         expect(rows[1]).toContain("Se puede saldar directamente");
         expect(text(query(env.el, "[data-testid='plan-note']"))).toBe(
@@ -213,7 +213,7 @@ describe("plan mínimo de pagos (R4)", () => {
     it("la persona de la sesión aparece como «Tú» y las filas no se resaltan: el mockup no lo trae", async () => {
         const env = await open({}, {});
         const pairs = [...env.el.querySelectorAll("[data-testid='plan-pair']")].map(text);
-        expect(pairs).toEqual(["Miembro ·7a8b → Tú", "Miembro ·c3d4 → Tú"]);
+        expect(pairs).toEqual(["Mariana → Tú", "Luis → Tú"]);
         expect(planRowsOf(env).some((li) => li.classList.contains("border-primary"))).toBe(false);
         expect(planRowsOf(env).every((li) => li.classList.contains("bg-surface-container-low"))).toBe(true);
     });
@@ -223,7 +223,7 @@ describe("plan mínimo de pagos (R4)", () => {
             { me: LUIS_ID, name: "Luis Pérez" },
             { plan: { body: { data: [{ debtorId: LUIS_ID, creditorId: ANA_ID, amountInCents: 2500 }] } } },
         );
-        expect(text(query(env.el, "[data-testid='plan-pair']"))).toBe("Tú → Miembro ·a1b2");
+        expect(text(query(env.el, "[data-testid='plan-pair']"))).toBe("Tú → Ana");
         expect(text(query(env.el, "[data-testid='plan-headline']"))).toBe("1 transferencia salda el grupo");
     });
 
@@ -297,7 +297,7 @@ describe("resumen del hogar (R2)", () => {
         const payers = [...env.el.querySelectorAll("[data-testid='payer-row']")].map(text);
         expect(payers[0]).toContain("Tú");
         expect(payers[0]).toContain("$120.00");
-        expect(payers[1]).toContain("Miembro ·c3d4");
+        expect(payers[1]).toContain("Luis");
         expect(payers[1]).toContain("$30.00");
         expect(text(query(env.el, "[data-testid='summary-pending']"))).toBe("2 pagos pendientes por $40.00");
     });

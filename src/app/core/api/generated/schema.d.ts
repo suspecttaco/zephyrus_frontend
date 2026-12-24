@@ -355,7 +355,10 @@ export interface paths {
         /** Listar los miembros de un hogar */
         get: operations["listMembers"];
         put?: never;
-        /** Agregar un miembro al hogar */
+        /**
+         * Agregar un miembro al hogar por userId o por correo (exactamente uno)
+         * @description El cuerpo lleva exactamente uno de `userId` o `email` (con `role` opcional). Por `email` la cuenta debe existir y tener el correo confirmado; si no, 422 `member_not_addable` con `reason` `user_not_found` o `email_not_verified`. Las altas por correo se limitan a 20 por hora por persona y 60 por IP: al exceder, 429 `too_many_requests` con `Retry-After`.
+         */
         post: operations["addMember"];
         delete?: never;
         options?: never;
@@ -2605,6 +2608,12 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /**
+             * @description Rol de quien consulta; null si no es miembro (administrador global).
+             * @enum {string|null}
+             */
+            myRole: "GROUP_ADMIN" | "MEMBER" | "READER" | null;
+            memberCount: number;
         };
         GroupPage: {
             data: components["schemas"]["Group"][];
@@ -2616,6 +2625,9 @@ export interface components {
         Member: {
             /** Format: uuid */
             userId: string;
+            name: string;
+            /** Format: email */
+            email: string;
             /** @enum {string} */
             role: "GROUP_ADMIN" | "MEMBER" | "READER";
             /** Format: date-time */
@@ -5455,17 +5467,17 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "unprocessable_entity" | "internal_server_error" | "service_unavailable" | "gateway_timeout" | "too_many_requests" | "insufficient_funds" | "credit_limit_exceeded";
+                code: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "unprocessable_entity" | "internal_server_error" | "service_unavailable" | "gateway_timeout" | "too_many_requests" | "insufficient_funds" | "credit_limit_exceeded" | "member_not_addable";
                 message: string;
                 details?: {
                     field: string;
                     message: string;
                     availableInCents?: number;
                     /**
-                     * @description Causa del 422 en las escrituras de gastos y en los flujos de la cuenta.
+                     * @description Causa del 422 en las escrituras de gastos, en los flujos de la cuenta y en el alta de miembros por correo (member_not_addable).
                      * @enum {string}
                      */
-                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect";
+                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "user_not_found" | "email_not_verified";
                 }[];
             };
         };
@@ -5564,7 +5576,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Demasiados intentos fallidos de inicio de sesión o de renovación, o demasiadas solicitudes de correo */
+        /** @description Demasiados intentos fallidos de inicio de sesión o de renovación, o demasiadas solicitudes de correo o de altas de miembros por correo */
         TooManyRequests: {
             headers: {
                 /** @description Segundos hasta poder reintentar */
@@ -6549,6 +6561,14 @@ export interface operations {
                     userId: string;
                     /** @enum {string} */
                     role?: "GROUP_ADMIN" | "MEMBER" | "READER";
+                } | {
+                    /**
+                     * Format: email
+                     * @example ana@example.com
+                     */
+                    email: string;
+                    /** @enum {string} */
+                    role?: "GROUP_ADMIN" | "MEMBER" | "READER";
                 };
             };
         };
@@ -6572,6 +6592,7 @@ export interface operations {
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
     };

@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNavCurrent, isDesktop, selectHousehold, signIn } from "./support/access";
 import {
-    anonymous,
     balancesViaApi,
     register,
     seedBalancesScenario,
@@ -60,10 +59,8 @@ test.describe("saldos, plan y lista", () => {
         await expect(page).toHaveTitle("Liquidaciones · Zephyrus");
         await expect(pairRows(page)).toHaveCount(3);
         await expect(pairRows(page).filter({ hasText: "Debes a" })).toContainText("$40.00");
-        await expect(
-            pairRows(page).filter({ hasText: `${anonymous(s.mariana.id)} debe a ${anonymous(s.ana.id)}` }),
-        ).toHaveCount(1);
-        await expect(pairRows(page).filter({ hasText: `${anonymous(s.mariana.id)} te debe` })).toContainText("$15.00");
+        await expect(pairRows(page).filter({ hasText: `${s.mariana.name} debe a ${s.ana.name}` })).toHaveCount(1);
+        await expect(pairRows(page).filter({ hasText: `${s.mariana.name} te debe` })).toContainText("$15.00");
         await expect(page.getByTestId("plan-headline")).toHaveText("2 transferencias");
         await expect(planRows(page)).toHaveCount(2);
         await expect(page.getByRole("link", { name: "Saldar $25.00" })).toBeVisible();

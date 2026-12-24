@@ -2,7 +2,7 @@ import type { ValidationMessageSet } from "@app/core/api";
 import { GROUP_DISCARD_TEXTS } from "./group-discard-texts";
 
 const NAME_REQUIRED = "Escribe el nombre del grupo.";
-const USER_ID_INVALID = "Escribe el identificador completo, como aparece en el perfil de la persona.";
+const EMAIL_INVALID = "Escribe un correo válido.";
 
 export const GROUP_TEXTS = {
     routeTitles: {
@@ -40,7 +40,6 @@ export const GROUP_TEXTS = {
     viewDetail: "Ver detalle",
     memberCount: (count: number) => (count === 1 ? "1 miembro" : `${String(count)} miembros`),
     createdWithCount: (date: string, count: string) => `Creado el ${date} · ${count}`,
-    loadingRole: "Cargando tu rol",
     roles: { GROUP_ADMIN: "Administrador", MEMBER: "Miembro", READER: "Lector" },
 
     formCreateTitle: "Nuevo grupo",
@@ -100,25 +99,28 @@ export const GROUP_TEXTS = {
 
     memberFormTitle: "Agregar miembro",
     memberFormSubtitle: (group: string) => `Se agregará a ${group}.`,
-    person: "Identificador de la persona",
-    personPlaceholder: "Ej. usr_9f3a...",
+    email: "Correo",
+    emailPlaceholder: "Ej. ana@ejemplo.com",
     noAccessAddTitle: "No puedes agregar miembros",
-    personHint: "Pídele que lo copie desde su Perfil.",
+    emailHint: "La persona debe tener una cuenta con su correo confirmado.",
     personPick: "Persona",
     personPickEmpty: "Elige a una persona",
-    personFallback: "O escribe su identificador",
     loadMoreUsers: "Cargar más personas",
     refreshUsers: "Actualizar lista",
     usersFailed: "No pudimos cargar la lista de personas.",
     role: "Rol",
     add: "Agregar",
     adding: "Agregando…",
-    userIdInvalid: USER_ID_INVALID,
-    userUnknown: "No existe ninguna persona con ese identificador.",
+    emailInvalid: EMAIL_INVALID,
+    notAddable: {
+        user_not_found: "Este usuario no existe",
+        email_not_verified: "Este usuario aún no ha confirmado su correo",
+    },
+    personGone: "Esa persona ya no existe. Actualiza la lista.",
+    tooManyAdds: "Hiciste demasiadas altas por correo. Vuelve a intentarlo en",
     alreadyMember: "Esa persona ya pertenece al grupo.",
     onlyAdminAdd: "Solo el administrador del grupo puede agregar miembros.",
     memberAdded: (name: string) => `${name} se agregó al grupo.`,
-    someone: "La persona",
 
     changeRoleFor: (name: string) => `Rol de ${name}`,
     roleChanged: (name: string, role: string) => `Ahora ${name} es ${role}.`,
@@ -149,17 +151,18 @@ export const GROUP_MESSAGES: ValidationMessageSet = {
             min_length: "Escribe una descripción o déjala vacía.",
             max_length: (n) => `La descripción admite hasta ${n} caracteres.`,
         },
-        userId: {
-            required: USER_ID_INVALID,
-            invalid_type: USER_ID_INVALID,
-            invalid_format: USER_ID_INVALID,
+        email: {
+            required: EMAIL_INVALID,
+            invalid_type: EMAIL_INVALID,
+            invalid_format: EMAIL_INVALID,
+            email: EMAIL_INVALID,
         },
         role: { invalid_value: "Elige un rol de la lista." },
     },
     fieldFallbacks: {
         name: "Revisa el nombre del grupo.",
         description: "Revisa la descripción del grupo.",
-        userId: USER_ID_INVALID,
+        email: EMAIL_INVALID,
         role: "Elige un rol de la lista.",
     },
 };

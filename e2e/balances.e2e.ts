@@ -1,15 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNavCurrent, selectHousehold, signIn } from "./support/access";
 import { accountsApi } from "./support/accounts";
-import {
-    anonymous,
-    balancesViaApi,
-    money,
-    register,
-    seedBalancesScenario,
-    seedTriangle,
-    settleViaApi,
-} from "./support/balances";
+import { balancesViaApi, money, register, seedBalancesScenario, seedTriangle, settleViaApi } from "./support/balances";
 import { contrast } from "./support/contrast";
 import { controlMin, expectTouchTarget } from "./support/geometry";
 import type { TestUser } from "./support/users";
@@ -48,22 +40,22 @@ test.describe("balances y plan", () => {
         await expect(cards(page).nth(0)).toContainText("A favor");
         await expect(cards(page).nth(0)).toContainText(money(8000).replace("$", "+$"));
         await expect(cards(page).nth(0)).toContainText("Pagó $120.00");
-        await expect(cards(page).nth(1)).toContainText(anonymous(s.rea.id));
+        await expect(cards(page).nth(1)).toContainText(s.rea.name);
         await expect(cards(page).nth(1)).toContainText("Al corriente");
-        await expect(cards(page).nth(2)).toContainText(anonymous(s.luis.id));
+        await expect(cards(page).nth(2)).toContainText(s.luis.name);
         await expect(cards(page).nth(2)).toContainText("Debe");
         await expect(cards(page).nth(2)).toContainText("-$25.00");
         await expect(cards(page).nth(2)).toContainText("Pagó $30.00");
-        await expect(cards(page).nth(3)).toContainText(anonymous(s.mariana.id));
+        await expect(cards(page).nth(3)).toContainText(s.mariana.name);
         await expect(cards(page).nth(3)).toContainText("-$55.00");
         await expect(page.getByTestId("sum-line")).toHaveText("La suma de los saldos es $0.00");
 
         await expect(page.getByTestId("plan-headline")).toHaveText("2 transferencias saldan el grupo");
         await expect(planRows(page)).toHaveCount(2);
-        await expect(planRows(page).nth(0)).toContainText(`${anonymous(s.mariana.id)} → Tú`);
+        await expect(planRows(page).nth(0)).toContainText(`${s.mariana.name} → Tú`);
         await expect(planRows(page).nth(0)).toContainText("$55.00");
         await expect(planRows(page).nth(0)).toContainText("Saldo directo parcial: $40.00");
-        await expect(planRows(page).nth(1)).toContainText(`${anonymous(s.luis.id)} → Tú`);
+        await expect(planRows(page).nth(1)).toContainText(`${s.luis.name} → Tú`);
         await expect(planRows(page).nth(1)).toContainText("$25.00");
         await expect(planRows(page).nth(1)).toContainText("Se puede saldar directamente");
         await expect(page.getByTestId("plan-note")).toContainText("No crea liquidaciones ni mueve dinero.");
@@ -83,7 +75,7 @@ test.describe("balances y plan", () => {
         await expect(payers).toHaveCount(2);
         await expect(payers.nth(0)).toContainText("Tú");
         await expect(payers.nth(0)).toContainText("$120.00");
-        await expect(payers.nth(1)).toContainText(anonymous(s.luis.id));
+        await expect(payers.nth(1)).toContainText(s.luis.name);
         await expect(payers.nth(1)).toContainText("$30.00");
         await expect(page.getByTestId("summary-pending")).toContainText(/pago(s)? pendiente(s)?|Sin pagos pendientes/);
 
@@ -114,7 +106,7 @@ test.describe("balances y plan", () => {
         await seedTriangle(s);
         await open(page, s.ana, "/balances");
         await expect(planRows(page)).toHaveCount(1);
-        await expect(planRows(page).nth(0)).toContainText(`${anonymous(s.mariana.id)} → Tú`);
+        await expect(planRows(page).nth(0)).toContainText(`${s.mariana.name} → Tú`);
         await expect(planRows(page).nth(0)).toContainText("$9.99");
         await expect(planRows(page).nth(0)).toContainText("Sin saldo directo: se salda en pasos");
         const rejected = await settleViaApi(request, s.mariana, {
@@ -135,13 +127,13 @@ test.describe("balances y plan", () => {
         await page.getByLabel("Descripción", { exact: true }).fill("Despensa");
         await page.getByLabel("Monto total").fill("90.00");
         await page.getByRole("dialog").getByLabel("Categoría", { exact: true }).selectOption({ label: "Alimentos" });
-        await page.getByRole("checkbox", { name: anonymous(s.rea.id) }).uncheck();
+        await page.getByRole("checkbox", { name: s.rea.name }).uncheck();
         await page.getByRole("button", { name: "Guardar gasto del grupo" }).click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page).toHaveURL("/gastos-grupo");
         await page.goto("/balances");
         await expect(cards(page).nth(0)).toContainText("+$60.00");
-        await expect(cards(page).filter({ hasText: anonymous(s.luis.id) })).toContainText("-$30.00");
+        await expect(cards(page).filter({ hasText: s.luis.name })).toContainText("-$30.00");
         await expect(page.getByTestId("summary-total")).toHaveText("$90.00");
     });
 
@@ -161,7 +153,7 @@ test.describe("balances y plan", () => {
         expect(paid.status).toBe(201);
         await refresh(page).click();
         await expect(cards(page).nth(0)).toContainText("+$55.00");
-        await expect(cards(page).filter({ hasText: anonymous(s.luis.id) })).toContainText("$0.00");
+        await expect(cards(page).filter({ hasText: s.luis.name })).toContainText("$0.00");
         const nets = await balancesViaApi(request, s.ana, s.group.id);
         expect(nets.reduce((total, row) => total + row.netInCents, 0)).toBe(0);
 
@@ -169,7 +161,7 @@ test.describe("balances y plan", () => {
         await expect(page).toHaveURL("/balances/mi-parte");
         await expect(page.getByTestId("my-share-headline")).toHaveText("Te deben $55.00");
         const payment = lines(page).filter({ hasText: "Pago entre miembros" });
-        await expect(payment).toContainText(`${anonymous(s.luis.id)} te pagó`);
+        await expect(payment).toContainText(`${s.luis.name} te pagó`);
         await expect(payment.getByTestId("line-amount")).toHaveClass(/text-on-surface/);
         await expect(payment.getByTestId("line-amount")).not.toContainText(/[+-]/);
     });
@@ -219,9 +211,9 @@ test.describe("mi parte", () => {
         await expect(page.getByTestId("i-owe")).toHaveText("$40.00");
         const people = page.getByTestId("person-link");
         await expect(people).toHaveCount(2);
-        await expect(people.nth(0)).toContainText(`Le debes $40.00 a ${anonymous(s.ana.id)}`);
-        await expect(people.nth(1)).toContainText(`${anonymous(s.mariana.id)} te debe $15.00`);
-        await expect(page.getByTestId("pending-row")).toContainText(`Debes pagar $25.00 a ${anonymous(s.ana.id)}`);
+        await expect(people.nth(0)).toContainText(`Le debes $40.00 a ${s.ana.name}`);
+        await expect(people.nth(1)).toContainText(`${s.mariana.name} te debe $15.00`);
+        await expect(page.getByTestId("pending-row")).toContainText(`Debes pagar $25.00 a ${s.ana.name}`);
         await expect(page.getByTestId("origin-link")).toHaveCount(1);
         await expect(page.getByTestId("origin-link")).toContainText("Gastos");
         await expect(page.getByRole("button", { name: /Saldar|Notificar/ })).toHaveCount(0);
@@ -232,10 +224,10 @@ test.describe("mi parte", () => {
         await open(page, s.mariana, "/balances/mi-parte");
         await expect(lines(page)).toHaveCount(2);
         const rent = lines(page).filter({ hasText: "Renta" });
-        await expect(rent).toContainText(`Le debes a ${anonymous(s.ana.id)}`);
+        await expect(rent).toContainText(`Le debes a ${s.ana.name}`);
         await expect(rent).toContainText("-$40.00");
         await expect(lines(page).filter({ hasText: "Cine" })).toContainText("-$15.00");
-        await expect(lines(page).filter({ hasText: "Cine" })).toContainText(`Le debes a ${anonymous(s.luis.id)}`);
+        await expect(lines(page).filter({ hasText: "Cine" })).toContainText(`Le debes a ${s.luis.name}`);
         await rent.getByRole("link").click();
         await expect(page).toHaveURL(/\/gastos-grupo\/[0-9a-f-]{36}$/);
         await expect(page.getByRole("heading", { name: "Renta", level: 1 })).toBeVisible();
@@ -281,7 +273,7 @@ test.describe("mi parte", () => {
         await page.getByLabel("Dirección", { exact: true }).selectOption({ label: "Debes" });
         await expect(lines(page)).toHaveCount(20);
 
-        await page.getByLabel("Persona", { exact: true }).selectOption({ label: anonymous(s.ana.id) });
+        await page.getByLabel("Persona", { exact: true }).selectOption({ label: s.ana.name });
         await expect(page).toHaveURL(new RegExp(`persona=${s.ana.id}`));
         await expect(lines(page)).toHaveCount(20);
         await expect(page.getByRole("button", { name: "Limpiar filtros" })).toHaveCount(0);

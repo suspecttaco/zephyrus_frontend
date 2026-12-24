@@ -92,7 +92,7 @@ describe("translateValidationMessage", () => {
 
     it("cada regla tiene texto genérico", () => {
         const rules = Object.keys(GENERIC_VALIDATION_MESSAGES) as ValidationRule[];
-        expect(rules).toHaveLength(34);
+        expect(rules).toHaveLength(35);
         for (const rule of rules) {
             const text = GENERIC_VALIDATION_MESSAGES[rule];
             expect(typeof text === "function" ? text("3") : text, rule).not.toBe("");
@@ -134,7 +134,15 @@ describe("translateValidationMessage", () => {
         expect(translateValidationMessage("constructor", "Boom", set)).toBe(VALIDATION_FALLBACK);
     });
 
-    it("el fixture cubre los 28 mensajes fijos", () => {
-        expect(BACKEND_FIXED_MESSAGES).toHaveLength(28);
+    it("el fixture cubre los 29 mensajes fijos", () => {
+        expect(BACKEND_FIXED_MESSAGES).toHaveLength(29);
+    });
+});
+
+describe("alta de miembros", () => {
+    it("traduce la razón de cuerpo con userId y email a la vez o sin ninguno", () => {
+        expect(translateValidationMessage("body", "Provide exactly one of userId or email.")).toBe(
+            "Indica un correo o elige a una persona.",
+        );
     });
 });

@@ -20,18 +20,15 @@ describe("Mi parte: resumen personal (R6)", () => {
         expect(text(query(env.el, "[data-testid='my-share-headline']"))).toBe("Te deben $80.00");
         expect(text(query(env.el, "[data-testid='owed-to-me']"))).toBe("$80.00");
         expect(text(query(env.el, "[data-testid='i-owe']"))).toBe("$0.00");
-        expect(rowsOf(env, "[data-testid='person-link']")).toEqual([
-            "Miembro ·c3d4 te debe $40.00",
-            "Miembro ·7a8b te debe $40.00",
-        ]);
+        expect(rowsOf(env, "[data-testid='person-link']")).toEqual(["Luis te debe $40.00", "Mariana te debe $40.00"]);
         const origins = rowsOf(env, "[data-testid='origin-link']");
         expect(origins).toHaveLength(1);
         expect(origins[0]).toContain("Gastos");
         expect(origins[0]).toContain("2 movimientos");
         expect(origins[0]).toContain("+$80.00");
         expect(rowsOf(env, "[data-testid='pending-row']")).toEqual([
-            "Miembro ·7a8b te debe pagar $55.00",
-            "Miembro ·c3d4 te debe pagar $25.00",
+            "Mariana te debe pagar $55.00",
+            "Luis te debe pagar $25.00",
         ]);
         expect(env.el.textContent).toContain(
             "Según el plan mínimo del hogar; puede diferir de lo que cada persona te debe directamente.",
@@ -80,11 +77,8 @@ describe("Mi parte: resumen personal (R6)", () => {
         expect(text(query(env.el, "[data-testid='my-share-headline']"))).toBe("Debes $25.00");
         expect(text(query(env.el, "[data-testid='owed-to-me']"))).toBe("$15.00");
         expect(text(query(env.el, "[data-testid='i-owe']"))).toBe("$40.00");
-        expect(rowsOf(env, "[data-testid='person-link']")).toEqual([
-            "Le debes $40.00 a Miembro ·a1b2",
-            "Miembro ·7a8b te debe $15.00",
-        ]);
-        expect(rowsOf(env, "[data-testid='pending-row']")).toEqual(["Debes pagar $25.00 a Miembro ·a1b2"]);
+        expect(rowsOf(env, "[data-testid='person-link']")).toEqual(["Le debes $40.00 a Ana", "Mariana te debe $15.00"]);
+        expect(rowsOf(env, "[data-testid='pending-row']")).toEqual(["Debes pagar $25.00 a Ana"]);
     });
 
     it("Rea está al corriente y los cuatro bloques muestran su vacío", async () => {

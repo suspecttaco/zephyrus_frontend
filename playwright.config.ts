@@ -60,7 +60,7 @@ export default defineConfig({
                 MAIL_OUTBOX_DIR: mailOutbox,
                 APP_PUBLIC_URL: `http://localhost:${frontendPort}`,
                 // La suite da de alta cientos de cuentas desde la misma IP y cada alta manda un correo.
-                ACCOUNT_EMAIL_RATE_LIMIT_IP_MAX: "1000",
+                ACCOUNT_EMAIL_RATE_LIMIT_IP_MAX: "100000",
                 MAIL_DAILY_CAP: "100000",
             },
             // Un backend ya encendido no tendría el buzón de archivo.

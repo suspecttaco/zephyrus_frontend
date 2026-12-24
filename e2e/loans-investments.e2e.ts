@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNavCurrent, goToNav, selectHousehold, signIn } from "./support/access";
-import { balancesViaApi, anonymous } from "./support/balances";
+import { balancesViaApi } from "./support/balances";
 import { contrast } from "./support/contrast";
 import { expectTouchTarget } from "./support/geometry";
 import {
@@ -155,7 +155,7 @@ test.describe("E2 y E12 lista y alta de préstamos", () => {
         page.on("request", (req) => requests.push(req.url()));
         await open(page, s.luis, "/prestamos");
         await expect(rows(page)).toHaveCount(1);
-        await expect(page.getByTestId("loan-title")).toHaveText(`${anonymous(s.ana.id)} → Tú · Seguro auto`);
+        await expect(page.getByTestId("loan-title")).toHaveText(`${s.ana.name} → Tú · Seguro auto`);
         await expect(page.getByTestId("status-badge").first()).toContainText("Activo");
         await expect(page.getByTestId("loan-remaining")).toContainText("$3,000.00");
         await expect(page.getByTestId("loan-initial")).toContainText("$3,000.00");
@@ -901,7 +901,7 @@ test.describe("E6 aportes", () => {
         await expect(members.first().getByTestId("member-share")).toHaveText("60 %");
         await expect(members.first().getByTestId("member-name")).toHaveText("Tú");
         await expect(members.last().getByTestId("member-share")).toHaveText("40 %");
-        await expect(members.last().getByTestId("member-name")).toHaveText(anonymous(s.mariana.id));
+        await expect(members.last().getByTestId("member-name")).toHaveText(s.mariana.name);
         await expect(page.getByTestId("detail-invested")).toContainText("$1,000.00");
         await expect(page.getByRole("progressbar").first()).toHaveAttribute("aria-valuenow", "60");
         await tab(page, "Rendimientos").click();

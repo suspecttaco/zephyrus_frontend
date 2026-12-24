@@ -59,34 +59,39 @@ describe("MemberRowComponent: escritorio", () => {
                 "sm:justify-between",
             ]),
         ).toBe(true);
-        expect(article.getAttribute("aria-label")).toBe("Miembro ·c3d4");
+        expect(article.getAttribute("aria-label")).toBe("Luis");
     });
 
-    it("un miembro sin nombre conocido: avatar neutro con person, título en monoespaciada y «Desde»", () => {
+    it("pinta nombre real con avatar de iniciales, el correo debajo y «Desde»", () => {
         const { article } = setup({ who: member(LUIS_ID, "MEMBER") });
-        const avatar = query(article, "[data-testid='member-neutral-avatar']");
-        expect(has(avatar, ["h-11", "w-11", "rounded-full", "bg-surface-container", "text-on-surface-variant"])).toBe(
+        expect(query(article, "zx-avatar").textContent.trim()).toBe("L");
+        expect(article.querySelector("[data-testid='member-neutral-avatar']")).toBeNull();
+        const name = query(article, "span.text-title-md");
+        expect(name.textContent.trim()).toBe("Luis");
+        expect(has(name, ["font-label", "text-on-surface", "[overflow-wrap:anywhere]"])).toBe(true);
+        expect(name.classList.contains("font-mono")).toBe(false);
+        const email = query(article, "span.text-label-md");
+        expect(email.textContent.trim()).toBe("luis@example.com");
+        expect(has(email, ["zx-content-in", "font-label", "text-on-surface-variant", "[overflow-wrap:anywhere]"])).toBe(
             true,
         );
-        const icon = query(avatar, ".material-symbols-outlined");
-        expect(icon.textContent).toBe("person");
-        expect(icon.classList.contains("text-[20px]")).toBe(true);
-        const name = query(article, "span.text-title-md");
-        expect(name.textContent.trim()).toBe("Miembro ·c3d4");
-        expect(
-            has(name, ["font-label", "text-on-surface", "font-mono", "tabular-nums", "[overflow-wrap:anywhere]"]),
-        ).toBe(true);
+        expect(name.parentElement?.nextElementSibling).toBe(email);
         expect(article.textContent).toMatch(/Desde 10 dic\.? 2026/);
         expect(article.querySelector("zx-group-chip")).toBeNull();
+    });
+
+    it.each(["GROUP_ADMIN", "MEMBER", "READER"] as const)("el correo se ve sin permiso de gestión (rol %s)", (role) => {
+        const { article } = setup({ who: member(LUIS_ID, role), canManage: false });
+        expect(article.textContent).toContain("luis@example.com");
     });
 
     it("la persona de la sesión: avatar de iniciales, nombre sin monoespaciada y la insignia «Tú»", () => {
         const { article } = setup({ isSelf: true });
         const avatar = query(article, "zx-avatar");
-        expect(avatar.textContent.trim()).toBe("AG");
+        expect(avatar.textContent.trim()).toBe("A");
         expect(has(avatar, ["w-11", "h-11", "bg-primary", "text-on-primary"])).toBe(true);
         const name = query(article, "span.text-title-md");
-        expect(name.textContent.trim()).toBe("Ana Gómez");
+        expect(name.textContent.trim()).toBe("Ana");
         expect(name.classList.contains("font-mono")).toBe(false);
         const you = query(article, "zx-group-chip");
         expect(spacedText(you)).toBe("Tú");
@@ -98,7 +103,7 @@ describe("MemberRowComponent: escritorio", () => {
     it("el único administrador: selector min-w-52 con una sola opción, nota bajo el selector y sin «Quitar»", () => {
         const { article } = setup({ isSelf: true });
         const select = query(article, "select") as HTMLSelectElement;
-        expect(select.getAttribute("aria-label")).toBe("Rol de Ana Gómez");
+        expect(select.getAttribute("aria-label")).toBe("Rol de Ana");
         expect(
             has(select, [
                 "min-h-11",
@@ -132,7 +137,7 @@ describe("MemberRowComponent: escritorio", () => {
         expect(select.value).toBe("MEMBER");
         const remove = query(article, "button");
         expect(remove.textContent.trim()).toBe("Quitar");
-        expect(remove.getAttribute("aria-label")).toBe("Quitar a Miembro ·c3d4");
+        expect(remove.getAttribute("aria-label")).toBe("Quitar a Luis");
         expect(
             has(remove, ["min-h-11", "px-gutter-sm", "font-label", "text-label-lg", "text-error", "hover:underline"]),
         ).toBe(true);
@@ -156,7 +161,8 @@ describe("MemberRowComponent: móvil", () => {
         expect(article.classList.contains("sm:p-gutter-lg")).toBe(false);
         expect(article.classList.contains("sm:flex-row")).toBe(false);
         const name = query(article, "span.text-title-md");
-        expect(has(name, ["font-title", "font-mono", "tabular-nums"])).toBe(true);
+        expect(name.classList.contains("font-title")).toBe(true);
+        expect(article.textContent).toContain("luis@example.com");
         expect(name.classList.contains("font-label")).toBe(false);
         expect(name.classList.contains("[overflow-wrap:anywhere]")).toBe(true);
     });

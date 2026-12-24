@@ -5,7 +5,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { ApiError, errorInterceptor } from "@app/core/api";
 import { AuthService, type SessionUser } from "@app/core/auth";
-import { MemberDirectory } from "@app/core/groups";
+import { SystemUsers } from "@app/core/groups";
 import { ToastService } from "@app/shared";
 import { of, throwError } from "rxjs";
 import { AdminAccess } from "./admin-access.service";
@@ -40,7 +40,7 @@ function configure(initial: SessionUser | null = sessionAdmin(), extra: Provider
                     }),
                 },
             },
-            { provide: MemberDirectory, useValue: directory },
+            { provide: SystemUsers, useValue: directory },
             ...extra,
         ],
     });

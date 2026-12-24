@@ -164,18 +164,19 @@ describe("GroupDetailPageComponent: lectura", () => {
 
     it("con tres miembros, el administrador ve «Tú» solo en su fila y los nombres resueltos", async () => {
         const env = await open();
-        expect(rowNames(env)).toEqual(["Ana Gómez", "Miembro ·c3d4", "Miembro ·e5f6"]);
-        expect(row(env, "Ana Gómez").textContent).toContain("Tú");
-        expect(row(env, "Miembro ·c3d4").textContent).not.toContain("Tú");
-        expect(row(env, "Miembro ·e5f6").textContent).not.toContain("Tú");
-        expect(row(env, "Miembro ·c3d4").querySelector("[data-testid='member-neutral-avatar']")).not.toBeNull();
-        expect(row(env, "Ana Gómez").querySelector("zx-avatar")).not.toBeNull();
-        expect(row(env, "Miembro ·c3d4").textContent).toMatch(/Desde 11 dic\.? 2026/);
+        expect(rowNames(env)).toEqual(["Ana", "Luis", "Rea"]);
+        expect(row(env, "Ana").textContent).toContain("Tú");
+        expect(row(env, "Luis").textContent).not.toContain("Tú");
+        expect(row(env, "Rea").textContent).not.toContain("Tú");
+        expect(env.el.querySelector("[data-testid='member-neutral-avatar']")).toBeNull();
+        expect(row(env, "Luis").textContent).toContain("luis@example.com");
+        expect(row(env, "Ana").querySelector("zx-avatar")).not.toBeNull();
+        expect(row(env, "Luis").textContent).toMatch(/Desde 11 dic\.? 2026/);
     });
 
     it("para un miembro sin permiso de gestión cada fila trae una insignia de rol", async () => {
         const env = await open({ me: LUIS_ID });
-        expect(rowNames(env)).toEqual(["Miembro ·a1b2", "Luis Pérez", "Miembro ·e5f6"]);
+        expect(rowNames(env)).toEqual(["Ana", "Luis", "Rea"]);
         const roles = [...env.el.querySelectorAll("zx-member-row zx-group-chip")].map((b) =>
             b.lastElementChild?.textContent.trim(),
         );
@@ -288,8 +289,8 @@ describe("GroupDetailPageComponent: autorización", () => {
         expect(buttonByText(env.el, "Eliminar grupo")).toBeDefined();
         expect(env.el.querySelectorAll("zx-member-row select")).toHaveLength(3);
         expect([...env.el.querySelectorAll("zx-member-row button")].map((b) => b.getAttribute("aria-label"))).toEqual([
-            "Quitar a Miembro ·c3d4",
-            "Quitar a Miembro ·e5f6",
+            "Quitar a Luis",
+            "Quitar a Rea",
         ]);
     });
 
@@ -523,46 +524,46 @@ describe("GroupDetailPageComponent: abandonar", () => {
 describe("GroupDetailPageComponent: cambiar de rol", () => {
     it("elegir «Lector» envía { role: READER }, deshabilita mientras vuela y avisa al terminar", async () => {
         const env = await open();
-        await choose(env, "Miembro ·c3d4", "READER");
+        await choose(env, "Luis", "READER");
         const request = env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`);
         expect(request.request.method).toBe("PATCH");
         expect(request.request.body).toEqual({ role: "READER" });
-        expect((query(row(env, "Miembro ·c3d4"), "select") as HTMLSelectElement).disabled).toBe(true);
+        expect((query(row(env, "Luis"), "select") as HTMLSelectElement).disabled).toBe(true);
         request.flush(member(LUIS_ID, "READER"));
         await settle(env.fixture);
-        const select = query(row(env, "Miembro ·c3d4"), "select") as HTMLSelectElement;
+        const select = query(row(env, "Luis"), "select") as HTMLSelectElement;
         expect(select.disabled).toBe(false);
         expect(select.value).toBe("READER");
-        expect(toasts()).toContain("Ahora Miembro ·c3d4 es Lector.");
+        expect(toasts()).toContain("Ahora Luis es Lector.");
     });
 
     it("un 409 revierte el selector, avisa y refresca la lista", async () => {
         const env = await open({ members: [member(ANA_ID, "GROUP_ADMIN"), member(LUIS_ID, "GROUP_ADMIN")] });
-        await choose(env, "Miembro ·c3d4", "MEMBER");
+        await choose(env, "Luis", "MEMBER");
         const { body, init } = failure(409);
         env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`).flush(body, init);
         await settle(env.fixture);
-        expect((query(row(env, "Miembro ·c3d4"), "select") as HTMLSelectElement).value).toBe("GROUP_ADMIN");
+        expect((query(row(env, "Luis"), "select") as HTMLSelectElement).value).toBe("GROUP_ADMIN");
         expect(toasts()).toContain("No se pudo cambiar el rol: el grupo necesita al menos un administrador.");
         env.http.expectOne(MEMBERS_URL).flush({ data: trio() });
     });
 
     it("un 404 revierte, avisa que ya no es miembro y refresca", async () => {
         const env = await open();
-        await choose(env, "Miembro ·c3d4", "READER");
+        await choose(env, "Luis", "READER");
         const { body, init } = failure(404, "not_found");
         env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`).flush(body, init);
         await settle(env.fixture);
-        expect((query(row(env, "Miembro ·c3d4"), "select") as HTMLSelectElement).value).toBe("MEMBER");
+        expect((query(row(env, "Luis"), "select") as HTMLSelectElement).value).toBe("MEMBER");
         expect(toasts()).toContain("Esa persona ya no es miembro.");
         env.http.expectOne(MEMBERS_URL).flush({ data: [member(ANA_ID, "GROUP_ADMIN")] });
         await settle(env.fixture);
-        expect(rowNames(env)).toEqual(["Ana Gómez"]);
+        expect(rowNames(env)).toEqual(["Ana"]);
     });
 
     it("un 403 revierte y avisa que solo el administrador puede cambiar roles", async () => {
         const env = await open();
-        await choose(env, "Miembro ·c3d4", "READER");
+        await choose(env, "Luis", "READER");
         const { body, init } = failure(403, "forbidden");
         env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`).flush(body, init);
         await settle(env.fixture);
@@ -571,10 +572,10 @@ describe("GroupDetailPageComponent: cambiar de rol", () => {
 
     it("con un solo administrador su selector solo ofrece «Administrador» y muestra la ayuda", async () => {
         const env = await open();
-        const own = row(env, "Ana Gómez");
+        const own = row(env, "Ana");
         expect([...own.querySelectorAll("option")].map((o) => o.textContent.trim())).toEqual(["Administrador"]);
         expect(own.textContent).toContain("Nombra a otro administrador antes de cambiar este rol.");
-        const other = row(env, "Miembro ·c3d4");
+        const other = row(env, "Luis");
         expect([...other.querySelectorAll("option")].map((o) => o.textContent.trim())).toEqual([
             "Administrador",
             "Miembro",
@@ -584,7 +585,7 @@ describe("GroupDetailPageComponent: cambiar de rol", () => {
 
     it("con dos administradores uno puede degradarse a sí mismo", async () => {
         const env = await open({ members: [member(ANA_ID, "GROUP_ADMIN"), member(LUIS_ID, "GROUP_ADMIN")] });
-        const own = row(env, "Ana Gómez");
+        const own = row(env, "Ana");
         expect([...own.querySelectorAll("option")].map((o) => o.textContent.trim())).toEqual([
             "Administrador",
             "Miembro",
@@ -598,11 +599,11 @@ describe("GroupDetailPageComponent: quitar miembros", () => {
     it("el diálogo lleva el título y el texto exactos con el nombre y cancelar no envía nada", async () => {
         const env = await open();
         env.confirm.mockResolvedValueOnce(false);
-        (query(env.el, "button[aria-label='Quitar a Miembro ·c3d4']") as HTMLButtonElement).click();
+        (query(env.el, "button[aria-label='Quitar a Luis']") as HTMLButtonElement).click();
         await settle(env.fixture);
         expect(env.confirm).toHaveBeenCalledWith(
             expect.objectContaining({
-                title: "¿Quitar a Miembro ·c3d4?",
+                title: "¿Quitar a Luis?",
                 message:
                     "Dejará de ver este grupo. Solo se puede quitar si no tiene gastos, liquidaciones, préstamos ni deudas abiertas en él.",
                 destructive: true,
@@ -613,36 +614,36 @@ describe("GroupDetailPageComponent: quitar miembros", () => {
 
     it("con 204 saca la fila con animación, avisa y actualiza el conteo", async () => {
         const env = await open();
-        (query(env.el, "button[aria-label='Quitar a Miembro ·c3d4']") as HTMLButtonElement).click();
+        (query(env.el, "button[aria-label='Quitar a Luis']") as HTMLButtonElement).click();
         await settle(env.fixture);
         const request = env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`);
         expect(request.request.method).toBe("DELETE");
         request.flush(null, noContent);
         await settle(env.fixture);
-        expect(toasts()).toContain("Miembro ·c3d4 salió del grupo.");
+        expect(toasts()).toContain("Luis salió del grupo.");
         expect(env.el.textContent).toContain("2 miembros");
         const live = [...env.el.querySelectorAll("zx-member-row article")].filter(
             (a) => !a.closest("li")?.classList.contains("zx-item-out"),
         );
-        expect(live.map((a) => a.getAttribute("aria-label"))).toEqual(["Ana Gómez", "Miembro ·e5f6"]);
+        expect(live.map((a) => a.getAttribute("aria-label"))).toEqual(["Ana", "Rea"]);
     });
 
     it("un 409 avisa con las dos causas posibles y refresca la lista", async () => {
         const env = await open();
-        (query(env.el, "button[aria-label='Quitar a Miembro ·c3d4']") as HTMLButtonElement).click();
+        (query(env.el, "button[aria-label='Quitar a Luis']") as HTMLButtonElement).click();
         await settle(env.fixture);
         const { body, init } = failure(409);
         env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`).flush(body, init);
         await settle(env.fixture);
         expect(toasts()).toContain(
-            "No se pudo quitar a Miembro ·c3d4: es el último administrador o todavía tiene gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
+            "No se pudo quitar a Luis: es el último administrador o todavía tiene gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
         );
         env.http.expectOne(MEMBERS_URL).flush({ data: trio() });
     });
 
     it("un 404 avisa que ya no es miembro y refresca", async () => {
         const env = await open();
-        (query(env.el, "button[aria-label='Quitar a Miembro ·c3d4']") as HTMLButtonElement).click();
+        (query(env.el, "button[aria-label='Quitar a Luis']") as HTMLButtonElement).click();
         await settle(env.fixture);
         const { body, init } = failure(404, "not_found");
         env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`).flush(body, init);
@@ -659,7 +660,7 @@ describe("GroupDetailPageComponent: quitar miembros", () => {
     it("nadie ve «Quitar» en su fila propia aunque haya dos administradores", async () => {
         const env = await open({ members: [member(ANA_ID, "GROUP_ADMIN"), member(LUIS_ID, "GROUP_ADMIN")] });
         expect(env.el.querySelector("button[aria-label='Quitar a Ana Gómez']")).toBeNull();
-        expect(env.el.querySelector("button[aria-label='Quitar a Miembro ·c3d4']")).not.toBeNull();
+        expect(env.el.querySelector("button[aria-label='Quitar a Luis']")).not.toBeNull();
     });
 
     it("el administrador global ve «Quitar» incluso en los administradores si hay más de uno", async () => {

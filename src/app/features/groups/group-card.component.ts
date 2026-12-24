@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import type { Group, RosterEntry } from "@app/core/groups";
+import type { Group } from "@app/core/groups";
 import { DatePipe } from "@app/shared";
 import { GroupChipComponent } from "./group-chip.component";
 import { createdLine, roleBadge } from "./groups-model";
@@ -21,20 +21,10 @@ import { GROUP_TEXTS } from "./groups-texts";
                     @if (isActive()) {
                         <zx-group-chip tone="success" icon="check_circle">{{ texts.active }}</zx-group-chip>
                     }
-                    @if (ready(); as entry) {
-                        @if (entry.role; as role) {
-                            <zx-group-chip [tone]="badge(role).tone" [icon]="badge(role).icon">{{
-                                badge(role).label
-                            }}</zx-group-chip>
-                        }
-                    } @else if (loading()) {
-                        <span
-                            class="zx-skeleton-block inline-block w-24 rounded-full bg-surface-container-high"
-                            style="height: 22px"
-                            role="status"
-                            [attr.aria-label]="texts.loadingRole"
-                            data-testid="roster-loading"
-                        ></span>
+                    @if (group().myRole; as role) {
+                        <zx-group-chip [tone]="badge(role).tone" [icon]="badge(role).icon">{{
+                            badge(role).label
+                        }}</zx-group-chip>
                     }
                 </div>
                 <div class="flex min-w-0 flex-col gap-gutter-xs">
@@ -65,23 +55,13 @@ import { GROUP_TEXTS } from "./groups-texts";
 export class GroupCardComponent {
     readonly group = input.required<Group>();
     readonly isActive = input(false);
-    readonly roster = input<RosterEntry | undefined>();
     readonly activate = output<Group>();
 
     protected readonly texts = GROUP_TEXTS;
     protected readonly titleId = computed(() => `zx-group-${this.group().id}`);
-    protected readonly loading = computed(() => {
-        const entry = this.roster();
-        return entry === undefined || entry.status === "loading";
-    });
-    protected readonly ready = computed(() => {
-        const entry = this.roster();
-        return entry?.status === "ready" ? entry : null;
-    });
-
     protected badge = roleBadge;
 
     protected line(date: string): string {
-        return createdLine(date, this.ready()?.count ?? null);
+        return createdLine(date, this.group().memberCount);
     }
 }

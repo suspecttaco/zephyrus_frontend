@@ -5,8 +5,8 @@ import { ERROR_MESSAGES } from "./error-messages";
 describe("isFundsErrorCode", () => {
     const all = Object.keys(ERROR_MESSAGES) as ApiErrorCode[];
 
-    it("revisa los 17 códigos y solo acepta los dos de fondos", () => {
-        expect(all).toHaveLength(17);
+    it("revisa los 18 códigos y solo acepta los dos de fondos", () => {
+        expect(all).toHaveLength(18);
         expect(all.filter((code) => isFundsErrorCode(code)).sort()).toEqual([
             "credit_limit_exceeded",
             "insufficient_funds",

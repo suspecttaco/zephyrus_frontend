@@ -24,7 +24,15 @@ import {
     translateValidationMessage,
 } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { ActiveGroup, GroupsApi, isUuid, MemberDirectory, roleOf, type Member } from "@app/core/groups";
+import {
+    ActiveGroup,
+    GroupsApi,
+    isUuid,
+    MemberDirectory,
+    roleOf,
+    type Member,
+    withEmailOnDuplicates,
+} from "@app/core/groups";
 import {
     AlertComponent,
     bindServerErrors,
@@ -377,24 +385,27 @@ export class ExpenseFormDialogComponent {
         { value: "", label: EXPENSE_TEXTS.categoryPlaceholder },
         ...(this.categories.categories() ?? []).map((category) => ({ value: category.id, label: category.name })),
     ]);
-    protected readonly payerOptions = computed<SelectOption[]>(() => {
-        const list = (this.members() ?? []).map((member) => ({
-            value: member.userId,
-            label: member.userId === this.myId() ? EXPENSE_TEXTS.you : this.directory.nameOf(member.userId),
-        }));
-        return this.myRole() === null ? [{ value: "", label: EXPENSE_TEXTS.payerPlaceholder }, ...list] : list;
-    });
+    private readonly people = computed(() =>
+        withEmailOnDuplicates(
+            (this.members() ?? []).map((member) => ({
+                value: member.userId,
+                label: member.userId === this.myId() ? EXPENSE_TEXTS.you : this.directory.nameOf(member.userId),
+            })),
+            (userId) => this.directory.emailOf(userId),
+        ),
+    );
+    protected readonly payerOptions = computed<SelectOption[]>(() =>
+        this.myRole() === null
+            ? [{ value: "", label: EXPENSE_TEXTS.payerPlaceholder }, ...this.people()]
+            : this.people(),
+    );
     protected readonly editorMembers = computed<EditorMember[]>(() =>
-        (this.members() ?? []).map((member) => {
-            const mine = member.userId === this.myId();
-            const name = this.directory.nameOf(member.userId);
-            return {
-                userId: member.userId,
-                name: mine ? EXPENSE_TEXTS.you : name,
-                avatarName: name,
-                mine,
-            };
-        }),
+        this.people().map(({ value: userId, label }) => ({
+            userId,
+            name: label,
+            avatarName: this.directory.nameOf(userId),
+            mine: userId === this.myId(),
+        })),
     );
     private readonly splitIssues = computed(() => validateSplit(this.editorMembers(), this.split(), this.total()));
 

@@ -3,16 +3,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { ActiveGroup } from "@app/core/groups";
-import {
-    ANA_ID,
-    group,
-    groupPage,
-    GROUP_ID,
-    LUIS_ID,
-    member,
-    OTHER_GROUP_ID,
-    trio,
-} from "@app/core/groups/group-fixtures";
+import { group, groupPage, GROUP_ID, OTHER_GROUP_ID } from "@app/core/groups/group-fixtures";
 import { HeaderContext, ModalOutcome, ToastService } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import type { GlobalRole } from "@app/core/auth";
@@ -20,7 +11,13 @@ import { GroupsListPageComponent } from "./groups-list-page.component";
 import { baseProviders, failure, flushActive, GROUPS_URL, resetBody, settle, testAuth } from "./groups-testing";
 
 const FAMILIA = group({ name: "Familia Gómez", description: "Gastos de la casa" });
-const CASA = group({ id: OTHER_GROUP_ID, name: "Casa de playa", description: null });
+const CASA = group({
+    id: OTHER_GROUP_ID,
+    name: "Casa de playa",
+    description: null,
+    myRole: "MEMBER",
+    memberCount: 2,
+});
 
 async function setup(role: GlobalRole = "MEMBER", url = "/grupo") {
     const auth = testAuth(role);
@@ -49,11 +46,6 @@ const listRequests = (http: HttpTestingController) =>
 async function load(env: Env, groups = [FAMILIA, CASA], patch: Partial<{ page: number; totalPages: number }> = {}) {
     const [request] = listRequests(env.http);
     request.flush(groupPage(groups, patch));
-    await settle(env.fixture);
-}
-
-async function members(env: Env, id: string, data: ReturnType<typeof trio>) {
-    env.http.expectOne(`${GROUPS_URL}/${id}/miembros`).flush({ data });
     await settle(env.fixture);
 }
 
@@ -210,8 +202,6 @@ describe("GroupsListPageComponent: tarjetas", () => {
     it("cada tarjeta calca el mockup: article p-lg, nombre, línea «Creado el … · n miembros» y pie con «Ver detalle»", async () => {
         const env = await setup();
         await load(env);
-        await members(env, GROUP_ID, trio());
-        await members(env, OTHER_GROUP_ID, [member(LUIS_ID, "GROUP_ADMIN"), member(ANA_ID, "MEMBER")]);
         const article = query(cards(env)[0], "article");
         for (const name of [
             "rounded-lg",
@@ -245,13 +235,11 @@ describe("GroupsListPageComponent: tarjetas", () => {
         }
     });
 
-    it("el rol llega de los miembros: insignia «Administrador» con bolt o «Miembro», y mientras tanto un esqueleto", async () => {
+    it("la insignia sale de myRole, sin peticiones de miembros ni marcador de carga", async () => {
         const env = await setup();
         await load(env);
-        expect(cards(env)[0]?.querySelector("[data-testid='roster-loading']")).not.toBeNull();
-        await members(env, GROUP_ID, trio());
-        await members(env, OTHER_GROUP_ID, [member(LUIS_ID, "GROUP_ADMIN"), member(ANA_ID, "MEMBER")]);
-        expect(cards(env)[0]?.querySelector("[data-testid='roster-loading']")).toBeNull();
+        env.http.expectNone((r) => r.url.endsWith("/miembros"));
+        expect(env.el.querySelector("[data-testid='roster-loading']")).toBeNull();
         const admin = query(cards(env)[0], "zx-group-chip");
         expect(spacedText(admin)).toBe("Administrador");
         expect(admin.textContent).toContain("bolt");
@@ -309,33 +297,23 @@ describe("GroupsListPageComponent: tarjetas", () => {
         expect(TestBed.inject(Router).url).toBe(`/grupo/${OTHER_GROUP_ID}`);
     });
 
-    it("pide los miembros de a lo más 4 grupos a la vez", async () => {
-        const env = await setup();
-        const many = Array.from({ length: 6 }, (_, i) => group({ id: `g${String(i)}`, name: `Grupo ${String(i)}` }));
-        await load(env, many);
-        expect(env.http.match((r) => r.url.endsWith("/miembros"))).toHaveLength(4);
-    });
-
-    it("si falla la consulta de miembros la tarjeta se muestra sin rol ni conteo y sin error visible", async () => {
-        const env = await setup();
-        await load(env, [FAMILIA]);
-        const { body, init } = failure(500, "internal_server_error");
-        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}/miembros`).flush(body, init);
-        await settle(env.fixture);
-        const card = query(env.el, "zx-group-card");
-        expect(card.textContent).toContain("Familia Gómez");
-        expect(card.textContent).not.toContain("miembros");
-        expect(card.querySelector("[data-testid='roster-loading']")).toBeNull();
-        expect(env.el.querySelector("zx-error-state")).toBeNull();
-    });
-
-    it("el administrador global que no es miembro ve el grupo sin leyenda ni insignia de rol", async () => {
+    it("con myRole null no hay insignia y el conteo sigue siendo el del hogar", async () => {
         const env = await setup("HOUSEHOLD_ADMIN");
-        await load(env, [FAMILIA]);
-        await members(env, GROUP_ID, [member(LUIS_ID, "GROUP_ADMIN")]);
-        expect(env.el.querySelector("[data-testid='system-admin-legend']")).toBeNull();
+        await load(env, [group({ myRole: null, memberCount: 1 })]);
+        const card = query(env.el, "zx-group-card");
+        expect(card.querySelector("zx-group-chip")).toBeNull();
+        expect(spacedText(query(card, "p.tabular-nums"))).toContain("· 1 miembro");
         expect(env.el.textContent).not.toContain("administrador del sistema");
-        expect(query(env.el, "zx-group-card").querySelector("zx-group-chip")).toBeNull();
+    });
+
+    it("tras member-saved vuelve a pedir la lista y muestra el conteo nuevo", async () => {
+        const env = await setup();
+        await load(env, [FAMILIA]);
+        TestBed.inject(ModalOutcome).emit({ type: "member-saved", id: GROUP_ID });
+        TestBed.tick();
+        await settle(env.fixture);
+        await load(env, [group({ memberCount: 4 })]);
+        expect(spacedText(query(env.el, "zx-group-card p.tabular-nums"))).toContain("· 4 miembros");
     });
 });
 

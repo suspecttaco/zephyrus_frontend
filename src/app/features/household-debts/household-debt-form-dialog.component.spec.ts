@@ -455,3 +455,25 @@ describe("diálogo: cambios sin guardar y carga (R5, R12)", () => {
         expect(env.el.querySelector("[data-testid='origin-help'].zx-content-in")).not.toBeNull();
     });
 });
+
+describe("diálogo: homónimos", () => {
+    it("distingue por correo a los deudores con el mismo nombre", async () => {
+        const env = mountForm(luis);
+        await flushGroups(env);
+        const members = [
+            member(ANA_ID, "GROUP_ADMIN", { name: "Rea", email: "otra@example.com" }),
+            member(LUIS_ID, "MEMBER"),
+            member(REA_ID, "READER"),
+        ];
+        await answer(env, formTable(), { members: { body: { data: members } } });
+        const label = [...env.el.querySelectorAll("label")].find((l) =>
+            l.textContent.trim().startsWith("¿Quién debe?"),
+        );
+        const options = [...env.el.querySelectorAll<HTMLOptionElement>(`#${label?.htmlFor ?? "-"} option`)];
+        expect(options.map((o) => o.textContent.trim())).toEqual([
+            "Elige a una persona",
+            "Rea (otra@example.com)",
+            "Rea (rea@example.com)",
+        ]);
+    });
+});

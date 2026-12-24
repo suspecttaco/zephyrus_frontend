@@ -31,11 +31,11 @@ import { PROFILE_TEXTS } from "./profile-texts";
             </h1>
 
             <section
-                class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-gutter-md rounded-lg border border-outline-variant bg-surface p-5 max-sm:shadow-sm sm:gap-x-gutter-lg sm:gap-y-gutter-sm sm:p-gutter-lg"
+                class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 rounded-lg border border-outline-variant bg-surface p-5 max-sm:shadow-sm sm:gap-x-gutter-lg sm:p-gutter-lg"
                 [attr.aria-label]="texts.identityLabel"
             >
                 <zx-avatar
-                    class="self-center font-headline! max-sm:bg-primary-container max-sm:font-bold max-sm:text-on-primary-container sm:row-span-2"
+                    class="self-center font-headline! max-sm:bg-primary-container max-sm:font-bold max-sm:text-on-primary-container"
                     size="profile"
                     [name]="user()?.name"
                 />
@@ -64,36 +64,6 @@ import { PROFILE_TEXTS } from "./profile-texts";
                     >
                         {{ texts.createdOn(user()?.createdAt | zxDate: "medium") }}
                     </p>
-                </div>
-
-                <div
-                    class="col-span-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-gutter-sm max-sm:rounded-lg max-sm:border max-sm:border-outline-variant max-sm:bg-surface-container-low max-sm:p-3.5 sm:col-span-1 sm:col-start-2 sm:grid-cols-[minmax(0,max-content)_minmax(0,1fr)] sm:gap-y-gutter-xs sm:pt-gutter-xs"
-                    data-testid="profile-identifier"
-                >
-                    <span
-                        id="profile-identifier-label"
-                        class="font-label text-label-md text-on-surface-variant sm:col-span-2"
-                        >{{ texts.identifier }}</span
-                    >
-                    <code
-                        class="min-w-0 select-all break-all font-mono text-label-md text-on-surface tabular-nums max-sm:col-span-2 max-sm:row-start-2 sm:rounded-md sm:border sm:border-outline-variant sm:bg-surface-container-low sm:px-gutter-sm sm:py-1.5 sm:text-body-md"
-                        aria-labelledby="profile-identifier-label"
-                        >{{ user()?.id }}</code
-                    >
-                    <button
-                        type="button"
-                        class="inline-flex min-h-11 items-center justify-center gap-1.5 justify-self-start whitespace-nowrap rounded-lg border border-outline-variant bg-surface px-3 font-label text-label-lg text-primary transition duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary max-sm:col-start-2 max-sm:row-start-1 sm:min-h-9 sm:gap-gutter-xs sm:rounded-full sm:px-gutter-md sm:text-label-md sm:text-on-surface"
-                        (click)="copyIdentifier()"
-                    >
-                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">content_copy</span>
-                        <span>{{ texts.copy }}</span>
-                    </button>
-                    <span
-                        class="col-span-2 font-label text-label-md text-pretty text-on-surface-variant sm:text-label-sm"
-                    >
-                        <span class="max-sm:hidden">{{ texts.identifierHint }}</span>
-                        <span class="sm:hidden">{{ texts.identifierHintNarrow }}</span>
-                    </span>
                 </div>
             </section>
 
@@ -160,19 +130,6 @@ export class ProfilePageComponent {
 
     discardChanges(): void {
         this.preferences()?.discardChanges();
-    }
-
-    protected async copyIdentifier(): Promise<void> {
-        const id = this.user()?.id;
-        if (id === undefined) {
-            return;
-        }
-        try {
-            await navigator.clipboard.writeText(id);
-            this.toasts.show({ variant: "success", message: PROFILE_TEXTS.copied });
-        } catch {
-            this.toasts.show({ variant: "info", message: PROFILE_TEXTS.copyFallback });
-        }
     }
 
     protected signOut(): void {

@@ -56,6 +56,23 @@ async function setup(
 
 type View = Awaited<ReturnType<typeof setup>>;
 
+describe("ExpenseFormDialogComponent: homónimos", () => {
+    it("distingue por correo a quienes comparten nombre, en «Quién pagó» y en el reparto", async () => {
+        const members = [
+            member(ANA_ID, "GROUP_ADMIN"),
+            member(LUIS_ID, "MEMBER", { name: "Rea", email: "otra@example.com" }),
+            member(REA_ID, "READER"),
+        ];
+        const v = await setup({ members });
+        const select = v.field("Quién pagó") as unknown as HTMLSelectElement;
+        const labels = ["Tú", "Rea (otra@example.com)", "Rea (rea@example.com)"];
+        expect([...select.options].map((o) => o.textContent.trim())).toEqual(labels);
+        for (const label of labels) {
+            expect(box(v, label)).not.toBeNull();
+        }
+    });
+});
+
 const radio = (v: View, label: string) =>
     [...v.el.querySelectorAll("[role='radio']")].find((r) => r.textContent.trim() === label) as HTMLElement;
 
@@ -123,7 +140,7 @@ describe("ExpenseFormDialogComponent", () => {
     it("el administrador del grupo ve el selector «Quién pagó» con los miembros y se preselecciona a sí mismo", async () => {
         const v = await setup();
         const select = v.field("Quién pagó") as unknown as HTMLSelectElement;
-        expect([...select.options].map((o) => o.textContent.trim())).toEqual(["Tú", "Miembro ·c3d4", "Miembro ·e5f6"]);
+        expect([...select.options].map((o) => o.textContent.trim())).toEqual(["Tú", "Luis", "Rea"]);
         expect(select.value).toBe(ANA_ID);
     });
 
@@ -191,7 +208,7 @@ describe("ExpenseFormDialogComponent", () => {
     it("desmarcar a la lectora envía solo a los marcados, en el orden de la lista y sin montos", async () => {
         const v = await setup();
         fillValid(v);
-        box(v, "Miembro ·e5f6")?.click();
+        box(v, "Rea")?.click();
         await settle(v.fixture);
         await v.submit();
         expect(sent(v.http.expectOne(SPLIT_URL)).participants).toEqual([{ userId: ANA_ID }, { userId: LUIS_ID }]);
@@ -202,8 +219,8 @@ describe("ExpenseFormDialogComponent", () => {
         fillValid(v, { amount: "100.00" });
         radio(v, "Personalizada").click();
         await settle(v.fixture);
-        v.type("Monto de Miembro ·c3d4", "33.34");
-        v.type("Monto de Miembro ·e5f6", "33.32");
+        v.type("Monto de Luis", "33.34");
+        v.type("Monto de Rea", "33.32");
         await v.submit();
         const body = v.http.expectOne(SPLIT_URL).request.body as { splitType: string; participants: unknown[] };
         expect(body.splitType).toBe("exact");
@@ -219,7 +236,7 @@ describe("ExpenseFormDialogComponent", () => {
         fillValid(v, { amount: "100.00" });
         radio(v, "Personalizada").click();
         await settle(v.fixture);
-        v.type("Monto de Miembro ·c3d4", "40.00");
+        v.type("Monto de Luis", "40.00");
         await v.submit();
         v.http.expectNone(SPLIT_URL);
         const alert = query(v.el, "[data-testid='split-error']");
@@ -232,16 +249,16 @@ describe("ExpenseFormDialogComponent", () => {
         fillValid(v, { amount: "100.00" });
         radio(v, "Personalizada").click();
         await settle(v.fixture);
-        v.type("Monto de Miembro ·c3d4", "");
+        v.type("Monto de Luis", "");
         await v.submit();
         v.http.expectNone(SPLIT_URL);
-        expect(v.el.textContent).toContain("Escribe lo que corresponde a Miembro ·c3d4.");
+        expect(v.el.textContent).toContain("Escribe lo que corresponde a Luis.");
     });
 
     it("sin nadie marcado no envía y muestra el mensaje", async () => {
         const v = await setup();
         fillValid(v);
-        for (const name of ["Tú", "Miembro ·c3d4", "Miembro ·e5f6"]) {
+        for (const name of ["Tú", "Luis", "Rea"]) {
             box(v, name)?.click();
         }
         await settle(v.fixture);
@@ -342,7 +359,7 @@ describe("ExpenseFormDialogComponent", () => {
         await settle(v.fixture);
         expect(v.field("Descripción").value).toBe("Despensa");
         expect(v.field("Monto total").value).toBe("1860.00");
-        expect(box(v, "Miembro ·e5f6")).toBeNull();
+        expect(box(v, "Rea")).toBeNull();
     });
 
     it("un 404 saca el hogar de ActiveGroup y muestra que todavía no hay un hogar", async () => {
@@ -419,11 +436,7 @@ describe("ExpenseFormDialogComponent", () => {
             members: [member(LUIS_ID, "GROUP_ADMIN"), member(REA_ID, "MEMBER")],
         });
         const select = v.field("Quién pagó") as unknown as HTMLSelectElement;
-        expect([...select.options].map((o) => o.textContent.trim())).toEqual([
-            "Elige quién pagó",
-            "Miembro ·c3d4",
-            "Miembro ·e5f6",
-        ]);
+        expect([...select.options].map((o) => o.textContent.trim())).toEqual(["Elige quién pagó", "Luis", "Rea"]);
         fillValid(v);
         await v.submit();
         expect(v.errors("Quién pagó")).toEqual(["Elige quién pagó."]);
@@ -454,7 +467,7 @@ describe("ExpenseFormDialogComponent", () => {
         fillValid(v);
         v.type("Notas", "Para la quincena");
         v.choose("Quién pagó", LUIS_ID);
-        box(v, "Miembro ·e5f6")?.click();
+        box(v, "Rea")?.click();
         active.select(GROUP_ID);
         await settle(v.fixture);
         v.http.expectOne(MEMBERS_URL).flush({ data: [member(ANA_ID, "GROUP_ADMIN"), member(REA_ID, "MEMBER")] });
@@ -466,7 +479,7 @@ describe("ExpenseFormDialogComponent", () => {
         expect(v.field("Notas").value).toBe("Para la quincena");
         expect(v.field("Quién pagó").value).toBe(ANA_ID);
         expect(box(v, "Tú")?.checked).toBe(true);
-        expect(box(v, "Miembro ·e5f6")?.checked).toBe(true);
+        expect(box(v, "Rea")?.checked).toBe(true);
         await v.submit();
         const body = sent(v.http.expectOne(SPLIT_URL));
         expect(body.groupId).toBe(GROUP_ID);
@@ -569,7 +582,7 @@ describe("ExpenseFormDialogComponent: edición", () => {
         expect(v.field("Categoría").value).toBe(ALIMENTOS_ID);
         expect(v.field("Fecha").value).toBe("2026-12-12");
         expect(v.has("Quién pagó")).toBe(false);
-        expect(query(v.el, "[data-testid='fixed-payer']").textContent.trim()).toBe("Miembro ·c3d4");
+        expect(query(v.el, "[data-testid='fixed-payer']").textContent.trim()).toBe("Luis");
         expect(v.el.textContent).toContain("Quien pagó no se puede cambiar.");
         expect(v.el.querySelector("button[type='submit']")?.textContent.trim()).toBe("Guardar cambios");
         expect(v.el.textContent).not.toContain("Elige quién pagó");
@@ -577,7 +590,7 @@ describe("ExpenseFormDialogComponent: edición", () => {
 
     it("la división actual se precarga personalizada y envía los montos en centavos sin pagador ni grupo", async () => {
         const v = await setupEdit();
-        expect(v.field("Monto de Miembro ·e5f6").value).toBe("930.00");
+        expect(v.field("Monto de Rea").value).toBe("930.00");
         v.type("Descripción", "Despensa semanal");
         await v.submit();
         const request = v.http.expectOne(EXPENSE_URL);
@@ -874,7 +887,7 @@ describe("ExpenseFormDialogComponent: bloqueo del reparto con una parte de $0", 
         resetBody();
         const other = await setup();
         fillValid(other, { amount: "0.02" });
-        box(other, "Miembro ·e5f6")?.click();
+        box(other, "Rea")?.click();
         await settle(other.fixture);
         expect(other.el.querySelector("[data-testid='split-blocking']")).toBeNull();
         await other.submit();
@@ -986,9 +999,9 @@ describe("ExpenseFormDialogComponent: rechazos 422 del alta por reason", () => {
         await settle(v.fixture);
         v.http.expectOne(MEMBERS_URL).flush({ data: [member(ANA_ID, "GROUP_ADMIN"), member(REA_ID, "MEMBER")] });
         await settle(v.fixture);
-        expect(box(v, "Miembro ·c3d4")).toBeNull();
+        expect(box(v, "Luis")).toBeNull();
         const blocking = panel(v, "split-blocking");
-        expect(blocking.textContent).toContain("Miembro ·c3d4 ya no pertenece al hogar.");
+        expect(blocking.textContent).toContain("Luis ya no pertenece al hogar.");
         expect(document.activeElement).toBe(blocking);
         expect(v.el.textContent).not.toMatch(ENGLISH);
     });
@@ -1005,9 +1018,9 @@ describe("ExpenseFormDialogComponent: rechazos 422 del alta por reason", () => {
         v.http.expectOne(MEMBERS_URL).flush({ data: trio() });
         await settle(v.fixture);
         const issue = panel(v, "split-row-issue");
-        expect(issue.textContent).toContain("Miembro ·e5f6 ya no pertenece al hogar.");
-        expect(box(v, "Miembro ·e5f6")?.getAttribute("aria-invalid")).toBe("true");
-        expect(document.activeElement).toBe(box(v, "Miembro ·e5f6"));
+        expect(issue.textContent).toContain("Rea ya no pertenece al hogar.");
+        expect(box(v, "Rea")?.getAttribute("aria-invalid")).toBe("true");
+        expect(document.activeElement).toBe(box(v, "Rea"));
         expect(box(v, "Tú")?.hasAttribute("aria-invalid")).toBe(false);
     });
 
@@ -1118,8 +1131,8 @@ describe("ExpenseFormDialogComponent: rechazos 422 de la edición por reason", (
         const v = await submitEdit("not_a_member", "split.1.userId");
         v.http.expectOne(MEMBERS_URL).flush({ data: trio() });
         await settle(v.fixture);
-        expect(panel(v, "split-row-issue").textContent).toContain("Miembro ·c3d4 ya no pertenece al hogar.");
-        expect(document.activeElement).toBe(v.field("Monto de Miembro ·c3d4"));
+        expect(panel(v, "split-row-issue").textContent).toContain("Luis ya no pertenece al hogar.");
+        expect(document.activeElement).toBe(v.field("Monto de Luis"));
     });
 
     it("un 422 sin reason conserva el texto de edición y refresca miembros", async () => {

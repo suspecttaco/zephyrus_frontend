@@ -37,20 +37,16 @@ test.describe("perfil", () => {
         await toProfile(page, request, "N".repeat(100));
         const main = page.getByRole("main");
         const save = main.getByRole("button", { name: "Guardar cambios" });
-        const copy = main.getByRole("button", { name: "Copiar" });
         const box = async (target: typeof save) => (await target.boundingBox()) ?? { width: 0, height: 0 };
         const height = async (target: typeof save) => Math.round((await box(target)).height);
         if (isDesktop(page)) {
-            await expect(main.getByText("Compártelo con quien administre un grupo para que te agregue.")).toBeVisible();
             await expect.poll(() => height(save)).toBe(44);
-            await expect.poll(() => height(copy)).toBe(36);
         }
         await page.setViewportSize({ width: 360, height: 800 });
-        await expect(
-            main.getByText("Compártelo si alguien te invitará a un grupo familiar o necesitarás soporte."),
-        ).toBeVisible();
+        await expect(main.getByText("Tu identificador")).toHaveCount(0);
+        await expect(main.getByRole("button", { name: "Copiar" })).toHaveCount(0);
         await expect(main.getByText("Alterna entre el tema claro y oscuro de la interfaz.")).toBeVisible();
-        for (const target of [save, copy, main.getByRole("button", { name: "Cerrar sesión" })]) {
+        for (const target of [save, main.getByRole("button", { name: "Cerrar sesión" })]) {
             await expect.poll(() => height(target)).toBeGreaterThanOrEqual(44);
         }
         const overflow = await page.evaluate(

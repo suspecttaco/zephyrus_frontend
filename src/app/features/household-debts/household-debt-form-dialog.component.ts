@@ -23,7 +23,16 @@ import {
 } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { ExpenseCategories } from "@app/core/expense-categories";
-import { ActiveGroup, canManage, isUuid, MemberDirectory, roleOf, GroupsApi, type Member } from "@app/core/groups";
+import {
+    ActiveGroup,
+    canManage,
+    isUuid,
+    MemberDirectory,
+    roleOf,
+    GroupsApi,
+    type Member,
+    withEmailOnDuplicates,
+} from "@app/core/groups";
 import {
     canUseExpense,
     canWriteDebts,
@@ -499,15 +508,10 @@ export class HouseholdDebtFormDialogComponent {
     });
     protected readonly debtorOptions = computed<SelectOption[]>(() => [
         { value: "", label: DEBT_TEXTS.debtorPlaceholder },
-        ...(this.members() ?? [])
-            .filter((member) => member.userId !== this.creditorId())
-            .map((member) => ({ value: member.userId, label: this.nameOf(member.userId) })),
+        ...this.peopleOptions((userId) => userId !== this.creditorId()),
     ]);
     protected readonly payerOptions = computed<SelectOption[]>(() => {
-        const list = (this.members() ?? []).map((member) => ({
-            value: member.userId,
-            label: this.nameOf(member.userId),
-        }));
+        const list = this.peopleOptions();
         return this.myRole() === null ? [{ value: "", label: DEBT_TEXTS.payerPlaceholder }, ...list] : list;
     });
     protected readonly categoryOptions = computed<SelectOption[]>(() => [
@@ -626,6 +630,13 @@ export class HouseholdDebtFormDialogComponent {
 
     hasUnsavedChanges(): boolean {
         return !this.finished && this.initial !== null && this.signature() !== this.initial;
+    }
+
+    private peopleOptions(include: (userId: string) => boolean = () => true): SelectOption[] {
+        const list = (this.members() ?? [])
+            .filter((member) => include(member.userId))
+            .map((member) => ({ value: member.userId, label: this.nameOf(member.userId) }));
+        return withEmailOnDuplicates(list, (userId) => this.directory.emailOf(userId));
     }
 
     protected nameOf(userId: string): string {

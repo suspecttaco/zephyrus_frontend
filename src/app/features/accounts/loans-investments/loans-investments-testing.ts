@@ -8,8 +8,18 @@ import { convertToParamMap, provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
-import { HOUSEHOLD_STORAGE, MemberDirectory, type Group, type Member } from "@app/core/groups";
-import { ANA_ID, group, GROUP_ID, groupPage, LUIS_ID, member, REA_ID, trio } from "@app/core/groups/group-fixtures";
+import { HOUSEHOLD_STORAGE, MemberIdentities, type Group, type Member } from "@app/core/groups";
+import {
+    ANA_ID,
+    group,
+    GROUP_ID,
+    groupPage,
+    LUIS_ID,
+    member,
+    REA_ID,
+    trio,
+    learnNames,
+} from "@app/core/groups/group-fixtures";
 import { RealtimeClient } from "@app/core/realtime";
 import { fakeRealtime } from "@app/core/realtime/realtime-testing";
 import { ConfirmDialogService, ModalSession, NOW, TIME_ZONE, ToastService } from "@app/shared";
@@ -112,11 +122,12 @@ export async function setup(options: SetupOptions = {}) {
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
     });
-    const directory = TestBed.inject(MemberDirectory);
-    directory.remember(ANA_ID, "Ana");
-    directory.remember(LUIS_ID, "Luis");
-    directory.remember(MARIANA_ID, "Mariana");
-    directory.remember(REA_ID, "Rea");
+    learnNames(TestBed.inject(MemberIdentities), {
+        [ANA_ID]: "Ana",
+        [LUIS_ID]: "Luis",
+        [MARIANA_ID]: "Mariana",
+        [REA_ID]: "Rea",
+    });
     const harness = await RouterTestingHarness.create();
     document.body.append(harness.fixture.nativeElement as HTMLElement);
     const http = TestBed.inject(HttpTestingController);
@@ -264,11 +275,12 @@ function mountDialog<T>(component: Type<T>, options: SetupOptions) {
             { provide: HOUSEHOLD_STORAGE, useValue: null },
         ],
     });
-    const directory = TestBed.inject(MemberDirectory);
-    directory.remember(ANA_ID, "Ana");
-    directory.remember(LUIS_ID, "Luis");
-    directory.remember(MARIANA_ID, "Mariana");
-    directory.remember(REA_ID, "Rea");
+    learnNames(TestBed.inject(MemberIdentities), {
+        [ANA_ID]: "Ana",
+        [LUIS_ID]: "Luis",
+        [MARIANA_ID]: "Mariana",
+        [REA_ID]: "Rea",
+    });
     const fixture = TestBed.createComponent(component);
     document.body.append(fixture.nativeElement as HTMLElement);
     fixture.detectChanges();

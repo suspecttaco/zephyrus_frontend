@@ -12,9 +12,6 @@ export async function register(request: APIRequestContext, name: string): Promis
     return { ...user, id: await idOf(request, user) };
 }
 
-export const suffix = (id: string) => id.slice(-4).toLowerCase();
-export const anonymous = (id: string) => `Miembro ·${suffix(id)}`;
-
 export function money(cents: number): string {
     const sign = cents < 0 ? "-" : "";
     return `${sign}$${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

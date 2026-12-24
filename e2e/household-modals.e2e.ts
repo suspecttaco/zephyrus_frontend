@@ -6,7 +6,7 @@ import { categoryIds, expensesApi, mexicoToday, noonMexico } from "./support/exp
 import { expectTouchTarget } from "./support/geometry";
 import { groupsApi, idOf } from "./support/groups";
 import { peopleApi } from "./support/people";
-import { newUser, registerViaApi, type TestUser } from "./support/users";
+import { newUser, registerViaApi, type TestUser, confirmEmail } from "./support/users";
 
 type Request = Parameters<typeof registerViaApi>[0];
 type Person = TestUser & { id: string };
@@ -153,13 +153,14 @@ test.describe("grupo y miembros como modales", () => {
     }) => {
         const { ana, group } = await home(request, page);
         const rea = await register(request, "Rea Díaz");
+        await confirmEmail(request, rea);
         await open(page, ana, `/grupo/${group.id}`);
         await expect(page.getByText("2 miembros", { exact: true })).toBeVisible();
         await page.getByRole("link", { name: "Agregar miembro" }).click();
         await expect(modal(page, "Agregar miembro")).toBeVisible();
-        await page.getByLabel("Identificador de la persona").fill(rea.id);
+        await page.getByLabel("Correo").fill(rea.email);
         await page.getByRole("button", { name: "Agregar", exact: true }).click();
-        await expect(toast(page, "La persona se agregó al grupo.")).toBeVisible();
+        await expect(toast(page, "Rea Díaz se agregó al grupo.")).toBeVisible();
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page.getByText("3 miembros", { exact: true })).toBeVisible();
         await expect(page).toHaveURL(`/grupo/${group.id}`);
@@ -215,7 +216,7 @@ test.describe("grupo y miembros como modales", () => {
         await page.goto(`/grupo/${group.id}/miembros/nuevo`);
         const add = modal(page, "Agregar miembro");
         await expect(add).toContainText("No puedes agregar miembros");
-        await expect(add.getByLabel("Identificador de la persona")).toHaveCount(0);
+        await expect(add.getByLabel("Correo")).toHaveCount(0);
     });
 
     for (const dark of [false, true]) {
@@ -302,7 +303,7 @@ test.describe("gasto compartido como modal", () => {
         await page.getByRole("radio", { name: "Partes iguales" }).focus();
         await page.keyboard.press("ArrowRight");
         await expect(page.getByRole("radio", { name: "Personalizada" })).toHaveAttribute("aria-checked", "true");
-        const label = `Monto de Miembro ·${luis.id.slice(-4).toLowerCase()}`;
+        const label = `Monto de ${luis.name}`;
         await page.getByLabel(label).fill("70.00");
         await expect(page.getByTestId("split-error")).toContainText("La división debe sumar $100.00");
         let posts = 0;

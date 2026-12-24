@@ -21,7 +21,15 @@ import {
     translateValidationMessage,
 } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { ActiveGroup, canManage, GroupsApi, MemberDirectory, roleOf, type Member } from "@app/core/groups";
+import {
+    ActiveGroup,
+    canManage,
+    GroupsApi,
+    MemberDirectory,
+    roleOf,
+    type Member,
+    withEmailOnDuplicates,
+} from "@app/core/groups";
 import {
     AlertComponent,
     ButtonComponent,
@@ -421,7 +429,10 @@ export class LoanFormDialogComponent {
             label: member.userId === me ? this.texts.me(own) : personOf(member.userId, me, this.directory).name,
             disabled: this.manager() && excluded !== "" && member.userId === excluded,
         }));
-        return [{ value: "", label: this.texts.placeholder }, ...list];
+        return [
+            { value: "", label: this.texts.placeholder },
+            ...withEmailOnDuplicates(list, (userId) => this.directory.emailOf(userId)),
+        ];
     }
 
     private signature(): string {

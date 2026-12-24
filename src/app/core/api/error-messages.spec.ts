@@ -17,6 +17,7 @@ const EXPECTED: Record<ApiErrorCode, string> = {
     too_many_requests: "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
     insufficient_funds: "El saldo de la cuenta no alcanza para esta operación.",
     credit_limit_exceeded: "La operación supera el crédito disponible de la tarjeta.",
+    member_not_addable: "No se puede agregar a esta persona.",
     network_error: "No hay conexión con el servidor. Revisa tu red.",
     unexpected_error: "Ocurrió un error inesperado.",
 };
@@ -33,8 +34,8 @@ describe("describeApiError", () => {
         }
     });
 
-    it("tiene exactamente 17 claves", () => {
-        expect(Object.keys(ERROR_MESSAGES)).toHaveLength(17);
+    it("tiene exactamente 18 claves", () => {
+        expect(Object.keys(ERROR_MESSAGES)).toHaveLength(18);
     });
 
     it.each(["insufficient_funds", "credit_limit_exceeded"] as const)(

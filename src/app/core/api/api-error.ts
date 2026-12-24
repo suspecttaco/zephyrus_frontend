@@ -28,6 +28,7 @@ export const BACKEND_ERROR_CODES = {
     too_many_requests: true,
     insufficient_funds: true,
     credit_limit_exceeded: true,
+    member_not_addable: true,
 } as const satisfies Record<BackendErrorCode, true>;
 
 export function isBackendErrorCode(value: unknown): value is BackendErrorCode {

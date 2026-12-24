@@ -11,6 +11,7 @@ export const BACKEND_FIXED_MESSAGES: readonly string[] = [
     "Must contain at least one letter.",
     "Must contain at least one digit.",
     "At least one field is required.",
+    "Provide exactly one of userId or email.",
     "Each user may appear only once.",
     "Cannot be combined with from or to.",
     "Must be earlier than to.",

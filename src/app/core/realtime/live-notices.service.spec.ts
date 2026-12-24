@@ -16,23 +16,31 @@ function setVisibility(state: "visible" | "hidden"): void {
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
 }
 
-function setup(options: { households?: number; categories?: boolean } = {}) {
+interface SetupOptions {
+    households?: number;
+    categories?: boolean;
+    known?: boolean;
+    ensureName?: () => Promise<string>;
+}
+
+function setup(options: SetupOptions = {}) {
     const messages$ = new Subject<RealtimeMessage>();
     const unread = { refresh: vi.fn(() => Promise.resolve()) };
     const groups = [group({ id: GROUP_ID, name: "Familia Gómez" })];
     if ((options.households ?? 1) > 1) {
         groups.push(group({ id: OTHER_GROUP_ID, name: "Casa Roma 24" }));
     }
+    const directory = {
+        knownName: (id: string) => (options.known !== false && id === LUIS_ID ? "Luis Pérez" : null),
+        ensureName: vi.fn(options.ensureName ?? (() => Promise.resolve("Miembro ·c3d4"))),
+    };
     TestBed.configureTestingModule({
         providers: [
             { provide: RealtimeClient, useValue: { messages$ } },
             { provide: UnreadCountService, useValue: unread },
             { provide: AuthService, useValue: { user: signal({ id: ANA_ID }) } },
             { provide: ActiveGroup, useValue: { groups: signal(groups) } },
-            {
-                provide: MemberDirectory,
-                useValue: { nameOf: (id: string) => (id === LUIS_ID ? "Luis Pérez" : "Miembro") },
-            },
+            { provide: MemberDirectory, useValue: directory },
             {
                 provide: ExpenseCategories,
                 useValue: {
@@ -46,7 +54,7 @@ function setup(options: { households?: number; categories?: boolean } = {}) {
     notices.start();
     const toast = TestBed.inject(ToastService);
     const shown = () => toast.toasts().map(({ variant, message }) => ({ variant, message }));
-    return { notices, messages$, unread, shown };
+    return { notices, messages$, unread, shown, directory };
 }
 
 describe("LiveNotices", () => {
@@ -59,16 +67,42 @@ describe("LiveNotices", () => {
         vi.useRealTimers();
     });
 
-    it("el gasto de otra persona avisa con su nombre y el monto, sin hogar con un solo hogar", () => {
+    it("el gasto de otra persona avisa con su nombre y el monto, sin hogar con un solo hogar", async () => {
         const { messages$, shown } = setup();
         messages$.next(REAL_MESSAGES.expenseCreated);
+        await vi.advanceTimersByTimeAsync(0);
         expect(shown()).toEqual([{ variant: "info", message: "Luis Pérez registró un gasto de $100.00." }]);
     });
 
-    it("con dos o más hogares añade el nombre del hogar", () => {
+    it("con dos o más hogares añade el nombre del hogar", async () => {
         const { messages$, shown } = setup({ households: 2 });
         messages$.next(REAL_MESSAGES.expenseCreated);
+        await vi.advanceTimersByTimeAsync(0);
         expect(shown()[0]?.message).toBe("Luis Pérez registró un gasto de $100.00 en Familia Gómez.");
+    });
+
+    it("con el pagador desconocido pide sus miembros una vez antes de avisar", async () => {
+        const { messages$, shown, directory } = setup({ known: false, ensureName: () => Promise.resolve("Luis") });
+        messages$.next(REAL_MESSAGES.expenseCreated);
+        expect(shown()).toEqual([]);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(directory.ensureName).toHaveBeenCalledExactlyOnceWith(GROUP_ID, LUIS_ID);
+        expect(shown()[0]?.message).toBe("Luis registró un gasto de $100.00.");
+    });
+
+    it("si no se consigue el nombre, avisa con el respaldo", async () => {
+        const { messages$, shown } = setup({ known: false });
+        messages$.next(REAL_MESSAGES.expenseCreated);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(shown()[0]?.message).toBe("Miembro ·c3d4 registró un gasto de $100.00.");
+    });
+
+    it("no avisa si se detuvo mientras esperaba el nombre", async () => {
+        const { notices, messages$, shown } = setup({ known: false });
+        messages$.next(REAL_MESSAGES.expenseCreated);
+        notices.stop();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(shown()).toEqual([]);
     });
 
     it("el gasto cuyo pagador es la propia sesión no avisa", () => {

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNavCurrent, signIn } from "./support/access";
-import { anonymous, register, seedBalancesScenario, type Scenario } from "./support/balances";
+import { register, seedBalancesScenario, type Scenario } from "./support/balances";
 import { contrast } from "./support/contrast";
 import { controlMin, expectTouchTarget, MOCKUP_CHIP_MIN, TOUCH_TARGET_MIN } from "./support/geometry";
 import { shoppingApi, type ShoppingApiSession } from "./support/shopping-lists";
@@ -55,7 +55,7 @@ test.describe("índice de listas", () => {
         await expect(byName("Vacía").getByTestId("spent")).toHaveText("Gastado $0.00");
         await expect(byName("En curso").getByTestId("status")).toContainText("Abierta");
         await expect(byName("En curso")).toHaveAttribute("href", `/listas/${middle.id}`);
-        await expect(byName("En curso").getByTestId("created")).toContainText(`Creada por ${anonymous(s.ana.id)}`);
+        await expect(byName("En curso").getByTestId("created")).toContainText(`Creada por ${s.ana.name}`);
         await expectNavCurrent(page, "Listas compartidas");
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });

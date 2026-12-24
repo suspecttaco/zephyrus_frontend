@@ -2,7 +2,7 @@ import type { ElementRef } from "@angular/core";
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked, viewChild } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
-import { MemberDirectory } from "@app/core/groups";
+import { SystemUsers } from "@app/core/groups";
 import {
     AlertComponent,
     ErrorStateComponent,
@@ -201,7 +201,7 @@ export class AuditPageComponent {
     private readonly now = inject(NOW);
     private readonly timeZone = inject(TIME_ZONE);
     private readonly detail = inject(AuditDetailService);
-    private readonly directory = inject(MemberDirectory);
+    private readonly users = inject(SystemUsers);
     private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
     private readonly heading = viewChild<ElementRef<HTMLElement>>("heading");
     private focusOnArrival = false;
@@ -221,7 +221,7 @@ export class AuditPageComponent {
     protected readonly orderLabel = computed(() => ADMIN_TEXTS.audit.orderOptions[this.filters().order]);
 
     constructor() {
-        void this.directory.loadUsers();
+        void this.users.loadUsers();
         effect(() => {
             const filters = this.filters();
             if (this.rangeError() !== null) {

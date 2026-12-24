@@ -21,7 +21,7 @@ import {
     type MyShareLine,
     type MyShareLinePage,
 } from "@app/core/balances";
-import { ActiveGroup, MemberDirectory } from "@app/core/groups";
+import { ActiveGroup, MemberDirectory, withEmailOnDuplicates } from "@app/core/groups";
 import {
     ButtonComponent,
     EmptyStateComponent,
@@ -247,7 +247,10 @@ export class MyShareLinesComponent {
         }
         return [
             { value: "", label: this.texts.allFeminine },
-            ...[...ids].map((id) => ({ value: id, label: this.directory.nameOf(id) })),
+            ...withEmailOnDuplicates(
+                [...ids].map((id) => ({ value: id, label: this.directory.nameOf(id) })),
+                (userId) => this.directory.emailOf(userId),
+            ),
         ];
     });
 

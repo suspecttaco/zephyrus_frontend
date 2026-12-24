@@ -1,3 +1,5 @@
+import { TestBed } from "@angular/core/testing";
+import { MemberIdentities } from "@app/core/groups";
 import {
     CINEMA_EXPENSE_ID,
     line,
@@ -48,11 +50,19 @@ describe("Mi parte: detalle (R7)", () => {
         expect(text(query(rent, "[data-testid='line-description']"))).toBe("Renta");
         expect(text(rent)).toContain("Gasto");
         expect(text(rent)).toContain("12 dic");
-        expect(text(query(rent, "[data-testid='line-sentence']"))).toBe("Le debes a Miembro ·a1b2");
+        expect(text(query(rent, "[data-testid='line-sentence']"))).toBe("Le debes a Ana");
         expect(text(query(rent, "[data-testid='line-amount']"))).toBe("-$40.00");
         expect(text(query(cinema, "[data-testid='line-description']"))).toBe("Cine");
-        expect(text(query(cinema, "[data-testid='line-sentence']"))).toBe("Le debes a Miembro ·c3d4");
+        expect(text(query(cinema, "[data-testid='line-sentence']"))).toBe("Le debes a Luis");
         expect(text(query(cinema, "[data-testid='line-amount']"))).toBe("-$15.00");
+    });
+
+    it("quien ya no es miembro se muestra como «Miembro ·xxxx», sin el identificador completo", async () => {
+        const former = "c0000000-0000-4000-8000-0000000000ff";
+        const env = await openLines(URL, detail([line({ direction: "owed_to_me", counterpartyUserId: former })]));
+        expect(text(query(rowsOf(env)[0], "[data-testid='line-sentence']"))).toBe("Miembro ·00ff te debe");
+        expect(text(query(rowsOf(env)[0], "[data-testid='line-sentence-mobile']"))).toBe("Te debe ·00ff");
+        expect(env.el.textContent).not.toContain(former);
     });
 
     it("en móvil la frase se acorta como en el mockup, sin cambiar la de escritorio", async () => {
@@ -66,7 +76,7 @@ describe("Mi parte: detalle (R7)", () => {
             ]),
         );
         const mobile = rowsOf(env).map((row) => text(query(row, "[data-testid='line-sentence-mobile']")));
-        expect(mobile).toEqual(["Te debe ·a1b2", "A Miembro ·c3d4", "Te pagó ·c3d4", "Le pagaste a Miembro ·c3d4"]);
+        expect(mobile).toEqual(["Te debe Ana", "A Luis", "Te pagó Luis", "Le pagaste a Luis"]);
         const sentence = query(rowsOf(env)[0], "[data-testid='line-sentence']");
         expect(sentence.classList.contains("hidden")).toBe(true);
         expect(sentence.classList.contains("md:block")).toBe(true);
@@ -88,7 +98,7 @@ describe("Mi parte: detalle (R7)", () => {
         const amount = query(rowsOf(env)[0], "[data-testid='line-amount']");
         expect(text(amount)).toBe("+$40.00");
         expect(amount.className).toContain("text-success");
-        expect(text(query(rowsOf(env)[0], "[data-testid='line-sentence']"))).toBe("Miembro ·a1b2 te debe");
+        expect(text(query(rowsOf(env)[0], "[data-testid='line-sentence']"))).toBe("Ana te debe");
     });
 
     it("el gasto enlaza a /gastos-grupo/{refId}, el préstamo a /prestamos/{refId} y las demás líneas son texto", async () => {
@@ -109,8 +119,8 @@ describe("Mi parte: detalle (R7)", () => {
         );
         expect(rowsOf(env)).toHaveLength(2);
         expect(rowsOf(env).map((row) => text(query(row, "[data-testid='line-sentence']")))).toEqual([
-            "Le debes a Miembro ·a1b2",
-            "Le debes a Miembro ·c3d4",
+            "Le debes a Ana",
+            "Le debes a Luis",
         ]);
     });
 
@@ -124,8 +134,8 @@ describe("Mi parte: detalle (R7)", () => {
         );
         const [received, sent] = rowsOf(env);
         expect(text(query(received, "[data-testid='line-description']"))).toBe("Pago entre miembros");
-        expect(text(query(received, "[data-testid='line-sentence']"))).toBe("Miembro ·c3d4 te pagó");
-        expect(text(query(sent, "[data-testid='line-sentence']"))).toBe("Le pagaste a Miembro ·c3d4");
+        expect(text(query(received, "[data-testid='line-sentence']"))).toBe("Luis te pagó");
+        expect(text(query(sent, "[data-testid='line-sentence']"))).toBe("Le pagaste a Luis");
         expect(text(received)).toContain("Liquidación");
     });
 
@@ -229,12 +239,29 @@ describe("Mi parte: filtros y URL (R7)", () => {
         expect(pending(env)[0].params).toEqual({ page: "1", limit: "20", direction: "owed_to_me" });
     });
 
+    it("dos contrapartes con el mismo nombre se distinguen por correo en el filtro", async () => {
+        const env = await openLines(URL);
+        const identities = TestBed.inject(MemberIdentities);
+        identities.record(
+            [ANA_ID, LUIS_ID].map((userId, index) => ({
+                userId,
+                name: "Luis",
+                email: `luis${String(index)}@example.com`,
+            })),
+            identities.session(),
+        );
+        await settle(env.fixture);
+        const options = [...env.el.querySelectorAll<HTMLOptionElement>("#share-person option")];
+        const labels = options.map((o) => o.textContent.trim());
+        expect(labels).toEqual(expect.arrayContaining(["Luis (luis0@example.com)", "Luis (luis1@example.com)"]));
+    });
+
     it("la persona añade counterpartyId y sus opciones traen los nombres", async () => {
         const env = await openLines(URL);
         const select = [...env.el.querySelectorAll("zx-my-share-lines select")].at(-1) as HTMLSelectElement;
         const options = [...select.options].map((o) => o.textContent.trim());
         expect(options[0]).toBe("Todas");
-        expect(options).toEqual(expect.arrayContaining(["Miembro ·c3d4", "Miembro ·a1b2"]));
+        expect(options).toEqual(expect.arrayContaining(["Luis", "Ana"]));
         choose(env, "Persona", LUIS_ID);
         await settle(env.fixture);
         expect(env.router.url).toBe(`${URL}?persona=${LUIS_ID}`);
@@ -283,7 +310,7 @@ describe("Mi parte: filtros y URL (R7)", () => {
         const env = await openLines(`${URL}?persona=${REA}`);
         const select = query(env.el, "#share-person") as HTMLSelectElement;
         expect(select.value).toBe(REA);
-        expect([...select.options].map((o) => o.textContent.trim())).toContain("Miembro ·e5f6");
+        expect([...select.options].map((o) => o.textContent.trim())).toContain("Rea");
     });
 });
 

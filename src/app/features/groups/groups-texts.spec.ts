@@ -3,7 +3,7 @@ import { expandBackendMessages } from "@app/core/api/validation-messages.fixture
 import { GROUP_MESSAGES, GROUP_TEXTS } from "./groups-texts";
 
 const ENGLISH = /\b(Must|Required|Invalid|Unknown|Cannot|The|Each|from|characters|items|value)\b/;
-const FIELDS = ["name", "description", "userId", "role"];
+const FIELDS = ["name", "description", "email", "role"];
 
 function flatten(value: unknown): string[] {
     if (typeof value === "string") {
@@ -33,8 +33,8 @@ describe("GROUP_MESSAGES", () => {
         ["name", "Must be at least 1 characters.", "Escribe el nombre del grupo."],
         ["name", "Must be at most 200 characters.", "El nombre admite hasta 200 caracteres."],
         ["description", "Must be at most 1000 characters.", "La descripción admite hasta 1000 caracteres."],
-        ["userId", "Invalid format.", "Escribe el identificador completo, como aparece en el perfil de la persona."],
-        ["userId", "Required.", "Escribe el identificador completo, como aparece en el perfil de la persona."],
+        ["email", "Invalid format.", "Escribe un correo válido."],
+        ["email", "Required.", "Escribe un correo válido."],
         ["role", "Invalid value.", "Elige un rol de la lista."],
     ])("%s: %j -> %j", (field, message, expected) => {
         expect(translateValidationMessage(field, message, GROUP_MESSAGES)).toBe(expected);

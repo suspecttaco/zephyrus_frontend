@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from "@angular/core";
-import { MemberDirectory } from "@app/core/groups";
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from "@angular/core";
+import { SystemUsers } from "@app/core/groups";
 import {
     AlertComponent,
     ButtonComponent,
@@ -8,11 +8,6 @@ import {
     type SelectOption,
 } from "@app/shared";
 import { GROUP_TEXTS } from "./groups-texts";
-
-export interface PickedUser {
-    id: string;
-    name: string;
-}
 
 @Component({
     selector: "zx-user-picker",
@@ -36,6 +31,9 @@ export interface PickedUser {
                 [label]="texts.personPick"
                 [options]="options()"
                 [value]="selected()"
+                [errors]="errors()"
+                [invalid]="errors().length > 0"
+                [touched]="true"
                 (valueChange)="pick($event)"
             />
             <div class="flex flex-wrap items-center gap-gutter-sm">
@@ -59,12 +57,19 @@ export interface PickedUser {
     `,
 })
 export class UserPickerComponent {
-    protected readonly directory = inject(MemberDirectory);
+    protected readonly directory = inject(SystemUsers);
     protected readonly texts = GROUP_TEXTS;
 
     readonly memberIds = input<ReadonlySet<string>>(new Set());
     readonly value = input("");
-    readonly picked = output<PickedUser | null>();
+    readonly error = input<string | null>(null);
+    readonly picked = output<string>();
+
+    private readonly select = viewChild(SelectFieldComponent);
+    protected readonly errors = computed(() => {
+        const message = this.error();
+        return message === null ? [] : [{ kind: "server", message }];
+    });
 
     protected readonly options = computed<SelectOption[]>(() => [
         { value: "", label: GROUP_TEXTS.personPickEmpty },
@@ -81,9 +86,12 @@ export class UserPickerComponent {
         void this.directory.loadUsers();
     }
 
+    focus(): void {
+        this.select()?.focus();
+    }
+
     protected pick(id: string): void {
-        const user = this.directory.users().find((item) => item.id === id);
-        this.picked.emit(user ? { id: user.id, name: user.name } : null);
+        this.picked.emit(id);
     }
 
     protected refresh(): void {

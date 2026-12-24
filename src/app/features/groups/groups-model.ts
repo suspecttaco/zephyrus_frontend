@@ -82,8 +82,6 @@ export function headerCardModel(input: {
 }
 
 export interface MemberRowModel {
-    // La API no da nombres: sin nombre conocido el título es «Miembro ·xxxx» y se pinta en monoespaciada.
-    mono: boolean;
     showYou: boolean;
     // El único administrador no se quita ni se degrada: la fila lleva su nota en lugar de «Quitar».
     soleAdmin: boolean;
@@ -94,13 +92,11 @@ export interface MemberRowModel {
 export function memberRowModel(input: {
     member: Member;
     members: readonly Member[];
-    known: boolean;
     isSelf: boolean;
     canManage: boolean;
 }): MemberRowModel {
     const soleAdmin = isLastAdmin(input.members, input.member.userId);
     return {
-        mono: !input.known,
         showYou: input.isSelf,
         soleAdmin,
         canRemove: input.canManage && !input.isSelf && !soleAdmin,

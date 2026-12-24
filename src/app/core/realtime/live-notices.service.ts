@@ -63,14 +63,7 @@ export class LiveNotices {
         switch (message.type) {
             case "expense.created":
                 if (message.data.paidBy !== this.auth.user()?.id && this.visibleGroup(message.groupId)) {
-                    this.toast.show({
-                        variant: "info",
-                        message: REALTIME_TEXTS.expenseByOther(
-                            this.directory.nameOf(message.data.paidBy),
-                            formatMoney(message.data.amountInCents),
-                            this.householdSuffix(message.groupId),
-                        ),
-                    });
+                    void this.announceExpense(message.groupId, message.data.paidBy, message.data.amountInCents);
                 }
                 return;
             case "budget.exceeded":
@@ -95,6 +88,19 @@ export class LiveNotices {
             default:
                 return;
         }
+    }
+
+    private async announceExpense(groupId: string, paidBy: string, amountInCents: number): Promise<void> {
+        const listening = this.subscription;
+        const session = this.auth.user()?.id;
+        const name = this.directory.knownName(paidBy) ?? (await this.directory.ensureName(groupId, paidBy));
+        if (this.subscription !== listening || this.auth.user()?.id !== session) {
+            return;
+        }
+        this.toast.show({
+            variant: "info",
+            message: REALTIME_TEXTS.expenseByOther(name, formatMoney(amountInCents), this.householdSuffix(groupId)),
+        });
     }
 
     private visibleGroup(groupId: string): boolean {

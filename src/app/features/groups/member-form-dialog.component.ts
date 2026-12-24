@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
+import {
+    afterNextRender,
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    DestroyRef,
+    inject,
+    Injector,
+    signal,
+    viewChild,
+} from "@angular/core";
 import { DIALOG_DATA } from "@angular/cdk/dialog";
 import { form, FormField, submit, validate, type FieldTree } from "@angular/forms/signals";
 import { ApiError, describeApiError, ERROR_MESSAGES } from "@app/core/api";
@@ -8,7 +18,6 @@ import {
     GROUP_ROLE_LABELS,
     GroupsApi,
     isUuid,
-    MemberDirectory,
     roleOf,
     type Group,
     type GroupRole,
@@ -29,23 +38,35 @@ import {
     type ModalData,
     type SelectOption,
 } from "@app/shared";
+import { Countdown, COUNTDOWN_DONE } from "@app/shared/countdown/countdown";
 import { firstValueFrom } from "rxjs";
 import { GroupMutations } from "./groups-mutations.service";
 import { GROUP_MESSAGES, GROUP_TEXTS } from "./groups-texts";
-import { UserPickerComponent, type PickedUser } from "./user-picker.component";
+import { UserPickerComponent } from "./user-picker.component";
 
 const ROLE_ORDER: readonly GroupRole[] = ["MEMBER", "GROUP_ADMIN", "READER"];
 const ROLE_OPTIONS: SelectOption[] = ROLE_ORDER.map((role) => ({ value: role, label: GROUP_ROLE_LABELS[role] }));
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DEFAULT_RETRY_SECONDS = 60;
+
 interface MemberFormValue {
-    person: string;
+    email: string;
+    personId: string;
     role: string;
 }
 
-const EMPTY: MemberFormValue = { person: "", role: "MEMBER" };
+const EMPTY: MemberFormValue = { email: "", personId: "", role: "MEMBER" };
 
 function focusFirstInvalid(root: FieldTree<unknown>): void {
     root().errorSummary().at(0)?.fieldTree().focusBoundControl();
+}
+
+function notAddableText(error: ApiError): string {
+    const reason = error.details[0]?.reason;
+    return reason === "user_not_found" || reason === "email_not_verified"
+        ? GROUP_TEXTS.notAddable[reason]
+        : ERROR_MESSAGES.member_not_addable;
 }
 
 @Component({
@@ -99,25 +120,37 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                     (submit)="onSubmit($event)"
                 >
                     <div class="grid empty:hidden" data-testid="form-error-panel">
+                        @if (wait.active()) {
+                            <zx-alert variant="error" icon="lock_clock" class="zx-content-in">
+                                {{ texts.tooManyAdds }}
+                                <span class="tabular-nums" aria-live="off" data-testid="retry-clock">{{
+                                    wait.clock()
+                                }}</span>.
+                            </zx-alert>
+                        }
                         @if (formError(); as message) {
                             <zx-alert variant="error">{{ message }}</zx-alert>
+                        } @else if (waitOver()) {
+                            <zx-alert variant="info" class="zx-content-in">{{ waitOverText }}</zx-alert>
                         }
                     </div>
                     @if (systemAdmin()) {
                         <zx-user-picker
                             [memberIds]="memberIds()"
-                            [value]="memberForm.person().value()"
+                            [value]="memberForm.personId().value()"
+                            [error]="personError()"
                             (picked)="onPicked($event)"
                         />
                     }
                     <zx-text-field
-                        [label]="texts.person"
-                        [hint]="systemAdmin() ? texts.personFallback : texts.personHint"
-                        [placeholder]="texts.personPlaceholder"
-                        [mono]="true"
+                        type="email"
+                        [label]="texts.email"
+                        [hint]="texts.emailHint"
+                        [placeholder]="texts.emailPlaceholder"
                         autocomplete="off"
                         data-autofocus
-                        [formField]="memberForm.person"
+                        [formField]="memberForm.email"
+                        (input)="onEmailTyped()"
                     />
                     <zx-select-field [label]="texts.role" [options]="roleOptions" [formField]="memberForm.role" />
                 </form>
@@ -131,6 +164,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         zxButton
                         type="submit"
                         [attr.form]="formId"
+                        [blocked]="blocked()"
                         [loading]="memberForm().submitting()"
                         [loadingLabel]="texts.adding"
                     >
@@ -144,10 +178,10 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
 export class MemberFormDialogComponent {
     private readonly api = inject(GroupsApi);
     private readonly auth = inject(AuthService);
-    private readonly directory = inject(MemberDirectory);
     private readonly mutations = inject(GroupMutations);
     private readonly toasts = inject(ToastService);
-    private readonly picked = signal<PickedUser | null>(null);
+    private readonly injector = inject(Injector);
+    private readonly picker = viewChild(UserPickerComponent);
     private attempt = 0;
     private finished = false;
 
@@ -164,6 +198,10 @@ export class MemberFormDialogComponent {
     protected readonly missing = signal(!isUuid(this.groupId));
     protected readonly forbidden = signal(false);
     protected readonly formError = signal<string | null>(null);
+    protected readonly personError = signal<string | null>(null);
+    protected readonly wait = new Countdown(inject(DestroyRef));
+    protected readonly waitOver = computed(() => this.wait.announcement() === COUNTDOWN_DONE);
+    protected readonly waitOverText = COUNTDOWN_DONE;
     protected readonly systemAdmin = computed(() => this.auth.role() === "HOUSEHOLD_ADMIN");
     protected readonly memberIds = computed(() => new Set(this.members().map((member) => member.userId)));
     protected readonly subtitle = computed(() => {
@@ -173,10 +211,13 @@ export class MemberFormDialogComponent {
 
     private readonly model = signal<MemberFormValue>({ ...EMPTY });
     protected readonly memberForm = form(this.model, (path) => {
-        validate(path.person, ({ value }) =>
-            isUuid(value().trim()) ? undefined : { kind: "userId", message: GROUP_TEXTS.userIdInvalid },
+        validate(path.email, ({ value, valueOf }) =>
+            valueOf(path.personId) !== "" || EMAIL.test(value().trim())
+                ? undefined
+                : { kind: "email", message: GROUP_TEXTS.emailInvalid },
         );
     });
+    protected readonly blocked = computed(() => this.wait.active() && this.model().personId === "");
 
     constructor() {
         if (!this.missing()) {
@@ -185,27 +226,32 @@ export class MemberFormDialogComponent {
     }
 
     hasUnsavedChanges(): boolean {
-        const { person, role } = this.model();
-        return !this.forbidden() && (person.trim() !== "" || role !== EMPTY.role);
+        const { email, personId, role } = this.model();
+        return !this.forbidden() && (email.trim() !== "" || personId !== "" || role !== EMPTY.role);
     }
 
     protected load(): void {
         void this.loadGroup();
     }
 
-    protected onPicked(user: PickedUser | null): void {
-        this.picked.set(user);
-        if (user !== null) {
-            this.model.update((value) => ({ ...value, person: user.id }));
-        }
+    // El alta lleva correo o persona, nunca los dos: elegir uno vacía el otro.
+    protected onPicked(personId: string): void {
+        this.personError.set(null);
+        this.model.update((value) => ({ ...value, personId, email: personId === "" ? value.email : "" }));
+    }
+
+    protected onEmailTyped(): void {
+        this.personError.set(null);
+        this.model.update((value) => ({ ...value, personId: "" }));
     }
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
-        if (this.finished) {
+        if (this.finished || this.blocked()) {
             return;
         }
         this.formError.set(null);
+        this.personError.set(null);
         const succeeded = await submit(this.memberForm, {
             action: async () => this.send(),
             onInvalid: () => {
@@ -214,6 +260,13 @@ export class MemberFormDialogComponent {
         });
         if (!succeeded) {
             focusFirstInvalid(this.memberForm);
+        } else if (this.personError() !== null) {
+            afterNextRender(
+                () => {
+                    this.picker()?.focus();
+                },
+                { injector: this.injector },
+            );
         }
     }
 
@@ -233,6 +286,13 @@ export class MemberFormDialogComponent {
             }
             this.members.set(members.data);
             this.group.set(group);
+            // El modal ya repartió el foco cuando solo había esqueleto.
+            afterNextRender(
+                () => {
+                    this.memberForm.email().focusBoundControl();
+                },
+                { injector: this.injector },
+            );
         } catch (error) {
             if (current !== this.attempt) {
                 return;
@@ -246,24 +306,20 @@ export class MemberFormDialogComponent {
     }
 
     private async send() {
-        const userId = this.model().person.trim();
-        const outcome = await this.mutations.addMember(this.groupId, userId, this.model().role as GroupRole);
+        const { email, personId, role } = this.model();
+        const byList = personId !== "";
+        const target = byList ? { userId: personId } : { email: email.trim() };
+        const outcome = await this.mutations.addMember(this.groupId, target, role as GroupRole);
         switch (outcome.kind) {
-            case "ok": {
-                const picked = this.picked();
-                if (picked?.id === userId) {
-                    this.directory.remember(userId, picked.name);
-                }
-                const name = this.directory.knownName(userId) ?? GROUP_TEXTS.someone;
-                this.toasts.show({ variant: "success", message: GROUP_TEXTS.memberAdded(name) });
+            case "ok":
+                this.toasts.show({ variant: "success", message: GROUP_TEXTS.memberAdded(outcome.value.name) });
                 this.finished = true;
                 await this.session.complete({ type: "member-saved", id: this.groupId });
                 return undefined;
-            }
             case "invalid": {
                 const bound = bindServerErrors(
                     outcome.error,
-                    { userId: this.memberForm.person, role: this.memberForm.role } as unknown as FieldTree<unknown>,
+                    { email: this.memberForm.email, role: this.memberForm.role } as unknown as FieldTree<unknown>,
                     GROUP_MESSAGES,
                 );
                 if (bound.unbound.length > 0) {
@@ -272,9 +328,16 @@ export class MemberFormDialogComponent {
                 return bound.errors;
             }
             case "unprocessable":
-                return [{ kind: "server", fieldTree: this.memberForm.person, message: GROUP_TEXTS.userUnknown }];
+                if (outcome.error.code === "member_not_addable") {
+                    return this.targetError(byList, notAddableText(outcome.error));
+                }
+                if (byList) {
+                    return this.targetError(true, GROUP_TEXTS.personGone);
+                }
+                this.formError.set(describeApiError(outcome.error));
+                return undefined;
             case "conflict":
-                return [{ kind: "server", fieldTree: this.memberForm.person, message: GROUP_TEXTS.alreadyMember }];
+                return this.targetError(byList, GROUP_TEXTS.alreadyMember);
             case "forbidden":
                 this.forbidden.set(true);
                 return undefined;
@@ -282,11 +345,23 @@ export class MemberFormDialogComponent {
                 this.missing.set(true);
                 return undefined;
             case "error":
+                if (!byList && outcome.error instanceof ApiError && outcome.error.status === 429) {
+                    this.wait.start(outcome.error.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS);
+                    return undefined;
+                }
                 this.formError.set(describeApiError(outcome.error));
                 return undefined;
             default:
                 this.formError.set(ERROR_MESSAGES.not_found);
                 return undefined;
         }
+    }
+
+    private targetError(byList: boolean, message: string) {
+        if (byList) {
+            this.personError.set(message);
+            return undefined;
+        }
+        return [{ kind: "server", fieldTree: this.memberForm.email, message }];
     }
 }

@@ -99,19 +99,13 @@ describe("memberRowModel", () => {
         memberRowModel({
             member: trio.find((item) => item.userId === userId) ?? member(userId, "MEMBER"),
             members: trio,
-            known: false,
             isSelf: false,
             canManage: true,
             ...patch,
         });
 
-    it("sin nombre conocido el título va en monoespaciada y con nombre no", () => {
-        expect(row(LUIS_ID).mono).toBe(true);
-        expect(row(ANA_ID, { known: true }).mono).toBe(false);
-    });
-
     it("«Tú» solo en la fila propia", () => {
-        expect(row(ANA_ID, { isSelf: true, known: true }).showYou).toBe(true);
+        expect(row(ANA_ID, { isSelf: true }).showYou).toBe(true);
         expect(row(LUIS_ID).showYou).toBe(false);
     });
 
@@ -130,9 +124,7 @@ describe("memberRowModel", () => {
     it("con dos administradores ninguno es el único", () => {
         const ana = member(ANA_ID, "GROUP_ADMIN");
         const two = [ana, member(LUIS_ID, "GROUP_ADMIN")];
-        expect(
-            memberRowModel({ member: ana, members: two, known: true, isSelf: true, canManage: true }).soleAdmin,
-        ).toBe(false);
+        expect(memberRowModel({ member: ana, members: two, isSelf: true, canManage: true }).soleAdmin).toBe(false);
     });
 
     it("la insignia sigue al rol del miembro", () => {

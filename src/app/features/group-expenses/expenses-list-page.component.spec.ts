@@ -182,7 +182,7 @@ describe("ExpensesListPageComponent", () => {
         expect(text(rent)).toContain("Tu parte: $4,000.00");
         expect(rent.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("home");
         expect(text(query(rent, "[data-testid='expense-meta-desktop']"))).toMatch(/ · Pagaste tú · Renta$/);
-        expect(text(groceries)).toContain("Pagó Miembro ·c3d4");
+        expect(text(groceries)).toContain("Pagó Luis");
         expect(text(groceries)).toContain("Alimentos");
         expect(text(groceries)).toContain("$1,860.00");
         expect(text(groceries)).toContain("Tu parte: $465.00");
@@ -196,7 +196,7 @@ describe("ExpensesListPageComponent", () => {
         await load(env, { expenses: [expense({ categoryName: "Despensa y hogar" })] });
         const [row] = rows(env);
         expect(text(query(row as HTMLElement, "[data-testid='expense-meta-desktop']"))).toMatch(
-            / · Pagó Miembro ·c3d4 · Despensa y hogar$/,
+            / · Pagó Luis · Despensa y hogar$/,
         );
         expect(env.http.match((r) => r.url === CATEGORIES_URL)).toHaveLength(0);
     });
@@ -253,10 +253,10 @@ describe("ExpensesListPageComponent", () => {
             /^(Hoy|Ayer|\d+ \w+) · Pagaste tú · Renta$/,
         );
         expect(text(query(groceries as HTMLElement, "[data-testid='expense-meta-mobile']"))).toMatch(
-            /^(Hoy|Ayer|\d+ \w+) · Miembro ·c3d4$/,
+            /^(Hoy|Ayer|\d+ \w+) · Luis$/,
         );
         expect(text(query(groceries as HTMLElement, "[data-testid='expense-meta-desktop']"))).toMatch(
-            /^(Hoy|Ayer|\d+ \w+) · Pagó Miembro ·c3d4 · Alimentos$/,
+            /^(Hoy|Ayer|\d+ \w+) · Pagó Luis · Alimentos$/,
         );
     });
 

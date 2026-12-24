@@ -1,6 +1,5 @@
 import { TestBed } from "@angular/core/testing";
 import { AuthService, type GlobalRole } from "@app/core/auth";
-import { MemberDirectory } from "@app/core/groups";
 import { ANA_ID, group, GROUP_ID, LUIS_ID, member, REA_ID, trio } from "@app/core/groups/group-fixtures";
 import { ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
@@ -67,97 +66,150 @@ afterEach(() => {
     resetBody();
 });
 
+const FIELD = "Correo";
+const EMAIL = "luis@example.com";
+const submitButton = (el: HTMLElement) => query(el, "button[type='submit']") as HTMLButtonElement;
+const panel = (el: HTMLElement) => query(el, "[data-testid='form-error-panel']").textContent.trim();
+const notAddable = (reason?: string) =>
+    failure(422, "member_not_addable", [{ field: "email", message: "backend text", ...(reason ? { reason } : {}) }]);
+
+async function send(v: Awaited<ReturnType<typeof setup>>, email = EMAIL) {
+    v.type(FIELD, email);
+    await v.submit();
+    return v.http.expectOne(MEMBERS_URL);
+}
+
+async function reply(v: Awaited<ReturnType<typeof setup>>, response: ReturnType<typeof failure>, headers = {}) {
+    const request = await send(v);
+    request.flush(response.body, { ...response.init, headers });
+    await settle(v.fixture);
+}
+
 describe("MemberFormDialogComponent", () => {
-    it("muestra el identificador con su ayuda, el rol «Miembro» por omisión y los botones", async () => {
+    it("muestra el campo Correo con su ayuda y foco inicial, el rol «Miembro» y los botones", async () => {
         const v = await setup();
         expect(query(v.el, "h2").textContent.trim()).toBe("Agregar miembro");
         expect(v.el.textContent).toContain("Se agregará a Familia Gómez.");
-        expect(v.el.textContent).toContain("Pídele que lo copie desde su Perfil.");
-        expect(v.field("Identificador de la persona").getAttribute("placeholder")).toBe("Ej. usr_9f3a...");
-        expect(v.field("Identificador de la persona").className).toContain("font-mono");
+        expect(v.el.textContent).toContain("La persona debe tener una cuenta con su correo confirmado.");
+        expect(v.field(FIELD).type).toBe("email");
+        expect(v.field(FIELD).getAttribute("placeholder")).toBe("Ej. ana@ejemplo.com");
+        expect(v.field(FIELD).closest("zx-text-field")?.hasAttribute("data-autofocus")).toBe(true);
+        expect(document.activeElement).toBe(v.field(FIELD));
+        expect(v.has("Identificador de la persona")).toBe(false);
         expect(v.field("Rol").value).toBe("MEMBER");
         expect([...v.field("Rol").querySelectorAll("option")].map((o) => o.textContent.trim())).toEqual([
             "Miembro",
             "Administrador",
             "Lector",
         ]);
-        expect(v.el.querySelector("button[type='submit']")?.textContent.trim()).toBe("Agregar");
+        expect(submitButton(v.el).textContent.trim()).toBe("Agregar");
         expect(v.el.querySelector("zx-user-picker")).toBeNull();
     });
 
-    it.each(["", "abc", "  "])("el identificador %j se valida en el cliente sin petición", async (value) => {
+    it.each(["", "abc", "  ", "a@b"])("el correo %j se valida en el cliente sin petición", async (value) => {
         const v = await setup();
-        v.type("Identificador de la persona", value);
+        v.type(FIELD, value);
         await v.submit();
         v.http.expectNone(MEMBERS_URL);
-        expect(v.errors("Identificador de la persona")).toEqual([
-            "Escribe el identificador completo, como aparece en el perfil de la persona.",
-        ]);
+        expect(v.errors(FIELD)).toEqual(["Escribe un correo válido."]);
     });
 
-    it("envía { userId, role: MEMBER } exacto y con 201 avisa y completa con member-saved", async () => {
+    it("envía { email, role } sin espacios y con 201 avisa con el nombre de la respuesta", async () => {
         const v = await setup();
-        v.type("Identificador de la persona", ` ${LUIS_ID} `);
-        await v.submit();
-        const request = v.http.expectOne(MEMBERS_URL);
+        const request = await send(v, ` ${EMAIL} `);
         expect(request.request.method).toBe("POST");
-        expect(request.request.body).toEqual({ userId: LUIS_ID, role: "MEMBER" });
+        expect(request.request.body).toEqual({ email: EMAIL, role: "MEMBER" });
         request.flush(member(LUIS_ID, "MEMBER"), { status: 201, statusText: "Created" });
         await settle(v.fixture);
-        expect(toasts()).toContain("La persona se agregó al grupo.");
+        expect(toasts()).toContain("Luis se agregó al grupo.");
         expect(v.complete).toHaveBeenCalledWith({ type: "member-saved", id: GROUP_ID });
     });
 
     it("el rol elegido viaja tal cual", async () => {
         const v = await setup();
-        v.type("Identificador de la persona", LUIS_ID);
         v.choose("Rol", "READER");
-        await v.submit();
-        const request = v.http.expectOne(MEMBERS_URL);
-        expect(request.request.body).toEqual({ userId: LUIS_ID, role: "READER" });
+        const request = await send(v);
+        expect(request.request.body).toEqual({ email: EMAIL, role: "READER" });
         request.flush(member(LUIS_ID, "READER"), { status: 201, statusText: "Created" });
     });
 
-    it("un 422 dice que no existe ninguna persona con ese identificador, en el campo", async () => {
+    it.each([
+        ["user_not_found", "Este usuario no existe"],
+        ["email_not_verified", "Este usuario aún no ha confirmado su correo"],
+        [undefined, "No se puede agregar a esta persona."],
+    ])("un 422 member_not_addable con reason %s se explica en el campo", async (reason, text) => {
         const v = await setup();
-        v.type("Identificador de la persona", LUIS_ID);
-        await v.submit();
-        const { body, init } = failure(422, "unprocessable_entity");
-        v.http.expectOne(MEMBERS_URL).flush(body, init);
-        await settle(v.fixture);
-        expect(v.errors("Identificador de la persona")).toEqual(["No existe ninguna persona con ese identificador."]);
+        await reply(v, notAddable(reason));
+        expect(v.errors(FIELD)).toEqual([text]);
+        expect(v.field(FIELD).value).toBe(EMAIL);
         expect(v.el.textContent).not.toContain("backend text");
+        expect(v.complete).not.toHaveBeenCalled();
     });
 
-    it("un 409 dice que esa persona ya pertenece al grupo", async () => {
+    it("un 422 de otro código por correo se explica en el panel", async () => {
         const v = await setup();
-        v.type("Identificador de la persona", LUIS_ID);
-        await v.submit();
-        const { body, init } = failure(409);
-        v.http.expectOne(MEMBERS_URL).flush(body, init);
-        await settle(v.fixture);
-        expect(v.errors("Identificador de la persona")).toEqual(["Esa persona ya pertenece al grupo."]);
+        await reply(v, failure(422, "unprocessable_entity"));
+        expect(panel(v.el)).toContain("No pudimos procesar la solicitud.");
     });
 
-    it("un 400 por userId se traduce con el catálogo", async () => {
+    it("un 409 dice en el campo que esa persona ya pertenece al grupo", async () => {
         const v = await setup();
-        v.type("Identificador de la persona", LUIS_ID);
-        await v.submit();
-        const { body, init } = failure(400, "invalid_request", [{ field: "userId", message: "Invalid format." }]);
-        v.http.expectOne(MEMBERS_URL).flush(body, init);
-        await settle(v.fixture);
-        expect(v.errors("Identificador de la persona")).toEqual([
-            "Escribe el identificador completo, como aparece en el perfil de la persona.",
-        ]);
+        await reply(v, failure(409));
+        expect(v.errors(FIELD)).toEqual(["Esa persona ya pertenece al grupo."]);
+    });
+
+    it("un 400 sobre email se pinta en el campo y sin campo en el panel", async () => {
+        const v = await setup();
+        await reply(v, failure(400, "invalid_request", [{ field: "email", message: "Invalid format." }]));
+        expect(v.errors(FIELD)).toEqual(["Escribe un correo válido."]);
+        v.type(FIELD, "otra@example.com");
+        await reply(v, failure(400, "invalid_request", [{ field: "body", message: "Invalid value." }]));
+        expect(panel(v.el)).toContain("Revisa los datos");
+    });
+
+    describe("429", () => {
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        it.each([
+            [{ "Retry-After": "125" }, "02:05", 125],
+            [{}, "01:00", 60],
+        ])("muestra la cuenta atrás (%j), bloquea el envío y avisa al terminar", async (headers, clock, seconds) => {
+            const v = await setup();
+            v.type(FIELD, EMAIL);
+            await v.submit();
+            const request = v.http.expectOne(MEMBERS_URL);
+            vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+            const { body, init } = failure(429, "too_many_requests");
+            request.flush(body, { ...init, headers });
+            for (let i = 0; i < 12; i++) {
+                await Promise.resolve();
+            }
+            v.fixture.detectChanges();
+            expect(panel(v.el).replace(/\s+/g, " ")).toContain(
+                `Hiciste demasiadas altas por correo. Vuelve a intentarlo en ${clock}.`,
+            );
+            expect(submitButton(v.el).getAttribute("aria-disabled")).toBe("true");
+            v.el.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
+            v.http.expectNone(MEMBERS_URL);
+            vi.advanceTimersByTime(seconds * 1000);
+            v.fixture.detectChanges();
+            expect(panel(v.el)).toContain("Ya puedes intentarlo de nuevo.");
+            expect(submitButton(v.el).getAttribute("aria-disabled")).toBeNull();
+            v.http.expectNone(MEMBERS_URL);
+        });
+    });
+
+    it("un 500 conserva el panel de error general", async () => {
+        const v = await setup();
+        await reply(v, failure(500, "internal_server_error"));
+        expect(panel(v.el)).toContain("Algo salió mal de nuestro lado.");
     });
 
     it("un 403 muestra dentro del marco que solo el administrador puede agregar, con «Cerrar»", async () => {
         const v = await setup();
-        v.type("Identificador de la persona", LUIS_ID);
-        await v.submit();
-        const { body, init } = failure(403, "forbidden");
-        v.http.expectOne(MEMBERS_URL).flush(body, init);
-        await settle(v.fixture);
+        await reply(v, failure(403, "forbidden"));
         expect(query(v.el, "zx-error-state").textContent).toContain(
             "Solo el administrador del grupo puede agregar miembros.",
         );
@@ -168,22 +220,18 @@ describe("MemberFormDialogComponent", () => {
 
     it("un 404 al agregar muestra «No encontramos este grupo»", async () => {
         const v = await setup();
-        v.type("Identificador de la persona", LUIS_ID);
-        await v.submit();
-        const { body, init } = failure(404, "not_found");
-        v.http.expectOne(MEMBERS_URL).flush(body, init);
-        await settle(v.fixture);
+        await reply(v, failure(404, "not_found"));
         expect(v.el.textContent).toContain("No encontramos este grupo");
     });
 
     it("el envío es único y el botón muestra carga", async () => {
         const v = await setup();
-        v.type("Identificador de la persona", LUIS_ID);
+        v.type(FIELD, EMAIL);
         const form = v.el.querySelector("form");
         form?.dispatchEvent(new Event("submit", { cancelable: true }));
         form?.dispatchEvent(new Event("submit", { cancelable: true }));
         await settle(v.fixture);
-        expect(v.el.querySelector("button[type='submit']")?.getAttribute("aria-busy")).toBe("true");
+        expect(submitButton(v.el).getAttribute("aria-busy")).toBe("true");
         const requests = v.http.match(MEMBERS_URL);
         expect(requests).toHaveLength(1);
         requests[0]?.flush(member(LUIS_ID, "MEMBER"), { status: 201, statusText: "Created" });
@@ -205,13 +253,13 @@ describe("MemberFormDialogComponent", () => {
         expect(v.el.textContent).toContain("No encontramos este grupo");
     });
 
-    it("hasUnsavedChanges es verdadero con un identificador escrito o con otro rol", async () => {
+    it("hasUnsavedChanges es verdadero con un correo escrito o con otro rol", async () => {
         const v = await setup();
         const dialog = v.fixture.componentInstance;
         expect(dialog.hasUnsavedChanges()).toBe(false);
-        v.type("Identificador de la persona", LUIS_ID);
+        v.type(FIELD, EMAIL);
         expect(dialog.hasUnsavedChanges()).toBe(true);
-        v.type("Identificador de la persona", "");
+        v.type(FIELD, "");
         expect(dialog.hasUnsavedChanges()).toBe(false);
         v.choose("Rol", "READER");
         expect(dialog.hasUnsavedChanges()).toBe(true);
@@ -241,20 +289,52 @@ describe("MemberFormDialogComponent", () => {
             ]);
         });
 
-        it("elegir a una persona llena el identificador y el aviso usa su nombre", async () => {
+        async function withUsers() {
             const v = await adminSetup();
             v.http.expectOne((r) => r.url === USERS_URL).flush(usersPage(4));
             await settle(v.fixture);
+            return v;
+        }
+
+        it("elegir persona vacía el correo y envía { userId, role }; el aviso usa el nombre de la respuesta", async () => {
+            const v = await withUsers();
+            v.type(FIELD, EMAIL);
             v.choose("Persona", LUIS_ID);
             await settle(v.fixture);
-            expect(v.field("Identificador de la persona").value).toBe(LUIS_ID);
+            expect(v.field(FIELD).value).toBe("");
+            expect(v.fixture.componentInstance.hasUnsavedChanges()).toBe(true);
             await v.submit();
             const request = v.http.expectOne(MEMBERS_URL);
             expect(request.request.body).toEqual({ userId: LUIS_ID, role: "MEMBER" });
-            request.flush(member(LUIS_ID, "MEMBER"), { status: 201, statusText: "Created" });
+            request.flush(member(LUIS_ID, "MEMBER", { name: "Luis Pérez" }), { status: 201, statusText: "Created" });
             await settle(v.fixture);
             expect(toasts()).toContain("Luis Pérez se agregó al grupo.");
-            expect(TestBed.inject(MemberDirectory).nameOf(LUIS_ID)).toBe("Luis Pérez");
+        });
+
+        it("escribir un correo quita la selección y envía solo el correo", async () => {
+            const v = await withUsers();
+            v.choose("Persona", LUIS_ID);
+            v.type(FIELD, EMAIL);
+            await settle(v.fixture);
+            expect(v.field("Persona").value).toBe("");
+            await v.submit();
+            const request = v.http.expectOne(MEMBERS_URL);
+            expect(request.request.body).toEqual({ email: EMAIL, role: "MEMBER" });
+        });
+
+        it.each([
+            [409, "conflict", "Esa persona ya pertenece al grupo."],
+            [422, "unprocessable_entity", "Esa persona ya no existe. Actualiza la lista."],
+        ])("un %i por lista se explica en la lista, que recibe el foco", async (status, code, text) => {
+            const v = await withUsers();
+            v.choose("Persona", LUIS_ID);
+            await v.submit();
+            const { body, init } = failure(status, code);
+            v.http.expectOne(MEMBERS_URL).flush(body, init);
+            await settle(v.fixture);
+            expect(v.errors("Persona")).toEqual([text]);
+            expect(v.errors(FIELD)).toEqual([]);
+            expect(document.activeElement).toBe(v.field("Persona"));
         });
 
         it("con más usuarios que los cargados ofrece «Cargar más personas»", async () => {
@@ -272,7 +352,7 @@ describe("MemberFormDialogComponent", () => {
             request.flush(usersPage(250));
         });
 
-        it("un fallo de la lista permite reintentar y el identificador sigue disponible", async () => {
+        it("un fallo de la lista permite reintentar y el correo sigue disponible", async () => {
             const v = await adminSetup();
             const { body, init } = failure(500, "internal_server_error");
             v.http.expectOne((r) => r.url === USERS_URL).flush(body, init);
@@ -280,7 +360,7 @@ describe("MemberFormDialogComponent", () => {
             expect(query(v.el, "zx-user-picker zx-alert").textContent).toContain(
                 "No pudimos cargar la lista de personas.",
             );
-            expect(v.has("Identificador de la persona")).toBe(true);
+            expect(v.has(FIELD)).toBe(true);
         });
     });
 });
