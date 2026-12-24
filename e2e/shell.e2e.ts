@@ -11,7 +11,7 @@ test.describe("carga de /acceso", () => {
         page.on("pageerror", (error) => errors.push(error.message));
         await page.goto("/acceso");
         await expect(page).toHaveTitle("Acceso · Zephyrus");
-        await expect(page.getByRole("heading", { name: "Zephyrus" })).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1, name: /Claridad editorial/ })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.lang)).toBe("es-MX");
         expect(errors).toEqual([]);
     });
