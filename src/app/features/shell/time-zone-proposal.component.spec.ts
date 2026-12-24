@@ -11,7 +11,7 @@ import {
     type SaveResult,
 } from "@app/core/preferences";
 import { NOW } from "@app/shared";
-import { query, queryButton } from "@app/testing/dom";
+import { query } from "@app/testing/dom";
 import { TimeZoneProposalComponent } from "./time-zone-proposal.component";
 
 const CATALOG: CatalogState = {
@@ -78,7 +78,7 @@ describe("TimeZoneProposalComponent", () => {
         expect(el.querySelector(".zx-pane-in-forward")).not.toBeNull();
         expect(ensure).toHaveBeenCalledWith(["timeZones"]);
         const buttons = [...el.querySelectorAll("button")];
-        expect(buttons.map((button) => button.textContent.trim())).toEqual(["Usar esta zona", "Ahora no"]);
+        expect(buttons.map((button) => button.textContent.trim())).toEqual(["Ahora no", "Usar esta zona"]);
         expect(buttons.every((button) => button.className.includes("min-h-11"))).toBe(true);
         expect(el.contains(document.activeElement)).toBe(false);
     });
@@ -95,7 +95,7 @@ describe("TimeZoneProposalComponent", () => {
 
     it("«Usar esta zona» guarda { timeZone } y cierra el aviso", async () => {
         const { el, fixture, saveFormat } = setup();
-        queryButton(el, "button").click();
+        [...el.querySelectorAll("button")].find((button) => button.textContent.includes("Usar esta zona"))?.click();
         await fixture.whenStable();
         fixture.detectChanges();
         expect(saveFormat).toHaveBeenCalledWith({ timeZone: "America/Mazatlan" });
@@ -104,7 +104,7 @@ describe("TimeZoneProposalComponent", () => {
 
     it("un error al guardar deja el aviso con «Intenta de nuevo»", async () => {
         const { el, fixture } = setup({ save: { ok: false, error: new Error("x") } });
-        queryButton(el, "button").click();
+        [...el.querySelectorAll("button")].find((button) => button.textContent.includes("Usar esta zona"))?.click();
         await fixture.whenStable();
         fixture.detectChanges();
         expect(query(el, "[data-testid='zone-proposal-error']").textContent.trim()).toBe(
