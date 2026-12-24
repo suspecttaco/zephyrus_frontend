@@ -22,12 +22,12 @@ describe("MovementsTabsComponent", () => {
     it("barra con el nombre del mockup, dos pestañas con su recuento y las clases de línea inferior", () => {
         const { el, bar } = setup();
         expect(bar().getAttribute("aria-label")).toBe("Vistas unificadas de movimientos y compras a plazos");
-        for (const name of ["border-b", "pt-gutter-xs", "overflow-x-auto"]) {
+        for (const name of ["border-b", "pt-gutter-xs", "flex"]) {
             expect(bar().classList.contains(name), name).toBe(true);
         }
         const tabs = [...el.querySelectorAll("[role='tab']")];
         expect(tabs.map((tab) => tab.textContent.trim())).toEqual(["Movimientos (19)", "Compras a plazos (2)"]);
-        for (const name of ["border-primary", "text-primary", "px-gutter-md", "py-gutter-sm", "border-b-2"]) {
+        for (const name of ["border-primary", "text-primary", "min-h-11", "md:px-gutter-md", "border-b-2"]) {
             expect(tabs[0]?.classList.contains(name), name).toBe(true);
         }
         for (const name of ["border-transparent", "text-on-surface-variant"]) {

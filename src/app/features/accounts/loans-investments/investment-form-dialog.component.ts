@@ -61,7 +61,7 @@ type DialogState = "active-error" | "no-house" | "blocked" | "roster-error" | "l
     ],
     host: { class: "block" },
     template: `
-        <zx-modal-frame [session]="session" [title]="texts.title" [subtitle]="subtitle()">
+        <zx-modal-frame [compactLabels]="true" [session]="session" [title]="texts.title" [subtitle]="subtitle()">
             @switch (state()) {
                 @case ("active-error") {
                     <zx-error-state (retry)="active.refresh()" />

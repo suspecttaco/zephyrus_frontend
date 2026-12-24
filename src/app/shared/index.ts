@@ -72,6 +72,7 @@ export { SkeletonComponent, type SkeletonKind } from "./states/skeleton.componen
 export { SwitchComponent } from "./switch/switch.component";
 export { SectionTabsComponent, type SectionTab } from "./section-tabs/section-tabs.component";
 export { TabsComponent, type TabOption } from "./tabs/tabs.component";
+export { TAB_LIST, tabClass } from "./tabs/tab-styles";
 export { ToastHostComponent } from "./toast/toast-host.component";
 export { ToastService, type Toast, type ToastOptions, type ToastVariant } from "./toast/toast.service";
 export { SHARED_TEXTS } from "./texts";

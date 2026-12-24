@@ -1,5 +1,5 @@
 import type { ElementRef } from "@angular/core";
-import { ChangeDetectionStrategy, Component, computed, input, model, viewChildren } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, input, model, output, viewChildren } from "@angular/core";
 
 export interface ChipOption {
     value: string;
@@ -38,7 +38,7 @@ const IDLE = "border-outline-variant bg-surface text-on-surface hover:bg-surface
                     [class]="chipClasses(option)"
                     [attr.aria-pressed]="option.value === value() ? 'true' : 'false'"
                     [tabindex]="option.value === tabStop() ? 0 : -1"
-                    (click)="value.set(option.value)"
+                    (click)="pick(option.value)"
                     (keydown)="onKeydown($event, option)"
                 >
                     {{ option.label }}
@@ -59,12 +59,19 @@ export class ChipGroupComponent {
     readonly tight = input(false);
     // Fila secundaria de filtros del mockup de actividad: 36 px desde escritorio.
     readonly short = input(false);
+    // También al pulsar el chip ya activo, cuando `valueChange` no emite.
+    readonly pressed = output<string>();
 
     private readonly chips = viewChildren<ElementRef<HTMLButtonElement>>("chip");
 
     protected readonly tabStop = computed(
         () => (this.options().find((option) => option.value === this.value()) ?? this.options().at(0))?.value,
     );
+
+    protected pick(value: string): void {
+        this.value.set(value);
+        this.pressed.emit(value);
+    }
 
     protected chipClasses(option: ChipOption): string {
         const active = option.value === this.value();

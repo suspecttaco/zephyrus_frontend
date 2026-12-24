@@ -55,32 +55,29 @@ describe("AdminFrameComponent", () => {
         await answer(env, USERS_URL, userPage([]));
     });
 
-    it("las flechas mueven el foco entre pestañas sin navegar y el panel referencia a la activa", async () => {
+    it("las flechas cambian de pestaña y el panel referencia a la activa", async () => {
         const env = await setup();
         await answer(env, USERS_URL, userPage([]));
-        const [users, audit] = [...env.root.querySelectorAll<HTMLElement>("[role='tab']")];
+        const [users, audit] = [...env.root.querySelectorAll<HTMLElement>("[role=tab]")];
         users.focus();
         users.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
         await settle(env.fixture);
-        expect(document.activeElement).toBe(audit);
-        expect(env.router.url).toBe("/administracion/usuarios");
-        audit.click();
-        await settle(env.fixture);
         expect(env.router.url).toBe("/administracion/auditoria");
-        const panel = env.root.querySelector("[role='tabpanel']");
+        expect(document.activeElement).toBe(audit);
+        const panel = env.root.querySelector("[role=tabpanel]");
         expect(panel?.getAttribute("aria-labelledby")).toBe("adm-tab-auditoria");
         expect(audit.getAttribute("aria-controls")).toBe(panel?.id);
         await answer(env, AUDIT_URL, auditPage([]));
     });
 
-    it("calca la cabecera del mockup: título, aviso con candado y pestañas en caja", async () => {
+    it("calca la cabecera del mockup: título, aviso con candado y pestañas subrayadas", async () => {
         const env = await setup();
         expect(query(env.root, "h1").className).toContain("text-headline-lg");
         const note = must(byTestId(env.root, "privacy-note"));
         expect(note.className).toContain("rounded-lg");
         expect(note.className).toContain("bg-surface-container-low");
         expect(query(note, ".material-symbols-outlined").textContent.trim()).toBe("lock");
-        expect(must(byTestId(env.root, "section-tabs")).className).toContain("rounded-lg");
+        expect(must(byTestId(env.root, "section-tabs")).className).toContain("border-b");
         await answer(env, USERS_URL, userPage([]));
     });
     it("no necesita hogar activo: no pide hogares ni muestra estados de hogar", async () => {

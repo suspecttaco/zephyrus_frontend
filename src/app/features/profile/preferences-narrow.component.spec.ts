@@ -31,7 +31,7 @@ describe("PreferencesSectionComponent por ancho", () => {
         [
             true,
             "Alterna entre el tema claro y oscuro de la interfaz.",
-            "Por defecto: MXN · español de México · America/Mexico_City.",
+            "Por defecto: MXN · español de México · tema claro. No cambia tu zona horaria.",
         ],
         [
             false,

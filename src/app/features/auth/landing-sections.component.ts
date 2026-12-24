@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { jumpTo, toTop } from "./scroll";
+import { showCard } from "./scroll";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
@@ -18,7 +18,7 @@ const DESKTOP_STEPS = [
     {
         kicker: "03 · VISIÓN",
         title: "Presupuestos e inversiones",
-        text: "Define límites mensuales por categoría, sigue metas de ahorro familiar y consulta reportes claros.",
+        text: "Define límites mensuales por categoría, sigue las inversiones del hogar y consulta reportes claros.",
     },
 ] as const;
 
@@ -78,7 +78,7 @@ const PHONE_STEPS = [
                     [queryParams]="{ modo: 'registro' }"
                     queryParamsHandling="merge"
                     [replaceUrl]="true"
-                    (click)="top()"
+                    (click)="card()"
                     >Crear cuenta gratis</a
                 >
             </section>
@@ -87,8 +87,11 @@ const PHONE_STEPS = [
                 <div class="links">
                     <a
                         class="rounded font-semibold text-primary ${FOCUS}"
-                        href="/acceso#acceso-card"
-                        (click)="jump($event, 'acceso-card')"
+                        [routerLink]="[]"
+                        [queryParams]="{ modo: null }"
+                        queryParamsHandling="merge"
+                        [replaceUrl]="true"
+                        (click)="card()"
                         >Iniciar sesión</a
                     >
                     <a
@@ -97,7 +100,7 @@ const PHONE_STEPS = [
                         [queryParams]="{ modo: 'registro' }"
                         queryParamsHandling="merge"
                         [replaceUrl]="true"
-                        (click)="top()"
+                        (click)="card()"
                         >Crear cuenta</a
                     >
                 </div>
@@ -137,7 +140,7 @@ const PHONE_STEPS = [
                         </h2>
                         <p class="text-body-md text-on-surface-variant text-pretty">
                             Solo tú decides qué gastos compartes en un grupo. Cada cuenta nueva inicia con rol de
-                            Miembro y control explícito de tus sesiones.
+                            Miembro y tú decides si tu sesión se mantiene.
                         </p>
                     </div>
                     <a
@@ -146,7 +149,7 @@ const PHONE_STEPS = [
                         [queryParams]="{ modo: 'registro' }"
                         queryParamsHandling="merge"
                         [replaceUrl]="true"
-                        (click)="top()"
+                        (click)="card()"
                         >Crear cuenta gratis</a
                     >
                 </div>
@@ -159,8 +162,11 @@ const PHONE_STEPS = [
                     <div class="links">
                         <a
                             class="rounded font-label text-label-md text-on-surface-variant hover:text-on-surface ${FOCUS}"
-                            href="/acceso#acceso-card"
-                            (click)="jump($event, 'acceso-card')"
+                            [routerLink]="[]"
+                            [queryParams]="{ modo: null }"
+                            queryParamsHandling="merge"
+                            [replaceUrl]="true"
+                            (click)="card()"
                             >Iniciar sesión</a
                         >
                         <a
@@ -169,7 +175,7 @@ const PHONE_STEPS = [
                             [queryParams]="{ modo: 'registro' }"
                             queryParamsHandling="merge"
                             [replaceUrl]="true"
-                            (click)="top()"
+                            (click)="card()"
                             >Crear cuenta</a
                         >
                     </div>
@@ -182,6 +188,5 @@ export class LandingSectionsComponent {
     readonly phone = input.required<boolean>();
 
     protected readonly steps = computed(() => (this.phone() ? PHONE_STEPS : DESKTOP_STEPS));
-    protected readonly jump = jumpTo;
-    protected readonly top = toTop;
+    protected readonly card = showCard;
 }

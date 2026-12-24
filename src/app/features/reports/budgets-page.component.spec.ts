@@ -240,6 +240,18 @@ describe("BudgetsPage: presupuestos del mes (R2, R3)", () => {
         expect(env.router.url).toBe("/presupuestos");
     });
 
+    it("pulsar «Por mes» estando en otro mes vuelve al mes actual", async () => {
+        const env = await openMonth(budgetReport(threeBudgets()), {}, {}, "/presupuestos?mes=2026-09");
+        const chip = must(
+            [...env.el.querySelectorAll<HTMLElement>("zx-chip-group button")].find((b) => text(b) === "Por mes"),
+        );
+        chip.click();
+        await settle(env.fixture);
+        expect(env.router.url).toBe("/presupuestos");
+        const [latest] = env.http.match((r) => r.url === BUDGET_REPORT_URL);
+        expect(params(must(latest))["mes"]).toBe("2026-12");
+    });
+
     it("un error del bloque muestra «Reintentar» y repite solo su consulta", async () => {
         const env = await openMonth(budgetReport(threeBudgets()), {}, { report: { fail: 500 } });
         expect(env.el.textContent).toContain("Reintentar");

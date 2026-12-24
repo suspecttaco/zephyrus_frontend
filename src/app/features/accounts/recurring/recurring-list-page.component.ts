@@ -28,6 +28,8 @@ import {
     TIME_ZONE,
     todayCivil,
     MovementsPagerComponent,
+    TAB_LIST,
+    tabClass,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { injectIsPhone } from "../../../shared/layout/phone-query";
@@ -69,10 +71,6 @@ const VIEWS: readonly { value: RecurringView; label: string }[] = [
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const NEW_PAYMENT = `inline-flex min-h-11 shrink-0 items-center justify-center gap-gutter-xs self-start whitespace-nowrap rounded-full bg-primary px-gutter-md font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 sm:self-center ${FOCUS}`;
-const DESKTOP_SWITCH = "grid grid-cols-2 rounded-lg border border-outline-variant bg-surface-container p-gutter-xs";
-const PHONE_SWITCH = "inline-flex w-fit rounded-full border border-outline-variant bg-surface-container p-1";
-const DESKTOP_ITEM = `flex min-h-11 items-center justify-center rounded-md font-label text-label-lg transition-colors duration-state-change ${FOCUS}`;
-const PHONE_ITEM = `inline-flex min-h-11 items-center rounded-full px-5 text-label-lg transition-colors duration-state-change ${FOCUS}`;
 
 @Component({
     selector: "zx-recurring-list-page",
@@ -95,11 +93,7 @@ const PHONE_ITEM = `inline-flex min-h-11 items-center rounded-full px-5 text-lab
     host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
         <ng-template #viewSwitch>
-            <nav
-                [class]="phone() ? phoneSwitch : desktopSwitch"
-                [attr.aria-label]="texts.tabsLabel"
-                data-testid="recurring-views"
-            >
+            <nav [class]="viewList" [attr.aria-label]="texts.tabsLabel" data-testid="recurring-views">
                 @for (item of views(); track item.value) {
                     <a
                         [class]="itemClass(item.active)"
@@ -144,7 +138,7 @@ const PHONE_ITEM = `inline-flex min-h-11 items-center rounded-full px-5 text-lab
                         </a>
                     }
                 </div>
-                <zx-payments-tabs active="recurrentes" layout="responsive" />
+                <zx-payments-tabs active="recurrentes" />
             </section>
 
             <div
@@ -309,8 +303,7 @@ export class RecurringListPageComponent {
     protected readonly retryLabel = SHARED_TEXTS.retry;
     protected readonly newPaymentClass = NEW_PAYMENT;
     protected readonly newLink = modalLink("pago-recurrente", "nuevo");
-    protected readonly desktopSwitch = DESKTOP_SWITCH;
-    protected readonly phoneSwitch = PHONE_SWITCH;
+    protected readonly viewList = TAB_LIST;
     protected readonly accounts = signal<readonly Account[] | null>(null);
     protected readonly accountsFailed = signal(false);
     protected readonly list = signal<RecurringPaymentPage | null>(null);
@@ -398,14 +391,7 @@ export class RecurringListPageComponent {
     }
 
     protected itemClass(active: boolean): string {
-        if (this.phone()) {
-            return `${PHONE_ITEM} ${active ? "bg-primary font-semibold text-on-primary" : "font-medium text-on-surface-variant"}`;
-        }
-        return `${DESKTOP_ITEM} ${
-            active
-                ? "border border-outline-variant/60 bg-surface text-on-surface shadow-sm"
-                : "text-on-surface-variant hover:text-on-surface"
-        }`;
+        return tabClass(active);
     }
 
     protected setFilters(change: FilterChange): void {

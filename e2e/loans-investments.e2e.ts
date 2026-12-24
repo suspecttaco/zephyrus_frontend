@@ -121,6 +121,13 @@ test.describe("E1 menú y marco", () => {
         await expect(page.getByRole("heading", { name: "Inversiones", level: 1 })).toBeVisible();
         await expect(page.getByTestId("investments-kicker")).toHaveText("Hogar · Familia Gómez");
         await expectNavCurrent(page, "Inversiones");
+        await tab(page, "Inversiones").focus();
+        await page.keyboard.press("ArrowLeft");
+        await expect(page).toHaveURL("/prestamos");
+        await expect(tab(page, "Préstamos")).toBeFocused();
+        await page.keyboard.press("ArrowRight");
+        await expect(page).toHaveURL("/inversiones");
+        await expect(tab(page, "Inversiones")).toBeFocused();
         const asked: string[] = [];
         page.on("request", (req) => asked.push(new URL(req.url()).pathname));
         await page.goto("/prestamos/abc");
@@ -394,6 +401,31 @@ test.describe("E2 y E12 lista y alta de préstamos", () => {
         await open(page, s.luis, "/prestamos?estado=todos");
         await expect(page.getByTestId("status-badge").first()).toContainText("ARCHIVED");
         await expect(rows(page)).toHaveCount(1);
+    });
+});
+
+test.describe("modal de alta: medidas del mockup", () => {
+    test("«Cerrar» sin borde, campos sobre `surface-container-low` y rótulos en label-md", async ({
+        page,
+        request,
+    }, info) => {
+        const s = await scenario(page, request);
+        await open(page, s.luis, "/prestamos/nuevo");
+        const close = form(page).getByRole("button", { name: "Cerrar modal" });
+        const side = info.project.name === "mobile" ? 44 : 40;
+        await expect.poll(async () => Math.round((await close.boundingBox())?.width ?? 0)).toBe(side);
+        expect(Math.round((await close.boundingBox())?.height ?? 0)).toBe(side);
+        await expect(close).toHaveCSS("border-top-width", "0px");
+        const amount = form(page).getByLabel("Monto", { exact: true });
+        const expected = await page.evaluate(() => {
+            const probe = document.body.appendChild(document.createElement("i"));
+            probe.style.background = "var(--zx-surface-container-low)";
+            const color = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return color;
+        });
+        await expect(amount).toHaveCSS("background-color", expected);
+        await expect(form(page).locator("label[data-field-label]").first()).toHaveCSS("font-size", "12px");
     });
 });
 

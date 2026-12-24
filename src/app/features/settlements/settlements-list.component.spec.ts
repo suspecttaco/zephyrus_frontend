@@ -236,15 +236,14 @@ describe("lista de liquidaciones (R6)", () => {
         expect(tab(env, "Pendientes").getAttribute("aria-controls")).toBe(panel.id);
     });
 
-    it("el control de estado y los chips calcan el mockup (píldora de dos columnas, chips con y sin borde)", async () => {
+    it("el control de estado y los chips calcan el mockup (estado subrayado, chips con y sin borde)", async () => {
         const env = await openList();
         const list = query(env.el, "[role='tablist']");
-        for (const name of ["grid", "grid-cols-2", "rounded-full", "p-1", "bg-surface-container"]) {
+        for (const name of ["flex", "border-b"]) {
             expect(list.classList.contains(name)).toBe(true);
         }
-        expect(tab(env, "Pendientes").classList.contains("bg-surface")).toBe(true);
-        expect(tab(env, "Pendientes").classList.contains("shadow-sm")).toBe(true);
-        expect(tab(env, "Cerradas").classList.contains("shadow-sm")).toBe(false);
+        expect(tab(env, "Pendientes").classList.contains("border-primary")).toBe(true);
+        expect(tab(env, "Cerradas").classList.contains("border-transparent")).toBe(true);
         expect(chip(env, "Todas").classList.contains("bg-primary")).toBe(true);
         expect(chip(env, "Todas").classList.contains("border")).toBe(false);
         expect(chip(env, "Las que pago").classList.contains("border-outline-variant")).toBe(true);

@@ -9,6 +9,20 @@ export function isModalOnlyChange(from: string, to: string): boolean {
     return from !== to && withoutModal(from) === withoutModal(to);
 }
 
+function withoutAccessMode(url: string): string {
+    const parsed = new URL(url, "http://localhost");
+    parsed.searchParams.delete("modo");
+    return parsed.pathname + parsed.search;
+}
+
+// Las pestañas de acceso viven en la misma portada: cambiar de una a otra no es otra vista.
+export function isAccessModeChange(from: string, to: string): boolean {
+    const next = withoutAccessMode(to);
+    return from !== to && next.split("?")[0] === "/acceso" && withoutAccessMode(from) === next;
+}
+
+const staysInPlace = (from: string, to: string) => isModalOnlyChange(from, to) || isAccessModeChange(from, to);
+
 type Position = [number, number];
 
 // Sustituye `scrollPositionRestoration: "enabled"`, que lleva al inicio también al cambiar solo el modal.
@@ -28,14 +42,14 @@ export class ScrollRestoration {
             if (event instanceof NavigationStart) {
                 this.target =
                     event.navigationTrigger === "popstate" ? (event.restoredState?.navigationId ?? null) : null;
-                if (!isModalOnlyChange(this.currentUrl, event.url)) {
+                if (!staysInPlace(this.currentUrl, event.url)) {
                     this.positions.set(this.currentId, this.viewport.getScrollPosition());
                 }
             } else if (event instanceof NavigationEnd) {
-                const modalOnly = isModalOnlyChange(this.currentUrl, event.urlAfterRedirects);
+                const inPlace = staysInPlace(this.currentUrl, event.urlAfterRedirects);
                 this.currentUrl = event.urlAfterRedirects;
                 this.currentId = event.id;
-                if (!modalOnly) {
+                if (!inPlace) {
                     const position = (this.target !== null ? this.positions.get(this.target) : undefined) ?? [0, 0];
                     afterNextRender(
                         () => {

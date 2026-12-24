@@ -59,7 +59,12 @@ type DialogState = "missing" | "load-error" | "loading" | "archived" | "form";
     ],
     host: { class: "block" },
     template: `
-        <zx-modal-frame [session]="session" [title]="title()" [subtitle]="editing ? undefined : texts.addSubtitle">
+        <zx-modal-frame
+            [compactLabels]="true"
+            [session]="session"
+            [title]="title()"
+            [subtitle]="editing ? undefined : texts.addSubtitle"
+        >
             @switch (state()) {
                 @case ("missing") {
                     <zx-error-state

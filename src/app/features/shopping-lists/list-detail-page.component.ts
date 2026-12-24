@@ -24,6 +24,8 @@ import {
     HeaderContext,
     ToastService,
     MovementsPagerComponent,
+    TAB_LIST,
+    tabClass,
 } from "@app/shared";
 import { ItemFormComponent, type ItemFormOutcome } from "./item-form.component";
 import { ItemRowComponent, type BuyRequest } from "./item-row.component";
@@ -47,10 +49,6 @@ import { ShoppingSkeletonComponent } from "./shopping-skeleton.component";
 import { SHOPPING_TEXTS } from "./shopping-texts";
 
 const MAX_STAGGER = 8;
-const TAB =
-    "min-h-11 rounded-md px-gutter-md py-2 font-label text-label-lg transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-0";
-const TAB_ACTIVE = "bg-surface text-on-surface shadow-sm";
-const TAB_IDLE = "text-on-surface-variant hover:text-on-surface";
 const TAB_PREFIX = "items-tab";
 const PANEL_ID = "items-panel";
 
@@ -136,7 +134,8 @@ const PANEL_ID = "items-panel";
                         [attr.aria-busy]="state.items.loading() ? 'true' : null"
                     >
                         <div
-                            class="grid grid-cols-3 border-b border-outline-variant bg-surface-container p-1"
+                            class="px-gutter-xs pt-gutter-xs"
+                            [class]="tabList"
                             role="tablist"
                             [attr.aria-label]="texts.detail.itemsLabel"
                         >
@@ -261,6 +260,7 @@ export class ListDetailPageComponent {
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly tabPrefix = TAB_PREFIX;
     protected readonly panelId = PANEL_ID;
+    protected readonly tabList = TAB_LIST;
     protected readonly viewOptions: readonly { value: ItemView; label: string }[] = (
         Object.keys(SHOPPING_TEXTS.detail.viewOptions) as ItemView[]
     ).map((value) => ({ value, label: SHOPPING_TEXTS.detail.viewOptions[value] }));
@@ -392,7 +392,7 @@ export class ListDetailPageComponent {
     }
 
     protected tabClasses(value: ItemView): string {
-        return `${TAB} ${value === this.params().view ? TAB_ACTIVE : TAB_IDLE}`;
+        return tabClass(value === this.params().view);
     }
 
     // Las pestañas activan al moverse con las flechas (patrón de pestañas con activación automática).

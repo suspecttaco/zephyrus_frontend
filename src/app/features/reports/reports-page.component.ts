@@ -145,7 +145,6 @@ const VIEW_LABELS: Record<ReportView, string> = {
                 </section>
 
                 <zx-tabs
-                    [boxed]="true"
                     [idPrefix]="tabPrefix"
                     [label]="texts.tabsLabel"
                     [options]="tabOptions"
@@ -370,7 +369,9 @@ export class ReportsPageComponent {
     }
 
     protected changePeriod(period: ReportParams["period"]): void {
-        void this.navigate({ ...this.params(), period });
+        // Pulsar «Mes» vuelve siempre al mes actual.
+        const month = period === "mes" ? currentMonth(this.now()) : this.params().month;
+        void this.navigate({ ...this.params(), period, month });
     }
 
     protected changeMonth(month: string): void {

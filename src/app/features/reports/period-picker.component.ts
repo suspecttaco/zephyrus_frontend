@@ -15,7 +15,7 @@ import { monthWindow, PERIOD_KEYS, type PeriodKey } from "./reports-time";
             [tight]="true"
             [options]="options"
             [value]="period()"
-            (valueChange)="periodChange.emit(toKey($event))"
+            (pressed)="periodChange.emit(toKey($event))"
         />
         @if (period() === "mes") {
             <zx-month-stepper

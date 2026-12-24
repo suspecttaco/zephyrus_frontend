@@ -26,7 +26,7 @@ const PHONE_CARDS = [
         icon: "lock",
         tone: "bg-primary-container text-on-primary-container",
         title: "Cuentas privadas",
-        text: "Tus saldos, movimientos e inversiones personales permanecen solo para ti.",
+        text: "Tus saldos, movimientos y compras a plazos permanecen solo para ti.",
     },
     {
         icon: "balance",

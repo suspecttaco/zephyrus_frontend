@@ -46,16 +46,15 @@ describe("BalancesLayoutComponent: marco", () => {
         expect(refreshButton.classList.contains("max-md:hidden")).toBe(true);
     });
 
-    it("la barra de dos enlaces es la píldora del mockup y reemplaza a zx-tabs", async () => {
+    it("la barra de dos enlaces va subrayada y reemplaza a zx-tabs", async () => {
         const env = await open();
         expect(env.el.querySelector("zx-tabs")).toBeNull();
         const bar = query(env.el, "[data-testid='section-tabs']");
-        expect(bar.classList.contains("grid-cols-2")).toBe(true);
-        expect(bar.classList.contains("rounded-full")).toBe(true);
-        expect(bar.classList.contains("p-1")).toBe(true);
+        expect(bar.classList.contains("border-b")).toBe(true);
+        expect(bar.className).not.toMatch(/rounded|grid/);
         const active = tab(env, "Balances y plan");
-        expect(active.classList.contains("bg-surface")).toBe(true);
-        expect(active.classList.contains("shadow-sm")).toBe(true);
+        expect(active.classList.contains("border-primary")).toBe(true);
+        expect(active.className).not.toContain("shadow-sm");
         expect(active.getAttribute("aria-current")).toBe("page");
         expect(active.getAttribute("href")).toBe("/balances");
         const other = tab(env, "Mi parte");
@@ -63,7 +62,7 @@ describe("BalancesLayoutComponent: marco", () => {
         expect(other.getAttribute("aria-current")).toBeNull();
         expect(other.getAttribute("href")).toBe("/balances/mi-parte");
         expect(other.classList.contains("min-h-11")).toBe(true);
-        expect(other.classList.contains("md:py-2")).toBe(true);
+        expect(other.classList.contains("md:min-h-9")).toBe(true);
     });
 
     it("la cabecera móvil lleva el regreso a Hogar, el título y «Actualizar» como botón de icono", async () => {
@@ -97,22 +96,20 @@ describe("BalancesLayoutComponent: marco", () => {
         expect(tab(env, "Mi parte").getAttribute("aria-selected")).toBe("true");
     });
 
-    it("las flechas mueven el foco entre pestañas sin navegar y solo la activa entra por Tab", async () => {
+    it("las flechas cambian de pestaña y solo la activa entra por Tab", async () => {
         const env = await open();
-        const main = tab(env, "Balances y plan");
-        const mine = tab(env, "Mi parte");
-        expect(main.getAttribute("tabindex")).toBe("0");
-        expect(mine.getAttribute("tabindex")).toBe("-1");
-        main.focus();
-        main.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
-        expect(document.activeElement).toBe(mine);
+        const press = async (from: string, key: string) => {
+            tab(env, from).dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+            await settle(env.fixture);
+        };
+        expect(tab(env, "Balances y plan").getAttribute("tabindex")).toBe("0");
+        expect(tab(env, "Mi parte").getAttribute("tabindex")).toBe("-1");
+        tab(env, "Balances y plan").focus();
+        await press("Balances y plan", "ArrowRight");
+        expect(env.router.url).toBe("/balances/mi-parte");
+        expect(document.activeElement).toBe(tab(env, "Mi parte"));
+        await press("Mi parte", "Home");
         expect(env.router.url).toBe("/balances");
-        mine.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
-        expect(document.activeElement).toBe(main);
-        main.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
-        expect(document.activeElement).toBe(mine);
-        mine.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }));
-        expect(document.activeElement).toBe(main);
     });
 
     it("«Volver al grupo» va antes de la apertura y lleva al panel del hogar activo, en las dos pestañas", async () => {

@@ -447,16 +447,12 @@ test.describe("aspecto y movimiento", () => {
 
             await tab(page, "Mi parte").focus();
             await page.keyboard.press("ArrowLeft");
-            await expect(tab(page, "Balances y plan")).toBeFocused();
-            await expect(page).toHaveURL("/balances/mi-parte");
-            await page.keyboard.press("Enter");
             await expect(page).toHaveURL("/balances");
             await expect(tab(page, "Balances y plan")).toHaveAttribute("aria-selected", "true");
-            await tab(page, "Balances y plan").focus();
+            await expect(tab(page, "Balances y plan")).toBeFocused();
             await page.keyboard.press("ArrowRight");
-            await expect(tab(page, "Mi parte")).toBeFocused();
-            await page.keyboard.press("Enter");
             await expect(page).toHaveURL("/balances/mi-parte");
+            await expect(tab(page, "Mi parte")).toBeFocused();
         });
     }
 

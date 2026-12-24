@@ -5,7 +5,7 @@ import { FieldBase } from "./field-base";
     selector: "zx-textarea-field",
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <label [for]="inputId" class="font-label text-label-lg text-on-surface">{{ label() }}</label>
+        <label data-field-label [for]="inputId" class="font-label text-label-lg text-on-surface">{{ label() }}</label>
         <textarea
             #control
             [id]="inputId"

@@ -101,7 +101,6 @@ function tabOf(url: string): Tab {
                     </p>
                 }
                 <zx-section-tabs
-                    shape="segmented"
                     [items]="tabs()"
                     [active]="tab()"
                     [ariaLabel]="texts.tabsLabel"

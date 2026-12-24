@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { goToNav, mockUnreadCount, signIn } from "./support/access";
 import { accountsApi, civilToday, dayOfMonth, type AccountsApiSession } from "./support/accounts";
 import { contrast } from "./support/contrast";
+import { expectTouchTarget } from "./support/geometry";
 import { newUser, registerViaApi } from "./support/users";
 
 type Request = Parameters<typeof registerViaApi>[0];
@@ -543,10 +544,14 @@ test.describe("pagos recurrentes: aspecto", () => {
                 card.getByRole("link", { name: /^Confirmar/ }),
                 card.getByRole("link", { name: /^Editar/ }),
                 card.getByRole("button", { name: /^Dar de baja/ }),
-                view(page, "calendario"),
             ]) {
                 await expect.poll(async () => (await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.99);
             }
+            // Las pestañas miden 36 px desde 768 px.
+            await expectTouchTarget(view(page, "calendario"), {
+                axis: "height",
+                minimum: test.info().project.name === "mobile" ? 44 : 36,
+            });
 
             await page.goto("/pagos-recurrentes/nuevo");
             await expect(field(page, "Nombre")).toBeVisible();

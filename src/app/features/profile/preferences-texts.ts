@@ -8,7 +8,7 @@ export const PREFERENCES_TEXTS = {
     currency: "Moneda",
     currencyHint:
         "Solo cambia el símbolo y el formato de tus montos. No convierte ni modifica tus cantidades. Los avisos y las exportaciones que genera el servidor siguen escritos en pesos.",
-    currencyHintNarrow: "Se usa para mostrar montos y resúmenes.",
+    currencyHintNarrow: "Cambia cómo se muestran los montos. No convierte tus cantidades.",
     locale: "Formato regional",
     localeHint: "Cambia cómo se escriben cifras y fechas. Los textos de la aplicación siguen en español.",
     localeHintNarrow: "Define separadores de miles, decimales y fechas.",
@@ -32,7 +32,7 @@ export const PREFERENCES_TEXTS = {
     saved: "Preferencias guardadas.",
     reset: "Restablecer",
     resetHint: "Valores por defecto: peso mexicano, español de México y tema claro. No cambia tu zona horaria.",
-    resetHintNarrow: "Por defecto: MXN · español de México · America/Mexico_City.",
+    resetHintNarrow: "Por defecto: MXN · español de México · tema claro. No cambia tu zona horaria.",
     resetDone: "Preferencias restablecidas.",
     loadError: "No pudimos cargar tus preferencias.",
     catalogError: (what: string) => `No pudimos cargar ${what}.`,

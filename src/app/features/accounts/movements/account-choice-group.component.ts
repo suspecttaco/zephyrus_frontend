@@ -35,7 +35,7 @@ let nextId = 0;
     imports: [MoneyPipe, NgTemplateOutlet, ValueFlashDirective],
     host: { class: "flex flex-col gap-gutter-xs" },
     template: `
-        <span [id]="labelId" class="font-label text-label-lg text-on-surface">{{ label() }}</span>
+        <span data-field-label [id]="labelId" class="font-label text-label-lg text-on-surface">{{ label() }}</span>
         <ng-template #tileContent let-account>
             @if (inline()) {
                 <span

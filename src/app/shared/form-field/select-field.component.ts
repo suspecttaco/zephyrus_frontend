@@ -19,7 +19,7 @@ interface OptionGroup {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [NgTemplateOutlet],
     template: `
-        <label [for]="inputId" class="font-label text-label-lg text-on-surface">{{ label() }}</label>
+        <label data-field-label [for]="inputId" class="font-label text-label-lg text-on-surface">{{ label() }}</label>
         <div class="relative">
             <select
                 #control

@@ -4,7 +4,7 @@ zx-access-page .zxa-card input:not([type="checkbox"]) {
     border-radius: 12px;
 }
 zx-access-page .zxa-card input::placeholder {
-    color: var(--zx-outline);
+    color: var(--zx-placeholder);
 }
 zx-access-page .zxa-card :is(zx-text-field, zx-password-field) > label {
     font-size: 12px;

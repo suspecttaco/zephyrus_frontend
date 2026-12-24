@@ -17,7 +17,7 @@ import { NOW, TIME_ZONE } from "@app/shared";
     host: { class: "block" },
     template: `
         <div
-            class="flex flex-col justify-between gap-gutter-md p-gutter-md transition duration-state-change sm:flex-row sm:items-center sm:p-gutter-lg"
+            class="relative flex flex-col justify-between gap-gutter-md p-gutter-md transition duration-state-change sm:flex-row sm:items-center sm:p-gutter-lg"
             [class]="notification().read ? 'bg-surface' : 'bg-primary-container/35'"
             data-testid="notification"
             [attr.data-read]="notification().read"
@@ -43,7 +43,7 @@ import { NOW, TIME_ZONE } from "@app/shared";
                         ></span>
                         @if (target(); as link) {
                             <a
-                                class="rounded-sm transition duration-state-change hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                class="rounded-sm transition duration-state-change after:absolute after:inset-0 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                 [routerLink]="link"
                                 [replaceUrl]="true"
                                 [attr.aria-label]="texts.open(meta().title)"
@@ -83,7 +83,7 @@ import { NOW, TIME_ZONE } from "@app/shared";
             } @else if (canMark()) {
                 <button
                     type="button"
-                    class="min-h-11 shrink-0 self-start whitespace-nowrap rounded-sm font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8 sm:self-center"
+                    class="relative z-10 min-h-11 shrink-0 self-start whitespace-nowrap rounded-sm font-label text-label-lg text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8 sm:self-center"
                     data-testid="mark-read"
                     [attr.aria-label]="texts.markReadFor(meta().title)"
                     (click)="mark()"

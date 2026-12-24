@@ -55,7 +55,8 @@ const SHEET_GAP_PX = 8;
                 <button
                     zxIconButton
                     type="button"
-                    class="rounded-full text-on-surface-variant! hover:text-on-surface!"
+                    class="rounded-full border-0! bg-transparent! text-on-surface-variant! hover:bg-surface-container! hover:text-on-surface!"
+                    [class]="session().mobile() ? '' : 'h-10! w-10!'"
                     [label]="texts.closeModal"
                     (click)="session().requestClose()"
                 >
@@ -63,11 +64,7 @@ const SHEET_GAP_PX = 8;
                 </button>
             </div>
         </header>
-        <div
-            #body
-            class="min-h-0 flex-1 overflow-y-auto"
-            [class]="flush() ? '' : 'px-gutter-md py-gutter-md sm:px-gutter-lg sm:py-gutter-lg'"
-        >
+        <div #body class="min-h-0 flex-1 overflow-y-auto" [class]="bodyClasses()">
             <div #inner><ng-content /></div>
         </div>
         <footer
@@ -86,6 +83,8 @@ export class ModalFrameComponent {
     readonly stacked = input(false);
     // Cuerpo sin relleno, para franjas y filas a sangre.
     readonly flush = input(false);
+    // Los mockups de contacto, deudas, préstamo, inversión y presupuesto rotulan los campos en `label-md`.
+    readonly compactLabels = input(false);
 
     protected readonly texts = SHARED_TEXTS;
     // Con el teclado virtual abierto el área visible es menor que dvh; el cuerpo desplaza y el pie queda a la vista.
@@ -93,9 +92,13 @@ export class ModalFrameComponent {
 
     protected readonly classes = computed(() =>
         this.session().mobile()
-            ? "flex w-full flex-col overflow-hidden rounded-t-lg border border-b-0 border-outline-variant bg-surface shadow-lg pb-[env(safe-area-inset-bottom)]"
-            : "flex w-full flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface shadow-lg",
+            ? "flex w-full flex-col overflow-hidden [--zx-field-bg:var(--zx-surface-container-low)] rounded-t-lg border border-b-0 border-outline-variant bg-surface shadow-lg pb-[env(safe-area-inset-bottom)]"
+            : "flex w-full flex-col overflow-hidden [--zx-field-bg:var(--zx-surface-container-low)] rounded-lg border border-outline-variant bg-surface shadow-lg",
     );
+    protected readonly bodyClasses = computed(() => {
+        const padding = this.flush() ? "" : "px-gutter-md py-gutter-md sm:px-gutter-lg sm:py-gutter-lg";
+        return this.compactLabels() ? `${padding} [&_[data-field-label]]:text-label-md` : padding;
+    });
     protected readonly height = computed(() => {
         if (!this.session().mobile()) {
             return "calc(100dvh - 2rem)";

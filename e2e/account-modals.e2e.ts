@@ -218,7 +218,7 @@ test.describe("alta y edición de cuentas como modales", () => {
         await expect(page.getByRole("dialog")).toHaveCount(0);
     });
 
-    test("forma del modal: hoja inferior bajo 640 px y diálogo centrado de escritorio, con objetivos de 44 px", async ({
+    test("forma del modal: hoja inferior bajo 640 px y diálogo centrado de escritorio, con objetivos táctiles", async ({
         page,
         request,
     }) => {
@@ -242,7 +242,8 @@ test.describe("alta y edición de cuentas como modales", () => {
             expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThanOrEqual(10);
             expect(box.y).toBeGreaterThan(8);
         }
-        await expectTouchTarget(modal.getByRole("button", { name: "Cerrar" }));
+        // El «Cerrar» del mockup mide 40 px en escritorio y 44 en la hoja móvil.
+        await expectTouchTarget(modal.getByRole("button", { name: "Cerrar" }), { minimum: isMobile(page) ? 44 : 40 });
         await expectTouchTarget(page.getByRole("button", { name: "Crear cuenta" }), { axis: "height" });
         await expectTouchTarget(page.getByRole("button", { name: "Cancelar" }), { axis: "height" });
     });

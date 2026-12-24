@@ -106,43 +106,24 @@ describe("TabsComponent", () => {
         expect(tabs()[1]?.disabled).toBe(true);
     });
 
-    it("el indicador es decorativo, no anima en la primera pintura y se desliza al cambiar", () => {
-        const { fixture, host, el } = setup();
-        const indicator = query(el, '[data-testid="tab-indicator"]');
-        expect(indicator.getAttribute("aria-hidden")).toBe("true");
-        expect(indicator.classList.contains("transition-transform")).toBe(true);
-        expect(indicator.style.translate).toContain("calc(0% + 0px)");
-        expect(indicator.style.width).toMatch(/^calc\(33\.33\d*% - 5\.33\d*px\)$/);
+    it("la línea inferior marca la activa y pasa a la elegida", () => {
+        const { fixture, host, el, tabs } = setup();
+        expect(el.querySelector('[data-testid="tab-indicator"]')).toBeNull();
+        expect(tabs()[0]?.classList).toContain("border-primary");
         host.value.set("otro");
         fixture.detectChanges();
-        expect(query(el, '[data-testid="tab-indicator"]')).toBe(indicator);
-        expect(indicator.style.translate).toContain("calc(200% + 8px)");
+        expect(tabs()[0]?.classList).toContain("border-transparent");
+        expect(tabs()[2]?.classList).toContain("border-primary");
     });
 
     it("usa tokens de color y 44 px, sin colores fijos", () => {
         const { el, tabs } = setup();
-        const classes = [query(el, "[role='tablist']"), query(el, "[data-testid='tab-indicator']"), ...tabs()]
-            .map((node) => node.className)
-            .join(" ");
-        expect(classes).toContain("bg-surface-container-low");
+        const classes = [query(el, "[role='tablist']"), ...tabs()].map((node) => node.className).join(" ");
+        expect(classes).toContain("border-b-2");
+        expect(classes).not.toMatch(/rounded|shadow|bg-surface/);
         expect(classes).toContain("text-primary");
         expect(classes).toContain("min-h-11");
         expect(classes).not.toMatch(/\b(?:bg|text|border)-(?:white|black|gray|slate|zinc|\[#)/);
         expect(el.innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i);
-    });
-});
-
-describe("TabsComponent en caja", () => {
-    it("reparte en rejilla, sin indicador, y marca la activa con superficie", () => {
-        const fixture = TestBed.createComponent(TabsComponent);
-        fixture.componentRef.setInput("label", "Tipo de reporte");
-        fixture.componentRef.setInput("options", OPTIONS);
-        fixture.componentRef.setInput("value", "pagos");
-        fixture.componentRef.setInput("boxed", true);
-        fixture.detectChanges();
-        const el = fixture.nativeElement as HTMLElement;
-        expect(query(el, "[role='tablist']").classList).toContain("sm:grid-cols-4");
-        expect(el.querySelector("[data-testid='tab-indicator']")).toBeNull();
-        expect(query(el, "[aria-selected='true']").classList).toContain("bg-surface");
     });
 });

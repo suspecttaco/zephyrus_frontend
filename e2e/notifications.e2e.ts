@@ -94,6 +94,22 @@ test.describe("bandeja", () => {
         await expect.poll(() => unreadViaApi(request, s.mariana)).toBe(0);
     });
 
+    test("toda la fila abre el aviso y «Marcar como leída» sigue siendo una acción aparte", async ({
+        page,
+        request,
+    }) => {
+        const s = await scenario(page, request);
+        const [first, second] = await seedDebtNotices(request, s, 2);
+        await open(page, s.mariana, "/notificaciones");
+        await page.getByTestId("mark-read").first().click();
+        await expect.poll(() => unreadViaApi(request, s.mariana)).toBe(1);
+        await expect(page).toHaveURL(/\(modal:notificaciones\)/);
+        const row = items(page).first();
+        const box = await row.boundingBox();
+        await row.click({ position: { x: 8, y: (box?.height ?? 16) - 8 } });
+        await expect(page).toHaveURL(new RegExp(`/deudas/(${first}|${second})$`));
+    });
+
     test("abrir un aviso de liquidación lleva a su detalle y lo marca como leído", async ({ page, request }) => {
         const s = await scenario(page, request);
         const { settlementId, recipient } = await seedSettlementNotice(request, s);

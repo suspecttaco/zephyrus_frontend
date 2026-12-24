@@ -114,13 +114,7 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
                         </div>
                     }
                 </div>
-                <zx-section-tabs
-                    shape="segmented"
-                    idPrefix="li-tab"
-                    active="investments"
-                    [items]="tabs"
-                    [ariaLabel]="texts.tabsLabel"
-                />
+                <zx-section-tabs idPrefix="li-tab" active="investments" [items]="tabs" [ariaLabel]="texts.tabsLabel" />
             </section>
 
             @if (active.status() === "error") {

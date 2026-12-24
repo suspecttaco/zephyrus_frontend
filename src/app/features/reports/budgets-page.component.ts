@@ -34,7 +34,7 @@ import {
     type BudgetListParams,
 } from "./reports-params";
 import { REPORTS_TEXTS } from "./reports-texts";
-import { monthWindow } from "./reports-time";
+import { currentMonth, monthWindow } from "./reports-time";
 import { LINK_ACTION, OUTLINE_PILL, PAGE_HOST, PRIMARY_PILL } from "./reports-ui";
 
 const MAX_STAGGER = 8;
@@ -133,7 +133,7 @@ const MAX_STAGGER = 8;
                         [solid]="true"
                         [options]="viewOptions"
                         [value]="params().view"
-                        (valueChange)="changeView($event)"
+                        (pressed)="changeView($event)"
                     />
                     @if (params().view === "month") {
                         <zx-month-stepper
@@ -475,7 +475,9 @@ export class BudgetsPageComponent {
 
     protected changeView(value: string): void {
         void this.navigate(
-            value === "all" ? { ...this.params(), view: "all", page: 1 } : { ...this.params(), view: "month" },
+            value === "all"
+                ? { ...this.params(), view: "all", page: 1 }
+                : { ...this.params(), view: "month", month: currentMonth(this.now()) },
         );
     }
 

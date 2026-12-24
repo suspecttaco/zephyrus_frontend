@@ -1,6 +1,7 @@
 import { Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { provideRouter } from "@angular/router";
+import { NavigationEnd, provideRouter, Router } from "@angular/router";
+import { filter } from "rxjs";
 import { query } from "@app/testing/dom";
 import { SectionTabsComponent, type SectionTab } from "./section-tabs.component";
 
@@ -15,7 +16,6 @@ const ITEMS: SectionTab[] = [
         [items]="items"
         [active]="active()"
         ariaLabel="Secciones"
-        [shape]="shape()"
         idPrefix="demo-tab"
         panelId="demo-panel"
     />`,
@@ -23,11 +23,17 @@ const ITEMS: SectionTab[] = [
 class HostComponent {
     readonly items = ITEMS;
     readonly active = signal("main");
-    readonly shape = signal<"pill" | "segmented">("pill");
 }
 
 function setup() {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+        providers: [
+            provideRouter([
+                { path: "balances", children: [] },
+                { path: "balances/mi-parte", children: [] },
+            ]),
+        ],
+    });
     const fixture = TestBed.createComponent(HostComponent);
     document.body.append(fixture.nativeElement as HTMLElement);
     fixture.detectChanges();
@@ -50,7 +56,7 @@ describe("SectionTabsComponent", () => {
         const { el, tab } = setup();
         const list = query(el, "[role='tablist']");
         expect(list.getAttribute("aria-label")).toBe("Secciones");
-        expect(list.classList.contains("grid-cols-2")).toBe(true);
+        expect(list.classList.contains("border-b")).toBe(true);
         expect(tab("main").id).toBe("demo-tab-main");
         expect(tab("mine").id).toBe("demo-tab-mine");
         expect(tab("mine").getAttribute("href")).toBe("/balances/mi-parte");
@@ -58,77 +64,76 @@ describe("SectionTabsComponent", () => {
         expect(tab("main").textContent.trim()).toBe("Balances y plan");
     });
 
-    it("solo la activa está seleccionada, es la página actual, entra por Tab y lleva la superficie elevada", () => {
+    it("solo la activa está seleccionada, es la página actual, entra por Tab y lleva la línea inferior", () => {
         const { host, fixture, tab } = setup();
         expect(tab("main").getAttribute("aria-selected")).toBe("true");
         expect(tab("main").getAttribute("aria-current")).toBe("page");
         expect(tab("main").getAttribute("tabindex")).toBe("0");
-        expect(tab("main").classList.contains("bg-surface")).toBe(true);
-        expect(tab("main").classList.contains("shadow-sm")).toBe(true);
+        expect(tab("main").classList.contains("border-primary")).toBe(true);
+        expect(tab("main").classList.contains("text-primary")).toBe(true);
         expect(tab("mine").getAttribute("aria-selected")).toBe("false");
         expect(tab("mine").getAttribute("aria-current")).toBeNull();
         expect(tab("mine").getAttribute("tabindex")).toBe("-1");
-        expect(tab("mine").classList.contains("shadow-sm")).toBe(false);
+        expect(tab("mine").classList.contains("border-transparent")).toBe(true);
         host.active.set("mine");
         fixture.detectChanges();
         expect(tab("mine").getAttribute("aria-selected")).toBe("true");
         expect(tab("main").getAttribute("tabindex")).toBe("-1");
     });
 
-    it("las flechas mueven el foco en círculo sin activar y evitan el desplazamiento", () => {
-        const { tab, press } = setup();
+    it("las flechas cambian de pestaña en círculo, con el foco en la elegida", async () => {
+        const { tab, press, fixture } = setup();
+        const router = TestBed.inject(Router);
         tab("main").focus();
         const right = press("ArrowRight", tab("main"));
         expect(right.defaultPrevented).toBe(true);
+        await fixture.whenStable();
+        expect(router.url).toBe("/balances/mi-parte");
         expect(document.activeElement).toBe(tab("mine"));
         press("ArrowRight", tab("mine"));
-        expect(document.activeElement).toBe(tab("main"));
+        await fixture.whenStable();
+        expect(router.url).toBe("/balances?estado=activas");
         press("ArrowLeft", tab("main"));
-        expect(document.activeElement).toBe(tab("mine"));
-        expect(tab("main").getAttribute("aria-selected")).toBe("true");
+        await fixture.whenStable();
+        expect(router.url).toBe("/balances/mi-parte");
     });
 
-    it("las flechas parten de la pestaña enfocada aunque no sea la activa", () => {
-        const { tab, press } = setup();
-        tab("mine").focus();
-        press("ArrowRight", tab("mine"));
-        expect(document.activeElement).toBe(tab("main"));
-        tab("mine").focus();
-        press("ArrowLeft", tab("mine"));
-        expect(document.activeElement).toBe(tab("main"));
-    });
-
-    it("Inicio y Fin saltan a los extremos y otras teclas no se interceptan", () => {
-        const { tab, press } = setup();
+    it("recupera el foco si el contenedor se lo lleva al navegar", async () => {
+        const { tab, press, fixture, el } = setup();
+        const main = document.createElement("main");
+        main.tabIndex = -1;
+        el.append(main);
+        const sub = TestBed.inject(Router)
+            .events.pipe(filter((event) => event instanceof NavigationEnd))
+            .subscribe(() => {
+                main.focus();
+            });
         tab("main").focus();
         press("End", tab("main"));
+        await fixture.whenStable();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        sub.unsubscribe();
         expect(document.activeElement).toBe(tab("mine"));
-        press("Home", tab("mine"));
-        expect(document.activeElement).toBe(tab("main"));
+    });
+
+    it("sin destino distinto o con otra tecla no navega", async () => {
+        const { tab, press, fixture } = setup();
+        tab("main").focus();
+        press("Home", tab("main"));
         const other = press("a", tab("main"));
+        await fixture.whenStable();
         expect(other.defaultPrevented).toBe(false);
+        expect(TestBed.inject(Router).url).toBe("/");
         expect(document.activeElement).toBe(tab("main"));
     });
 
-    it("mide 44 px en móvil y se compacta desde 768 px", () => {
-        const { tab } = setup();
-        for (const name of ["min-h-11", "md:min-h-0", "md:py-2", "text-label-md", "md:text-label-lg", "rounded-full"]) {
+    it("F46: subrayadas, 44 px en móvil y 36 desde 768 px, sin caja ni píldora", () => {
+        const { el, tab } = setup();
+        for (const name of ["border-b-2", "min-h-11", "md:min-h-9", "text-label-md", "md:text-label-lg"]) {
             expect(tab("main").classList.contains(name), name).toBe(true);
         }
-    });
-
-    it("la forma segmentada usa esquinas rounded-lg y pestañas rounded-md; la de píldora no", () => {
-        const { fixture, host, el, tab } = setup();
-        expect(tab("main").classList.contains("rounded-full")).toBe(true);
-        host.shape.set("segmented");
-        fixture.detectChanges();
-        expect(query(el, "[role='tablist']").classList.contains("rounded-lg")).toBe(true);
-        expect(tab("main").classList.contains("rounded-md")).toBe(true);
-        expect(tab("main").classList.contains("rounded-full")).toBe(false);
-        expect(tab("main").classList.contains("text-label-lg")).toBe(true);
-        for (const name of ["min-h-11", "md:min-h-0", "md:py-2"]) {
-            expect(tab("main").classList.contains(name), name).toBe(true);
-        }
+        const classes = [query(el, "[role='tablist']"), tab("main"), tab("mine")].map((node) => node.className);
+        expect(classes.join(" ")).not.toMatch(/rounded|shadow|bg-surface|grid/);
     });
 
     it("conserva los parámetros de consulta de cada pestaña en su enlace", () => {
@@ -138,15 +143,16 @@ describe("SectionTabsComponent", () => {
     });
 });
 describe("SectionTabsComponent con tres pestañas", () => {
-    it("F46: reparte tres columnas", () => {
+    it("F46: bajo 768 px reparten el ancho y pueden partir el texto", () => {
         TestBed.configureTestingModule({ providers: [provideRouter([])] });
         const fixture = TestBed.createComponent(SectionTabsComponent);
         fixture.componentRef.setInput("items", [...ITEMS, { key: "third", label: "Otra", path: "/otra" }]);
         fixture.componentRef.setInput("active", "third");
         fixture.componentRef.setInput("ariaLabel", "Secciones");
         fixture.detectChanges();
-        const list = query(fixture.nativeElement as HTMLElement, "[role='tablist']");
-        expect(list.classList.contains("grid-cols-3")).toBe(true);
-        expect(list.classList.contains("grid-cols-2")).toBe(false);
+        const tab = query(fixture.nativeElement as HTMLElement, "[data-testid='section-tab-third']");
+        expect(tab.classList.contains("flex-auto")).toBe(true);
+        expect(tab.classList.contains("md:whitespace-nowrap")).toBe(true);
+        expect(tab.classList.contains("whitespace-nowrap")).toBe(false);
     });
 });

@@ -42,6 +42,7 @@
     --zx-surface-variant: #efece4;
     --zx-on-surface-variant: #52525b;
     --zx-outline: #71717a;
+    --zx-placeholder: #6e6e77;
     --zx-outline-variant: #e4e0d8;
     --zx-inverse-surface: #18181b;
     --zx-inverse-on-surface: #f8f6f1;
@@ -107,6 +108,7 @@
     --zx-surface-variant: #2e332e;
     --zx-on-surface-variant: #a1a1aa;
     --zx-outline: #71717a;
+    --zx-placeholder: #8a8a93;
     --zx-outline-variant: #2e332e;
     --zx-inverse-surface: #f4f1ea;
     --zx-inverse-on-surface: #18181b;

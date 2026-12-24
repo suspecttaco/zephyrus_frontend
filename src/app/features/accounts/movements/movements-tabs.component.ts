@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
+import { TAB_LIST, tabClass } from "@app/shared";
 import { MOVEMENT_TEXTS } from "./movements-texts";
 
 export type MovementsTab = "movimientos" | "plazos";
@@ -13,22 +14,13 @@ export const panelId = (tab: MovementsTab) => `panel-${tab}`;
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: "block" },
     template: `
-        <div
-            class="flex items-center gap-gutter-xs overflow-x-auto border-b border-outline-variant pt-gutter-xs"
-            role="tablist"
-            [attr.aria-label]="texts.tabsLabel"
-        >
+        <div class="pt-gutter-xs" [class]="list" role="tablist" [attr.aria-label]="texts.tabsLabel">
             @for (item of items(); track item.tab) {
                 <button
                     type="button"
                     role="tab"
                     (keydown)="onKey($event)"
-                    class="whitespace-nowrap border-b-2 px-gutter-md py-gutter-sm font-label text-label-lg transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    [class]="
-                        item.selected
-                            ? 'border-primary text-primary'
-                            : 'border-transparent text-on-surface-variant hover:text-on-surface'
-                    "
+                    [class]="tabClass(item.selected)"
                     [id]="item.id"
                     [attr.aria-selected]="item.selected ? 'true' : 'false'"
                     [attr.aria-controls]="item.panel"
@@ -49,6 +41,8 @@ export class MovementsTabsComponent {
     readonly selected = output<MovementsTab>();
 
     protected readonly texts = MOVEMENT_TEXTS;
+    protected readonly list = TAB_LIST;
+    protected readonly tabClass = tabClass;
     protected readonly items = computed(() =>
         TABS.map((tab) => ({
             tab,

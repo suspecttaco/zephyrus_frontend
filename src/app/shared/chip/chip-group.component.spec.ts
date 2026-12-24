@@ -132,3 +132,19 @@ describe("ChipGroupComponent sólido", () => {
         }
     });
 });
+
+describe("ChipGroupComponent: pulsaciones", () => {
+    it("`pressed` avisa también al pulsar el chip ya activo", () => {
+        const fixture = TestBed.createComponent(ChipGroupComponent);
+        fixture.componentRef.setInput("label", "Periodo");
+        fixture.componentRef.setInput("options", OPTIONS);
+        fixture.componentRef.setInput("value", "INCOME");
+        fixture.detectChanges();
+        const pressed: string[] = [];
+        fixture.componentInstance.pressed.subscribe((value) => pressed.push(value));
+        const chips = (fixture.nativeElement as HTMLElement).querySelectorAll("button");
+        chips[1].click();
+        chips[2].click();
+        expect(pressed).toEqual(["INCOME", "EXPENSE"]);
+    });
+});

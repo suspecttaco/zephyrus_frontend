@@ -7,7 +7,7 @@ import { FieldBase } from "./field-base";
     selector: "zx-money-field",
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <label [for]="inputId" class="font-label text-label-lg text-on-surface">{{ label() }}</label>
+        <label data-field-label [for]="inputId" class="font-label text-label-lg text-on-surface">{{ label() }}</label>
         <div class="relative">
             <span
                 class="pointer-events-none absolute inset-y-0 left-gutter-md flex items-center font-mono text-mono-md text-on-surface-variant"

@@ -410,13 +410,13 @@ describe("RecurringListPageComponent: apertura, barra y selector de vista", () =
         const view = await open();
         await view.load();
         const nav = query(view.el, "[data-testid='recurring-views']");
-        for (const name of ["grid", "grid-cols-2", "rounded-lg", "bg-surface-container", "p-gutter-xs"]) {
+        for (const name of ["flex", "border-b"]) {
             expect(nav.classList.contains(name), name).toBe(true);
         }
         const links = [...nav.querySelectorAll("a")];
         expect(links.map((link) => link.textContent.trim())).toEqual(["Pagos", "Calendario"]);
         expect(links.map((link) => link.getAttribute("aria-current"))).toEqual(["page", null]);
-        expect(links[0].classList.contains("shadow-sm")).toBe(true);
+        expect(links[0].classList.contains("border-primary")).toBe(true);
         expect(links[0].classList.contains("min-h-11")).toBe(true);
         expect(links[1].getAttribute("href")).toBe("/pagos-recurrentes?vista=calendario");
     });
@@ -555,13 +555,13 @@ describe("RecurringListPageComponent: móvil", () => {
         expect(chips[2].className).toContain("bg-surface-container");
     });
 
-    it("el selector es una píldora, los chips no traen «Más filtros» y el h1 solo es legible por lectores", async () => {
+    it("el selector va subrayado, los chips no traen «Más filtros» y el h1 solo es legible por lectores", async () => {
         const view = await open("/pagos-recurrentes", { phone: true });
         await view.load();
         const nav = query(view.el, "[data-testid='recurring-views']");
-        expect(nav.classList.contains("inline-flex")).toBe(true);
-        expect(nav.classList.contains("rounded-full")).toBe(true);
-        expect(query(nav, "[data-testid='view-pagos']").className).toContain("bg-primary");
+        expect(nav.classList.contains("border-b")).toBe(true);
+        expect(nav.className).not.toContain("rounded");
+        expect(query(nav, "[data-testid='view-pagos']").className).toContain("border-primary");
         expect(view.el.querySelector("[data-testid='more-filters']")).toBeNull();
         expect(view.chip("Anual")?.className).toContain("px-4");
         expect(query(view.el, "h1").classList.contains("max-md:sr-only")).toBe(true);

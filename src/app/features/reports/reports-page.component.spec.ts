@@ -110,6 +110,16 @@ describe("ReportsPage: marco, periodo y pestañas (R8)", () => {
         expect(env.el.querySelector("zx-month-stepper")).toBeNull();
     });
 
+    it("pulsar «Mes» estando en otro mes vuelve al mes actual", async () => {
+        const env = await openReports("/reportes?vista=balance&mes=2026-09");
+        const chip = must(
+            [...env.el.querySelectorAll<HTMLElement>("zx-chip-group button")].find((b) => text(b) === "Mes"),
+        );
+        chip.click();
+        await settle(env.fixture);
+        expect(env.router.url).toBe("/reportes?vista=balance");
+    });
+
     it("el selector de mes acota la ventana de −60 a +1 mes con aria-disabled", async () => {
         const low = await openReports("/reportes?mes=2021-12");
         expect(byTestId(low, "month-previous")?.getAttribute("aria-disabled")).toBe("true");

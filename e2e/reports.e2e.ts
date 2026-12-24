@@ -66,6 +66,23 @@ test.describe("navegación y presupuestos del mes", () => {
         await expectTouchTarget(page.getByRole("link", { name: "Nuevo presupuesto" }).first(), { axis: "height" });
     });
 
+    test("las flechas cambian de pestaña de sección y el foco queda en la activa", async ({ page, request }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.ana, "/presupuestos");
+        const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+        await tab("Presupuestos").focus();
+        for (const [name, url] of [
+            ["Reportes", "/reportes"],
+            ["Categorías", "/categorias"],
+            ["Presupuestos", "/presupuestos"],
+        ] as const) {
+            await page.keyboard.press("ArrowRight");
+            await expect(page).toHaveURL(url);
+            await expect(tab(name)).toHaveAttribute("aria-selected", "true");
+            await expect(tab(name)).toBeFocused();
+        }
+    });
+
     test("R3: un mes sin presupuestos ofrece registrar a la administradora", async ({ page, request }) => {
         const s = await seedBudgetScenario(request, page);
         await open(page, s.ana, `/presupuestos?mes=${previousMonth()}`);

@@ -36,16 +36,12 @@ import { nextFieldId } from "../form-field/field-ids";
             @if (large()) {
                 <span
                     class="inline-flex h-7 w-12 items-center rounded-full border p-px transition-colors duration-state-change"
-                    [class]="
-                        checked()
-                            ? 'border-primary bg-primary'
-                            : 'border-outline-variant bg-surface-container sm:border-transparent'
-                    "
+                    [class]="checked() ? 'border-primary bg-primary' : 'border-outline bg-surface-container'"
                     aria-hidden="true"
                 >
                     <span
                         class="h-[1.375rem] w-[1.375rem] rounded-full shadow-sm transition-transform duration-state-change sm:h-6 sm:w-6"
-                        [class]="checked() ? 'bg-on-primary sm:bg-surface' : 'bg-on-surface-variant sm:bg-surface'"
+                        [class]="checked() ? 'bg-on-primary sm:bg-surface' : 'bg-on-surface-variant'"
                         [class.translate-x-5]="checked()"
                     ></span>
                 </span>
@@ -53,13 +49,16 @@ import { nextFieldId } from "../form-field/field-ids";
                 <span
                     class="inline-flex h-6 w-11 items-center rounded-full p-1 transition-colors duration-state-change"
                     [class.bg-primary]="checked()"
-                    [class.bg-outline-variant]="!checked()"
+                    [class.bg-surface-container]="!checked()"
+                    [class.ring-1]="!checked()"
+                    [class.ring-inset]="!checked()"
+                    [class.ring-outline]="!checked()"
                     aria-hidden="true"
                 >
                     <span
                         class="h-4 w-4 rounded-full transition-transform duration-state-change"
                         [class.bg-on-primary]="checked()"
-                        [class.bg-surface]="!checked()"
+                        [class.bg-on-surface-variant]="!checked()"
                         [class.translate-x-5]="checked()"
                     ></span>
                 </span>

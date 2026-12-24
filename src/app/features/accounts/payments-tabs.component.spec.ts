@@ -3,11 +3,10 @@ import { provideRouter } from "@angular/router";
 import { query } from "@app/testing/dom";
 import { PaymentsTabsComponent, type PaymentsTab } from "./payments-tabs.component";
 
-function setup(active: PaymentsTab = "cortes", layout: "bar" | "responsive" = "bar") {
+function setup(active: PaymentsTab = "cortes") {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(PaymentsTabsComponent);
     fixture.componentRef.setInput("active", active);
-    fixture.componentRef.setInput("layout", layout);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     return { fixture, el, bar: () => query(el, "[data-testid='payments-tabs-bar']") };
@@ -22,19 +21,12 @@ describe("PaymentsTabsComponent", () => {
         const { el, bar } = setup();
         expect(bar().getAttribute("role")).toBe("tablist");
         expect(bar().getAttribute("aria-label")).toBe("Subsecciones de pagos");
-        for (const name of ["flex", "items-center", "gap-gutter-xs", "border-b", "overflow-x-auto"]) {
+        for (const name of ["flex", "gap-gutter-xs", "border-b"]) {
             expect(bar().classList.contains(name), name).toBe(true);
         }
         const tabs = [...el.querySelectorAll("[role='tab']")];
         expect(tabs.map((tab) => tab.textContent.trim())).toEqual(["Cortes y pagos", "Pagos recurrentes"]);
-        for (const name of [
-            "border-b-2",
-            "px-gutter-md",
-            "py-gutter-sm",
-            "whitespace-nowrap",
-            "border-primary",
-            "text-primary",
-        ]) {
+        for (const name of ["border-b-2", "min-h-11", "md:whitespace-nowrap", "border-primary", "text-primary"]) {
             expect(tabs[0]?.classList.contains(name), name).toBe(true);
         }
         for (const name of ["border-transparent", "text-on-surface-variant"]) {
@@ -58,24 +50,6 @@ describe("PaymentsTabsComponent", () => {
     it("con el diseño «bar» no pinta el control de dos columnas", () => {
         const { el } = setup();
         expect(el.querySelector("[data-testid='payments-tabs-segmented']")).toBeNull();
-    });
-
-    it("con el diseño «responsive» la barra se oculta bajo 768 px y el control rounded-lg de dos columnas solo se ve ahí", () => {
-        const { el, bar } = setup("recurrentes", "responsive");
-        expect(bar().classList.contains("max-md:hidden")).toBe(true);
-        const segmented = query(el, "[data-testid='payments-tabs-segmented']");
-        for (const name of ["grid", "grid-cols-2", "p-1", "rounded-lg", "md:hidden", "bg-surface-container"]) {
-            expect(segmented.classList.contains(name), name).toBe(true);
-        }
-        expect(segmented.getAttribute("aria-label")).toBe("Subsecciones de pagos");
-        const active = query(segmented, "#payments-segment-recurrentes");
-        const inactive = query(segmented, "#payments-segment-cortes");
-        for (const name of ["min-h-11", "rounded-md", "bg-surface", "shadow-sm", "font-semibold"]) {
-            expect(active.classList.contains(name), name).toBe(true);
-        }
-        expect(inactive.classList.contains("text-on-surface-variant")).toBe(true);
-        expect(inactive.classList.contains("shadow-sm")).toBe(false);
-        expect(inactive.getAttribute("href")).toBe("/cortes");
     });
 
     it("las flechas mueven el foco entre las pestañas con vuelta y Inicio/Fin saltan a los extremos, sin navegar", () => {

@@ -58,4 +58,23 @@ describe("SwitchComponent", () => {
         button.click();
         expect(host.on()).toBe(false);
     });
+
+    it("apagado lleva contorno y botón oscuro en los dos tamaños; encendido no", () => {
+        for (const large of [false, true]) {
+            const fixture = TestBed.createComponent(SwitchComponent);
+            fixture.componentRef.setInput("label", "Modo");
+            fixture.componentRef.setInput("large", large);
+            fixture.detectChanges();
+            const button = queryButton(fixture.nativeElement as HTMLElement, "button");
+            const track = button.firstElementChild as HTMLElement;
+            const knob = track.firstElementChild as HTMLElement;
+            const outline = large ? "border-outline" : "ring-outline";
+            expect(track.classList.contains(outline)).toBe(true);
+            expect(knob.classList.contains("bg-on-surface-variant")).toBe(true);
+            button.click();
+            fixture.detectChanges();
+            expect(track.classList.contains(outline)).toBe(false);
+            expect(knob.classList.contains("bg-on-surface-variant")).toBe(false);
+        }
+    });
 });

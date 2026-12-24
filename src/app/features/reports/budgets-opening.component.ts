@@ -41,13 +41,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
                     <ng-content />
                 </div>
             </div>
-            <zx-section-tabs
-                shape="segmented"
-                idPrefix="rp-tab"
-                [active]="tab()"
-                [items]="tabs"
-                [ariaLabel]="tabsLabel()"
-            />
+            <zx-section-tabs idPrefix="rp-tab" [active]="tab()" [items]="tabs" [ariaLabel]="tabsLabel()" />
         </section>
     `,
 })

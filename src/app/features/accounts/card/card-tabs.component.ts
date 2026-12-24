@@ -1,26 +1,13 @@
 import type { ElementRef } from "@angular/core";
 import { ChangeDetectionStrategy, Component, input, output, viewChildren } from "@angular/core";
-import type { TabOption } from "@app/shared";
-
-const TAB =
-    "min-h-11 whitespace-nowrap rounded-full px-gutter-md font-label text-label-md transition-colors duration-state-change " +
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " +
-    "md:min-h-0 md:rounded-none md:border-b-2 md:py-gutter-sm md:text-label-lg";
-const SELECTED = "bg-primary text-on-primary md:border-primary md:bg-transparent md:text-primary";
-const IDLE =
-    "border border-outline-variant bg-surface text-on-surface-variant md:border-0 md:border-b-2 md:border-transparent " +
-    "md:bg-transparent md:hover:text-on-surface";
+import { TAB_LIST, tabClass, type TabOption } from "@app/shared";
 
 @Component({
     selector: "zx-card-tabs",
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: "block" },
     template: `
-        <div
-            role="tablist"
-            class="flex items-center gap-gutter-xs overflow-x-auto pt-gutter-xs md:border-b md:border-outline-variant md:pt-0"
-            [attr.aria-label]="label()"
-        >
+        <div role="tablist" class="pt-gutter-xs md:pt-0" [class]="list" [attr.aria-label]="label()">
             @for (option of options(); track option.value) {
                 <button
                     #tab
@@ -49,8 +36,10 @@ export class CardTabsComponent {
 
     private readonly tabs = viewChildren<ElementRef<HTMLButtonElement>>("tab");
 
+    protected readonly list = TAB_LIST;
+
     protected classes(option: TabOption): string {
-        return `${TAB} ${option.value === this.value() ? SELECTED : IDLE}`;
+        return tabClass(option.value === this.value());
     }
 
     protected onKeydown(event: KeyboardEvent, current: TabOption): void {

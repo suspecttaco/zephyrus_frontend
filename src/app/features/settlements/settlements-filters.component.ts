@@ -1,12 +1,10 @@
 import type { ElementRef } from "@angular/core";
 import { ChangeDetectionStrategy, Component, input, output, viewChildren } from "@angular/core";
+import { TAB_LIST, tabClass } from "@app/shared";
 import type { ListView, Participation } from "./settlements-params";
 import { SETTLEMENT_TEXTS } from "./settlements-texts";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-const TAB = `min-h-11 rounded-full px-gutter-md font-label text-label-md transition-colors duration-state-change md:min-h-0 md:py-1.5 ${FOCUS}`;
-const TAB_ACTIVE = "bg-surface text-on-surface shadow-sm";
-const TAB_IDLE = "text-on-surface-variant hover:text-on-surface";
 const CHIP = `min-h-11 shrink-0 whitespace-nowrap rounded-full px-gutter-md font-label text-label-md transition-colors duration-state-change md:min-h-0 md:py-1.5 ${FOCUS}`;
 const CHIP_ACTIVE = "bg-primary text-on-primary";
 const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface hover:bg-surface-container";
@@ -21,11 +19,7 @@ interface Option<T extends string> {
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: "flex flex-col gap-gutter-md" },
     template: `
-        <div
-            class="grid grid-cols-2 rounded-full border border-outline-variant bg-surface-container p-1"
-            role="tablist"
-            [attr.aria-label]="texts.tabsLabel"
-        >
+        <div [class]="list" role="tablist" [attr.aria-label]="texts.tabsLabel">
             @for (option of views; track option.value) {
                 <button
                     #tab
@@ -76,6 +70,7 @@ export class SettlementsFiltersComponent {
     private readonly chips = viewChildren<ElementRef<HTMLButtonElement>>("chip");
 
     protected readonly texts = SETTLEMENT_TEXTS;
+    protected readonly list = TAB_LIST;
     protected readonly tabPrefix = "settlements-tab";
     protected readonly views: readonly Option<ListView>[] = [
         { value: "pendientes", label: SETTLEMENT_TEXTS.tabPending },
@@ -88,7 +83,7 @@ export class SettlementsFiltersComponent {
     ];
 
     protected tabClasses(value: ListView): string {
-        return `${TAB} ${value === this.view() ? TAB_ACTIVE : TAB_IDLE}`;
+        return tabClass(value === this.view());
     }
 
     protected chipClasses(value: Participation): string {

@@ -237,7 +237,7 @@ describe("lista de deudas por cobrar", () => {
         expect(byId(env, "add-person")).toBeNull();
         const list = env.el.querySelector("[role='tablist']");
         expect(list?.getAttribute("aria-label")).toBe("Vistas de contactos");
-        expect(list?.className).toContain("rounded-lg");
+        expect(list?.className).toContain("border-b");
         expect([...(list?.querySelectorAll("[role='tab']") ?? [])].map(text)).toEqual([
             "Contactos",
             "Deudas por cobrar",

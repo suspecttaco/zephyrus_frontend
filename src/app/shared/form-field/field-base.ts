@@ -4,7 +4,7 @@ import type { FormValueControl, ValidationError } from "@angular/forms/signals";
 import { nextFieldId } from "./field-ids";
 
 export const INPUT_CLASSES =
-    "w-full min-h-11 px-gutter-md py-gutter-sm rounded border bg-surface text-on-surface font-body text-body-md " +
+    "w-full min-h-11 px-gutter-md py-gutter-sm rounded border bg-(--zx-field-bg,var(--zx-surface)) text-on-surface font-body text-body-md " +
     "hover:border-outline focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary " +
     "transition-colors duration-state-change disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:border-outline-variant";
 

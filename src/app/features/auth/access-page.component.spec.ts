@@ -71,7 +71,7 @@ describe("AccessPageComponent", () => {
         const order = [...el.querySelectorAll("h1, #acceso-card, zx-feature-cards")].map((node) => node.tagName);
         expect(order).toEqual(["H1", "SECTION", "ZX-FEATURE-CARDS"]);
         expect(el.querySelector("zx-feature-cards p")?.textContent.trim()).toBe(
-            "Tus saldos, movimientos e inversiones personales permanecen solo para ti.",
+            "Tus saldos, movimientos y compras a plazos permanecen solo para ti.",
         );
         expect([...el.querySelectorAll("#como-funciona h3")].map((h) => h.textContent.trim())).toEqual([
             "Tu espacio personal primero",
@@ -86,19 +86,55 @@ describe("AccessPageComponent", () => {
         );
     });
 
-    it("«Crear cuenta» es una vista propia: sin portada, con «Volver a inicio»", async () => {
-        const { harness, el, router } = await setup("/acceso?modo=registro&motivo=expirada");
-        expect(el.querySelector("h1")?.textContent.trim()).toBe("Crear cuenta");
-        expect(el.textContent).toContain("Empieza a organizar tus cuentas privadas y los gastos de tu hogar.");
-        for (const selector of ["zx-feature-cards", "zx-landing-sections", "zx-public-header nav"]) {
-            expect(el.querySelector(selector), selector).toBeNull();
-        }
-        const back = query(el, "zx-public-header header > a:last-child");
-        expect(spacedText(back)).toContain("Volver a inicio");
-        back.click();
+    it.each([false, true])(
+        "?modo=registro va en la portada completa con la tarjeta en «Crear cuenta» (móvil: %s)",
+        async (phone) => {
+            const { el, tabs, panel } = await setup("/acceso?modo=registro&motivo=expirada", phone);
+            expect(el.querySelectorAll("h1")).toHaveLength(1);
+            expect(el.querySelector("h1")?.textContent).toContain("Claridad editorial");
+            for (const selector of ["zx-feature-cards", "zx-landing-sections", "zx-public-header nav"]) {
+                expect(el.querySelector(selector), selector).not.toBeNull();
+            }
+            expect(el.textContent).not.toContain("Volver a inicio");
+            expect(tabs()[1]?.getAttribute("aria-selected")).toBe("true");
+            expect(panel().querySelector("h2")?.textContent.trim()).toBe("Crear cuenta");
+            expect(panel().textContent).toContain("Empieza a organizar tus cuentas privadas y los gastos de tu hogar.");
+        },
+    );
+
+    it("la tarjeta no se recrea al cambiar de pestaña", async () => {
+        const { harness, el, tabs } = await setup("/acceso");
+        const card = query(el, "#acceso-card");
+        tabs()[1]?.click();
         await harness.fixture.whenStable();
         harness.detectChanges();
-        expect(router.url).toBe("/acceso?motivo=expirada");
+        expect(query(el, "#acceso-card")).toBe(card);
+    });
+
+    it.each([
+        [true, "?modo=registro", 1],
+        [false, "?modo=registro", 0],
+        [true, "", 0],
+    ])("al llegar (móvil: %s, %j) desplaza hasta la tarjeta %i veces", async (phone, search, times) => {
+        const scroll = vi.fn();
+        Element.prototype.scrollIntoView = scroll;
+        try {
+            const { harness } = await setup(`/acceso${search}`, phone);
+            await harness.fixture.whenStable();
+            expect(scroll).toHaveBeenCalledTimes(times);
+        } finally {
+            Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+        }
+    });
+
+    it("«Iniciar sesión» de la cabecera vuelve a la pestaña de inicio conservando la consulta", async () => {
+        const { harness, el, router } = await setup("/acceso?modo=registro&retorno=%2Fcuentas");
+        const link = [...el.querySelectorAll<HTMLAnchorElement>("zx-public-header nav a")].find(
+            (a) => a.textContent.trim() === "Iniciar sesión",
+        );
+        link?.click();
+        await harness.fixture.whenStable();
+        expect(router.url).toBe("/acceso?retorno=%2Fcuentas");
     });
 
     it("«Crear cuenta» de la cabecera abre el registro conservando la consulta", async () => {
@@ -134,7 +170,8 @@ describe("AccessPageComponent", () => {
         expect(tabs().map((tab) => tab.getAttribute("tabindex"))).toEqual(["0", "-1"]);
         for (const tab of tabs()) {
             expect(tab.getAttribute("aria-controls")).toBe(panel().id);
-            expect(tab.classList.contains("min-h-9")).toBe(true);
+            expect(tab.classList.contains("md:min-h-9")).toBe(true);
+            expect(tab.classList.contains("min-h-11")).toBe(true);
         }
         expect(panel().getAttribute("aria-labelledby")).toBe("tab-login");
     });
@@ -248,7 +285,8 @@ describe("AccessPageComponent", () => {
         await harness.fixture.whenStable();
         harness.detectChanges();
         expect(indicator.style.translate).toContain("calc(100% + 4px)");
-        expect(tabs()[1]?.classList.contains("text-on-primary-container")).toBe(true);
+        expect(tabs()[1]?.classList.contains("text-primary")).toBe(true);
+        expect(indicator.classList).toContain("h-0.5");
     });
 
     it("sin cambio previo el panel no anima; al ir a Crear cuenta entra hacia la derecha", async () => {

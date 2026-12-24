@@ -44,7 +44,6 @@ const ORDER: readonly AdminTab[] = ["usuarios", "auditoria"];
                     <span class="font-label text-label-md text-on-surface">{{ texts.privacy }}</span>
                 </div>
                 <zx-section-tabs
-                    shape="segmented"
                     [idPrefix]="tabPrefix"
                     [panelId]="panelId"
                     [active]="tab()"

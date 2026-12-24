@@ -1,4 +1,5 @@
 import {
+    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     computed,
@@ -11,13 +12,14 @@ import {
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
-import { AlertComponent, injectIsPhone, leavePane } from "@app/shared";
+import { AlertComponent, injectIsPhone, leavePane, TAB_LIST, tabClass } from "@app/shared";
 import { AUTH_TEXTS } from "./auth-texts";
 import { FeatureCardsComponent } from "./feature-cards.component";
 import { LandingSectionsComponent } from "./landing-sections.component";
 import { LoginFormComponent } from "./login-form.component";
 import { PublicHeaderComponent } from "./public-header.component";
 import { RegisterFormComponent } from "./register-form.component";
+import { showCard } from "./scroll";
 
 type AccessMode = "login" | "register";
 type PaneDirection = "forward" | "backward";
@@ -37,47 +39,44 @@ const MODES: readonly AccessMode[] = ["login", "register"];
     ],
     encapsulation: ViewEncapsulation.None,
     // Medidas propias de esta vista perezosa: en la hoja global engordarían el arranque.
-    styleUrls: ["./access-layout.css", "./access-tabs.css", "./access-fields.css", "./access-fields-phone.css"],
+    styleUrls: ["./access-layout.css", "./access-fields.css", "./access-fields-phone.css"],
     host: { class: "zx-below-banner-pad block" },
     template: `
         <div
             class="bg-background text-on-background font-body text-body-md zx-below-banner-min-h flex min-h-screen flex-col"
             [class.zxa-phone]="phone()"
-            [class.zxa-register]="mode() === 'register'"
         >
-            <zx-public-header [register]="mode() === 'register'" [phone]="phone()" />
+            <zx-public-header [phone]="phone()" />
             <main class="flex flex-1 flex-col">
                 <section class="zxa-hero">
-                    @if (mode() === "login") {
-                        <div class="zxa-intro">
-                            <span class="zxa-badge rounded-full bg-primary-container text-on-primary-container">
-                                @if (!phone()) {
-                                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true"
-                                        >auto_awesome</span
-                                    >
-                                }
-                                <span class="font-label text-label-md">Finanzas personales y del hogar</span>
-                            </span>
-                            <div class="flex flex-col gap-gutter-md">
-                                <h1
-                                    class="font-headline text-on-surface text-balance"
-                                    [class]="phone() ? 'text-display-lg-mobile leading-tight' : 'text-headline-lg'"
-                                >
-                                    Claridad editorial para tu dinero y los gastos que comparten en casa.
-                                </h1>
-                                <p
-                                    class="text-on-surface-variant max-w-2xl text-pretty"
-                                    [class]="phone() ? 'text-body-md leading-relaxed' : 'text-body-lg'"
-                                >
-                                    Lleva tus cuentas privadas sin mezclarlas con nadie y organiza los gastos, balances
-                                    y presupuestos de tu grupo familiar en un solo lugar.
-                                </p>
-                            </div>
+                    <div class="zxa-intro">
+                        <span class="zxa-badge rounded-full bg-primary-container text-on-primary-container">
                             @if (!phone()) {
-                                <zx-feature-cards [phone]="false" />
+                                <span class="material-symbols-outlined text-[16px]" aria-hidden="true"
+                                    >auto_awesome</span
+                                >
                             }
+                            <span class="font-label text-label-md">Finanzas personales y del hogar</span>
+                        </span>
+                        <div class="flex flex-col gap-gutter-md">
+                            <h1
+                                class="font-headline text-on-surface text-balance"
+                                [class]="phone() ? 'text-display-lg-mobile leading-tight' : 'text-headline-lg'"
+                            >
+                                Claridad editorial para tu dinero y los gastos que comparten en casa.
+                            </h1>
+                            <p
+                                class="text-on-surface-variant max-w-2xl text-pretty"
+                                [class]="phone() ? 'text-body-md leading-relaxed' : 'text-body-lg'"
+                            >
+                                Lleva tus cuentas privadas sin mezclarlas con nadie y organiza los gastos, balances y
+                                presupuestos de tu grupo familiar en un solo lugar.
+                            </p>
                         </div>
-                    }
+                        @if (!phone()) {
+                            <zx-feature-cards [phone]="false" />
+                        }
+                    </div>
 
                     <div class="zxa-side">
                         <section
@@ -86,14 +85,9 @@ const MODES: readonly AccessMode[] = ["login", "register"];
                             class="zxa-card bg-surface border-outline-variant rounded-lg border shadow-sm focus:outline-none"
                             [attr.aria-labelledby]="mode() === 'login' ? 'login-title' : 'register-title'"
                         >
-                            <div
-                                class="zxa-tabs bg-surface-container border-outline-variant relative border"
-                                role="tablist"
-                                aria-label="Acceso a Zephyrus"
-                            >
+                            <div class="relative" [class]="tabList" role="tablist" aria-label="Acceso a Zephyrus">
                                 <span
-                                    class="zxa-thumb pointer-events-none transition-transform duration-base ease-standard"
-                                    [class]="phone() ? 'bg-surface shadow-sm' : 'bg-primary-container'"
+                                    class="pointer-events-none absolute -bottom-px left-0 h-0.5 w-[calc((100%-4px)/2)] bg-primary transition-transform duration-base ease-standard"
                                     data-testid="tab-indicator"
                                     aria-hidden="true"
                                     [style.translate]="thumbOffset()"
@@ -103,7 +97,6 @@ const MODES: readonly AccessMode[] = ["login", "register"];
                                         #tabButton
                                         type="button"
                                         role="tab"
-                                        class="font-label text-label-lg relative z-10 px-gutter-sm transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                         [class]="tabClass(tab.mode)"
                                         [id]="'tab-' + tab.mode"
                                         [attr.aria-selected]="mode() === tab.mode ? 'true' : 'false'"
@@ -154,12 +147,12 @@ const MODES: readonly AccessMode[] = ["login", "register"];
                                             [class]="phone() ? 'gap-5' : 'gap-gutter-lg'"
                                         >
                                             <div class="flex flex-col gap-gutter-xs">
-                                                <h1
+                                                <h2
                                                     id="register-title"
                                                     class="font-headline text-headline-md text-on-surface"
                                                 >
                                                     Crear cuenta
-                                                </h1>
+                                                </h2>
                                                 <p class="text-body-md text-on-surface-variant">
                                                     Empieza a organizar tus cuentas privadas y los gastos de tu hogar.
                                                 </p>
@@ -172,14 +165,12 @@ const MODES: readonly AccessMode[] = ["login", "register"];
                         </section>
                     </div>
 
-                    @if (mode() === "login" && phone()) {
+                    @if (phone()) {
                         <zx-feature-cards [phone]="true" />
                     }
                 </section>
             </main>
-            @if (mode() === "login") {
-                <zx-landing-sections [phone]="phone()" />
-            }
+            <zx-landing-sections [phone]="phone()" />
         </div>
     `,
 })
@@ -193,9 +184,7 @@ export class AccessPageComponent {
 
     protected readonly phone = injectIsPhone();
     // En escritorio el hueco entre columnas suma al desplazamiento del indicador.
-    protected readonly thumbOffset = computed(() =>
-        this.mode() === "login" ? "0 0" : this.phone() ? "100% 0" : "calc(100% + 4px) 0",
-    );
+    protected readonly thumbOffset = computed(() => (this.mode() === "login" ? "0 0" : "calc(100% + 4px) 0"));
     protected readonly tabs: readonly { mode: AccessMode; label: string }[] = [
         { mode: "login", label: "Iniciar sesión" },
         { mode: "register", label: "Crear cuenta" },
@@ -217,12 +206,20 @@ export class AccessPageComponent {
     });
     protected readonly returnTo = computed(() => this.params().get("retorno"));
 
+    constructor() {
+        // En móvil el formulario queda bajo la propuesta: al llegar ya en «Crear cuenta» se desplaza hasta él.
+        afterNextRender(() => {
+            if (this.phone() && this.mode() === "register") {
+                showCard();
+            }
+        });
+    }
+
+    protected readonly tabList = TAB_LIST;
+
     protected tabClass(mode: AccessMode): string {
-        const height = this.phone() ? "min-h-11" : "min-h-9";
-        if (this.mode() !== mode) {
-            return `${height} ${this.phone() ? "font-medium " : ""}text-on-surface-variant hover:text-on-surface`;
-        }
-        return `${height} ${this.phone() ? "text-on-surface" : "text-on-primary-container"}`;
+        // Las dos mitades iguales permiten deslizar la línea en vez de pintarla en cada pestaña.
+        return `${tabClass(this.mode() === mode, false)} flex-1! min-w-0`;
     }
 
     protected leave(event: AnimationCallbackEvent): void {

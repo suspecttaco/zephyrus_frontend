@@ -54,6 +54,8 @@ const PAIRS: [string, string, string][] = [
     ["rótulo de paso en la portada", "--zx-primary", "--zx-background"],
     ["título de aviso sin leer", "--zx-on-surface", "--zx-primary-container"],
     ["texto de aviso sin leer", "--zx-on-surface-variant", "--zx-primary-container"],
+    ["texto de ejemplo de acceso", "--zx-placeholder", "--zx-surface"],
+    ["texto de ejemplo de acceso en móvil", "--zx-placeholder", "--zx-surface-container-low"],
 ];
 
 describe.each([
@@ -78,5 +80,17 @@ describe.each([
         expect(color).toBeDefined();
         expect(ratio(color, tokens["--zx-surface"])).toBeGreaterThanOrEqual(3);
         expect(ratio(color, tokens["--zx-surface-container"])).toBeGreaterThanOrEqual(3);
+    });
+});
+
+describe.each([
+    ["claro", LIGHT_TOKENS],
+    ["oscuro", DARK_TOKENS],
+])("interruptor apagado en el tema %s", (_theme, tokens) => {
+    it.each([
+        ["borde sobre la superficie", "--zx-outline", "--zx-surface"],
+        ["botón sobre la pista", "--zx-on-surface-variant", "--zx-surface-container"],
+    ])("%s ≥ 3:1", (_name, foreground, background) => {
+        expect(ratio(tokens[foreground] ?? "", tokens[background] ?? "")).toBeGreaterThanOrEqual(3);
     });
 });

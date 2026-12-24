@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { jumpTo, toTop } from "./scroll";
+import { jumpTo, showCard, toTop } from "./scroll";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
@@ -31,68 +31,52 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
                     <span class="font-headline text-headline-md tracking-tight text-on-surface">Zephyrus</span>
                 }
             </a>
-            @if (register()) {
+            <nav aria-label="Navegación pública">
+                @if (!phone()) {
+                    <a
+                        class="pill text font-label text-label-lg text-on-surface-variant hover:text-on-surface ${FOCUS}"
+                        href="/acceso#como-funciona"
+                        (click)="jump($event, 'como-funciona')"
+                        >Cómo funciona</a
+                    >
+                    <a
+                        class="pill text font-label text-label-lg text-on-surface-variant hover:text-on-surface ${FOCUS}"
+                        href="/acceso#privacidad"
+                        (click)="jump($event, 'privacidad')"
+                        >Privacidad</a
+                    >
+                }
                 <a
-                    class="pill font-label text-label-lg text-on-surface ${FOCUS}"
+                    class="pill font-label text-label-lg ${FOCUS}"
                     [class]="
                         phone()
-                            ? 'bg-surface-container'
-                            : 'border border-outline-variant bg-surface hover:bg-surface-container'
+                            ? 'text text-on-surface-variant hover:text-on-surface'
+                            : 'border border-outline-variant bg-surface text-on-surface hover:bg-surface-container'
                     "
+                    [routerLink]="[]"
+                    [queryParams]="{ modo: 'registro' }"
+                    queryParamsHandling="merge"
+                    [replaceUrl]="true"
+                    (click)="card()"
+                    >Crear cuenta</a
+                >
+                <a
+                    class="pill bg-primary font-label text-label-lg text-on-primary hover:opacity-95 ${FOCUS}"
                     [routerLink]="[]"
                     [queryParams]="{ modo: null }"
                     queryParamsHandling="merge"
                     [replaceUrl]="true"
-                    (click)="top()"
+                    (click)="card()"
+                    >Iniciar sesión</a
                 >
-                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
-                    <span>Volver a inicio</span>
-                </a>
-            } @else {
-                <nav aria-label="Navegación pública">
-                    @if (!phone()) {
-                        <a
-                            class="pill text font-label text-label-lg text-on-surface-variant hover:text-on-surface ${FOCUS}"
-                            href="/acceso#como-funciona"
-                            (click)="jump($event, 'como-funciona')"
-                            >Cómo funciona</a
-                        >
-                        <a
-                            class="pill text font-label text-label-lg text-on-surface-variant hover:text-on-surface ${FOCUS}"
-                            href="/acceso#privacidad"
-                            (click)="jump($event, 'privacidad')"
-                            >Privacidad</a
-                        >
-                    }
-                    <a
-                        class="pill font-label text-label-lg ${FOCUS}"
-                        [class]="
-                            phone()
-                                ? 'text text-on-surface-variant hover:text-on-surface'
-                                : 'border border-outline-variant bg-surface text-on-surface hover:bg-surface-container'
-                        "
-                        [routerLink]="[]"
-                        [queryParams]="{ modo: 'registro' }"
-                        queryParamsHandling="merge"
-                        [replaceUrl]="true"
-                        (click)="top()"
-                        >Crear cuenta</a
-                    >
-                    <a
-                        class="pill bg-primary font-label text-label-lg text-on-primary hover:opacity-95 ${FOCUS}"
-                        href="/acceso#acceso-card"
-                        (click)="jump($event, 'acceso-card')"
-                        >Iniciar sesión</a
-                    >
-                </nav>
-            }
+            </nav>
         </header>
     `,
 })
 export class PublicHeaderComponent {
-    readonly register = input.required<boolean>();
     readonly phone = input.required<boolean>();
 
     protected readonly jump = jumpTo;
     protected readonly top = toTop;
+    protected readonly card = showCard;
 }

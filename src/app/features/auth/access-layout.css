@@ -52,15 +52,6 @@ zx-access-page .zxa-card {
         padding: 32px;
     }
 }
-zx-access-page .zxa-register .zxa-hero {
-    display: flex;
-    flex: 1;
-    justify-content: center;
-}
-zx-access-page .zxa-register .zxa-side {
-    width: 100%;
-    max-width: 448px;
-}
 zx-access-page .zxa-phone .zxa-hero {
     display: flex;
     flex-direction: column;
@@ -78,8 +69,4 @@ zx-access-page .zxa-phone .zxa-badge {
 zx-access-page .zxa-phone .zxa-card {
     gap: 20px;
     padding: 20px;
-}
-zx-access-page .zxa-phone.zxa-register .zxa-hero {
-    flex: none;
-    padding-bottom: 48px;
 }

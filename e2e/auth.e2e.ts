@@ -212,9 +212,72 @@ test.describe("accesibilidad y maquetación", () => {
         }
         await page.getByRole("link", { name: "Crear cuenta gratis" }).click();
         await expect(page).toHaveURL("/acceso?retorno=%2Fcuentas&modo=registro");
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Crear cuenta");
-        await page.getByRole("link", { name: "Volver a inicio" }).click();
+        await expect(page.getByRole("tab", { name: "Crear cuenta" })).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByRole("heading", { name: "Crear cuenta", level: 2 })).toBeInViewport();
+        await nav.getByRole("link", { name: "Iniciar sesión" }).click();
         await expect(page).toHaveURL("/acceso?retorno=%2Fcuentas");
+        await expect(page.getByRole("tab", { name: "Iniciar sesión" })).toHaveAttribute("aria-selected", "true");
+    });
+
+    test("/acceso?modo=registro abre «Crear cuenta» al cargar, recargar y volver por el historial", async ({
+        page,
+    }) => {
+        const registerView = async () => {
+            await expect(page).toHaveURL("/acceso?modo=registro");
+            await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+                "Claridad editorial para tu dinero y los gastos que comparten en casa.",
+            );
+            await expect(page.getByRole("heading", { name: "Pensado para la vida real del hogar" })).toHaveCount(1);
+            await expect(page.getByRole("tab", { name: "Crear cuenta" })).toHaveAttribute("aria-selected", "true");
+            await expect(page.getByRole("heading", { name: "Crear cuenta", level: 2 })).toBeVisible();
+        };
+        await page.goto("/acceso?modo=registro");
+        await registerView();
+        // También en móvil, donde la propuesta va antes, el formulario queda a la vista.
+        await expect(page.getByRole("heading", { name: "Crear cuenta", level: 2 })).toBeInViewport();
+        await expect(page.getByRole("tablist")).toBeInViewport();
+        await page.reload();
+        await registerView();
+        await page.goto("/acceso");
+        await expect(page.getByRole("tab", { name: "Iniciar sesión" })).toHaveAttribute("aria-selected", "true");
+        await page.goBack();
+        await registerView();
+        await page.goForward();
+        await expect(page).toHaveURL("/acceso");
+        await page.goBack();
+        await registerView();
+    });
+
+    test("en móvil «Crear cuenta» lleva la tarjeta bajo la cabecera y las pestañas no mueven la página", async ({
+        page,
+    }) => {
+        test.skip((page.viewportSize()?.width ?? 0) >= 768, "solo móvil");
+        // Sin desplazamiento suave las posiciones se miden ya asentadas.
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        const card = page.locator("#acceso-card");
+        const gap = async () => {
+            const header = await page.locator("zx-public-header").boundingBox();
+            return ((await card.boundingBox())?.y ?? 0) - ((header?.y ?? 0) + (header?.height ?? 0));
+        };
+        const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
+        const links = [
+            page.getByRole("navigation", { name: "Navegación pública" }).getByRole("link", { name: "Crear cuenta" }),
+            page.getByRole("link", { name: "Crear cuenta gratis" }),
+        ];
+        for (const link of links) {
+            await openLogin(page);
+            await link.click();
+            await expect(page).toHaveURL("/acceso?modo=registro");
+            await expect.poll(async () => Math.abs((await gap()) - 8)).toBeLessThanOrEqual(8);
+        }
+        const before = await scrollY();
+        for (const name of ["Iniciar sesión", "Crear cuenta"]) {
+            await page.getByRole("tab", { name }).click();
+            await expect(page.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
+            // El reinicio de desplazamiento correría tras el siguiente pintado.
+            await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+            await expect.poll(scrollY, name).toBe(before);
+        }
     });
 
     test("a 360 px no hay desbordamiento en ninguna de las dos vistas", async ({ page }) => {
@@ -226,6 +289,11 @@ test.describe("accesibilidad y maquetación", () => {
                 await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
                 query,
             ).toBeLessThanOrEqual(0);
+            const brand = page.locator("zx-public-header").getByText("Zephyrus", { exact: true });
+            // Sin barra de desplazamiento que reste ancho, como en un teléfono.
+            if ((await page.evaluate(() => document.documentElement.clientWidth)) === 360) {
+                expect(await brand.evaluate((el) => el.scrollWidth - el.clientWidth), query).toBeLessThanOrEqual(0);
+            }
             // La etiqueta parte en dos líneas a este ancho: la ayuda va debajo, no encima.
             await expect
                 .poll(

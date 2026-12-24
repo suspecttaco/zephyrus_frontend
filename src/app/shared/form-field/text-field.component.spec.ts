@@ -256,3 +256,14 @@ describe("TextFieldComponent", () => {
         });
     });
 });
+
+describe("TextFieldComponent dentro de un modal", () => {
+    it("marca su rótulo y toma el fondo que le fije el contenedor", () => {
+        const fixture = TestBed.createComponent(TextFieldComponent);
+        fixture.componentRef.setInput("label", "Nombre");
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+        expect(root.querySelector("label")?.hasAttribute("data-field-label")).toBe(true);
+        expect(root.querySelector("input")?.classList.contains("bg-(--zx-field-bg,var(--zx-surface))")).toBe(true);
+    });
+});

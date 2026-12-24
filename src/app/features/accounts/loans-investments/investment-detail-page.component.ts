@@ -330,7 +330,6 @@ type Panel = "contribute" | "return";
                         {{ texts.tabsLabel }}
                     </h2>
                     <zx-section-tabs
-                        shape="segmented"
                         [idPrefix]="tabPrefix"
                         [active]="params().view"
                         [items]="tabs"

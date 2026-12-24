@@ -1,5 +1,6 @@
 import type { ElementRef } from "@angular/core";
 import { ChangeDetectionStrategy, Component, computed, input, model, viewChildren } from "@angular/core";
+import { TAB_LIST, tabClass } from "./tab-styles";
 
 export interface TabOption {
     value: string;
@@ -8,16 +9,6 @@ export interface TabOption {
     disabled?: boolean;
 }
 
-const TAB =
-    "relative z-10 min-h-11 flex-1 rounded-sm px-gutter-sm py-gutter-xs sm:px-gutter-md font-label text-label-lg transition-colors duration-state-change " +
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100 " +
-    "disabled:cursor-not-allowed disabled:opacity-60";
-const BOXED_TAB =
-    "min-h-11 rounded-md px-gutter-md font-label text-label-lg transition duration-state-change md:min-h-0 md:py-2 " +
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60";
-const SELECTED = "text-primary border border-transparent";
-const IDLE = "text-on-surface-variant hover:text-on-surface border border-transparent";
-
 let nextId = 0;
 
 @Component({
@@ -25,24 +16,7 @@ let nextId = 0;
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { class: "block" },
     template: `
-        <div
-            role="tablist"
-            [class]="
-                boxed()
-                    ? 'grid grid-cols-2 rounded-lg border border-outline-variant bg-surface-container p-1 sm:grid-cols-4'
-                    : 'relative flex gap-gutter-xs rounded border border-outline-variant bg-surface-container-low p-gutter-xs'
-            "
-            [attr.aria-label]="label()"
-        >
-            @if (selectedIndex() >= 0 && !boxed()) {
-                <span
-                    class="pointer-events-none absolute inset-y-gutter-xs left-gutter-xs rounded-sm border border-outline-variant bg-surface transition-transform duration-base ease-standard"
-                    data-testid="tab-indicator"
-                    aria-hidden="true"
-                    [style.width]="indicatorWidth()"
-                    [style.translate]="'calc(' + selectedIndex() * 100 + '% + ' + selectedIndex() * 4 + 'px) 0'"
-                ></span>
-            }
+        <div role="tablist" [class]="list" [attr.aria-label]="label()">
             @for (option of options(); track option.value) {
                 <button
                     #tab
@@ -68,15 +42,10 @@ export class TabsComponent {
     readonly options = input.required<readonly TabOption[]>();
     readonly label = input.required<string>();
     readonly idPrefix = input(`zx-tab-${String(nextId++)}`);
-    readonly boxed = input(false);
 
     private readonly tabs = viewChildren<ElementRef<HTMLButtonElement>>("tab");
 
-    protected readonly selectedIndex = computed(() => this.options().findIndex((o) => o.value === this.value()));
-    protected readonly indicatorWidth = computed(() => {
-        const count = this.options().length;
-        return `calc((100% - ${String((count + 1) * 4)}px) / ${String(count)})`;
-    });
+    protected readonly list = TAB_LIST;
     protected readonly tabStop = computed(() => {
         const enabled = this.options().filter((option) => option.disabled !== true);
         return (enabled.find((option) => option.value === this.value()) ?? enabled.at(0))?.value;
@@ -87,11 +56,7 @@ export class TabsComponent {
     }
 
     protected optionClasses(option: TabOption): string {
-        const selected = option.value === this.value();
-        if (this.boxed()) {
-            return `${BOXED_TAB} ${selected ? "bg-surface text-on-surface shadow-sm" : "text-on-surface-variant hover:text-on-surface"}`;
-        }
-        return `${TAB} ${selected ? SELECTED : IDLE}`;
+        return tabClass(option.value === this.value());
     }
 
     protected select(option: TabOption): void {

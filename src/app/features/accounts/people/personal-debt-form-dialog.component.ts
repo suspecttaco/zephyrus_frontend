@@ -133,7 +133,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
     ],
     host: { class: "block" },
     template: `
-        <zx-modal-frame [session]="session" [title]="texts.title" [subtitle]="texts.subtitle">
+        <zx-modal-frame [compactLabels]="true" [session]="session" [title]="texts.title" [subtitle]="texts.subtitle">
             @switch (state()) {
                 @case ("load-error") {
                     <zx-error-state [error]="loadError()" [message]="texts.loadFailed" (retry)="reload()" />

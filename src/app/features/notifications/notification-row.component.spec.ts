@@ -104,6 +104,17 @@ describe("NotificationRowComponent", () => {
         expect(query(root, "[data-testid='notification-link']").getAttribute("href")).toBe(href);
     });
 
+    it("el enlace del título cubre toda la fila y «Marcar como leída» queda encima", async () => {
+        const env = await setup();
+        const link = query(env.root, "[data-testid=notification-link]");
+        expect(link.classList.contains("after:absolute")).toBe(true);
+        expect(link.classList.contains("after:inset-0")).toBe(true);
+        expect(query(env.root, "[data-testid=notification]").classList.contains("relative")).toBe(true);
+        const button = query(env.root, "[data-testid=mark-read]");
+        expect(button.classList.contains("relative")).toBe(true);
+        expect(button.classList.contains("z-10")).toBe(true);
+    });
+
     it("sin el id esperado se muestra sin enlace", async () => {
         const { root, update } = await setup();
         update((host) => {

@@ -2,7 +2,7 @@
     position: sticky;
     z-index: 20;
 }
-:host.zxa-bar-phone {
+:host:host.zxa-bar-phone {
     background: color-mix(in srgb, var(--zx-background) 95%, transparent);
     backdrop-filter: blur(8px);
 }
@@ -21,7 +21,7 @@ header {
         padding-inline: 24px;
     }
 }
-.zxa-bar-phone header {
+:host.zxa-bar-phone header {
     max-width: 448px;
     padding-inline: 16px;
 }
@@ -40,10 +40,10 @@ header {
     height: 32px;
     border-radius: 9999px;
 }
-.zxa-bar-phone .brand {
+:host.zxa-bar-phone .brand {
     gap: 10px;
 }
-.zxa-bar-phone .mark {
+:host.zxa-bar-phone .mark {
     width: 36px;
     height: 36px;
     border-radius: 16px;
@@ -55,7 +55,7 @@ nav {
     align-items: center;
     gap: 8px;
 }
-.zxa-bar-phone nav {
+:host.zxa-bar-phone nav {
     gap: 6px;
 }
 .pill {
@@ -73,10 +73,30 @@ nav {
     min-height: 36px;
     padding-inline: 8px;
 }
-.zxa-bar-phone .pill {
+:host.zxa-bar-phone .pill {
     min-height: 44px;
     padding-inline: 14px;
 }
-.zxa-bar-phone .text {
+:host.zxa-bar-phone .text {
     padding-inline: 12px;
+}
+
+/* Con las medidas del mockup la marca y los dos enlaces piden 401 px: por debajo se estrechan los huecos. */
+@media (max-width: 401.98px) {
+    :host.zxa-bar-phone header {
+        gap: 4px;
+        padding-inline: 12px;
+    }
+    :host.zxa-bar-phone .brand {
+        gap: 6px;
+    }
+    :host.zxa-bar-phone nav {
+        gap: 2px;
+    }
+    :host.zxa-bar-phone .pill {
+        padding-inline: 10px;
+    }
+    :host.zxa-bar-phone .text {
+        padding-inline: 4px;
+    }
 }

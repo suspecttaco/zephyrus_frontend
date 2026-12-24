@@ -59,8 +59,9 @@ describe("ModalFrameComponent", () => {
         });
         const button = query(el, "header button");
         expect(button.getAttribute("aria-label")).toBe("Cerrar modal");
-        expect(button.className).toContain("h-11");
-        expect(button.className).toContain("w-11");
+        expect(button.classList.contains("h-10!")).toBe(true);
+        expect(button.classList.contains("w-10!")).toBe(true);
+        expect(button.classList.contains("border-0!")).toBe(true);
         button.click();
         expect(requestClose).toHaveBeenCalledOnce();
     });
@@ -183,6 +184,36 @@ describe("ModalFrameComponent", () => {
             expect(frame.style.height).toBe("");
             expect(frame.classList.contains("zx-sheet-fit")).toBe(false);
         });
+    });
+});
+
+describe("ModalFrameComponent: medidas y campos del mockup", () => {
+    it("en la hoja móvil «Cerrar» conserva los 44 px", () => {
+        const { el } = setup((host) => {
+            host.session.mobile.set(true);
+        });
+        const button = query(el, "header button");
+        expect(button.classList.contains("h-11")).toBe(true);
+        expect(button.classList.contains("h-10!")).toBe(false);
+    });
+
+    it("da a sus campos el fondo `surface-container-low`", () => {
+        const { frame } = setup();
+        expect(frame.classList.contains("[--zx-field-bg:var(--zx-surface-container-low)]")).toBe(true);
+    });
+
+    it("`compactLabels` baja los rótulos de campo a label-md", () => {
+        const fixture = TestBed.createComponent(ModalFrameComponent);
+        fixture.componentRef.setInput("session", new HostComponent().session);
+        fixture.componentRef.setInput("title", "Agregar");
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+        const body = () => query(root, "header").nextElementSibling as HTMLElement;
+        const compact = "[&_[data-field-label]]:text-label-md";
+        expect(body().classList.contains(compact)).toBe(false);
+        fixture.componentRef.setInput("compactLabels", true);
+        fixture.detectChanges();
+        expect(body().classList.contains(compact)).toBe(true);
     });
 });
 
