@@ -103,7 +103,10 @@ describe("ci.yml", () => {
         const e2e = jobs()["e2e"];
         assert.match(e2e, /fail-fast: false/);
         assert.match(e2e, /project: \[mobile, desktop\]/);
-        assert.match(e2e, /name: e2e \(\$\{\{ matrix\.project \}\}\)/);
+        assert.match(e2e, /shard: \[1, 2, 3, 4\]/);
+        assert.match(e2e, /name: e2e \(\$\{\{ matrix\.project \}\} \$\{\{ matrix\.shard \}\}\/4\)/);
+        assert.match(e2e, /--project=\$\{\{ matrix\.project \}\} --shard=\$\{\{ matrix\.shard \}\}\/4$/m);
+        assert.match(e2e, /name: playwright-\$\{\{ matrix\.project \}\}-\$\{\{ matrix\.shard \}\}$/m);
         assert.doesNotMatch(e2e, /E2E_BACKEND_PORT|E2E_FRONTEND_PORT/);
     });
 

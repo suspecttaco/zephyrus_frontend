@@ -168,13 +168,14 @@ jobs:
           if-no-files-found: ignore
 
   e2e:
-    name: e2e (${{ matrix.project }})
+    name: e2e (${{ matrix.project }} ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         project: [mobile, desktop]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -216,7 +217,7 @@ jobs:
         run: npx playwright install-deps chromium
       # Playwright levanta el backend en memoria y npm start por su webServer; con CI no reutiliza servidores.
       - name: Ejecutar las pruebas e2e
-        run: npx playwright test --project=${{ matrix.project }}
+        run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/4
       - name: Resumen de pruebas intermitentes
         if: always()
         run: node scripts/ci-flaky-summary.mjs ci-report/results.json
@@ -225,7 +226,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-${{ matrix.project }}
+          name: playwright-${{ matrix.project }}-${{ matrix.shard }}
           path: |
             frontend/playwright-report/
             frontend/test-results/
