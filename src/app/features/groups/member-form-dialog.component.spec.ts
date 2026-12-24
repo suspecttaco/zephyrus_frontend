@@ -30,15 +30,30 @@ async function setup(role: GlobalRole = "MEMBER", me = ANA_ID, members = trio(),
 
 const usersPage = (total = 3) => ({
     data: [
-        { id: ANA_ID, name: "Ana Gómez", email: "ana@example.com", role: "MEMBER", createdAt: "x" },
-        { id: LUIS_ID, name: "Luis Pérez", email: "luis@example.com", role: "MEMBER", createdAt: "x" },
-        { id: REA_ID, name: "Rea Díaz", email: "rea@example.com", role: "READER", createdAt: "x" },
+        {
+            id: ANA_ID,
+            name: "Ana Gómez",
+            email: "ana@example.com",
+            role: "MEMBER",
+            createdAt: "x",
+            emailVerified: true,
+        },
+        {
+            id: LUIS_ID,
+            name: "Luis Pérez",
+            email: "luis@example.com",
+            role: "MEMBER",
+            createdAt: "x",
+            emailVerified: true,
+        },
+        { id: REA_ID, name: "Rea Díaz", email: "rea@example.com", role: "READER", createdAt: "x", emailVerified: true },
         {
             id: "ffffffff-ffff-4fff-8fff-ffffffff0001",
             name: "Zoe Ruiz",
             email: "zoe@example.com",
             role: "MEMBER",
             createdAt: "x",
+            emailVerified: true,
         },
     ],
     page: 1,

@@ -20,6 +20,7 @@ const USER = {
     name: "Ana",
     role: "MEMBER",
     createdAt: "2026-12-05T10:00:00.000Z",
+    emailVerified: true,
 };
 
 describe("appConfig", () => {

@@ -39,6 +39,7 @@ describe("ApiClient", () => {
                 name: "Ana",
                 role: "MEMBER",
                 createdAt: "2026-01-01T00:00:00.000Z",
+                emailVerified: true,
             },
         };
         const result = firstValueFrom(api.post("/auth/login", { body: { email: "ana@example.com", password: "x" } }));

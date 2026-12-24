@@ -70,6 +70,13 @@ export const AUDIT_ACTION_LABELS = {
     "security.audit_suppressed": "Se suprimieron avisos de seguridad repetidos",
     "auth.refresh_reuse_detected": "Se reutilizó una sesión renovable",
     "auth.refresh_throttled": "Renovación de sesión limitada",
+    "auth.password_reset_requested": "Pidió restablecer la contraseña",
+    "auth.password_reset_completed": "Restableció la contraseña",
+    "auth.password_changed": "Cambió la contraseña",
+    "auth.email_verified": "Confirmó su correo",
+    "auth.account_token_rejected": "Se rechazó un enlace de cuenta",
+    "auth.password_change_failed": "Cambio de contraseña fallido",
+    "auth.account_email_throttled": "Correos de cuenta limitados por demasiadas solicitudes",
 } as const satisfies Record<AuditAction, string>;
 
 export const AUDIT_ENTITY_LABELS = {
@@ -111,6 +118,7 @@ export const AUDIT_REASON_LABELS = {
     email_taken: "Correo ya registrado",
     burst_key: "Ráfaga por clave",
     burst_ip: "Ráfaga por IP",
+    invalid_token: "Enlace no válido",
 } as const satisfies Record<AuditReason, string>;
 
 // Un valor que un servidor más nuevo agregue se muestra tal cual, entre comillas, en lugar de romper la pantalla.

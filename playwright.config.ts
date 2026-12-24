@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 // Los puertos se pueden cambiar (E2E_BACKEND_PORT, E2E_FRONTEND_PORT) para aislar la suite de otros servidores en marcha.
@@ -5,6 +6,8 @@ const backendPort = process.env["E2E_BACKEND_PORT"] ?? "3000";
 const frontendPort = process.env["E2E_FRONTEND_PORT"] ?? "4200";
 const defaultPorts = backendPort === "3000" && frontendPort === "4200";
 const ci = !!process.env["CI"];
+// En tmp/ (ignorado por git y fuera de los artefactos): los correos llevan enlaces que abren cuentas.
+const mailOutbox = fileURLToPath(new URL("./tmp/mail-outbox", import.meta.url));
 
 export default defineConfig({
     testDir: "e2e",
@@ -53,8 +56,15 @@ export default defineConfig({
                 LOGIN_RATE_LIMIT_IP_MAX: "1000",
                 REFRESH_REUSE_GRACE_SECONDS: "3",
                 REFRESH_RATE_LIMIT_MAX: "1000",
+                MAIL_DRIVER: "file",
+                MAIL_OUTBOX_DIR: mailOutbox,
+                APP_PUBLIC_URL: `http://localhost:${frontendPort}`,
+                // La suite da de alta cientos de cuentas desde la misma IP y cada alta manda un correo.
+                ACCOUNT_EMAIL_RATE_LIMIT_IP_MAX: "1000",
+                MAIL_DAILY_CAP: "100000",
             },
-            reuseExistingServer: !ci,
+            // Un backend ya encendido no tendría el buzón de archivo.
+            reuseExistingServer: false,
             timeout: 120_000,
         },
         {

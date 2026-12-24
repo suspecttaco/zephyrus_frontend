@@ -1,4 +1,5 @@
 import { signal } from "@angular/core";
+import { provideRouter } from "@angular/router";
 import { TestBed } from "@angular/core/testing";
 import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
@@ -15,6 +16,7 @@ const USER: SessionUser = {
     name: "Ana López",
     role: "MEMBER",
     createdAt: "2026-12-02T18:00:00.000Z",
+    emailVerified: true,
 };
 
 class FakeStorage {
@@ -35,6 +37,7 @@ function setup(user: SessionUser = USER, storage = new FakeStorage()) {
     const auth = { user: signal<SessionUser | null>(user), role: signal<GlobalRole>(user.role), logout: vi.fn() };
     TestBed.configureTestingModule({
         providers: [
+            provideRouter([]),
             provideHttpClient(),
             provideHttpClientTesting(),
             { provide: AuthService, useValue: { ...auth, status: signal("authenticated") } },
@@ -92,12 +95,13 @@ describe("ProfilePageComponent", () => {
         expect(el.querySelector("h1")?.classList.contains("max-sm:sr-only")).toBe(true);
     });
 
-    it("estructura por secciones: h2 de Datos personales, Preferencias y Sesión sobre tarjetas", () => {
+    it("estructura por secciones: h2 de Datos personales, Preferencias, Seguridad y Sesión sobre tarjetas", () => {
         const { el } = setup();
         const sections = [...el.querySelectorAll("zx-profile-section section")];
         expect(sections.map((s) => s.querySelector("h2")?.textContent.trim())).toEqual([
             "Datos personales",
             "Preferencias",
+            "Seguridad",
             "Sesión",
         ]);
         for (const section of sections) {
@@ -152,9 +156,9 @@ describe("ProfilePageComponent", () => {
         ).toEqual(["Cerraste sesión."]);
     });
 
-    it("no muestra datos que /auth/me no entrega ni cambio de contraseña", () => {
+    it("no muestra datos que /auth/me no entrega ni campos de contraseña en la página", () => {
         const { el } = setup();
-        expect(el.textContent).not.toMatch(/contraseña|teléfono|dirección/i);
+        expect(el.textContent).not.toMatch(/teléfono|dirección/i);
         expect(el.querySelector("input[type='password']")).toBeNull();
     });
 
@@ -275,5 +279,14 @@ describe("ProfilePageComponent", () => {
             await Promise.resolve();
             expect(toasts()).toContain("Selecciona el identificador y cópialo.");
         });
+    });
+
+    it("muestra el estado del correo, «Cambiar contraseña» como modal y los enlaces legales", () => {
+        const { el } = setup({ ...USER, emailVerified: false });
+        expect(el.querySelector("[data-testid='email-status']")?.textContent).toContain("Correo sin confirmar");
+        const link = [...el.querySelectorAll("a")].find((a) => a.textContent.includes("Cambiar contraseña"));
+        expect(link?.getAttribute("href")).toBe("/(modal:contrasena)");
+        const hrefs = [...el.querySelectorAll("zx-legal-links a")].map((a) => a.getAttribute("href"));
+        expect(hrefs).toEqual(["/privacidad.html", "/terminos.html"]);
     });
 });

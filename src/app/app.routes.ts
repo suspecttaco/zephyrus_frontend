@@ -18,6 +18,18 @@ export const routes: Routes = [
     },
     { path: "personas", redirectTo: legacyContactsRedirect },
     {
+        path: "verificar-correo",
+        title: "Verificar correo · Zephyrus",
+        loadComponent: () =>
+            import("@app/features/account/verify-email-page.component").then((m) => m.VerifyEmailPageComponent),
+    },
+    {
+        path: "restablecer-contrasena",
+        title: "Restablecer contraseña · Zephyrus",
+        loadComponent: () =>
+            import("@app/features/account/reset-password-page.component").then((m) => m.ResetPasswordPageComponent),
+    },
+    {
         path: "",
         canActivate: [authGuard],
         loadComponent: () => import("@app/features/shell/shell.component").then((m) => m.ShellComponent),
@@ -29,6 +41,11 @@ export const routes: Routes = [
             ...recurringModalRoutes,
             ...householdModalRoutes,
             ...notificationModalRoutes,
+            {
+                path: "contrasena",
+                outlet: "modal",
+                loadChildren: () => import("@app/features/account/change-password.routes"),
+            },
             {
                 path: "prestamo",
                 outlet: "modal",

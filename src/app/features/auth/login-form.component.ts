@@ -5,6 +5,8 @@ import {
     effect,
     inject,
     input,
+    linkedSignal,
+    output,
     signal,
     untracked,
 } from "@angular/core";
@@ -23,7 +25,7 @@ import {
 } from "@app/shared";
 import { AUTH_TEXTS, LOGIN_MESSAGES } from "./auth-texts";
 import { focusFirstInvalid } from "./form-focus";
-import { LoginLockout } from "./login-lockout";
+import { Countdown } from "@app/shared/countdown/countdown";
 
 const DEFAULT_RETRY_SECONDS = 60;
 
@@ -64,6 +66,13 @@ const DEFAULT_RETRY_SECONDS = 60;
                 [placeholder]="phone() ? 'Tu contraseña' : '••••••••'"
                 [formField]="loginForm.password"
             />
+            <button
+                type="button"
+                class="-mt-gutter-xs inline-flex min-h-11 items-center self-end rounded px-gutter-xs font-label text-label-lg text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                (click)="forgot.emit(model().email)"
+            >
+                ¿Olvidaste tu contraseña?
+            </button>
             <zx-checkbox
                 [label]="texts.remember"
                 [hint]="phone() ? texts.rememberHintPhone : texts.rememberHint"
@@ -91,11 +100,14 @@ export class LoginFormComponent {
 
     readonly returnTo = input<string | null>(null);
 
+    readonly initialEmail = input("");
+    readonly forgot = output<string>();
+
     protected readonly texts = AUTH_TEXTS;
     protected readonly phone = injectIsPhone();
-    protected readonly lockout = new LoginLockout(inject(DestroyRef));
+    protected readonly lockout = new Countdown(inject(DestroyRef));
     protected readonly formError = signal<string | null>(null);
-    private readonly model = signal({ email: "", password: "", remember: false });
+    protected readonly model = linkedSignal(() => ({ email: this.initialEmail(), password: "", remember: false }));
     protected readonly loginForm = form(this.model, (path) => {
         required(path.email, { message: AUTH_TEXTS.emailRequired });
         required(path.password, { message: AUTH_TEXTS.passwordRequired });

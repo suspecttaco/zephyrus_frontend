@@ -4,7 +4,9 @@ import {
     Component,
     computed,
     inject,
+    Injector,
     linkedSignal,
+    signal,
     viewChildren,
     ViewEncapsulation,
     type AnimationCallbackEvent,
@@ -19,13 +21,16 @@ import { FeatureCardsComponent } from "./feature-cards.component";
 import { LandingSectionsComponent } from "./landing-sections.component";
 import { LoginFormComponent } from "./login-form.component";
 import { PublicHeaderComponent } from "./public-header.component";
+import { RecoverFormComponent } from "./recover-form.component";
 import { RegisterFormComponent } from "./register-form.component";
 import { showCard } from "./scroll";
 
-type AccessMode = "login" | "register";
+type AccessMode = "login" | "register" | "recover";
 type PaneDirection = "forward" | "backward";
 
 const MODES: readonly AccessMode[] = ["login", "register"];
+const ORDER: Record<AccessMode, number> = { login: 0, register: 1, recover: 2 };
+const QUERY: Record<AccessMode, string | null> = { login: null, register: "registro", recover: "recuperar" };
 
 @Component({
     selector: "zx-access-page",
@@ -36,6 +41,7 @@ const MODES: readonly AccessMode[] = ["login", "register"];
         LandingSectionsComponent,
         LoginFormComponent,
         PublicHeaderComponent,
+        RecoverFormComponent,
         RegisterFormComponent,
     ],
     encapsulation: ViewEncapsulation.None,
@@ -84,42 +90,44 @@ const MODES: readonly AccessMode[] = ["login", "register"];
                             id="acceso-card"
                             tabindex="-1"
                             class="zxa-card bg-surface border-outline-variant rounded-lg border shadow-sm focus:outline-none"
-                            [attr.aria-labelledby]="mode() === 'login' ? 'login-title' : 'register-title'"
+                            [attr.aria-labelledby]="mode() + '-title'"
                         >
-                            <div class="relative" [class]="tabList" role="tablist" aria-label="Acceso a Zephyrus">
-                                <span
-                                    class="pointer-events-none absolute -bottom-px left-0 h-0.5 w-[calc((100%-4px)/2)] bg-primary transition-transform duration-base ease-standard"
-                                    data-testid="tab-indicator"
-                                    aria-hidden="true"
-                                    [style.translate]="thumbOffset()"
-                                ></span>
-                                @for (tab of tabs; track tab.mode) {
-                                    <button
-                                        #tabButton
-                                        type="button"
-                                        role="tab"
-                                        [class]="tabClass(tab.mode)"
-                                        [id]="'tab-' + tab.mode"
-                                        [attr.aria-selected]="mode() === tab.mode ? 'true' : 'false'"
-                                        aria-controls="access-panel"
-                                        [attr.tabindex]="mode() === tab.mode ? 0 : -1"
-                                        (click)="select(tab.mode)"
-                                        (keydown)="onKeydown($event)"
-                                    >
-                                        {{ tab.label }}
-                                    </button>
-                                }
-                            </div>
+                            @if (mode() !== "recover") {
+                                <div class="relative" [class]="tabList" role="tablist" aria-label="Acceso a Zephyrus">
+                                    <span
+                                        class="pointer-events-none absolute -bottom-px left-0 h-0.5 w-[calc((100%-4px)/2)] bg-primary transition-transform duration-base ease-standard"
+                                        data-testid="tab-indicator"
+                                        aria-hidden="true"
+                                        [style.translate]="thumbOffset()"
+                                    ></span>
+                                    @for (tab of tabs; track tab.mode) {
+                                        <button
+                                            #tabButton
+                                            type="button"
+                                            role="tab"
+                                            [class]="tabClass(tab.mode)"
+                                            [id]="'tab-' + tab.mode"
+                                            [attr.aria-selected]="mode() === tab.mode ? 'true' : 'false'"
+                                            aria-controls="access-panel"
+                                            [attr.tabindex]="mode() === tab.mode ? 0 : -1"
+                                            (click)="select(tab.mode)"
+                                            (keydown)="onKeydown($event)"
+                                        >
+                                            {{ tab.label }}
+                                        </button>
+                                    }
+                                </div>
+                            }
 
-                            @if (notice(); as message) {
-                                <zx-alert variant="warning">{{ message }}</zx-alert>
+                            @if (notice(); as notice) {
+                                <zx-alert [variant]="notice.variant" [icon]="notice.icon">{{ notice.text }}</zx-alert>
                             }
 
                             <div
                                 id="access-panel"
-                                role="tabpanel"
                                 class="grid"
-                                [attr.aria-labelledby]="'tab-' + mode()"
+                                [attr.role]="mode() === 'recover' ? null : 'tabpanel'"
+                                [attr.aria-labelledby]="mode() === 'recover' ? null : 'tab-' + mode()"
                             >
                                 @if (mode() === "login") {
                                     <div [class]="paneClass()" (animate.leave)="leave($event)">
@@ -130,7 +138,8 @@ const MODES: readonly AccessMode[] = ["login", "register"];
                                             <div class="flex flex-col gap-gutter-xs">
                                                 <h2
                                                     id="login-title"
-                                                    class="font-headline text-headline-md text-on-surface"
+                                                    tabindex="-1"
+                                                    class="font-headline text-headline-md text-on-surface focus:outline-none"
                                                 >
                                                     Bienvenido de vuelta
                                                 </h2>
@@ -138,10 +147,14 @@ const MODES: readonly AccessMode[] = ["login", "register"];
                                                     Ingresa con tu correo y contraseña para continuar.
                                                 </p>
                                             </div>
-                                            <zx-login-form [returnTo]="returnTo()" />
+                                            <zx-login-form
+                                                [returnTo]="returnTo()"
+                                                [initialEmail]="email()"
+                                                (forgot)="recover($event)"
+                                            />
                                         </div>
                                     </div>
-                                } @else {
+                                } @else if (mode() === "register") {
                                     <div [class]="paneClass()" (animate.leave)="leave($event)">
                                         <div
                                             class="flex min-h-0 flex-col"
@@ -161,6 +174,27 @@ const MODES: readonly AccessMode[] = ["login", "register"];
                                             <zx-register-form [returnTo]="returnTo()" />
                                         </div>
                                     </div>
+                                } @else {
+                                    <div [class]="paneClass()" (animate.leave)="leave($event)">
+                                        <div
+                                            class="flex min-h-0 flex-col"
+                                            [class]="phone() ? 'gap-5' : 'gap-gutter-lg'"
+                                        >
+                                            <div class="flex flex-col gap-gutter-xs">
+                                                <h2
+                                                    id="recover-title"
+                                                    tabindex="-1"
+                                                    class="font-headline text-headline-md text-on-surface focus:outline-none"
+                                                >
+                                                    Recupera tu contraseña
+                                                </h2>
+                                                <p class="text-body-md text-on-surface-variant">
+                                                    Escribe el correo de tu cuenta y te enviamos un enlace.
+                                                </p>
+                                            </div>
+                                            <zx-recover-form [initialEmail]="email()" (back)="backToLogin($event)" />
+                                        </div>
+                                    </div>
                                 }
                             </div>
                         </section>
@@ -178,32 +212,44 @@ const MODES: readonly AccessMode[] = ["login", "register"];
 export class AccessPageComponent {
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
+    private readonly injector = inject(Injector);
     private readonly params = toSignal(this.route.queryParamMap, {
         initialValue: this.route.snapshot.queryParamMap,
     });
     private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>("tabButton");
 
     protected readonly phone = injectIsPhone();
+    protected readonly email = signal("");
     // En escritorio el hueco entre columnas suma al desplazamiento del indicador.
     protected readonly thumbOffset = computed(() => (this.mode() === "login" ? "0 0" : "calc(100% + 4px) 0"));
     protected readonly tabs: readonly { mode: AccessMode; label: string }[] = [
         { mode: "login", label: "Iniciar sesión" },
         { mode: "register", label: "Crear cuenta" },
     ];
-    protected readonly mode = computed<AccessMode>(() =>
-        this.params().get("modo") === "registro" ? "register" : "login",
-    );
+    protected readonly mode = computed<AccessMode>(() => {
+        const mode = this.params().get("modo");
+        return mode === "registro" ? "register" : mode === "recuperar" ? "recover" : "login";
+    });
     protected readonly direction = linkedSignal<AccessMode, PaneDirection | null>({
         source: this.mode,
-        computation: (mode, previous) => (previous ? (mode === "register" ? "forward" : "backward") : null),
+        computation: (mode, previous) =>
+            previous ? (ORDER[mode] > ORDER[previous.source] ? "forward" : "backward") : null,
     });
     protected readonly paneClass = computed(() => {
         const direction = this.direction();
         return direction ? `zx-pane zx-pane-in-${direction}` : "zx-pane";
     });
     protected readonly notice = computed(() => {
-        const reason = this.params().get("motivo");
-        return reason === "expirada" ? AUTH_TEXTS.expired : reason === "terminada" ? AUTH_TEXTS.ended : null;
+        switch (this.params().get("motivo")) {
+            case "expirada":
+                return { variant: "warning" as const, icon: "warning", text: AUTH_TEXTS.expired };
+            case "terminada":
+                return { variant: "warning" as const, icon: "warning", text: AUTH_TEXTS.ended };
+            case "restablecida":
+                return { variant: "info" as const, icon: "check_circle", text: AUTH_TEXTS.passwordReset };
+            default:
+                return null;
+        }
     });
     protected readonly returnTo = computed(() => this.params().get("retorno"));
 
@@ -212,7 +258,7 @@ export class AccessPageComponent {
         void inject(ServerWake).ensureAwake();
         // En móvil el formulario queda bajo la propuesta: al llegar ya en «Crear cuenta» se desplaza hasta él.
         afterNextRender(() => {
-            if (this.phone() && this.mode() === "register") {
+            if (this.phone() && this.mode() !== "login") {
                 showCard();
             }
         });
@@ -230,15 +276,41 @@ export class AccessPageComponent {
     }
 
     protected select(mode: AccessMode): void {
-        if (mode === this.mode()) {
-            return;
+        if (mode !== this.mode()) {
+            void this.go(mode);
         }
-        void this.router.navigate([], {
+    }
+
+    protected recover(email: string): void {
+        this.email.set(email);
+        void this.go("recover").then(() => {
+            this.focusTitle("recover-title");
+        });
+    }
+
+    protected backToLogin(email: string): void {
+        this.email.set(email);
+        void this.go("login").then(() => {
+            this.focusTitle("login-title");
+        });
+    }
+
+    private go(mode: AccessMode): Promise<boolean> {
+        return this.router.navigate([], {
             relativeTo: this.route,
-            queryParams: { modo: mode === "register" ? "registro" : null },
+            queryParams: { modo: QUERY[mode], ...(mode === "recover" ? { motivo: null } : {}) },
             queryParamsHandling: "merge",
             replaceUrl: true,
         });
+    }
+
+    private focusTitle(id: string): void {
+        afterNextRender(
+            () => {
+                document.getElementById(id)?.focus({ preventScroll: true });
+            },
+            { injector: this.injector },
+        );
     }
 
     protected onKeydown(event: KeyboardEvent): void {

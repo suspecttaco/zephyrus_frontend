@@ -1,6 +1,7 @@
 import type { DestroyRef } from "@angular/core";
 import { computed, signal } from "@angular/core";
-import { AUTH_TEXTS } from "./auth-texts";
+
+export const COUNTDOWN_DONE = "Ya puedes intentarlo de nuevo.";
 
 const TICK_MS = 250;
 const MAX_SECONDS = 24 * 60 * 60;
@@ -11,7 +12,7 @@ export function formatCountdown(seconds: number): string {
     return `${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
 }
 
-export class LoginLockout {
+export class Countdown {
     private readonly secondsLeft = signal(0);
     private readonly announcementState = signal("");
     private endsAt = 0;
@@ -53,7 +54,7 @@ export class LoginLockout {
         this.secondsLeft.set(left);
         if (left === 0) {
             this.stop();
-            this.announcementState.set(AUTH_TEXTS.lockoutDone);
+            this.announcementState.set(COUNTDOWN_DONE);
         }
     }
 

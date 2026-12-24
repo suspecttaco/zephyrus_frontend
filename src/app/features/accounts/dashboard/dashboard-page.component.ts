@@ -14,6 +14,7 @@ import { NgTemplateOutlet } from "@angular/common";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError, describeApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
+import { VerifyBannerComponent } from "@app/shared/account/verify-banner.component";
 import {
     AlertComponent,
     ERROR_STATE_TEXTS,
@@ -58,10 +59,12 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
         NgTemplateOutlet,
         PageHeaderComponent,
         RouterLink,
+        VerifyBannerComponent,
     ],
     providers: [DashboardStore, AgendaCutoffs],
     host: { class: "mx-auto flex w-full max-w-6xl flex-col gap-gutter-lg md:gap-7" },
     template: `
+        <zx-verify-banner />
         @if (board(); as board) {
             @let data = board.view;
             @if (store.refreshError() !== null) {

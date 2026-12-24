@@ -29,7 +29,7 @@ export function expenseRejectionOf(error: ApiError): ExpenseRejection | null {
         return null;
     }
     for (const detail of error.details) {
-        if (detail.reason !== undefined) {
+        if (isExpenseRejectionReason(detail.reason)) {
             return { reason: detail.reason, field: detail.field };
         }
     }

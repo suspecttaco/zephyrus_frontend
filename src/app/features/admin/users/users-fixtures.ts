@@ -11,6 +11,7 @@ export function user(patch: Partial<UserRecord> = {}): UserRecord {
         name: "Luis Prueba",
         role: "MEMBER",
         createdAt: "2026-12-05T20:20:00.000Z",
+        emailVerified: true,
         ...patch,
     };
 }
@@ -27,6 +28,7 @@ export function threeRoles(): UserRecord[] {
             name: "Ana Administradora",
             role: "HOUSEHOLD_ADMIN",
             createdAt: "2026-12-10T18:00:00.000Z",
+            emailVerified: true,
         }),
         user({ id: MEMBER_ID }),
         user({
@@ -35,6 +37,7 @@ export function threeRoles(): UserRecord[] {
             name: "Rea Lectora",
             role: "READER",
             createdAt: "2026-12-01T09:30:00.000Z",
+            emailVerified: true,
         }),
     ];
 }

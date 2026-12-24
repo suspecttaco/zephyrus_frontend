@@ -18,7 +18,14 @@ async function setup(initial = [group()]) {
             {
                 provide: AuthService,
                 useValue: {
-                    user: signal({ id: ANA_ID, name: "Ana", email: "a@b.c", role: "MEMBER", createdAt: "x" }),
+                    user: signal({
+                        id: ANA_ID,
+                        name: "Ana",
+                        email: "a@b.c",
+                        role: "MEMBER",
+                        createdAt: "x",
+                        emailVerified: true,
+                    }),
                     role: signal("MEMBER"),
                 },
             },

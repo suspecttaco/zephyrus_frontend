@@ -29,10 +29,10 @@ describe("catálogos de la bitácora", () => {
         expectTypeOf<keyof typeof AUDIT_OUTCOME_LABELS>().toEqualTypeOf<Schemas["AuditOutcome"]>();
         expectTypeOf<keyof typeof AUDIT_OUTCOME_LABELS>().toEqualTypeOf<AuditOutcome>();
         expectTypeOf<keyof typeof AUDIT_REASON_LABELS>().toEqualTypeOf<AuditReason>();
-        expect(Object.keys(AUDIT_ACTION_LABELS)).toHaveLength(62);
+        expect(Object.keys(AUDIT_ACTION_LABELS)).toHaveLength(69);
         expect(Object.keys(AUDIT_ENTITY_LABELS)).toHaveLength(18);
         expect(Object.keys(AUDIT_OUTCOME_LABELS)).toHaveLength(5);
-        expect(Object.keys(AUDIT_REASON_LABELS)).toHaveLength(9);
+        expect(Object.keys(AUDIT_REASON_LABELS)).toHaveLength(10);
     });
 
     it("ninguna etiqueta está vacía y las frases no llevan sujeto ni monto", () => {
@@ -67,6 +67,7 @@ describe("catálogos de la bitácora", () => {
             "Correo ya registrado",
             "Ráfaga por clave",
             "Ráfaga por IP",
+            "Enlace no válido",
         ]);
     });
 
@@ -78,14 +79,14 @@ describe("catálogos de la bitácora", () => {
         expect(actionLabel("expense.created")).toBe("Registró un gasto");
     });
 
-    it("el agrupado por entidad contiene las 62 acciones, cada una bajo la entidad de su prefijo", () => {
-        expect(ACTION_GROUPS.reduce((total, group) => total + group.actions.length, 0)).toBe(62);
+    it("el agrupado por entidad contiene las 69 acciones, cada una bajo la entidad de su prefijo", () => {
+        expect(ACTION_GROUPS.reduce((total, group) => total + group.actions.length, 0)).toBe(69);
         for (const group of ACTION_GROUPS) {
             expect(group.label).toBe(entityLabel(group.entity));
             for (const action of group.actions) {
                 expect(action.value.startsWith(`${group.entity}.`)).toBe(true);
             }
         }
-        expect(ACTION_GROUPS.find((group) => group.entity === "auth")?.actions).toHaveLength(7);
+        expect(ACTION_GROUPS.find((group) => group.entity === "auth")?.actions).toHaveLength(14);
     });
 });

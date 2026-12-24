@@ -294,7 +294,14 @@ describe("authInterceptor con AuthService real", () => {
 
     function sessionBody(token: string) {
         return {
-            user: { id: "1", email: "a@b.c", name: "A", role: "MEMBER", createdAt: "2026-01-01T00:00:00Z" },
+            user: {
+                id: "1",
+                email: "a@b.c",
+                name: "A",
+                role: "MEMBER",
+                createdAt: "2026-01-01T00:00:00Z",
+                emailVerified: true,
+            },
             accessToken: token,
             tokenType: "Bearer",
             expiresIn: 3600,
@@ -384,5 +391,28 @@ describe("authInterceptor con AuthService real", () => {
         expect(router.navigate).toHaveBeenCalledExactlyOnceWith(ACCESS, {
             queryParams: { motivo: "expirada", retorno: "/cuentas" },
         });
+    });
+});
+
+describe("authInterceptor y las rutas de cuenta", () => {
+    it.each(["/auth/email-verification/confirm", "/auth/password-recovery", "/auth/password-recovery/confirm"])(
+        "%s va sin Authorization aunque haya sesión",
+        (path) => {
+            const { http, ctrl } = setup();
+            http.post(`/api/v1${path}`, {}).subscribe();
+            const request = ctrl.expectOne(`/api/v1${path}`).request;
+            expect(request.headers.has("Authorization")).toBe(false);
+            expect(request.withCredentials).toBe(false);
+        },
+    );
+
+    it("/auth/password lleva Bearer y cookies; /auth/email-verification solo Bearer", () => {
+        const { http, ctrl } = setup();
+        http.post("/api/v1/auth/password", {}).subscribe();
+        http.post("/api/v1/auth/email-verification", {}).subscribe();
+        const change = ctrl.expectOne("/api/v1/auth/password").request;
+        expect([change.headers.has("Authorization"), change.withCredentials]).toEqual([true, true]);
+        const resend = ctrl.expectOne("/api/v1/auth/email-verification").request;
+        expect([resend.headers.has("Authorization"), resend.withCredentials]).toEqual([true, false]);
     });
 });

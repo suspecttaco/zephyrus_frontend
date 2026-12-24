@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import { LegalLinksComponent } from "@app/shared/legal-links/legal-links.component";
 import { showCard } from "./scroll";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -43,7 +44,7 @@ const PHONE_STEPS = [
 @Component({
     selector: "zx-landing-sections",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [RouterLink],
+    imports: [LegalLinksComponent, RouterLink],
     host: { class: "block", "[class.zxa-more-phone]": "phone()" },
     styleUrl: "./landing-sections.component.css",
     template: `
@@ -104,6 +105,7 @@ const PHONE_STEPS = [
                         >Crear cuenta</a
                     >
                 </div>
+                <zx-legal-links />
             </footer>
         } @else {
             <section
@@ -180,6 +182,7 @@ const PHONE_STEPS = [
                         >
                     </div>
                 </div>
+                <zx-legal-links />
             </footer>
         }
     `,

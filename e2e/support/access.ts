@@ -3,12 +3,23 @@ import type { TestUser } from "./users";
 
 export const SESSION_KEY = "zx.session";
 
-export async function openLogin(page: Page, query = ""): Promise<void> {
+// El aviso de correo sin confirmar sale en toda cuenta nueva y movería la geometría de las pruebas de Inicio.
+export async function hideVerifyBanner(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        sessionStorage.setItem("zx.verify-banner", "off");
+    });
+}
+
+export async function openLogin(page: Page, query = "", options: { banner?: boolean } = {}): Promise<void> {
+    if (!options.banner) {
+        await hideVerifyBanner(page);
+    }
     await page.goto(`/acceso${query}`);
     await expect(page.getByRole("tab", { name: "Iniciar sesión" })).toHaveAttribute("aria-selected", "true");
 }
 
 export async function openRegister(page: Page): Promise<void> {
+    await hideVerifyBanner(page);
     await page.goto("/acceso?modo=registro");
     await expect(page.getByRole("tab", { name: "Crear cuenta" })).toHaveAttribute("aria-selected", "true");
 }
@@ -26,8 +37,12 @@ export async function fillRegister(page: Page, user: TestUser): Promise<void> {
 
 export const REMEMBER_LABEL = "Mantener sesión iniciada en este equipo";
 
-export async function signIn(page: Page, user: TestUser, options: { remember?: boolean } = {}): Promise<void> {
-    await openLogin(page);
+export async function signIn(
+    page: Page,
+    user: TestUser,
+    options: { remember?: boolean; banner?: boolean } = {},
+): Promise<void> {
+    await openLogin(page, "", { banner: options.banner });
     await fillLogin(page, user.email, user.password);
     if (options.remember) {
         await page.getByLabel(REMEMBER_LABEL).check();

@@ -1,5 +1,6 @@
 import { HttpErrorResponse, type HttpInterceptorFn } from "@angular/common/http";
 import { catchError, from, switchMap, throwError, type Observable } from "rxjs";
+import { isAccountRejectionReason } from "./account-rejection";
 import { ApiError, isBackendErrorCode, type ApiErrorDetail } from "./api-error";
 import { isExpenseRejectionReason } from "./expense-rejection";
 
@@ -101,7 +102,7 @@ function parseDetails(details: unknown): ApiErrorDetail[] {
                 field,
                 message,
                 ...(isAmountInCents(availableInCents) ? { availableInCents } : {}),
-                ...(isExpenseRejectionReason(reason) ? { reason } : {}),
+                ...(isExpenseRejectionReason(reason) || isAccountRejectionReason(reason) ? { reason } : {}),
             },
         ];
     });

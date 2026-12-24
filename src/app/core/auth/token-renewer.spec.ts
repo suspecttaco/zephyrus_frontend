@@ -13,6 +13,7 @@ const SESSION: components["schemas"]["AuthSession"] = {
         name: "Ana",
         role: "MEMBER",
         createdAt: "2026-12-05T10:00:00.000Z",
+        emailVerified: true,
     },
     accessToken: "aaa.bbb.ccc",
     tokenType: "Bearer",
@@ -335,5 +336,21 @@ describe("TokenRenewer", () => {
             expect((await result).kind).toBe("failed");
             http.expectNone(URL);
         });
+    });
+
+    it("exclusive usa el mismo candado que la renovación y no repite la tarea si falla", async () => {
+        const request = vi.fn((_name: string, run: () => Promise<unknown>) => run());
+        setLocks({ request });
+        const { renewer } = setup();
+        const task = vi.fn(() => Promise.reject(new Error("boom")));
+        await expect(renewer.exclusive(task)).rejects.toThrow("boom");
+        expect(task).toHaveBeenCalledTimes(1);
+        expect(request.mock.calls[0]?.[0]).toBe("zx-auth-refresh");
+    });
+
+    it("si el candado no se concede, exclusive ejecuta la tarea sin él", async () => {
+        setLocks({ request: () => Promise.reject(new Error("denegado")) });
+        const { renewer } = setup();
+        await expect(renewer.exclusive(() => Promise.resolve("ok"))).resolves.toBe("ok");
     });
 });

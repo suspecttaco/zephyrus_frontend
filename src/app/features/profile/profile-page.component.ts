@@ -1,6 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { AuthService, ROLE_LABELS } from "@app/core/auth";
-import { AvatarComponent, DatePipe, ToastService } from "@app/shared";
+import { ACCOUNT_TEXTS } from "@app/shared/account/account-texts";
+import { EmailStatusComponent } from "@app/shared/account/email-status.component";
+import { LegalLinksComponent } from "@app/shared/legal-links/legal-links.component";
+import { AvatarComponent, DatePipe, modalLink, ToastService } from "@app/shared";
 import { PreferencesSectionComponent } from "./preferences-section.component";
 import { ProfileFormComponent } from "./profile-form.component";
 import { ProfileSectionComponent } from "./profile-section.component";
@@ -9,7 +13,16 @@ import { PROFILE_TEXTS } from "./profile-texts";
 @Component({
     selector: "zx-profile-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AvatarComponent, DatePipe, PreferencesSectionComponent, ProfileFormComponent, ProfileSectionComponent],
+    imports: [
+        AvatarComponent,
+        DatePipe,
+        EmailStatusComponent,
+        LegalLinksComponent,
+        PreferencesSectionComponent,
+        ProfileFormComponent,
+        ProfileSectionComponent,
+        RouterLink,
+    ],
     host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
         <div class="mx-auto flex w-full max-w-[53rem] flex-col gap-5 sm:gap-gutter-lg">
@@ -85,11 +98,26 @@ import { PROFILE_TEXTS } from "./profile-texts";
             </section>
 
             <zx-profile-section [title]="texts.personalData">
+                <zx-email-status />
                 <zx-profile-form />
             </zx-profile-section>
 
             <zx-profile-section [title]="texts.preferences">
                 <zx-preferences-section />
+            </zx-profile-section>
+
+            <zx-profile-section [title]="account.security" [tight]="true">
+                <div>
+                    <a
+                        class="inline-flex min-h-11 w-full items-center justify-center gap-gutter-sm rounded-full border border-outline-variant bg-surface px-gutter-lg font-label text-label-lg text-primary transition duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:w-auto sm:gap-gutter-xs"
+                        [routerLink]="passwordLink"
+                        [relativeTo]="null"
+                        queryParamsHandling="preserve"
+                    >
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">lock_reset</span>
+                        <span>{{ account.changeTitle }}</span>
+                    </a>
+                </div>
             </zx-profile-section>
 
             <zx-profile-section [title]="texts.session" [tight]="true">
@@ -106,6 +134,8 @@ import { PROFILE_TEXTS } from "./profile-texts";
                     </button>
                 </div>
             </zx-profile-section>
+
+            <zx-legal-links />
         </div>
     `,
 })
@@ -116,6 +146,8 @@ export class ProfilePageComponent {
     private readonly preferences = viewChild(PreferencesSectionComponent);
 
     protected readonly texts = PROFILE_TEXTS;
+    protected readonly account = ACCOUNT_TEXTS;
+    protected readonly passwordLink = modalLink("contrasena");
     protected readonly user = this.auth.user;
     protected readonly roleLabel = computed(() => {
         const role = this.auth.role();

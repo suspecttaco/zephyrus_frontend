@@ -115,6 +115,16 @@ describe("toApiError", () => {
         expect(error.details).toEqual([{ field: "split", reason, message: "English message." }]);
     });
 
+    it.each(["token_invalid_or_expired", "current_password_required", "current_password_incorrect"])(
+        "conserva la causa de cuenta %s",
+        (reason) => {
+            const error = toApiError(
+                httpError(422, backendBody("unprocessable_entity", [{ field: "token", reason, message: "m" }])),
+            );
+            expect(error.details[0]?.reason).toBe(reason);
+        },
+    );
+
     it.each([["desconocida"], [7], [null], [{}], [""]])("omite la reason %j sin perder el detalle", (reason) => {
         const error = toApiError(
             httpError(

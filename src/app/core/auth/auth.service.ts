@@ -50,6 +50,7 @@ export class AuthService {
     private backoffIndex = 0;
     private epoch = 0;
     private inflight: Promise<UnauthorizedResolution> | null = null;
+    private replacing: Promise<unknown> | null = null;
 
     readonly status = this.statusState.asReadonly();
     readonly restorePhase = this.phaseState.asReadonly();
@@ -177,6 +178,31 @@ export class AuthService {
     updateUser(user: SessionUser): void {
         if (this.statusState() === "authenticated") {
             this.userState.set(user);
+        }
+    }
+
+    // El servidor revoca la sesión vigente antes de responder: las renovaciones que pidan los 401 esperan a la nueva.
+    async replaceSession(send: () => Promise<AuthSession>): Promise<void> {
+        await this.inflight;
+        const epoch = this.epoch;
+        this.cancelTimer();
+        const done = this.renewer.exclusive(async () => {
+            const session = await send();
+            if (epoch === this.epoch) {
+                this.applySession(session);
+            }
+        });
+        const settle = () => {
+            this.replacing = null;
+        };
+        this.replacing = done.then(settle, settle);
+        try {
+            await done;
+        } catch (error) {
+            if (epoch === this.epoch) {
+                this.arm();
+            }
+            throw error;
         }
     }
 
@@ -314,6 +340,14 @@ export class AuthService {
 
     private async doRenew(silent: boolean): Promise<UnauthorizedResolution> {
         const epoch = this.epoch;
+        if (this.replacing) {
+            const previous = this.accessToken();
+            await this.replacing;
+            const current = this.accessToken();
+            if (current !== null && current !== previous) {
+                return { kind: "token", token: current };
+            }
+        }
         const outcome = await this.renewer.request(() => epoch === this.epoch);
         if (epoch !== this.epoch) {
             return { kind: "ended" };

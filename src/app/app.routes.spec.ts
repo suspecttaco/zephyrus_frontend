@@ -43,6 +43,7 @@ function setup(status: AuthStatus, role: GlobalRole = "MEMBER") {
             name: "Ana",
             role: "MEMBER",
             createdAt: "2026-12-01T00:00:00.000Z",
+            emailVerified: true,
         }).asReadonly(),
         role: signal<GlobalRole>(role).asReadonly(),
         logout: vi.fn(),
@@ -80,6 +81,20 @@ describe("app.routes", () => {
             "debts",
             "lists",
         ]);
+    });
+
+    it("las pantallas de los enlaces del correo se abren sin guardas, fuera del shell y diferidas", () => {
+        for (const [path, title] of [
+            ["verificar-correo", "Verificar correo · Zephyrus"],
+            ["restablecer-contrasena", "Restablecer contraseña · Zephyrus"],
+        ]) {
+            const route = routes.find((candidate) => candidate.path === path);
+            expect(route?.loadComponent).toBeTypeOf("function");
+            expect(route?.canActivate).toBeUndefined();
+            expect(route?.title).toBe(title);
+        }
+        const shell = routes.find((route) => route.path === "");
+        expect(shell?.children?.some((child) => child.path === "contrasena" && child.outlet === "modal")).toBe(true);
     });
 
     it("declara /acceso con carga diferida, guarda y título", () => {

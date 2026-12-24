@@ -9,12 +9,12 @@ export const AUTH_TEXTS = {
     loginFailed: "El correo o la contraseña no son correctos.",
     emailTaken: "Ya existe una cuenta con este correo. Inicia sesión o usa otro.",
     lockout: "Demasiados intentos, espera un momento antes de volver a intentar.",
-    lockoutDone: "Ya puedes intentarlo de nuevo.",
     passwordHint: "Mínimo 8 caracteres, con al menos una letra y un número.",
     emailRequired: "Escribe tu correo electrónico.",
     passwordRequired: "Escribe tu contraseña.",
     newPasswordRequired: "Escribe una contraseña.",
     nameRequired: "Escribe tu nombre.",
+    passwordReset: "Contraseña cambiada. Inicia sesión con la nueva.",
     roleNotice: "Toda cuenta nueva inicia con rol global de Miembro.",
 } as const;
 

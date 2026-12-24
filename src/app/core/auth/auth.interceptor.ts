@@ -5,8 +5,14 @@ import { catchError, from, switchMap, throwError } from "rxjs";
 import { AuthService } from "./auth.service";
 
 const RETRIED = new HttpContextToken<boolean>(() => false);
-const PUBLIC_PATHS = new Set(["/auth/login", "/auth/register", "/auth/refresh-token", "/auth/refresh-token/revoke"]);
-const CREDENTIALED_PATHS = new Set([...PUBLIC_PATHS, "/auth/logout"]);
+const SESSION_PATHS = ["/auth/login", "/auth/register", "/auth/refresh-token", "/auth/refresh-token/revoke"];
+const PUBLIC_PATHS = new Set([
+    ...SESSION_PATHS,
+    "/auth/email-verification/confirm",
+    "/auth/password-recovery",
+    "/auth/password-recovery/confirm",
+]);
+const CREDENTIALED_PATHS = new Set([...SESSION_PATHS, "/auth/logout", "/auth/password"]);
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
     const auth = inject(AuthService);

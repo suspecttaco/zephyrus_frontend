@@ -1,14 +1,14 @@
 import { DestroyRef } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { formatCountdown, LoginLockout } from "./login-lockout";
+import { Countdown, formatCountdown } from "./countdown";
 
 function setup() {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-05T12:00:00Z"));
-    return TestBed.runInInjectionContext(() => new LoginLockout(TestBed.inject(DestroyRef)));
+    return TestBed.runInInjectionContext(() => new Countdown(TestBed.inject(DestroyRef)));
 }
 
-describe("LoginLockout", () => {
+describe("Countdown", () => {
     afterEach(() => {
         vi.useRealTimers();
     });
@@ -73,7 +73,7 @@ describe("LoginLockout", () => {
         vi.useFakeTimers();
         const callbacks: (() => void)[] = [];
         const destroyRef = { onDestroy: (fn: () => void) => callbacks.push(fn) } as unknown as DestroyRef;
-        const lockout = new LoginLockout(destroyRef);
+        const lockout = new Countdown(destroyRef);
         lockout.start(30);
         expect(vi.getTimerCount()).toBe(1);
         callbacks.forEach((fn) => {

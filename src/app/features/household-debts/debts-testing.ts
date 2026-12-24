@@ -83,6 +83,7 @@ export function testAuth(role: GlobalRole = "MEMBER", id = ANA_ID, name = "Ana G
         email: "ana@example.com",
         role,
         createdAt: "2026-12-01T00:00:00.000Z",
+        emailVerified: true,
     });
     return { user, role: signal<GlobalRole>(role), status: signal("authenticated") };
 }

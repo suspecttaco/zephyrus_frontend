@@ -326,4 +326,30 @@ describe("AccessPageComponent", () => {
         expect(el.querySelectorAll("zx-register-form").length).toBe(1);
         expect(el.querySelectorAll("[inert]").length).toBe(0);
     });
+
+    it("«¿Olvidaste tu contraseña?» abre el panel de recuperación sin pestañas y conserva el correo", async () => {
+        const { el, harness, router } = await setup("/acceso");
+        const email = queryInput(el, 'input[type="email"]');
+        email.value = "ana@example.com";
+        email.dispatchEvent(new Event("input"));
+        [...el.querySelectorAll("button")].find((b) => b.textContent.trim() === "¿Olvidaste tu contraseña?")?.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(router.url).toBe("/acceso?modo=recuperar");
+        expect(el.querySelector('[role="tablist"]')).toBeNull();
+        expect(el.querySelector("#recover-title")?.textContent.trim()).toBe("Recupera tu contraseña");
+        expect(queryInput(el, 'zx-recover-form input[type="email"]').value).toBe("ana@example.com");
+        [...el.querySelectorAll("button")].find((b) => b.textContent.trim() === "Volver a iniciar sesión")?.click();
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(router.url).toBe("/acceso");
+        expect(queryInput(el, 'zx-login-form input[type="email"]').value).toBe("ana@example.com");
+    });
+
+    it("motivo=restablecida confirma el cambio y el pie enlaza privacidad y condiciones", async () => {
+        const { el } = await setup("/acceso?motivo=restablecida");
+        expect(spacedText(query(el, "zx-alert"))).toContain("Contraseña cambiada. Inicia sesión con la nueva.");
+        const hrefs = [...el.querySelectorAll("footer zx-legal-links a")].map((a) => a.getAttribute("href"));
+        expect(hrefs).toEqual(["/privacidad.html", "/terminos.html"]);
+    });
 });

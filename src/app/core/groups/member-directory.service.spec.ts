@@ -7,7 +7,7 @@ import { ANA_ID, GROUP_ID, LUIS_ID, REA_ID, trio } from "./group-fixtures";
 import { fallbackName, MemberDirectory } from "./member-directory.service";
 
 function user(id: string, role: GlobalRole): SessionUser {
-    return { id, email: "a@b.c", name: "Ana Gómez", role, createdAt: "2026-12-01T00:00:00.000Z" };
+    return { id, email: "a@b.c", name: "Ana Gómez", role, createdAt: "2026-12-01T00:00:00.000Z", emailVerified: true };
 }
 
 function setup(role: GlobalRole = "MEMBER") {
@@ -40,6 +40,7 @@ const usersPage = (names: [string, string][], total = names.length) => ({
         email: `${name.toLowerCase()}@example.com`,
         role: "MEMBER",
         createdAt: "2026-12-01T00:00:00.000Z",
+        emailVerified: true,
     })),
     page: 1,
     limit: 100,

@@ -16,6 +16,7 @@ const USER: SessionUser = {
     name: "Ana",
     role: "MEMBER",
     createdAt: "2026-12-05T10:00:00.000Z",
+    emailVerified: true,
 };
 const URL = `/api/v1/usuarios/${USER.id}/preferencias`;
 const SAVED_AT = "2026-12-15T18:00:00.000Z";

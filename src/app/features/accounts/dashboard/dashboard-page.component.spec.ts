@@ -27,6 +27,7 @@ async function open(
     url = "/",
     as: "MEMBER" | "READER" = "MEMBER",
     clock: { now: string; userZone: boolean } = { now: "2026-12-12T18:00:00Z", userZone: false },
+    emailVerified = true,
 ) {
     role.set(as);
     TestBed.configureTestingModule({
@@ -39,7 +40,11 @@ async function open(
             provideHttpClientTesting(),
             {
                 provide: AuthService,
-                useValue: { status: signal("authenticated"), role, user: signal({ name: "Ana López" }) },
+                useValue: {
+                    status: signal("authenticated"),
+                    role,
+                    user: signal({ id: "u1", name: "Ana López", email: "ana@example.com", emailVerified }),
+                },
             },
             { provide: NOW, useValue: () => new Date(clock.now) },
             ...(clock.userZone ? [] : [{ provide: TIME_ZONE, useValue: "America/Mexico_City" }]),
@@ -659,5 +664,20 @@ describe("DashboardPageComponent: resultado del modal", () => {
         await v.respond(v.one(), fullSummary());
         TestBed.inject(ModalOutcome).emit({ type: "purchase-created", id: "x" });
         expect(v.requests()).toHaveLength(0);
+    });
+});
+
+describe("DashboardPageComponent y el correo sin confirmar", () => {
+    afterEach(() => {
+        document.body.replaceChildren();
+        sessionStorage.clear();
+    });
+
+    it("muestra el aviso «Confirma tu correo» sobre el tablero solo con emailVerified en false", async () => {
+        const verified = await open();
+        expect(verified.el.querySelector("[data-testid=verify-banner]")).toBeNull();
+        TestBed.resetTestingModule();
+        const pending = await open("/", "MEMBER", { now: "2026-12-12T18:00:00Z", userZone: false }, false);
+        expect(pending.el.querySelector("[data-testid=verify-banner]")?.textContent).toContain("Confirma tu correo");
     });
 });

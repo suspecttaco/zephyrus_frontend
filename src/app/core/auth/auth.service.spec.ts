@@ -3,8 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import type { Provider } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
-import { ApiError, errorInterceptor, type components } from "@app/core/api";
+import { ApiClient, ApiError, errorInterceptor, type components } from "@app/core/api";
 import { AWAKE_SERVER } from "@app/testing/awake-server";
+import { firstValueFrom } from "rxjs";
 import { AuthChannel } from "./auth-channel";
 import { authInterceptor } from "./auth.interceptor";
 import { AuthService } from "./auth.service";
@@ -26,6 +27,7 @@ const USER: components["schemas"]["User"] = {
     name: "Ana",
     role: "MEMBER",
     createdAt: "2026-12-05T10:00:00.000Z",
+    emailVerified: true,
 };
 
 function session(token = TOKEN, expiresIn = 3600, user = USER): components["schemas"]["AuthSession"] {
@@ -1199,5 +1201,117 @@ describe("AuthService", () => {
             }).not.toThrow();
             expect(service.status()).toBe("anonymous");
         });
+    });
+});
+
+describe("AuthService.replaceSession", () => {
+    const PASSWORD = "/api/v1/auth/password";
+
+    beforeEach(() => {
+        sessionStorage.clear();
+        localStorage.clear();
+        clearCookies();
+        vi.useFakeTimers();
+        vi.setSystemTime(NOW);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+        Reflect.deleteProperty(navigator, "locks");
+    });
+
+    function change(ctx: Ctx) {
+        return ctx.service.replaceSession(() =>
+            firstValueFrom(
+                TestBed.inject(ApiClient).post("/auth/password", {
+                    body: { currentPassword: "a", newPassword: "b", refreshTransport: "cookie" },
+                    headers: { Authorization: `Bearer ${ctx.service.accessToken() ?? ""}` },
+                }),
+            ),
+        );
+    }
+
+    it("adopta la sesión nueva dentro del candado, sin cambiar el marcador ni repetir ganchos de inicio", async () => {
+        const locks: string[] = [];
+        Object.defineProperty(navigator, "locks", {
+            value: {
+                request: (name: string, run: () => Promise<unknown>) => {
+                    locks.push(name);
+                    return run();
+                },
+            },
+            configurable: true,
+        });
+        const onStart = vi.fn();
+        const hook: SessionLifecycle = { onStart, onEnd: vi.fn() };
+        const ctx = setup("/perfil", [{ provide: SESSION_LIFECYCLE, multi: true, useValue: hook }]);
+        await loggedIn(ctx, { remember: true });
+        const done = change(ctx);
+        await tick();
+        ctx.http.expectOne(PASSWORD).flush(session(NEXT_TOKEN));
+        await done;
+        expect(locks).toEqual(["zx-auth-refresh"]);
+        expect(ctx.service.accessToken()).toBe(NEXT_TOKEN);
+        expect(ctx.hint.read()).toBe("remember");
+        expect(onStart).toHaveBeenCalledTimes(1);
+        expect(ctx.router.navigate).not.toHaveBeenCalled();
+    });
+
+    it("un 401 concurrente espera la sesión nueva en vez de renovar con la cookie revocada", async () => {
+        const ctx = setup("/perfil");
+        await loggedIn(ctx);
+        const done = change(ctx);
+        await tick();
+        const concurrent = ctx.service.handleUnauthorized(TOKEN);
+        await tick();
+        ctx.http.expectNone(REFRESH);
+        ctx.http.expectOne(PASSWORD).flush(session(NEXT_TOKEN));
+        await done;
+        await expect(concurrent).resolves.toEqual({ kind: "token", token: NEXT_TOKEN });
+        ctx.http.expectNone(REFRESH);
+        expect(ctx.service.status()).toBe("authenticated");
+        expect(ctx.router.navigate).not.toHaveBeenCalled();
+    });
+
+    it("si la respuesta se pierde, falla sin cerrar la sesión y quien esperaba renueva", async () => {
+        const ctx = setup("/perfil");
+        await loggedIn(ctx);
+        const done = change(ctx);
+        const failed = expect(done).rejects.toMatchObject({ status: 0 });
+        await tick();
+        const concurrent = ctx.service.handleUnauthorized(TOKEN);
+        await tick();
+        ctx.http.expectOne(PASSWORD).error(new ProgressEvent("error"));
+        await failed;
+        await tick();
+        ctx.http.expectOne(REFRESH).flush(session(NEXT_TOKEN));
+        await expect(concurrent).resolves.toEqual({ kind: "token", token: NEXT_TOKEN });
+    });
+
+    it("un rechazo sin peticiones esperando no dispara ninguna renovación", async () => {
+        const ctx = setup("/perfil");
+        await loggedIn(ctx);
+        const done = change(ctx);
+        const failed = expect(done).rejects.toMatchObject({ status: 422 });
+        await tick();
+        const { body, init } = problem(422, "unprocessable_entity");
+        ctx.http.expectOne(PASSWORD).flush(body, init);
+        await failed;
+        await tick();
+        ctx.http.expectNone(REFRESH);
+        expect(ctx.service.accessToken()).toBe(TOKEN);
+    });
+
+    it("si la sesión se cierra mientras tanto, no revive", async () => {
+        const ctx = setup("/perfil");
+        await loggedIn(ctx);
+        const done = change(ctx);
+        await tick();
+        ctx.channel.handler?.();
+        ctx.http.expectOne(PASSWORD).flush(session(NEXT_TOKEN));
+        await done;
+        expect(ctx.service.accessToken()).toBeNull();
+        expect(ctx.service.status()).toBe("anonymous");
     });
 });

@@ -14,12 +14,15 @@ const USER: SessionUser = {
     name: "Ana López",
     role: "MEMBER",
     createdAt: "2026-12-05T00:00:00.000Z",
+    emailVerified: false,
 };
 
 const URL = `/api/v1/usuarios/${USER.id}`;
 
-function setup() {
-    const user = signal<SessionUser | null>(USER);
+const VERIFIED: SessionUser = { ...USER, emailVerified: true };
+
+function setup(initial: SessionUser = USER) {
+    const user = signal<SessionUser | null>(initial);
     const auth = {
         user,
         updateUser: vi.fn((next: SessionUser) => {
@@ -244,5 +247,85 @@ describe("ProfileFormComponent", () => {
         req.flush({ ...USER, name: "Otra" });
         await settle(fixture);
         http.expectNone(URL);
+    });
+
+    const password = "input[autocomplete='current-password']";
+
+    function typePassword(ctx: ReturnType<typeof setup>, value: string) {
+        const input = ctx.el.querySelector<HTMLInputElement>(password);
+        if (!input) {
+            throw new Error("sin campo de contraseña");
+        }
+        input.value = value;
+        input.dispatchEvent(new Event("input"));
+        ctx.fixture.detectChanges();
+    }
+
+    it("con el correo confirmado pide la contraseña actual solo mientras el correo difiera", async () => {
+        const ctx = setup(VERIFIED);
+        expect(ctx.el.querySelector(password)).toBeNull();
+        ctx.ui.type("email", "nuevo@example.com");
+        expect(ctx.el.textContent).toContain("La pedimos para proteger tu cuenta.");
+        typePassword(ctx, "secreta-123");
+        ctx.ui.type("email", "ANA@example.com");
+        expect(ctx.el.querySelector(password)).toBeNull();
+        ctx.ui.type("name", "Otra");
+        await ctx.ui.submit();
+        expect(ctx.http.expectOne(URL).request.body).toEqual({ name: "Otra", email: "ANA@example.com" });
+    });
+
+    it("la envía como currentPassword y deja el correo nuevo sin confirmar con el aviso de spam", async () => {
+        const ctx = setup(VERIFIED);
+        ctx.ui.type("email", "nuevo@example.com");
+        await ctx.ui.submit();
+        ctx.http.expectNone(URL);
+        expect(ctx.el.textContent).toContain("Escribe tu contraseña actual.");
+        typePassword(ctx, "secreta-123");
+        await ctx.ui.submit();
+        const request = ctx.http.expectOne(URL);
+        expect(request.request.body).toEqual({ email: "nuevo@example.com", currentPassword: "secreta-123" });
+        request.flush({ ...USER, email: "nuevo@example.com", emailVerified: false });
+        await settle(ctx.fixture);
+        expect(ctx.el.textContent).toContain("Te enviamos un correo a la dirección nueva.");
+        expect(ctx.el.textContent).toContain("márcalo como deseado");
+        expect(ctx.el.querySelector(password)).toBeNull();
+        expect(ctx.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+    });
+
+    it("sin confirmar no la pide salvo que el servidor responda current_password_required", async () => {
+        const ctx = setup();
+        ctx.ui.type("email", "nuevo@example.com");
+        expect(ctx.el.querySelector(password)).toBeNull();
+        await ctx.ui.submit();
+        fail(ctx.http, 422, "unprocessable_entity", [
+            { field: "currentPassword", message: "x", reason: "current_password_required" } as never,
+        ]);
+        await settle(ctx.fixture);
+        expect(ctx.el.querySelector(password)).not.toBeNull();
+        expect(ctx.el.textContent).toContain("Escribe tu contraseña actual.");
+    });
+
+    it("422 marca la contraseña y 429 bloquea guardar con cuenta atrás", async () => {
+        const ctx = setup(VERIFIED);
+        ctx.ui.type("email", "nuevo@example.com");
+        typePassword(ctx, "mala");
+        await ctx.ui.submit();
+        fail(ctx.http, 422, "unprocessable_entity", [
+            { field: "currentPassword", message: "x", reason: "current_password_incorrect" } as never,
+        ]);
+        await settle(ctx.fixture);
+        expect(ctx.el.textContent).toContain("La contraseña actual no es correcta.");
+        typePassword(ctx, "otra-123");
+        await ctx.ui.submit();
+        ctx.http
+            .expectOne(URL)
+            .flush(
+                { error: { code: "too_many_requests", message: "x" } },
+                { status: 429, statusText: "err", headers: { "Retry-After": "120" } },
+            );
+        await settle(ctx.fixture);
+        expect(ctx.el.textContent).toContain("Vuelve a intentarlo en");
+        expect(ctx.el.querySelector("[data-testid='retry-clock']")?.textContent).toBe("02:00");
+        expect(ctx.ui.button().getAttribute("aria-disabled")).toBe("true");
     });
 });

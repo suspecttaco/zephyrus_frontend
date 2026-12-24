@@ -1,3 +1,4 @@
+export type { AccountRejectionReason } from "./account-rejection";
 export { API_BASE_URL } from "./api-config";
 export { ApiClient, type ResponseBody } from "./api-client";
 export { ApiError, type ApiErrorCode, type ApiErrorDetail } from "./api-error";

@@ -1,3 +1,4 @@
+import type { AccountRejectionReason } from "./account-rejection";
 import { ApiError, type ApiErrorDetail } from "./api-error";
 import {
     EXPENSE_REJECTION_REASONS,
@@ -8,7 +9,7 @@ import {
 import type { components } from "./generated/schema";
 
 type SchemaReason = NonNullable<NonNullable<components["schemas"]["Error"]["error"]["details"]>[number]["reason"]>;
-type Missing = Exclude<SchemaReason, ExpenseRejectionReason>;
+type Missing = Exclude<SchemaReason, ExpenseRejectionReason | AccountRejectionReason>;
 const everyGeneratedReasonIsListed: [Missing] extends [never] ? true : never = true;
 
 function error(status: number, details: readonly ApiErrorDetail[]): ApiError {

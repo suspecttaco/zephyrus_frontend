@@ -31,16 +31,27 @@ export class TokenRenewer {
         if (!this.wake.isWarm() && !((await this.wake.ensureAwake()) && stillWanted())) {
             return { kind: "failed", error: offline() };
         }
+        return this.exclusive(() => this.attempt());
+    }
+
+    // Candado común a las pestañas: nada que rote la cookie de renovación puede correr a la vez.
+    async exclusive<T>(run: () => Promise<T>): Promise<T> {
         const locks = lockManager();
-        if (!locks) {
-            return this.attempt();
+        const task = { started: false };
+        if (locks) {
+            try {
+                return await locks.request(LOCK_NAME, () => {
+                    task.started = true;
+                    return run();
+                });
+            } catch (error) {
+                // Si el bloqueo no pudo concederse (contexto restringido) se sigue sin él; el 409 es la red de seguridad.
+                if (task.started) {
+                    throw error;
+                }
+            }
         }
-        try {
-            return await locks.request(LOCK_NAME, () => this.attempt());
-        } catch {
-            // Si el bloqueo no pudo concederse (contexto restringido) se renueva sin él; el 409 es la red de seguridad.
-            return this.attempt();
-        }
+        return run();
     }
 
     async revoke(stillWanted: () => boolean = () => true): Promise<boolean> {

@@ -13,7 +13,14 @@ const C = group({ id: "c", name: "Gamma" });
 function sessionUser(id: string | null): SessionUser | null {
     return id === null
         ? null
-        : { id, email: "a@b.c", name: "Ana", role: "MEMBER", createdAt: "2026-12-01T00:00:00.000Z" };
+        : {
+              id,
+              email: "a@b.c",
+              name: "Ana",
+              role: "MEMBER",
+              createdAt: "2026-12-01T00:00:00.000Z",
+              emailVerified: true,
+          };
 }
 
 function fakeStorage(initial: Record<string, string> = {}) {
