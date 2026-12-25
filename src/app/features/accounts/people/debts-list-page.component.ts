@@ -23,6 +23,7 @@ import {
     type SelectOption,
     modalLink,
     MovementsPagerComponent,
+    SelectShellComponent,
 } from "@app/shared";
 import { DebtRowComponent } from "./debt-row.component";
 import { DebtsListState } from "./debts-list-state.service";
@@ -48,6 +49,7 @@ const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface-vari
     selector: "zx-debts-list-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        SelectShellComponent,
         AlertComponent,
         DebtRowComponent,
         EmptyStateComponent,
@@ -91,18 +93,20 @@ const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface-vari
                 <label for="debts-contact-filter" class="font-label text-label-md text-on-surface">{{
                     texts.personLabel
                 }}</label>
-                <select
-                    id="debts-contact-filter"
-                    class="min-h-11 w-full rounded border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    data-testid="contact-filter"
-                    (change)="changePerson($any($event.target).value)"
+                <zx-select-shell
+                    ><select
+                        id="debts-contact-filter"
+                        class="min-h-11 w-full appearance-none pr-10 rounded border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        data-testid="contact-filter"
+                        (change)="changePerson($any($event.target).value)"
+                    >
+                        @for (option of personOptions(); track option.value) {
+                            <option [value]="option.value" [selected]="option.value === (params().personId ?? '')">
+                                {{ option.label }}
+                            </option>
+                        }
+                    </select></zx-select-shell
                 >
-                    @for (option of personOptions(); track option.value) {
-                        <option [value]="option.value" [selected]="option.value === (params().personId ?? '')">
-                            {{ option.label }}
-                        </option>
-                    }
-                </select>
             </div>
             <div class="grid empty:hidden">
                 @if (params().accountId !== null) {

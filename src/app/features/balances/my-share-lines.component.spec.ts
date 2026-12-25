@@ -300,9 +300,11 @@ describe("Mi parte: filtros y URL (R7)", () => {
         const group = query(env.el, "[role='group'][aria-label='Filtros del detalle']");
         expect(group.classList.contains("md:grid-cols-3")).toBe(true);
         expect(query(group, "label[for='share-origin']").textContent.trim()).toBe("Origen");
-        expect(query(group, "#share-direction").parentElement?.parentElement?.classList.contains("grid-cols-2")).toBe(
-            true,
-        );
+        expect(
+            query(group, "#share-direction")
+                .closest("zx-select-shell")
+                ?.parentElement?.parentElement?.classList.contains("grid-cols-2"),
+        ).toBe(true);
         expect(query(group, "#share-person").classList.contains("min-h-11")).toBe(true);
     });
 

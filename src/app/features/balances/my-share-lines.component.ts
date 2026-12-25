@@ -28,6 +28,7 @@ import {
     ErrorStateComponent,
     leaveItem,
     MovementsPagerComponent,
+    SelectShellComponent,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { BalancesSkeletonComponent } from "./balances-skeleton.component";
@@ -51,13 +52,14 @@ interface Option {
 }
 
 const SELECT =
-    "min-h-11 w-full min-w-0 rounded border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-10";
+    "min-h-11 w-full min-w-0 appearance-none pr-10 rounded border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface focus:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-10";
 const LABEL = "font-label text-label-sm text-on-surface-variant";
 
 @Component({
     selector: "zx-my-share-lines",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        SelectShellComponent,
         BalancesSkeletonComponent,
         ButtonComponent,
         EmptyStateComponent,
@@ -90,57 +92,66 @@ const LABEL = "font-label text-label-sm text-on-surface-variant";
                 >
                     <div class="flex min-w-0 flex-col gap-1">
                         <label [class]="labelClasses" for="share-origin">{{ texts.originFilter }}</label>
-                        <select
-                            id="share-origin"
-                            [class]="selectClasses"
-                            data-testid="filter-origin"
-                            (change)="changeFilters({ origin: toOrigin(value($event)) })"
+                        <zx-select-shell
+                            ><select
+                                id="share-origin"
+                                [class]="selectClasses"
+                                data-testid="filter-origin"
+                                (change)="changeFilters({ origin: toOrigin(value($event)) })"
+                            >
+                                @for (option of originOptions; track option.value) {
+                                    <option
+                                        [value]="option.value"
+                                        [selected]="option.value === (params().origin ?? '')"
+                                    >
+                                        {{ option.label }}
+                                    </option>
+                                }
+                            </select></zx-select-shell
                         >
-                            @for (option of originOptions; track option.value) {
-                                <option [value]="option.value" [selected]="option.value === (params().origin ?? '')">
-                                    {{ option.label }}
-                                </option>
-                            }
-                        </select>
                     </div>
                     <div class="grid grid-cols-2 gap-gutter-sm md:contents">
                         <div class="flex min-w-0 flex-col gap-1">
                             <label [class]="labelClasses" for="share-direction">{{ texts.directionFilter }}</label>
-                            <select
-                                id="share-direction"
-                                [class]="selectClasses"
-                                data-testid="filter-direction"
-                                (change)="changeFilters({ direction: toDirection(value($event)) })"
+                            <zx-select-shell
+                                ><select
+                                    id="share-direction"
+                                    [class]="selectClasses"
+                                    data-testid="filter-direction"
+                                    (change)="changeFilters({ direction: toDirection(value($event)) })"
+                                >
+                                    @for (option of directionOptions; track option.value) {
+                                        <option
+                                            [value]="option.value"
+                                            [selected]="option.value === (params().direction ?? '')"
+                                        >
+                                            {{ option.label }}
+                                        </option>
+                                    }
+                                </select></zx-select-shell
                             >
-                                @for (option of directionOptions; track option.value) {
-                                    <option
-                                        [value]="option.value"
-                                        [selected]="option.value === (params().direction ?? '')"
-                                    >
-                                        {{ option.label }}
-                                    </option>
-                                }
-                            </select>
                         </div>
                         <div class="flex min-w-0 flex-col gap-1">
                             <label [class]="labelClasses" for="share-person">{{ texts.personFilter }}</label>
-                            <select
-                                id="share-person"
-                                [class]="selectClasses"
-                                data-testid="filter-person"
-                                (change)="
-                                    changeFilters({ counterpartyId: value($event) === '' ? null : value($event) })
-                                "
+                            <zx-select-shell
+                                ><select
+                                    id="share-person"
+                                    [class]="selectClasses"
+                                    data-testid="filter-person"
+                                    (change)="
+                                        changeFilters({ counterpartyId: value($event) === '' ? null : value($event) })
+                                    "
+                                >
+                                    @for (option of personOptions(); track option.value) {
+                                        <option
+                                            [value]="option.value"
+                                            [selected]="option.value === (params().counterpartyId ?? '')"
+                                        >
+                                            {{ option.label }}
+                                        </option>
+                                    }
+                                </select></zx-select-shell
                             >
-                                @for (option of personOptions(); track option.value) {
-                                    <option
-                                        [value]="option.value"
-                                        [selected]="option.value === (params().counterpartyId ?? '')"
-                                    >
-                                        {{ option.label }}
-                                    </option>
-                                }
-                            </select>
                         </div>
                     </div>
                 </div>

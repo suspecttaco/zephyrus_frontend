@@ -6,9 +6,12 @@ import { EXPENSE_TEXTS } from "./expenses-texts";
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const STEP = `inline-flex h-11 w-11 items-center justify-center rounded-full text-on-surface-variant transition duration-state-change hover:bg-surface-container hover:text-on-surface md:h-9 md:w-9 ${FOCUS}`;
 
+import { SelectShellComponent } from "@app/shared";
+
 @Component({
     selector: "zx-expenses-filters",
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [SelectShellComponent],
     host: { class: "block" },
     template: `
         <section
@@ -65,20 +68,22 @@ const STEP = `inline-flex h-11 w-11 items-center justify-center rounded-full tex
                     for="expenses-category"
                     >{{ texts.category }}</label
                 >
-                <select
-                    id="expenses-category"
-                    class="min-h-11 min-w-0 flex-1 rounded-full border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface focus:border-primary md:flex-none md:pr-gutter-xl"
-                    [class]="focus"
-                    data-testid="category-select"
-                    (change)="onCategory($event)"
+                <zx-select-shell class="flex-1 md:flex-none"
+                    ><select
+                        id="expenses-category"
+                        class="min-h-11 w-full min-w-0 appearance-none rounded-full pr-10 border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface focus:border-primary"
+                        [class]="focus"
+                        data-testid="category-select"
+                        (change)="onCategory($event)"
+                    >
+                        <option value="" [selected]="categoryId() === null">{{ texts.allCategories }}</option>
+                        @for (category of categories(); track category.id) {
+                            <option [value]="category.id" [selected]="category.id === categoryId()">
+                                {{ category.name }}
+                            </option>
+                        }
+                    </select></zx-select-shell
                 >
-                    <option value="" [selected]="categoryId() === null">{{ texts.allCategories }}</option>
-                    @for (category of categories(); track category.id) {
-                        <option [value]="category.id" [selected]="category.id === categoryId()">
-                            {{ category.name }}
-                        </option>
-                    }
-                </select>
             </div>
         </section>
     `,

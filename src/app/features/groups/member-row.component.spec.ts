@@ -127,7 +127,6 @@ describe("MemberRowComponent: escritorio", () => {
         expect(
             has(select, [
                 "min-h-11",
-                "min-w-52",
                 "rounded",
                 "border",
                 "border-outline-variant",
@@ -137,6 +136,7 @@ describe("MemberRowComponent: escritorio", () => {
                 "text-body-md",
             ]),
         ).toBe(true);
+        expect(select.parentElement?.classList.contains("min-w-52")).toBe(true);
         expect([...select.options].map((option) => option.textContent.trim())).toEqual(["Administrador"]);
         expect(select.value).toBe("GROUP_ADMIN");
         const note = query(article, "span.text-label-sm");
@@ -148,7 +148,7 @@ describe("MemberRowComponent: escritorio", () => {
     it("otro miembro: selector min-w-44 con las tres opciones y «Quitar» de texto con el nombre accesible", () => {
         const { article } = setup({ who: member(LUIS_ID, "MEMBER") });
         const select = query(article, "select") as HTMLSelectElement;
-        expect(select.classList.contains("min-w-44")).toBe(true);
+        expect(select.parentElement?.classList.contains("min-w-44")).toBe(true);
         expect([...select.options].map((option) => option.textContent.trim())).toEqual([
             "Administrador",
             "Miembro",
@@ -190,8 +190,8 @@ describe("MemberRowComponent: móvil", () => {
     it("otro miembro: selector flex-1 y «Quitar» como píldora con borde en la misma fila", () => {
         const { article } = setup({ who: member(LUIS_ID, "MEMBER"), phone: true });
         const select = query(article, "select");
-        expect(select.classList.contains("flex-1")).toBe(true);
-        expect(select.classList.contains("min-w-44")).toBe(false);
+        expect(select.parentElement?.classList.contains("flex-1")).toBe(true);
+        expect(select.parentElement?.classList.contains("min-w-44")).toBe(false);
         const remove = query(article, "button");
         expect(
             has(remove, [
@@ -211,7 +211,7 @@ describe("MemberRowComponent: móvil", () => {
     it("el único administrador: selector de ancho completo con la nota debajo", () => {
         const { article } = setup({ isSelf: true, phone: true });
         const select = query(article, "select");
-        expect(select.classList.contains("w-full")).toBe(true);
+        expect(select.parentElement?.classList.contains("w-full")).toBe(true);
         expect(query(article, "span.text-label-sm").textContent.trim()).toBe(
             "Nombra a otro administrador antes de cambiar este rol.",
         );

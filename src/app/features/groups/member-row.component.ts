@@ -11,7 +11,7 @@ import {
 } from "@angular/core";
 import { describeApiError, ERROR_MESSAGES } from "@app/core/api";
 import { GROUP_ROLE_LABELS, roleOptionsFor, type GroupRole, type Member } from "@app/core/groups";
-import { AvatarComponent, ConfirmDialogService, DatePipe, ToastService } from "@app/shared";
+import { AvatarComponent, ConfirmDialogService, DatePipe, ToastService, SelectShellComponent } from "@app/shared";
 import { injectIsPhone } from "../../shared/layout/phone-query";
 import { GroupChipComponent } from "./group-chip.component";
 import { GroupMutations, type GroupOutcome } from "./groups-mutations.service";
@@ -19,14 +19,14 @@ import { memberRowModel } from "./groups-model";
 import { GROUP_TEXTS } from "./groups-texts";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-const SELECT = `min-h-11 rounded border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface disabled:opacity-60 focus:border-primary ${FOCUS}`;
+const SELECT = `min-h-11 w-full min-w-0 appearance-none pr-10 rounded border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface disabled:opacity-60 focus:border-primary ${FOCUS}`;
 const REMOVE_DESKTOP = `min-h-11 px-gutter-sm font-label text-label-lg text-error hover:underline disabled:opacity-60 ${FOCUS}`;
 const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-variant px-gutter-md font-label text-label-lg text-error disabled:opacity-60 ${FOCUS}`;
 
 @Component({
     selector: "zx-member-row",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AvatarComponent, DatePipe, GroupChipComponent, NgTemplateOutlet],
+    imports: [SelectShellComponent, AvatarComponent, DatePipe, GroupChipComponent, NgTemplateOutlet],
     host: { class: "block min-w-0" },
     template: `
         <ng-template #identity>
@@ -40,16 +40,18 @@ const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-varia
             }
         </ng-template>
         <ng-template #roleSelect let-extra="extra">
-            <select
-                [class]="selectClasses + ' ' + extra"
-                [attr.aria-label]="texts.changeRoleFor(name())"
-                [disabled]="saving()"
-                (change)="changeRole($event)"
+            <zx-select-shell [class]="extra"
+                ><select
+                    [class]="selectClasses"
+                    [attr.aria-label]="texts.changeRoleFor(name())"
+                    [disabled]="saving()"
+                    (change)="changeRole($event)"
+                >
+                    @for (option of options(); track option.value) {
+                        <option [value]="option.value" [selected]="option.value === shown()">{{ option.label }}</option>
+                    }
+                </select></zx-select-shell
             >
-                @for (option of options(); track option.value) {
-                    <option [value]="option.value" [selected]="option.value === shown()">{{ option.label }}</option>
-                }
-            </select>
         </ng-template>
         <ng-template #roleChip>
             <zx-group-chip [tone]="model().role.tone" [icon]="model().role.icon">{{
