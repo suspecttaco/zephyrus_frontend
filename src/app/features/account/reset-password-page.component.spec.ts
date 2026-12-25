@@ -110,9 +110,11 @@ describe("ResetPasswordPageComponent", () => {
         expect(auth.logout).not.toHaveBeenCalled();
         vi.advanceTimersByTime(1000);
         vi.useRealTimers();
-        await harness.fixture.whenStable();
+        // Sin whenStable: un refresco que Angular programó con los temporizadores falsos puede no ejecutarse nunca.
+        await vi.waitFor(() => {
+            expect(router.url).toBe("/acceso?motivo=restablecida");
+        });
         expect(auth.logout).toHaveBeenCalledTimes(1);
-        expect(router.url).toBe("/acceso?motivo=restablecida");
     });
 
     it.each([
