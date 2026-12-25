@@ -3,7 +3,7 @@ import { provideRouter } from "@angular/router";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { DashboardMonthTotalComponent } from "./dashboard-month-total.component";
-import { emptySummary, fullSummary, overdueCard, payableCard, settledCard, upcoming } from "./dashboard-fixtures";
+import { card, emptySummary, fullSummary, overdueCard, payableCard, settledCard, upcoming } from "./dashboard-fixtures";
 import type { DashboardSummary } from "./dashboard-model";
 
 function setup(summary: DashboardSummary) {
@@ -95,12 +95,78 @@ describe("DashboardMonthTotalComponent", () => {
         expect(query(v.el, "[data-testid='owes-households-total']").textContent.trim()).toBe("$600.00");
     });
 
-    it("el caso del humano (estado en cero con cargos posteriores) no aporta: sin línea Tu parte y aviso de nada pendiente", () => {
+    const read = (el: HTMLElement, id: string) => query(el, `[data-testid='${id}']`).textContent.trim();
+
+    it("estado de 3,000.00 y 500.00 gastados después: cabecera, partes por corte y solo «Tu parte» aparte", () => {
+        const v = setup(
+            withCards(
+                [payableCard({ payableInCents: 300_000, unbilledInCents: 50_000, dueThisMonthInCents: 350_000 })],
+                0,
+            ),
+        );
+        expect(read(v.el, "month-total")).toBe("$3,500.00");
+        expect(read(v.el, "owes-statement")).toBe("$3,000.00");
+        expect(read(v.el, "owes-unbilled")).toBe("$500.00");
+        expect(read(v.el, "owes-own")).toBe("$3,500.00");
+        expect(v.text()).toContain("Del último corte");
+        expect(v.text()).toContain("Gastado después del corte");
+        for (const id of ["owes-nocutoff-line", "owes-households-line", "owes-owed-line"]) {
+            expect(v.el.querySelector(`[data-testid='${id}']`)).toBeNull();
+        }
+    });
+
+    it("las partes van en orden y «Tu parte» y «Te deben» quedan agrupadas bajo «De tus tarjetas»", () => {
+        const v = setup(
+            withCards(
+                [
+                    payableCard({
+                        unbilledInCents: 50_000,
+                        dueThisMonthInCents: 300_000,
+                        owedToMeInCents: 100_000,
+                    }),
+                    card({ dueThisMonthInCents: 40_000 }),
+                ],
+                80_000,
+            ),
+        );
+        const lines = [...v.el.querySelectorAll("[data-testid$='-line']")].map((line) => spacedText(line));
+        expect(lines).toEqual([
+            "Del último corte $2,500.00",
+            "Gastado después del corte $500.00",
+            "Tarjetas sin corte $400.00",
+            "Hogares $800.00",
+            "Tu parte $2,400.00",
+            "Te deben $1,000.00",
+        ]);
+        const group = query(v.el, "[data-testid='owes-cards-split']");
+        expect(spacedText(query(group, "h3"))).toBe("De tus tarjetas");
+        expect([...group.querySelectorAll("[data-testid$='-line']")]).toHaveLength(2);
+    });
+
+    it("sin importe de tarjetas no aparece «De tus tarjetas»", () => {
+        const v = setup(withCards([], 60_000));
+        expect(v.el.querySelector("[data-testid='owes-cards-split']")).toBeNull();
+        expect(v.text()).not.toContain("De tus tarjetas");
+    });
+
+    it("estado en cero con cargos posteriores: la fila de gastado después lleva el importe y no hay aviso", () => {
         const v = setup(withCards([settledCard()], 0));
-        expect(query(v.el, "[data-testid='month-total']").textContent.trim()).toBe("$0.00");
-        expect(v.el.querySelector("[data-testid='owes-own-line']")).toBeNull();
-        expect(v.el.querySelector("[data-testid='owes-owed-line']")).toBeNull();
-        expect(v.text()).toContain("No tienes pagos pendientes este mes");
+        expect(read(v.el, "month-total")).toBe("$1,824.83");
+        expect(read(v.el, "owes-unbilled")).toBe("$1,824.83");
+        expect(v.el.querySelector("[data-testid='owes-statement-line']")).toBeNull();
+        expect(v.text()).not.toContain("No tienes pagos pendientes este mes");
+    });
+
+    it("las filas del desglose resaltan solo cuando cambia su importe", () => {
+        const v = setup(withCards([payableCard()], 0));
+        const value = query(v.el, "[data-testid='owes-statement']");
+        expect(value.classList.contains("zx-value-flash")).toBe(false);
+        v.fixture.componentRef.setInput(
+            "summary",
+            withCards([payableCard({ payableInCents: 100_000, dueThisMonthInCents: 100_000 })], 0),
+        );
+        v.fixture.detectChanges();
+        expect(value.classList.contains("zx-value-flash")).toBe(true);
     });
 
     it("cada línea se oculta solo cuando vale cero", () => {
@@ -124,11 +190,13 @@ describe("DashboardMonthTotalComponent", () => {
         expect(notes.open).toBe(false);
         expect(spacedText(query(notes, "summary"))).toBe("Cómo se calcula");
         expect(spacedText(notes)).toContain(
-            "Lo que te deben hoy menos lo que vence este mes; es una cifra orientativa.",
+            "Lo que te deben hoy menos lo que debes este mes; es una cifra orientativa.",
         );
-        expect(spacedText(notes)).toContain("Lo que vence este mes: tarjetas con fecha límite en el mes o sin fecha");
+        expect(spacedText(notes)).toContain(
+            "Lo pendiente del último corte de tus tarjetas, aunque venza el mes siguiente, lo gastado después del corte y lo que debes en hogares.",
+        );
         expect(query(notes, "[data-testid='after-month-note']").textContent.trim()).toBe(
-            "Saldo disponible menos lo que vence este mes; es una cifra orientativa.",
+            "Saldo disponible menos lo que debes este mes; es una cifra orientativa.",
         );
     });
 
@@ -138,15 +206,16 @@ describe("DashboardMonthTotalComponent", () => {
         expect(query(v.el, "[data-testid='month-total']").className).toContain("font-mono");
     });
 
-    it("el orden es total, cuotas, hogares, tu parte, te deben, balance y «Cómo se calcula»", () => {
+    it("el orden es total, hogares, tu parte, te deben, cuotas, balance y «Cómo se calcula»", () => {
         const base = withInstallments(fullSummary());
         const v = setup({ ...base, owes: { ...base.owes, cards: [payableCard({ owedToMeInCents: 100_000 })] } });
         const ids = [
             "month-total",
-            "owes-installments",
+            "owes-statement-line",
             "owes-households-line",
             "owes-own-line",
             "owes-owed-line",
+            "owes-installments",
             "net",
         ];
         const positions = ids.map((id) => {

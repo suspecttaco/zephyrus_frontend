@@ -44,7 +44,7 @@ export const DASHBOARD_TEXTS = {
     creditBox: "Crédito disponible",
     flowAria: (percent: string, income: string, expense: string, net: string) =>
         `Flujo del mes: gastaste ${percent} de tus ingresos. Ingresos ${income}, gastos ${expense}, neto ${net}`,
-    afterMonthNote: "Saldo disponible menos lo que vence este mes; es una cifra orientativa.",
+    afterMonthNote: "Saldo disponible menos lo que debes este mes; es una cifra orientativa.",
     creditAria: (percent: number, used: string, available: string, limit: string) =>
         `Uso del crédito: ${String(percent)} % usado. Usado ${used}, disponible ${available}, límite ${limit}`,
     installmentDebt: "Deuda a plazos",
@@ -67,7 +67,12 @@ export const DASHBOARD_TEXTS = {
 
     owesMonth: "Debes este mes",
     owesMonthHouseholds: "Hogares",
-    owesMonthNote: "Lo que vence este mes: tarjetas con fecha límite en el mes o sin fecha, y lo que debes en hogares.",
+    owesStatementPart: "Del último corte",
+    owesUnbilledPart: "Gastado después del corte",
+    owesNoCutOffPart: "Tarjetas sin corte",
+    owesCardsSplit: "De tus tarjetas",
+    owesMonthNote:
+        "Lo pendiente del último corte de tus tarjetas, aunque venza el mes siguiente, lo gastado después del corte y lo que debes en hogares.",
     howCalculated: "Cómo se calcula",
     seeMore: (count: number) => `Ver ${String(count)} más`,
     installmentsTitle: "Cuotas a plazos por cargar",
@@ -79,7 +84,7 @@ export const DASHBOARD_TEXTS = {
     nothingDueTitle: "No tienes pagos pendientes este mes",
     nothingDueMonth: (month: string) => `Mes de ${month}`,
     balanceTitle: "Balance orientativo",
-    balanceNote: "Lo que te deben hoy menos lo que vence este mes; es una cifra orientativa.",
+    balanceNote: "Lo que te deben hoy menos lo que debes este mes; es una cifra orientativa.",
 
     cardNoBalance: "Sin saldo",
     cardDebt: "Deuda",

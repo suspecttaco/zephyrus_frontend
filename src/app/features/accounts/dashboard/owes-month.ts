@@ -23,6 +23,9 @@ export interface OwesMonthView {
 }
 
 export interface MonthSplit {
+    statementInCents: number;
+    unbilledInCents: number;
+    noStatementInCents: number;
     householdsInCents: number;
     ownShareInCents: number;
     owedToMeInCents: number;
@@ -84,8 +87,11 @@ export function splitUpcoming<T>(rows: readonly T[], visible = UPCOMING_VISIBLE)
     return { shown: rows.slice(0, visible), rest: rows.slice(visible) };
 }
 
-// Se suma sobre todas las tarjetas, sin filtrar por crédito usado ni por monto: así las tres líneas cuadran siempre con la cabecera.
+// Se suma sobre todas las tarjetas, sin filtrar por crédito usado ni por monto: así cada vista del desglose cuadra con la cabecera.
 export function monthSplit(summary: DashboardSummary): MonthSplit {
+    let statementInCents = 0;
+    let unbilledInCents = 0;
+    let noStatementInCents = 0;
     let ownShareInCents = 0;
     let owedToMeInCents = 0;
     for (const card of summary.owes.cards) {
@@ -93,8 +99,18 @@ export function monthSplit(summary: DashboardSummary): MonthSplit {
         const theirs = Math.min(Math.max(card.owedToMeInCents, 0), due);
         owedToMeInCents += theirs;
         ownShareInCents += due - theirs;
+        if (card.payableInCents === null) {
+            noStatementInCents += due;
+        } else {
+            const afterCutOff = Math.min(Math.max(card.unbilledInCents ?? 0, 0), due);
+            unbilledInCents += afterCutOff;
+            statementInCents += due - afterCutOff;
+        }
     }
     return {
+        statementInCents,
+        unbilledInCents,
+        noStatementInCents,
         householdsInCents: summary.owes.month.householdsInCents,
         ownShareInCents,
         owedToMeInCents,

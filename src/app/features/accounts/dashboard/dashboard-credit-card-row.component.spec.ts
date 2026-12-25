@@ -238,10 +238,11 @@ describe("DashboardCreditCardRowComponent: detalle y fechas", () => {
         );
     });
 
-    it("con payable 0 no hay línea «Mes» y solo queda el ciclo abierto", () => {
+    it("con payable 0 y cargos posteriores, «Mes» lleva lo gastado después y las fechas son del ciclo abierto", () => {
         const v = setup(visa(), settledCard({ ...BASE_DATES }));
-        expect(v.text()).not.toContain("Mes:");
-        expect(flatText(query(v.el, "[data-testid='card-open-dates']"))).toBe("Corte 18 ene, pago 28 ene");
+        expect(flatText(query(v.el, "[data-testid='card-open-dates']"))).toBe(
+            "Mes: $1,824.83 · Corte 18 ene, pago 28 ene",
+        );
     });
 
     it("sin pago pendiente solo queda el ciclo abierto y sin corte lo dice", () => {

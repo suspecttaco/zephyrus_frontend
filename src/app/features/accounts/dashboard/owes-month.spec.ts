@@ -69,6 +69,9 @@ describe("monthSplit: Hogares + Tu parte + Te deben = cabecera", () => {
             summaryOf([payableCard({ payableInCents: 100_000, dueThisMonthInCents: 100_000 })], 60_000),
         );
         expect(split).toEqual({
+            statementInCents: 100_000,
+            unbilledInCents: 0,
+            noStatementInCents: 0,
             householdsInCents: 60_000,
             ownShareInCents: 100_000,
             owedToMeInCents: 0,
@@ -99,9 +102,9 @@ describe("monthSplit: Hogares + Tu parte + Te deben = cabecera", () => {
         expect(split).toMatchObject({ ownShareInCents: 200_000, owedToMeInCents: 50_000, totalInCents: 280_000 });
     });
 
-    it("una tarjeta con estado en cero (caso del humano) no aporta aunque tenga deuda cargada", () => {
+    it("estado en cero con cargos posteriores: todo es gastado después del corte", () => {
         const split = expectCuadra(summaryOf([settledCard()], 0));
-        expect(split).toEqual({ householdsInCents: 0, ownShareInCents: 0, owedToMeInCents: 0, totalInCents: 0 });
+        expect(split).toMatchObject({ statementInCents: 0, unbilledInCents: 182_483, totalInCents: 182_483 });
     });
 
     it("suma todas las tarjetas, incluso las sin crédito usado o con monto en cero", () => {
@@ -110,7 +113,7 @@ describe("monthSplit: Hogares + Tu parte + Te deben = cabecera", () => {
                 [
                     payableCard({ dueThisMonthInCents: 100_000, owedToMeInCents: 30_000 }),
                     overdueCard({ owedToMeInCents: 90_000 }),
-                    settledCard({ owedToMeInCents: 10_000 }),
+                    settledCard({ owedToMeInCents: 10_000, unbilledInCents: 0, dueThisMonthInCents: 0 }),
                     card({ usedCreditInCents: 0, dueThisMonthInCents: 0 }),
                     card({ dueThisMonthInCents: 75_000, owedToMeInCents: 5_000 }),
                 ],
@@ -118,10 +121,76 @@ describe("monthSplit: Hogares + Tu parte + Te deben = cabecera", () => {
             ),
         );
         expect(split).toEqual({
+            statementInCents: 100_000 + 90_000,
+            unbilledInCents: 0,
+            noStatementInCents: 75_000,
             householdsInCents: 45_000,
             ownShareInCents: 70_000 + 0 + 70_000,
             owedToMeInCents: 30_000 + 90_000 + 5_000,
             totalInCents: 45_000 + 100_000 + 90_000 + 75_000,
+        });
+    });
+});
+
+describe("monthSplit: reparto por corte", () => {
+    const parts = (summary: DashboardSummary) => {
+        const { statementInCents, unbilledInCents, noStatementInCents, householdsInCents, totalInCents } =
+            expectCuadra(summary);
+        expect(statementInCents + unbilledInCents + noStatementInCents + householdsInCents).toBe(totalInCents);
+        return { statementInCents, unbilledInCents, noStatementInCents, householdsInCents, totalInCents };
+    };
+    const closed = (payable: number, unbilled: number, due = payable + unbilled) =>
+        payableCard({ payableInCents: payable, unbilledInCents: unbilled, dueThisMonthInCents: due });
+
+    it("estado de 3,000.00 y 500.00 gastados después suman la cabecera", () => {
+        expect(parts(summaryOf([closed(300_000, 50_000)], 0))).toEqual({
+            statementInCents: 300_000,
+            unbilledInCents: 50_000,
+            noStatementInCents: 0,
+            householdsInCents: 0,
+            totalInCents: 350_000,
+        });
+    });
+
+    it("sin estado, el saldo completo va a tarjetas sin corte", () => {
+        expect(parts(summaryOf([card({ dueThisMonthInCents: 250_000 })], 0))).toMatchObject({
+            statementInCents: 0,
+            unbilledInCents: 0,
+            noStatementInCents: 250_000,
+        });
+    });
+
+    it("mezcla de tarjetas, hogares y lo que te deben: las cuatro partes suman la cabecera", () => {
+        const summary = summaryOf(
+            [
+                { ...closed(300_000, 50_000), owedToMeInCents: 100_000 },
+                card({ dueThisMonthInCents: 40_000, owedToMeInCents: 5_000 }),
+            ],
+            80_000,
+        );
+        expect(parts(summary)).toEqual({
+            statementInCents: 300_000,
+            unbilledInCents: 50_000,
+            noStatementInCents: 40_000,
+            householdsInCents: 80_000,
+            totalInCents: 470_000,
+        });
+        expect(monthSplit(summary)).toMatchObject({ ownShareInCents: 285_000, owedToMeInCents: 105_000 });
+    });
+
+    it.each([0, -5_000])("con `due` %i la tarjeta no aporta a ninguna parte", (due) => {
+        const summary = summaryOf([closed(0, 20_000, due), card({ dueThisMonthInCents: due })], 0);
+        expect(monthSplit(summary)).toMatchObject({
+            statementInCents: 0,
+            unbilledInCents: 0,
+            noStatementInCents: 0,
+        });
+    });
+
+    it("lo gastado después se topa con `due` y el resto del corte no es negativo", () => {
+        expect(parts(summaryOf([closed(0, 90_000, 60_000)], 0))).toMatchObject({
+            statementInCents: 0,
+            unbilledInCents: 60_000,
         });
     });
 });

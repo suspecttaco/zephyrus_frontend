@@ -480,10 +480,10 @@ describe("textos del tablero", () => {
         expect(DASHBOARD_TEXTS.greeting("Ana")).toBe("Hola, Ana");
         expect(DASHBOARD_TEXTS.updatedAt("12:05")).toBe("Actualizado a las 12:05");
         expect(DASHBOARD_TEXTS.owesMonthNote).toBe(
-            "Lo que vence este mes: tarjetas con fecha límite en el mes o sin fecha, y lo que debes en hogares.",
+            "Lo pendiente del último corte de tus tarjetas, aunque venza el mes siguiente, lo gastado después del corte y lo que debes en hogares.",
         );
         expect(DASHBOARD_TEXTS.balanceNote).toBe(
-            "Lo que te deben hoy menos lo que vence este mes; es una cifra orientativa.",
+            "Lo que te deben hoy menos lo que debes este mes; es una cifra orientativa.",
         );
         expect(DASHBOARD_TEXTS.upcomingTruncated).toBe("Se muestran los primeros 50 pagos; acota la ventana.");
         expect(DASHBOARD_TEXTS.upcomingEmpty(7)).toBe("Sin pagos en los próximos 7 días");

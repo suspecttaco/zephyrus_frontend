@@ -7,6 +7,12 @@ import { BLOCK, BLOCK_TITLE, TEXT_LINK_LARGE } from "./dashboard-styles";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
 import { buildOwesMonth, monthSplit } from "./owes-month";
 
+function rows(entries: [id: string, valueId: string, label: string, cents: number][]) {
+    return entries
+        .filter(([, , , cents]) => cents > 0)
+        .map(([id, valueId, label, cents]) => ({ id, valueId, label, cents }));
+}
+
 @Component({
     selector: "zx-dashboard-month-total",
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,46 +48,63 @@ import { buildOwesMonth, monthSplit } from "./owes-month";
             <div
                 class="flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-sm md:gap-2 md:pt-2 md:text-sm"
             >
-                @if (month().installments; as installments) {
-                    <zx-dashboard-owes-installments [view]="installments" />
+                @if (parts().length > 0) {
+                    <div class="flex flex-col gap-gutter-sm md:gap-2">
+                        @for (row of parts(); track row.id) {
+                            <div
+                                class="flex items-center justify-between gap-gutter-sm md:gap-2"
+                                [attr.data-testid]="row.id + '-line'"
+                            >
+                                <span class="font-body text-body-md font-normal text-on-surface-variant md:text-sm">{{
+                                    row.label
+                                }}</span>
+                                <span
+                                    class="rounded-sm font-mono text-mono-md tabular-nums whitespace-nowrap text-on-surface md:text-sm md:font-medium"
+                                    [zxValueFlash]="row.cents"
+                                    [attr.data-testid]="row.valueId"
+                                    >{{ row.cents | zxMoney }}</span
+                                >
+                            </div>
+                        }
+                    </div>
                 }
-                @if (month().householdsInCents > 0) {
+                @if (cardRows().length > 0) {
                     <div
-                        class="flex items-center justify-between gap-gutter-sm md:gap-2"
-                        data-testid="owes-households-line"
+                        class="flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-sm md:gap-2 md:pt-2"
+                        role="group"
+                        aria-labelledby="dash-month-cards"
+                        data-testid="owes-cards-split"
                     >
-                        <span class="font-body text-body-md font-normal text-on-surface-variant md:text-sm">{{
-                            texts.owesMonthHouseholds
-                        }}</span>
-                        <span
-                            class="rounded-sm font-mono text-mono-md tabular-nums whitespace-nowrap text-on-surface md:text-sm md:font-medium"
-                            data-testid="owes-households-total"
-                            >{{ month().householdsInCents | zxMoney }}</span
+                        <h3
+                            id="dash-month-cards"
+                            class="m-0 font-body text-body-md font-normal text-on-surface-variant md:text-sm"
                         >
+                            {{ texts.owesCardsSplit }}
+                        </h3>
+                        @for (row of cardRows(); track row.id) {
+                            <div
+                                class="flex items-center justify-between gap-gutter-sm pl-gutter-md md:gap-2"
+                                [attr.data-testid]="row.id + '-line'"
+                            >
+                                <span class="font-body text-body-md font-normal text-on-surface-variant md:text-sm">{{
+                                    row.label
+                                }}</span>
+                                <span
+                                    class="rounded-sm font-mono text-mono-md tabular-nums whitespace-nowrap text-on-surface md:text-sm md:font-medium"
+                                    [zxValueFlash]="row.cents"
+                                    [attr.data-testid]="row.valueId"
+                                    >{{ row.cents | zxMoney }}</span
+                                >
+                            </div>
+                        }
                     </div>
                 }
-                @if (split().ownShareInCents > 0) {
-                    <div class="flex items-center justify-between gap-gutter-sm md:gap-2" data-testid="owes-own-line">
-                        <span class="font-body text-body-md font-normal text-on-surface-variant md:text-sm">{{
-                            texts.cardOwnShare
-                        }}</span>
-                        <span
-                            class="rounded-sm font-mono text-mono-md tabular-nums whitespace-nowrap text-on-surface md:text-sm md:font-medium"
-                            data-testid="owes-own"
-                            >{{ split().ownShareInCents | zxMoney }}</span
-                        >
-                    </div>
-                }
-                @if (split().owedToMeInCents > 0) {
-                    <div class="flex items-center justify-between gap-gutter-sm md:gap-2" data-testid="owes-owed-line">
-                        <span class="font-body text-body-md font-normal text-on-surface-variant md:text-sm">{{
-                            texts.cardOwed
-                        }}</span>
-                        <span
-                            class="rounded-sm font-mono text-mono-md tabular-nums whitespace-nowrap text-on-surface md:text-sm md:font-medium"
-                            data-testid="owes-owed"
-                            >{{ split().owedToMeInCents | zxMoney }}</span
-                        >
+                @if (month().installments; as installments) {
+                    <div
+                        class="border-outline-variant"
+                        [class]="parts().length > 0 ? 'border-t pt-gutter-sm md:pt-2' : ''"
+                    >
+                        <zx-dashboard-owes-installments [view]="installments" />
                     </div>
                 }
                 <div class="flex items-center justify-between gap-gutter-sm md:gap-2">
@@ -130,6 +153,22 @@ export class DashboardMonthTotalComponent {
     protected readonly title = BLOCK_TITLE;
     protected readonly month = computed(() => buildOwesMonth(this.summary()));
     protected readonly split = computed(() => monthSplit(this.summary()));
+    protected readonly parts = computed(() => {
+        const split = this.split();
+        return rows([
+            ["owes-statement", "owes-statement", this.texts.owesStatementPart, split.statementInCents],
+            ["owes-unbilled", "owes-unbilled", this.texts.owesUnbilledPart, split.unbilledInCents],
+            ["owes-nocutoff", "owes-nocutoff", this.texts.owesNoCutOffPart, split.noStatementInCents],
+            ["owes-households", "owes-households-total", this.texts.owesMonthHouseholds, split.householdsInCents],
+        ]);
+    });
+    protected readonly cardRows = computed(() => {
+        const split = this.split();
+        return rows([
+            ["owes-own", "owes-own", this.texts.cardOwnShare, split.ownShareInCents],
+            ["owes-owed", "owes-owed", this.texts.cardOwed, split.owedToMeInCents],
+        ]);
+    });
     protected readonly net = computed(() => this.summary().netInCents);
     protected readonly label = computed(() => monthLabel(this.summary().month));
     protected readonly icon = computed(() =>

@@ -89,7 +89,7 @@ export function settledCard(patch: Partial<DashboardCard> = {}): DashboardCard {
         availableCreditInCents: 817_517,
         installmentDebtInCents: 0,
         totalDebtInCents: 182_483,
-        dueThisMonthInCents: 0,
+        dueThisMonthInCents: 182_483,
         ownShareInCents: 182_483,
         statementCutOffDate: "2026-12-06",
         statementDueDate: "2026-12-26",

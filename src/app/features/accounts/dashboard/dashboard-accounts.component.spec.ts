@@ -160,14 +160,14 @@ describe("DashboardAccountsComponent: estado cerrado de las tarjetas", () => {
         expect(oro?.querySelector("[data-testid='card-cutoffs-link']")).not.toBeNull();
     });
 
-    it("«este mes» de Crédito suma el payable del mes con el vencido incluido y no el de payable 0", () => {
+    it("«este mes» de Crédito suma lo que se debe: estado, vencido y lo gastado después del corte", () => {
         const cards = [
             payableCard({ accountId: VISA }),
             overdueCard({ accountId: ORO, name: "Oro" }),
             settledCard({ accountId: "otra" }),
         ];
         const v = setup(twoCards(), cards);
-        expect(spacedText(query(v.el, "[data-testid='credit-heading']"))).toBe("· 25% usado ($3,400.00 este mes)");
+        expect(spacedText(query(v.el, "[data-testid='credit-heading']"))).toBe("· 25% usado ($5,224.83 este mes)");
     });
 });
 
