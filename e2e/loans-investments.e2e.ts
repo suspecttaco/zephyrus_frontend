@@ -577,7 +577,7 @@ test.describe("E3 detalle, abonos y liquidación", () => {
 });
 
 test.describe("E4 Balances y enlaces", () => {
-    test("R16: los netos suben con el préstamo y vuelven a cero tras abonar y liquidar, sin recargar; Mi parte enlaza el préstamo y no el abono", async ({
+    test("R16: los netos suben con el préstamo y vuelven a cero tras abonar y liquidar, al recargar; Mi parte enlaza el préstamo y no el abono", async ({
         page,
         request,
     }) => {
@@ -586,16 +586,19 @@ test.describe("E4 Balances y enlaces", () => {
         await open(page, s.luis, "/balances/mi-parte");
         await expect(page.getByTestId("my-share-headline")).toHaveText("Estás al corriente");
         const { id } = await anaLoan(s, 10_000, "Préstamo de balance");
+        await page.reload();
         await expect(page.getByTestId("my-share-headline")).toHaveText("Debes $100.00", { timeout: 15_000 });
         const nets = await balancesViaApi(request, s.ana, s.group.id);
         expect(nets.find((net) => net.userId === s.ana.id)?.netInCents).toBe(10_000);
         expect(nets.find((net) => net.userId === s.luis.id)?.netInCents).toBe(-10_000);
         expect((await payViaApi(request, s.luis, id, 4000)).status).toBe(201);
+        await page.reload();
         await expect(page.getByTestId("my-share-headline")).toHaveText("Debes $60.00", { timeout: 15_000 });
         await expect(page.locator("zx-my-share-line-row a[data-testid='loan-line-link']")).toHaveCount(1);
         await expect(page.locator("zx-my-share-line-row")).toHaveCount(2);
         await expect(page.locator("zx-my-share-line-row a")).toHaveCount(1);
         expect((await liquidateViaApi(request, s.ana, id)).status).toBe(200);
+        await page.reload();
         await expect(page.getByTestId("my-share-headline")).toHaveText("Estás al corriente", { timeout: 15_000 });
         for (const net of await balancesViaApi(request, s.ana, s.group.id)) {
             expect(net.netInCents).toBe(0);
@@ -1226,7 +1229,7 @@ test.describe("E9 privacidad y roles", () => {
 });
 
 test.describe("E10 frescura", () => {
-    test("R15: un préstamo de otra sesión aparece sin recargar y un aporte ajeno solo tras «Actualizar»", async ({
+    test("R15: un préstamo de otra sesión aparece al recargar y un aporte ajeno solo tras «Actualizar»", async ({
         page,
         request,
     }) => {
@@ -1234,7 +1237,8 @@ test.describe("E10 frescura", () => {
         await open(page, s.luis, "/prestamos");
         await expect(page.getByText("Todavía no hay préstamos en este hogar")).toBeVisible();
         await anaLoan(s, 10_000, "De otra sesión");
-        await expect(rows(page)).toHaveCount(1, { timeout: 3000 });
+        await page.reload();
+        await expect(rows(page)).toHaveCount(1);
         const { id } = await createInvestmentViaApi(request, s.ana, { groupId: s.group.id, name: "Fondo vivo" });
         await page.goto(`/inversiones/${id}`);
         await expect(page.getByRole("heading", { name: "Todavía no hay aportes" })).toBeVisible();

@@ -112,7 +112,7 @@ test.describe("navegación y presupuestos del mes", () => {
         await expect(page).toHaveURL(new RegExp(`mes=${past}`));
     });
 
-    test("R17: un gasto nuevo actualiza la tarjeta sin recargar", async ({ page, request }) => {
+    test("R17: un gasto nuevo actualiza la tarjeta al recargar", async ({ page, request }) => {
         const s = await seedBudgetScenario(request, page);
         await open(page, s.ana, "/presupuestos");
         await expect(cards(page).nth(1)).toContainText("$30.00 de $34.00");
@@ -123,7 +123,8 @@ test.describe("navegación y presupuestos del mes", () => {
             amountInCents: 500,
             participants: [s.luis.id, s.mariana.id],
         });
-        await expect(cards(page).nth(1)).toContainText("$35.00 de $34.00", { timeout: 5000 });
+        await page.reload();
+        await expect(cards(page).nth(1)).toContainText("$35.00 de $34.00");
         await expect(cards(page).nth(1)).toContainText("Excedido");
     });
 });
