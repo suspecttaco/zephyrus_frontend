@@ -22,6 +22,7 @@ import { ACCOUNT_TEXTS } from "../accounts-texts";
 import { owedOf } from "../own-vs-owed";
 import { CardStatementComponent } from "./card-statement.component";
 import { cutOffChip, installmentsUpToFollowingCutOff, plainMoney, type StatementView } from "./card-model";
+import { ownCycleShare, type CycleOwed } from "./card-own-share";
 import { CardTabsComponent } from "./card-tabs.component";
 import { CARD_TEXTS } from "./card-texts";
 
@@ -307,28 +308,35 @@ const WARNING_PERCENT = 90;
                             >{{ owed() | zxMoney }}</span
                         >
                     </div>
-                    @if (owed() > 0) {
-                        <div class="flex flex-col gap-gutter-xs" data-testid="own-card">
-                            <div class="flex items-baseline justify-between gap-gutter-sm">
-                                <span class="font-label text-label-md text-on-surface-variant">{{
-                                    texts.ownShare
-                                }}</span>
-                                <span
-                                    class="rounded-sm font-mono text-mono-md text-on-surface tabular-nums"
-                                    [zxValueFlash]="own()"
-                                    [zxValueFlashKey]="data().accountId + ':own'"
-                                    data-testid="own-amount"
-                                    >{{ own() | zxMoney }}</span
+                    @if (own() !== null || owed() > 0) {
+                        <div class="flex flex-col gap-gutter-xs">
+                            @if (own() !== null) {
+                                <div
+                                    class="zx-content-in flex items-baseline justify-between gap-gutter-sm"
+                                    data-testid="own-card"
                                 >
-                            </div>
-                            <a
-                                class="w-fit rounded font-label text-label-md text-primary underline-offset-2 hover:underline"
-                                [class]="focus"
-                                routerLink="/contactos/deudas"
-                                [queryParams]="{ cuenta: data().accountId }"
-                                data-testid="owed-debts-link"
-                                >{{ texts.viewAccountDebts }}<span class="sr-only"> ({{ data().name }})</span></a
-                            >
+                                    <span class="font-label text-label-md text-on-surface-variant">{{
+                                        cardTexts.ownShareCycle
+                                    }}</span>
+                                    <span
+                                        class="rounded-sm font-mono text-mono-md text-on-surface tabular-nums"
+                                        [zxValueFlash]="own()"
+                                        [zxValueFlashKey]="data().accountId + ':own'"
+                                        data-testid="own-amount"
+                                        >{{ own() | zxMoney }}</span
+                                    >
+                                </div>
+                            }
+                            @if (owed() > 0) {
+                                <a
+                                    class="w-fit rounded font-label text-label-md text-primary underline-offset-2 hover:underline"
+                                    [class]="focus"
+                                    routerLink="/contactos/deudas"
+                                    [queryParams]="{ cuenta: data().accountId }"
+                                    data-testid="owed-debts-link"
+                                    >{{ texts.viewAccountDebts }}<span class="sr-only"> ({{ data().name }})</span></a
+                                >
+                            }
                         </div>
                     }
                     <div
@@ -460,6 +468,7 @@ export class CardHeaderComponent {
 
     readonly data = input.required<AccountSummary>();
     readonly statement = input<StatementView | null>(null);
+    readonly cycleOwed = input<CycleOwed | null>(null);
     readonly canWrite = input(false);
     readonly view = input.required<string>();
     readonly installmentsCount = input(0);
@@ -494,7 +503,10 @@ export class CardHeaderComponent {
             this.data().nextInstallmentsTotalInCents,
         ),
     );
-    protected readonly own = computed(() => Math.max(this.data().ownShareInCents ?? 0, 0));
+    protected readonly own = computed(() => {
+        const owed = this.cycleOwed();
+        return owed === null ? null : ownCycleShare(this.data().balanceInCents, owed);
+    });
     // Pagar se ofrece con por pagar del estado cerrado o con deuda cargada del ciclo abierto; el aviso de vencimiento sigue solo con por pagar.
     protected readonly canPay = computed(() => this.statement()?.owes === true || this.charged() > 0);
     protected readonly limit = computed(() => formatMoney(this.data().creditLimitInCents ?? 0));

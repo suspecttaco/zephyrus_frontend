@@ -1,5 +1,6 @@
 import { ApiError, availableInCentsOf, describeApiError, isFundsErrorCode, type components } from "@app/core/api";
 import { centsToInput, civilNoonIso, formatMoney, parseMoney, todayCivil } from "@app/shared";
+import { postedRangeError } from "../recurring/recurring-model";
 import { MOVEMENT_TEXTS } from "./movements-texts";
 
 export type Movement = components["schemas"]["Movement"];
@@ -141,9 +142,15 @@ export interface MovementFormValue {
     destinationId: string;
     category: string;
     date: string;
+    postedDate: string;
 }
 
-export function buildCreateBody(value: MovementFormValue, now: Date, timeZone: string | undefined): CreateMovementBody {
+export function buildCreateBody(
+    value: MovementFormValue,
+    now: Date,
+    timeZone: string | undefined,
+    postedVisible = false,
+): CreateMovementBody {
     const amountInCents = parseMoney(value.amount);
     if (amountInCents === null) {
         throw new RangeError("buildCreateBody: monto no válido");
@@ -159,6 +166,9 @@ export function buildCreateBody(value: MovementFormValue, now: Date, timeZone: s
     }
     if (value.date !== todayCivil(now, timeZone)) {
         body.date = civilNoonIso(value.date, timeZone);
+    }
+    if (postedVisible && value.postedDate !== "") {
+        body.postedDate = value.postedDate;
     }
     return body;
 }
@@ -187,8 +197,9 @@ export function fundsMessage(error: ApiError, accountName: string | null): Confl
     };
 }
 
-export function hiddenFields(type: MovementType): readonly string[] {
-    return type === "TRANSFER" ? ["category"] : ["destinationAccountId"];
+export function hiddenFields(type: MovementType, postedVisible = false): readonly string[] {
+    const hidden = type === "TRANSFER" ? ["category"] : ["destinationAccountId"];
+    return postedVisible ? hidden : [...hidden, "postedDate"];
 }
 
 export function toFormValue(movement: Movement, timeZone: string | undefined): MovementFormValue {
@@ -200,6 +211,7 @@ export function toFormValue(movement: Movement, timeZone: string | undefined): M
         destinationId: movement.destinationAccountId ?? "",
         category: movement.category ?? "",
         date: todayCivil(new Date(movement.date), timeZone),
+        postedDate: movement.postedDate?.slice(0, 10) ?? "",
     };
 }
 
@@ -207,6 +219,7 @@ export function buildUpdateBody(
     value: MovementFormValue,
     original: Movement,
     timeZone: string | undefined,
+    postedVisible = false,
 ): UpdateMovementBody {
     const amountInCents = parseMoney(value.amount);
     if (amountInCents === null) {
@@ -223,8 +236,17 @@ export function buildUpdateBody(
         date: unchangedDay ? original.date : civilNoonIso(value.date, timeZone),
         category: transfer ? null : (categoryFromValue(value.category) ?? null),
         destinationAccountId: transfer ? value.destinationId : null,
-        postedDate: transfer ? null : original.postedDate,
+        postedDate: postedVisible ? value.postedDate || null : hiddenPostedDate(value, original),
     };
+}
+
+// Sin campo a la vista no se arrastra un asiento que el servidor rechazaría o que era de otra cuenta.
+function hiddenPostedDate(value: MovementFormValue, original: Movement): string | null {
+    const posted = original.postedDate;
+    if (posted === null || value.type === "TRANSFER" || value.originId !== original.accountId) {
+        return null;
+    }
+    return postedRangeError(value.date, posted.slice(0, 10)) === null ? posted : null;
 }
 
 export interface MovementEditPolicy {

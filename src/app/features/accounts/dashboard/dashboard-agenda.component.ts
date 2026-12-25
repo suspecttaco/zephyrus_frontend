@@ -21,7 +21,7 @@ import {
     TIME_ZONE,
     type ChipOption,
 } from "@app/shared";
-import { buildAgenda, type AgendaRow, type CutoffAmount } from "./agenda-model";
+import { buildAgenda, type AgendaRow } from "./agenda-model";
 import { DashboardSegmentedComponent } from "./dashboard-segmented.component";
 import { WINDOW_DAYS, type DashboardSummary, type WindowDays } from "./dashboard-model";
 import {
@@ -215,7 +215,6 @@ export class DashboardAgendaComponent {
     readonly summary = input.required<DashboardSummary>();
     readonly days = input.required<WindowDays>();
     readonly canWrite = input(false);
-    readonly amounts = input<ReadonlyMap<string, CutoffAmount>>(new Map());
     readonly daysChanged = output<WindowDays>();
 
     private readonly now = inject(NOW);
@@ -229,12 +228,8 @@ export class DashboardAgendaComponent {
     protected readonly noticeBadge = NOTICE_BADGE;
     protected readonly selected = computed(() => String(this.days()));
     protected readonly agenda = computed(() =>
-        buildAgenda(
-            this.summary(),
-            this.days(),
-            this.canWrite(),
-            (iso) => formatDate(iso, { now: this.now(), timeZone: this.timeZone }, "day"),
-            this.amounts(),
+        buildAgenda(this.summary(), this.days(), this.canWrite(), (iso) =>
+            formatDate(iso, { now: this.now(), timeZone: this.timeZone }, "day"),
         ),
     );
     protected readonly split = computed(() => splitUpcoming(this.agenda().rows));

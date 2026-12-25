@@ -26,6 +26,7 @@ export const CARD_TEXTS = {
     totalWithInstallments: (total: string, installments: string) => `Total: ${total} (${installments} a meses)`,
     owedToMeCard: "Te deben de esta tarjeta",
     owedToMeShort: "Te deben",
+    ownShareCycle: "Tu parte de este ciclo",
     installmentsNextCutOff: "Mensualidades próximo corte",
     nextCutOffShort: "Próx. corte",
     usageValue: (percent: number) => `${String(percent)} %`,

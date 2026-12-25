@@ -208,16 +208,18 @@ export function defaultPostedDate(paidDate: string, processingDays: number): str
     return addCivilDays(paidDate, processingDays);
 }
 
-export function postedRangeError(paidDate: string, postedDate: string): string | null {
+export function postedRangeError(
+    paidDate: string,
+    postedDate: string,
+    rangeMessage: string = RECURRING_TEXTS.postedRange,
+): string | null {
     if (!isCivilDate(postedDate)) {
         return RECURRING_TEXTS.postedInvalid;
     }
     if (!isCivilDate(paidDate)) {
         return null;
     }
-    return postedDate < paidDate || postedDate > addCivilDays(paidDate, POSTED_MAX_DAYS)
-        ? RECURRING_TEXTS.postedRange
-        : null;
+    return postedDate < paidDate || postedDate > addCivilDays(paidDate, POSTED_MAX_DAYS) ? rangeMessage : null;
 }
 
 export interface BalancePreview {

@@ -9,8 +9,7 @@ import { AuthService } from "@app/core/auth";
 import { HeaderRefresh, ModalOutcome, NOW, TIME_ZONE, setFormat } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { DashboardPageComponent } from "./dashboard-page.component";
-import { card, emptySummary, fullSummary, ORO, upcoming, VISA } from "./dashboard-fixtures";
-import { cycleView, totals } from "../cutoffs/cutoff-fixtures";
+import { card, emptySummary, fullSummary, upcoming } from "./dashboard-fixtures";
 import type { DashboardSummary } from "./dashboard-model";
 
 const URL = "/api/v1/tablero";
@@ -387,78 +386,22 @@ describe("DashboardPageComponent: actualizar y ventana", () => {
 });
 
 describe("DashboardPageComponent: importe de los cortes", () => {
-    const withCards = (cards: ReturnType<typeof card>[]) => {
+    it("pone la deuda cargada en la fila de corte sin pedir ningún ciclo y la actualiza con el tablero", async () => {
         const base = fullSummary();
-        return { ...base, owes: { ...base.owes, cards } };
-    };
-    const cycle = (cents: number, status: "CURRENT" | "CLOSED" = "CURRENT") =>
-        cycleView({
-            cycle: {
-                cutOffDate: "2026-12-15",
-                startDate: "2026-11-15",
-                endDate: "2026-12-14",
-                paymentDueDate: null,
-                status,
-            },
-            totals: totals({ cycleTotalInCents: cents }),
+        const withUsed = (usedCreditInCents: number) => ({
+            ...base,
+            owes: { ...base.owes, cards: [card({ usedCreditInCents })] },
         });
-
-    it("tras pintar el tablero pide el ciclo de la tarjeta con corte en la ventana y pone el importe estimado en su fila", async () => {
         const v = await open();
-        await v.respond(v.one(), withCards([card()]));
-        const [request] = v.cycles();
-        expect(request.request.url).toBe(`/api/v1/cuentas/${VISA}/ciclos`);
-        expect(request.request.params.get("limit")).toBe("1");
-        request.flush(cycle(150_000));
-        await settle(v.fixture);
-        const row = query(v.el, "zx-dashboard-agenda [data-kind='CUTOFF']");
-        expect(query(row, "[data-testid='agenda-amount']").textContent.trim()).toBe("$1,500.00");
-        expect(query(row, "[data-testid='agenda-estimated']").textContent.trim()).toBe("estimado");
-    });
-
-    it("pide solo las cuatro tarjetas con el corte más cercano y un fallo deja esa fila sin importe", async () => {
-        const v = await open();
-        const many = ["a", "b", "c", "d", "e"].map((id, index) =>
-            card({ accountId: id, name: id.toUpperCase(), nextCutOffDate: "2026-12-20", daysUntilCutOff: index + 1 }),
-        );
-        await v.respond(v.one(), withCards(many));
-        const requests = v.cycles();
-        expect(requests.map((r) => r.request.url.split("/")[4])).toEqual(["a", "b", "c", "d"]);
-        requests[0].flush(
-            { error: { code: "internal_server_error", message: "x" } },
-            { status: 500, statusText: "err" },
-        );
-        requests.slice(1).forEach((r) => {
-            r.flush(cycle(1_000));
-        });
-        await settle(v.fixture);
-        const rows = [...v.el.querySelectorAll("zx-dashboard-agenda [data-kind='CUTOFF']")];
-        expect(rows).toHaveLength(5);
-        expect(rows[0].querySelector("[data-testid='agenda-amount']")).toBeNull();
-        expect(rows[1].querySelector("[data-testid='agenda-amount']")).not.toBeNull();
-        expect(rows[4].querySelector("[data-testid='agenda-amount']")).toBeNull();
-    });
-
-    it("cambiar el horizonte con las mismas tarjetas no vuelve a pedir los ciclos", async () => {
-        const v = await open();
-        await v.respond(v.one(), withCards([card()]));
-        expect(v.cycles()).toHaveLength(1);
-        await v.press("7 días");
-        await settle(v.fixture);
+        await v.respond(v.one(), withUsed(250_000));
+        const amount = () =>
+            query(v.el, "zx-dashboard-agenda [data-kind='CUTOFF'] [data-testid='agenda-amount']").textContent.trim();
+        expect(amount()).toBe("$2,500.00");
         expect(v.cycles()).toHaveLength(0);
-    });
-
-    it("un ciclo cerrado se muestra sin «estimado» y sin tarjetas en la ventana no se pide nada", async () => {
-        const v = await open();
-        await v.respond(v.one(), withCards([card({ accountId: ORO })]));
-        v.cycles()[0].flush(cycle(90_000, "CLOSED"));
-        await settle(v.fixture);
-        expect(v.el.querySelector("[data-testid='agenda-estimated']")).toBeNull();
-        TestBed.resetTestingModule();
-        document.body.replaceChildren();
-        const none = await open("/?dias=7");
-        await none.respond(none.one(), withCards([card({ nextCutOffDate: "2027-01-20", daysUntilCutOff: 39 })]));
-        expect(none.cycles()).toHaveLength(0);
+        await v.refresh();
+        await v.respond(v.one(), withUsed(100_000));
+        expect(amount()).toBe("$1,000.00");
+        expect(v.cycles()).toHaveLength(0);
     });
 });
 

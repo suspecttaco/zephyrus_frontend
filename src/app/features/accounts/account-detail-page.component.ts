@@ -9,6 +9,8 @@ import { isCredit, type AccountSummary } from "./account-model";
 import { AccountRemoval } from "./account-removal.service";
 import { AccountsApi } from "./accounts-api.service";
 import { CardDetailComponent } from "./card/card-detail.component";
+import type { CycleOwed } from "./card/card-own-share";
+import { CardOwnShare } from "./card/card-own-share.service";
 import type { CardCutoff } from "./cutoffs/cutoff-model";
 import { CutoffsApi } from "./cutoffs/cutoffs-api.service";
 import { ACCOUNT_TEXTS } from "./accounts-texts";
@@ -57,6 +59,7 @@ const ICON_LINK =
                         class="mx-auto w-full max-w-[69rem]"
                         [data]="data"
                         [statementSource]="cutoffRow()"
+                        [cycleOwed]="cycleOwed()"
                         [canWrite]="canWrite()"
                         [reloadToken]="reloads()"
                         (remove)="confirmRemove()"
@@ -99,6 +102,7 @@ const ICON_LINK =
 export class AccountDetailPageComponent {
     private readonly api = inject(AccountsApi);
     private readonly cutoffs = inject(CutoffsApi);
+    private readonly ownShare = inject(CardOwnShare);
     private readonly auth = inject(AuthService);
     private readonly removal = inject(AccountRemoval);
     private readonly router = inject(Router);
@@ -112,6 +116,7 @@ export class AccountDetailPageComponent {
     protected readonly summary = signal<AccountSummary | null>(null);
     // `AccountSummary` no trae el estado de cuenta cerrado: sale de la fila de la cuenta en `GET /cuentas/cortes`; sin ella la vista no se bloquea.
     protected readonly cutoffRow = signal<CardCutoff | null>(null);
+    protected readonly cycleOwed = signal<CycleOwed | null>(null);
     protected readonly reloads = signal(0);
     protected readonly error = signal<unknown>(null);
     protected readonly notFound = computed(() => {
@@ -158,11 +163,13 @@ export class AccountDetailPageComponent {
         const current = ++this.attempt;
         this.error.set(null);
         this.summary.set(null);
+        this.cycleOwed.set(null);
         try {
             const data = await firstValueFrom(this.api.summary(this.accountId));
             if (current === this.attempt) {
                 this.summary.set(data);
                 void this.loadCutoffRow(data, current);
+                void this.loadCycleOwed(data, current);
             }
         } catch (error) {
             if (current === this.attempt) {
@@ -173,11 +180,13 @@ export class AccountDetailPageComponent {
 
     protected async refreshSummary(): Promise<void> {
         const current = ++this.attempt;
+        this.cycleOwed.set(null);
         try {
             const data = await firstValueFrom(this.api.summary(this.accountId));
             if (current === this.attempt) {
                 this.summary.set(data);
                 void this.loadCutoffRow(data, current);
+                void this.loadCycleOwed(data, current);
             }
         } catch {
             return;
@@ -198,6 +207,16 @@ export class AccountDetailPageComponent {
             if (attempt === this.attempt) {
                 this.cutoffRow.set(null);
             }
+        }
+    }
+
+    private async loadCycleOwed(data: AccountSummary, attempt: number): Promise<void> {
+        if (!isCredit(data.type) || data.cutOffDay === null) {
+            return;
+        }
+        const owed = await firstValueFrom(this.ownShare.load(data.accountId));
+        if (attempt === this.attempt) {
+            this.cycleOwed.set(owed);
         }
     }
 

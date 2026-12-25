@@ -9,6 +9,7 @@ import { CardHeaderComponent } from "./card-header.component";
 import { CardInstallmentsTabComponent } from "./card-installments-tab.component";
 import { CardPaymentsTabComponent } from "./card-payments-tab.component";
 import { statementView, type StatementView } from "./card-model";
+import type { CycleOwed } from "./card-own-share";
 import type { StatementSource } from "../statement-payable";
 
 const VIEWS: readonly CycleView[] = ["ciclo", "plazos", "pagos"];
@@ -39,6 +40,7 @@ const VIEWS: readonly CycleView[] = ["ciclo", "plazos", "pagos"];
             class="zx-item-in"
             [data]="data()"
             [statement]="statement()"
+            [cycleOwed]="cycleOwed()"
             [canWrite]="canWrite()"
             [view]="params().view"
             [installmentsCount]="data().pendingInstallments.length"
@@ -115,6 +117,7 @@ export class CardDetailComponent {
 
     readonly data = input.required<AccountSummary>();
     readonly statementSource = input<Partial<StatementSource> | null>(null);
+    readonly cycleOwed = input<CycleOwed | null>(null);
     readonly canWrite = input(false);
     readonly reloadToken = input(0);
     readonly remove = output();

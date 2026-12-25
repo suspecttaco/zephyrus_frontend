@@ -44,6 +44,7 @@ import {
 import { firstValueFrom } from "rxjs";
 import { isCredit, type Account } from "../account-model";
 import { AccountsApi } from "../accounts-api.service";
+import { postedRangeError } from "../recurring/recurring-model";
 import { AccountChoiceGroupComponent } from "./account-choice-group.component";
 import { MovementFormSkeletonComponent } from "./movement-form-skeleton.component";
 import {
@@ -227,6 +228,19 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         </div>
                         <zx-date-field [label]="texts.date" [formField]="movementForm.date" />
                     </div>
+                    <div class="grid empty:hidden" data-testid="posted-panel">
+                        @if (postedVisible()) {
+                            <div [class]="postedPanelClass()" (animate.leave)="leaveBackward($event)">
+                                <div class="flex min-h-0 flex-col">
+                                    <zx-date-field
+                                        [label]="texts.postedDate"
+                                        [hint]="texts.postedHint"
+                                        [formField]="movementForm.postedDate"
+                                    />
+                                </div>
+                            </div>
+                        }
+                    </div>
                 </form>
             }
             @if (showForm()) {
@@ -292,6 +306,7 @@ export class MovementFormDialogComponent {
         destinationId: "",
         category: "",
         date: "",
+        postedDate: "",
     });
     protected readonly movementForm = form(this.model, (path) => {
         disabled(path.type, { when: () => this.policy().descriptionOnly });
@@ -325,11 +340,29 @@ export class MovementFormDialogComponent {
         validate(path.date, ({ value }) =>
             isCivilDate(value()) ? undefined : { kind: "date", message: MOVEMENT_TEXTS.dateInvalid },
         );
+        validate(path.postedDate, ({ value, valueOf }) => {
+            if (!this.postedVisible() || value() === "") {
+                return undefined;
+            }
+            const message = postedRangeError(valueOf(path.date), value(), MOVEMENT_TEXTS.postedRange);
+            return message === null ? undefined : { kind: "postedDate", message };
+        });
     });
 
     protected readonly accountList = computed(() => this.accounts() ?? []);
     protected readonly type = computed(() => this.model().type);
     protected readonly isTransfer = computed(() => this.type() === "TRANSFER");
+    protected readonly postedVisible = computed(() => {
+        const { originId } = this.model();
+        const origin = this.accountList().find((account) => account.id === originId);
+        return (
+            origin !== undefined &&
+            isCredit(origin.type) &&
+            origin.cutOffDay !== null &&
+            !this.isTransfer() &&
+            !this.policy().descriptionOnly
+        );
+    });
     protected readonly canTransfer = computed(() => this.accountList().length >= 2);
     protected readonly typeOptions = computed<SegmentedOption[]>(() =>
         MOVEMENT_TYPES.map((value) => ({
@@ -382,6 +415,9 @@ export class MovementFormDialogComponent {
     );
     // El primer pintado no anima: solo los cambios de tipo posteriores.
     protected readonly panelClass = computed(() => paneClass(this.animate() ? "forward" : null));
+    // Aparte del resto: elegir otra cuenta no debe volver a animar los paneles que ya estaban.
+    private readonly animatePosted = signal(false);
+    protected readonly postedPanelClass = computed(() => paneClass(this.animatePosted() ? "forward" : null));
 
     constructor() {
         let seenType = false;
@@ -395,6 +431,19 @@ export class MovementFormDialogComponent {
                     this.animate.set(true);
                 }
                 seenType = true;
+            });
+        });
+        let seenPosted = false;
+        effect(() => {
+            this.postedVisible();
+            if (this.accounts() === null) {
+                return;
+            }
+            untracked(() => {
+                if (seenPosted) {
+                    this.animatePosted.set(true);
+                }
+                seenPosted = true;
             });
         });
         effect(() => {
@@ -485,6 +534,7 @@ export class MovementFormDialogComponent {
             destinationId: "",
             category: "",
             date: todayCivil(this.now(), this.timeZone),
+            postedDate: "",
         };
     }
 
@@ -509,11 +559,18 @@ export class MovementFormDialogComponent {
         try {
             if (this.editing && original !== null) {
                 saved = await firstValueFrom(
-                    this.api.update(original.accountId, original.id, buildUpdateBody(value, original, this.timeZone)),
+                    this.api.update(
+                        original.accountId,
+                        original.id,
+                        buildUpdateBody(value, original, this.timeZone, this.postedVisible()),
+                    ),
                 );
             } else {
                 saved = await firstValueFrom(
-                    this.api.create(value.originId, buildCreateBody(value, this.now(), this.timeZone)),
+                    this.api.create(
+                        value.originId,
+                        buildCreateBody(value, this.now(), this.timeZone, this.postedVisible()),
+                    ),
                 );
             }
         } catch (error) {
@@ -575,7 +632,7 @@ export class MovementFormDialogComponent {
         }
         if (error.status === 400 && error.details.length > 0) {
             const fields = this.movementForm;
-            const hidden = hiddenFields(value.type);
+            const hidden = hiddenFields(value.type, this.postedVisible());
             // La API nombra el monto y el destino distinto al formulario (centavos y `destinationAccountId`);
             // los campos que el tipo no pinta quedan fuera para no enlazar un error a un control ausente.
             const byApiName = Object.fromEntries(
@@ -585,6 +642,7 @@ export class MovementFormDialogComponent {
                     category: fields.category,
                     destinationAccountId: fields.destinationId,
                     date: fields.date,
+                    postedDate: fields.postedDate,
                 }).filter(([name]) => !hidden.includes(name)),
             ) as unknown as FieldTree<unknown>;
             const bound = bindServerErrors(error, byApiName, MOVEMENT_MESSAGES);

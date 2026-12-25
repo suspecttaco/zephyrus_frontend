@@ -18,7 +18,7 @@ import { of } from "rxjs";
 import { query, spacedText } from "@app/testing/dom";
 import { creditSummary, ID, summary } from "./account-fixtures";
 import type { CardCutoff } from "./cutoffs/cutoff-model";
-import { cutoffWithStatement, cycleView } from "./cutoffs/cutoff-fixtures";
+import { cutoffWithStatement, cycleView, totals } from "./cutoffs/cutoff-fixtures";
 import type { AccountSummary } from "./account-model";
 import { AccountDetailPageComponent } from "./account-detail-page.component";
 import { movement, movementPage } from "./movements/movement-fixtures";
@@ -438,10 +438,67 @@ describe("AccountDetailPageComponent: tarjeta de crédito", () => {
         await settle(env.fixture);
         env.http.expectOne(CARDS_URL).flush(rows);
         await settle(env.fixture);
-        env.http.expectOne((r) => r.url === CYCLE_URL).flush(cycleView({ accountId: ID }));
+        env.http.expectOne(tabCycle).flush(cycleView({ accountId: ID }));
         await settle(env.fixture);
         return env;
     }
+
+    // La pestaña pide 20 movimientos; «Tu parte» pide 1 y se distingue por eso.
+    const tabCycle = (r: { url: string; params: { get(name: string): string | null } }) =>
+        r.url === CYCLE_URL && r.params.get("limit") !== "1";
+    const ownCycle = (r: { url: string; params: { get(name: string): string | null } }) =>
+        r.url === CYCLE_URL && r.params.get("limit") === "1";
+
+    async function answerOwn(env: ReturnType<typeof setup>, current: number, closed: number, payable: number) {
+        env.http
+            .expectOne(ownCycle)
+            .flush(cycleView({ accountId: ID, totals: totals({ owedFromChargesInCents: current }) }));
+        await settle(env.fixture);
+        env.http
+            .expectOne(ownCycle)
+            .flush(cycleView({ totals: totals({ owedFromChargesInCents: closed, payableInCents: payable }) }));
+        await settle(env.fixture);
+    }
+
+    const ownAmount = (el: HTMLElement) => el.querySelector("[data-testid='own-amount']")?.textContent.trim() ?? null;
+
+    it("«Tu parte» aparece al llegar los dos ciclos, sin cifra provisional antes", async () => {
+        const env = await openCard(creditSummary({ accountId: ID, balanceInCents: 300_000 }));
+        expect(ownAmount(env.el)).toBeNull();
+        await answerOwn(env, 50_000, 40_000, 100_000);
+        expect(ownAmount(env.el)).toBe("$2,100.00");
+    });
+
+    it("si falla el ciclo de «Tu parte» no hay fila ni aviso y la vista sigue", async () => {
+        const env = await openCard(creditSummary({ accountId: ID, owedToMeInCents: 5_000 }));
+        env.http.expectOne(ownCycle).flush({}, { status: 500, statusText: "Error" });
+        await settle(env.fixture);
+        expect(ownAmount(env.el)).toBeNull();
+        expect(env.el.querySelector("zx-error-state")).toBeNull();
+        expect(env.el.querySelector("[data-testid='owed-debts-link']")).not.toBeNull();
+    });
+
+    it("sin día de corte no pide el ciclo de «Tu parte»", async () => {
+        const env = setup();
+        env.http.expectOne(URL).flush(creditSummary({ accountId: ID, cutOffDay: null }));
+        await settle(env.fixture);
+        env.http.expectOne(CARDS_URL).flush([]);
+        env.http.expectNone(ownCycle);
+        expect(ownAmount(env.el)).toBeNull();
+    });
+
+    it.each(["movement-saved", "card-paid"] as const)("tras `%s` recalcula «Tu parte» sin recargar", async (type) => {
+        const env = await openCard(creditSummary({ accountId: ID, balanceInCents: 300_000 }));
+        await answerOwn(env, 50_000, 0, 0);
+        expect(ownAmount(env.el)).toBe("$2,500.00");
+        TestBed.inject(ModalOutcome).emit({ type, id: ID });
+        await settle(env.fixture);
+        expect(ownAmount(env.el)).toBeNull();
+        env.http.expectOne(URL).flush(creditSummary({ accountId: ID, balanceInCents: 120_000 }));
+        await settle(env.fixture);
+        await answerOwn(env, 20_000, 0, 0);
+        expect(ownAmount(env.el)).toBe("$1,000.00");
+    });
 
     it("monta la vista unificada con un solo h1, las tres pestañas y la del ciclo activa", async () => {
         const { el } = await openCard(creditSummary({ accountId: ID }));
@@ -471,7 +528,7 @@ describe("AccountDetailPageComponent: tarjeta de crédito", () => {
         await settle(env.fixture);
         expect(env.el.querySelector("zx-card-detail")).not.toBeNull();
         expect(env.el.querySelector("[data-testid='statement']")).toBeNull();
-        env.http.expectOne((r) => r.url === CYCLE_URL).flush(cycleView({ accountId: ID }));
+        env.http.expectOne(tabCycle).flush(cycleView({ accountId: ID }));
     });
 
     it("publica el nombre y el regreso a /cuentas en la cabecera móvil", async () => {

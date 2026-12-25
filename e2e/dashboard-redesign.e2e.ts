@@ -80,7 +80,7 @@ test.describe("inicio rediseñado: apertura", () => {
 });
 
 test.describe("inicio rediseñado: agenda y movimientos", () => {
-    test("la agenda lista el pago recurrente y el corte, con «Confirmar» para quien escribe y el importe del ciclo", async ({
+    test("la agenda lista el pago recurrente y el corte, con «Confirmar» para quien escribe y la deuda cargada tras un abono", async ({
         page,
         request,
     }) => {
@@ -91,7 +91,8 @@ test.describe("inicio rediseñado: agenda y movimientos", () => {
                 cycles.push(url.pathname);
             }
         });
-        const { user, visa } = await seed(page, request);
+        const { user, session, visa, nomina } = await seed(page, request);
+        await session.payCard(visa.id, { sourceAccountId: nomina.id, amountInCents: 100_000 });
         await signIn(page, user);
         const agenda = page.locator("zx-dashboard-agenda");
         await expect(agenda).toBeVisible();
@@ -99,21 +100,10 @@ test.describe("inicio rediseñado: agenda y movimientos", () => {
         await expect(agenda.getByRole("link", { name: /Confirmar/ }).first()).toBeVisible();
         const cutoff = agenda.locator("[data-kind='CUTOFF']");
         await expect(cutoff).toContainText("Corte de tarjeta Visa Oro");
-        await expect(cutoff.getByTestId("agenda-amount")).toBeVisible();
+        await expect(cutoff.getByTestId("agenda-amount")).toHaveText("$3,000.00");
         await expect(cutoff.getByTestId("agenda-estimated")).toHaveText("estimado");
-        expect(cycles).toContain(`/api/v1/cuentas/${visa.id}/ciclos`);
-    });
-
-    test("un fallo del ciclo deja la fila de corte sin importe y el tablero intacto", async ({ page, request }) => {
-        await page.route("**/api/v1/cuentas/*/ciclos*", (route) =>
-            route.fulfill({ status: 500, json: { error: { code: "internal_server_error", message: "boom" } } }),
-        );
-        const { user } = await seed(page, request);
-        await signIn(page, user);
-        const cutoff = page.locator("zx-dashboard-agenda [data-kind='CUTOFF']");
-        await expect(cutoff).toContainText("Corte de tarjeta");
-        await expect(cutoff.getByTestId("agenda-amount")).toHaveCount(0);
-        await expect(page.locator("zx-dashboard-accounts")).toBeVisible();
+        expect(cycles).toEqual([]);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
     test("el horizonte de 7 días filtra sin pedir otra vez el tablero y cada chip mide lo del mockup (32 px, 44 px en móvil)", async ({

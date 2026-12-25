@@ -1003,3 +1003,100 @@ describe("MovementFormDialogComponent: accesibilidad", () => {
         expect(v.checkedOrigin()).toContain("Ahorro");
     });
 });
+
+describe("MovementFormDialogComponent: fecha de asiento", () => {
+    const LABEL = "Fecha de asiento";
+    const RANGE = "La fecha de asiento no puede ser anterior a la del movimiento ni pasar de 30 días después.";
+    const onCard = (patch: Partial<Movement> = {}) =>
+        open({ params: { id: MOVEMENT_ID, cuenta: "a1" }, found: base({ accountId: "a3", ...patch }) });
+
+    it("aparece con su ayuda y animación al elegir una tarjeta con corte y se va con débito o transferencia", async () => {
+        const v = await open();
+        expect(v.has(LABEL)).toBe(false);
+        v.pickOrigin("Oro");
+        await settle(v.fixture);
+        expect(v.control(LABEL).value).toBe("");
+        expect(v.text()).toContain(
+            "Llénala solo si el banco la asentó después; el ciclo de tu tarjeta se cuenta por esta fecha.",
+        );
+        const pane = query(v.el, "[data-testid='posted-panel'] > div");
+        expect(pane.classList.contains("zx-pane-in-forward")).toBe(true);
+        v.pickType("Ingreso");
+        expect(v.has(LABEL)).toBe(true);
+        v.pickType("Transferencia");
+        await settle(v.fixture);
+        expect(v.has(LABEL)).toBe(false);
+        v.pickType("Egreso");
+        await settle(v.fixture);
+        expect(v.has(LABEL)).toBe(true);
+        v.pickOrigin("Cartera");
+        await settle(v.fixture);
+        expect(v.has(LABEL)).toBe(false);
+    });
+
+    it("en el primer pintado no anima y una tarjeta sin día de corte no lo muestra", async () => {
+        const shown = await onCard();
+        expect(query(shown.el, "[data-testid='posted-panel'] > div").className).not.toContain("zx-pane-in");
+        TestBed.resetTestingModule();
+        document.body.replaceChildren();
+        const none = await open({ accounts: [creditAccount({ id: "a5", name: "Sin corte", cutOffDay: null })] });
+        expect(none.has(LABEL)).toBe(false);
+    });
+
+    it("vacío no envía `postedDate` en el alta y con valor sí", async () => {
+        const v = await open({ params: { cuenta: "a3" } });
+        v.type("Monto", "5");
+        await v.submit();
+        const empty = v.post();
+        expect("postedDate" in (empty.request.body as object)).toBe(false);
+        await v.fail(empty, 500, "internal_server_error");
+        v.type(LABEL, "2026-12-09");
+        await v.submit();
+        expect((v.post().request.body as { postedDate: string }).postedDate).toBe("2026-12-09");
+    });
+
+    it("en edición precarga el asiento y guardar sin tocarlo lo conserva; vaciarlo manda null", async () => {
+        const v = await onCard({ postedDate: "2026-12-08" });
+        expect(v.control(LABEL).value).toBe("2026-12-08");
+        await v.submit();
+        const kept = v.put();
+        expect((kept.request.body as { postedDate: string }).postedDate).toBe("2026-12-08");
+        await v.fail(kept, 500, "internal_server_error");
+        v.type(LABEL, "");
+        await v.submit();
+        expect((v.put().request.body as { postedDate: null }).postedDate).toBeNull();
+    });
+
+    it.each(["2026-12-05", "2027-01-06"])("con %s muestra el error, enfoca el campo y no envía", async (posted) => {
+        const v = await onCard();
+        v.type(LABEL, posted);
+        await v.submit();
+        expect(v.errors(LABEL)).toEqual([RANGE]);
+        expect(document.activeElement).toBe(v.control(LABEL));
+        v.http.expectNone((r) => r.method === "PUT");
+    });
+
+    it.each(["2026-12-06", "2027-01-05"])("admite %s (0 y 30 días)", async (posted) => {
+        const v = await onCard();
+        v.type(LABEL, posted);
+        await v.submit();
+        expect((v.put().request.body as { postedDate: string }).postedDate).toBe(posted);
+    });
+
+    it("el 400 del servidor sobre `postedDate` se enlaza al campo en español", async () => {
+        const v = await onCard();
+        await v.submit();
+        await v.fail(v.put(), 400, "invalid_request", [{ field: "postedDate", message: "out of range" }]);
+        expect(v.errors(LABEL)).toEqual([RANGE]);
+    });
+
+    it("un préstamo en efectivo (solo descripción) no muestra el campo y conserva el asiento", async () => {
+        const v = await onCard({
+            postedDate: "2026-12-08",
+            cashLoan: {} as NonNullable<Movement["cashLoan"]>,
+        });
+        expect(v.has(LABEL)).toBe(false);
+        await v.submit();
+        expect((v.put().request.body as { postedDate: string }).postedDate).toBe("2026-12-08");
+    });
+});

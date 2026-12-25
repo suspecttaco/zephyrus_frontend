@@ -23,19 +23,12 @@ import { upcomingIncomplete } from "./owes-month";
 export type AgendaKind = UpcomingKind | "CUTOFF";
 export type AgendaEmphasis = "primary" | "secondary" | "link";
 
-export const CUTOFF_AMOUNT_LIMIT = 4;
-
 export interface AgendaAction {
     label: string;
     commands: AlertLink["commands"];
     queryParams?: Readonly<Record<string, string>>;
     context: string;
     emphasis: AgendaEmphasis;
-}
-
-export interface CutoffAmount {
-    amountInCents: number;
-    estimated: boolean;
 }
 
 export interface AgendaRow {
@@ -77,15 +70,6 @@ function inWindow(card: DashboardCard, days: number): boolean {
         card.daysUntilCutOff >= 0 &&
         card.daysUntilCutOff <= days
     );
-}
-
-// Las cuatro tarjetas con el corte más cercano de la ventana son las únicas que piden su importe al ciclo.
-export function cutoffTargets(summary: DashboardSummary, days: number, limit = CUTOFF_AMOUNT_LIMIT): string[] {
-    return summary.owes.cards
-        .filter((card) => inWindow(card, days))
-        .sort((a, b) => (a.daysUntilCutOff ?? 0) - (b.daysUntilCutOff ?? 0) || a.name.localeCompare(b.name, "es"))
-        .slice(0, limit)
-        .map((card) => card.accountId);
 }
 
 function paymentSupport(row: UpcomingRow, summary: DashboardSummary, formatDay: DayFormat): string | null {
@@ -162,7 +146,7 @@ function paymentRow(row: UpcomingRow, summary: DashboardSummary, canWrite: boole
     };
 }
 
-function cutoffRow(card: DashboardCard, formatDay: DayFormat, amount: CutoffAmount | undefined): AgendaRow {
+function cutoffRow(card: DashboardCard, formatDay: DayFormat): AgendaRow {
     const days = card.daysUntilCutOff;
     const date = card.nextCutOffDate ?? "";
     return {
@@ -178,8 +162,9 @@ function cutoffRow(card: DashboardCard, formatDay: DayFormat, amount: CutoffAmou
             formatDay(date),
             usagePercentOf(card.totalDebtInCents, card.creditLimitInCents),
         ),
-        amountInCents: amount?.amountInCents ?? null,
-        estimated: amount?.estimated ?? false,
+        amountInCents: card.usedCreditInCents,
+        // El ciclo sigue abierto: la deuda cargada de hoy no es todavía el importe del corte.
+        estimated: true,
         link: ["/cuentas", card.accountId],
         action: {
             label: DASHBOARD_TEXTS.alertViewCycle,
@@ -195,13 +180,10 @@ export function buildAgenda(
     days: WindowDays,
     canWrite: boolean,
     formatDay: DayFormat,
-    amounts: ReadonlyMap<string, CutoffAmount> = new Map(),
 ): Agenda {
     const rows = [
         ...groupDebtItems(summary.upcoming.items).map((row) => paymentRow(row, summary, canWrite, formatDay)),
-        ...summary.owes.cards
-            .filter((card) => inWindow(card, days))
-            .map((card) => cutoffRow(card, formatDay, amounts.get(card.accountId))),
+        ...summary.owes.cards.filter((card) => inWindow(card, days)).map((card) => cutoffRow(card, formatDay)),
     ]
         .map((row, index) => ({ row, index }))
         .sort(

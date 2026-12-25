@@ -106,7 +106,6 @@ export const ACCOUNT_TEXTS = {
     totalDebt: "Deuda total",
     owedToMeAccount: "Te deben de esta cuenta",
     owedToMeAccountNote: "Préstamos y deudas activas ligadas a esta cuenta.",
-    ownShare: "Tu parte",
     viewAccountDebts: "Ver las deudas de esta cuenta",
     includesInstallments: (amount: string) => `Incluye ${amount} de compras a meses por cargar`,
     nextCutOff: (date: string) => `Próximo corte: ${date}`,

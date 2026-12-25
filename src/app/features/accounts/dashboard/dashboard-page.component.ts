@@ -3,7 +3,6 @@ import {
     Component,
     DestroyRef,
     Injector,
-    afterNextRender,
     computed,
     effect,
     inject,
@@ -27,8 +26,6 @@ import {
     SHARED_TEXTS,
     TIME_ZONE,
 } from "@app/shared";
-import { AgendaCutoffs } from "./agenda-cutoffs.service";
-import { cutoffTargets } from "./agenda-model";
 import { DashboardAccountsComponent } from "./dashboard-accounts.component";
 import { DashboardAgendaComponent } from "./dashboard-agenda.component";
 import { DashboardBalanceComponent } from "./dashboard-balance.component";
@@ -61,7 +58,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
         RouterLink,
         VerifyBannerComponent,
     ],
-    providers: [DashboardStore, AgendaCutoffs],
+    providers: [DashboardStore],
     host: { class: "mx-auto flex w-full max-w-6xl flex-col gap-gutter-lg md:gap-7" },
     template: `
         <zx-verify-banner />
@@ -116,7 +113,6 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                             [summary]="data"
                             [days]="days()"
                             [canWrite]="canWrite()"
-                            [amounts]="cutoffs.amounts()"
                             (daysChanged)="changeDays($event)"
                         />
                         <zx-dashboard-recent
@@ -208,7 +204,6 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
 })
 export class DashboardPageComponent {
     protected readonly store = inject(DashboardStore);
-    protected readonly cutoffs = inject(AgendaCutoffs);
     private readonly auth = inject(AuthService);
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
@@ -253,19 +248,6 @@ export class DashboardPageComponent {
             (error instanceof ApiError ? ERROR_STATE_TEXTS[error.code] : undefined) ?? ERROR_STATE_TEXTS.default;
         return { icon: preset.icon, title: preset.title, message: describeApiError(error) };
     });
-    private readonly cutoffRequest = computed(
-        () => {
-            const board = this.board();
-            return {
-                ids: board === null || this.isEmpty() ? [] : cutoffTargets(board.view, this.days()),
-                generatedAt: board?.raw.generatedAt ?? null,
-            };
-        },
-        {
-            equal: (a, b) => a.generatedAt === b.generatedAt && a.ids.join() === b.ids.join(),
-        },
-    );
-
     constructor() {
         const disconnect = inject(HeaderRefresh).connect({
             run: () => {
@@ -299,18 +281,6 @@ export class DashboardPageComponent {
             this.requested();
             untracked(() => {
                 this.store.load(this.days());
-            });
-        });
-        // Los importes de los cortes se piden cuando el tablero ya está pintado y se repiten con cada respuesta nueva del tablero.
-        effect(() => {
-            const { ids } = this.cutoffRequest();
-            untracked(() => {
-                afterNextRender(
-                    () => {
-                        this.cutoffs.load(ids);
-                    },
-                    { injector: this.injector },
-                );
             });
         });
     }

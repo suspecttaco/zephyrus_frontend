@@ -6,6 +6,7 @@ const DESCRIPTION_MAX = "La descripción admite hasta 1000 caracteres.";
 const CATEGORY_INVALID = "Elige una categoría de la lista.";
 const DESTINATION_INVALID = "Elige la cuenta de destino.";
 const DATE_INVALID = "Escribe una fecha válida.";
+const POSTED_RANGE = "La fecha de asiento no puede ser anterior a la del movimiento ni pasar de 30 días después.";
 const TYPE_INVALID = "Elige el tipo de movimiento.";
 
 export const MOVEMENT_TEXTS = {
@@ -129,6 +130,9 @@ export const MOVEMENT_TEXTS = {
     formCategory: "Categoría",
     noCategory: "Sin categoría",
     date: "Fecha",
+    postedDate: "Fecha de asiento",
+    postedHint: "Llénala solo si el banco la asentó después; el ciclo de tu tarjeta se cuenta por esta fecha.",
+    postedRange: POSTED_RANGE,
     cancel: "Cancelar",
     submit: {
         INCOME: "Registrar ingreso",
@@ -229,6 +233,10 @@ export const MOVEMENT_MESSAGES: ValidationMessageSet = {
             invalid_type: DATE_INVALID,
             invalid_format: DATE_INVALID,
         },
+        postedDate: {
+            invalid_type: DATE_INVALID,
+            invalid_format: DATE_INVALID,
+        },
         type: {
             required: TYPE_INVALID,
             invalid_type: TYPE_INVALID,
@@ -243,6 +251,7 @@ export const MOVEMENT_MESSAGES: ValidationMessageSet = {
         category: CATEGORY_INVALID,
         destinationAccountId: DESTINATION_INVALID,
         date: DATE_INVALID,
+        postedDate: POSTED_RANGE,
         type: TYPE_INVALID,
     },
 };

@@ -1,5 +1,5 @@
 import { modalLink } from "@app/shared";
-import { buildAgenda, cutoffTargets, type CutoffAmount } from "./agenda-model";
+import { buildAgenda } from "./agenda-model";
 import {
     card,
     emptySummary,
@@ -120,7 +120,8 @@ describe("buildAgenda: cortes", () => {
             support: "d:2026-12-15 · 37 % de uso",
             link: ["/cuentas", VISA],
             action: { label: "Ver ciclo", commands: ["/cuentas", VISA], emphasis: "link" },
-            amountInCents: null,
+            amountInCents: 250_000,
+            estimated: true,
         });
         expect(buildAgenda(summaryWith([], cards), 90, true, day).rows).toHaveLength(2);
     });
@@ -133,20 +134,32 @@ describe("buildAgenda: cortes", () => {
         expect(buildAgenda(summaryWith([], edge), 7, true, day).rows.map((row) => row.link?.[1])).toEqual([VISA]);
     });
 
-    it("el importe del ciclo se pega a su fila y el estimado se marca; sin importe la fila queda sin él", () => {
-        const amounts = new Map<string, CutoffAmount>([[VISA, { amountInCents: 150_000, estimated: true }]]);
-        const rows = buildAgenda(summaryWith([], cards), 90, true, day, amounts).rows;
-        expect(rows[0]).toMatchObject({ amountInCents: 150_000, estimated: true });
-        expect(rows[1]).toMatchObject({ amountInCents: null, estimated: false });
+    it("cada fila de corte de la ventana lleva la deuda cargada, incluido el cero, sin tope de cuatro", () => {
+        const many = ["a", "b", "c", "d", "e", "f"].map((id, index) =>
+            card({
+                accountId: id,
+                name: id,
+                nextCutOffDate: "2026-12-20",
+                daysUntilCutOff: index + 1,
+                usedCreditInCents: index * 1_000,
+            }),
+        );
+        const rows = buildAgenda(summaryWith([], many), 30, true, day).rows;
+        expect(rows.map((row) => row.amountInCents)).toEqual([0, 1_000, 2_000, 3_000, 4_000, 5_000]);
+        expect(rows.every((row) => row.estimated)).toBe(true);
     });
 
-    it("las tarjetas que piden su importe son las cuatro con el corte más cercano de la ventana", () => {
-        const many = ["a", "b", "c", "d", "e", "f"].map((id, index) =>
-            card({ accountId: id, name: id, nextCutOffDate: "2026-12-20", daysUntilCutOff: 6 - index }),
-        );
-        expect(cutoffTargets(summaryWith([], many), 30)).toEqual(["f", "e", "d", "c"]);
-        expect(cutoffTargets(summaryWith([], many), 2)).toEqual(["f", "e"]);
-        expect(cutoffTargets(summaryWith([], []), 30)).toEqual([]);
+    it("no suma mensualidades ni recurrentes proyectados al importe del corte", () => {
+        const rows = buildAgenda(
+            summaryWith(
+                [recurring("r1", "2026-12-14", 2)],
+                [card({ usedCreditInCents: 70_000, totalDebtInCents: 900_000, installmentDebtInCents: 830_000 })],
+            ),
+            30,
+            true,
+            day,
+        ).rows;
+        expect(rows.find((row) => row.kind === "CUTOFF")?.amountInCents).toBe(70_000);
     });
 });
 

@@ -2,7 +2,6 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
-import type { CutoffAmount } from "./agenda-model";
 import { DashboardAgendaComponent } from "./dashboard-agenda.component";
 import {
     card,
@@ -25,10 +24,7 @@ function build(items: DashboardUpcomingItem[], cards: DashboardCard[] = [], patc
     });
 }
 
-function setup(
-    summary: DashboardSummary,
-    options: { canWrite?: boolean; days?: WindowDays; amounts?: ReadonlyMap<string, CutoffAmount> } = {},
-) {
+function setup(summary: DashboardSummary, options: { canWrite?: boolean; days?: WindowDays } = {}) {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([]),
@@ -40,7 +36,6 @@ function setup(
     fixture.componentRef.setInput("summary", summary);
     fixture.componentRef.setInput("days", options.days ?? 30);
     fixture.componentRef.setInput("canWrite", options.canWrite ?? true);
-    fixture.componentRef.setInput("amounts", options.amounts ?? new Map());
     const changes: WindowDays[] = [];
     fixture.componentInstance.daysChanged.subscribe((days) => changes.push(days));
     fixture.detectChanges();
@@ -274,7 +269,7 @@ describe("DashboardAgendaComponent: acciones y roles", () => {
 describe("DashboardAgendaComponent: cortes", () => {
     const cards = () => [card({ accountId: VISA, name: "Visa", nextCutOffDate: "2026-12-15", daysUntilCutOff: 3 })];
 
-    it("la fila de corte lleva fecha, uso del límite y «Ver ciclo», sin importe si aún no llega", () => {
+    it("la fila de corte lleva fecha, uso del límite, «Ver ciclo» y la deuda cargada como «estimado»", () => {
         const v = setup(build([], cards()));
         const row = spacedText(v.rows()[0]);
         expect(row).toContain("Corte de tarjeta Visa");
@@ -282,19 +277,15 @@ describe("DashboardAgendaComponent: cortes", () => {
         const link = query(v.rows()[0], "[data-testid='agenda-action']");
         expect(link.getAttribute("href")).toBe(`/cuentas/${VISA}`);
         expect(link.textContent).toContain("Ver ciclo");
-        expect(v.rows()[0].querySelector("[data-testid='agenda-amount']")).toBeNull();
+        expect(query(v.rows()[0], "[data-testid='agenda-amount']").textContent.trim()).toBe("$2,500.00");
+        expect(query(v.rows()[0], "[data-testid='agenda-estimated']").textContent.trim()).toBe("estimado");
+        expect(row).toContain("estimado");
+        expect(v.rows()[0].querySelector("[data-testid='agenda-estimated'] + .sr-only")).not.toBeNull();
     });
 
-    it("con el importe del ciclo lo muestra y rotula «estimado» si el ciclo no cerró", () => {
-        const amounts = new Map<string, CutoffAmount>([[VISA, { amountInCents: 150_000, estimated: true }]]);
-        const v = setup(build([], cards()), { amounts });
-        expect(query(v.rows()[0], "[data-testid='agenda-amount']").textContent.trim()).toBe("$1,500.00");
-        expect(query(v.rows()[0], "[data-testid='agenda-estimated']").textContent.trim()).toBe("estimado");
-        TestBed.resetTestingModule();
-        const closed = setup(build([], cards()), {
-            amounts: new Map([[VISA, { amountInCents: 150_000, estimated: false }]]),
-        });
-        expect(closed.el.querySelector("[data-testid='agenda-estimated']")).toBeNull();
+    it("sin deuda cargada la fila de corte muestra $0.00", () => {
+        const v = setup(build([], [card({ nextCutOffDate: "2026-12-15", daysUntilCutOff: 3, usedCreditInCents: 0 })]));
+        expect(query(v.rows()[0], "[data-testid='agenda-amount']").textContent.trim()).toBe("$0.00");
     });
 
     it("un corte fuera de la ventana no aparece", () => {

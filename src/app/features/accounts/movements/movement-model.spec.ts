@@ -100,6 +100,7 @@ describe("buildCreateBody", () => {
         destinationId: "",
         category: "GROCERIES",
         date: "2026-12-06",
+        postedDate: "",
     };
 
     it("egreso con categoría: centavos enteros, sin date si es hoy", () => {
@@ -141,6 +142,13 @@ describe("buildCreateBody", () => {
         const late = new Date("2026-12-07T03:00:00Z");
         expect("date" in buildCreateBody(base, late, MEXICO)).toBe(false);
         expect(buildCreateBody({ ...base, date: "2026-12-07" }, late, MEXICO).date).toBe("2026-12-07T12:00:00-06:00");
+    });
+
+    it("el asiento solo viaja con el campo a la vista y con valor", () => {
+        const posted = { ...base, postedDate: "2026-12-08" };
+        expect(buildCreateBody(posted, NOW, MEXICO, true).postedDate).toBe("2026-12-08");
+        expect("postedDate" in buildCreateBody(posted, NOW, MEXICO)).toBe(false);
+        expect("postedDate" in buildCreateBody(base, NOW, MEXICO, true)).toBe(false);
     });
 
     it("un monto no válido es un error de programación, no un envío", () => {
@@ -228,11 +236,15 @@ describe("fundsMessage", () => {
 
 describe("hiddenFields", () => {
     it.each([
-        ["TRANSFER", ["category"]],
-        ["EXPENSE", ["destinationAccountId"]],
-        ["INCOME", ["destinationAccountId"]],
+        ["TRANSFER", ["category", "postedDate"]],
+        ["EXPENSE", ["destinationAccountId", "postedDate"]],
+        ["INCOME", ["destinationAccountId", "postedDate"]],
     ] as const)("%s oculta %j", (type, hidden) => {
         expect(hiddenFields(type)).toEqual(hidden);
+    });
+
+    it("con el asiento a la vista no lo oculta", () => {
+        expect(hiddenFields("EXPENSE", true)).toEqual(["destinationAccountId"]);
     });
 });
 
@@ -271,6 +283,7 @@ describe("toFormValue y buildUpdateBody", () => {
             destinationId: "",
             category: "GROCERIES",
             date: "2026-12-06",
+            postedDate: "2026-12-07",
         });
     });
 
@@ -284,8 +297,28 @@ describe("toFormValue y buildUpdateBody", () => {
             date: "2026-12-06T21:30:00.000Z",
             category: "GROCERIES",
             destinationAccountId: null,
-            postedDate: "2026-12-07",
+            postedDate: null,
         });
+    });
+
+    it("oculto conserva el asiento solo con la misma cuenta, sin transferencia y dentro del rango", () => {
+        const posted = (patch: Partial<MovementFormValue>) =>
+            buildUpdateBody({ ...base, ...patch }, original, MEXICO).postedDate;
+        expect(posted({})).toBe("2026-12-07");
+        expect(posted({ originId: OTHER_ID })).toBeNull();
+        expect(posted({ type: "TRANSFER", destinationId: OTHER_ID })).toBeNull();
+        expect(posted({ date: "2026-12-07" })).toBe("2026-12-07");
+        expect(posted({ date: "2026-12-08" })).toBeNull();
+        expect(posted({ date: "2026-11-07" })).toBe("2026-12-07");
+        expect(posted({ date: "2026-11-06" })).toBeNull();
+    });
+
+    it("a la vista manda el valor del campo y null cuando está vacío", () => {
+        const posted = (postedDate: string) =>
+            buildUpdateBody({ ...base, postedDate }, original, MEXICO, true).postedDate;
+        expect(posted(base.postedDate)).toBe("2026-12-07");
+        expect(posted("2026-12-10")).toBe("2026-12-10");
+        expect(posted("")).toBeNull();
     });
 
     it("un día distinto se manda a mediodía civil y una categoría vacía se borra con null", () => {

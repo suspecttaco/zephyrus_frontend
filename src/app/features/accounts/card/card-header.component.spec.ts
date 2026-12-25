@@ -6,8 +6,14 @@ import { creditSummary, ID } from "../account-fixtures";
 import type { AccountSummary } from "../account-model";
 import { CardHeaderComponent } from "./card-header.component";
 import { statementView } from "./card-model";
+import type { CycleOwed } from "./card-own-share";
 
-function render(data: AccountSummary, options: { canWrite?: boolean; view?: string; statement?: boolean } = {}) {
+const OWED: CycleOwed = { currentOwedInCents: 30_000, closedOwedInCents: 20_000, closedPayableInCents: 100_000 };
+
+function render(
+    data: AccountSummary,
+    options: { canWrite?: boolean; view?: string; statement?: boolean; owed?: CycleOwed | null } = {},
+) {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([]),
@@ -20,6 +26,7 @@ function render(data: AccountSummary, options: { canWrite?: boolean; view?: stri
     fixture.componentRef.setInput("canWrite", options.canWrite ?? true);
     fixture.componentRef.setInput("view", options.view ?? "ciclo");
     fixture.componentRef.setInput("installmentsCount", 2);
+    fixture.componentRef.setInput("cycleOwed", options.owed === undefined ? OWED : options.owed);
     fixture.componentRef.setInput(
         "statement",
         options.statement
@@ -135,12 +142,37 @@ describe("CardHeaderComponent", () => {
         expect(render(CARD, { canWrite: false }).el.querySelector("[data-testid='pay-card']")).toBeNull();
     });
 
-    it("con lo que te deben mayor que cero muestra «Tu parte» y el enlace a las deudas de la cuenta", () => {
+    it("con lo ajeno del ciclo muestra «Tu parte de este ciclo» y el enlace a las deudas de la cuenta", () => {
         const { el } = render(CARD);
-        expect(spacedText(query(el, "[data-testid='own-card']"))).toContain("Tu parte");
+        const row = query(el, "[data-testid='own-card']");
+        expect(spacedText(row)).toBe("Tu parte de este ciclo $11,800.00");
+        expect(row.classList.contains("zx-content-in")).toBe(true);
+        expect(query(el, "[data-testid='owed-card']").contains(row)).toBe(true);
         const link = query(el, "[data-testid='owed-debts-link']");
         expect(link.getAttribute("href")).toBe(`/contactos/deudas?cuenta=${ID}`);
         expect(link.textContent).toContain("Ver las deudas de esta cuenta");
+    });
+
+    it("«Tu parte» puede ser $0.00 y la fila se mantiene", () => {
+        const { el } = render({ ...CARD, balanceInCents: 40_000 });
+        expect(query(el, "[data-testid='own-amount']").textContent.trim()).toBe("$0.00");
+    });
+
+    it.each([
+        ["sin ciclos (cargando, error o sin corte)", null],
+        ["sin nada ajeno en el ciclo", { currentOwedInCents: 0, closedOwedInCents: 0, closedPayableInCents: null }],
+    ])("%s no hay fila pero sigue el enlace", (_case, owed) => {
+        const { el } = render(CARD, { owed });
+        expect(el.querySelector("[data-testid='own-card']")).toBeNull();
+        expect(el.textContent).not.toContain("Tu parte");
+        expect(el.querySelector("[data-testid='owed-debts-link']")).not.toBeNull();
+    });
+
+    it("no cambia las demás cifras ni añade «Tu parte» a la vista móvil", () => {
+        const { el } = render(CARD);
+        expect(query(el, "[data-testid='charged-debt']").textContent.trim()).toBe("$12,300.00");
+        expect(query(el, "[data-testid='owed-amount']").textContent.trim()).toBe("$50.00");
+        expect(spacedText(query(el, "[data-testid='owed-card-compact']"))).not.toContain("Tu parte");
     });
 
     it("«Mensualidades próximo corte» suma las compras del próximo ciclo y del siguiente aunque la API traiga 0", () => {
@@ -161,8 +193,8 @@ describe("CardHeaderComponent", () => {
         expect(spacedText(query(el, "[data-testid='owed-card']"))).toContain("$500.00");
     });
 
-    it("sin lo que te deben no hay «Tu parte» ni enlace", () => {
-        const { el } = render({ ...CARD, owedToMeInCents: 0 });
+    it("sin lo que te deben ni ciclo con ajeno no hay «Tu parte» ni enlace", () => {
+        const { el } = render({ ...CARD, owedToMeInCents: 0 }, { owed: null });
         expect(el.querySelector("[data-testid='own-card']")).toBeNull();
         expect(el.querySelector("[data-testid='owed-debts-link']")).toBeNull();
     });

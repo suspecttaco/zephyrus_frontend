@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockUnreadCount, signIn } from "./support/access";
-import { accountsApi } from "./support/accounts";
+import { accountsApi, civilNoon, civilToday, dayOfMonth } from "./support/accounts";
 import { newUser, registerViaApi } from "./support/users";
 
 type Request = Parameters<typeof registerViaApi>[0];
@@ -244,6 +244,45 @@ test.describe("movimientos como modal: actualización del origen", () => {
         await expect(toast(page, "Movimiento registrado.")).toBeVisible();
         await expect(page).toHaveURL(`/cuentas/${visa.id}`);
         await expect(page.getByTestId("available-card")).toContainText("$4,000.00");
+    });
+
+    test("con la fecha de asiento un gasto del estado cerrado pasa al ciclo en curso", async ({ page, request }) => {
+        const cutOffDay = dayOfMonth(civilToday(-1));
+        test.skip(cutOffDay > 28, "El día de corte máximo es 28");
+        const { api } = await start(page, request);
+        const visa = await api.create({
+            name: "Visa Oro",
+            type: "CREDIT",
+            creditLimitInCents: 500_000,
+            cutOffDay,
+            paymentDueDays: 20,
+        });
+        await api.addMovement(visa.id, {
+            type: "EXPENSE",
+            amountInCents: 50_000,
+            description: "Cena",
+            date: civilNoon(-5),
+        });
+        if (isMobile(page)) {
+            await page.setViewportSize({ width: 360, height: 800 });
+        }
+        await page.goto(`/cuentas/${visa.id}`);
+        await expect(page.getByTestId("statement-payable")).toContainText("$500.00");
+        const [movement] = await api.movements(visa.id);
+        await page.goto(`/cuentas/${visa.id}(modal:movimiento/${movement.id}/editar;cuenta=${visa.id})`);
+        const posted = page.getByLabel("Fecha de asiento");
+        await expect(posted).toBeVisible();
+        expect(
+            await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        ).toBeLessThanOrEqual(0);
+        const form = dialog(page, "Editar movimiento");
+        expect(await form.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+        await posted.fill(civilToday());
+        await page.getByRole("button", { name: "Guardar cambios" }).click();
+        await expect(toast(page, "Movimiento actualizado.")).toBeVisible();
+        await expect(page).toHaveURL(`/cuentas/${visa.id}`);
+        await expect(page.getByTestId("statement-payable")).toContainText("$0.00");
+        await expect(page.getByTestId("statement-unbilled")).toContainText("$500.00");
     });
 
     test("crear desde /cuentas actualiza los saldos de la lista", async ({ page, request }) => {
