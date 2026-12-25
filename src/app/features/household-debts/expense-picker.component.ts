@@ -78,7 +78,11 @@ const MAX_STAGGER = 8;
                                         <span
                                             class="font-label text-label-md text-on-surface-variant"
                                             data-testid="picker-unusable"
-                                            >{{ texts.registersBy(payerName(item)) }}</span
+                                            >{{
+                                                erased().has(item.paidBy)
+                                                    ? texts.payerDeleted
+                                                    : texts.registersBy(payerName(item))
+                                            }}</span
                                         >
                                     }
                                 </span>
@@ -108,6 +112,8 @@ export class ExpensePickerComponent {
 
     readonly groupId = input.required<string>();
     readonly ctx = input.required<DebtsContext>();
+    // Quienes eliminaron su cuenta: un gasto suyo no admite deudas nuevas.
+    readonly erased = input<ReadonlySet<string>>(new Set());
     readonly chosen = output<DebtExpense>();
 
     protected readonly texts = DEBT_TEXTS;
@@ -138,7 +144,7 @@ export class ExpensePickerComponent {
 
     protected usable(expense: DebtExpense): boolean {
         const { me, manager, canWrite } = this.ctx();
-        return canUseExpense(expense, me, manager, canWrite);
+        return !this.erased().has(expense.paidBy) && canUseExpense(expense, me, manager, canWrite);
     }
 
     protected payerName(expense: DebtExpense): string {

@@ -56,6 +56,33 @@ async function fillNew(env: Mounted, debtor = MARIANA_ID) {
     await settle(env.fixture);
 }
 
+describe("diálogo: cuentas eliminadas", () => {
+    const erased = member(MARIANA_ID, "MEMBER", { name: "Usuario eliminado", email: null, deleted: true });
+    const members = [member(ANA_ID, "GROUP_ADMIN"), member(LUIS_ID, "MEMBER"), erased];
+    const optionsOf = (env: Pick<Env, "el">, label: string) => {
+        const found = [...env.el.querySelectorAll("label")].find((l) => l.textContent.trim().startsWith(label));
+        return [...env.el.querySelectorAll<HTMLOptionElement>(`#${found?.htmlFor ?? "-"} option`)].map((o) => o.value);
+    };
+
+    const open = () => openForm({ me: ANA_ID, role: "HOUSEHOLD_ADMIN" }, { members: { body: { data: members } } });
+
+    it("no se ofrecen como quien debe ni como quien pagó", async () => {
+        const env = await open();
+        expect(optionsOf(env, "¿Quién debe?")).toEqual(["", LUIS_ID]);
+        expect(optionsOf(env, "¿Quién pagó?")).toEqual([ANA_ID, LUIS_ID]);
+    });
+
+    it("un gasto que pagó una cuenta eliminada no se puede elegir", async () => {
+        const env = await open();
+        origin(env, "Gasto existente").click();
+        await settle(env.fixture);
+        env.http.expectOne((r) => r.url === EXPENSES_URL).flush(debtExpensePage([debtExpense({ paidBy: MARIANA_ID })]));
+        await settle(env.fixture);
+        expect(env.el.querySelector("[data-testid='picker-choose']")).toBeNull();
+        expect(text(query(env.el, "[data-testid='picker-unusable']"))).toBe("Quien lo pagó eliminó su cuenta.");
+    });
+});
+
 describe("diálogo: gasto nuevo (R5)", () => {
     it("muestra el hogar, los campos del gasto nuevo y pide categorías y miembros", async () => {
         const env = await openForm(luis);

@@ -385,9 +385,14 @@ export class ExpenseFormDialogComponent {
         { value: "", label: EXPENSE_TEXTS.categoryPlaceholder },
         ...(this.categories.categories() ?? []).map((category) => ({ value: category.id, label: category.name })),
     ]);
+    // Una cuenta eliminada solo sigue ofreciéndose en el gasto donde ya figuraba.
+    private readonly offered = computed(() => {
+        const kept = new Set(this.loaded()?.participations.map((part) => part.userId));
+        return (this.members() ?? []).filter((member) => !member.deleted || kept.has(member.userId));
+    });
     private readonly people = computed(() =>
         withEmailOnDuplicates(
-            (this.members() ?? []).map((member) => ({
+            this.offered().map((member) => ({
                 value: member.userId,
                 label: member.userId === this.myId() ? EXPENSE_TEXTS.you : this.directory.nameOf(member.userId),
             })),
@@ -563,7 +568,7 @@ export class ExpenseFormDialogComponent {
         }
         const wasDirty = this.hasUnsavedChanges();
         this.members.set(list);
-        this.split.set(allMarked(list));
+        this.split.set(allMarked(this.offered()));
         this.participantsIssue.set(null);
         this.splitSubmitted.set(false);
         const mine = roleOf(list, this.myId()) !== null ? this.myId() : null;
@@ -607,7 +612,7 @@ export class ExpenseFormDialogComponent {
             return;
         }
         this.members.set(list);
-        const present = new Set(list.map((member) => member.userId));
+        const present = new Set(this.offered().map((member) => member.userId));
         this.split.update((state) => ({
             ...state,
             marked: new Set([...state.marked].filter((id) => present.has(id))),

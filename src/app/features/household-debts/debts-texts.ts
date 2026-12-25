@@ -197,6 +197,7 @@ export const DEBT_TEXTS = {
     pickerPagination: "Paginación de gastos",
     choose: "Elegir",
     registersBy: (name: string) => `Lo registra ${name}`,
+    payerDeleted: "Quien lo pagó eliminó su cuenta.",
     submit: "Registrar deuda",
     submitting: "Registrando…",
     debtorRequired: "Elige quién debe.",

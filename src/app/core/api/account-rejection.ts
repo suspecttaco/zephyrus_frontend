@@ -14,6 +14,8 @@ export const ACCOUNT_REJECTION_REASONS = [
 
 export type AccountRejectionReason = (typeof ACCOUNT_REJECTION_REASONS)[number];
 
+export type AccountDeletionBlockReason = components["schemas"]["AccountDeletionPreview"]["blockers"][number]["reason"];
+
 export function isAccountRejectionReason(value: unknown): value is AccountRejectionReason {
     return (ACCOUNT_REJECTION_REASONS as readonly unknown[]).includes(value);
 }

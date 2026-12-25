@@ -23,6 +23,7 @@ const ROUTES = [
     "/categorias",
     "/actividad",
     "/perfil",
+    "/perfil/eliminar-cuenta",
     "/administracion",
     "/no-existe",
 ];

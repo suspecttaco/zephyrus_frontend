@@ -270,7 +270,8 @@ export class LoanFormDialogComponent {
     private readonly me = computed(() => this.auth.user()?.id ?? null);
     private readonly myRole = computed(() => roleOf(this.members() ?? [], this.me()));
     protected readonly manager = computed(() => canManage(this.auth.role(), this.myRole()));
-    protected readonly singleMember = computed(() => (this.members()?.length ?? 0) < 2);
+    private readonly living = computed(() => (this.members() ?? []).filter((member) => !member.deleted));
+    protected readonly singleMember = computed(() => this.living().length < 2);
     protected readonly state = computed<DialogState>(() => {
         const status = this.active.status();
         if (status === "error") {
@@ -424,7 +425,7 @@ export class LoanFormDialogComponent {
     private optionsFor(excluded: string): SelectOption[] {
         const me = this.me();
         const own = this.auth.user()?.name ?? "";
-        const list = (this.members() ?? []).map((member) => ({
+        const list = this.living().map((member) => ({
             value: member.userId,
             label: member.userId === me ? this.texts.me(own) : personOf(member.userId, me, this.directory).name,
             disabled: this.manager() && excluded !== "" && member.userId === excluded,
@@ -501,7 +502,7 @@ export class LoanFormDialogComponent {
             return;
         }
         this.members.set(list);
-        const present = new Set(list.map((member) => member.userId));
+        const present = new Set(this.living().map((member) => member.userId));
         if (!present.has(this.lenderId())) {
             this.lenderId.set("");
         }

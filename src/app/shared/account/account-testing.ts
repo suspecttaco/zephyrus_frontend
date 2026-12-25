@@ -34,6 +34,10 @@ export function fakeAuth(user: SessionUser | null = USER) {
         replaceSession: vi.fn(async (send: () => Promise<unknown>) => {
             await send();
         }),
+        closeDeletedAccount: vi.fn(async (send: () => Promise<void>) => {
+            await send();
+            current.set(null);
+        }),
         handleUnauthorized: vi.fn(() => Promise.resolve({ kind: "ended" as const })),
     };
     return auth;

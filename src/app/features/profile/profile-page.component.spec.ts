@@ -96,6 +96,7 @@ describe("ProfilePageComponent", () => {
             "Preferencias",
             "Seguridad",
             "Sesión",
+            "Eliminar cuenta",
         ]);
         for (const section of sections) {
             expect(section.classList.contains("bg-surface")).toBe(true);
@@ -227,5 +228,18 @@ describe("ProfilePageComponent", () => {
         expect(link?.getAttribute("href")).toBe("/(modal:contrasena)");
         const hrefs = [...el.querySelectorAll("zx-legal-links a")].map((a) => a.getAttribute("href"));
         expect(hrefs).toEqual(["/privacidad.html", "/terminos.html"]);
+    });
+});
+
+describe("ProfilePageComponent: eliminar cuenta", () => {
+    it("tras «Sesión» ofrece la sección con el aviso y el enlace de peligro a la página de borrado", () => {
+        const { el } = setup();
+        const sections = [...el.querySelectorAll("section h2")].map((heading) => heading.textContent.trim());
+        expect(sections.indexOf("Eliminar cuenta")).toBe(sections.indexOf("Sesión") + 1);
+        expect(el.textContent).toContain("Borra tu cuenta y tus datos privados. No se puede deshacer.");
+        const link = el.querySelector<HTMLAnchorElement>("a[href='/perfil/eliminar-cuenta']");
+        expect(link?.textContent).toContain("Eliminar cuenta");
+        expect(link?.classList.contains("bg-error")).toBe(true);
+        expect(link?.classList.contains("min-h-11")).toBe(true);
     });
 });

@@ -73,6 +73,42 @@ describe("ExpenseFormDialogComponent: homónimos", () => {
     });
 });
 
+const erased = (id: string) => member(id, "MEMBER", { name: "Usuario eliminado", email: null, deleted: true });
+const names = (v: View) =>
+    [...v.el.querySelectorAll("[data-testid='split-row'] label > span[id]")].map((node) => node.textContent.trim());
+
+describe("ExpenseFormDialogComponent: cuentas eliminadas", () => {
+    it("un gasto nuevo no las ofrece como pagador ni participante, ni las marca", async () => {
+        const v = await setup({ members: [member(ANA_ID, "GROUP_ADMIN"), erased(LUIS_ID), member(REA_ID, "MEMBER")] });
+        const select = v.field("Quién pagó") as unknown as HTMLSelectElement;
+        expect([...select.options].map((o) => o.textContent.trim())).toEqual(["Tú", "Rea"]);
+        expect(names(v)).toEqual(["Tú", "Rea"]);
+        fillValid(v);
+        await v.submit();
+        const request = v.http.expectOne(SPLIT_URL);
+        expect(sent(request).participants).toEqual([{ userId: ANA_ID }, { userId: REA_ID }]);
+    });
+
+    it("la edición conserva a quien ya figuraba y no añade a las que no", async () => {
+        const id = "99999999-9999-4999-8999-999999999999";
+        const v = mountDialog(ExpenseFormDialogComponent, { id }, "MEMBER", ANA_ID);
+        await flushActive(v.http, [FAMILIA]);
+        await flushCategories(v.http);
+        v.http.expectOne(`${EXPENSES_URL}/${id}`).flush(expense({ id }));
+        await settle(v.fixture);
+        const participants = new Set(expense({ id }).participations.map((part) => part.userId));
+        const members = [
+            member(ANA_ID, "GROUP_ADMIN"),
+            erased(LUIS_ID),
+            erased("ffffffff-ffff-4fff-8fff-ffffffff7a8b"),
+        ];
+        expect(participants.has(LUIS_ID)).toBe(true);
+        v.http.expectOne(MEMBERS_URL).flush({ data: members });
+        await settle(v.fixture);
+        expect(names(v)).toEqual(["Tú", "Usuario eliminado"]);
+    });
+});
+
 const radio = (v: View, label: string) =>
     [...v.el.querySelectorAll("[role='radio']")].find((r) => r.textContent.trim() === label) as HTMLElement;
 

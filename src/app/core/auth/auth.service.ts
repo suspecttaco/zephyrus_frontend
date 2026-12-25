@@ -80,10 +80,7 @@ export class AuthService {
         });
         this.channel.onLogout(() => {
             if (this.statusState() !== "anonymous") {
-                this.epoch++;
-                this.store.clear();
-                this.hint.clear();
-                this.setAnonymous();
+                this.dropSession();
                 this.finishRestore();
                 void this.router.navigate(ACCESS);
             }
@@ -143,10 +140,8 @@ export class AuthService {
         if (token === null && this.hint.read() === null) {
             return;
         }
-        const epoch = ++this.epoch;
-        this.store.clear();
-        this.hint.clear();
-        this.setAnonymous();
+        this.dropSession();
+        const epoch = this.epoch;
         this.channel.postLogout();
         void this.router.navigate(ACCESS);
         await Promise.allSettled([
@@ -181,17 +176,30 @@ export class AuthService {
         }
     }
 
-    // El servidor revoca la sesión vigente antes de responder: las renovaciones que pidan los 401 esperan a la nueva.
-    async replaceSession(send: () => Promise<AuthSession>): Promise<void> {
-        await this.inflight;
-        const epoch = this.epoch;
-        this.cancelTimer();
-        const done = this.renewer.exclusive(async () => {
+    replaceSession(send: () => Promise<AuthSession>): Promise<void> {
+        return this.hold(async (epoch) => {
             const session = await send();
             if (epoch === this.epoch) {
                 this.applySession(session);
             }
         });
+    }
+
+    // Sin navegar ni llamar a logout: el servidor ya revocó todo y quien borra decide a dónde ir.
+    closeDeletedAccount(send: () => Promise<void>): Promise<void> {
+        return this.hold(async () => {
+            await send();
+            this.dropSession();
+            this.channel.postLogout();
+        });
+    }
+
+    // El servidor revoca la sesión vigente antes de responder: las renovaciones que pidan los 401 esperan a `run`.
+    private async hold(run: (epoch: number) => Promise<void>): Promise<void> {
+        await this.inflight;
+        const epoch = this.epoch;
+        this.cancelTimer();
+        const done = this.renewer.exclusive(() => run(epoch));
         const settle = () => {
             this.replacing = null;
         };
@@ -363,10 +371,7 @@ export class AuthService {
             return { kind: "failed", error: outcome.error };
         }
         if (silent) {
-            this.epoch++;
-            this.hint.clear();
-            this.store.clear();
-            this.setAnonymous();
+            this.dropSession();
         } else {
             this.expire(outcome.reason === "denied" ? "terminada" : "expirada");
         }
@@ -374,14 +379,18 @@ export class AuthService {
     }
 
     private endSession(reason: EndReason): void {
-        this.epoch++;
         const target = safeReturnUrl(this.router.url.replace(/\([^)]*\)/g, ""));
-        this.store.clear();
-        this.hint.clear();
-        this.setAnonymous();
+        this.dropSession();
         void this.router.navigate(ACCESS, {
             queryParams: { motivo: reason, retorno: target && target !== "/" ? target : null },
         });
+    }
+
+    private dropSession(): void {
+        this.epoch++;
+        this.store.clear();
+        this.hint.clear();
+        this.setAnonymous();
     }
 
     private setAnonymous(): void {

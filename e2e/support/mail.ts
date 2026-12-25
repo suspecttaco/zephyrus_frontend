@@ -8,6 +8,7 @@ export const VERIFY_SUBJECT = "Confirma tu correo en Zephyrus";
 export const RESET_SUBJECT = "Restablece tu contraseña de Zephyrus";
 export const PASSWORD_CODE_SUBJECT = "Tu código para cambiar la contraseña de Zephyrus";
 export const EMAIL_CODE_SUBJECT = "Tu código para cambiar el correo de Zephyrus";
+export const DELETE_CODE_SUBJECT = "Tu código para eliminar tu cuenta de Zephyrus";
 
 interface Mail {
     to: string;

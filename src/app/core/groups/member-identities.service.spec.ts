@@ -27,6 +27,14 @@ describe("MemberIdentities", () => {
         expect(identities.emailOf(REA_ID)).toBeNull();
     });
 
+    it("acepta el correo null de una cuenta eliminada y olvida el anterior", () => {
+        const { identities } = setup();
+        identities.record([luis], ANA_ID);
+        identities.record([{ ...luis, name: "Usuario eliminado", email: null }], ANA_ID);
+        expect(identities.nameOf(luis.userId)).toBe("Usuario eliminado");
+        expect(identities.emailOf(luis.userId)).toBeNull();
+    });
+
     it("al cambiar de persona o cerrar sesión se olvida todo", () => {
         const { identities, session } = setup();
         identities.record([luis], ANA_ID);

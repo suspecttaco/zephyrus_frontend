@@ -4,7 +4,7 @@ import { AuthService } from "../auth";
 export interface MemberIdentity {
     userId: string;
     name: string;
-    email: string;
+    email: string | null;
 }
 
 @Injectable({ providedIn: "root" })

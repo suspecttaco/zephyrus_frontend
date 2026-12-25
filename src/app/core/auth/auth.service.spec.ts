@@ -1315,3 +1315,89 @@ describe("AuthService.replaceSession", () => {
         expect(ctx.service.status()).toBe("anonymous");
     });
 });
+
+describe("AuthService.closeDeletedAccount", () => {
+    const DELETION = "/api/v1/auth/account-deletion";
+
+    beforeEach(() => {
+        sessionStorage.clear();
+        localStorage.clear();
+        clearCookies();
+        vi.useFakeTimers();
+        vi.setSystemTime(NOW);
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    function erase(ctx: Ctx) {
+        return ctx.service.closeDeletedAccount(() =>
+            firstValueFrom(
+                TestBed.inject(ApiClient).post("/auth/account-deletion", {
+                    body: { currentPassword: "a" },
+                    headers: { Authorization: `Bearer ${ctx.service.accessToken() ?? ""}` },
+                }),
+            ),
+        );
+    }
+
+    async function ready() {
+        const onEnd = vi.fn();
+        const hook: SessionLifecycle = { onStart: vi.fn(), onEnd };
+        const ctx = setup("/perfil/eliminar-cuenta", [{ provide: SESSION_LIFECYCLE, multi: true, useValue: hook }]);
+        await loggedIn(ctx, { remember: true });
+        return { ...ctx, onEnd };
+    }
+
+    it("204: queda anónimo, sin almacén ni marcador, avisa a las pestañas, sin navegar ni llamar a logout", async () => {
+        const ctx = await ready();
+        const done = erase(ctx);
+        await tick();
+        ctx.http.expectOne(DELETION).flush(null, { status: 204, statusText: "No Content" });
+        await done;
+        expect(ctx.service.status()).toBe("anonymous");
+        expect(ctx.service.accessToken()).toBeNull();
+        expect(sessionStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+        expect(localStorage.getItem(HINT_KEY)).toBeNull();
+        expect(ctx.onEnd).toHaveBeenCalledTimes(1);
+        expect(ctx.channel.postLogout).toHaveBeenCalledTimes(1);
+        expect(ctx.router.navigate).not.toHaveBeenCalled();
+        await tick(4_000_000);
+        ctx.http.expectNone(() => true);
+    });
+
+    it("el 401 que llega antes del 204 espera y termina sin «sesión terminada»", async () => {
+        const ctx = await ready();
+        const done = erase(ctx);
+        await tick();
+        const concurrent = ctx.service.handleUnauthorized(TOKEN);
+        await tick();
+        ctx.http.expectNone(REFRESH);
+        ctx.http.expectOne(DELETION).flush(null, { status: 204, statusText: "No Content" });
+        await done;
+        await tick();
+        const { body, init } = problem(401, "unauthorized");
+        for (const request of ctx.http.match(REFRESH)) {
+            request.flush(body, init);
+        }
+        await expect(concurrent).resolves.toEqual({ kind: "ended" });
+        expect(ctx.router.navigate).not.toHaveBeenCalled();
+    });
+
+    it("si el borrado falla conserva la sesión y vuelve a programar la renovación", async () => {
+        const ctx = await ready();
+        const done = erase(ctx);
+        const failed = expect(done).rejects.toMatchObject({ status: 409 });
+        await tick();
+        const { body, init } = problem(409, "conflict");
+        ctx.http.expectOne(DELETION).flush(body, init);
+        await failed;
+        expect(ctx.service.status()).toBe("authenticated");
+        expect(ctx.service.accessToken()).toBe(TOKEN);
+        expect(ctx.channel.postLogout).not.toHaveBeenCalled();
+        await tick(3_600_000);
+        ctx.http.expectOne(REFRESH);
+    });
+});

@@ -1,3 +1,8 @@
+import { suffixId } from "./group-model";
+
+// Nombre que el servidor pone a toda cuenta eliminada; llega sin correo.
+export const DELETED_MEMBER_NAME = "Usuario eliminado";
+
 export interface PersonOption {
     value: string;
     label: string;
@@ -13,7 +18,15 @@ export function withEmailOnDuplicates<T extends PersonOption>(
         counts.set(label, (counts.get(label) ?? 0) + 1);
     }
     return options.map((option) => {
-        const email = (counts.get(option.label) ?? 0) > 1 ? emailOf(option.value) : null;
-        return email === null ? option : { ...option, label: `${option.label} (${email})` };
+        if ((counts.get(option.label) ?? 0) < 2) {
+            return option;
+        }
+        const email = emailOf(option.value);
+        if (email !== null) {
+            return { ...option, label: `${option.label} (${email})` };
+        }
+        return option.label === DELETED_MEMBER_NAME
+            ? { ...option, label: `${option.label} ·${suffixId(option.value)}` }
+            : option;
     });
 }

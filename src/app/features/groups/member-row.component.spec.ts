@@ -40,6 +40,26 @@ const has = (element: Element, names: string[]) => names.every((name) => element
 
 afterEach(resetBody);
 
+describe("MemberRowComponent: cuenta eliminada", () => {
+    const erased = member(LUIS_ID, "MEMBER", { name: "Usuario eliminado", email: null, deleted: true });
+
+    it.each([false, true])("sin correo ni selector de rol y con «Quitar» (teléfono: %s)", (phone) => {
+        const { article } = setup({ who: erased, members: [...trio().slice(0, 1), erased], phone });
+        expect(article.getAttribute("aria-label")).toBe("Usuario eliminado");
+        expect(article.textContent).not.toContain("null");
+        expect(article.textContent).not.toContain("@");
+        expect(article.querySelector("select")).toBeNull();
+        expect(spacedText(query(article, "zx-group-chip"))).toContain("Miembro");
+        expect(article.querySelector("button")?.textContent.trim()).toBe("Quitar");
+    });
+
+    it("sin permiso de gestión solo queda la etiqueta de rol", () => {
+        const { article } = setup({ who: erased, canManage: false });
+        expect(article.querySelector("button")).toBeNull();
+        expect(article.textContent).not.toContain("null");
+    });
+});
+
 describe("MemberRowComponent: escritorio", () => {
     it("la tarjeta calca el mockup: article con borde, p-md y sm:p-lg, columna que pasa a fila", () => {
         const { article } = setup({ who: member(LUIS_ID, "MEMBER") });

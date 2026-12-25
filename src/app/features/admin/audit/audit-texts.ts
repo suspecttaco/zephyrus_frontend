@@ -79,6 +79,8 @@ export const AUDIT_ACTION_LABELS = {
     "auth.account_email_throttled": "Correos de cuenta limitados por demasiadas solicitudes",
     "auth.change_code_requested": "Solicitó un código de cambio",
     "auth.change_code_rejected": "Código de cambio rechazado",
+    "auth.account_deleted": "Eliminó una cuenta",
+    "auth.account_deletion_blocked": "Borrado de cuenta bloqueado",
 } as const satisfies Record<AuditAction, string>;
 
 export const AUDIT_ENTITY_LABELS = {

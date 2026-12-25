@@ -14,6 +14,8 @@ export const PROFILE_TEXTS = {
     session: "Sesión",
     signOut: "Cerrar sesión",
     signedOut: "Cerraste sesión.",
+    deleteAccount: "Eliminar cuenta",
+    deleteAccountNotice: "Borra tu cuenta y tus datos privados. No se puede deshacer.",
     nameRequired: "Escribe tu nombre.",
     emailRequired: "Escribe tu correo electrónico.",
     emailTaken: "Ya existe una cuenta con este correo.",

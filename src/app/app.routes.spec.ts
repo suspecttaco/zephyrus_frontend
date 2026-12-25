@@ -202,6 +202,33 @@ describe("app.routes", () => {
         expect(document.title).toBe("Perfil · Zephyrus");
     });
 
+    it("/acceso/cuenta-eliminada es pública, fuera del shell, y con sesión redirige a inicio", async () => {
+        const router = setup("anonymous");
+        const harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl("/acceso/cuenta-eliminada");
+        expect(router.url).toBe("/acceso/cuenta-eliminada");
+        expect(dom(harness).querySelector("zx-account-deleted-page h1")?.textContent.trim()).toBe(
+            "Tu cuenta se eliminó",
+        );
+        expect(dom(harness).querySelector("zx-shell")).toBeNull();
+        expect(document.title).toBe("Cuenta eliminada · Zephyrus");
+    });
+
+    it("con sesión /acceso/cuenta-eliminada redirige a /", async () => {
+        const router = setup("authenticated");
+        const harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl("/acceso/cuenta-eliminada");
+        expect(router.url).toBe("/");
+    });
+
+    it("con sesión /perfil/eliminar-cuenta carga la página de borrado dentro del shell", async () => {
+        setup("authenticated");
+        const harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl("/perfil/eliminar-cuenta", ShellComponent);
+        expect(dom(harness).querySelector("zx-shell main#contenido zx-delete-account-page")).not.toBeNull();
+        expect(document.title).toBe("Eliminar cuenta · Zephyrus");
+    });
+
     it("con sesión, una URL desconocida muestra la 404 dentro del shell sin redirigir", async () => {
         const router = setup("authenticated");
         const harness = await RouterTestingHarness.create();

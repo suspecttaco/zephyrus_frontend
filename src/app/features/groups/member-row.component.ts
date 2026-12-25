@@ -33,9 +33,11 @@ const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-varia
             <zx-avatar size="lg" [name]="name()" />
         </ng-template>
         <ng-template #email>
-            <span class="zx-content-in font-label text-label-md text-on-surface-variant [overflow-wrap:anywhere]">{{
-                member().email
-            }}</span>
+            @if (member().email; as address) {
+                <span class="zx-content-in font-label text-label-md text-on-surface-variant [overflow-wrap:anywhere]">{{
+                    address
+                }}</span>
+            }
         </ng-template>
         <ng-template #roleSelect let-extra="extra">
             <select
@@ -48,6 +50,11 @@ const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-varia
                     <option [value]="option.value" [selected]="option.value === shown()">{{ option.label }}</option>
                 }
             </select>
+        </ng-template>
+        <ng-template #roleChip>
+            <zx-group-chip [tone]="model().role.tone" [icon]="model().role.icon">{{
+                model().role.label
+            }}</zx-group-chip>
         </ng-template>
         <ng-template #removeButton let-classes="classes">
             @if (model().canRemove) {
@@ -85,7 +92,12 @@ const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-varia
                         }}</span>
                     </div>
                 </div>
-                @if (canManage()) {
+                @if (canManage() && member().deleted) {
+                    <div class="flex items-center justify-between gap-gutter-sm">
+                        <ng-container *ngTemplateOutlet="roleChip" />
+                        <ng-container *ngTemplateOutlet="removeButton; context: { classes: removePhone }" />
+                    </div>
+                } @else if (canManage()) {
                     @if (model().soleAdmin) {
                         <div class="flex flex-col gap-gutter-xs">
                             <ng-container *ngTemplateOutlet="roleSelect; context: { extra: 'w-full' }" />
@@ -101,9 +113,7 @@ const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-varia
                     }
                 } @else {
                     <div>
-                        <zx-group-chip [tone]="model().role.tone" [icon]="model().role.icon">{{
-                            model().role.label
-                        }}</zx-group-chip>
+                        <ng-container *ngTemplateOutlet="roleChip" />
                     </div>
                 }
             </article>
@@ -131,7 +141,12 @@ const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-varia
                         }}</span>
                     </div>
                 </div>
-                @if (canManage()) {
+                @if (canManage() && member().deleted) {
+                    <div class="flex items-center gap-gutter-md">
+                        <ng-container *ngTemplateOutlet="roleChip" />
+                        <ng-container *ngTemplateOutlet="removeButton; context: { classes: removeDesktop }" />
+                    </div>
+                } @else if (canManage()) {
                     @if (model().soleAdmin) {
                         <div class="flex flex-col gap-gutter-xs sm:items-end">
                             <ng-container *ngTemplateOutlet="roleSelect; context: { extra: 'min-w-52' }" />
@@ -147,9 +162,7 @@ const REMOVE_PHONE = `min-h-11 shrink-0 rounded-full border border-outline-varia
                     }
                 } @else {
                     <div>
-                        <zx-group-chip [tone]="model().role.tone" [icon]="model().role.icon">{{
-                            model().role.label
-                        }}</zx-group-chip>
+                        <ng-container *ngTemplateOutlet="roleChip" />
                     </div>
                 }
             </article>

@@ -272,13 +272,16 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                                 </div>
                                 @if (!usable()) {
                                     <zx-alert variant="warning" icon="lock" data-testid="not-usable">{{
-                                        texts.registersBy(payerName(chosen.paidBy))
+                                        erased().has(chosen.paidBy)
+                                            ? texts.payerDeleted
+                                            : texts.registersBy(payerName(chosen.paidBy))
                                     }}</zx-alert>
                                 }
                             } @else {
                                 <zx-debt-expense-picker
                                     [groupId]="groupId() ?? ''"
                                     [ctx]="ctx()"
+                                    [erased]="erased()"
                                     (chosen)="expense.set($event)"
                                 />
                                 @if (expenseIssue()) {
@@ -444,6 +447,10 @@ export class HouseholdDebtFormDialogComponent {
     private readonly me = computed(() => this.auth.user()?.id ?? null);
     private readonly concept = computed(() => this.model().concept);
     private readonly myRole = computed(() => roleOf(this.members() ?? [], this.me()));
+    private readonly living = computed(() => (this.members() ?? []).filter((member) => !member.deleted));
+    protected readonly erased = computed(
+        () => new Set((this.members() ?? []).filter((member) => member.deleted).map((member) => member.userId)),
+    );
 
     protected readonly groupId = computed(() =>
         this.pickedFromUrl ? (this.urlGroup() ?? this.expense()?.groupId ?? null) : this.active.activeId(),
@@ -499,7 +506,7 @@ export class HouseholdDebtFormDialogComponent {
     protected readonly usable = computed(() => {
         const chosen = this.expense();
         const { me, manager, canWrite } = this.ctx();
-        return chosen === null || canUseExpense(chosen, me, manager, canWrite);
+        return chosen === null || (!this.erased().has(chosen.paidBy) && canUseExpense(chosen, me, manager, canWrite));
     });
     protected readonly subtitle = computed(() => {
         const id = this.groupId();
@@ -633,7 +640,7 @@ export class HouseholdDebtFormDialogComponent {
     }
 
     private peopleOptions(include: (userId: string) => boolean = () => true): SelectOption[] {
-        const list = (this.members() ?? [])
+        const list = this.living()
             .filter((member) => include(member.userId))
             .map((member) => ({ value: member.userId, label: this.nameOf(member.userId) }));
         return withEmailOnDuplicates(list, (userId) => this.directory.emailOf(userId));
@@ -780,7 +787,7 @@ export class HouseholdDebtFormDialogComponent {
             return;
         }
         this.members.set(list);
-        const present = new Set(list.map((member) => member.userId));
+        const present = new Set(this.living().map((member) => member.userId));
         this.model.update((value) => ({
             ...value,
             debtorId: present.has(value.debtorId) ? value.debtorId : "",

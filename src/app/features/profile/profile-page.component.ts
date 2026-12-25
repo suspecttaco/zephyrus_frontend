@@ -4,7 +4,7 @@ import { AuthService, ROLE_LABELS } from "@app/core/auth";
 import { ACCOUNT_TEXTS } from "@app/shared/account/account-texts";
 import { EmailStatusComponent } from "@app/shared/account/email-status.component";
 import { LegalLinksComponent } from "@app/shared/legal-links/legal-links.component";
-import { AvatarComponent, DatePipe, modalLink, ToastService } from "@app/shared";
+import { AvatarComponent, buttonClasses, DatePipe, modalLink, ToastService } from "@app/shared";
 import { PreferencesSectionComponent } from "./preferences-section.component";
 import { ProfileFormComponent } from "./profile-form.component";
 import { ProfileSectionComponent } from "./profile-section.component";
@@ -105,6 +105,16 @@ import { PROFILE_TEXTS } from "./profile-texts";
                 </div>
             </zx-profile-section>
 
+            <zx-profile-section [title]="texts.deleteAccount" [tight]="true">
+                <p class="text-body-md text-on-surface-variant">{{ texts.deleteAccountNotice }}</p>
+                <div>
+                    <a [class]="danger" routerLink="/perfil/eliminar-cuenta" queryParamsHandling="preserve">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete_forever</span>
+                        <span>{{ texts.deleteAccount }}</span>
+                    </a>
+                </div>
+            </zx-profile-section>
+
             <zx-legal-links />
         </div>
     `,
@@ -118,6 +128,7 @@ export class ProfilePageComponent {
     protected readonly texts = PROFILE_TEXTS;
     protected readonly account = ACCOUNT_TEXTS;
     protected readonly passwordLink = modalLink("contrasena");
+    protected readonly danger = `${buttonClasses("destructive")} w-full sm:w-auto`;
     protected readonly user = this.auth.user;
     protected readonly roleLabel = computed(() => {
         const role = this.auth.role();

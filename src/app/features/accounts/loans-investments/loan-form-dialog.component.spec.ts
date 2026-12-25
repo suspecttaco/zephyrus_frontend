@@ -35,6 +35,30 @@ const select = (el: HTMLElement, label: string) => {
 };
 const submit = (el: HTMLElement) => query(el, "[data-testid=submit]") as HTMLButtonElement;
 
+describe("LoanFormDialogComponent: cuentas eliminadas", () => {
+    const erased = (id: string) => member(id, "MEMBER", { name: "Usuario eliminado", email: null, deleted: true });
+
+    it("no se ofrecen en ninguno de los dos selectores", async () => {
+        const env = mountLoanForm(admin);
+        await flushGroups(env);
+        await answer(
+            env,
+            membersTable(GROUP_ID, [member(ANA_ID, "GROUP_ADMIN"), erased(LUIS_ID), member(REA_ID, "MEMBER")]),
+        );
+        for (const label of ["Quién presta", "Quién recibe"]) {
+            const options = [...select(env.el, label).options].map((option) => option.value);
+            expect(options).toEqual(["", ANA_ID, REA_ID]);
+        }
+    });
+
+    it("con una sola persona activa cuenta como hogar de una sola persona", async () => {
+        const env = mountLoanForm(admin);
+        await flushGroups(env);
+        await answer(env, membersTable(GROUP_ID, [member(ANA_ID, "GROUP_ADMIN"), erased(LUIS_ID)]));
+        expect(env.el.textContent).toContain("Necesitas al menos otro miembro en el hogar para registrar un préstamo.");
+    });
+});
+
 describe("LoanFormDialogComponent", () => {
     it("R3: muestra título, hogar, nota de balance, textos del mockup y los dos selectores", async () => {
         const env = await open(admin);

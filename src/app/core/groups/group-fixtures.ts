@@ -35,6 +35,7 @@ export function member(userId: string, role: GroupRole, patch: Partial<Member> =
         userId,
         name,
         email: `${name.toLowerCase()}@example.com`,
+        deleted: false,
         role,
         joinedAt: "2026-12-10T12:00:00.000Z",
         ...patch,
