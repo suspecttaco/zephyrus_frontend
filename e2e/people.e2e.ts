@@ -734,7 +734,7 @@ test.describe("cobros y anulación", () => {
         await expect(expense.getByTestId("register-debt")).toHaveCount(1);
 
         await page.goto(`/cuentas/${efectivo.id}`);
-        const loanRow = rows("Prestamo:");
+        const loanRow = rows("Préstamo:");
         await expect(loanRow).toHaveCount(1);
         await expect(loanRow.getByTestId("delete-movement")).toBeDisabled();
         await expect(loanRow.getByTestId("delete-reason")).toHaveText(
@@ -742,7 +742,7 @@ test.describe("cobros y anulación", () => {
         );
         await expect(loanRow.getByTestId("register-debt")).toHaveCount(0);
         await expect(loanRow.getByTestId("edit-movement")).toHaveCount(1);
-        const collection = rows("Devolucion:");
+        const collection = rows("Devolución:");
         await expect(collection).toHaveCount(1);
         await expect(collection.getByTestId("edit-movement")).toHaveCount(0);
         await expect(collection.getByTestId("register-debt")).toHaveCount(0);
