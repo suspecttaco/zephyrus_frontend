@@ -13,7 +13,6 @@ import { ActivatedRoute, NavigationEnd, Router, RouterOutlet, type ActivatedRout
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import { NoticeWatcher, UnreadCountService } from "@app/core/notifications";
-import { LiveNotices, RealtimeClient } from "@app/core/realtime";
 import { filter } from "rxjs";
 import { AppHeaderComponent } from "./app-header.component";
 import { BottomNavComponent } from "./bottom-nav.component";
@@ -114,18 +113,13 @@ export class ShellComponent {
         });
 
         inject(ActiveGroup).load();
-        const realtime = inject(RealtimeClient);
-        const liveNotices = inject(LiveNotices);
         const watcher = inject(NoticeWatcher);
         watcher.start();
-        liveNotices.start();
         void this.unread.refresh({ reason: "manual" });
         this.unread.startPolling();
-        realtime.start();
-        // Sin shell no hay sesión que atender: el canal, el sondeo y los avisos se detienen juntos.
+        // El canal en vivo no se abre: el proxy de producción no reenvía WebSocket y solo quedaba reintentando.
+        // Sin shell no hay sesión que atender: el sondeo y los avisos se detienen juntos.
         destroyed.onDestroy(() => {
-            realtime.stop();
-            liveNotices.stop();
             watcher.stop();
             this.unread.stopPolling();
         });

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectNavCurrent, mockUnreadCount, signIn, isDesktop } from "./support/access";
 
 import { register, seedBalancesScenario, type Scenario } from "./support/balances";
-import { createDebtViaApi, transitionDebtViaApi } from "./support/household-debts";
+import { transitionDebtViaApi } from "./support/household-debts";
 import { createInvestmentViaApi, createLoanViaApi } from "./support/loans";
 import { shoppingApi } from "./support/shopping-lists";
 import {
@@ -248,111 +248,6 @@ test.describe("campana", () => {
                 .filter({ hasText: /aviso|Deuda|deuda/ })
                 .first(),
         ).toBeVisible();
-    });
-});
-
-test.describe("canal en vivo", () => {
-    test("un gasto de otra persona llega por el canal real, avisa y actualiza Balances sin recargar", async ({
-        page,
-        request,
-    }) => {
-        const s = await scenario(page, request);
-        await open(page, s.ana, "/balances");
-        await expect(page.getByRole("heading", { name: "Balances", level: 1 })).toBeVisible();
-        await s.expenses.luis.create({
-            groupId: s.group.id,
-            categoryId: s.categories["Renta"] ?? "",
-            description: "Luz",
-            amountInCents: 6000,
-            participants: [s.ana.id, s.luis.id],
-        });
-        await expect(
-            page
-                .getByRole("status")
-                .filter({ hasText: /registró un gasto de \$60\.00/ })
-                .first(),
-        ).toBeVisible();
-        const mine = page
-            .getByRole("list", { name: "Balance neto de cada miembro" })
-            .getByRole("listitem")
-            .filter({ hasText: "Ana Gómez (tú)" });
-        await expect(mine).toContainText("$30.00");
-        await expect(mine).not.toContainText("Al corriente");
-        await expect(page.getByTestId("sum-line")).toHaveText("La suma de los saldos es $0.00");
-    });
-
-    test("un gasto de otra persona actualiza Liquidaciones sin recargar", async ({ page, request }) => {
-        const s = await scenario(page, request);
-        await open(page, s.ana, "/liquidaciones");
-        await expect(
-            page.getByRole("heading", { name: "Saldos, plan mínimo y liquidaciones", level: 1 }),
-        ).toBeVisible();
-        await expect(page.getByTestId("pair-row").filter({ hasText: "Debes a" })).toHaveCount(0);
-        await s.expenses.luis.create({
-            groupId: s.group.id,
-            categoryId: s.categories["Renta"] ?? "",
-            description: "Luz",
-            amountInCents: 6000,
-            participants: [s.ana.id, s.luis.id],
-        });
-        await expect(page.getByTestId("pair-row").filter({ hasText: "Debes a" })).toContainText("$30.00");
-    });
-
-    test("un gasto nuevo con deuda del hogar actualiza Deudas sin recargar", async ({ page, request }) => {
-        const s = await scenario(page, request);
-        await open(page, s.mariana, "/deudas");
-        await expect(page.getByRole("heading", { name: "Deudas del hogar", level: 1 })).toBeVisible();
-        await expect(page.getByTestId("owed-amount")).toHaveText("$0.00");
-        await createDebtViaApi(request, s.ana, {
-            groupId: s.group.id,
-            debtorId: s.mariana.id,
-            concept: "Renta compartida",
-            amountInCents: 4000,
-            source: {
-                type: "NEW_EXPENSE",
-                categoryId: s.categories["Renta"] ?? "",
-                description: "Renta",
-                spentInCents: 4000,
-            },
-        });
-        await expect(page.getByTestId("owe-amount")).toHaveText("$40.00");
-        await expect(page.getByTestId("owe-count")).toHaveText("1 deuda abierta");
-    });
-
-    test("tras cerrarse el canal con 4401 y token vigente la pantalla sigue operativa", async ({ page, request }) => {
-        const s = await scenario(page, request);
-        let sockets = 0;
-        await page.routeWebSocket(/\/api\/v1\/ws/, async (ws) => {
-            sockets += 1;
-            if (sockets === 1) {
-                await ws.close({ code: 4401, reason: "token_expired" });
-                return;
-            }
-            ws.connectToServer();
-        });
-        await signIn(page, s.ana);
-        await expect.poll(() => sockets, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
-        await expect(page.getByRole("heading", { name: /^Hola,/ })).toBeVisible();
-    });
-
-    test("tras un cierre anormal reconecta con espera y la actividad conserva su insignia", async ({
-        page,
-        request,
-    }) => {
-        const s = await scenario(page, request);
-        let sockets = 0;
-        await page.routeWebSocket(/\/api\/v1\/ws/, async (ws) => {
-            sockets += 1;
-            if (sockets === 1) {
-                await ws.close({ code: 1006 });
-                return;
-            }
-            ws.connectToServer();
-        });
-        await open(page, s.ana, "/actividad");
-        await expect(page.getByTestId("channel-status")).toBeVisible();
-        await expect.poll(() => sockets, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
-        await expect(page.getByTestId("channel-status")).toContainText("En vivo", { timeout: 15_000 });
     });
 });
 

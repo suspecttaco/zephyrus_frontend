@@ -12,8 +12,6 @@ test.describe("reuso del refresh token", () => {
         request,
     }) => {
         const user = await registerViaApi(request);
-        // Sin canal en vivo: su 401 renovaría en vuelo y el salto de reloj agotaría el límite de esa petición.
-        await page.routeWebSocket(/\/api\/v1\/ws/, () => undefined);
         await page.clock.install();
         await signIn(page, user);
         const consumed = (await refreshCookie(context)) ?? "";

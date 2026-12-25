@@ -3,9 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
-import { RealtimeClient, REALTIME_TEXTS, type RealtimeStatus } from "@app/core/realtime";
 import {
-    BadgeComponent,
     buttonClasses,
     ChipGroupComponent,
     EmptyStateComponent,
@@ -13,7 +11,6 @@ import {
     NOW,
     PaginationComponent,
     SkeletonComponent,
-    type BadgeTone,
     type ChipOption,
 } from "@app/shared";
 import { ActivityRowComponent } from "./activity-row.component";
@@ -30,30 +27,11 @@ import { ACTIVITY_TEXTS } from "./activity-texts";
 
 const MAX_STAGGER = 8;
 
-interface ChannelBadge {
-    label: string;
-    tone: BadgeTone;
-    icon: string;
-}
-
-function channelOf(status: RealtimeStatus): ChannelBadge {
-    switch (status) {
-        case "live":
-            return { label: REALTIME_TEXTS.status.live, tone: "success", icon: "sensors" };
-        case "connecting":
-        case "reconnecting":
-            return { label: REALTIME_TEXTS.status.reconnecting, tone: "warning", icon: "sync" };
-        default:
-            return { label: REALTIME_TEXTS.status.idle, tone: "neutral", icon: "sensors_off" };
-    }
-}
-
 @Component({
     selector: "zx-activity-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         ActivityRowComponent,
-        BadgeComponent,
         ChipGroupComponent,
         EmptyStateComponent,
         ErrorStateComponent,
@@ -156,15 +134,6 @@ function channelOf(status: RealtimeStatus): ChannelBadge {
                         >
                             {{ texts.recent }}
                         </h2>
-                        <span role="status" data-testid="channel-status">
-                            <zx-badge
-                                class="py-0.5!"
-                                [compact]="true"
-                                [tone]="channel().tone"
-                                [icon]="channel().icon"
-                                >{{ channel().label }}</zx-badge
-                            >
-                        </span>
                     </div>
                     @if (state.list.state().status === "error") {
                         <zx-error-state [error]="state.list.state().error" (retry)="state.reload()" />
@@ -221,7 +190,6 @@ export class ActivityPageComponent {
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
     private readonly directory = inject(MemberDirectory);
-    private readonly realtime = inject(RealtimeClient);
     private readonly now = inject(NOW);
     private readonly queryParams = toSignal(this.route.queryParamMap, { requireSync: true });
     private readonly heading = viewChild<ElementRef<HTMLElement>>("heading");
@@ -249,7 +217,6 @@ export class ActivityPageComponent {
         const id = this.active.activeId();
         return id === null ? ["/grupo"] : ["/grupo", id];
     });
-    protected readonly channel = computed(() => channelOf(this.realtime.status()));
     protected readonly title = computed(() => {
         const name = this.active.active()?.name;
         return name === undefined ? ACTIVITY_TEXTS.fallbackTitle : ACTIVITY_TEXTS.title(name);

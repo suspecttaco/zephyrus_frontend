@@ -8,7 +8,7 @@ import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup, MemberDirectory, type ActiveGroupStatus } from "@app/core/groups";
 import { ANA_ID, group, GROUP_ID, LUIS_ID } from "@app/core/groups/group-fixtures";
-import { RealtimeClient, type RealtimeMessage, type RealtimeStatus } from "@app/core/realtime";
+import { RealtimeClient, type RealtimeMessage } from "@app/core/realtime";
 import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
@@ -34,7 +34,6 @@ interface Options {
     url?: string;
     status?: ActiveGroupStatus;
     withGroup?: boolean;
-    channel?: RealtimeStatus;
 }
 
 async function setup(options: Options = {}) {
@@ -49,7 +48,6 @@ async function setup(options: Options = {}) {
         refresh: vi.fn(),
         drop: vi.fn(),
     };
-    const channel = signal<RealtimeStatus>(options.channel ?? "live");
     const messages$ = new Subject<RealtimeMessage>();
     const resynced$ = new Subject<void>();
     const requestRosters = vi.fn();
@@ -71,7 +69,7 @@ async function setup(options: Options = {}) {
                     nameOf: (id: string) => (id === LUIS_ID ? "Luis" : id === ANA_ID ? "Ana" : "Miembro"),
                 },
             },
-            { provide: RealtimeClient, useValue: { status: channel, messages$, resynced$ } },
+            { provide: RealtimeClient, useValue: { messages$, resynced$ } },
             { provide: NOW, useValue: () => NOW_FIXED },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
@@ -89,7 +87,6 @@ async function setup(options: Options = {}) {
         fixture: harness.fixture,
         router: TestBed.inject(Router),
         active,
-        channel,
         messages$,
         resynced$,
         requestRosters,
@@ -347,27 +344,11 @@ describe("ActivityPageComponent", () => {
         expect(request.request.params.get("page")).toBe("1");
     });
 
-    it.each([
-        ["live", "En vivo"],
-        ["connecting", "Reconectando…"],
-        ["reconnecting", "Reconectando…"],
-        ["idle", "Sin conexión en vivo"],
-        ["paused", "Sin conexión en vivo"],
-    ] as const)("la insignia del canal en %s dice «%s» y se anuncia con role=status", async (status, label) => {
-        const env = await setup({ channel: status });
+    it("no muestra el estado del canal y ofrece actualizar a mano", async () => {
+        const env = await setup();
         await answer(env, eventPage(threeEvents()));
-        const badge = query(env.root, "[data-testid='channel-status']");
-        expect(badge.getAttribute("role")).toBe("status");
-        expect(text(badge)).toBe(label);
-    });
-
-    it("la insignia cambia de estado cuando el canal cambia", async () => {
-        const env = await setup({ channel: "live" });
-        await answer(env, eventPage(threeEvents()));
-        env.channel.set("reconnecting");
-        await settle(env.fixture);
-        expect(text(query(env.root, "[data-testid='channel-status']"))).toBe("Reconectando…");
-        expect(query(env.root, "[data-testid='channel-status'] zx-badge").className).toContain("bg-warning-container");
+        expect(env.root.querySelector("[data-testid='channel-status']")).toBeNull();
+        expect(query(env.root, "[data-testid='refresh']")).not.toBeNull();
     });
 
     it("no ofrece filtro por miembro", async () => {

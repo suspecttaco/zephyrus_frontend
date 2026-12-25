@@ -6,7 +6,7 @@ import { provideRouter } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { AuthService } from "@app/core/auth";
 import { NoticeWatcher, UnreadCountService } from "@app/core/notifications";
-import { LiveNotices, RealtimeClient, WEBSOCKET_FACTORY } from "@app/core/realtime";
+import { RealtimeClient, WEBSOCKET_FACTORY } from "@app/core/realtime";
 import { HOUSEHOLD_STORAGE } from "@app/core/groups";
 import { group, groupPage } from "@app/core/groups/group-fixtures";
 import { ShellComponent } from "./shell.component";
@@ -332,10 +332,6 @@ describe("ShellComponent: canal en vivo, avisos y sondeo", () => {
             ],
         });
         const spies = {
-            realtimeStart: vi.spyOn(TestBed.inject(RealtimeClient), "start"),
-            realtimeStop: vi.spyOn(TestBed.inject(RealtimeClient), "stop"),
-            noticesStart: vi.spyOn(TestBed.inject(LiveNotices), "start"),
-            noticesStop: vi.spyOn(TestBed.inject(LiveNotices), "stop"),
             watcherStart: vi.spyOn(TestBed.inject(NoticeWatcher), "start"),
             watcherStop: vi.spyOn(TestBed.inject(NoticeWatcher), "stop"),
             pollStart: vi.spyOn(TestBed.inject(UnreadCountService), "startPolling"),
@@ -349,31 +345,17 @@ describe("ShellComponent: canal en vivo, avisos y sondeo", () => {
         return { harness, http, spies };
     }
 
-    it("al crearse arranca el canal, los avisos en vivo, el vigilante y el sondeo, y al destruirse los detiene", async () => {
+    it("al crearse arranca el vigilante y el sondeo, y al destruirse los detiene", async () => {
         const { harness, spies } = await setupLive("tok");
-        expect(spies.realtimeStart).toHaveBeenCalledTimes(1);
-        expect(spies.noticesStart).toHaveBeenCalledTimes(1);
         expect(spies.watcherStart).toHaveBeenCalledTimes(1);
         expect(spies.pollStart).toHaveBeenCalledTimes(1);
-        expect(spies.realtimeStop).not.toHaveBeenCalled();
         harness.fixture.destroy();
-        expect(spies.realtimeStop).toHaveBeenCalledTimes(1);
-        expect(spies.noticesStop).toHaveBeenCalledTimes(1);
         expect(spies.watcherStop).toHaveBeenCalledTimes(1);
         expect(spies.pollStop).toHaveBeenCalledTimes(1);
     });
 
-    it("abre una sola conexión con el token de la sesión y la cierra con 1000 al destruirse sin dejar el canal activo", async () => {
-        const { harness } = await setupLive("tok-sesion");
-        expect(FakeSocket.all).toHaveLength(1);
-        expect(FakeSocket.all[0]?.protocols).toEqual(["bearer", "tok-sesion"]);
-        harness.fixture.destroy();
-        expect(FakeSocket.all[0]?.closedWith).toBe(1000);
-        expect(TestBed.inject(RealtimeClient).status()).toBe("idle");
-    });
-
-    it("sin token de acceso no abre ninguna conexión y el canal queda en reposo", async () => {
-        await setupLive(null);
+    it("no abre el canal en vivo aunque haya sesión", async () => {
+        await setupLive("tok-sesion");
         expect(FakeSocket.all).toHaveLength(0);
         expect(TestBed.inject(RealtimeClient).status()).toBe("idle");
     });
