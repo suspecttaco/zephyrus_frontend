@@ -58,7 +58,7 @@ export const LI_TEXTS = {
     },
 
     loans: {
-        backToBalances: "Volver a balances",
+        backToGroup: "Volver al grupo",
         kicker: (name: string) => `Hogar · ${name}`,
         tabsLabel: "Vistas de préstamos",
         listTitle: "Lista de préstamos",

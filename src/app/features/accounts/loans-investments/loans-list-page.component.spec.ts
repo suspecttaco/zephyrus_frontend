@@ -99,8 +99,8 @@ describe("LoansListPageComponent", () => {
     it("R1: cabecera del mockup: regreso, hogar, pestañas, filtros y pie", async () => {
         const { env } = await open();
         const href = (selector: string) => query(env.el, selector).getAttribute("href");
-        expect(href("[data-testid=back-to-balances]")).toBe("/balances");
-        expect(text(query(env.el, "[data-testid=back-to-balances]"))).toBe("Volver a balances");
+        expect(href("[data-testid=back-to-group]")).toBe(`/grupo/${GROUP_ID}`);
+        expect(text(query(env.el, "[data-testid=back-to-group]"))).toBe("Volver al grupo");
         expect(text(query(env.el, "[data-testid=loans-kicker]"))).toBe("Hogar · Familia Gómez");
         expect(href("[data-testid=register]")).toBe("/prestamos(modal:prestamo/nuevo)");
         expect(href("[data-testid=section-tab-investments]")).toBe("/inversiones");

@@ -60,11 +60,11 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
             <div>
                 <a
                     class="inline-flex min-h-11 items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant transition duration-state-change hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:min-h-0"
-                    routerLink="/balances"
-                    data-testid="back-to-balances"
+                    [routerLink]="groupLink()"
+                    data-testid="back-to-group"
                 >
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
-                    <span>{{ texts.backToBalances }}</span>
+                    <span>{{ texts.backToGroup }}</span>
                 </a>
             </div>
 
@@ -279,6 +279,10 @@ export class LoansListPageComponent {
     protected readonly ready = computed(
         () => this.active.status() === "ready" && this.active.activeId() !== null && !this.consuming(),
     );
+    protected readonly groupLink = computed(() => {
+        const id = this.active.activeId();
+        return id === null ? ["/grupo"] : ["/grupo", id];
+    });
     protected readonly kicker = computed(() => {
         const name = this.active.active()?.name;
         return name === undefined ? null : LI_TEXTS.loans.kicker(name);
