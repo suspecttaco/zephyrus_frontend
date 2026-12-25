@@ -163,9 +163,15 @@ export class AccountChoiceGroupComponent implements FormValueControl<string> {
     protected readonly lockedAccounts = computed(() =>
         this.accounts().filter((account) => account.id === this.value()),
     );
+    private readonly columns = computed(() => {
+        const shown = this.locked() ? this.lockedAccounts() : this.accounts();
+        if (shown.length === 1) {
+            return "grid-cols-1";
+        }
+        return this.compact() ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-3";
+    });
     protected readonly gridClasses = computed(
-        () =>
-            `grid ${this.inline() ? "gap-gutter-xs" : "gap-gutter-sm"} ${this.compact() ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-3"}`,
+        () => `grid ${this.inline() ? "gap-gutter-xs" : "gap-gutter-sm"} ${this.columns()}`,
     );
     protected readonly lockedClasses = computed(
         () =>
