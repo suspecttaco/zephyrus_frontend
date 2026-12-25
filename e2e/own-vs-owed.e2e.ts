@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockUnreadCount, signIn } from "./support/access";
-import { accountsApi } from "./support/accounts";
+import { accountsApi, civilToday } from "./support/accounts";
 import { OWED, money, seedOwed } from "./support/own-vs-owed";
+import { peopleApi } from "./support/people";
 import { newUser, registerViaApi } from "./support/users";
 
 type Request = Parameters<typeof registerViaApi>[0];
@@ -57,6 +58,33 @@ test.describe("lo propio y lo que te deben: detalle de cuenta", () => {
         await expect(page).toHaveURL("/contactos/deudas");
         await expect(page.getByTestId("account-filter")).toHaveCount(0);
         await expect(page.getByTestId("debt-item")).toHaveCount(3);
+    });
+
+    test("un cargo asentado en el ciclo siguiente ya resta de «Tu parte» lo que te deben de él", async ({
+        page,
+        request,
+    }) => {
+        test.skip((page.viewportSize()?.width ?? 0) < 768, "La vista móvil no muestra «Tu parte»");
+        const { user, world } = await start(page, request);
+        const api = await accountsApi(request, user);
+        const people = await peopleApi(request, user);
+        // El corte es mañana: asentado ese día ya cuenta al ciclo siguiente.
+        await api.addMovement(world.visa.id, {
+            type: "EXPENSE",
+            amountInCents: 60_000,
+            description: "Boletos",
+            postedDate: civilToday(1),
+        });
+        const late = (await api.movements(world.visa.id)).find((item) => item.description === "Boletos");
+        await people.createDebt({
+            contactId: world.sofia.id,
+            concept: "Boletos",
+            amountInCents: 25_000,
+            source: { type: "MOVEMENT", movementId: late?.id ?? "" },
+        });
+        await page.goto(`/cuentas/${world.visa.id}`);
+        await expect(page.getByTestId("owed-amount")).toHaveText(money(TOTAL_OWED + 25_000));
+        await expect(page.getByTestId("own-amount")).toHaveText(money(OWN + 60_000 - 25_000));
     });
 
     test("efectivo con préstamo muestra solo «Te deben de esta cuenta»; débito sin deudas no muestra nada nuevo", async ({

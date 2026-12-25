@@ -449,24 +449,31 @@ describe("AccountDetailPageComponent: tarjeta de crédito", () => {
     const ownCycle = (r: { url: string; params: { get(name: string): string | null } }) =>
         r.url === CYCLE_URL && r.params.get("limit") === "1";
 
-    async function answerOwn(env: ReturnType<typeof setup>, current: number, closed: number, payable: number) {
-        env.http
-            .expectOne(ownCycle)
-            .flush(cycleView({ accountId: ID, totals: totals({ owedFromChargesInCents: current }) }));
+    async function answerOwn(
+        env: ReturnType<typeof setup>,
+        current: number,
+        closed: number,
+        payable: number,
+        next = 0,
+    ) {
+        const view = (owedFromChargesInCents: number, payableInCents: number | null = null) =>
+            cycleView({ accountId: ID, totals: totals({ owedFromChargesInCents, payableInCents }) });
+        const at = (cutOffDate: string | null) => (r: Parameters<typeof ownCycle>[0]) =>
+            ownCycle(r) && r.params.get("cutOffDate") === cutOffDate;
+        env.http.expectOne(at(null)).flush(view(current));
         await settle(env.fixture);
-        env.http
-            .expectOne(ownCycle)
-            .flush(cycleView({ totals: totals({ owedFromChargesInCents: closed, payableInCents: payable }) }));
+        env.http.expectOne(at("2026-11-15")).flush(view(closed, payable));
+        env.http.expectOne(at("2027-01-15")).flush(view(next));
         await settle(env.fixture);
     }
 
     const ownAmount = (el: HTMLElement) => el.querySelector("[data-testid='own-amount']")?.textContent.trim() ?? null;
 
-    it("«Tu parte» aparece al llegar los dos ciclos, sin cifra provisional antes", async () => {
+    it("«Tu parte» aparece al llegar los tres ciclos, sin cifra provisional antes", async () => {
         const env = await openCard(creditSummary({ accountId: ID, balanceInCents: 300_000 }));
         expect(ownAmount(env.el)).toBeNull();
-        await answerOwn(env, 50_000, 40_000, 100_000);
-        expect(ownAmount(env.el)).toBe("$2,100.00");
+        await answerOwn(env, 50_000, 40_000, 100_000, 10_000);
+        expect(ownAmount(env.el)).toBe("$2,000.00");
     });
 
     it("si falla el ciclo de «Tu parte» no hay fila ni aviso y la vista sigue", async () => {

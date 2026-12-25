@@ -21,6 +21,7 @@ export interface MovementSeed {
     category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER";
     destinationAccountId?: string;
     date?: string;
+    postedDate?: string;
 }
 
 export interface RawResponse {

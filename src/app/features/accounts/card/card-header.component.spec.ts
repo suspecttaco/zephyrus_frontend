@@ -8,7 +8,12 @@ import { CardHeaderComponent } from "./card-header.component";
 import { statementView } from "./card-model";
 import type { CycleOwed } from "./card-own-share";
 
-const OWED: CycleOwed = { currentOwedInCents: 30_000, closedOwedInCents: 20_000, closedPayableInCents: 100_000 };
+const OWED: CycleOwed = {
+    currentOwedInCents: 30_000,
+    closedOwedInCents: 20_000,
+    closedPayableInCents: 100_000,
+    nextOwedInCents: 0,
+};
 
 function render(
     data: AccountSummary,
@@ -160,7 +165,7 @@ describe("CardHeaderComponent", () => {
 
     it.each([
         ["sin ciclos (cargando, error o sin corte)", null],
-        ["sin nada ajeno en el ciclo", { currentOwedInCents: 0, closedOwedInCents: 0, closedPayableInCents: null }],
+        ["sin nada ajeno en el ciclo", { ...OWED, currentOwedInCents: 0, closedOwedInCents: 0 }],
     ])("%s no hay fila pero sigue el enlace", (_case, owed) => {
         const { el } = render(CARD, { owed });
         expect(el.querySelector("[data-testid='own-card']")).toBeNull();
