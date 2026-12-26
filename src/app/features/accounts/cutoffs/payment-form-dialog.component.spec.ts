@@ -78,7 +78,7 @@ async function open(params: Record<string, string> = { id: VISA_ID }, load: Load
                 .toasts()
                 .map((toast) => toast.message),
         summaryReq: (id = VISA_ID) => http.expectOne({ method: "GET", url: `${API}/cuentas/${id}/resumen` }),
-        accountsReq: () => http.expectOne({ method: "GET", url: `${API}/accounts` }),
+        accountsReq: () => http.expectOne({ method: "GET", url: `${API}/cuentas` }),
         cutoffsReq: () => http.expectOne({ method: "GET", url: `${API}/cuentas/cortes` }),
         postReqs: () => http.match({ method: "POST", url: `${API}/cuentas/${VISA_ID}/pagos` }),
         amount: () => queryInput(el, "#zx-payment-amount"),
@@ -500,7 +500,7 @@ describe("PaymentFormDialogComponent: envío y errores", () => {
         );
         expect(view.text()).toContain("El monto supera la deuda cargada.");
         expect(view.text().toLowerCase()).not.toContain("saldo insuficiente");
-        view.http.expectNone(`${API}/accounts`);
+        view.http.expectNone(`${API}/cuentas`);
         view.summaryReq().flush({ ...VISA_SUMMARY, balanceInCents: 30_000 });
         await settle(view.fixture);
         expect(view.text()).toContain("Máximo: $300.00");
@@ -568,7 +568,7 @@ describe("PaymentFormDialogComponent: envío y errores", () => {
         const history = view.link("Ver historial");
         expect(history?.getAttribute("href")).toBe(`/cuentas/${VISA_ID}?vista=pagos`);
         expect(view.amount().value).toBe("500");
-        view.http.expectNone(`${API}/accounts`);
+        view.http.expectNone(`${API}/cuentas`);
         view.http.expectNone(`${API}/cuentas/${VISA_ID}/resumen`);
     });
 

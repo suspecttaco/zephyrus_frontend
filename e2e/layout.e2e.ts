@@ -370,14 +370,14 @@ test.describe("cabecera: campana y menú de usuario", () => {
         await expect(bell).toBeVisible();
         expect(await bell.locator(".bg-error").count()).toBe(0);
 
-        await page.unroute("**/api/v1/notificaciones/unread-count");
+        await page.unroute("**/api/v1/notificaciones/no-leidas");
         await mockUnreadCount(page, 3);
         await page.reload();
         const withThree = page.getByRole("button", { name: "Notificaciones, 3 sin leer" });
         await expect(withThree).toBeVisible();
         await expect(withThree.locator(".bg-error")).toHaveText("3");
 
-        await page.unroute("**/api/v1/notificaciones/unread-count");
+        await page.unroute("**/api/v1/notificaciones/no-leidas");
         await mockUnreadCount(page, 150);
         await page.reload();
         await expect(

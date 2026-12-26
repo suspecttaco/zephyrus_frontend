@@ -78,7 +78,7 @@ test.describe("cuentas", () => {
         await open(page, user, "/cuentas(modal:cuenta/nueva)");
         const bodies: unknown[] = [];
         page.on("request", (req) => {
-            if (req.method() === "POST" && req.url().endsWith("/api/v1/accounts")) {
+            if (req.method() === "POST" && req.url().endsWith("/api/v1/cuentas")) {
                 bodies.push(req.postDataJSON());
             }
         });
@@ -130,7 +130,7 @@ test.describe("cuentas", () => {
         await open(page, user, "/cuentas(modal:cuenta/nueva)");
         let posts = 0;
         page.on("request", (req) => {
-            if (req.method() === "POST" && req.url().endsWith("/api/v1/accounts")) {
+            if (req.method() === "POST" && req.url().endsWith("/api/v1/cuentas")) {
                 posts += 1;
             }
         });
@@ -338,7 +338,7 @@ test.describe("cuentas", () => {
         await api.create({ name: "Nómina", type: "DEBIT" });
         await signIn(page, user);
         let failures = 1;
-        await page.route("**/api/v1/accounts", async (route) => {
+        await page.route("**/api/v1/cuentas", async (route) => {
             if (route.request().method() === "GET" && failures > 0) {
                 failures -= 1;
                 await route.fulfill({

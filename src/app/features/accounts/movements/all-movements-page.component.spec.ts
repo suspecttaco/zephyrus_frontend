@@ -20,7 +20,7 @@ const A2 = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb";
 const FOREIGN = "ffffffff-3333-4333-8333-ffffffffffff";
 const ACCOUNTS = [account({ id: A1, name: "Nómina" }), account({ id: A2, name: "Ahorro" })];
 
-const ACCOUNTS_URL = "/api/v1/accounts";
+const ACCOUNTS_URL = "/api/v1/cuentas";
 const LIST_URL = "/api/v1/movimientos";
 const SUMMARY_URL = "/api/v1/compras-plazos/resumen";
 const PLANS_URL = "/api/v1/compras-plazos";
@@ -136,7 +136,7 @@ afterEach(() => {
 });
 
 describe("AllMovementsPageComponent: carga", () => {
-    it("pide GET /accounts y luego GET /movimientos con page, limit=20 e includeTotals; nunca rutas por cuenta", async () => {
+    it("pide GET /cuentas y luego GET /movimientos con page, limit=20 e includeTotals; nunca rutas por cuenta", async () => {
         const v = await open();
         const request = v.list();
         expect(request.request.method).toBe("GET");
@@ -147,7 +147,7 @@ describe("AllMovementsPageComponent: carga", () => {
             expect(request.request.params.has(key)).toBe(false);
         }
         await v.respond(request, globalPage(three()));
-        v.http.expectNone((r) => r.url.includes("/accounts/"));
+        v.http.expectNone((r) => /\/cuentas\/(?!cortes$)[^/]+/.test(r.url));
         v.http.verify();
     });
 
@@ -579,7 +579,7 @@ describe("AllMovementsPageComponent: editar y eliminar", () => {
         v.el.querySelector<HTMLButtonElement>("[data-testid='delete-movement']")?.click();
         await settle(v.fixture);
         expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true }));
-        const request = v.http.expectOne("/api/v1/accounts/0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11/movements/m1");
+        const request = v.http.expectOne("/api/v1/cuentas/0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11/movimientos/m1");
         expect(request.request.method).toBe("DELETE");
         request.flush(null, { status: 204, statusText: "No Content" });
         await settle(v.fixture);

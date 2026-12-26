@@ -60,7 +60,7 @@ async function openCreate(params: Record<string, string> = {}) {
 async function openEdit(data: Account) {
     const env = setup("edit");
     await settle(env.fixture);
-    env.http.expectOne(`/api/v1/accounts/${ID}`).flush(data);
+    env.http.expectOne(`/api/v1/cuentas/${ID}`).flush(data);
     await settle(env.fixture);
     return view(env);
 }
@@ -115,7 +115,7 @@ function view(env: ReturnType<typeof setup>) {
         alert: () => el.querySelector("zx-alert")?.textContent.trim() ?? null,
         flush(status: number, code: string, details: { field: string; message: string }[] = [], method?: string) {
             const matched = env.http.match(
-                (r) => r.url.startsWith("/api/v1/accounts") && (!method || r.method === method),
+                (r) => /^\/api\/v1\/cuentas(\/(?!cortes$)[^/]+)?$/.test(r.url) && (!method || r.method === method),
             );
             expect(matched).toHaveLength(1);
             matched[0]?.flush({ error: { code, message: "x", details } }, { status, statusText: "err" });
@@ -180,7 +180,7 @@ describe("AccountFormDialogComponent: alta", () => {
         const v = await openCreate();
         v.type("Nombre de la cuenta", "  Nómina  ");
         await v.submit();
-        const req = v.http.expectOne("/api/v1/accounts");
+        const req = v.http.expectOne("/api/v1/cuentas");
         expect(req.request.method).toBe("POST");
         expect(req.request.body).toEqual({ name: "Nómina", type: "DEBIT" });
         req.flush(account(), { status: 201, statusText: "Created" });
@@ -194,7 +194,7 @@ describe("AccountFormDialogComponent: alta", () => {
         v.pick("Tipo de cuenta", "Efectivo");
         v.type("Nombre de la cuenta", "Cartera");
         await v.submit();
-        const req = v.http.expectOne("/api/v1/accounts");
+        const req = v.http.expectOne("/api/v1/cuentas");
         expect(req.request.body).toEqual({ name: "Cartera", type: "CASH" });
         req.flush(account({ type: "CASH" }), { status: 201, statusText: "Created" });
     });
@@ -206,7 +206,7 @@ describe("AccountFormDialogComponent: alta", () => {
         v.type("Límite de crédito", "1,234.50");
         v.type("Día de corte", "18");
         await v.submit();
-        const req = v.http.expectOne("/api/v1/accounts");
+        const req = v.http.expectOne("/api/v1/cuentas");
         expect(req.request.body).toEqual({
             name: "Tarjeta Oro",
             type: "CREDIT",
@@ -226,7 +226,7 @@ describe("AccountFormDialogComponent: alta", () => {
         v.type("Días para pagar después del corte", "20");
         v.pick("Compra hecha el día del corte", "Entra al ciclo que cierra");
         await v.submit();
-        const req = v.http.expectOne("/api/v1/accounts");
+        const req = v.http.expectOne("/api/v1/cuentas");
         expect(req.request.body).toEqual({
             name: "Oro",
             type: "CREDIT",
@@ -242,7 +242,7 @@ describe("AccountFormDialogComponent: alta", () => {
         const v = await openCreate();
         v.type("Nombre de la cuenta", "    ");
         await v.submit();
-        v.http.expectNone("/api/v1/accounts");
+        v.http.expectNone("/api/v1/cuentas");
         expect(v.errors("Nombre de la cuenta")).toEqual(["Escribe el nombre de la cuenta."]);
         expect(document.activeElement).toBe(v.field("Nombre de la cuenta"));
     });
@@ -264,7 +264,7 @@ describe("AccountFormDialogComponent: alta", () => {
         v.type("Día de corte", "10");
         v.type(label, value);
         await v.submit();
-        v.http.expectNone("/api/v1/accounts");
+        v.http.expectNone("/api/v1/cuentas");
         expect(v.errors(label)).toEqual([message]);
         expect(document.activeElement).toBe(v.field(label));
     });
@@ -278,7 +278,7 @@ describe("AccountFormDialogComponent: alta", () => {
         await settle(v.fixture);
         expect(v.submitButton().getAttribute("aria-busy")).toBe("true");
         expect(v.submitButton().textContent).toContain("Creando…");
-        const req = v.http.expectOne("/api/v1/accounts");
+        const req = v.http.expectOne("/api/v1/cuentas");
         req.flush(account(), { status: 201, statusText: "Created" });
     });
 
@@ -286,7 +286,7 @@ describe("AccountFormDialogComponent: alta", () => {
         const v = await openCreate();
         v.type("Nombre de la cuenta", "Nómina");
         await v.submit();
-        v.http.expectOne("/api/v1/accounts").flush(account({ id: "nueva" }), { status: 201, statusText: "Created" });
+        v.http.expectOne("/api/v1/cuentas").flush(account({ id: "nueva" }), { status: 201, statusText: "Created" });
         await settle(v.fixture);
         expect(v.complete).toHaveBeenCalledExactlyOnceWith({ type: "account-saved", id: "nueva" });
         expect(v.requestClose).not.toHaveBeenCalled();
@@ -390,7 +390,7 @@ describe("AccountFormDialogComponent: alta", () => {
             expect(v.alert()).toContain("No tienes permiso para hacer esto.");
             expect(v.field("Nombre de la cuenta").value).toBe("Nómina");
             await v.submit();
-            v.http.expectOne("/api/v1/accounts").flush(account(), { status: 201, statusText: "Created" });
+            v.http.expectOne("/api/v1/cuentas").flush(account(), { status: 201, statusText: "Created" });
         });
 
         it("409 en el alta: aviso general con el texto de conflicto", async () => {
@@ -406,7 +406,7 @@ describe("AccountFormDialogComponent: alta", () => {
             const v = await openCreate();
             v.type("Nombre de la cuenta", "Nómina");
             await v.submit();
-            v.http.expectOne("/api/v1/accounts").error(new ProgressEvent("error"));
+            v.http.expectOne("/api/v1/cuentas").error(new ProgressEvent("error"));
             await settle(v.fixture);
             expect(v.alert()).toContain("No hay conexión con el servidor. Revisa tu red.");
             expect(v.field("Nombre de la cuenta").value).toBe("Nómina");
@@ -457,7 +457,7 @@ describe("AccountFormDialogComponent: edición", () => {
         v.type("Nombre de la cuenta", "Oro Plus");
         expect(v.submitButton().hasAttribute("aria-disabled")).toBe(false);
         await v.submit();
-        const req = v.http.expectOne(`/api/v1/accounts/${ID}`);
+        const req = v.http.expectOne(`/api/v1/cuentas/${ID}`);
         expect(req.request.method).toBe("PUT");
         expect(req.request.body).toEqual({ name: "Oro Plus" });
         req.flush({ ...CREDIT, name: "Oro Plus" });
@@ -467,7 +467,7 @@ describe("AccountFormDialogComponent: edición", () => {
         const v = await openEdit(CREDIT);
         v.type("Límite de crédito", "50,000");
         await v.submit();
-        const req = v.http.expectOne(`/api/v1/accounts/${ID}`);
+        const req = v.http.expectOne(`/api/v1/cuentas/${ID}`);
         expect(req.request.body).toEqual({ name: "Tarjeta Oro", creditLimitInCents: 5_000_000 });
         req.flush(CREDIT);
     });
@@ -476,7 +476,7 @@ describe("AccountFormDialogComponent: edición", () => {
         const v = await openEdit(CREDIT);
         v.type("Días para pagar después del corte", "");
         await v.submit();
-        const req = v.http.expectOne(`/api/v1/accounts/${ID}`);
+        const req = v.http.expectOne(`/api/v1/cuentas/${ID}`);
         expect(req.request.body).toEqual({ name: "Tarjeta Oro", paymentDueDays: null });
         req.flush(CREDIT);
     });
@@ -485,7 +485,7 @@ describe("AccountFormDialogComponent: edición", () => {
         const v = await openEdit(CREDIT);
         v.type("Nombre de la cuenta", "Oro Plus");
         await v.submit();
-        v.http.expectOne(`/api/v1/accounts/${ID}`).flush({ ...CREDIT, name: "Oro Plus" });
+        v.http.expectOne(`/api/v1/cuentas/${ID}`).flush({ ...CREDIT, name: "Oro Plus" });
         await settle(v.fixture);
         expect(v.complete).toHaveBeenCalledExactlyOnceWith({ type: "account-saved", id: ID });
         expect(v.toasts.toasts().map((t) => [t.variant, t.message])).toEqual([["success", "Cuenta actualizada."]]);
@@ -546,7 +546,7 @@ describe("AccountFormDialogComponent: edición", () => {
         const env = setup("edit");
         await settle(env.fixture);
         env.http
-            .expectOne(`/api/v1/accounts/${ID}`)
+            .expectOne(`/api/v1/cuentas/${ID}`)
             .flush({ error: { code, message: "x" } }, { status, statusText: "err" });
         await settle(env.fixture);
         const el = env.fixture.nativeElement as HTMLElement;
@@ -565,6 +565,6 @@ describe("AccountFormDialogComponent: edición", () => {
         const el = env.fixture.nativeElement as HTMLElement;
         expect(el.querySelector("zx-skeleton")).not.toBeNull();
         expect(el.querySelector("form")).toBeNull();
-        env.http.expectOne(`/api/v1/accounts/${ID}`);
+        env.http.expectOne(`/api/v1/cuentas/${ID}`);
     });
 });

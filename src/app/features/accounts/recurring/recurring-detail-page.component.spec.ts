@@ -56,7 +56,7 @@ async function open(url = `/pagos-recurrentes/${INTERNET_ID}`, role: GlobalRole 
         router: TestBed.inject(Router),
         text: () => spacedText(el),
         getReq: () => http.expectOne({ method: "GET", url: `${API}/pagos-recurrentes/${INTERNET_ID}` }),
-        accountsReq: () => http.expectOne(`${API}/accounts`),
+        accountsReq: () => http.expectOne(`${API}/cuentas`),
         occurrencesReq: () =>
             http.expectOne((r) => r.url === `${API}/pagos-recurrentes/ocurrencias` && r.params.has("paymentId")),
         link: (name: string) => [...el.querySelectorAll("a")].find((a) => spacedText(a).startsWith(name)),

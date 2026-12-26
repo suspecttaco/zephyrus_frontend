@@ -86,7 +86,7 @@ npm run api:generate
 
 ```ts
 inject(ApiClient).post("/auth/login", { body: { email, password } });
-inject(ApiClient).get("/accounts/{id}", { params: { path: { id } } });
+inject(ApiClient).get("/cuentas/{id}", { params: { path: { id } } });
 ```
 
 Los montos viajan en centavos enteros (`...InCents`). Los errores llegan como `ApiError`; `describeApiError(error)` da el texto en español y `fieldErrors(error)` los mensajes por campo.

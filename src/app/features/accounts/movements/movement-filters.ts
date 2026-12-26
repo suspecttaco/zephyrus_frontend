@@ -24,7 +24,7 @@ export interface ParamSource {
     get(name: string): string | null;
 }
 
-export type ListQuery = NonNullable<paths["/accounts/{accountId}/movements"]["get"]["parameters"]["query"]>;
+export type ListQuery = NonNullable<paths["/cuentas/{accountId}/movimientos"]["get"]["parameters"]["query"]>;
 
 export const EMPTY_FILTERS: MovementFilters = { type: "", category: "", from: "", to: "", page: 1 };
 

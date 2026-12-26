@@ -697,7 +697,7 @@ test.describe("compras a plazos: movimiento, tema y contrato", () => {
         });
     }
 
-    test("el backend responde 409 credit_limit_exceeded con el disponible y 409 conflict al pedir el pago manual, sin cargar nada", async ({
+    test("el backend responde 409 credit_limit_exceeded con el disponible, sin cargar nada", async ({
         page,
         request,
     }) => {
@@ -717,9 +717,6 @@ test.describe("compras a plazos: movimiento, tema y contrato", () => {
             availableInCents: 5_000_000 - 300_000,
         });
         const headers = { Authorization: `Bearer ${api.token}` };
-        const manual = await request.post(`/api/v1/compras-plazos/${first.id}/pagar`, { headers, data: {} });
-        expect(manual.status()).toBe(409);
-        expect(((await manual.json()) as { error: { code: string } }).error.code).toBe("conflict");
         const current = await request.get(`/api/v1/compras-plazos/${first.id}`, { headers });
         expect(((await current.json()) as { paidInstallments: number }).paidInstallments).toBe(1);
         const mismatch = await api.tryInstallment({

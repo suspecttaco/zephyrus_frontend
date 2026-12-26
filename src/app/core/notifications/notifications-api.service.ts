@@ -19,7 +19,7 @@ export class NotificationsApi {
     }
 
     unreadCount() {
-        return this.api.get("/notificaciones/unread-count");
+        return this.api.get("/notificaciones/no-leidas");
     }
 
     markRead(id: string) {

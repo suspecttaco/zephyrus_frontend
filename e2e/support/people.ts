@@ -118,7 +118,7 @@ export async function peopleApi(request: APIRequestContext, user: TestUser): Pro
             );
         },
         async deleteMovement(accountId, movementId) {
-            return raw(await request.delete(`/api/v1/accounts/${accountId}/movements/${movementId}`, { headers }));
+            return raw(await request.delete(`/api/v1/cuentas/${accountId}/movimientos/${movementId}`, { headers }));
         },
         async cancel(id) {
             return raw(await request.post(`/api/v1/deudas-personales/${id}/anular`, { headers, data: {} }));

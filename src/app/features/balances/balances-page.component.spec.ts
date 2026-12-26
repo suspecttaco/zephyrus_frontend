@@ -520,7 +520,7 @@ describe("permisos y privacidad (R8)", () => {
             .flat()
             .map((r) => r.request.url);
         for (const url of urls) {
-            expect(url).not.toMatch(/\/(cuentas|accounts|movimientos|tablero|auth)\b/);
+            expect(url).not.toMatch(/\/(cuentas|movimientos|tablero|auth)\b/);
         }
         expect(urls.every((url) => /\/(grupos|grupohogares|categoriagastos)/.test(url))).toBe(true);
     });

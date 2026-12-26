@@ -66,9 +66,9 @@ async function open({ id, mobile = false, accounts = [NOMINA, VISA], found: edit
     }
     if (accounts === "error") {
         const err = failure(500, "unexpected_error");
-        http.expectOne(`${API}/accounts`).flush(err.body, err.init);
+        http.expectOne(`${API}/cuentas`).flush(err.body, err.init);
     } else if (accounts !== "skip") {
-        http.expectOne(`${API}/accounts`).flush(accounts);
+        http.expectOne(`${API}/cuentas`).flush(accounts);
     }
     await settle(fixture);
     const labelOf = (label: string) => {
@@ -347,7 +347,7 @@ describe("RecurringFormDialogComponent: nuevo pago recurrente", () => {
         await v.fill();
         await v.send();
         await v.fail(404, "not_found");
-        v.http.expectOne(`${API}/accounts`).flush([NOMINA]);
+        v.http.expectOne(`${API}/cuentas`).flush([NOMINA]);
         await settle(v.fixture);
         expect(v.formError()).toContain("Esa cuenta o este pago ya no está disponible.");
         expect(v.tiles()).toHaveLength(1);
@@ -378,7 +378,7 @@ describe("RecurringFormDialogComponent: nuevo pago recurrente", () => {
         expect(v.el.querySelector("zx-error-state")).not.toBeNull();
         queryButton(v.el, "zx-error-state button").click();
         await settle(v.fixture);
-        v.http.expectOne(`${API}/accounts`).flush([VISA]);
+        v.http.expectOne(`${API}/cuentas`).flush([VISA]);
         await settle(v.fixture);
         expect(v.tiles()).toHaveLength(1);
     });

@@ -120,7 +120,7 @@ async function open({
             current: RecurringPayment = item,
         ) {
             http.expectOne({ method: "GET", url: `${API}/pagos-recurrentes/${item.id}` }).flush(current);
-            http.expectOne(`${API}/accounts`).flush(accountList);
+            http.expectOne(`${API}/cuentas`).flush(accountList);
             for (const req of occurrencesReqs()) {
                 req.flush(occurrencePage(list));
             }
@@ -153,7 +153,7 @@ describe("RecurringConfirmDialogComponent: formulario", () => {
         expect(reqs[0].request.params.get("to")).toBe("2026-12-15");
         expect(reqs[0].request.params.get("limit")).toBe("100");
         v.http.expectOne({ method: "GET", url: `${API}/pagos-recurrentes/${INTERNET_ID}` }).flush(payment());
-        v.http.expectOne(`${API}/accounts`).flush([VISA]);
+        v.http.expectOne(`${API}/cuentas`).flush([VISA]);
         reqs[0].flush(occurrencePage([]));
     });
 
@@ -162,7 +162,7 @@ describe("RecurringConfirmDialogComponent: formulario", () => {
         const reqs = v.occurrencesReqs();
         expect(reqs.map((r) => r.request.params.get("from"))).toEqual(["2026-09-13", "2026-06-01"]);
         v.http.expectOne({ method: "GET", url: `${API}/pagos-recurrentes/${INTERNET_ID}` }).flush(payment());
-        v.http.expectOne(`${API}/accounts`).flush([VISA]);
+        v.http.expectOne(`${API}/cuentas`).flush([VISA]);
         reqs.forEach((r) => {
             r.flush(occurrencePage([]));
         });
@@ -280,7 +280,7 @@ describe("RecurringConfirmDialogComponent: formulario", () => {
         gone.http
             .expectOne({ method: "GET", url: `${API}/pagos-recurrentes/${INTERNET_ID}` })
             .flush(err.body, err.init);
-        gone.http.expectOne(`${API}/accounts`).flush([VISA]);
+        gone.http.expectOne(`${API}/cuentas`).flush([VISA]);
         gone.occurrencesReqs().forEach((r) => {
             r.flush(occurrencePage([]));
         });
@@ -292,7 +292,7 @@ describe("RecurringConfirmDialogComponent: formulario", () => {
         const v = await open({ load: false });
         const err = failure(500, "unexpected_error");
         v.http.expectOne({ method: "GET", url: `${API}/pagos-recurrentes/${INTERNET_ID}` }).flush(err.body, err.init);
-        v.http.expectOne(`${API}/accounts`).flush([VISA]);
+        v.http.expectOne(`${API}/cuentas`).flush([VISA]);
         v.occurrencesReqs().forEach((r) => {
             r.flush(occurrencePage([]));
         });
@@ -309,7 +309,7 @@ describe("RecurringConfirmDialogComponent: formulario", () => {
         const skeleton = query(v.el, "zx-recurring-form-skeleton");
         expect(skeleton.getAttribute("aria-busy")).toBe("true");
         v.http.expectOne({ method: "GET", url: `${API}/pagos-recurrentes/${INTERNET_ID}` });
-        v.http.expectOne(`${API}/accounts`);
+        v.http.expectOne(`${API}/cuentas`);
         v.occurrencesReqs();
     });
 
@@ -395,7 +395,7 @@ describe("RecurringConfirmDialogComponent: envío", () => {
         ]);
         v.http.expectOne(CONFIRM()).flush(err.body, err.init);
         await settle(v.fixture);
-        v.http.expectOne(`${API}/accounts`).flush([VISA]);
+        v.http.expectOne(`${API}/cuentas`).flush([VISA]);
         await settle(v.fixture);
         expect(v.formError()).toContain("Saldo insuficiente en «Visa Oro». Disponible: $100.00.");
         expect(v.text()).toContain("El monto es mayor que el saldo disponible.");
@@ -411,7 +411,7 @@ describe("RecurringConfirmDialogComponent: envío", () => {
         ]);
         v.http.expectOne(CONFIRM()).flush(err.body, err.init);
         await settle(v.fixture);
-        v.http.expectOne(`${API}/accounts`).flush([VISA]);
+        v.http.expectOne(`${API}/cuentas`).flush([VISA]);
         await settle(v.fixture);
         expect(v.formError()).not.toBeNull();
         expect(v.complete).not.toHaveBeenCalled();
@@ -435,7 +435,7 @@ describe("RecurringConfirmDialogComponent: envío", () => {
         const err = failure(404, "not_found");
         v.http.expectOne(CONFIRM()).flush(err.body, err.init);
         await settle(v.fixture);
-        v.http.expectOne(`${API}/accounts`).flush([VISA]);
+        v.http.expectOne(`${API}/cuentas`).flush([VISA]);
         await settle(v.fixture);
         expect(v.formError()).toContain("Este pago o su cuenta ya no existen.");
     });

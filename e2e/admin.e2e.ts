@@ -70,7 +70,7 @@ test.describe("R1, R7: sin ser administrador (backend real)", () => {
         await expect(page.getByText("Esta sección es solo para administradores.")).toBeVisible();
         await expect(page).toHaveURL(/\/$/);
         expect(
-            calls.filter((url) => /\/api\/v1\/(usuarios|audit-logs)/.test(url) && !url.endsWith("/preferencias")),
+            calls.filter((url) => /\/api\/v1\/(usuarios|bitacora)/.test(url) && !url.endsWith("/preferencias")),
         ).toEqual([]);
     });
 
@@ -92,11 +92,11 @@ test.describe("R1, R7: sin ser administrador (backend real)", () => {
         }
     });
 
-    test("el servidor real responde 403 a un miembro en /usuarios y /audit-logs", async ({ request }) => {
+    test("el servidor real responde 403 a un miembro en /usuarios y /bitacora", async ({ request }) => {
         const user = await registerViaApi(request);
         const headers = { Authorization: `Bearer ${await loginViaApi(request, user)}` };
         expect((await request.get("/api/v1/usuarios", { headers })).status()).toBe(403);
-        expect((await request.get("/api/v1/audit-logs", { headers })).status()).toBe(403);
+        expect((await request.get("/api/v1/bitacora", { headers })).status()).toBe(403);
     });
 });
 

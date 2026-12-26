@@ -53,16 +53,16 @@ describe("ApiClient", () => {
     });
 
     it("sustituye los parámetros de ruta con encodeURIComponent", () => {
-        api.get("/accounts/{id}", { params: { path: { id: "a/b c" } } }).subscribe();
-        http.expectOne("/api/v1/accounts/a%2Fb%20c").flush({});
+        api.get("/cuentas/{id}", { params: { path: { id: "a/b c" } } }).subscribe();
+        http.expectOne("/api/v1/cuentas/a%2Fb%20c").flush({});
     });
 
     it("omite undefined y null en query, repite arreglos y serializa booleanos", () => {
         const query = { limit: 5, from: undefined, to: null, ids: ["a", "b"], active: true, off: false };
-        api.get("/accounts/{accountId}/movements", {
+        api.get("/cuentas/{accountId}/movimientos", {
             params: { path: { accountId: "x" }, query: query as never },
         }).subscribe();
-        const req = http.expectOne((r) => r.url === "/api/v1/accounts/x/movements");
+        const req = http.expectOne((r) => r.url === "/api/v1/cuentas/x/movimientos");
         expect(req.request.params.keys().sort()).toEqual(["active", "ids", "limit", "off"]);
         expect(req.request.params.getAll("ids")).toEqual(["a", "b"]);
         expect(req.request.params.get("limit")).toBe("5");
@@ -72,12 +72,12 @@ describe("ApiClient", () => {
     });
 
     it("emite undefined en una respuesta 204", async () => {
-        const result = firstValueFrom(api.delete("/accounts/{id}", { params: { path: { id: "1" } } }));
-        const req = http.expectOne("/api/v1/accounts/1");
+        const result = firstValueFrom(api.delete("/cuentas/{id}", { params: { path: { id: "1" } } }));
+        const req = http.expectOne("/api/v1/cuentas/1");
         expect(req.request.method).toBe("DELETE");
         req.flush(null, { status: 204, statusText: "No Content" });
         await expect(result).resolves.toBeUndefined();
-        expectTypeOf<ResponseBody<"/accounts/{id}", "delete">>().toBeUndefined();
+        expectTypeOf<ResponseBody<"/cuentas/{id}", "delete">>().toBeUndefined();
     });
 
     it("no añade Authorization ni withCredentials", () => {
@@ -89,11 +89,11 @@ describe("ApiClient", () => {
     });
 
     it("envía los encabezados indicados", () => {
-        api.post("/accounts", {
+        api.post("/cuentas", {
             body: { name: "Nómina", type: "DEBIT" },
             headers: { "Idempotency-Key": "k-1" },
         }).subscribe();
-        const req = http.expectOne("/api/v1/accounts");
+        const req = http.expectOne("/api/v1/cuentas");
         expect(req.request.headers.get("Idempotency-Key")).toBe("k-1");
         req.flush({});
     });
@@ -128,9 +128,9 @@ describe("ApiClient", () => {
             // @ts-expect-error falta el cuerpo obligatorio
             api.post("/auth/login");
             // @ts-expect-error falta el parámetro de ruta obligatorio
-            api.get("/accounts/{id}");
+            api.get("/cuentas/{id}");
             // @ts-expect-error params.path sin la clave obligatoria
-            api.get("/accounts/{id}", { params: { path: {} } });
+            api.get("/cuentas/{id}", { params: { path: {} } });
         });
     });
 

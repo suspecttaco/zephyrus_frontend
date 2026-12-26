@@ -66,7 +66,7 @@ async function load(env: ReturnType<typeof setup>, list: Account[], cutoffs: Car
     } else {
         env.http.expectOne(CUTOFFS_URL).flush(cutoffs);
     }
-    env.http.expectOne("/api/v1/accounts").flush(list);
+    env.http.expectOne("/api/v1/cuentas").flush(list);
     await settle(env.fixture);
 }
 
@@ -88,7 +88,7 @@ describe("AccountsPageComponent", () => {
             const { el, http } = setup();
             expect(el.querySelector("zx-accounts-skeleton")).not.toBeNull();
             expect(el.querySelector("zx-account-card")).toBeNull();
-            http.expectOne("/api/v1/accounts");
+            http.expectOne("/api/v1/cuentas");
             http.expectOne(CUTOFFS_URL);
         });
 
@@ -110,11 +110,11 @@ describe("AccountsPageComponent", () => {
             ["500", { status: 500, statusText: "err" }, { error: { code: "internal_server_error", message: "x" } }],
             ["red", { status: 0, statusText: "" }, new ProgressEvent("error")],
         ])(
-            "con error (%s) muestra zx-error-state y «Reintentar» repite GET /accounts y /cuentas/cortes",
+            "con error (%s) muestra zx-error-state y «Reintentar» repite GET /cuentas y /cuentas/cortes",
             async (_n, init, body) => {
                 const env = setup();
                 env.http.expectOne(CUTOFFS_URL).flush([]);
-                env.http.expectOne("/api/v1/accounts").flush(body, init);
+                env.http.expectOne("/api/v1/cuentas").flush(body, init);
                 await settle(env.fixture);
                 const state = query(env.el, "zx-error-state");
                 expect(state).toBeTruthy();
@@ -234,7 +234,7 @@ describe("AccountsPageComponent", () => {
             TestBed.inject(ModalOutcome).emit({ type: "account-saved", id: "a" });
             env.http.expectOne(CUTOFFS_URL).flush([]);
             env.http
-                .expectOne("/api/v1/accounts")
+                .expectOne("/api/v1/cuentas")
                 .flush({ error: { code: "internal_server_error", message: "x" } }, { status: 500, statusText: "err" });
             await settle(env.fixture);
             expect(env.names()).toEqual(["Nómina BBVA"]);
@@ -276,7 +276,7 @@ describe("AccountsPageComponent", () => {
             const env = setup();
             await load(env, [A]);
             TestBed.inject(ModalOutcome).emit({ type: "contact-saved", id: "x" });
-            env.http.expectNone("/api/v1/accounts");
+            env.http.expectNone("/api/v1/cuentas");
         });
     });
 
@@ -434,7 +434,7 @@ describe("AccountsPageComponent", () => {
             await load(env, ALTA, DUES);
             query(env.el, "button[aria-label='Eliminar Efectivo']").click();
             await settle(env.fixture);
-            env.http.expectOne("/api/v1/accounts/cash").flush(null, { status: 204, statusText: "No Content" });
+            env.http.expectOne("/api/v1/cuentas/cash").flush(null, { status: 204, statusText: "No Content" });
             await settle(env.fixture);
             expect(env.names()).toEqual(["Banorte Platino", "Visa Oro", "Amex Gold", "Ahorro viaje", "Nómina BBVA"]);
             expect(env.el.querySelector("[data-testid='type-section-CASH']")).toBeNull();
@@ -482,7 +482,7 @@ describe("AccountsPageComponent", () => {
                 destructive: true,
                 icon: "delete",
             });
-            env.http.expectNone("/api/v1/accounts/a");
+            env.http.expectNone("/api/v1/cuentas/a");
             expect(env.names()).toHaveLength(2);
         });
 
@@ -491,7 +491,7 @@ describe("AccountsPageComponent", () => {
             await load(env, [A, B]);
             remove(env, "Nómina BBVA");
             await settle(env.fixture);
-            const req = env.http.expectOne("/api/v1/accounts/a");
+            const req = env.http.expectOne("/api/v1/cuentas/a");
             expect(req.request.method).toBe("DELETE");
             req.flush(null, { status: 204, statusText: "No Content" });
             await settle(env.fixture);
@@ -505,7 +505,7 @@ describe("AccountsPageComponent", () => {
             await load(env, [A]);
             remove(env, "Nómina BBVA");
             await settle(env.fixture);
-            env.http.expectOne("/api/v1/accounts/a").flush(null, { status: 204, statusText: "No Content" });
+            env.http.expectOne("/api/v1/cuentas/a").flush(null, { status: 204, statusText: "No Content" });
             await settle(env.fixture);
             expect(env.el.querySelector("[data-testid='accounts-empty']")).not.toBeNull();
         });
@@ -516,7 +516,7 @@ describe("AccountsPageComponent", () => {
             remove(env, "Tarjeta Oro");
             await settle(env.fixture);
             env.http
-                .expectOne("/api/v1/accounts/b")
+                .expectOne("/api/v1/cuentas/b")
                 .flush({ error: { code: "conflict", message: "x" } }, { status: 409, statusText: "Conflict" });
             await settle(env.fixture);
             expect(env.toasts.toasts().map((t) => [t.variant, t.message])).toEqual([
@@ -534,7 +534,7 @@ describe("AccountsPageComponent", () => {
             remove(env, "Nómina BBVA");
             await settle(env.fixture);
             env.http
-                .expectOne("/api/v1/accounts/a")
+                .expectOne("/api/v1/cuentas/a")
                 .flush({ error: { code: "not_found", message: "x" } }, { status: 404, statusText: "Not Found" });
             await settle(env.fixture);
             expect(env.toasts.toasts().map((t) => t.message)).toEqual(["La cuenta ya no existe."]);
@@ -546,7 +546,7 @@ describe("AccountsPageComponent", () => {
             await load(env, [A]);
             remove(env, "Nómina BBVA");
             await settle(env.fixture);
-            env.http.expectOne("/api/v1/accounts/a").error(new ProgressEvent("error"));
+            env.http.expectOne("/api/v1/cuentas/a").error(new ProgressEvent("error"));
             await settle(env.fixture);
             expect(env.toasts.toasts().map((t) => [t.variant, t.message])).toEqual([
                 ["error", "No hay conexión con el servidor. Revisa tu red."],
@@ -560,7 +560,7 @@ describe("AccountsPageComponent", () => {
             remove(env, "Nómina BBVA");
             await settle(env.fixture);
             env.http
-                .expectOne("/api/v1/accounts/a")
+                .expectOne("/api/v1/cuentas/a")
                 .flush({ error: { code: "forbidden", message: "x" } }, { status: 403, statusText: "Forbidden" });
             await settle(env.fixture);
             expect(env.toasts.toasts().map((t) => t.message)).toEqual(["No tienes permiso para hacer esto."]);

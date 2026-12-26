@@ -851,7 +851,7 @@ test.describe("E6 aportes", () => {
         await page.getByTestId("contribute-confirm").click();
         await expect(page.getByTestId("detail-invested")).toContainText("$1,700.00");
         await expect(page.getByTestId("contribution-row")).toHaveCount(3);
-        const card = await request.get(`/api/v1/accounts/${s.card.id}`, {
+        const card = await request.get(`/api/v1/cuentas/${s.card.id}`, {
             headers: { Authorization: `Bearer ${s.accounts.luis.token}` },
         });
         expect(((await card.json()) as { availableCreditInCents: number }).availableCreditInCents).toBe(300_000);

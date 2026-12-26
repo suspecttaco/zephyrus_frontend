@@ -207,7 +207,7 @@ export async function mockAdminApi(page: Page, state: AdminBackend): Promise<voi
         user.role = body.role;
         await route.fulfill({ json: user });
     });
-    await page.route(/\/api\/v1\/audit-logs(\?.*)?$/, async (route) => {
+    await page.route(/\/api\/v1\/bitacora(\?.*)?$/, async (route) => {
         const query = new URL(route.request().url()).searchParams;
         state.reads.audit.push(query);
         if (state.failAudit !== null) {

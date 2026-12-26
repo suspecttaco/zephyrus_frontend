@@ -7,11 +7,11 @@ export class AccountsApi {
     private readonly api = inject(ApiClient);
 
     list() {
-        return this.api.get("/accounts");
+        return this.api.get("/cuentas");
     }
 
     get(id: string) {
-        return this.api.get("/accounts/{id}", { params: { path: { id } } });
+        return this.api.get("/cuentas/{id}", { params: { path: { id } } });
     }
 
     summary(id: string) {
@@ -19,14 +19,14 @@ export class AccountsApi {
     }
 
     create(body: CreateAccountBody) {
-        return this.api.post("/accounts", { body });
+        return this.api.post("/cuentas", { body });
     }
 
     update(id: string, body: UpdateAccountBody) {
-        return this.api.put("/accounts/{id}", { params: { path: { id } }, body });
+        return this.api.put("/cuentas/{id}", { params: { path: { id } }, body });
     }
 
     remove(id: string) {
-        return this.api.delete("/accounts/{id}", { params: { path: { id } } });
+        return this.api.delete("/cuentas/{id}", { params: { path: { id } } });
     }
 }

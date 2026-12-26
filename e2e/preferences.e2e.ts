@@ -123,7 +123,7 @@ test.describe("preferencias: carga y guardado", () => {
             await page.goto("/cuentas");
             await expect(page.getByText(MONEY_123456[entry.key]).first()).toBeVisible();
             const accounts = (await (
-                await request.get("/api/v1/accounts", { headers: { Authorization: `Bearer ${api.token}` } })
+                await request.get("/api/v1/cuentas", { headers: { Authorization: `Bearer ${api.token}` } })
             ).json()) as { balanceInCents: number }[];
             expect(accounts.map((item) => item.balanceInCents)).toEqual([123_456]);
             await page.evaluate(() => {
@@ -334,7 +334,7 @@ test.describe("preferencias: entrada de montos, errores y sesión", () => {
         await expect(page.getByText("Escribe un monto mayor que cero, por ejemplo 1.250,50.")).toBeVisible();
         let body: { amountInCents?: number } = {};
         page.on("request", (req) => {
-            if (req.method() === "POST" && req.url().includes("/movements")) {
+            if (req.method() === "POST" && /\/api\/v1\/cuentas\/[^/]+\/movimientos/.test(req.url())) {
                 body = req.postDataJSON() as { amountInCents?: number };
             }
         });

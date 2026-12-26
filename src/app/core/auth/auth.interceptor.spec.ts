@@ -48,8 +48,8 @@ const ACCESS = [{ outlets: { primary: ["acceso"], modal: null } }];
 describe("authInterceptor", () => {
     it("adjunta Bearer a las peticiones de la API cuando hay token", () => {
         const { http, ctrl } = setup();
-        http.get("/api/v1/accounts").subscribe();
-        expect(ctrl.expectOne("/api/v1/accounts").request.headers.get("Authorization")).toBe(`Bearer ${TOKEN}`);
+        http.get("/api/v1/cuentas").subscribe();
+        expect(ctrl.expectOne("/api/v1/cuentas").request.headers.get("Authorization")).toBe(`Bearer ${TOKEN}`);
     });
 
     it("conserva el cuerpo y la query sin modificarlos", () => {
@@ -62,11 +62,11 @@ describe("authInterceptor", () => {
 
     it("no adjunta nada sin token", () => {
         const { http, ctrl } = setup(null);
-        http.get("/api/v1/accounts").subscribe();
-        expect(ctrl.expectOne("/api/v1/accounts").request.headers.has("Authorization")).toBe(false);
+        http.get("/api/v1/cuentas").subscribe();
+        expect(ctrl.expectOne("/api/v1/cuentas").request.headers.has("Authorization")).toBe(false);
     });
 
-    it.each(["https://evil.example/api/v1/accounts", "//evil.example/api/v1/x", "/otra/ruta", "/api/v10/x", "/api/v1"])(
+    it.each(["https://evil.example/api/v1/cuentas", "//evil.example/api/v1/x", "/otra/ruta", "/api/v10/x", "/api/v1"])(
         "no adjunta a %s",
         (url) => {
             const { http, ctrl } = setup();
@@ -107,7 +107,7 @@ describe("authInterceptor", () => {
             expect(ctrl.expectOne(url).request.withCredentials).toBe(true);
         });
 
-        it.each(["/api/v1/accounts", "/api/v1/auth/me", "/api/v1/auth/refresh-token/other"])(
+        it.each(["/api/v1/cuentas", "/api/v1/auth/me", "/api/v1/auth/refresh-token/other"])(
             "GET %s no lleva credenciales",
             (url) => {
                 const { http, ctrl } = setup();
@@ -155,36 +155,36 @@ describe("authInterceptor", () => {
 
         it("un GET se repite igual", async () => {
             const { http, ctrl } = setup();
-            const result = firstValueFrom(http.get("/api/v1/accounts?x=1"));
+            const result = firstValueFrom(http.get("/api/v1/cuentas?x=1"));
             const { body, init } = unauthorized();
-            ctrl.expectOne("/api/v1/accounts?x=1").flush(body, init);
+            ctrl.expectOne("/api/v1/cuentas?x=1").flush(body, init);
             await settle();
-            ctrl.expectOne("/api/v1/accounts?x=1").flush([1]);
+            ctrl.expectOne("/api/v1/cuentas?x=1").flush([1]);
             await expect(result).resolves.toEqual([1]);
         });
 
         it("si el reintento también da 401 llama a expire(), no vuelve a renovar y relanza ese ApiError", async () => {
             const { auth, http, ctrl } = setup();
-            const result = firstValueFrom(http.get("/api/v1/accounts")).catch((e: unknown) => e);
+            const result = firstValueFrom(http.get("/api/v1/cuentas")).catch((e: unknown) => e);
             const { body, init } = unauthorized();
-            ctrl.expectOne("/api/v1/accounts").flush(body, init);
+            ctrl.expectOne("/api/v1/cuentas").flush(body, init);
             await settle();
-            ctrl.expectOne("/api/v1/accounts").flush(body, init);
+            ctrl.expectOne("/api/v1/cuentas").flush(body, init);
             const error = await result;
             expect(error).toBeInstanceOf(ApiError);
             expect((error as ApiError).status).toBe(401);
             expect(auth.handleUnauthorized).toHaveBeenCalledTimes(1);
             expect(auth.expire).toHaveBeenCalledTimes(1);
-            ctrl.expectNone("/api/v1/accounts");
+            ctrl.expectNone("/api/v1/cuentas");
         });
 
         it("un error distinto de 401 en el reintento no cierra la sesión", async () => {
             const { auth, http, ctrl } = setup();
-            const result = firstValueFrom(http.get("/api/v1/accounts")).catch((e: unknown) => e);
+            const result = firstValueFrom(http.get("/api/v1/cuentas")).catch((e: unknown) => e);
             const { body, init } = unauthorized();
-            ctrl.expectOne("/api/v1/accounts").flush(body, init);
+            ctrl.expectOne("/api/v1/cuentas").flush(body, init);
             await settle();
-            ctrl.expectOne("/api/v1/accounts").flush(
+            ctrl.expectOne("/api/v1/cuentas").flush(
                 { error: { code: "internal_server_error", message: "x" } },
                 { status: 500, statusText: "E" },
             );
@@ -194,24 +194,24 @@ describe("authInterceptor", () => {
 
         it("con ended relanza el 401 original y no repite la petición", async () => {
             const { auth, http, ctrl } = setup(TOKEN, { kind: "ended" });
-            const result = firstValueFrom(http.get("/api/v1/accounts")).catch((e: unknown) => e);
+            const result = firstValueFrom(http.get("/api/v1/cuentas")).catch((e: unknown) => e);
             const { body, init } = unauthorized();
-            ctrl.expectOne("/api/v1/accounts").flush(body, init);
+            ctrl.expectOne("/api/v1/cuentas").flush(body, init);
             const error = await result;
             expect((error as ApiError).status).toBe(401);
             expect((error as ApiError).code).toBe("unauthorized");
-            ctrl.expectNone("/api/v1/accounts");
+            ctrl.expectNone("/api/v1/cuentas");
             expect(auth.expire).not.toHaveBeenCalled();
         });
 
         it("con failed relanza el ApiError de la renovación, no el 401", async () => {
             const renewalError = new ApiError(0, "network_error", "Network error");
             const { http, ctrl } = setup(TOKEN, { kind: "failed", error: renewalError });
-            const result = firstValueFrom(http.get("/api/v1/accounts")).catch((e: unknown) => e);
+            const result = firstValueFrom(http.get("/api/v1/cuentas")).catch((e: unknown) => e);
             const { body, init } = unauthorized();
-            ctrl.expectOne("/api/v1/accounts").flush(body, init);
+            ctrl.expectOne("/api/v1/cuentas").flush(body, init);
             expect(await result).toBe(renewalError);
-            ctrl.expectNone("/api/v1/accounts");
+            ctrl.expectNone("/api/v1/cuentas");
         });
 
         it("el 401 de login, registro, renovación, revocación o de una petición con su propia cabecera no renueva", async () => {
@@ -250,16 +250,16 @@ describe("authInterceptor", () => {
 
         it("un 401 sin token nunca llama a handleUnauthorized", async () => {
             const { auth, http, ctrl } = setup(null);
-            const result = firstValueFrom(http.get("/api/v1/accounts")).catch((e: unknown) => e);
+            const result = firstValueFrom(http.get("/api/v1/cuentas")).catch((e: unknown) => e);
             const { body, init } = unauthorized();
-            ctrl.expectOne("/api/v1/accounts").flush(body, init);
+            ctrl.expectOne("/api/v1/cuentas").flush(body, init);
             await result;
             expect(auth.handleUnauthorized).not.toHaveBeenCalled();
         });
 
         it("un 401 de otro origen no renueva", async () => {
             const { auth, http, ctrl } = setup();
-            const url = "https://otro.example/api/v1/accounts";
+            const url = "https://otro.example/api/v1/cuentas";
             const result = firstValueFrom(http.get(url)).catch((e: unknown) => e);
             const { body, init } = unauthorized();
             ctrl.expectOne(url).flush(body, init);

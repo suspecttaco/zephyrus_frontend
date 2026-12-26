@@ -52,7 +52,7 @@ async function open(role: GlobalRole = "MEMBER") {
         el,
         text: () => el.textContent.replace(/\s+/g, " "),
         cutoffsReq: () => http.expectOne(`${API}/cuentas/cortes`),
-        accountsReq: () => http.expectOne(`${API}/accounts`),
+        accountsReq: () => http.expectOne(`${API}/cuentas`),
         async load(cutoffs: CardCutoff[], accounts: Account[] = [creditAccount({ id: VISA_ID, name: "Visa" })]) {
             view.cutoffsReq().flush(cutoffs);
             view.accountsReq().flush(accounts);

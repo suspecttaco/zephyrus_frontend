@@ -15,7 +15,7 @@ import { query, spacedText } from "@app/testing/dom";
 @Component({ template: "<p id='page'>Página</p>" })
 class PageComponent {}
 
-const URL = "/api/v1/notificaciones/unread-count";
+const URL = "/api/v1/notificaciones/no-leidas";
 
 async function setup(paths: string[] = ["", "perfil", "cuentas"], role = signal<string>("MEMBER")) {
     const children = paths.map((path) => ({

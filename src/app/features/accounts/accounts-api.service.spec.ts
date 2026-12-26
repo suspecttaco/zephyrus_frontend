@@ -21,10 +21,10 @@ function setup() {
 
 describe("AccountsApi", () => {
     it.each([
-        ["list", "GET", "/api/v1/accounts", (api: AccountsApi) => api.list()],
-        ["get", "GET", `/api/v1/accounts/${ID}`, (api: AccountsApi) => api.get(ID)],
+        ["list", "GET", "/api/v1/cuentas", (api: AccountsApi) => api.list()],
+        ["get", "GET", `/api/v1/cuentas/${ID}`, (api: AccountsApi) => api.get(ID)],
         ["summary", "GET", `/api/v1/cuentas/${ID}/resumen`, (api: AccountsApi) => api.summary(ID)],
-        ["remove", "DELETE", `/api/v1/accounts/${ID}`, (api: AccountsApi) => api.remove(ID)],
+        ["remove", "DELETE", `/api/v1/cuentas/${ID}`, (api: AccountsApi) => api.remove(ID)],
     ] as const)("%s llama %s %s con la sesión", (_name, method, url, call) => {
         const { api, http } = setup();
         (call(api) as Observable<unknown>).subscribe();
@@ -34,19 +34,19 @@ describe("AccountsApi", () => {
         expect(req.request.body).toBeNull();
     });
 
-    it("create envía POST /accounts con el cuerpo tal cual", () => {
+    it("create envía POST /cuentas con el cuerpo tal cual", () => {
         const { api, http } = setup();
         api.create({ name: "Oro", type: "CREDIT", creditLimitInCents: 123450, cutOffDay: 18 }).subscribe();
-        const req = http.expectOne("/api/v1/accounts");
+        const req = http.expectOne("/api/v1/cuentas");
         expect(req.request.method).toBe("POST");
         expect(req.request.body).toEqual({ name: "Oro", type: "CREDIT", creditLimitInCents: 123450, cutOffDay: 18 });
         expect(req.request.headers.get("Authorization")).toBe("Bearer aaa.bbb.ccc");
     });
 
-    it("update envía PUT /accounts/{id} con el cuerpo mínimo", () => {
+    it("update envía PUT /cuentas/{id} con el cuerpo mínimo", () => {
         const { api, http } = setup();
         api.update(ID, { name: "Nueva", paymentDueDays: null }).subscribe();
-        const req = http.expectOne(`/api/v1/accounts/${ID}`);
+        const req = http.expectOne(`/api/v1/cuentas/${ID}`);
         expect(req.request.method).toBe("PUT");
         expect(req.request.body).toEqual({ name: "Nueva", paymentDueDays: null });
     });
@@ -54,6 +54,6 @@ describe("AccountsApi", () => {
     it("codifica el id en la ruta", () => {
         const { api, http } = setup();
         api.get("a/b ?").subscribe();
-        http.expectOne("/api/v1/accounts/a%2Fb%20%3F");
+        http.expectOne("/api/v1/cuentas/a%2Fb%20%3F");
     });
 });

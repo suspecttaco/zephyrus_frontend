@@ -34,7 +34,7 @@ export const API = "/api/v1";
 export const GROUPS_URL = `${API}/grupohogares`;
 export const LOANS_URL = `${API}/prestamos`;
 export const INVESTMENTS_URL = `${API}/inversiones`;
-export const ACCOUNTS_URL = `${API}/accounts`;
+export const ACCOUNTS_URL = `${API}/cuentas`;
 
 export const FOUR: Member[] = [...trio(), member(MARIANA_ID, "MEMBER", { joinedAt: "2026-12-13T12:00:00.000Z" })];
 

@@ -20,7 +20,7 @@ import type { UserRecord } from "./users/users-model";
 
 export const NOW_FIXED = new Date("2026-12-16T18:00:00Z");
 export const USERS_URL = "/api/v1/usuarios";
-export const AUDIT_URL = "/api/v1/audit-logs";
+export const AUDIT_URL = "/api/v1/bitacora";
 export const ME_URL = "/api/v1/auth/me";
 
 export interface SetupOptions {

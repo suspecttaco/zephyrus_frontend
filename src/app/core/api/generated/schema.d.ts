@@ -48,7 +48,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Catálogo público de solo lectura (categorías de gasto) con paginación */
+        /**
+         * Catálogo público de solo lectura (categorías de gasto) con paginación
+         * @description `q` es una subcadena del nombre que no distingue mayúsculas ni acentos (la ñ sí es distinta de la n).
+         */
         get: operations["listPublicCatalog"];
         put?: never;
         post?: never;
@@ -558,7 +561,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Listar categoría de gasto con paginación */
+        /**
+         * Listar categoría de gasto con paginación
+         * @description `q` es una subcadena del nombre que no distingue mayúsculas ni acentos (la ñ sí es distinta de la n).
+         */
         get: operations["listCategories"];
         put?: never;
         /** Crear categoría de gasto */
@@ -586,43 +592,6 @@ export interface paths {
         head?: never;
         /** Editar categoría de gasto */
         patch: operations["updateCategory"];
-        trace?: never;
-    };
-    "/categories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Listar categoría de gasto con paginación (alias de /categoriagastos) */
-        get: operations["listCategoriesAlias"];
-        put?: never;
-        /** Crear categoría de gasto (alias de /categoriagastos) */
-        post: operations["createCategoryAlias"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/categories/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Obtener categoría de gasto por id (alias de /categoriagastos) */
-        get: operations["getCategoryAlias"];
-        put?: never;
-        post?: never;
-        /** Eliminar categoría de gasto (alias de /categoriagastos) */
-        delete: operations["deleteCategoryAlias"];
-        options?: never;
-        head?: never;
-        /** Editar categoría de gasto (alias de /categoriagastos) */
-        patch: operations["updateCategoryAlias"];
         trace?: never;
     };
     "/gastos": {
@@ -662,63 +631,6 @@ export interface paths {
         patch: operations["updateExpense"];
         trace?: never;
     };
-    "/expenses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Listar gasto con paginación (alias de /gastos) */
-        get: operations["listExpensesAlias"];
-        put?: never;
-        /** Crear gasto (alias de /gastos) */
-        post: operations["createExpenseAlias"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/expenses/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Obtener gasto por id (alias de /gastos) */
-        get: operations["getExpenseAlias"];
-        put?: never;
-        post?: never;
-        /** Eliminar gasto (alias de /gastos) */
-        delete: operations["deleteExpenseAlias"];
-        options?: never;
-        head?: never;
-        /** Editar gasto (alias de /gastos) */
-        patch: operations["updateExpenseAlias"];
-        trace?: never;
-    };
-    "/expenses/split": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Registrar un gasto calculando el reparto exacto entre los participantes (alias de /gastos/repartir)
-         * @description Reparte amountInCents con el método del mayor resto (equal, percentage en puntos base que suman 10000, shares o exact que suma el monto) y registra el gasto y sus participaciones de forma atómica, igual que POST /gastos. La suma de las partes es siempre el monto exacto.
-         */
-        post: operations["splitExpenseAlias"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/participaciongastos": {
         parameters: {
             query?: never;
@@ -756,7 +668,7 @@ export interface paths {
         patch: operations["updateParticipation"];
         trace?: never;
     };
-    "/liquidacionpagos": {
+    "/liquidaciones": {
         parameters: {
             query?: never;
             header?: never;
@@ -774,7 +686,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/liquidacionpagos/{id}": {
+    "/liquidaciones/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -793,44 +705,7 @@ export interface paths {
         patch: operations["updateSettlement"];
         trace?: never;
     };
-    "/liquidaciones": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Listar liquidación de pago con paginación (alias de /liquidacionpagos) */
-        get: operations["listSettlementsAlias"];
-        put?: never;
-        /** Crear liquidación de pago (alias de /liquidacionpagos) */
-        post: operations["createSettlementAlias"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/liquidaciones/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Obtener liquidación de pago por id (alias de /liquidacionpagos) */
-        get: operations["getSettlementAlias"];
-        put?: never;
-        post?: never;
-        /** Eliminar liquidación de pago (alias de /liquidacionpagos) */
-        delete: operations["deleteSettlementAlias"];
-        options?: never;
-        head?: never;
-        /** Editar una liquidación de pago pendiente o cambiar su estado (cuerpo con `estado`) (alias de /liquidacionpagos) */
-        patch: operations["updateSettlementAlias"];
-        trace?: never;
-    };
-    "/liquidacionpagos/{id}/calculada_pendiente": {
+    "/liquidaciones/{id}/calculada_pendiente": {
         parameters: {
             query?: never;
             header?: never;
@@ -847,7 +722,7 @@ export interface paths {
         patch: operations["markSettlementCalculatedPending"];
         trace?: never;
     };
-    "/liquidacionpagos/{id}/notificada": {
+    "/liquidaciones/{id}/notificada": {
         parameters: {
             query?: never;
             header?: never;
@@ -864,7 +739,7 @@ export interface paths {
         patch: operations["markSettlementNotified"];
         trace?: never;
     };
-    "/liquidacionpagos/{id}/pagada_en_revision": {
+    "/liquidaciones/{id}/pagada_en_revision": {
         parameters: {
             query?: never;
             header?: never;
@@ -881,7 +756,7 @@ export interface paths {
         patch: operations["markSettlementPaidUnderReview"];
         trace?: never;
     };
-    "/liquidacionpagos/{id}/verificada_liquidada": {
+    "/liquidaciones/{id}/verificada_liquidada": {
         parameters: {
             query?: never;
             header?: never;
@@ -898,7 +773,7 @@ export interface paths {
         patch: operations["markSettlementVerifiedSettled"];
         trace?: never;
     };
-    "/liquidacionpagos/{id}/anulada": {
+    "/liquidaciones/{id}/anulada": {
         parameters: {
             query?: never;
             header?: never;
@@ -915,7 +790,7 @@ export interface paths {
         patch: operations["markSettlementCancelled"];
         trace?: never;
     };
-    "/liquidacionpagos/{id}/estado": {
+    "/liquidaciones/{id}/estado": {
         parameters: {
             query?: never;
             header?: never;
@@ -932,7 +807,7 @@ export interface paths {
         patch: operations["changeSettlementStatus"];
         trace?: never;
     };
-    "/liquidacionpagos/{id}/historial": {
+    "/liquidaciones/{id}/historial": {
         parameters: {
             query?: never;
             header?: never;
@@ -941,125 +816,6 @@ export interface paths {
         };
         /** Consultar el historial de cambios de estado de una liquidación */
         get: operations["getSettlementHistory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/liquidaciones/{id}/calculada_pendiente": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Rechazar el pago declarado y devolver la liquidación a CALCULATED_PENDING (alias de /liquidacionpagos) */
-        patch: operations["markSettlementCalculatedPendingAlias"];
-        trace?: never;
-    };
-    "/liquidaciones/{id}/notificada": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Notificar la liquidación (CALCULATED_PENDING a NOTIFIED) (alias de /liquidacionpagos) */
-        patch: operations["markSettlementNotifiedAlias"];
-        trace?: never;
-    };
-    "/liquidaciones/{id}/pagada_en_revision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Declarar el pago (NOTIFIED a PAID_UNDER_REVIEW) (alias de /liquidacionpagos) */
-        patch: operations["markSettlementPaidUnderReviewAlias"];
-        trace?: never;
-    };
-    "/liquidaciones/{id}/verificada_liquidada": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Verificar el pago y reducir el saldo cruzado (PAID_UNDER_REVIEW a VERIFIED_SETTLED) (alias de /liquidacionpagos) */
-        patch: operations["markSettlementVerifiedSettledAlias"];
-        trace?: never;
-    };
-    "/liquidaciones/{id}/anulada": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Anular la liquidación (a CANCELLED desde cualquier estado no terminal) (alias de /liquidacionpagos) */
-        patch: operations["markSettlementCancelledAlias"];
-        trace?: never;
-    };
-    "/liquidaciones/{id}/estado": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Cambiar el estado de una liquidación indicando el destino en el cuerpo (alias de /liquidacionpagos) */
-        patch: operations["changeSettlementStatusAlias"];
-        trace?: never;
-    };
-    "/liquidaciones/{id}/historial": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Consultar el historial de cambios de estado de una liquidación (alias de /liquidacionpagos) */
-        get: operations["getSettlementHistoryAlias"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1080,24 +836,6 @@ export interface paths {
         put?: never;
         /** Crear un presupuesto de categoría para un hogar */
         post: operations["createBudget"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/budgets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Listar presupuestos de un hogar con filtros y paginación (alias de /presupuestos) */
-        get: operations["listBudgetsAlias"];
-        put?: never;
-        /** Crear un presupuesto de categoría para un hogar (alias de /presupuestos) */
-        post: operations["createBudgetAlias"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1351,7 +1089,7 @@ export interface paths {
         };
         /**
          * Listar los contactos del usuario autenticado, por nombre
-         * @description Solo los propios. `estado` es ACTIVE o ARCHIVED (ACTIVE por omisión); `buscar` es una subcadena del nombre o del correo sin distinguir mayúsculas; `sortBy` admite name y createdAt, con desempate por id.
+         * @description Solo los propios. `estado` es ACTIVE o ARCHIVED (ACTIVE por omisión); `buscar` es una subcadena del nombre o del correo que no distingue mayúsculas ni acentos (la ñ sí es distinta de la n); `sortBy` admite name y createdAt, con desempate por id.
          */
         get: operations["listContacts"];
         put?: never;
@@ -1926,7 +1664,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/accounts": {
+    "/cuentas": {
         parameters: {
             query?: never;
             header?: never;
@@ -1950,7 +1688,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/accounts/{id}": {
+    "/cuentas/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2027,13 +1765,13 @@ export interface paths {
         };
         /**
          * Listar los pagos recibidos por una tarjeta de crédito propia
-         * @description Página { data, page, limit, total, totalPages } con las transferencias entrantes a la tarjeta, también las creadas por POST /accounts/{accountId}/movements antes de existir esta ruta. Orden por defecto: date descendente con id como desempate estable; sortBy admite id, date, amountInCents y createdAt; from se incluye y to se excluye (ISO con zona). Una página mayor que totalPages responde 200 con data vacío. Una consulta inválida o desconocida responde 400 antes de comprobar la propiedad de la cuenta; una cuenta propia que no es CREDIT responde 409. Es una lectura sin caché. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
+         * @description Página { data, page, limit, total, totalPages } con las transferencias entrantes a la tarjeta, también las creadas por POST /cuentas/{accountId}/movimientos antes de existir esta ruta. Orden por defecto: date descendente con id como desempate estable; sortBy admite id, date, amountInCents y createdAt; from se incluye y to se excluye (ISO con zona). Una página mayor que totalPages responde 200 con data vacío. Una consulta inválida o desconocida responde 400 antes de comprobar la propiedad de la cuenta; una cuenta propia que no es CREDIT responde 409. Es una lectura sin caché. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
          */
         get: operations["listCardPayments"];
         put?: never;
         /**
          * Abonar parcial o totalmente a una tarjeta de crédito propia desde una cuenta de débito o efectivo
-         * @description Crea en una sola transacción un movimiento TRANSFER (sin categoría) de la cuenta de origen sourceAccountId a la tarjeta {id}, resta amountInCents del origen y de la deuda cargada de la tarjeta y emite movement.created. Sin description, el movimiento se describe «Pago de tarjeta: <nombre de la tarjeta>». El origen debe ser una cuenta propia DEBIT o CASH. El pago nunca es ingreso ni gasto: GET /reportes/mensual lo suma solo en cardPayments. Es de monto libre y se aplica al saldo de la tarjeta, no a compras individuales ni a la mensualidad de una compra a meses: la reserva de compras a meses no es deuda pagable y su mensualidad se sigue cobrando completa en su ciclo. Tope: amountInCents no puede superar la deuda cargada max(balanceInCents, 0) de la tarjeta; el máximo pagable es esa deuda (consúltala en GET /accounts/{id} o /cuentas/{id}/resumen) y un pago exacto deja el saldo en 0. Responde 409 sin cambios en cada rechazo: tarjeta que no es CREDIT, origen CREDIT o igual a la tarjeta, tarjeta sin deuda, o monto mayor que la deuda (409 `conflict` de mensaje fijo, sin el máximo), y saldo del origen insuficiente (409 `insufficient_funds` con `details[0].availableInCents` del origen). Sin Idempotency-Key: dos envíos iguales son dos pagos mientras quepan en la deuda, y repetir un pago total responde 409. Un aviso de corte ya emitido no se retira. La transferencia ordinaria por POST /accounts/{accountId}/movements sigue existiendo sin tope. Orden de validación: 400 (cuerpo o id) antes que 404 (tarjeta u origen que no son propios, también al administrador global) y 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
+         * @description Crea en una sola transacción un movimiento TRANSFER (sin categoría) de la cuenta de origen sourceAccountId a la tarjeta {id}, resta amountInCents del origen y de la deuda cargada de la tarjeta y emite movement.created. Sin description, el movimiento se describe «Pago de tarjeta: <nombre de la tarjeta>». El origen debe ser una cuenta propia DEBIT o CASH. El pago nunca es ingreso ni gasto: GET /reportes/mensual lo suma solo en cardPayments. Es de monto libre y se aplica al saldo de la tarjeta, no a compras individuales ni a la mensualidad de una compra a meses: la reserva de compras a meses no es deuda pagable y su mensualidad se sigue cobrando completa en su ciclo. Tope: amountInCents no puede superar la deuda cargada max(balanceInCents, 0) de la tarjeta; el máximo pagable es esa deuda (consúltala en GET /cuentas/{id} o /cuentas/{id}/resumen) y un pago exacto deja el saldo en 0. Responde 409 sin cambios en cada rechazo: tarjeta que no es CREDIT, origen CREDIT o igual a la tarjeta, tarjeta sin deuda, o monto mayor que la deuda (409 `conflict` de mensaje fijo, sin el máximo), y saldo del origen insuficiente (409 `insufficient_funds` con `details[0].availableInCents` del origen). Sin Idempotency-Key: dos envíos iguales son dos pagos mientras quepan en la deuda, y repetir un pago total responde 409. Un aviso de corte ya emitido no se retira. La transferencia ordinaria por POST /cuentas/{accountId}/movimientos sigue existiendo sin tope. Orden de validación: 400 (cuerpo o id) antes que 404 (tarjeta u origen que no son propios, también al administrador global) y 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
          */
         post: operations["registerCardPayment"];
         delete?: never;
@@ -2042,7 +1780,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/accounts/{accountId}/movements": {
+    "/cuentas/{accountId}/movimientos": {
         parameters: {
             query?: never;
             header?: never;
@@ -2066,7 +1804,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/accounts/{accountId}/movements/{movementId}": {
+    "/cuentas/{accountId}/movimientos/{movementId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2094,26 +1832,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/installment-purchases/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cancelar una compra a meses propia
-         * @description Una compra ya cancelada o liquidada responde 409. Libera la reserva y, si ya hubo mensualidades cargadas o adelantadas, abona su importe con un movimiento INCOME "Reembolso: <descripción>" sin borrar ni editar los cargos hechos (un reembolso mayor que la deuda deja saldo a favor). No es un ingreso real del usuario: es el abono que anula lo cargado. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.
-         */
-        post: operations["cancelInstallmentPurchase"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/movimientos": {
         parameters: {
             query?: never;
@@ -2123,7 +1841,7 @@ export interface paths {
         };
         /**
          * Listar los movimientos de todas las cuentas propias (o de las indicadas)
-         * @description Página { data, page, limit, total, totalPages } con los movimientos cuyo origen o destino está en las cuentas del usuario; `accountIds` (1 a 20 ids distintos separados por comas, sin distinguir mayúsculas) acota el alcance. Una transferencia aparece en la lista de ambas cuentas (origen y destino) de `GET /accounts/{accountId}/movements` y una sola vez en este listado global. Cada item trae todos los campos de Movement más `accountName` y `destinationAccountName` (null si no es transferencia) con el nombre vigente. Orden por omisión: `date` descendente; `sortBy` admite id, date, amountInCents y createdAt, y el empate se resuelve siempre por orden de inserción en la misma dirección, de modo que dos páginas consecutivas no repiten ni omiten movimientos si no hay escrituras entre medias. `limit` por omisión 50 y máximo 200 (el listado por cuenta conserva 20 y 100); `page` hasta 10000, pero la ventana de offset está acotada: si `(page - 1) * limit` supera 20000 responde 400 con `details[0].field = "page"` y se recorre más historia acotando con `from` y `to`. No hay cursor: la paginación es por offset con total. Los filtros type, category, from (incluido) y to (excluido) se combinan con AND. `q` (1 a 100 caracteres tras recortar, sin caracteres de control, una sola vez) busca esa subcadena de forma literal en `description`: no distingue mayúsculas ni acentos (la ñ sigue siendo distinta de la n), y `%`, `_` y `\` valen como texto; se combina con AND con los demás filtros. Con `includeTotals=true` (por omisión `false`; otro valor responde 400) la respuesta agrega `totals` con las sumas en centavos y los conteos de INCOME, EXPENSE y TRANSFER de todos los movimientos que cumplen el filtro completo (type, category, from, to, q y las cuentas), sin importar `page`, `limit`, `sortBy` ni `order`; `netInCents` = ingresos - egresos; una transferencia cuenta una vez y sin dirección; `total` pasa a ser la suma de los tres conteos. La página y `totals` son dos lecturas sin transacción común: una escritura concurrente puede hacerlos diferir por un movimiento, igual que `data` y `total`. Sin `includeTotals` el cuerpo no cambia. Orden de comprobación: 400 de consulta antes que 404 de propiedad. Una cuenta de otro usuario, inexistente o con id mal formado responde igual (404 `account not found`), también al administrador global y aunque el resto de los ids sean propios. Solo lectura: no escribe, no emite eventos ni auditoría.
+         * @description Página { data, page, limit, total, totalPages } con los movimientos cuyo origen o destino está en las cuentas del usuario; `accountIds` (1 a 20 ids distintos separados por comas, sin distinguir mayúsculas) acota el alcance. Una transferencia aparece en la lista de ambas cuentas (origen y destino) de `GET /cuentas/{accountId}/movimientos` y una sola vez en este listado global. Cada item trae todos los campos de Movement más `accountName` y `destinationAccountName` (null si no es transferencia) con el nombre vigente. Orden por omisión: `date` descendente; `sortBy` admite id, date, amountInCents y createdAt, y el empate se resuelve siempre por orden de inserción en la misma dirección, de modo que dos páginas consecutivas no repiten ni omiten movimientos si no hay escrituras entre medias. `limit` por omisión 50 y máximo 200 (el listado por cuenta conserva 20 y 100); `page` hasta 10000, pero la ventana de offset está acotada: si `(page - 1) * limit` supera 20000 responde 400 con `details[0].field = "page"` y se recorre más historia acotando con `from` y `to`. No hay cursor: la paginación es por offset con total. Los filtros type, category, from (incluido) y to (excluido) se combinan con AND. `q` (1 a 100 caracteres tras recortar, sin caracteres de control, una sola vez) busca esa subcadena de forma literal en `description`: no distingue mayúsculas ni acentos (la ñ sigue siendo distinta de la n), y `%`, `_` y `\` valen como texto; se combina con AND con los demás filtros. Con `includeTotals=true` (por omisión `false`; otro valor responde 400) la respuesta agrega `totals` con las sumas en centavos y los conteos de INCOME, EXPENSE y TRANSFER de todos los movimientos que cumplen el filtro completo (type, category, from, to, q y las cuentas), sin importar `page`, `limit`, `sortBy` ni `order`; `netInCents` = ingresos - egresos; una transferencia cuenta una vez y sin dirección; `total` pasa a ser la suma de los tres conteos. La página y `totals` son dos lecturas sin transacción común: una escritura concurrente puede hacerlos diferir por un movimiento, igual que `data` y `total`. Sin `includeTotals` el cuerpo no cambia. Orden de comprobación: 400 de consulta antes que 404 de propiedad. Una cuenta de otro usuario, inexistente o con id mal formado responde igual (404 `account not found`), también al administrador global y aunque el resto de los ids sean propios. Solo lectura: no escribe, no emite eventos ni auditoría.
          */
         get: operations["listAllMovements"];
         put?: never;
@@ -2298,27 +2016,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/compras-plazos/{id}/pagar": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Obsoleta: la mensualidad se carga sola al abrir el ciclo
-         * @deprecated
-         * @description Ya no escribe nada: la mensualidad del ciclo se carga sola al abrirlo. Cuerpo vacío. Una compra propia activa responde 409 `conflict` con `details[0] = { field: "installmentPurchase", message: "the installment of the current cycle is already charged" }`; una cancelada o liquidada, 409 sin `details`. Se eliminará en una versión posterior. Una compra de otro usuario, una inexistente y un id mal formado responden igual (404), también al administrador global.
-         */
-        post: operations["payInstallment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/compras-plazos/{id}/adelantar": {
         parameters: {
             query?: never;
@@ -2349,7 +2046,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cancelar una compra a plazos propia (equivale a POST /installment-purchases/{id}/cancel)
+         * Cancelar una compra a plazos propia
          * @description Libera la reserva y abona con un movimiento INCOME "Reembolso: <descripción>" lo ya cargado o adelantado (mensualidades completas más el abono parcial de un adelanto por monto), sin borrar ni editar los cargos hechos (un reembolso mayor que la deuda deja saldo a favor). No es un ingreso real del usuario: es el abono que anula lo cargado. Una compra ya cancelada o liquidada responde 409. Una compra de otro usuario, una inexistente y un id mal formado responden igual (404), también al administrador global.
          */
         post: operations["cancelInstallmentPurchaseEs"];
@@ -2376,7 +2073,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/notificaciones/unread-count": {
+    "/notificaciones/no-leidas": {
         parameters: {
             query?: never;
             header?: never;
@@ -2464,7 +2161,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/audit-logs": {
+    "/bitacora": {
         parameters: {
             query?: never;
             header?: never;
@@ -2644,7 +2341,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/export-csv": {
+    "/reportes/exportar/csv": {
         parameters: {
             query?: never;
             header?: never;
@@ -2656,26 +2353,6 @@ export interface paths {
          * @description Filtros: `grupo` (UUID, obligatorio) y como máximo uno de `mes` (AAAA-MM o 1 a 12) o la pareja `from` + `to` (semiabierto [from, to), ISO 8601 con zona, máximo 366 días). Sin `mes` ni rango la ventana son los últimos 6 meses calendario terminando en el mes en curso en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto) (a diferencia de balance, distribucion-gastos y gasto-vs-presupuesto; todos los bloques del archivo usan esa misma ventana). CSV en UTF-8 con marca BOM (`EF BB BF`, para que Excel lea bien tildes y `ñ`), filas terminadas en `\r\n`, coma como separador y los mismos datos del libro .xlsx. Orden: título y subtítulo del documento (hogar, periodo, fecha de generación) y, por sección, una fila con su título seguida de sus bloques: `Resumen`, `Balance`, `Distribución`, `Presupuesto`, `Analítica` y `Deudas`; un dato es una fila `etiqueta,valor`, una tabla lleva encabezados, filas y totales, una lista un elemento por fila, y una fila vacía separa bloques. Los importes salen en pesos con punto decimal y dos decimales, sin símbolo ni separador de miles (`-1234.56`), calculados desde los centavos enteros; los porcentajes con dos decimales sin `%`; un valor nulo es un campo vacío. Escapado RFC 4180: un campo con comillas, comas, saltos de línea o espacios en los extremos va entre comillas y las comillas internas se duplican. Guarda contra inyección de fórmulas: un texto que empiece por `=`, `+`, `-`, `@`, tabulador o retorno de carro lleva un apóstrofo delante (los importes numéricos no). Un hogar sin datos produce igualmente un archivo válido con la nota `Sin datos en el periodo`. La respuesta se envía completa (sin streaming) y no se cachea. Esta operación y su alias `/reportes/exportar/csv` son equivalentes. Solo hogar: no incluye cuentas, saldos ni movimientos personales de nadie (ni del solicitante ni del administrador global); los miembros aparecen por nombre visible, nunca por correo, y quien ya no es miembro como `Ex miembro (<8 primeros caracteres del id>)`. Autorización: cualquier miembro del hogar (incluido el lector) y el administrador global; sin sesión 401 antes de validar. Los datos se leen con los mismos casos de uso y la misma caché del servidor que las rutas JSON; el archivo en sí no se cachea (lleva la fecha de generación) y el cliente recibe siempre `Cache-Control: no-store`. El archivo se genera en un hilo de trabajo del pool de cómputo. Con más de 100,000 filas de hechos, más de 5,000 filas en las tablas del documento o un archivo mayor de 5 MiB responde 422 (acotar el periodo) y nunca un archivo parcial; 503 si el pool está saturado o cerrado (con Retry-After: 1 si está saturado) y 504 si la generación excede su tiempo límite. Solo se admite GET: HEAD y los demás métodos responden 405 con Allow: GET.
          */
         get: operations["exportCsvReport"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reportes/exportar/csv": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Reporte ejecutivo del hogar en CSV (alias de /reports/export-csv)
-         * @description Filtros: `grupo` (UUID, obligatorio) y como máximo uno de `mes` (AAAA-MM o 1 a 12) o la pareja `from` + `to` (semiabierto [from, to), ISO 8601 con zona, máximo 366 días). Sin `mes` ni rango la ventana son los últimos 6 meses calendario terminando en el mes en curso en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto) (a diferencia de balance, distribucion-gastos y gasto-vs-presupuesto; todos los bloques del archivo usan esa misma ventana). CSV en UTF-8 con marca BOM (`EF BB BF`, para que Excel lea bien tildes y `ñ`), filas terminadas en `\r\n`, coma como separador y los mismos datos del libro .xlsx. Orden: título y subtítulo del documento (hogar, periodo, fecha de generación) y, por sección, una fila con su título seguida de sus bloques: `Resumen`, `Balance`, `Distribución`, `Presupuesto`, `Analítica` y `Deudas`; un dato es una fila `etiqueta,valor`, una tabla lleva encabezados, filas y totales, una lista un elemento por fila, y una fila vacía separa bloques. Los importes salen en pesos con punto decimal y dos decimales, sin símbolo ni separador de miles (`-1234.56`), calculados desde los centavos enteros; los porcentajes con dos decimales sin `%`; un valor nulo es un campo vacío. Escapado RFC 4180: un campo con comillas, comas, saltos de línea o espacios en los extremos va entre comillas y las comillas internas se duplican. Guarda contra inyección de fórmulas: un texto que empiece por `=`, `+`, `-`, `@`, tabulador o retorno de carro lleva un apóstrofo delante (los importes numéricos no). Un hogar sin datos produce igualmente un archivo válido con la nota `Sin datos en el periodo`. La respuesta se envía completa (sin streaming) y no se cachea. Esta operación y su alias `/reportes/exportar/csv` son equivalentes. Solo hogar: no incluye cuentas, saldos ni movimientos personales de nadie (ni del solicitante ni del administrador global); los miembros aparecen por nombre visible, nunca por correo, y quien ya no es miembro como `Ex miembro (<8 primeros caracteres del id>)`. Autorización: cualquier miembro del hogar (incluido el lector) y el administrador global; sin sesión 401 antes de validar. Los datos se leen con los mismos casos de uso y la misma caché del servidor que las rutas JSON; el archivo en sí no se cachea (lleva la fecha de generación) y el cliente recibe siempre `Cache-Control: no-store`. El archivo se genera en un hilo de trabajo del pool de cómputo. Con más de 100,000 filas de hechos, más de 5,000 filas en las tablas del documento o un archivo mayor de 5 MiB responde 422 (acotar el periodo) y nunca un archivo parcial; 503 si el pool está saturado o cerrado (con Retry-After: 1 si está saturado) y 504 si la generación excede su tiempo límite. Solo se admite GET: HEAD y los demás métodos responden 405 con Allow: GET.
-         */
-        get: operations["exportCsvReportAlias"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7115,7 +6792,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409; una clave inválida, 400. La clave es por usuario y la comparten /gastos/repartir y /expenses/split. */
+                /** @description Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409; una clave inválida, 400. La clave es por usuario. */
                 "Idempotency-Key"?: string;
             };
             path?: never;
@@ -7358,170 +7035,6 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
-    listCategoriesAlias: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                q?: string;
-                /** @description Campo de ordenamiento. */
-                sortBy?: "id" | "name" | "createdAt";
-                /** @description Dirección del ordenamiento: ASC o DESC. */
-                order?: "ASC" | "DESC" | "asc" | "desc";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Página de resultados */
-            200: {
-                headers: {
-                    /** @description Resultado de la caché de lectura (HIT, MISS o BYPASS). Solo se emite con CACHE_DEBUG_HEADER=true. */
-                    "X-Cache"?: "HIT" | "MISS" | "BYPASS";
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CategoryPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            405: components["responses"]["MethodNotAllowed"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    createCategoryAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    name: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Recurso creado */
-            201: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Category"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    getCategoryAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recurso */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Category"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    deleteCategoryAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recurso eliminado */
-            204: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    updateCategoryAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    name: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Recurso actualizado */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Category"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
     listExpenses: {
         parameters: {
             query: {
@@ -7722,263 +7235,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            422: components["responses"]["UnprocessableEntity"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    listExpensesAlias: {
-        parameters: {
-            query: {
-                page?: number;
-                limit?: number;
-                /** @description Identificador (UUID) del hogar. */
-                grupo: string;
-                /** @description Identificador (UUID) de la categoría de gasto. */
-                categoria?: string;
-                /** @description Mes en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto): AAAA-MM, o 1 a 12 (año en curso). Incompatible con from y to. */
-                mes?: string;
-                /** @description Inicio del rango de fechas (incluido), ISO 8601 con zona. */
-                from?: string;
-                /** @description Fin del rango de fechas (excluido), ISO 8601 con zona. */
-                to?: string;
-                /** @description Campo de ordenamiento. */
-                sortBy?: "id" | "date" | "amountInCents" | "createdAt";
-                /** @description Dirección del ordenamiento: ASC o DESC. */
-                order?: "ASC" | "DESC" | "asc" | "desc";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Página de resultados */
-            200: {
-                headers: {
-                    /** @description Resultado de la caché de lectura (HIT, MISS o BYPASS). Solo se emite con CACHE_DEBUG_HEADER=true. */
-                    "X-Cache"?: "HIT" | "MISS" | "BYPASS";
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExpensePage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    createExpenseAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: uuid */
-                    groupId: string;
-                    /** Format: uuid */
-                    categoryId: string;
-                    /** Format: uuid */
-                    shoppingListId?: string;
-                    description: string;
-                    notes?: string | null;
-                    amountInCents: number;
-                    /** Format: date-time */
-                    date?: string;
-                    /** Format: uuid */
-                    paidBy?: string;
-                    split: {
-                        /** Format: uuid */
-                        userId: string;
-                        amountInCents: number;
-                    }[];
-                };
-            };
-        };
-        responses: {
-            /** @description Recurso creado */
-            201: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Expense"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            422: components["responses"]["UnprocessableEntity"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    getExpenseAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recurso */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Expense"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    deleteExpenseAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recurso eliminado */
-            204: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    updateExpenseAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: uuid */
-                    categoryId?: string;
-                    /** Format: uuid */
-                    shoppingListId?: string | null;
-                    description?: string;
-                    notes?: string | null;
-                    amountInCents?: number;
-                    /** Format: date-time */
-                    date?: string;
-                    split?: {
-                        /** Format: uuid */
-                        userId: string;
-                        amountInCents: number;
-                    }[];
-                };
-            };
-        };
-        responses: {
-            /** @description Recurso actualizado */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Expense"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            422: components["responses"]["UnprocessableEntity"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    splitExpenseAlias: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409; una clave inválida, 400. La clave es por usuario y la comparten /gastos/repartir y /expenses/split. */
-                "Idempotency-Key"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SplitExpenseRequest"];
-            };
-        };
-        responses: {
-            /** @description Repetición idempotente: el gasto ya creado, en su estado actual */
-            200: {
-                headers: {
-                    /** @description Solo en la repetición de una petición con la misma Idempotency-Key (200): `true`. */
-                    "Idempotent-Replayed"?: "true";
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Expense"];
-                };
-            };
-            /** @description Gasto creado con las participaciones calculadas */
-            201: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Expense"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             405: components["responses"]["MethodNotAllowed"];
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
@@ -8336,185 +7592,6 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
-    listSettlementsAlias: {
-        parameters: {
-            query: {
-                page?: number;
-                limit?: number;
-                /** @description Identificador (UUID) del hogar. */
-                grupo: string;
-                /** @description true: liquidaciones sin verificar ni cancelar; false: verificadas o canceladas. Incompatible con status. */
-                pendiente?: "true" | "false";
-                fromUserId?: string;
-                toUserId?: string;
-                status?: "CALCULATED_PENDING" | "NOTIFIED" | "PAID_UNDER_REVIEW" | "VERIFIED_SETTLED" | "CANCELLED";
-                /** @description Campo de ordenamiento. */
-                sortBy?: "id" | "amountInCents" | "status" | "createdAt";
-                /** @description Dirección del ordenamiento: ASC o DESC. */
-                order?: "ASC" | "DESC" | "asc" | "desc";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Página de resultados */
-            200: {
-                headers: {
-                    /** @description Resultado de la caché de lectura (HIT, MISS o BYPASS). Solo se emite con CACHE_DEBUG_HEADER=true. */
-                    "X-Cache"?: "HIT" | "MISS" | "BYPASS";
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettlementPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    createSettlementAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: uuid */
-                    groupId: string;
-                    /** Format: uuid */
-                    fromUserId: string;
-                    /** Format: uuid */
-                    toUserId: string;
-                    amountInCents: number;
-                    notes?: string | null;
-                };
-            };
-        };
-        responses: {
-            /** @description Recurso creado */
-            201: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Settlement"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            422: components["responses"]["UnprocessableEntity"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    getSettlementAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recurso */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Settlement"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    deleteSettlementAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recurso eliminado */
-            204: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    updateSettlementAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettlementUpdateRequest"] | components["schemas"]["SettlementStatusChangeRequest"];
-            };
-        };
-        responses: {
-            /** @description Recurso actualizado */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Settlement"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
     markSettlementCalculatedPending: {
         parameters: {
             query?: never;
@@ -8760,251 +7837,6 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
-    markSettlementCalculatedPendingAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettlementTransitionRequest"];
-            };
-        };
-        responses: {
-            /** @description Liquidación en el nuevo estado */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Settlement"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    markSettlementNotifiedAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettlementTransitionRequest"];
-            };
-        };
-        responses: {
-            /** @description Liquidación en el nuevo estado */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Settlement"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    markSettlementPaidUnderReviewAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettlementTransitionRequest"];
-            };
-        };
-        responses: {
-            /** @description Liquidación en el nuevo estado */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Settlement"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    markSettlementVerifiedSettledAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettlementTransitionRequest"];
-            };
-        };
-        responses: {
-            /** @description Liquidación en el nuevo estado */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Settlement"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    markSettlementCancelledAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettlementTransitionRequest"];
-            };
-        };
-        responses: {
-            /** @description Liquidación en el nuevo estado */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Settlement"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    changeSettlementStatusAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SettlementStatusChangeRequest"];
-            };
-        };
-        responses: {
-            /** @description Liquidación en el nuevo estado */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Settlement"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    getSettlementHistoryAlias: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Historial en orden cronológico */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SettlementHistoryPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
     listBudgets: {
         parameters: {
             query: {
@@ -9046,81 +7878,6 @@ export interface operations {
         };
     };
     createBudget: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateBudgetRequest"];
-            };
-        };
-        responses: {
-            /** @description Presupuesto creado */
-            201: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Budget"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            422: components["responses"]["UnprocessableEntity"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    listBudgetsAlias: {
-        parameters: {
-            query: {
-                page?: number;
-                limit?: number;
-                /** @description Identificador (UUID) del hogar. */
-                grupo: string;
-                /** @description Identificador (UUID) de la categoría de gasto. */
-                categoria?: string;
-                /** @description Mes en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto): AAAA-MM, o 1 a 12 (año en curso). Incompatible con from y to. */
-                mes?: string;
-                /** @description Campo de ordenamiento. */
-                sortBy?: "id" | "periodStart" | "limitAmountInCents" | "createdAt";
-                /** @description Dirección del ordenamiento: ASC o DESC. */
-                order?: "ASC" | "DESC" | "asc" | "desc";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Página de presupuestos */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BudgetPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    createBudgetAlias: {
         parameters: {
             query?: never;
             header?: never;
@@ -11705,42 +10462,6 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
-    cancelInstallmentPurchase: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EmptyObject"];
-            };
-        };
-        responses: {
-            /** @description Compra cancelada */
-            200: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InstallmentPurchase"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
     listAllMovements: {
         parameters: {
             query?: {
@@ -12091,32 +10812,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             405: components["responses"]["MethodNotAllowed"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    payInstallment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EmptyObject"];
-            };
-        };
-        responses: {
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -12781,51 +11476,6 @@ export interface operations {
         };
     };
     exportCsvReport: {
-        parameters: {
-            query: {
-                /** @description Identificador (UUID) del hogar. */
-                grupo: string;
-                /** @description Mes en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto): AAAA-MM, o 1 a 12 (año en curso). Incompatible con from y to. */
-                mes?: string;
-                /** @description Inicio del rango de fechas (incluido), ISO 8601 con zona. */
-                from?: string;
-                /** @description Fin del rango de fechas (excluido), ISO 8601 con zona. */
-                to?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Archivo CSV (UTF-8 con BOM) */
-            200: {
-                headers: {
-                    /** @description attachment; filename="reporte-ejecutivo-AAAAMMDD-AAAAMMDD.<ext>": primer y último día incluido de la ventana en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto). */
-                    "Content-Disposition"?: string;
-                    /** @description Número de bytes del archivo. */
-                    "Content-Length"?: number;
-                    /** @description Siempre no-store: la caché es del servidor. */
-                    "Cache-Control"?: "no-store";
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/csv": string;
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            405: components["responses"]["MethodNotAllowed"];
-            422: components["responses"]["UnprocessableEntity"];
-            503: components["responses"]["ServiceUnavailable"];
-            504: components["responses"]["GatewayTimeout"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
-    exportCsvReportAlias: {
         parameters: {
             query: {
                 /** @description Identificador (UUID) del hogar. */

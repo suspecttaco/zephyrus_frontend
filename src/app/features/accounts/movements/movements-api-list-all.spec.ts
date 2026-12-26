@@ -56,6 +56,6 @@ describe("MovementsApi.listAll", () => {
         api.listAll({ page: 1, limit: 20, includeTotals: "true" }).subscribe();
         const req = http.expectOne((r) => r.url === "/api/v1/movimientos");
         expect(req.request.params.keys().sort()).toEqual(["includeTotals", "limit", "page"]);
-        expect(req.request.url).not.toContain("/accounts/");
+        expect(req.request.url).not.toMatch(/\/cuentas\/[^/]+/);
     });
 });

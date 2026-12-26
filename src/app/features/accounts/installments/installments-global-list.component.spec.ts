@@ -59,7 +59,7 @@ async function open(url = "/movimientos?vista=plazos", options: { role?: GlobalR
     document.body.append(harness.fixture.nativeElement as HTMLElement);
     await harness.navigateByUrl(url);
     await settle(harness.fixture);
-    http.expectOne(`${API}/accounts`).flush(options.accounts ?? [ORO]);
+    http.expectOne(`${API}/cuentas`).flush(options.accounts ?? [ORO]);
     await settle(harness.fixture);
     const el = harness.fixture.nativeElement as HTMLElement;
     const router = TestBed.inject(Router);

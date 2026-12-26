@@ -54,8 +54,8 @@ test.describe("iconos, velo y campana", () => {
         await loggedIn(page, request, 3);
         const bell = page.getByRole("button", { name: "Notificaciones, 3 sin leer" });
         await expect(bell).toBeVisible();
-        await page.unroute("**/api/v1/notificaciones/unread-count");
-        await page.route("**/api/v1/notificaciones/unread-count", async (route) => {
+        await page.unroute("**/api/v1/notificaciones/no-leidas");
+        await page.route("**/api/v1/notificaciones/no-leidas", async (route) => {
             await route.fulfill({ status: 500, json: { error: { code: "internal_server_error", message: "x" } } });
         });
         await openBell(page);

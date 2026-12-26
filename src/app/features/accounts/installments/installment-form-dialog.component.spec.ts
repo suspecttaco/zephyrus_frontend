@@ -17,7 +17,7 @@ const ORO = creditAccount({ id: "a3", name: "Oro", availableCreditInCents: 250_0
 const AZUL = creditAccount({ id: "a5", name: "Azul", availableCreditInCents: 900_000 });
 const NOMINA = account({ id: "a1", name: "Nómina" });
 
-const ACCOUNTS_URL = "/api/v1/accounts";
+const ACCOUNTS_URL = "/api/v1/cuentas";
 const POST_URL = "/api/v1/compras-plazos";
 
 async function settle(fixture: ComponentFixture<unknown>) {

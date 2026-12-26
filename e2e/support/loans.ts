@@ -248,7 +248,7 @@ export async function rawPost(
 }
 
 export async function balanceOf(request: APIRequestContext, by: TestUser, accountId: string): Promise<number> {
-    const response = await request.get(`/api/v1/accounts/${accountId}`, { headers: await headersOf(request, by) });
+    const response = await request.get(`/api/v1/cuentas/${accountId}`, { headers: await headersOf(request, by) });
     return ((await response.json()) as { balanceInCents: number }).balanceInCents;
 }
 

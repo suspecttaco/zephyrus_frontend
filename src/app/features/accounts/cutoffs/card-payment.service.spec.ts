@@ -158,6 +158,6 @@ describe("CardPayments.register", () => {
 
     it("ninguna rama consulta el tipo de cuenta", async () => {
         const { http } = await send({ status: 409, code: "conflict" });
-        http.expectNone((request) => request.url.includes("/accounts"));
+        http.expectNone((request) => /\/cuentas(\/(?!cortes$)[^/]+)?$/.test(request.url));
     });
 });

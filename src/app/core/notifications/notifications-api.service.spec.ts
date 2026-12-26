@@ -36,10 +36,10 @@ describe("NotificationsApi", () => {
         read.flush({});
     });
 
-    it("unreadCount pide GET /notificaciones/unread-count sin parámetros", () => {
+    it("unreadCount pide GET /notificaciones/no-leidas sin parámetros", () => {
         const { api, http } = setup();
         api.unreadCount().subscribe();
-        const request = http.expectOne(`${URL}/unread-count`);
+        const request = http.expectOne(`${URL}/no-leidas`);
         expect(request.request.method).toBe("GET");
         expect(request.request.params.keys()).toEqual([]);
         request.flush({ unreadCount: 2 });

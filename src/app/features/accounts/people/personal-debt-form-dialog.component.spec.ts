@@ -57,7 +57,7 @@ function creating(reply: ReturnType<Router_> = { body: CREATED, status: 201 }): 
 
 const sources: Router_ = (request) => {
     const url = request.request.url;
-    if (url.endsWith(`/accounts/${DEBIT_ID}/movements/${MOVEMENT}`)) {
+    if (url.endsWith(`/cuentas/${DEBIT_ID}/movimientos/${MOVEMENT}`)) {
         return {
             body: movement({
                 id: MOVEMENT,
@@ -107,8 +107,8 @@ describe("diálogo de deuda personal: carga", () => {
     it("pide las personas activas y las cuentas, nada de grupos, y ofrece agregar una persona", async () => {
         const env = await open("", {}, sources);
         expect(env.seen.map((item) => `${item.method} ${item.path}`).sort()).toEqual([
-            "GET /accounts",
             "GET /contactos",
+            "GET /cuentas",
         ]);
         const people = env.seen.find((item) => item.path === "/contactos");
         expect(people?.params["estado"]).toBe("ACTIVE");
@@ -132,7 +132,7 @@ describe("diálogo de deuda personal: carga", () => {
     it("un error al cargar ofrece reintentar", async () => {
         let first = true;
         const env = await open("", {}, (request) => {
-            if (first && request.request.url.endsWith("/accounts")) {
+            if (first && request.request.url.endsWith("/cuentas")) {
                 first = false;
                 return { fail: 500 };
             }
@@ -277,14 +277,14 @@ describe("diálogo de deuda personal: préstamo en efectivo", () => {
             `No hay saldo suficiente en Efectivo: disponible ${formatMoney(30_000)}`,
         );
         expect(text(env.el)).toContain("El monto es mayor que el saldo disponible.");
-        expect(seen.filter((item) => item.path === "/accounts")).toHaveLength(1);
+        expect(seen.filter((item) => item.path === "/cuentas")).toHaveLength(1);
     });
 });
 
 describe("diálogo de deuda personal: movimiento existente", () => {
     it("con movimiento y cuenta en la URL lo pide y lo muestra elegido", async () => {
         const env = await open(`origen=movimiento&movimiento=${MOVEMENT}&cuenta=${DEBIT_ID}`, {}, sources);
-        expect(env.seen.some((item) => item.path === `/accounts/${DEBIT_ID}/movements/${MOVEMENT}`)).toBe(true);
+        expect(env.seen.some((item) => item.path === `/cuentas/${DEBIT_ID}/movimientos/${MOVEMENT}`)).toBe(true);
         expect(text(byId(env, "chosen-movement"))).toContain("Cena en el centro");
         expect(byId(env, "change-movement")).not.toBeNull();
         choose(env, "Contacto", SOFIA_ID);
@@ -322,7 +322,9 @@ describe("diálogo de deuda personal: movimiento existente", () => {
 
     it("un movimiento de la URL que ya no existe avisa que se vuelva a elegir", async () => {
         const env = await open(`origen=movimiento&movimiento=${MOVEMENT}&cuenta=${DEBIT_ID}`, {}, (request) =>
-            request.request.url.includes("/movements/") ? { fail: 404, code: "not_found" } : sources(request),
+            /\/cuentas\/[^/]+\/movimientos\//.test(request.request.url)
+                ? { fail: 404, code: "not_found" }
+                : sources(request),
         );
         expect(text(env.el)).toContain("Alguno de los datos elegidos ya no existe. Vuelve a elegirlos.");
         expect(byId(env, "chosen-movement")).toBeNull();
@@ -421,7 +423,7 @@ describe("diálogo de deuda personal: errores e idempotencia", () => {
         const seen = await serve(env, creating({ fail: 404, code: "not_found" }));
         expect(text(byId(env, "form-error-panel"))).toContain("Alguno de los datos elegidos ya no existe.");
         expect(seen.filter((item) => item.path === "/contactos")).toHaveLength(1);
-        expect(seen.filter((item) => item.path === "/accounts")).toHaveLength(1);
+        expect(seen.filter((item) => item.path === "/cuentas")).toHaveLength(1);
     });
 
     it("una persona archivada entre tanto sale de la lista y el aviso lo dice", async () => {

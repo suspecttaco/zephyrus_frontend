@@ -77,7 +77,7 @@ async function open(
         async load(current: InstallmentPurchase, card: object = CARD) {
             http.expectOne({ method: "GET", url: `${API}/compras-plazos/${PURCHASE_ID}` }).flush(current);
             await settle(harness.fixture);
-            http.expectOne({ method: "GET", url: `${API}/accounts/${current.accountId}` }).flush(card);
+            http.expectOne({ method: "GET", url: `${API}/cuentas/${current.accountId}` }).flush(card);
             await settle(harness.fixture);
         },
         rows: () => [...el.querySelectorAll("zx-installment-calendar ol > li")],
@@ -207,7 +207,7 @@ describe("InstallmentDetailPageComponent", () => {
         view.http.expectOne(`${API}/compras-plazos/${PURCHASE_ID}`).flush(purchase({ nextChargeDate: "2027-01-06" }));
         await settle(view.fixture);
         view.http
-            .expectOne(`${API}/accounts/${CARD_ID}`)
+            .expectOne(`${API}/cuentas/${CARD_ID}`)
             .flush({ error: { code: "internal_server_error", message: "x" } }, { status: 500, statusText: "e" });
         await settle(view.fixture);
         expect(query(view.el, "h1").textContent.trim()).toBe("Refrigerador");
@@ -233,7 +233,7 @@ describe("InstallmentDetailPageComponent", () => {
         });
         view.http.expectOne(`${API}/compras-plazos/${PURCHASE_ID}/adelantar`).flush(paymentResult(updated, 50_000));
         await settle(view.fixture);
-        view.http.expectOne({ method: "GET", url: `${API}/accounts/${CARD_ID}` }).flush(CARD);
+        view.http.expectOne({ method: "GET", url: `${API}/cuentas/${CARD_ID}` }).flush(CARD);
         await settle(view.fixture);
         expect(view.metrics()[1]).toBe("Deuda restante $2,500.00");
         expect(view.metrics()[3]).toContain("Cubiertas 1 de 6");
@@ -373,7 +373,7 @@ describe("InstallmentDetailPageComponent: fecha de asiento", () => {
         const failed = await open();
         failed.http.expectOne(BASE).flush(purchase());
         await settle(failed.fixture);
-        await fail(failed, `${API}/accounts/${CARD_ID}`, 500, "internal_server_error");
+        await fail(failed, `${API}/cuentas/${CARD_ID}`, 500, "internal_server_error");
         expect(failed.el.querySelector("zx-posting-date-panel")).toBeNull();
         expect(button(failed, "change-posting")).toBeNull();
     });
@@ -444,7 +444,7 @@ describe("InstallmentDetailPageComponent: fecha de asiento", () => {
         expect(request.request.body).toEqual({ postedDate: "2026-12-20" });
         request.flush(change(purchase({ postedDate: "2026-12-20", nextChargeDate: "2026-12-20" })));
         await settle(view.fixture);
-        view.http.expectOne(`${API}/accounts/${CARD_ID}`).flush(CARD);
+        view.http.expectOne(`${API}/cuentas/${CARD_ID}`).flush(CARD);
         await settle(view.fixture);
         expect(view.toasts()).toContain("Fecha de asiento actualizada.");
         expect(view.el.querySelector("zx-posting-date-panel form")).toBeNull();
@@ -488,7 +488,7 @@ describe("InstallmentDetailPageComponent: fecha de asiento", () => {
         ]);
         view.http.expectOne({ method: "GET", url: BASE }).flush(active());
         await settle(view.fixture);
-        view.http.expectOne(`${API}/accounts/${CARD_ID}`).flush(CARD);
+        view.http.expectOne(`${API}/cuentas/${CARD_ID}`).flush(CARD);
         await settle(view.fixture);
         expect(view.text()).toContain("No pudimos identificar las mensualidades cargadas de esta compra");
         expect(button(view, "review-posting")).not.toBeNull();
@@ -503,7 +503,7 @@ describe("InstallmentDetailPageComponent: fecha de asiento", () => {
         ]);
         view.http.expectOne({ method: "GET", url: BASE }).flush(cancelledPurchase());
         await settle(view.fixture);
-        view.http.expectOne(`${API}/accounts/${CARD_ID}`).flush(CARD);
+        view.http.expectOne(`${API}/cuentas/${CARD_ID}`).flush(CARD);
         await settle(view.fixture);
         expect(view.toasts()).toEqual(["La compra está cancelada: su fecha de asiento ya no se puede cambiar."]);
         expect(button(view, "change-posting")).toBeNull();
@@ -518,7 +518,7 @@ describe("InstallmentDetailPageComponent: fecha de asiento", () => {
         ]);
         view.http.expectOne({ method: "GET", url: BASE }).flush(advancedPurchase());
         await settle(view.fixture);
-        view.http.expectOne(`${API}/accounts/${CARD_ID}`).flush(CARD);
+        view.http.expectOne(`${API}/cuentas/${CARD_ID}`).flush(CARD);
         await settle(view.fixture);
         expect(view.toasts()).toEqual([
             "La compra tiene mensualidades adelantadas: su fecha de asiento ya no se puede cambiar.",

@@ -213,7 +213,7 @@ export async function openBell(page: Page): Promise<void> {
 }
 
 export async function mockUnreadCount(page: Page, unreadCount: number): Promise<void> {
-    await page.route("**/api/v1/notificaciones/unread-count", async (route) => {
+    await page.route("**/api/v1/notificaciones/no-leidas", async (route) => {
         await route.fulfill({ json: { unreadCount } });
     });
 }

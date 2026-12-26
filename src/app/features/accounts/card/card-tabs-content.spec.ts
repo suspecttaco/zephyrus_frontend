@@ -166,7 +166,7 @@ describe("CardPaymentsTabComponent", () => {
         env.http.expectOne((r) => r.url === `${API}/cuentas/${ID}/pagos`).flush(data);
         await settle(env.fixture);
         env.http
-            .expectOne(`${API}/accounts`)
+            .expectOne(`${API}/cuentas`)
             .flush([creditAccount({ id: ID }), { ...creditAccount({ id: NOMINA_ID, name: "Nómina", type: "DEBIT" }) }]);
         await settle(env.fixture);
     }
@@ -175,7 +175,7 @@ describe("CardPaymentsTabComponent", () => {
         const env = mount();
         expect(env.el.querySelector("zx-card-list-skeleton")).not.toBeNull();
         env.http.expectOne((r) => r.url === `${API}/cuentas/${ID}/pagos`);
-        env.http.expectOne(`${API}/accounts`);
+        env.http.expectOne(`${API}/cuentas`);
     });
 
     it("lista los abonos con título, origen, importe positivo y el conteo", async () => {

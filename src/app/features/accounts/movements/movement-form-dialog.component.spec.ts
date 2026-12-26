@@ -21,8 +21,8 @@ const CARTERA = account({ id: "a4", name: "Cartera", type: "CASH", balanceInCent
 const ALL = [NOMINA, AHORRO, ORO, CARTERA];
 
 const API = "/api/v1";
-const ACCOUNTS_URL = `${API}/accounts`;
-const MOVEMENT_URL = `${API}/accounts/a1/movements/${MOVEMENT_ID}`;
+const ACCOUNTS_URL = `${API}/cuentas`;
+const MOVEMENT_URL = `${API}/cuentas/a1/movimientos/${MOVEMENT_ID}`;
 
 const base = (patch: Partial<Movement> = {}) =>
     movement({
@@ -444,7 +444,7 @@ describe("MovementFormDialogComponent: cuenta de origen fija", () => {
         const v = await open({ params: { cuenta: "a1", fija: "1" } });
         v.type("Monto", "10");
         await v.submit();
-        expect(v.post().request.url).toBe(`${API}/accounts/a1/movements`);
+        expect(v.post().request.url).toBe(`${API}/cuentas/a1/movimientos`);
     });
 
     it("Transferir desde una cuenta: origen fijo y destino libre en tarjetas sin la cuenta de origen", async () => {
@@ -596,7 +596,7 @@ describe("MovementFormDialogComponent: envío", () => {
         v.choose("Categoría", "GROCERIES");
         await v.submit();
         const request = v.post();
-        expect(request.request.url).toBe(`${API}/accounts/a1/movements`);
+        expect(request.request.url).toBe(`${API}/cuentas/a1/movimientos`);
         expect(request.request.body).toEqual({
             type: "EXPENSE",
             amountInCents: 125_050,
@@ -760,7 +760,7 @@ describe("MovementFormDialogComponent: edición", () => {
         expect(v.control("Fecha").value).toBe("2026-12-06");
         expect(v.checkedOrigin()).toContain("Nómina");
         expect(v.el.querySelector("[data-testid='register-debt-line']")).toBeNull();
-        v.http.expectNone((r) => r.url.endsWith("/movements"));
+        v.http.expectNone((r) => /\/cuentas\/[^/]+\/movimientos$/.test(r.url));
     });
 
     it("guarda con PUT a la cuenta original, avisa y cierra con `movement-saved`", async () => {
@@ -904,7 +904,7 @@ describe("MovementFormDialogComponent: edición", () => {
 
     it("sin `cuenta` en la ruta no hay forma de ubicar el movimiento y no se pide nada", async () => {
         const v = await open({ params: { id: MOVEMENT_ID } });
-        v.http.expectNone((r) => r.url.includes("/movements/"));
+        v.http.expectNone((r) => /\/cuentas\/[^/]+\/movimientos\//.test(r.url));
         expect(v.text()).toContain("No encontramos este movimiento");
     });
 

@@ -27,7 +27,7 @@ class HostComponent {
     readonly canWrite = () => this.auth.role() !== "READER";
 }
 
-const LIST_URL = `/api/v1/accounts/${ID}/movements`;
+const LIST_URL = `/api/v1/cuentas/${ID}/movimientos`;
 
 async function settle(fixture: ComponentFixture<unknown>) {
     for (let i = 0; i < 12; i++) {
@@ -443,40 +443,40 @@ describe("MovementsSectionComponent: nombres de transferencias", () => {
             ...patch,
         });
 
-    it("sin transferencias no pide GET /accounts", async () => {
+    it("sin transferencias no pide GET /cuentas", async () => {
         const v = await open();
         await v.respond(v.list(), movementPage(three()));
-        v.http.expectNone("/api/v1/accounts");
+        v.http.expectNone("/api/v1/cuentas");
     });
 
-    it("con transferencias pide GET /accounts una vez y muestra el nombre de la otra cuenta", async () => {
+    it("con transferencias pide GET /cuentas una vez y muestra el nombre de la otra cuenta", async () => {
         const v = await open();
         v.list().flush(movementPage([transfer()]));
         await settle(v.fixture);
-        v.http.expectOne("/api/v1/accounts").flush([account(), account({ id: OTHER_ID, name: "Ahorro" })]);
+        v.http.expectOne("/api/v1/cuentas").flush([account(), account({ id: OTHER_ID, name: "Ahorro" })]);
         await settle(v.fixture);
         expect(v.text()).toContain("Transferencia a Ahorro");
     });
 
-    it("no repite GET /accounts al cambiar de página con transferencias", async () => {
+    it("no repite GET /cuentas al cambiar de página con transferencias", async () => {
         const v = await open();
         v.list().flush(movementPage([transfer(), ...many(19)], { total: 40, totalPages: 2 }));
         await settle(v.fixture);
-        v.http.expectOne("/api/v1/accounts").flush([account({ id: OTHER_ID, name: "Ahorro" })]);
+        v.http.expectOne("/api/v1/cuentas").flush([account({ id: OTHER_ID, name: "Ahorro" })]);
         await settle(v.fixture);
         await v.press("Siguiente");
         v.list().flush(movementPage([transfer({ id: "t2" })], { page: 2, total: 40, totalPages: 2 }));
         await settle(v.fixture);
-        v.http.expectNone("/api/v1/accounts");
+        v.http.expectNone("/api/v1/cuentas");
         expect(v.rows()).toHaveLength(1);
     });
 
-    it("si GET /accounts falla muestra «otra cuenta» y no rompe la lista", async () => {
+    it("si GET /cuentas falla muestra «otra cuenta» y no rompe la lista", async () => {
         const v = await open();
         v.list().flush(movementPage([transfer(), movement({ id: "m9" })]));
         await settle(v.fixture);
         v.http
-            .expectOne("/api/v1/accounts")
+            .expectOne("/api/v1/cuentas")
             .flush({ error: { code: "internal_server_error", message: "x" } }, { status: 500, statusText: "e" });
         await settle(v.fixture);
         expect(v.text()).toContain("Transferencia a otra cuenta");

@@ -66,7 +66,7 @@ test.describe("inicio: tablero", () => {
         expect(board_).toHaveLength(1);
         expect(board_[0]).toContain("recentLimit=10");
         expect(board_[0]).toContain("upcomingDays=30");
-        expect(calls.filter((url) => /\/accounts\/[^/]+\/movements/.test(url))).toHaveLength(0);
+        expect(calls.filter((url) => /\/api\/v1\/cuentas\/[^/]+\/movimientos/.test(url))).toHaveLength(0);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 

@@ -38,7 +38,7 @@ export class AdminApi {
 
     // Solo viaja lo activo: el servidor rechaza parámetros desconocidos y vacíos.
     auditLogs({ page, order, ...filters }: AuditQuery) {
-        return this.api.get("/audit-logs", {
+        return this.api.get("/bitacora", {
             params: { query: { page, limit: ADMIN_PAGE_SIZE, sortBy: "sequence", order, ...filters } },
         });
     }

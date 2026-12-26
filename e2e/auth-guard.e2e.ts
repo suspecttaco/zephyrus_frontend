@@ -58,7 +58,7 @@ test.describe("guardas y URL de retorno", () => {
 });
 
 async function rejectUnreadCount(page: Page): Promise<void> {
-    await page.route("**/api/v1/notificaciones/unread-count", async (route) => {
+    await page.route("**/api/v1/notificaciones/no-leidas", async (route) => {
         await route.fulfill({
             status: 401,
             json: { error: { code: "unauthorized", message: "Unauthorized" } },
@@ -158,7 +158,7 @@ test.describe("expiración simulada", () => {
         await rejectUnreadCount(page);
         await openBell(page);
         await expect(page).toHaveURL("/acceso?motivo=expirada");
-        await page.unroute("**/api/v1/notificaciones/unread-count");
+        await page.unroute("**/api/v1/notificaciones/no-leidas");
         await fillLogin(page, user.email, user.password);
         await page.getByRole("button", { name: "Entrar", exact: true }).click();
         await expect(page).toHaveURL("/");

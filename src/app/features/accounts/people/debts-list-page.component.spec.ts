@@ -71,12 +71,12 @@ describe("lista de deudas por cobrar", () => {
         const env = await open("/contactos/deudas?cuenta=abc");
         expect(debtCalls(env.seen)[0]?.params["cuentaId"]).toBeUndefined();
         expect(byId(env, "account-filter")).toBeNull();
-        expect(env.seen.some((item) => item.path === "/accounts")).toBe(false);
+        expect(env.seen.some((item) => item.path === "/cuentas")).toBe(false);
     });
 
     it("si las cuentas no cargan el chip dice «Cuenta filtrada» y la lista no se bloquea", async () => {
         const env = await open(`/contactos/deudas?cuenta=${DEBIT_ID}`, {}, (request) =>
-            request.request.url.endsWith("/accounts") ? { fail: 500 } : undefined,
+            request.request.url.endsWith("/cuentas") ? { fail: 500 } : undefined,
         );
         expect(text(byId(env, "account-filter"))).toBe("Cuenta filtrada Quitar filtro");
         expect(allById(env, "debt-item").length).toBeGreaterThan(0);

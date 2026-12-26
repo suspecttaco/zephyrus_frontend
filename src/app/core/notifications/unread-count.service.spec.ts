@@ -6,7 +6,7 @@ import { ApiError, errorInterceptor } from "@app/core/api";
 import { AuthService, authInterceptor } from "@app/core/auth";
 import { UnreadCountService } from "./unread-count.service";
 
-const URL = "/api/v1/notificaciones/unread-count";
+const URL = "/api/v1/notificaciones/no-leidas";
 
 function setup() {
     const user = signal<{ id: string } | null>({ id: "u1" });
@@ -28,7 +28,7 @@ describe("UnreadCountService", () => {
         expect(service.status()).toBe("idle");
     });
 
-    it("refresh pide GET /notificaciones/unread-count con Bearer y guarda el número", async () => {
+    it("refresh pide GET /notificaciones/no-leidas con Bearer y guarda el número", async () => {
         const { service, http } = setup();
         const pending = service.refresh();
         expect(service.status()).toBe("loading");

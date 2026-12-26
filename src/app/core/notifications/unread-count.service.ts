@@ -60,7 +60,7 @@ export class UnreadCountService {
             this.status.set("loading");
         }
         try {
-            const { unreadCount } = await firstValueFrom(this.api.get("/notificaciones/unread-count"));
+            const { unreadCount } = await firstValueFrom(this.api.get("/notificaciones/no-leidas"));
             if (request === this.requests) {
                 const previous = this.count();
                 this.count.set(unreadCount);

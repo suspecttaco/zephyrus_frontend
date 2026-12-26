@@ -9,11 +9,11 @@ export class MovementsApi {
     private readonly api = inject(ApiClient);
 
     list(accountId: string, query: ListQuery) {
-        return this.api.get("/accounts/{accountId}/movements", { params: { path: { accountId }, query } });
+        return this.api.get("/cuentas/{accountId}/movimientos", { params: { path: { accountId }, query } });
     }
 
     get(accountId: string, movementId: string) {
-        return this.api.get("/accounts/{accountId}/movements/{movementId}", {
+        return this.api.get("/cuentas/{accountId}/movimientos/{movementId}", {
             params: { path: { accountId, movementId } },
         });
     }
@@ -23,18 +23,18 @@ export class MovementsApi {
     }
 
     create(accountId: string, body: CreateMovementBody) {
-        return this.api.post("/accounts/{accountId}/movements", { params: { path: { accountId } }, body });
+        return this.api.post("/cuentas/{accountId}/movimientos", { params: { path: { accountId } }, body });
     }
 
     update(accountId: string, movementId: string, body: UpdateMovementBody) {
-        return this.api.put("/accounts/{accountId}/movements/{movementId}", {
+        return this.api.put("/cuentas/{accountId}/movimientos/{movementId}", {
             params: { path: { accountId, movementId } },
             body,
         });
     }
 
     remove(accountId: string, movementId: string) {
-        return this.api.delete("/accounts/{accountId}/movements/{movementId}", {
+        return this.api.delete("/cuentas/{accountId}/movimientos/{movementId}", {
             params: { path: { accountId, movementId } },
         });
     }

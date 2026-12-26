@@ -85,7 +85,7 @@ test.describe("movimientos", () => {
         await open(page, user, `/movimientos/nuevo?cuenta=${nomina.id}&tipo=INGRESO`);
         const bodies: unknown[] = [];
         page.on("request", (req) => {
-            if (req.method() === "POST" && req.url().endsWith(`/accounts/${nomina.id}/movements`)) {
+            if (req.method() === "POST" && req.url().endsWith(`/cuentas/${nomina.id}/movimientos`)) {
                 bodies.push(req.postDataJSON());
             }
         });
@@ -343,7 +343,7 @@ test.describe("movimientos: filtros y paginación", () => {
         await moreFilters(page).click();
         let lists = 0;
         page.on("request", (req) => {
-            if (req.method() === "GET" && req.url().includes("/movements")) {
+            if (req.method() === "GET" && /\/api\/v1\/cuentas\/[^/]+\/movimientos/.test(req.url())) {
                 lists += 1;
             }
         });
@@ -425,7 +425,7 @@ test.describe("movimientos: filtros y paginación", () => {
         const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
         await api.addMovement(nomina.id, { type: "INCOME", amountInCents: 100_000, description: "Uno" });
         let failures = 1;
-        await page.route(`**/api/v1/accounts/${nomina.id}/movements*`, (route) => {
+        await page.route(`**/api/v1/cuentas/${nomina.id}/movimientos*`, (route) => {
             if (failures > 0) {
                 failures -= 1;
                 return route.fulfill({
@@ -688,7 +688,7 @@ test.describe("movimientos: contrato de errores", () => {
         await api.create({ name: "Ahorro", type: "DEBIT" });
         await api.create({ name: "Reserva", type: "DEBIT" });
         const reply = (field: string, message: string) =>
-            page.route(`**/api/v1/accounts/${nomina.id}/movements`, (route) =>
+            page.route(`**/api/v1/cuentas/${nomina.id}/movimientos`, (route) =>
                 route.request().method() === "POST"
                     ? route.fulfill({
                           status: 400,
@@ -708,7 +708,7 @@ test.describe("movimientos: contrato de errores", () => {
         await expect(destinationGroup(page)).toHaveAttribute("aria-invalid", "true");
         await expect(destination(page, "Ahorro")).toBeFocused();
 
-        await page.unroute(`**/api/v1/accounts/${nomina.id}/movements`);
+        await page.unroute(`**/api/v1/cuentas/${nomina.id}/movimientos`);
         await reply("category", "A transfer cannot have a category.");
         await destination(page, "Reserva").click();
         await page.getByRole("button", { name: "Registrar transferencia" }).click();
@@ -724,7 +724,7 @@ test.describe("movimientos: contrato de errores", () => {
         const { user, api } = await start(page, request);
         const nomina = await api.create({ name: "Nómina", type: "DEBIT" });
         const reply = (code: string) =>
-            page.route(`**/api/v1/accounts/${nomina.id}/movements`, (route) =>
+            page.route(`**/api/v1/cuentas/${nomina.id}/movimientos`, (route) =>
                 route.request().method() === "POST"
                     ? route.fulfill({
                           status: 409,
@@ -740,7 +740,7 @@ test.describe("movimientos: contrato de errores", () => {
         await expect(page.getByRole("alert")).toHaveText(/Saldo insuficiente en «Nómina»\.$/);
         await expect(page.getByLabel("Monto")).toHaveAttribute("aria-invalid", "true");
 
-        await page.unroute(`**/api/v1/accounts/${nomina.id}/movements`);
+        await page.unroute(`**/api/v1/cuentas/${nomina.id}/movimientos`);
         await reply("conflict");
         await page.getByLabel("Monto").fill("11");
         await page.getByRole("button", { name: "Registrar egreso" }).click();
@@ -840,7 +840,7 @@ test.describe("movimientos: edición y eliminación", () => {
         await page.getByRole("button", { name: "Guardar cambios" }).click();
         await expect(toast(page, "Movimiento actualizado.")).toBeVisible();
         expect(puts).toHaveLength(1);
-        expect(puts[0]).toContain(`/accounts/${nomina.id}/movements/`);
+        expect(puts[0]).toContain(`/cuentas/${nomina.id}/movimientos/`);
         await expect(metrics(page)).toContainText("$1,000.00");
         await expect(rowOf(page, "Súper")).toHaveCount(0);
         await page.goto(`/cuentas/${ahorro.id}`);
@@ -920,7 +920,7 @@ test.describe("movimientos: edición y eliminación", () => {
         test.skip(info.project.name === "mobile", MOBILE_HIDES_ACTIONS);
         const { user, nomina } = await seed(page, request);
         await open(page, user, `/cuentas/${nomina.id}`);
-        await page.route(`**/api/v1/accounts/${nomina.id}/movements**`, async (route) => {
+        await page.route(`**/api/v1/cuentas/${nomina.id}/movimientos**`, async (route) => {
             if (route.request().method() !== "GET") {
                 await route.fallback();
                 return;
@@ -965,7 +965,7 @@ test.describe("movimientos: edición y eliminación", () => {
         test.skip(info.project.name === "mobile", MOBILE_HIDES_ACTIONS);
         const { user, nomina } = await seed(page, request);
         await open(page, user, `/cuentas/${nomina.id}`);
-        await page.route(`**/api/v1/accounts/${nomina.id}/movements/*`, async (route) => {
+        await page.route(`**/api/v1/cuentas/${nomina.id}/movimientos/*`, async (route) => {
             if (!["DELETE", "PUT"].includes(route.request().method())) {
                 await route.fallback();
                 return;

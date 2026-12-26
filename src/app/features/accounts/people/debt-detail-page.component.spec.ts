@@ -49,7 +49,7 @@ describe("detalle de deuda: lectura", () => {
     it("pide la deuda, los cobros y las cuentas en paralelo con sus propias consultas", async () => {
         const env = await open(`/contactos/deudas/${DEBT_ACTIVE}`);
         expect(env.seen.map((item) => `${item.method} ${item.path}`).sort()).toEqual([
-            "GET /accounts",
+            "GET /cuentas",
             `GET /deudas-personales/${DEBT_ACTIVE}`,
             `GET /deudas-personales/${DEBT_ACTIVE}/cobros`,
         ]);

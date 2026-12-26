@@ -85,7 +85,7 @@ async function open(url = "/pagos-recurrentes", options: Options = {}) {
             http.expectOne(
                 (req) => req.url === `${API}/pagos-recurrentes` && match(new URLSearchParams(req.params.toString())),
             ),
-        accountsReq: () => http.expectOne(`${API}/accounts`),
+        accountsReq: () => http.expectOne(`${API}/cuentas`),
         async load(
             payments: RecurringPayment[] = [payment(), agua()],
             accounts: Account[] = [VISA, DEBITO],

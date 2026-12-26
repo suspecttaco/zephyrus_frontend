@@ -24,7 +24,7 @@ import { AccountDetailPageComponent } from "./account-detail-page.component";
 import { movement, movementPage } from "./movements/movement-fixtures";
 
 const URL = `/api/v1/cuentas/${ID}/resumen`;
-const MOVEMENTS_URL = `/api/v1/accounts/${ID}/movements`;
+const MOVEMENTS_URL = `/api/v1/cuentas/${ID}/movimientos`;
 
 function setup(role: GlobalRole = "MEMBER", answer = true, seen: Record<string, unknown> = {}) {
     const confirm = vi.fn().mockResolvedValue(answer);
@@ -270,7 +270,7 @@ describe("AccountDetailPageComponent: acciones", () => {
         const env = await open(summary(), "MEMBER", false);
         clickRemove(env.el);
         await settle(env.fixture);
-        env.http.expectNone(`/api/v1/accounts/${ID}`);
+        env.http.expectNone(`/api/v1/cuentas/${ID}`);
         expect(env.confirm).toHaveBeenCalledOnce();
     });
 
@@ -279,7 +279,7 @@ describe("AccountDetailPageComponent: acciones", () => {
         const navigate = vi.spyOn(env.router, "navigate").mockResolvedValue(true);
         clickRemove(env.el);
         await settle(env.fixture);
-        env.http.expectOne(`/api/v1/accounts/${ID}`).flush(null, { status: 204, statusText: "No Content" });
+        env.http.expectOne(`/api/v1/cuentas/${ID}`).flush(null, { status: 204, statusText: "No Content" });
         await settle(env.fixture);
         expect(navigate).toHaveBeenCalledWith(["/cuentas"], { replaceUrl: true });
         expect(env.toasts.toasts().map((t) => t.message)).toEqual(["Cuenta eliminada."]);
@@ -291,7 +291,7 @@ describe("AccountDetailPageComponent: acciones", () => {
         clickRemove(env.el);
         await settle(env.fixture);
         env.http
-            .expectOne(`/api/v1/accounts/${ID}`)
+            .expectOne(`/api/v1/cuentas/${ID}`)
             .flush({ error: { code: "conflict", message: "x" } }, { status: 409, statusText: "x" });
         await settle(env.fixture);
         expect(env.toasts.toasts().map((t) => [t.variant, t.message])).toEqual([
@@ -310,7 +310,7 @@ describe("AccountDetailPageComponent: acciones", () => {
         clickRemove(env.el);
         await settle(env.fixture);
         env.http
-            .expectOne(`/api/v1/accounts/${ID}`)
+            .expectOne(`/api/v1/cuentas/${ID}`)
             .flush({ error: { code: "not_found", message: "x" } }, { status: 404, statusText: "x" });
         await settle(env.fixture);
         expect(env.toasts.toasts().map((t) => t.message)).toEqual(["La cuenta ya no existe."]);

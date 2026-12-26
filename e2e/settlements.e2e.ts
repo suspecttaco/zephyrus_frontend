@@ -184,7 +184,7 @@ test.describe("saldos, plan y lista", () => {
         page.on("request", (r) => urls.push(new URL(r.url()).pathname));
         await page.goto("/liquidaciones");
         await expect(pairRows(page)).toHaveCount(3);
-        expect(urls.filter((url) => /\/(accounts|cuentas|movimientos|tablero|compras-plazos)/.test(url))).toEqual([]);
+        expect(urls.filter((url) => /\/(cuentas|movimientos|tablero|compras-plazos)/.test(url))).toEqual([]);
     });
 });
 

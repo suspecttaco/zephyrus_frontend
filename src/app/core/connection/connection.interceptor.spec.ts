@@ -30,15 +30,15 @@ async function failure(promise: Promise<unknown>): Promise<ApiError> {
 describe("connectionInterceptor", () => {
     it("una respuesta correcta de la API reporta alive", () => {
         const { report, http, controller } = setup();
-        http.get("/api/v1/accounts").subscribe();
-        controller.expectOne("/api/v1/accounts").flush([]);
+        http.get("/api/v1/cuentas").subscribe();
+        controller.expectOne("/api/v1/cuentas").flush([]);
         expect(report).toHaveBeenCalledExactlyOnceWith({ kind: "alive" });
     });
 
     it("status 0 reporta unreachable y el error sigue llegando intacto", async () => {
         const { report, http, controller } = setup();
-        const result = failure(new Promise((_, reject) => http.get("/api/v1/accounts").subscribe({ error: reject })));
-        controller.expectOne("/api/v1/accounts").error(new ProgressEvent("error"), { status: 0 });
+        const result = failure(new Promise((_, reject) => http.get("/api/v1/cuentas").subscribe({ error: reject })));
+        controller.expectOne("/api/v1/cuentas").error(new ProgressEvent("error"), { status: 0 });
         const error = await result;
         expect(error).toBeInstanceOf(ApiError);
         expect(error.code).toBe("network_error");
@@ -47,17 +47,17 @@ describe("connectionInterceptor", () => {
 
     it.each([502, 503, 504])("%s sin cuerpo del backend reporta unreachable", async (status) => {
         const { report, http, controller } = setup();
-        const result = failure(new Promise((_, reject) => http.get("/api/v1/accounts").subscribe({ error: reject })));
-        controller.expectOne("/api/v1/accounts").flush("<html></html>", { status, statusText: "x" });
+        const result = failure(new Promise((_, reject) => http.get("/api/v1/cuentas").subscribe({ error: reject })));
+        controller.expectOne("/api/v1/cuentas").flush("<html></html>", { status, statusText: "x" });
         expect((await result).status).toBe(status);
         expect(report).toHaveBeenCalledExactlyOnceWith({ kind: "unreachable" });
     });
 
     it("503 con cuerpo del backend reporta alive-error", async () => {
         const { report, http, controller } = setup();
-        const result = failure(new Promise((_, reject) => http.get("/api/v1/accounts").subscribe({ error: reject })));
+        const result = failure(new Promise((_, reject) => http.get("/api/v1/cuentas").subscribe({ error: reject })));
         controller
-            .expectOne("/api/v1/accounts")
+            .expectOne("/api/v1/cuentas")
             .flush({ error: { code: "service_unavailable", message: "down" } }, { status: 503, statusText: "x" });
         expect((await result).code).toBe("service_unavailable");
         expect(report).toHaveBeenCalledExactlyOnceWith({ kind: "alive-error" });
@@ -66,8 +66,8 @@ describe("connectionInterceptor", () => {
     it.each([400, 401, 404, 409, 429, 500])("%s con cuerpo reporta alive (el servidor responde)", async (status) => {
         const { report, http, controller } = setup();
         const code = status === 429 ? "too_many_requests" : "invalid_request";
-        const result = failure(new Promise((_, reject) => http.get("/api/v1/accounts").subscribe({ error: reject })));
-        controller.expectOne("/api/v1/accounts").flush({ error: { code, message: "x" } }, { status, statusText: "x" });
+        const result = failure(new Promise((_, reject) => http.get("/api/v1/cuentas").subscribe({ error: reject })));
+        controller.expectOne("/api/v1/cuentas").flush({ error: { code, message: "x" } }, { status, statusText: "x" });
         await result;
         expect(report).toHaveBeenCalledExactlyOnceWith({ kind: "alive" });
     });
@@ -90,9 +90,9 @@ describe("connectionInterceptor", () => {
 
     it("una petición cancelada por el cliente no reporta nada", () => {
         const { report, http, controller } = setup();
-        const subscription = http.get("/api/v1/accounts").subscribe();
+        const subscription = http.get("/api/v1/cuentas").subscribe();
         subscription.unsubscribe();
-        expect(controller.expectOne("/api/v1/accounts").cancelled).toBe(true);
+        expect(controller.expectOne("/api/v1/cuentas").cancelled).toBe(true);
         expect(report).not.toHaveBeenCalled();
     });
 });
@@ -134,15 +134,15 @@ describe("connectionInterceptor con peticiones lentas", () => {
 
     it("también la retira cuando falla y no deja el temporizador si responde antes", () => {
         const { monitor, http, controller } = real();
-        http.get("/api/v1/accounts").subscribe({ error: () => undefined });
+        http.get("/api/v1/cuentas").subscribe({ error: () => undefined });
         vi.advanceTimersByTime(5000);
         controller
-            .expectOne("/api/v1/accounts")
+            .expectOne("/api/v1/cuentas")
             .flush({ error: { code: "invalid_request", message: "x" } }, { status: 400, statusText: "x" });
         expect(monitor.slow()).toBe(false);
         monitor.lastAliveAt = 0;
-        http.get("/api/v1/accounts").subscribe();
-        controller.expectOne("/api/v1/accounts").flush([]);
+        http.get("/api/v1/cuentas").subscribe();
+        controller.expectOne("/api/v1/cuentas").flush([]);
         vi.advanceTimersByTime(10_000);
         expect(monitor.slow()).toBe(false);
     });
@@ -150,14 +150,14 @@ describe("connectionInterceptor con peticiones lentas", () => {
     it("con respuesta en los últimos 10 min no avisa; pasado ese plazo sí", () => {
         const { monitor, http, controller } = real();
         monitor.lastAliveAt = Date.now();
-        http.get("/api/v1/accounts").subscribe();
+        http.get("/api/v1/cuentas").subscribe();
         vi.advanceTimersByTime(20_000);
         expect(monitor.slow()).toBe(false);
-        controller.expectOne("/api/v1/accounts").flush([]);
+        controller.expectOne("/api/v1/cuentas").flush([]);
         vi.advanceTimersByTime(600_000);
-        http.get("/api/v1/accounts").subscribe();
+        http.get("/api/v1/cuentas").subscribe();
         vi.advanceTimersByTime(5000);
         expect(monitor.slow()).toBe(true);
-        controller.expectOne("/api/v1/accounts").flush([]);
+        controller.expectOne("/api/v1/cuentas").flush([]);
     });
 });

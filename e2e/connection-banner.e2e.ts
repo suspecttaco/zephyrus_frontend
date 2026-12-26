@@ -257,7 +257,7 @@ test.describe("aviso de conexión", () => {
         await page.clock.install();
         await signIn(page, user);
         await controlHealth(page, "abort");
-        await page.route("**/api/v1/notificaciones/unread-count", (route) => route.abort("failed"));
+        await page.route("**/api/v1/notificaciones/no-leidas", (route) => route.abort("failed"));
         await page.clock.fastForward(61_000);
         const region = banner(page);
         await expect(region).toContainText("Reconectando con el servidor");

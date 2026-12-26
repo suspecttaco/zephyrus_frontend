@@ -234,7 +234,7 @@ test.describe("sesión iniciada", () => {
         await expect(page).toHaveURL("/perfil");
 
         const listed = other.waitForResponse(
-            (response) => new URL(response.url()).pathname === "/api/v1/accounts" && response.status() === 200,
+            (response) => new URL(response.url()).pathname === "/api/v1/cuentas" && response.status() === 200,
         );
         await other.bringToFront();
         await goToAccounts(other);

@@ -133,7 +133,7 @@ export async function accountsApi(request: APIRequestContext, user: TestUser): P
     const token = await loginViaApi(request, user);
     const headers = { Authorization: `Bearer ${token}` };
     const postMovement = async (accountId: string, data: object) => {
-        const response = await request.post(`/api/v1/accounts/${accountId}/movements`, { headers, data });
+        const response = await request.post(`/api/v1/cuentas/${accountId}/movimientos`, { headers, data });
         if (response.status() !== 201) {
             throw new Error(`No se pudo preparar el movimiento: HTTP ${String(response.status())}`);
         }
@@ -141,7 +141,7 @@ export async function accountsApi(request: APIRequestContext, user: TestUser): P
     return {
         token,
         async create(seed) {
-            const response = await request.post("/api/v1/accounts", { headers, data: seed });
+            const response = await request.post("/api/v1/cuentas", { headers, data: seed });
             if (response.status() !== 201) {
                 throw new Error(`No se pudo preparar la cuenta: HTTP ${String(response.status())}`);
             }
@@ -220,7 +220,7 @@ export async function accountsApi(request: APIRequestContext, user: TestUser): P
             return ((await response.json()) as { data: SeededOccurrence[] }).data;
         },
         async movements(accountId) {
-            const response = await request.get(`/api/v1/accounts/${accountId}/movements?limit=100`, { headers });
+            const response = await request.get(`/api/v1/cuentas/${accountId}/movimientos?limit=100`, { headers });
             if (response.status() !== 200) {
                 throw new Error(`No se pudieron leer los movimientos: HTTP ${String(response.status())}`);
             }
@@ -248,7 +248,7 @@ export async function accountsApi(request: APIRequestContext, user: TestUser): P
             };
         },
         async tryMovement(accountId, data) {
-            const response = await request.post(`/api/v1/accounts/${accountId}/movements`, { headers, data });
+            const response = await request.post(`/api/v1/cuentas/${accountId}/movimientos`, { headers, data });
             return { status: response.status(), body: (await response.json()) as RawResponse["body"] };
         },
     };

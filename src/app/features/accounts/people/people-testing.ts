@@ -162,7 +162,7 @@ export function fallback(request: TestRequest, world: Partial<World> = {}): Repl
         if (path === "/deudas-personales") {
             return { body: debtPage(world.debts ?? oneOfEachDebt()) };
         }
-        if (path === "/accounts") {
+        if (path === "/cuentas") {
             return { body: world.accounts ?? defaultAccounts() };
         }
         const cobros = /^\/deudas-personales\/([^/]+)\/cobros$/.exec(path);

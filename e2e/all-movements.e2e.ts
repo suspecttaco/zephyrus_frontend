@@ -71,7 +71,7 @@ test.describe("movimientos globales", () => {
         expect(list).toHaveLength(1);
         expect(list[0]).toContain("limit=20");
         expect(list[0]).toContain("includeTotals=true");
-        expect(urls.filter((url) => /\/accounts\/[^/]+\/movements/.test(url))).toHaveLength(0);
+        expect(urls.filter((url) => /\/api\/v1\/cuentas\/[^/]+\/movimientos/.test(url))).toHaveLength(0);
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 

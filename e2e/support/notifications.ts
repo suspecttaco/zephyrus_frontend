@@ -16,7 +16,7 @@ async function headers(request: APIRequestContext, user: TestUser) {
 }
 
 export async function unreadViaApi(request: APIRequestContext, user: TestUser): Promise<number> {
-    const response = await request.get("/api/v1/notificaciones/unread-count", {
+    const response = await request.get("/api/v1/notificaciones/no-leidas", {
         headers: await headers(request, user),
     });
     return ((await response.json()) as { unreadCount: number }).unreadCount;
@@ -66,7 +66,7 @@ export async function seedDebtNotices(request: APIRequestContext, s: Scenario, c
 }
 
 export async function useRealUnreadCount(page: Page): Promise<void> {
-    await page.unroute("**/api/v1/notificaciones/unread-count");
+    await page.unroute("**/api/v1/notificaciones/no-leidas");
 }
 
 // La liquidación notificada avisa a una de las dos partes: se devuelve a quien le llegó el aviso.

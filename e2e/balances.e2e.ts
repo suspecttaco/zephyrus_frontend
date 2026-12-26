@@ -195,7 +195,9 @@ test.describe("volver al grupo", () => {
         const s = await seedBalancesScenario(request, page);
         await open(page, s.ana, "/balances");
         await expect(page.getByTestId("back-to-group")).toBeHidden();
-        await page.getByRole("link", { name: "Volver a hogar" }).click();
+        const back = page.getByRole("link", { name: "Volver a hogar" });
+        await expect(back).toHaveAttribute("href", `/grupo/${s.group.id}`);
+        await back.click();
         await expect(page).toHaveURL(`/grupo/${s.group.id}`);
     });
 });
@@ -333,7 +335,7 @@ test.describe("privacidad y hogar activo", () => {
         await expect(page.getByTestId("my-share-headline")).toBeVisible();
         await expect(lines(page)).not.toHaveCount(0);
 
-        const forbidden = urls.filter((url) => /\/(accounts|cuentas|movimientos|tablero|compras-plazos)/.test(url));
+        const forbidden = urls.filter((url) => /\/(cuentas|movimientos|tablero|compras-plazos)/.test(url));
         expect(forbidden).toEqual([]);
         expect(bodies.length).toBeGreaterThan(0);
         for (const body of bodies) {

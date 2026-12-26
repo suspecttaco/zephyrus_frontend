@@ -191,7 +191,7 @@ test.describe("bandeja", () => {
         const mine = (await noticesViaApi(request, s.mariana)).data[0];
         expect(await markReadViaApi(request, s.mariana, "00000000-0000-4000-8000-000000000000")).toBe(404);
         expect(await markReadViaApi(request, s.luis, mine.id)).toBe(404);
-        expect(await statusOfViaApi(request, s.mariana, "/api/v1/notificaciones/unread-count")).toBe(200);
+        expect(await statusOfViaApi(request, s.mariana, "/api/v1/notificaciones/no-leidas")).toBe(200);
     });
 });
 

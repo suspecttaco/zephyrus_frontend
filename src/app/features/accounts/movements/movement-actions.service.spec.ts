@@ -25,7 +25,7 @@ function setup(confirmed = true) {
     };
 }
 
-const URL = (id: string, accountId: string) => `/api/v1/accounts/${accountId}/movements/${id}`;
+const URL = (id: string, accountId: string) => `/api/v1/cuentas/${accountId}/movimientos/${id}`;
 const flushError = (status: number, code: string) => ({
     body: { error: { code, message: "x" } },
     init: { status, statusText: "e" },
