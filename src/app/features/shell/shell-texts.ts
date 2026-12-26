@@ -13,6 +13,7 @@ export const SHELL_TEXTS = {
     registerMovement: "Movimiento",
     registerInstallment: "Compra a plazos",
     registerRecurring: "Pago recurrente",
+    registerPersonalDebt: "Deuda personal",
     registerGroupExpense: "Gasto del grupo",
     administration: "Administración",
     darkTheme: "Tema oscuro",

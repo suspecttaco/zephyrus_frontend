@@ -494,7 +494,7 @@ describe("AccountDetailPageComponent: tarjeta de crédito", () => {
         expect(ownAmount(env.el)).toBeNull();
     });
 
-    it.each(["movement-saved", "card-paid", "purchase-created"] as const)(
+    it.each(["movement-saved", "card-paid", "purchase-created", "personal-debt-saved"] as const)(
         "tras `%s` recalcula «Tu parte» sin recargar",
         async (type) => {
             const env = await openCard(creditSummary({ accountId: ID, balanceInCents: 300_000 }));

@@ -17,6 +17,7 @@ async function setup(role: GlobalRole = "MEMBER") {
                 { path: "movimiento/nuevo", outlet: "modal", children: [] },
                 { path: "compras/nueva", outlet: "modal", children: [] },
                 { path: "pago-recurrente/nuevo", outlet: "modal", children: [] },
+                { path: "deuda-personal/nueva", outlet: "modal", children: [] },
                 { path: "gasto-grupo/nuevo", outlet: "modal", children: [] },
             ]),
             { provide: AuthService, useValue: { role: signal(role) } },
@@ -45,7 +46,7 @@ describe("RegisterMenuComponent", () => {
         document.body.replaceChildren();
     });
 
-    it("«Registrar» es un botón primario de 44 px que abre un menú de cuatro acciones y enfoca la primera", async () => {
+    it("«Registrar» es un botón primario de 44 px que abre un menú de cinco acciones y enfoca la primera", async () => {
         const { root, flush } = await setup();
         const button = root.querySelector("button");
         expect(button?.textContent.replace("add", "").trim()).toBe("Registrar");
@@ -60,6 +61,7 @@ describe("RegisterMenuComponent", () => {
             "/(modal:movimiento/nuevo)",
             "/(modal:compras/nueva)",
             "/(modal:pago-recurrente/nuevo)",
+            "/(modal:deuda-personal/nueva)",
             "/(modal:gasto-grupo/nuevo)",
         ]);
         expect(document.activeElement?.getAttribute("href")).toBe("/(modal:movimiento/nuevo)");
@@ -76,19 +78,20 @@ describe("RegisterMenuComponent", () => {
         expect(root.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
     });
 
-    it("sobre otra vista el movimiento, la compra a plazos y el pago recurrente se abren como modal y conservan la ruta y la query", async () => {
+    it("sobre otra vista las cinco acciones se abren como modal y conservan la ruta y la query", async () => {
         const { root, flush } = await setup();
         await TestBed.inject(Router).navigateByUrl("/cuentas?x=1");
         await flush();
         root.querySelector("button")?.click();
         await flush();
         const hrefs = [...(panel()?.querySelectorAll("a") ?? [])].map((a) => a.getAttribute("href"));
-        expect(hrefs.slice(0, 3)).toEqual([
+        expect(hrefs).toEqual([
             "/cuentas(modal:movimiento/nuevo)?x=1",
             "/cuentas(modal:compras/nueva)?x=1",
             "/cuentas(modal:pago-recurrente/nuevo)?x=1",
+            "/cuentas(modal:deuda-personal/nueva)?x=1",
+            "/cuentas(modal:gasto-grupo/nuevo)?x=1",
         ]);
-        expect(hrefs.slice(3)).toEqual(["/cuentas(modal:gasto-grupo/nuevo)?x=1"]);
     });
 
     it("activar «Movimiento» abre el modal sobre la vista actual y cierra el menú", async () => {
@@ -116,6 +119,23 @@ describe("RegisterMenuComponent", () => {
         await flush();
         await wait(20);
         expect(router.url).toBe("/cuentas(modal:pago-recurrente/nuevo)");
+        expect(root.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("activar «Deuda personal» abre el modal sobre la vista actual, con su query, y cierra el menú", async () => {
+        const { root, flush } = await setup();
+        const router = TestBed.inject(Router);
+        await router.navigateByUrl("/cuentas?x=1");
+        await flush();
+        root.querySelector("button")?.click();
+        await flush();
+        const link = panel()?.querySelector<HTMLAnchorElement>("a[href*='deuda-personal/nueva']");
+        expect(link?.textContent.replace("receipt_long", "").trim()).toBe("Deuda personal");
+        expect(link?.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("receipt_long");
+        link?.click();
+        await flush();
+        await wait(20);
+        expect(router.url).toBe("/cuentas(modal:deuda-personal/nueva)?x=1");
         expect(root.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
     });
 

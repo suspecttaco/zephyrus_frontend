@@ -283,9 +283,12 @@ export class AccountsPageComponent {
         onModalOutcome(["account-saved", "card-paid"], (event) => {
             void this.reload(event.id);
         });
-        onModalOutcome(["movement-saved", "movement-removed", "purchase-created", "recurring-confirmed"], () => {
-            void this.refreshBalances();
-        });
+        onModalOutcome(
+            ["movement-saved", "movement-removed", "purchase-created", "recurring-confirmed", "personal-debt-saved"],
+            () => {
+                void this.refreshBalances();
+            },
+        );
     }
 
     protected stagger(index: number): number {

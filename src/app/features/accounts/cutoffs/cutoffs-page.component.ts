@@ -127,7 +127,14 @@ export class CutoffsPageComponent {
     constructor() {
         void this.load();
         onModalOutcome(
-            ["card-paid", "purchase-created", "movement-saved", "movement-removed", "recurring-confirmed"],
+            [
+                "card-paid",
+                "purchase-created",
+                "movement-saved",
+                "movement-removed",
+                "recurring-confirmed",
+                "personal-debt-saved",
+            ],
             () => {
                 void this.reload();
             },

@@ -20,6 +20,12 @@ const ENTRIES = [
         icon: "autorenew",
     },
     {
+        id: "personal-debt",
+        link: modalLink("deuda-personal", "nueva"),
+        label: SHELL_TEXTS.registerPersonalDebt,
+        icon: "receipt_long",
+    },
+    {
         id: "group-expense",
         link: modalLink("gasto-grupo", "nuevo"),
         label: SHELL_TEXTS.registerGroupExpense,

@@ -521,6 +521,84 @@ test.describe("deudas: los cuatro orígenes", () => {
     });
 });
 
+test.describe("«Registrar > Deuda personal»", () => {
+    const trigger = (page: Page) => page.getByRole("button", { name: "Registrar", exact: true });
+    const menu = (page: Page) => page.getByRole("dialog", { name: "Registrar nuevo" });
+    const entry = (page: Page) => menu(page).getByRole("link", { name: "Deuda personal" });
+
+    test("desde Inicio abre el alta como gasto nuevo, vuelve a Inicio al guardar y el aviso lleva a la deuda", async ({
+        page,
+        request,
+    }) => {
+        const { user, people } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        await signIn(page, user);
+        await trigger(page).click();
+        await entry(page).click();
+        await expect(menu(page)).toBeHidden();
+        await expect(page).toHaveURL("/(modal:deuda-personal/nueva)");
+        await expect(dlg(page).getByRole("radio", { name: /^Gasto nuevo/ })).toBeChecked();
+        await expect(dlg(page).getByLabel("Contacto", { exact: true })).toHaveValue("");
+        await account(page, /Nómina/).click();
+        await fillDebt(page, sofia.name, "Cena", "250");
+        await submit(page).click();
+        await expect(toast(page, "Deuda registrada.")).toBeVisible();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL("/");
+        await toast(page, "Deuda registrada.").getByRole("link", { name: "Ver deuda" }).click();
+        await expect(page).toHaveURL(/\/contactos\/deudas\/[0-9a-f-]{36}$/);
+        await expect(page.getByTestId("detail-origin")).toBeVisible();
+        await expect(page.getByRole("main")).toContainText("Cena");
+    });
+
+    test("desde Cuentas, el saldo de la cuenta cambia sin recargar la página", async ({ page, request }) => {
+        const { user, people } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        await open(page, user, "/cuentas");
+        await expect(page.getByRole("main")).toContainText("$10,000.00");
+        await page.evaluate(() => Object.assign(window, { sinRecarga: true }));
+        await trigger(page).click();
+        await entry(page).click();
+        await expect(page).toHaveURL("/cuentas(modal:deuda-personal/nueva)");
+        await account(page, /Nómina/).click();
+        await fillDebt(page, sofia.name, "Cena", "250");
+        await submit(page).click();
+        await expect(toast(page, "Deuda registrada.")).toBeVisible();
+        await expect(page).toHaveURL("/cuentas");
+        await expect(page.getByRole("main")).toContainText("$9,750.00");
+        expect(await page.evaluate(() => "sinRecarga" in window)).toBe(true);
+    });
+
+    test("se opera con teclado: Escape devuelve el foco y cierra el modal sin cambios sobre la vista, sin desbordar a 390 px", async ({
+        page,
+        request,
+    }) => {
+        const { user } = await start(page, request);
+        if ((page.viewportSize()?.width ?? 0) < 768) {
+            await page.setViewportSize({ width: 390, height: 844 });
+        }
+        await open(page, user, "/cuentas");
+        await trigger(page).click();
+        await expect(entry(page)).toBeVisible();
+        await expectTouchTarget(entry(page), { axis: "height" });
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await page.keyboard.press("Escape");
+        await expect(menu(page)).toBeHidden();
+        await expect(trigger(page)).toBeFocused();
+
+        await page.keyboard.press("Enter");
+        for (let i = 0; i < 3; i++) {
+            await page.keyboard.press("Tab");
+        }
+        await expect(entry(page)).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(dlg(page).getByTestId("submit")).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(page).toHaveURL("/cuentas");
+    });
+});
+
 test.describe("cobros y anulación", () => {
     async function seeded(page: Page, request: Request, amountInCents = 50_000) {
         const env = await start(page, request);

@@ -151,7 +151,7 @@ export class AccountDetailPageComponent {
             }
         });
         // La lista de una cuenta común se recarga sola; en una tarjeta lo hacen sus pestañas con este contador.
-        onModalOutcome(["movement-saved", "recurring-confirmed", "purchase-created"], () => {
+        onModalOutcome(["movement-saved", "recurring-confirmed", "purchase-created", "personal-debt-saved"], () => {
             if (this.credit()) {
                 this.reloads.update((value) => value + 1);
                 void this.refreshSummary();

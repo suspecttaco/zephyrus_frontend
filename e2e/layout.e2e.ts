@@ -203,7 +203,7 @@ test.describe("estructura del shell", () => {
         }
     });
 
-    test("«Registrar» abre un menú con las cuatro acciones y la primera abre el modal de movimiento", async ({
+    test("«Registrar» abre un menú con las cinco acciones y la primera abre el modal de movimiento", async ({
         page,
         request,
     }) => {
@@ -216,6 +216,7 @@ test.describe("estructura del shell", () => {
             /Movimiento\s*$/,
             /Compra a plazos\s*$/,
             /Pago recurrente\s*$/,
+            /Deuda personal\s*$/,
             /Gasto del grupo\s*$/,
         ]);
         await expect(menu.getByRole("link").first()).toBeFocused();
