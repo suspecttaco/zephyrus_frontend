@@ -587,6 +587,7 @@ test.describe("«Registrar > Deuda personal»", () => {
         await expect(trigger(page)).toBeFocused();
 
         await page.keyboard.press("Enter");
+        await expect(menu(page).getByRole("link").first()).toBeFocused();
         for (let i = 0; i < 3; i++) {
             await page.keyboard.press("Tab");
         }
