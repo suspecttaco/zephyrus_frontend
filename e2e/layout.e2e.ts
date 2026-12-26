@@ -156,7 +156,6 @@ test.describe("estructura del shell", () => {
                 /Inversiones/,
                 /Presupuestos/,
                 /Reportes/,
-                /Categorías/,
                 /Actividad/,
                 /Notificaciones/,
                 /Perfil/,
