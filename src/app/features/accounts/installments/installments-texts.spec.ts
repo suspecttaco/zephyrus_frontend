@@ -1,5 +1,6 @@
+import { BACKEND_INSTALLMENT_RESCHEDULE_MESSAGES } from "@app/core/api/validation-messages.fixture";
 import { GENERIC_VALIDATION_MESSAGES, translateValidationMessage } from "@app/core/api";
-import { INSTALLMENT_MESSAGES, INSTALLMENT_TEXTS } from "./installments-texts";
+import { INSTALLMENT_MESSAGES, INSTALLMENT_TEXTS, RESCHEDULE_CONFLICTS } from "./installments-texts";
 
 const t = (field: string, message: string) => translateValidationMessage(field, message, INSTALLMENT_MESSAGES);
 
@@ -70,5 +71,22 @@ describe("INSTALLMENT_MESSAGES", () => {
     it("lo no listado cae al texto genérico y las claves extra a «no se reconoce»", () => {
         expect(t("amountInCents", "Invalid format.")).toBe(GENERIC_VALIDATION_MESSAGES.invalid_format);
         expect(t("extra", "Unknown field.")).toBe(GENERIC_VALIDATION_MESSAGES.unknown_field);
+    });
+});
+
+describe("textos de la fecha de asiento", () => {
+    it("traduce cada motivo de conflicto del backend y ninguno de más", () => {
+        expect(Object.keys(RESCHEDULE_CONFLICTS).sort()).toEqual([...BACKEND_INSTALLMENT_RESCHEDULE_MESSAGES].sort());
+    });
+
+    it("arma las líneas de la revisión, el aviso y el campo", () => {
+        expect(INSTALLMENT_TEXTS.postedHint).toBe("Opcional. Llénala si el banco la asentó otro día.");
+        expect(INSTALLMENT_TEXTS.postedRange("a", "b")).toBe("La fecha de asiento debe estar entre a y b.");
+        expect(INSTALLMENT_TEXTS.movedLine(1, "$1.00", "x", "y")).toBe("Mensualidad 1 ($1.00): del x al y.");
+        expect(INSTALLMENT_TEXTS.removedLine(2, "$1.00", "x")).toBe(
+            "Mensualidad 2 ($1.00): se deshace el cargo del x y vuelve a reservado.",
+        );
+        expect(INSTALLMENT_TEXTS.createdLine(3, "$1.00", "x")).toBe("Mensualidad 3 ($1.00): se carga con fecha x.");
+        expect(INSTALLMENT_TEXTS.warningBalance("$5.00")).toBe("La tarjeta quedaría con $5.00 de saldo a favor.");
     });
 });

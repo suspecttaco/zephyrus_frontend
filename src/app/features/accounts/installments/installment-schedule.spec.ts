@@ -219,3 +219,16 @@ describe("calendarWindow", () => {
         expect(calendarWindow(rows(24, 23), false).rows[0]?.number).toBe(13);
     });
 });
+
+describe("buildCalendar con asiento futuro", () => {
+    const pending = purchase({ totalInstallments: 3, nextChargeDate: "2026-12-20" });
+
+    it.each([
+        ["NEXT" as const, ["2026-12-20", "2027-01-15", "2027-02-15"]],
+        ["CLOSING" as const, ["2026-12-20", "2027-01-16", "2027-02-16"]],
+    ])("con %s la primera es el asiento y las demás cada apertura", (cycle, dates) => {
+        const rows = buildCalendar(pending, 15, cycle);
+        expect(rows.map((row) => row.date)).toEqual(dates);
+        expect(rows.map((row) => row.state)).toEqual(["next", "pending", "pending"]);
+    });
+});

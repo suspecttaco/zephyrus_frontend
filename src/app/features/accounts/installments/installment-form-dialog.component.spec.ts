@@ -6,7 +6,7 @@ import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { convertToParamMap, provideRouter } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { ModalSession, ToastService } from "@app/shared";
+import { ModalSession, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { query, queryButton, queryInput } from "@app/testing/dom";
 import { account, creditAccount } from "../account-fixtures";
 import type { Account } from "../account-model";
@@ -46,6 +46,8 @@ async function open(
             provideHttpClientTesting(),
             { provide: AuthService, useValue: { status: signal("authenticated"), role: signal("MEMBER") } },
             { provide: DIALOG_DATA, useValue: { session } },
+            { provide: NOW, useValue: () => new Date("2026-12-15T18:00:00Z") },
+            { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
     });
     const fixture = TestBed.createComponent(InstallmentFormDialogComponent);
@@ -583,5 +585,205 @@ describe("InstallmentFormDialogComponent: errores del servidor", () => {
         await settle(view.fixture);
         expect(view.formError()).toBe("No hay conexión con el servidor. Revisa tu red.");
         expect(view.control("Descripción").value).toBe("Refrigerador");
+    });
+});
+
+describe("InstallmentFormDialogComponent: fecha de asiento", () => {
+    const PREVIEW_URL = `${POST_URL}/simular`;
+    const CUT = creditAccount({ id: "a3", name: "Oro", cutOffDay: 15, availableCreditInCents: 900_000 });
+    const NO_CUT = creditAccount({ id: "a5", name: "Azul", cutOffDay: null });
+    const preview = (patch: object = {}) => ({
+        paidInstallments: 1,
+        status: "ACTIVE",
+        nextChargeDate: "2027-01-15",
+        changes: { moved: [], removed: [], created: [] },
+        warnings: [],
+        balanceInFavorInCents: 0,
+        ...patch,
+    });
+    const CLOSED = "Esto cambia los cargos de un estado de cuenta ya cerrado.";
+    const PAID = "Ese estado ya estaba pagado: puede quedar saldo a favor o un importe pendiente nuevo.";
+
+    async function ready(posted = "2026-12-01") {
+        const view = await open({}, [CUT, NO_CUT]);
+        view.fill();
+        view.type("Fecha de asiento", posted);
+        return view;
+    }
+    type View = Awaited<ReturnType<typeof ready>>;
+    const warning = (view: View) => view.el.querySelector<HTMLElement>("zx-posting-warning");
+    const date = (view: View) => view.control("Fecha de asiento");
+    async function answer(view: View, body: object, status?: number) {
+        view.http.expectOne(PREVIEW_URL).flush(body, status ? { status, statusText: "e" } : undefined);
+        await settle(view.fixture);
+    }
+    const hasDateField = (view: View) =>
+        [...view.el.querySelectorAll("label")].some((label) => label.textContent.trim() === "Fecha de asiento");
+
+    it("solo con tarjeta de corte muestra el campo, vacío, con sus límites y ayuda", async () => {
+        const view = await open({}, [CUT, NO_CUT]);
+        expect(hasDateField(view)).toBe(false);
+        view.pickCard("Azul");
+        expect(hasDateField(view)).toBe(false);
+        view.pickCard("Oro");
+        expect(date(view).value).toBe("");
+        expect(date(view).getAttribute("min")).toBe("2026-11-15");
+        expect(date(view).getAttribute("max")).toBe("2027-01-14");
+        expect(view.text()).toContain("Opcional. Llénala si el banco la asentó otro día.");
+    });
+
+    it("sin día de corte no envía la fecha escrita antes en otra tarjeta", async () => {
+        const view = await ready();
+        view.pickCard("Azul");
+        void view.send();
+        await settle(view.fixture);
+        expect(view.http.expectOne(POST_URL).request.body).not.toHaveProperty("postedDate");
+    });
+
+    it.each(["", "2026-12-15"])("vacía u hoy (%s) registra sin simular ni enviar postedDate", async (posted) => {
+        const view = await ready(posted);
+        void view.send();
+        await settle(view.fixture);
+        expect(view.http.expectOne(POST_URL).request.body).not.toHaveProperty("postedDate");
+    });
+
+    it("una fecha futura se envía sin simular y describe el primer cargo", async () => {
+        const view = await ready("2026-12-20");
+        expect(view.text()).toContain(
+            "La primera mensualidad se carga el 20 dic 2026 y las demás al inicio de cada ciclo.",
+        );
+        void view.send();
+        await settle(view.fixture);
+        expect(view.http.expectOne(POST_URL).request.body).toHaveProperty("postedDate", "2026-12-20");
+    });
+
+    it("fuera de rango muestra el error en el campo y no envía nada", async () => {
+        const view = await ready("2026-11-14");
+        await view.send();
+        expect(view.text()).toContain("La fecha de asiento debe estar entre 15 nov 2026 y 14 ene 2027.");
+        expect(date(view).getAttribute("aria-invalid")).toBe("true");
+        expect(document.activeElement).toBe(date(view));
+        view.http.verify();
+    });
+
+    it("una fecha a medio escribir no se registra como hoy", async () => {
+        const view = await ready("");
+        Object.defineProperty(date(view), "validity", { value: { badInput: true } });
+        await view.send();
+        expect(view.text()).toContain("Escribe una fecha válida.");
+        view.http.verify();
+    });
+
+    it("con fecha pasada simula primero y sin avisos registra sin paso extra", async () => {
+        const view = await ready();
+        expect(view.text()).toContain("Las mensualidades ya vencidas se cargan al registrar, cada una en su ciclo.");
+        void view.send();
+        await settle(view.fixture);
+        expect(view.submit().textContent).toContain("Registrando…");
+        const request = view.http.expectOne(PREVIEW_URL);
+        expect(request.request.body).toHaveProperty("postedDate", "2026-12-01");
+        view.http.expectNone(POST_URL);
+        request.flush(preview());
+        await settle(view.fixture);
+        view.http.expectOne(POST_URL).flush(purchase());
+        await settle(view.fixture);
+        expect(view.complete).toHaveBeenCalledWith({ type: "purchase-created", id: PURCHASE_ID });
+    });
+
+    it.each([
+        [["CLOSED_STATEMENT_CHANGED"], 0, [CLOSED], [PAID, "saldo a favor."]],
+        [
+            ["CLOSED_STATEMENT_CHANGED", "PAID_STATEMENT_CHANGED"],
+            12_300,
+            [CLOSED, PAID, "La tarjeta quedaría con $123.00 de saldo a favor."],
+            [],
+        ],
+    ])("con %j avisa y no registra hasta confirmar", async (warnings, balanceInFavorInCents, shown, hidden) => {
+        const view = await ready();
+        void view.send();
+        await settle(view.fixture);
+        await answer(view, preview({ warnings, balanceInFavorInCents }));
+        view.http.expectNone(POST_URL);
+        const box = warning(view);
+        for (const line of shown) expect(box?.textContent).toContain(line);
+        for (const line of hidden) expect(box?.textContent).not.toContain(line);
+        expect(box?.querySelector("zx-alert")?.getAttribute("role")).toBe("status");
+        expect(document.activeElement).toBe(box);
+        expect(view.submit().textContent.trim()).toBe("Registrar de todos modos");
+        void view.send();
+        await settle(view.fixture);
+        view.http.expectNone(PREVIEW_URL);
+        view.http.expectOne(POST_URL).flush(purchase());
+    });
+
+    it("cambiar el formulario retira el aviso y obliga a simular de nuevo", async () => {
+        const view = await ready();
+        void view.send();
+        await settle(view.fixture);
+        await answer(view, preview({ warnings: ["CLOSED_STATEMENT_CHANGED"] }));
+        view.type("Monto total", "1,200.00");
+        await settle(view.fixture);
+        expect(view.submit().textContent.trim()).toBe("Registrar compra a plazos");
+        void view.send();
+        await settle(view.fixture);
+        view.http.expectOne(PREVIEW_URL);
+        view.http.expectNone(POST_URL);
+    });
+
+    it("si el formulario cambia mientras simula no registra", async () => {
+        const view = await ready();
+        void view.send();
+        await settle(view.fixture);
+        view.type("Descripción", "Otra");
+        await answer(view, preview());
+        view.http.expectNone(POST_URL);
+    });
+
+    it.each([
+        [409, "credit_limit_exceeded", undefined, "No hay crédito suficiente en «Oro»"],
+        [422, "unprocessable_entity", undefined, "Elige una tarjeta de crédito válida."],
+        [500, "internal_server_error", undefined, "Algo salió mal de nuestro lado."],
+    ])("si la simulación responde %s no registra", async (status, code, details, text) => {
+        const view = await ready();
+        void view.send();
+        await settle(view.fixture);
+        await answer(view, failure(status, code, details).body, status);
+        expect(view.formError()).toContain(text);
+        view.http.expectNone(POST_URL);
+        if (status !== 500) {
+            view.http.expectOne(ACCOUNTS_URL).flush([CUT]);
+        }
+    });
+
+    it("un 400 de postedDate se muestra en el campo y la red conserva lo escrito", async () => {
+        const view = await ready();
+        void view.send();
+        await settle(view.fixture);
+        await answer(
+            view,
+            failure(400, "invalid_request", [
+                { field: "postedDate", message: "postedDate cannot be more than 30 days before the purchase date" },
+            ]).body,
+            400,
+        );
+        expect(view.text()).toContain("La fecha de asiento debe estar entre 15 nov 2026 y 14 ene 2027.");
+        view.http.expectNone(POST_URL);
+        view.type("Fecha de asiento", "2026-12-02");
+        void view.send();
+        await settle(view.fixture);
+        view.http.expectOne(PREVIEW_URL).error(new ProgressEvent("error"));
+        await settle(view.fixture);
+        expect(view.formError()).toBe("No hay conexión con el servidor. Revisa tu red.");
+        expect(date(view).value).toBe("2026-12-02");
+        view.http.expectNone(POST_URL);
+    });
+});
+
+describe("InstallmentFormDialogComponent: crédito disponible negativo", () => {
+    it("muestra el importe negativo y avisa que la compra excede", async () => {
+        const view = await open({}, [creditAccount({ id: "a3", name: "Oro", availableCreditInCents: -50_000 })]);
+        expect(view.cards()[0]?.textContent).toContain("-$500.00");
+        view.fill("10", "X");
+        expect(view.summary()).toContain("Esta compra excede tu crédito disponible actual.");
     });
 });

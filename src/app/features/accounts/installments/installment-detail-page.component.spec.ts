@@ -294,3 +294,250 @@ describe("InstallmentDetailPageComponent: deuda por cobrar", () => {
         expect(reader.el.querySelector("[data-testid='register-debt']")).toBeNull();
     });
 });
+
+describe("InstallmentDetailPageComponent: fecha de asiento", () => {
+    const BASE = `${API}/compras-plazos/${PURCHASE_ID}`;
+    const PREVIEW = `${BASE}/fecha-asiento/simular`;
+    const CHANGE = `${BASE}/fecha-asiento`;
+    type View = Awaited<ReturnType<typeof open>>;
+
+    const change = (updated: InstallmentPurchase, patch: object = {}) => ({
+        purchase: updated,
+        changes: { moved: [], removed: [], created: [] },
+        warnings: [],
+        balanceInFavorInCents: 0,
+        ...patch,
+    });
+    const active = () => purchase({ paidInstallments: 1, nextChargeDate: "2027-01-15" });
+    const line = (view: View) => view.el.querySelector("[data-testid='posting-date']")?.textContent.trim();
+    const button = (view: View, id: string) => view.el.querySelector<HTMLButtonElement>(`[data-testid='${id}']`);
+    const input = (view: View) => query(view.el, "zx-posting-date-panel input") as HTMLInputElement;
+    const changes = (view: View) =>
+        [...view.el.querySelectorAll("[data-testid='posting-changes'] li")].map((item) => item.textContent.trim());
+
+    async function click(view: View, id: string) {
+        button(view, id)?.click();
+        await settle(view.fixture);
+    }
+    async function pick(view: View, value: string) {
+        const field = input(view);
+        field.value = value;
+        field.dispatchEvent(new Event("input"));
+        await settle(view.fixture);
+    }
+    async function panel(current = active()) {
+        const view = await open();
+        await view.load(current);
+        await click(view, "change-posting");
+        return view;
+    }
+    async function reviewed(patch: object = {}, updated = purchase({ nextChargeDate: "2026-12-20" })) {
+        const view = await panel();
+        await pick(view, "2026-12-20");
+        await click(view, "review-posting");
+        view.http.expectOne(PREVIEW).flush(change(updated, patch));
+        await settle(view.fixture);
+        return view;
+    }
+    async function fail(view: View, url: string, status: number, code: string, details?: object[]) {
+        view.http.expectOne(url).flush({ error: { code, message: "x", details } }, { status, statusText: "e" });
+        await settle(view.fixture);
+    }
+
+    it.each([
+        ["activa", purchase(), true],
+        ["liquidada", settledPurchase(), true],
+        ["cancelada", cancelledPurchase({ advancedInstallments: 0, partialPaidInCents: 0 }), false],
+        ["adelantada", purchase({ advancedInstallments: 1 }), false],
+        ["con abono", purchase({ partialPaidInCents: 100 }), false],
+    ])("compra %s: muestra la fecha y ofrece corregir solo si procede", async (_name, current, editable) => {
+        const view = await open();
+        await view.load(current);
+        expect(line(view)).toBe("Fecha de asiento: 6 dic 2026");
+        expect(button(view, "change-posting") !== null).toBe(editable);
+    });
+
+    it("muestra la fecha asentada y el lector no la puede cambiar", async () => {
+        const view = await open("READER");
+        await view.load(purchase({ postedDate: "2026-12-09" }));
+        expect(line(view)).toBe("Fecha de asiento: 9 dic 2026");
+        expect(button(view, "change-posting")).toBeNull();
+    });
+
+    it("sin día de corte o sin tarjeta no muestra línea ni botón", async () => {
+        const view = await open();
+        await view.load(purchase(), creditAccount({ id: CARD_ID, cutOffDay: null }));
+        expect(view.el.querySelector("zx-posting-date-panel")).toBeNull();
+        TestBed.resetTestingModule();
+        document.body.replaceChildren();
+        const failed = await open();
+        failed.http.expectOne(BASE).flush(purchase());
+        await settle(failed.fixture);
+        await fail(failed, `${API}/accounts/${CARD_ID}`, 500, "internal_server_error");
+        expect(failed.el.querySelector("zx-posting-date-panel")).toBeNull();
+        expect(button(failed, "change-posting")).toBeNull();
+    });
+
+    it("precarga el asiento, limita al rango de la compra y no revisa sin cambios o fuera de rango", async () => {
+        const view = await panel();
+        expect(input(view).value).toBe("2026-12-06");
+        expect(input(view).getAttribute("min")).toBe("2026-11-06");
+        expect(input(view).getAttribute("max")).toBe("2027-01-05");
+        await click(view, "review-posting");
+        await pick(view, "2027-01-06");
+        expect(view.text()).toContain("La fecha de asiento debe estar entre 6 nov 2026 y 5 ene 2027.");
+        await click(view, "review-posting");
+        await pick(view, "");
+        expect(view.text()).toContain("Escribe una fecha válida.");
+        view.http.expectNone(PREVIEW);
+    });
+
+    it("revisar lista cada cambio, el próximo cargo y el aviso, sin guardar", async () => {
+        const view = await reviewed({
+            changes: {
+                moved: [{ installmentNumber: 1, amountInCents: 50_000, from: "2026-12-06", to: "2026-12-07" }],
+                removed: [{ installmentNumber: 2, amountInCents: 50_000, date: "2026-12-06" }],
+                created: [{ installmentNumber: 3, amountInCents: 50_000, date: "2026-12-06" }],
+            },
+            warnings: ["CLOSED_STATEMENT_CHANGED"],
+            balanceInFavorInCents: 2_500,
+        });
+        expect(changes(view)).toEqual([
+            "Mensualidad 1 ($500.00): del 6 dic 2026 al 7 dic 2026.",
+            "Mensualidad 2 ($500.00): se deshace el cargo del 6 dic 2026 y vuelve a reservado.",
+            "Mensualidad 3 ($500.00): se carga con fecha 6 dic 2026.",
+            "Próximo cargo: 20 dic 2026.",
+        ]);
+        expect(view.text()).toContain("Esto cambia los cargos de un estado de cuenta ya cerrado.");
+        expect(view.text()).toContain("La tarjeta quedaría con $25.00 de saldo a favor.");
+        expect(button(view, "save-posting")).not.toBeNull();
+        view.http.expectNone(CHANGE);
+        await pick(view, "2026-12-21");
+        expect(button(view, "save-posting")).toBeNull();
+        expect(changes(view)).toEqual([]);
+    });
+
+    it("una liquidada dice que vuelve a estar activa y una que se liquida lo dice", async () => {
+        const view = await panel(settledPurchase());
+        await pick(view, "2026-12-20");
+        await click(view, "review-posting");
+        view.http.expectOne(PREVIEW).flush(change(purchase({ nextChargeDate: "2026-12-20" })));
+        await settle(view.fixture);
+        expect(changes(view)).toEqual(["Próximo cargo: 20 dic 2026.", "La compra vuelve a estar activa."]);
+        await pick(view, "2026-11-20");
+        await click(view, "review-posting");
+        view.http.expectOne(PREVIEW).flush(change(settledPurchase()));
+        await settle(view.fixture);
+        expect(changes(view)).toEqual(["La compra queda liquidada."]);
+    });
+
+    it("guardar envía la fecha una vez, bloquea lo demás y actualiza el detalle y la tarjeta", async () => {
+        const view = await reviewed();
+        await click(view, "save-posting");
+        expect(button(view, "save-posting")?.textContent).toContain("Guardando…");
+        expect(button(view, "advance")?.getAttribute("aria-disabled")).toBe("true");
+        await click(view, "save-posting");
+        expect(button(view, "close-posting")?.getAttribute("aria-disabled")).toBe("true");
+        await click(view, "close-posting");
+        expect(view.el.querySelector("zx-posting-date-panel form")).not.toBeNull();
+        const request = view.http.expectOne({ method: "PUT", url: CHANGE });
+        expect(request.request.body).toEqual({ postedDate: "2026-12-20" });
+        request.flush(change(purchase({ postedDate: "2026-12-20", nextChargeDate: "2026-12-20" })));
+        await settle(view.fixture);
+        view.http.expectOne(`${API}/accounts/${CARD_ID}`).flush(CARD);
+        await settle(view.fixture);
+        expect(view.toasts()).toContain("Fecha de asiento actualizada.");
+        expect(view.el.querySelector("zx-posting-date-panel form")).toBeNull();
+        expect(line(view)).toBe("Fecha de asiento: 20 dic 2026");
+        expect(view.metrics()[3]).toContain("Cubiertas 0 de 6");
+        expect(view.rows()[0]?.textContent).toContain("20 dic");
+    });
+
+    it("mientras revisa muestra el progreso y no repite la petición", async () => {
+        const view = await panel();
+        await pick(view, "2026-12-20");
+        await click(view, "review-posting");
+        expect(button(view, "review-posting")?.textContent).toContain("Revisando…");
+        expect(input(view).disabled).toBe(true);
+        await click(view, "review-posting");
+        view.http.expectOne(PREVIEW);
+    });
+
+    it("un 400 en postedDate va al campo", async () => {
+        const view = await panel();
+        await pick(view, "2026-12-20");
+        await click(view, "review-posting");
+        await fail(view, PREVIEW, 400, "invalid_request", [{ field: "postedDate", message: "postedDate x" }]);
+        expect(view.text()).toContain("La fecha de asiento debe estar entre 6 nov 2026 y 5 ene 2027.");
+    });
+
+    it("un 404 avisa y sale a la lista", async () => {
+        const view = await reviewed();
+        await click(view, "save-posting");
+        await fail(view, CHANGE, 404, "not_found");
+        expect(view.toasts()).toContain("Esta compra ya no existe.");
+        await view.fixture.whenStable();
+        expect(view.router.url).toBe("/movimientos?vista=plazos");
+    });
+
+    it("un 409 por mensualidades no identificables traduce el motivo y recarga la compra", async () => {
+        const view = await reviewed();
+        await click(view, "save-posting");
+        await fail(view, CHANGE, 409, "conflict", [
+            { field: "installmentPurchase", message: "the charged installments cannot be identified" },
+        ]);
+        view.http.expectOne({ method: "GET", url: BASE }).flush(active());
+        await settle(view.fixture);
+        view.http.expectOne(`${API}/accounts/${CARD_ID}`).flush(CARD);
+        await settle(view.fixture);
+        expect(view.text()).toContain("No pudimos identificar las mensualidades cargadas de esta compra");
+        expect(button(view, "review-posting")).not.toBeNull();
+        expect(view.toasts()).toEqual([]);
+    });
+
+    it("un 409 por cancelada avisa el motivo y quita la acción", async () => {
+        const view = await reviewed();
+        await click(view, "save-posting");
+        await fail(view, CHANGE, 409, "conflict", [
+            { field: "installmentPurchase", message: "the purchase is cancelled" },
+        ]);
+        view.http.expectOne({ method: "GET", url: BASE }).flush(cancelledPurchase());
+        await settle(view.fixture);
+        view.http.expectOne(`${API}/accounts/${CARD_ID}`).flush(CARD);
+        await settle(view.fixture);
+        expect(view.toasts()).toEqual(["La compra está cancelada: su fecha de asiento ya no se puede cambiar."]);
+        expect(button(view, "change-posting")).toBeNull();
+        expect(view.el.querySelector("zx-posting-date-panel form")).toBeNull();
+    });
+
+    it("un 409 por adelantos avisa el motivo y quita la acción", async () => {
+        const view = await reviewed();
+        await click(view, "save-posting");
+        await fail(view, CHANGE, 409, "conflict", [
+            { field: "installmentPurchase", message: "the purchase has advanced installments" },
+        ]);
+        view.http.expectOne({ method: "GET", url: BASE }).flush(advancedPurchase());
+        await settle(view.fixture);
+        view.http.expectOne(`${API}/accounts/${CARD_ID}`).flush(CARD);
+        await settle(view.fixture);
+        expect(view.toasts()).toEqual([
+            "La compra tiene mensualidades adelantadas: su fecha de asiento ya no se puede cambiar.",
+        ]);
+        expect(button(view, "change-posting")).toBeNull();
+    });
+
+    it("un error de red o 5xx conserva la fecha y permite reintentar", async () => {
+        const view = await panel();
+        await pick(view, "2026-12-20");
+        await click(view, "review-posting");
+        view.http.expectOne(PREVIEW).error(new ProgressEvent("error"));
+        await settle(view.fixture);
+        expect(view.text()).toContain("No hay conexión con el servidor. Revisa tu red.");
+        expect(input(view).value).toBe("2026-12-20");
+        await click(view, "review-posting");
+        await fail(view, PREVIEW, 500, "internal_server_error");
+        expect(view.text()).toContain("Algo salió mal de nuestro lado.");
+        await click(view, "review-posting");
+        view.http.expectOne(PREVIEW);
+    });
+});

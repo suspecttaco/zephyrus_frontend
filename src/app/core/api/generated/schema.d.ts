@@ -2189,9 +2189,69 @@ export interface paths {
         put?: never;
         /**
          * Registrar una compra a plazos sobre una tarjeta de crédito propia
-         * @description `monthlyPaymentInCents` debe ser igual a `ceil(totalAmountInCents / totalInstallments)` y `totalInstallments` va de 1 a 120. Registrar la compra reserva el crédito por la deuda total (`installmentReservedInCents` de la tarjeta; si no cabe en el crédito disponible responde 409 `credit_limit_exceeded` con `details[0].availableInCents` y sin escribir nada). En una tarjeta con `cutOffDay` la primera mensualidad se carga en la misma transacción como un movimiento EXPENSE fechado hoy (la respuesta trae `paidInstallments: 1` y `nextChargeDate` igual a la apertura del ciclo siguiente; con 1 mensualidad la compra nace liquidada). Sin `cutOffDay` no se carga nada al registrar y la primera mensualidad cae un mes después. Cada mensualidad siguiente se carga sola al abrir su ciclo (con `cutOffDayPurchaseCycle` NEXT el día del corte; con CLOSING el día siguiente) como un movimiento EXPENSE «Cargo de mensualidad k/n: <descripción>», pasando el importe de la reserva al saldo sin tocar el crédito disponible; `adelantar` adelanta las últimas. Una cuenta ajena, inexistente o que no es de crédito responde 422.
+         * @description `monthlyPaymentInCents` debe ser igual a `ceil(totalAmountInCents / totalInstallments)` y `totalInstallments` va de 1 a 120. Registrar la compra reserva el crédito por la deuda total (`installmentReservedInCents` de la tarjeta; si no cabe en el crédito disponible responde 409 `credit_limit_exceeded` con `details[0].availableInCents` y sin escribir nada). En una tarjeta con `cutOffDay` la primera mensualidad se carga en la misma transacción como un movimiento EXPENSE fechado hoy (la respuesta trae `paidInstallments: 1` y `nextChargeDate` igual a la apertura del ciclo siguiente; con 1 mensualidad la compra nace liquidada). Sin `cutOffDay` no se carga nada al registrar y la primera mensualidad cae un mes después. Cada mensualidad siguiente se carga sola al abrir su ciclo (con `cutOffDayPurchaseCycle` NEXT el día del corte; con CLOSING el día siguiente) como un movimiento EXPENSE «Cargo de mensualidad k/n: <descripción>», pasando el importe de la reserva al saldo sin tocar el crédito disponible; `adelantar` adelanta las últimas. Una cuenta ajena, inexistente o que no es de crédito responde 422. `postedDate` opcional (fecha de asiento) va desde 30 días antes hasta 30 días después de hoy (400 con `details[0].field = "postedDate"`) y requiere una tarjeta con `cutOffDay` (422): hoy, null u omitida se comporta como sin ella; anterior a hoy carga en la misma transacción todas las mensualidades vencidas, cada una con su fecha (la compra puede nacer liquidada); futura no carga nada hasta ese día. Para avisar antes de registrar, usar `POST /compras-plazos/simular`.
          */
         post: operations["createInstallmentPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras-plazos/simular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simular el alta de una compra a plazos sin registrar nada
+         * @description Mismo cuerpo, validaciones y errores que el alta; no escribe ni emite eventos. `changes.created` lista las mensualidades que se cargarían al registrar (`moved` y `removed` van vacías). `warnings` es informativo y no bloquea: `CLOSED_STATEMENT_CHANGED` si algún cargo entra o sale de un ciclo ya cerrado y `PAID_STATEMENT_CHANGED` si además el último estado cerrado estaba cubierto (puede dejar saldo a favor o un importe pendiente nuevo).
+         */
+        post: operations["previewInstallmentPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras-plazos/{id}/fecha-asiento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cambiar la fecha de asiento de una compra a plazos y recalcular su calendario
+         * @description La mensualidad 1 es la fecha de asiento efectiva (`postedDate` o, si es null, el día de alta) y cada una de las siguientes se fecha al abrir el ciclo posterior al de la anterior. `postedDate` va desde 30 días antes hasta 30 días después del día de alta, ambos inclusive (400 con `details[0].field = "postedDate"`). Si la fecha efectiva no cambia, responde 200 con listas vacías sin escribir nada. Si cambia, en una sola transacción: las mensualidades vencidas ya cargadas cambian de fecha en el mismo movimiento, las que quedan en el futuro se deshacen (su importe vuelve del saldo a la reserva, sin reembolso) y las vencidas que faltaban se cargan; la suma de saldo y reserva no cambia. Una compra liquidada sin adelantos se puede corregir y vuelve a ACTIVE si quedan mensualidades futuras. Los pagos a la tarjeta no cambian: lo pagado de más cubre la mensualidad en su nuevo ciclo o queda como saldo a favor. 409 `conflict` con `details[0] = { field: "installmentPurchase", message }`: `the purchase is cancelled`, `the purchase has advanced installments`, `the card has no cut-off day` o `the charged installments cannot be identified`. Una compra de otro usuario, una inexistente y un id mal formado responden igual (404), también al administrador global. `warnings` es informativo y no bloquea: `CLOSED_STATEMENT_CHANGED` si algún cargo entra o sale de un ciclo ya cerrado y `PAID_STATEMENT_CHANGED` si además el último estado cerrado estaba cubierto (puede dejar saldo a favor o un importe pendiente nuevo).
+         */
+        put: operations["changeInstallmentPostingDate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras-plazos/{id}/fecha-asiento/simular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simular el cambio de fecha de asiento sin escribir nada
+         * @description Devuelve la misma forma y los mismos errores que `PUT /compras-plazos/{id}/fecha-asiento`, sin escribir ni emitir eventos. Una compra de otro usuario, una inexistente y un id mal formado responden igual (404), también al administrador global.
+         */
+        post: operations["previewInstallmentPostingDate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2633,7 +2693,7 @@ export interface paths {
         };
         /**
          * Abrir el canal WebSocket de eventos en tiempo real
-         * @description Canal WebSocket de solo servidor a cliente (OpenAPI 3 no modela WebSockets: esta operacion documenta el handshake y el catalogo de mensajes). Solo existe con WS_ENABLED distinto de false; sin el, un Upgrade recibe 404. Conexion: new WebSocket("wss://host/api/v1/ws", ["bearer", "<jwt>"]) en el navegador, o la cabecera Authorization: Bearer <jwt> desde Node, k6 o curl. El token nunca se acepta en la query string. El servidor negocia solo el subprotocolo bearer (nunca devuelve el token). Una peticion HTTP normal sin Upgrade responde 426; sin credencial valida, 401 sin motivo; con WS_ALLOWED_ORIGINS configurada y un Origin ausente o no listado, 403; al superar WS_MAX_CONNECTIONS_PER_USER (defecto 5), 429. Al abrir, el servidor envia {"type":"connection.ready","data":{"userId","heartbeatIntervalMs"}}. Cada evento llega como un mensaje de texto JSON {"id","type","occurredAt","groupId","data"}: expense.created {expenseId, categoryId, amountInCents, paidBy, participantCount} y balance.changed {cause} a los miembros actuales del hogar (la pertenencia se consulta al emitir; el administrador global recibe solo lo de sus hogares); budget.exceeded {budgetId, categoryId, limitAmountInCents, spentAmountInCents} a los miembros cuando el gasto acumulado de una categoria pasa de no superar a superar el limite de un presupuesto del periodo; installment.created|paid|advanced|cancelled {purchaseId, accountId, paidInstallments, totalInstallments} solo al dueno de la cuenta. Los mensajes no se persisten ni se reenvian: tras una desconexion el cliente se pone al dia con GET /eventos. Latidos: ping del servidor cada WS_HEARTBEAT_INTERVAL_MS (defecto 30000); la conexion que no responde pong se termina en el ciclo siguiente. Codigos de cierre: 1001 apagado del servidor, 1003 mensaje binario, 1009 mensaje del cliente mayor de 1 KiB, 1013 cliente lento, 4401 token expirado o revocado con POST /auth/logout. Los mensajes del cliente se ignoran. Con varias replicas o con npm run cluster solo recibe el cliente conectado al proceso que atendio la escritura.
+         * @description Canal WebSocket de solo servidor a cliente (OpenAPI 3 no modela WebSockets: esta operacion documenta el handshake y el catalogo de mensajes). Solo existe con WS_ENABLED distinto de false; sin el, un Upgrade recibe 404. Conexion: new WebSocket("wss://host/api/v1/ws", ["bearer", "<jwt>"]) en el navegador, o la cabecera Authorization: Bearer <jwt> desde Node, k6 o curl. El token nunca se acepta en la query string. El servidor negocia solo el subprotocolo bearer (nunca devuelve el token). Una peticion HTTP normal sin Upgrade responde 426; sin credencial valida, 401 sin motivo; con WS_ALLOWED_ORIGINS configurada y un Origin ausente o no listado, 403; al superar WS_MAX_CONNECTIONS_PER_USER (defecto 5), 429. Al abrir, el servidor envia {"type":"connection.ready","data":{"userId","heartbeatIntervalMs"}}. Cada evento llega como un mensaje de texto JSON {"id","type","occurredAt","groupId","data"}: expense.created {expenseId, categoryId, amountInCents, paidBy, participantCount} y balance.changed {cause} a los miembros actuales del hogar (la pertenencia se consulta al emitir; el administrador global recibe solo lo de sus hogares); budget.exceeded {budgetId, categoryId, limitAmountInCents, spentAmountInCents} a los miembros cuando el gasto acumulado de una categoria pasa de no superar a superar el limite de un presupuesto del periodo; installment.created|paid|advanced|cancelled|charged|rescheduled {purchaseId, accountId, paidInstallments, totalInstallments} solo al dueno de la cuenta. Los mensajes no se persisten ni se reenvian: tras una desconexion el cliente se pone al dia con GET /eventos. Latidos: ping del servidor cada WS_HEARTBEAT_INTERVAL_MS (defecto 30000); la conexion que no responde pong se termina en el ciclo siguiente. Codigos de cierre: 1001 apagado del servidor, 1003 mensaje binario, 1009 mensaje del cliente mayor de 1 KiB, 1013 cliente lento, 4401 token expirado o revocado con POST /auth/logout. Los mensajes del cliente se ignoran. Con varias replicas o con npm run cluster solo recibe el cliente conectado al proceso que atendio la escritura.
          */
         get: operations["connectRealtime"];
         put?: never;
@@ -4420,6 +4480,11 @@ export interface components {
             startDate: string;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date
+             * @description Fecha de asiento indicada para la compra; null si es la del día de alta. La mensualidad 1 se fecha en ella y las siguientes al abrir cada ciclo posterior.
+             */
+            postedDate: string | null;
         };
         CreateAccountRequest: {
             name: string;
@@ -4811,6 +4876,68 @@ export interface components {
             monthMovements: components["schemas"]["MovementTotals"];
             reconciled: boolean;
         };
+        InstallmentPostingDateRequest: {
+            /** Format: date */
+            postedDate: string | null;
+        };
+        InstallmentPostingDateChange: {
+            purchase: components["schemas"]["InstallmentPurchase"];
+            changes: {
+                moved: {
+                    installmentNumber: number;
+                    amountInCents: number;
+                    /** Format: date */
+                    from: string;
+                    /** Format: date */
+                    to: string;
+                }[];
+                removed: {
+                    installmentNumber: number;
+                    amountInCents: number;
+                    /** Format: date */
+                    date: string;
+                }[];
+                created: {
+                    installmentNumber: number;
+                    amountInCents: number;
+                    /** Format: date */
+                    date: string;
+                }[];
+            };
+            warnings: ("CLOSED_STATEMENT_CHANGED" | "PAID_STATEMENT_CHANGED")[];
+            balanceInFavorInCents: number;
+        };
+        InstallmentPurchasePreview: {
+            paidInstallments: number;
+            /** @enum {string} */
+            status: "ACTIVE" | "SETTLED" | "CANCELLED";
+            /** Format: date */
+            nextChargeDate: string | null;
+            changes: {
+                moved: {
+                    installmentNumber: number;
+                    amountInCents: number;
+                    /** Format: date */
+                    from: string;
+                    /** Format: date */
+                    to: string;
+                }[];
+                removed: {
+                    installmentNumber: number;
+                    amountInCents: number;
+                    /** Format: date */
+                    date: string;
+                }[];
+                created: {
+                    installmentNumber: number;
+                    amountInCents: number;
+                    /** Format: date */
+                    date: string;
+                }[];
+            };
+            warnings: ("CLOSED_STATEMENT_CHANGED" | "PAID_STATEMENT_CHANGED")[];
+            balanceInFavorInCents: number;
+        };
         InstallmentPurchasePage: {
             data: components["schemas"]["InstallmentPurchaseListItem"][];
             page: number;
@@ -4893,6 +5020,8 @@ export interface components {
             totalAmountInCents: number;
             totalInstallments: number;
             monthlyPaymentInCents: number;
+            /** Format: date */
+            postedDate?: string | null;
         };
         /**
          * @example {
@@ -4917,7 +5046,7 @@ export interface components {
             movement: components["schemas"]["Movement"];
         };
         /** @enum {string} */
-        DomainEventType: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated";
+        DomainEventType: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled";
         /** @enum {string} */
         DomainAggregate: "expense" | "participation" | "settlement" | "account" | "movement" | "installment_purchase" | "user" | "loan" | "investment" | "shopping_list" | "contact" | "personal_debt" | "household_debt" | "recurring_payment" | "user_preferences";
         DomainEvent: {
@@ -11796,6 +11925,118 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    previewInstallmentPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInstallmentPurchaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Resultado que tendría el alta */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: saldos y contadores cambian con cada pago y no pasan por la caché de lectura. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallmentPurchasePreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["UnprocessableEntity"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    changeInstallmentPostingDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallmentPostingDateRequest"];
+            };
+        };
+        responses: {
+            /** @description Compra recalculada y cambios aplicados */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: saldos y contadores cambian con cada pago y no pasan por la caché de lectura. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallmentPostingDateChange"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    previewInstallmentPostingDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallmentPostingDateRequest"];
+            };
+        };
+        responses: {
+            /** @description Resultado que tendría el cambio */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: saldos y contadores cambian con cada pago y no pasan por la caché de lectura. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallmentPostingDateChange"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     getInstallmentPurchasesSummary: {
         parameters: {
             query?: never;
@@ -12123,7 +12364,7 @@ export interface operations {
                 page?: number;
                 limit?: number;
                 /** @description Tipo (del catálogo del recurso). */
-                tipo?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated";
+                tipo?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled";
                 /** @description Agregado al que pertenece el evento. */
                 agregado?: "expense" | "participation" | "settlement" | "account" | "movement" | "installment_purchase" | "user" | "loan" | "investment" | "shopping_list" | "contact" | "personal_debt" | "household_debt" | "recurring_payment" | "user_preferences";
                 /** @description Identificador (UUID) del agregado del evento. */
@@ -12177,7 +12418,7 @@ export interface operations {
                 /** @description Identificador (UUID) de la entidad afectada. */
                 entidadId?: string;
                 /** @description Acción auditada (uno de los 31 tipos de dominio o de las 16 acciones de seguridad). */
-                accion?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed" | "auth.refresh_reuse_detected" | "auth.refresh_throttled" | "auth.password_reset_requested" | "auth.password_reset_completed" | "auth.password_changed" | "auth.email_verified" | "auth.account_token_rejected" | "auth.password_change_failed" | "auth.account_email_throttled" | "auth.change_code_requested" | "auth.change_code_rejected" | "auth.account_deleted" | "auth.account_deletion_blocked";
+                accion?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled" | "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed" | "auth.refresh_reuse_detected" | "auth.refresh_throttled" | "auth.password_reset_requested" | "auth.password_reset_completed" | "auth.password_changed" | "auth.email_verified" | "auth.account_token_rejected" | "auth.password_change_failed" | "auth.account_email_throttled" | "auth.change_code_requested" | "auth.change_code_rejected" | "auth.account_deleted" | "auth.account_deletion_blocked";
                 /** @description Resultado del asiento: success, failure, denied, throttled o suppressed (success en los de dominio). */
                 resultado?: "success" | "failure" | "denied" | "throttled" | "suppressed";
                 /** @description Inicio del rango de fechas (incluido), ISO 8601 con zona. */

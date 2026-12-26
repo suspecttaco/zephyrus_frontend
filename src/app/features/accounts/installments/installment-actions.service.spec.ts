@@ -213,3 +213,24 @@ describe("InstallmentActions.advance", () => {
         await first;
     });
 });
+
+describe("InstallmentActions: fecha de asiento", () => {
+    it("un 409 por tarjeta sin corte avisa aunque la compra siga siendo corregible", async () => {
+        const { actions, http, messages } = setup();
+        const pending = actions.changePosting(purchase(), "2026-12-09");
+        http.expectOne(`${URL}/fecha-asiento`).flush(
+            {
+                error: {
+                    code: "conflict",
+                    message: "x",
+                    details: [{ field: "installmentPurchase", message: "the card has no cut-off day" }],
+                },
+            },
+            { status: 409, statusText: "e" },
+        );
+        await flushAsync();
+        http.expectOne({ method: "GET", url: URL }).flush(purchase());
+        expect(await pending).toMatchObject({ kind: "conflict", message: "La tarjeta no tiene día de corte." });
+        expect(messages()).toEqual(["La tarjeta no tiene día de corte."]);
+    });
+});

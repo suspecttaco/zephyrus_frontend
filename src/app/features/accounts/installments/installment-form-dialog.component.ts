@@ -5,10 +5,12 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    ElementRef,
     inject,
     Injector,
     linkedSignal,
     signal,
+    viewChild,
     type AnimationCallbackEvent,
 } from "@angular/core";
 import { form, FormField, submit, validate, type FieldTree } from "@angular/forms/signals";
@@ -20,6 +22,7 @@ import {
     ButtonComponent,
     buttonClasses,
     currencySymbol,
+    DateFieldComponent,
     EmptyStateComponent,
     ErrorStateComponent,
     formatCurrency,
@@ -27,8 +30,11 @@ import {
     formatMoney,
     leavePane,
     ModalFrameComponent,
+    NOW,
     parseMoney,
     SeenValues,
+    TIME_ZONE,
+    todayCivil,
     ToastService,
     ValueFlashDirective,
     type ModalData,
@@ -41,14 +47,20 @@ import { InstallmentFormSkeletonComponent } from "./installment-form-skeleton.co
 import {
     buildCreateBody,
     DEFAULT_INSTALLMENTS,
+    formatPostingDate,
     INSTALLMENT_SHORTCUTS,
     MAX_INSTALLMENTS,
     monthlyFor,
+    postingDateProblem,
+    postingRange,
     reservedDebt,
+    type CreateInstallmentBody,
     type InstallmentFormValue,
+    type StatementWarning,
 } from "./installment-model";
 import { InstallmentsApi } from "./installments-api.service";
 import { INSTALLMENT_MESSAGES, INSTALLMENT_TEXTS } from "./installments-texts";
+import { PostingWarningComponent } from "./posting-warning.component";
 
 const DESCRIPTION_MAX = 1000;
 
@@ -62,16 +74,13 @@ const PILL =
     "min-h-11 whitespace-nowrap rounded-full px-gutter-md font-label text-label-md transition-colors duration-state-change " +
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
-function focusFirstInvalid(root: FieldTree<unknown>): void {
-    root().errorSummary().at(0)?.fieldTree().focusBoundControl();
-}
-
 @Component({
     selector: "zx-installment-form-dialog",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AlertComponent,
         ButtonComponent,
+        DateFieldComponent,
         EmptyStateComponent,
         ErrorStateComponent,
         FormField,
@@ -79,6 +88,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
         InstallmentFormSkeletonComponent,
         ModalFrameComponent,
         NgTemplateOutlet,
+        PostingWarningComponent,
         RouterLink,
         ValueFlashDirective,
     ],
@@ -115,7 +125,10 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         [locked]="fixedCard() !== null"
                         [formField]="purchaseForm.accountId"
                     />
-                    <div class="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
+                    <div
+                        class="grid grid-cols-1 gap-gutter-md"
+                        [class]="hasCutOff() ? 'sm:grid-cols-3' : 'sm:grid-cols-2'"
+                    >
                         <div class="flex flex-col gap-gutter-xs" data-autofocus>
                             <label [for]="descriptionId" class="font-label text-label-lg text-on-surface">{{
                                 texts.description
@@ -174,6 +187,26 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                                     id: totalId + '-errors',
                                 }"
                             />
+                        </div>
+                        <div class="grid content-start empty:hidden">
+                            @if (hasCutOff()) {
+                                <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
+                                    <div class="min-h-0">
+                                        <zx-date-field
+                                            [label]="texts.postedDate"
+                                            [hint]="texts.postedHint"
+                                            [min]="postedRange().min"
+                                            [max]="postedRange().max"
+                                            [value]="model().postedDate"
+                                            [errors]="purchaseForm.postedDate().errors()"
+                                            [invalid]="purchaseForm.postedDate().invalid()"
+                                            [touched]="purchaseForm.postedDate().touched()"
+                                            (valueChange)="setPostedDate($event)"
+                                            (touch)="purchaseForm.postedDate().markAsTouched()"
+                                        />
+                                    </div>
+                                </div>
+                            }
                         </div>
                     </div>
                     <div class="flex flex-col gap-gutter-sm">
@@ -286,6 +319,18 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                             }
                         </div>
                     </div>
+                    <div class="grid empty:hidden">
+                        @if (pendingWarning(); as pending) {
+                            <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
+                                <div class="min-h-0">
+                                    <zx-posting-warning
+                                        [warnings]="pending.warnings"
+                                        [balanceInFavorInCents]="pending.balanceInFavorInCents"
+                                    />
+                                </div>
+                            </div>
+                        }
+                    </div>
                 </form>
             }
             @if (accounts() !== null && cards().length > 0 && loadError() === null) {
@@ -301,7 +346,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         [loading]="purchaseForm().submitting()"
                         [loadingLabel]="texts.submitting"
                     >
-                        {{ texts.submit }}
+                        {{ pendingWarning() ? texts.submitAnyway : texts.submit }}
                     </button>
                 </div>
             }
@@ -329,6 +374,11 @@ export class InstallmentFormDialogComponent {
     private readonly toasts = inject(ToastService);
     private readonly seen = inject(SeenValues);
     private readonly injector = inject(Injector);
+    private readonly now = inject(NOW);
+    private readonly timeZone = inject(TIME_ZONE);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly postedField = viewChild(DateFieldComponent);
+    private readonly warningBox = viewChild(PostingWarningComponent, { read: ElementRef });
     private attempt = 0;
     private initial: InstallmentFormValue | null = null;
 
@@ -353,7 +403,13 @@ export class InstallmentFormDialogComponent {
         description: "",
         total: "",
         installments: DEFAULT_INSTALLMENTS,
+        postedDate: "",
     });
+    // Cualquier cambio del formulario invalida el aviso: hay que volver a simular.
+    protected readonly pendingWarning = linkedSignal<
+        InstallmentFormValue,
+        { warnings: readonly StatementWarning[]; balanceInFavorInCents: number } | null
+    >({ source: this.model, computation: () => null });
     protected readonly purchaseForm = form(this.model, (path) => {
         validate(path.accountId, ({ value }) =>
             value() === "" ? { kind: "card", message: INSTALLMENT_TEXTS.cardRequired } : undefined,
@@ -385,15 +441,30 @@ export class InstallmentFormDialogComponent {
                 ? undefined
                 : { kind: "installments", message: INSTALLMENT_TEXTS.installmentsInvalid },
         );
+        validate(path.postedDate, ({ value }) => {
+            const message = this.hasCutOff() && value() !== "" ? this.postedMessage(value()) : null;
+            return message === null ? undefined : { kind: "postedDate", message };
+        });
     });
 
     protected readonly cards = computed(() => sortByName((this.accounts() ?? []).filter((a) => isCredit(a.type))));
     // Abierta desde una tarjeta, esta viene elegida y no se muestra la lista de opciones.
     protected readonly fixedCard = computed(() => this.cards().find((a) => a.id === this.requestedCard) ?? null);
     private readonly selectedCard = computed(() => this.cards().find((a) => a.id === this.model().accountId) ?? null);
-    protected readonly subtitle = computed(() =>
-        this.selectedCard()?.cutOffDay ? INSTALLMENT_TEXTS.formSubtitleCycle : INSTALLMENT_TEXTS.formSubtitle,
-    );
+    protected readonly hasCutOff = computed(() => Boolean(this.selectedCard()?.cutOffDay));
+    protected readonly subtitle = computed(() => {
+        if (!this.hasCutOff()) {
+            return INSTALLMENT_TEXTS.formSubtitle;
+        }
+        const posted = this.model().postedDate;
+        const today = this.today();
+        if (posted === "" || posted === today || postingDateProblem(posted, today) !== null) {
+            return INSTALLMENT_TEXTS.formSubtitleCycle;
+        }
+        return posted < today
+            ? INSTALLMENT_TEXTS.formSubtitlePosted
+            : INSTALLMENT_TEXTS.formSubtitleFuture(formatPostingDate(posted));
+    });
     private readonly totalCents = computed(() => parseMoney(this.model().total));
     protected readonly monthly = computed(() => {
         const total = this.totalCents();
@@ -419,6 +490,14 @@ export class InstallmentFormDialogComponent {
 
     hasUnsavedChanges(): boolean {
         return this.dirty();
+    }
+
+    protected postedRange(): { min: string; max: string } {
+        return postingRange(this.today());
+    }
+
+    protected setPostedDate(postedDate: string): void {
+        this.model.update((current) => ({ ...current, postedDate }));
     }
 
     protected money(cents: number): string {
@@ -508,6 +587,7 @@ export class InstallmentFormDialogComponent {
                 description: "",
                 total: "",
                 installments: DEFAULT_INSTALLMENTS,
+                postedDate: "",
             };
             this.model.set({ ...this.initial });
             this.accounts.set(accounts);
@@ -531,12 +611,40 @@ export class InstallmentFormDialogComponent {
         const succeeded = await submit(this.purchaseForm, {
             action: async () => this.send(),
             onInvalid: () => {
-                focusFirstInvalid(this.purchaseForm);
+                this.focusInvalid();
             },
         });
         if (!succeeded) {
-            focusFirstInvalid(this.purchaseForm);
+            this.focusInvalid();
         }
+    }
+
+    // El campo de fecha no usa [formField] (chocaría con sus límites), así que recibe el foco aparte.
+    private focusInvalid(): void {
+        const first = this.purchaseForm().errorSummary().at(0)?.fieldTree;
+        if (first === (this.purchaseForm.postedDate as unknown)) {
+            this.postedField()?.focus();
+        } else {
+            first?.().focusBoundControl();
+        }
+    }
+
+    private today(): string {
+        return todayCivil(this.now(), this.timeZone);
+    }
+
+    private postedMessage(value: string): string | null {
+        const today = this.today();
+        const problem = postingDateProblem(value, today);
+        if (problem === null) {
+            return null;
+        }
+        return problem === "invalid" ? INSTALLMENT_TEXTS.postedInvalid : this.postedRangeMessage();
+    }
+
+    private postedRangeMessage(): string {
+        const { min, max } = this.postedRange();
+        return INSTALLMENT_TEXTS.postedRange(formatPostingDate(min), formatPostingDate(max));
     }
 
     private setInstallments(candidate: number): void {
@@ -547,7 +655,24 @@ export class InstallmentFormDialogComponent {
 
     private async send() {
         const value = this.model();
-        const body = buildCreateBody(value);
+        // Una fecha a medio escribir deja el valor vacío y se registraría como hoy.
+        if (this.host.nativeElement.querySelector<HTMLInputElement>("zx-date-field input")?.validity.badInput) {
+            return [
+                {
+                    kind: "server",
+                    fieldTree: this.purchaseForm.postedDate,
+                    message: INSTALLMENT_TEXTS.postedInvalid,
+                },
+            ];
+        }
+        const today = this.today();
+        const body = buildCreateBody(value, today, this.hasCutOff());
+        if (body.postedDate && body.postedDate < today && this.pendingWarning() === null) {
+            const proceed = await this.simulate(body, value);
+            if (proceed !== true) {
+                return proceed === false ? undefined : proceed;
+            }
+        }
         let created;
         try {
             created = await firstValueFrom(this.api.create(body));
@@ -558,6 +683,27 @@ export class InstallmentFormDialogComponent {
         this.toasts.show({ variant: "success", message: INSTALLMENT_TEXTS.registered });
         await this.session.complete({ type: "purchase-created", id: created.id });
         return undefined;
+    }
+
+    // true: se puede registrar; false: hay que esperar al usuario; cualquier otra cosa son errores de campo.
+    private async simulate(body: CreateInstallmentBody, value: InstallmentFormValue) {
+        let preview;
+        try {
+            preview = await firstValueFrom(this.api.preview(body));
+        } catch (error) {
+            return this.handleError(error, value) ?? false;
+        }
+        if (this.model() !== value) {
+            return false;
+        }
+        if (preview.warnings.length === 0) {
+            return true;
+        }
+        this.pendingWarning.set(preview);
+        afterNextRender(() => (this.warningBox()?.nativeElement as HTMLElement | undefined)?.focus(), {
+            injector: this.injector,
+        });
+        return false;
     }
 
     private rememberFigures(accountId: string): void {
@@ -615,8 +761,12 @@ export class InstallmentFormDialogComponent {
                 totalAmountInCents: fields.total,
                 totalInstallments: fields.installments,
                 monthlyPaymentInCents: fields.installments,
+                postedDate: fields.postedDate,
             } as unknown as FieldTree<unknown>;
-            const bound = bindServerErrors(error, byApiName, INSTALLMENT_MESSAGES);
+            const bound = bindServerErrors(error, byApiName, {
+                ...INSTALLMENT_MESSAGES,
+                fieldFallbacks: { ...INSTALLMENT_MESSAGES.fieldFallbacks, postedDate: this.postedRangeMessage() },
+            });
             if (bound.unbound.length > 0) {
                 this.formError.set(INSTALLMENT_TEXTS.reviewData);
             }

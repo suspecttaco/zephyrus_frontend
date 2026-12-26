@@ -23,6 +23,21 @@ export class InstallmentsApi {
         return this.api.post("/compras-plazos", { body });
     }
 
+    preview(body: CreateInstallmentBody) {
+        return this.api.post("/compras-plazos/simular", { body });
+    }
+
+    previewPostingDate(id: string, postedDate: string) {
+        return this.api.post("/compras-plazos/{id}/fecha-asiento/simular", {
+            params: { path: { id } },
+            body: { postedDate },
+        });
+    }
+
+    changePostingDate(id: string, postedDate: string) {
+        return this.api.put("/compras-plazos/{id}/fecha-asiento", { params: { path: { id } }, body: { postedDate } });
+    }
+
     advance(id: string, body: AdvanceInstallmentsBody) {
         return this.api.post("/compras-plazos/{id}/adelantar", { params: { path: { id } }, body });
     }

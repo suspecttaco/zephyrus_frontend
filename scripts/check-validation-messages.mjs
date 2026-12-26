@@ -2,6 +2,11 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { compareExpenseRejections, readExpenseRejectionMessages } from "./expense-rejection-messages.mjs";
+import {
+    compareRescheduleReasons,
+    readRescheduleReasons,
+    RESCHEDULE_SOURCES,
+} from "./installment-reschedule-messages.mjs";
 
 const BACKEND_FILE = resolve(import.meta.dirname, "../../backend/src/presentation/request-validation.ts");
 const HTTP_FILE = resolve(import.meta.dirname, "../../backend/src/presentation/http.ts");
@@ -92,11 +97,13 @@ try {
     };
 
     const { EXPENSE_REJECTION_REASONS } = await import(pathToFileURL(REJECTION_FILE).href);
-    const differences = compareExpenseRejections(
-        rejections,
-        EXPENSE_REJECTION_REASONS,
-        fixture.BACKEND_EXPENSE_REJECTION_MESSAGES,
+    const reschedule = readRescheduleReasons(
+        await Promise.all(RESCHEDULE_SOURCES.map((file) => readFile(file, "utf8"))),
     );
+    const differences = [
+        ...compareExpenseRejections(rejections, EXPENSE_REJECTION_REASONS, fixture.BACKEND_EXPENSE_REJECTION_MESSAGES),
+        ...compareRescheduleReasons(reschedule, fixture.BACKEND_INSTALLMENT_RESCHEDULE_MESSAGES),
+    ];
     for (const key of Object.keys(backend)) {
         for (const item of backend[key]) {
             if (!known[key].includes(item)) differences.push(`Nuevo en el backend (${key}): ${item}`);
@@ -112,7 +119,7 @@ try {
         process.exit(1);
     }
     console.log(
-        `Catálogo de mensajes al día: ${String(backend.fixed.length)} fijos, ${String(backend.bounds.length)} con límite, ${String(backend.units.length)} unidades y ${String(Object.keys(rejections).length)} causas de rechazo de gastos.`,
+        `Catálogo de mensajes al día: ${String(backend.fixed.length)} fijos, ${String(backend.bounds.length)} con límite, ${String(backend.units.length)} unidades y ${String(Object.keys(rejections).length)} causas de rechazo de gastos y ${String(reschedule.length)} motivos de cambio de asiento.`,
     );
 } catch (error) {
     console.error(error instanceof Error ? error.message : error);

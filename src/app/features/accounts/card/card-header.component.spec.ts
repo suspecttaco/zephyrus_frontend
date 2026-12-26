@@ -212,3 +212,11 @@ describe("CardHeaderComponent", () => {
         expect(render(CARD).el.querySelector("[data-testid='statement']")).toBeNull();
     });
 });
+
+describe("CardHeaderComponent: crédito disponible negativo", () => {
+    it("muestra el importe negativo y topa la barra en 100 %", () => {
+        const { el } = render({ ...CARD, availableCreditInCents: -50_000 });
+        expect(spacedText(query(el, "[data-testid='available-card']"))).toContain("-$500.00");
+        expect(query(el, "[data-testid='usage-track']").getAttribute("aria-valuenow")).toBe("100");
+    });
+});

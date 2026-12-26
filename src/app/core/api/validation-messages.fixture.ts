@@ -69,3 +69,10 @@ export function expandBackendMessages(): string[] {
     );
     return [...BACKEND_FIXED_MESSAGES, ...bounded];
 }
+
+export const BACKEND_INSTALLMENT_RESCHEDULE_MESSAGES: readonly string[] = [
+    "the card has no cut-off day",
+    "the charged installments cannot be identified",
+    "the purchase has advanced installments",
+    "the purchase is cancelled",
+];

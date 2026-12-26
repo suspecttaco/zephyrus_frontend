@@ -29,6 +29,7 @@ import {
 } from "./installment-model";
 import { InstallmentsApi } from "./installments-api.service";
 import { INSTALLMENT_TEXTS } from "./installments-texts";
+import { PostingDatePanelComponent } from "./posting-date-panel.component";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const BACK = `inline-flex w-fit items-center gap-gutter-xs rounded font-label text-label-lg text-on-surface-variant transition-colors duration-state-change hover:text-on-surface ${FOCUS}`;
@@ -50,6 +51,7 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
         InstallmentCalendarComponent,
         InstallmentDetailSkeletonComponent,
         MoneyPipe,
+        PostingDatePanelComponent,
         RouterLink,
         ValueFlashDirective,
     ],
@@ -94,6 +96,15 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">credit_card</span>
                         <span>{{ cardName() }}</span>
                     </a>
+                    @if (card()?.cutOffDay) {
+                        <zx-posting-date-panel
+                            class="zx-content-in"
+                            [purchase]="data"
+                            [canWrite]="canWrite()"
+                            (changed)="onChanged($event)"
+                            (gone)="onGone()"
+                        />
+                    }
                 </div>
 
                 <div

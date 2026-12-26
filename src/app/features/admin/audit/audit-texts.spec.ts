@@ -29,7 +29,7 @@ describe("catálogos de la bitácora", () => {
         expectTypeOf<keyof typeof AUDIT_OUTCOME_LABELS>().toEqualTypeOf<Schemas["AuditOutcome"]>();
         expectTypeOf<keyof typeof AUDIT_OUTCOME_LABELS>().toEqualTypeOf<AuditOutcome>();
         expectTypeOf<keyof typeof AUDIT_REASON_LABELS>().toEqualTypeOf<AuditReason>();
-        expect(Object.keys(AUDIT_ACTION_LABELS)).toHaveLength(73);
+        expect(Object.keys(AUDIT_ACTION_LABELS)).toHaveLength(74);
         expect(Object.keys(AUDIT_ENTITY_LABELS)).toHaveLength(18);
         expect(Object.keys(AUDIT_OUTCOME_LABELS)).toHaveLength(5);
         expect(Object.keys(AUDIT_REASON_LABELS)).toHaveLength(10);
@@ -76,6 +76,12 @@ describe("catálogos de la bitácora", () => {
         expect(actionLabel("auth.account_deletion_blocked")).toBe("Borrado de cuenta bloqueado");
     });
 
+    it("el cambio de fecha de asiento tiene etiqueta propia", () => {
+        expect(actionLabel("installment_purchase.rescheduled")).toBe(
+            "Cambió la fecha de asiento de una compra a plazos",
+        );
+    });
+
     it("un código desconocido se muestra entre comillas y no rompe", () => {
         expect(actionLabel("nueva.accion")).toBe("«nueva.accion»");
         expect(entityLabel("galaxia")).toBe("«galaxia»");
@@ -84,8 +90,8 @@ describe("catálogos de la bitácora", () => {
         expect(actionLabel("expense.created")).toBe("Registró un gasto");
     });
 
-    it("el agrupado por entidad contiene las 73 acciones, cada una bajo la entidad de su prefijo", () => {
-        expect(ACTION_GROUPS.reduce((total, group) => total + group.actions.length, 0)).toBe(73);
+    it("el agrupado por entidad contiene las 74 acciones, cada una bajo la entidad de su prefijo", () => {
+        expect(ACTION_GROUPS.reduce((total, group) => total + group.actions.length, 0)).toBe(74);
         for (const group of ACTION_GROUPS) {
             expect(group.label).toBe(entityLabel(group.entity));
             for (const action of group.actions) {

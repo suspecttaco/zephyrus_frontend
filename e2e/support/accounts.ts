@@ -41,6 +41,7 @@ export interface InstallmentSeed {
     description: string;
     totalAmountInCents: number;
     totalInstallments: number;
+    postedDate?: string;
 }
 
 export interface SeededInstallment {

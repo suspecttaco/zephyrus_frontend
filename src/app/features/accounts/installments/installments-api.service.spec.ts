@@ -76,4 +76,25 @@ describe("InstallmentsApi", () => {
         api.advance(PURCHASE_ID, { amountInCents: 60_000 }).subscribe();
         expect(http.expectOne(`${BASE}/${PURCHASE_ID}/adelantar`).request.body).toEqual({ amountInCents: 60_000 });
     });
+
+    it("la simulación del alta y las dos operaciones de asiento usan su ruta, verbo y cuerpo", () => {
+        const { api, http } = setup();
+        const body = {
+            accountId: CARD_ID,
+            description: "Refrigerador",
+            totalAmountInCents: 300_000,
+            totalInstallments: 6,
+            monthlyPaymentInCents: 50_000,
+            postedDate: "2026-12-01",
+        };
+        api.preview(body).subscribe();
+        api.previewPostingDate(PURCHASE_ID, "2026-12-02").subscribe();
+        api.changePostingDate(PURCHASE_ID, "2026-12-03").subscribe();
+        const preview = http.expectOne(`${BASE}/simular`);
+        expect([preview.request.method, preview.request.body]).toEqual(["POST", body]);
+        const check = http.expectOne(`${BASE}/${PURCHASE_ID}/fecha-asiento/simular`);
+        expect([check.request.method, check.request.body]).toEqual(["POST", { postedDate: "2026-12-02" }]);
+        const change = http.expectOne(`${BASE}/${PURCHASE_ID}/fecha-asiento`);
+        expect([change.request.method, change.request.body]).toEqual(["PUT", { postedDate: "2026-12-03" }]);
+    });
 });

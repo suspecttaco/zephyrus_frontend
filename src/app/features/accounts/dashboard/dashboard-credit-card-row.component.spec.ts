@@ -266,3 +266,10 @@ describe("DashboardCreditCardRowComponent: detalle y fechas", () => {
         expect(none.text()).toContain("Sin corte configurado");
     });
 });
+
+describe("DashboardCreditCardRowComponent: crédito disponible negativo", () => {
+    it("muestra el importe negativo sin errores", () => {
+        const v = setup(visa({ availableCreditInCents: -50_000 }));
+        expect(spacedText(query(v.el, "[data-testid='card-available']"))).toBe("-$500.00 disp.");
+    });
+});

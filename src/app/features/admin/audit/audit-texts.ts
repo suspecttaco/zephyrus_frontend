@@ -30,6 +30,7 @@ export const AUDIT_ACTION_LABELS = {
     "installment_purchase.advanced": "Adelantó pagos de una compra a plazos",
     "installment_purchase.cancelled": "Canceló una compra a plazos",
     "installment_purchase.charged": "Se cobró una mensualidad de una compra a plazos",
+    "installment_purchase.rescheduled": "Cambió la fecha de asiento de una compra a plazos",
     "user.role_changed": "Cambió el rol de un usuario",
     "loan.registered": "Registró un préstamo",
     "loan.payment_registered": "Registró un pago de un préstamo",

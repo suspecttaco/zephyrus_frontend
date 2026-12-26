@@ -23,6 +23,7 @@ export function purchase(patch: Partial<InstallmentPurchase> = {}): InstallmentP
         status: "ACTIVE",
         nextChargeDate: "2026-12-15",
         startDate: "2026-12-06T18:00:00.000Z",
+        postedDate: null,
         createdAt: "2026-12-06T18:00:00.000Z",
         ...patch,
     };

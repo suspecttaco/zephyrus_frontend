@@ -1,5 +1,5 @@
 import type { components } from "@app/core/api";
-import { parseMoney, type BadgeTone } from "@app/shared";
+import { addCivilDays, formatDate, isCivilDate, parseMoney, todayCivil, type BadgeTone } from "@app/shared";
 
 export type InstallmentPurchase = components["schemas"]["InstallmentPurchase"];
 export type InstallmentListPage = components["schemas"]["InstallmentPurchasePage"];
@@ -9,11 +9,15 @@ export type InstallmentPurchasePage = Omit<InstallmentListPage, "data"> & { data
 export type InstallmentPaymentResult = components["schemas"]["InstallmentPaymentResult"];
 export type CreateInstallmentBody = components["schemas"]["CreateInstallmentPurchaseRequest"];
 export type AdvanceInstallmentsBody = components["schemas"]["AdvanceInstallmentsRequest"];
+export type PurchasePreview = components["schemas"]["InstallmentPurchasePreview"];
+export type PostingChange = components["schemas"]["InstallmentPostingDateChange"];
+export type StatementWarning = PostingChange["warnings"][number];
 export type PurchaseStatus = InstallmentPurchase["status"];
 
 export const MAX_INSTALLMENTS = 120;
 export const DEFAULT_INSTALLMENTS = 6;
 export const INSTALLMENT_SHORTCUTS = [3, 6, 12, 18, 24] as const;
+export const MAX_POSTING_DAYS = 30;
 
 export type Progress = Pick<
     InstallmentPurchase,
@@ -31,6 +35,7 @@ export interface InstallmentFormValue {
     description: string;
     total: string;
     installments: number;
+    postedDate: string;
 }
 
 export function monthlyFor(totalInCents: number, installments: number): number | null {
@@ -117,13 +122,49 @@ export function statusMeta(status: PurchaseStatus): StatusMeta {
     return STATUS_META[status];
 }
 
-export function buildCreateBody(value: InstallmentFormValue): CreateInstallmentBody {
+export function purchaseDay(startDate: string, timeZone: string | undefined): string {
+    return todayCivil(new Date(startDate), timeZone);
+}
+
+export function postingRange(day: string): { min: string; max: string } {
+    return { min: addCivilDays(day, -MAX_POSTING_DAYS), max: addCivilDays(day, MAX_POSTING_DAYS) };
+}
+
+export function effectivePosting(
+    purchase: Pick<InstallmentPurchase, "postedDate" | "startDate">,
+    timeZone: string | undefined,
+): string {
+    return purchase.postedDate ?? purchaseDay(purchase.startDate, timeZone);
+}
+
+export function canReschedule(
+    purchase: Pick<InstallmentPurchase, "status" | "advancedInstallments" | "partialPaidInCents">,
+): boolean {
+    return purchase.status !== "CANCELLED" && purchase.advancedInstallments === 0 && purchase.partialPaidInCents === 0;
+}
+
+export function postingDateProblem(value: string, day: string): "invalid" | "range" | null {
+    if (!isCivilDate(value)) {
+        return "invalid";
+    }
+    const { min, max } = postingRange(day);
+    return value < min || value > max ? "range" : null;
+}
+
+// Fecha civil ya resuelta: el estilo con año no depende del reloj ni de la zona.
+export function formatPostingDate(civil: string): string {
+    return formatDate(civil, { now: new Date(0), timeZone: "UTC" }, "medium");
+}
+
+export function buildCreateBody(value: InstallmentFormValue, today: string, hasCutOff: boolean): CreateInstallmentBody {
     const total = parseMoney(value.total) ?? 0;
+    const posted = hasCutOff && value.postedDate !== today ? value.postedDate : "";
     return {
         accountId: value.accountId,
         description: value.description.trim(),
         totalAmountInCents: total,
         totalInstallments: value.installments,
         monthlyPaymentInCents: monthlyFor(total, value.installments) ?? 0,
+        ...(posted === "" ? {} : { postedDate: posted }),
     };
 }

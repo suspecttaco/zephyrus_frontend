@@ -2,9 +2,15 @@ import { advancedPurchase, cancelledPurchase, purchase, settledPurchase } from "
 import {
     advanceCost,
     buildCreateBody,
+    canReschedule,
     coveredCount,
     coveredPercent,
+    effectivePosting,
+    formatPostingDate,
     fromCardState,
+    postingDateProblem,
+    postingRange,
+    purchaseDay,
     maxPrepayable,
     monthlyFor,
     previewPrepay,
@@ -108,12 +114,17 @@ describe("statusMeta y buildCreateBody", () => {
     });
 
     it("«3,000.00» a 6 meses → 300000, 6 y 50000 sin claves extra, con la descripción recortada", () => {
-        const body = buildCreateBody({
-            accountId: "a1",
-            description: "  Refrigerador  ",
-            total: "3,000.00",
-            installments: 6,
-        });
+        const body = buildCreateBody(
+            {
+                accountId: "a1",
+                description: "  Refrigerador  ",
+                total: "3,000.00",
+                installments: 6,
+                postedDate: "",
+            },
+            "2026-12-15",
+            true,
+        );
         expect(body).toEqual({
             accountId: "a1",
             description: "Refrigerador",
@@ -135,5 +146,54 @@ describe("origen desde la tarjeta y colores de estado", () => {
         expect(STATUS_PILL_CLASSES.ACTIVE).toBe("bg-primary/10 text-primary");
         expect(STATUS_PILL_CLASSES.SETTLED).toContain("bg-success-container");
         expect(statusMeta("ACTIVE").label).toBe("Activa");
+    });
+});
+
+describe("fecha de asiento", () => {
+    const value = { accountId: "a1", description: "X", total: "600", installments: 6, postedDate: "" };
+
+    it.each([
+        ["", true, undefined],
+        ["2026-12-15", true, undefined],
+        ["2026-12-10", true, "2026-12-10"],
+        ["2026-12-20", true, "2026-12-20"],
+        ["2026-12-10", false, undefined],
+    ])("con «%s» y corte %s el alta envía postedDate %s", (postedDate, hasCutOff, sent) => {
+        const body = buildCreateBody({ ...value, postedDate }, "2026-12-15", hasCutOff);
+        expect(body.postedDate).toBe(sent);
+        expect("postedDate" in body).toBe(sent !== undefined);
+    });
+
+    it("el día de compra es el día civil de startDate en la zona del usuario", () => {
+        expect(purchaseDay("2027-01-01T03:00:00.000Z", "America/Mexico_City")).toBe("2026-12-31");
+        expect(purchaseDay("2027-01-01T03:00:00.000Z", "Europe/Madrid")).toBe("2027-01-01");
+    });
+
+    it("el rango son 30 días antes y después, cruzando mes y año", () => {
+        expect(postingRange("2026-12-15")).toEqual({ min: "2026-11-15", max: "2027-01-14" });
+        expect(postingRange("2027-01-10")).toEqual({ min: "2026-12-11", max: "2027-02-09" });
+    });
+
+    it("distingue fecha inválida y fuera de rango, con los extremos incluidos", () => {
+        expect(postingDateProblem("2026-02-30", "2026-03-01")).toBe("invalid");
+        expect(postingDateProblem("", "2026-12-15")).toBe("invalid");
+        expect(postingDateProblem("2026-11-15", "2026-12-15")).toBeNull();
+        expect(postingDateProblem("2027-01-14", "2026-12-15")).toBeNull();
+        expect(postingDateProblem("2026-11-14", "2026-12-15")).toBe("range");
+        expect(postingDateProblem("2027-01-15", "2026-12-15")).toBe("range");
+    });
+
+    it("el asiento efectivo es postedDate o, si es nulo, el día de compra", () => {
+        expect(effectivePosting(purchase(), "America/Mexico_City")).toBe("2026-12-06");
+        expect(effectivePosting(purchase({ postedDate: "2026-12-09" }), "America/Mexico_City")).toBe("2026-12-09");
+        expect(formatPostingDate("2026-12-09")).toBe("9 dic 2026");
+    });
+
+    it("son corregibles la activa y la liquidada sin adelantos ni abono", () => {
+        expect(canReschedule(purchase())).toBe(true);
+        expect(canReschedule(settledPurchase())).toBe(true);
+        expect(canReschedule(cancelledPurchase({ advancedInstallments: 0, partialPaidInCents: 0 }))).toBe(false);
+        expect(canReschedule(purchase({ advancedInstallments: 1 }))).toBe(false);
+        expect(canReschedule(purchase({ partialPaidInCents: 1 }))).toBe(false);
     });
 });

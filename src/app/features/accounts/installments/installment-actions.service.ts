@@ -1,10 +1,15 @@
 import { Injectable, inject, signal } from "@angular/core";
 import { ApiError, describeApiError, groupFieldErrors, translateValidationMessage } from "@app/core/api";
 import { ConfirmDialogService, formatMoney, ToastService } from "@app/shared";
-import { firstValueFrom } from "rxjs";
-import type { AdvanceInstallmentsBody, InstallmentPurchase } from "./installment-model";
+import { firstValueFrom, type Observable } from "rxjs";
+import {
+    canReschedule,
+    type AdvanceInstallmentsBody,
+    type InstallmentPurchase,
+    type PostingChange,
+} from "./installment-model";
 import { InstallmentsApi } from "./installments-api.service";
-import { INSTALLMENT_MESSAGES, INSTALLMENT_TEXTS } from "./installments-texts";
+import { INSTALLMENT_MESSAGES, INSTALLMENT_TEXTS, NO_CUT_OFF_REASON, RESCHEDULE_CONFLICTS } from "./installments-texts";
 
 export type ActionOutcome =
     | { kind: "updated"; purchase: InstallmentPurchase }
@@ -18,6 +23,14 @@ export type AdvanceOutcome =
     | { kind: "invalid"; fields: Record<string, string>; general: string | null }
     | { kind: "gone" }
     | { kind: "error"; message: string };
+
+export type PostingOutcome =
+    | { kind: "ok"; change: PostingChange }
+    | { kind: "conflict"; purchase: InstallmentPurchase | null; message: string }
+    | { kind: "invalid" }
+    | { kind: "gone" }
+    | { kind: "error"; message: string }
+    | { kind: "busy" };
 
 const ADVANCE_FIELDS = ["count", "amountInCents"];
 
@@ -81,6 +94,57 @@ export class InstallmentActions {
             },
             busy,
         );
+    }
+
+    previewPosting(purchase: InstallmentPurchase, postedDate: string): Promise<PostingOutcome> {
+        return this.posting(purchase.id, () => this.api.previewPostingDate(purchase.id, postedDate));
+    }
+
+    async changePosting(purchase: InstallmentPurchase, postedDate: string): Promise<PostingOutcome> {
+        const outcome = await this.posting(purchase.id, () => this.api.changePostingDate(purchase.id, postedDate));
+        if (outcome.kind === "ok") {
+            this.toasts.show({ variant: "success", message: INSTALLMENT_TEXTS.postingSaved });
+        }
+        return outcome;
+    }
+
+    private posting(id: string, request: () => Observable<PostingChange>): Promise<PostingOutcome> {
+        return this.exclusive<PostingOutcome>(
+            id,
+            async () => {
+                try {
+                    return { kind: "ok", change: await firstValueFrom(request()) };
+                } catch (error) {
+                    return this.postingFailed(error, id);
+                }
+            },
+            { kind: "busy" },
+        );
+    }
+
+    private async postingFailed(error: unknown, id: string): Promise<PostingOutcome> {
+        if (error instanceof ApiError && error.status === 404) {
+            this.toasts.show({ variant: "warning", message: INSTALLMENT_TEXTS.purchaseGone });
+            return { kind: "gone" };
+        }
+        if (error instanceof ApiError && error.status === 400 && groupFieldErrors(error).has("postedDate")) {
+            return { kind: "invalid" };
+        }
+        if (error instanceof ApiError && error.status === 409) {
+            const reason = groupFieldErrors(error).get("installmentPurchase")?.[0] ?? "";
+            const message = RESCHEDULE_CONFLICTS[reason] ?? describeApiError(error);
+            const current = await this.reload(id);
+            if (current === "gone") {
+                this.toasts.show({ variant: "warning", message: INSTALLMENT_TEXTS.purchaseGone });
+                return { kind: "gone" };
+            }
+            // Si la recarga quita el botón, el panel desaparece y el motivo solo queda en el aviso.
+            if (current !== null && (!canReschedule(current) || reason === NO_CUT_OFF_REASON)) {
+                this.toasts.show({ variant: "warning", message });
+            }
+            return { kind: "conflict", purchase: current, message };
+        }
+        return { kind: "error", message: describeApiError(error) };
     }
 
     private async exclusive<T>(id: string, run: () => Promise<T>, whenBusy: T): Promise<T> {

@@ -10,6 +10,7 @@ const DESCRIPTION_MAX = "La descripción admite hasta 1000 caracteres.";
 const amountInvalid = () => `Escribe un monto mayor que cero, por ejemplo ${amountExample(125050)}.`;
 const AMOUNT_TOO_LARGE = "El monto es demasiado grande.";
 const INSTALLMENTS_INVALID = "Escribe un número entero de mensualidades entre 1 y 120.";
+const POSTED_INVALID = "Escribe una fecha válida.";
 const COUNT_INVALID = "Elige un número entero de mensualidades, de 1 en adelante.";
 const MONTHLY_MISMATCH = "La mensualidad no coincide con el monto entre las mensualidades. Vuelve a intentarlo.";
 
@@ -185,7 +186,48 @@ export const INSTALLMENT_TEXTS = {
             : `No hay crédito suficiente en «${card}» para reservar ${debt}. Disponible: ${available}.`,
     creditLimitField: "La deuda de la compra es mayor que el crédito disponible.",
     invalidCard: "Elige una tarjeta de crédito válida.",
+
+    postedDate: "Fecha de asiento",
+    postedHint: "Opcional. Llénala si el banco la asentó otro día.",
+    postedInvalid: POSTED_INVALID,
+    postedRange: (min: string, max: string) => `La fecha de asiento debe estar entre ${min} y ${max}.`,
+    formSubtitlePosted: "Las mensualidades ya vencidas se cargan al registrar, cada una en su ciclo.",
+    formSubtitleFuture: (date: string) =>
+        `La primera mensualidad se carga el ${date} y las demás al inicio de cada ciclo.`,
+    warningClosed: "Esto cambia los cargos de un estado de cuenta ya cerrado.",
+    warningPaid: "Ese estado ya estaba pagado: puede quedar saldo a favor o un importe pendiente nuevo.",
+    warningBalance: (amount: string) => `La tarjeta quedaría con ${amount} de saldo a favor.`,
+    submitAnyway: "Registrar de todos modos",
+
+    postingLine: (date: string) => `Fecha de asiento: ${date}`,
+    changePosting: "Cambiar fecha de asiento",
+    reviewChanges: "Revisar cambios",
+    reviewing: "Revisando…",
+    saveDate: "Guardar fecha",
+    savingDate: "Guardando…",
+    movedLine: (number: number, amount: string, from: string, to: string) =>
+        `Mensualidad ${String(number)} (${amount}): del ${from} al ${to}.`,
+    removedLine: (number: number, amount: string, date: string) =>
+        `Mensualidad ${String(number)} (${amount}): se deshace el cargo del ${date} y vuelve a reservado.`,
+    createdLine: (number: number, amount: string, date: string) =>
+        `Mensualidad ${String(number)} (${amount}): se carga con fecha ${date}.`,
+    nextChargeLine: (date: string) => `Próximo cargo: ${date}.`,
+    willSettle: "La compra queda liquidada.",
+    willReactivate: "La compra vuelve a estar activa.",
+    reviewRegion: "Cambios al guardar la fecha",
+    postingSaved: "Fecha de asiento actualizada.",
 } as const;
+
+export const NO_CUT_OFF_REASON = "the card has no cut-off day";
+
+export const RESCHEDULE_CONFLICTS: Readonly<Record<string, string>> = {
+    "the purchase is cancelled": "La compra está cancelada: su fecha de asiento ya no se puede cambiar.",
+    "the purchase has advanced installments":
+        "La compra tiene mensualidades adelantadas: su fecha de asiento ya no se puede cambiar.",
+    [NO_CUT_OFF_REASON]: "La tarjeta no tiene día de corte.",
+    "the charged installments cannot be identified":
+        "No pudimos identificar las mensualidades cargadas de esta compra; la fecha no se puede cambiar.",
+};
 
 export const INSTALLMENT_MESSAGES: ValidationMessageSet = {
     fields: {
@@ -218,6 +260,10 @@ export const INSTALLMENT_MESSAGES: ValidationMessageSet = {
             min_value: MONTHLY_MISMATCH,
             max_value: MONTHLY_MISMATCH,
             monthly_payment_mismatch: MONTHLY_MISMATCH,
+        },
+        postedDate: {
+            invalid_type: POSTED_INVALID,
+            invalid_format: POSTED_INVALID,
         },
         count: {
             required: COUNT_INVALID,
