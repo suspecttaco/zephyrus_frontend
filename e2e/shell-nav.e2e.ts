@@ -41,7 +41,6 @@ const DESTINATIONS: [string, string][] = [
     ["Inversiones", "/inversiones"],
     ["Presupuestos", "/presupuestos"],
     ["Reportes", "/reportes"],
-    ["Categorías", "/categorias"],
     ["Actividad", "/actividad"],
     ["Contactos", "/contactos"],
     ["Perfil", "/perfil"],
@@ -259,7 +258,6 @@ test.describe("shell: barra de escritorio sin menús", () => {
             "/inversiones",
             "/presupuestos",
             "/reportes",
-            "/categorias",
             "/actividad",
         ]) {
             await page.goto(url);

@@ -48,7 +48,7 @@ import { REPORTS_TEXTS } from "./reports-texts";
 export class BudgetsOpeningComponent {
     private readonly active = inject(ActiveGroup);
 
-    readonly tab = input.required<"budgets" | "reports" | "categories">();
+    readonly tab = input.required<"budgets" | "reports">();
     readonly title = input.required<string>();
     readonly help = input.required<string>();
     readonly tabsLabel = input.required<string>();
@@ -57,7 +57,6 @@ export class BudgetsOpeningComponent {
     protected readonly tabs: readonly SectionTab[] = [
         { key: "budgets", label: REPORTS_TEXTS.frame.tabBudgets, path: "/presupuestos" },
         { key: "reports", label: REPORTS_TEXTS.frame.tabReports, path: "/reportes" },
-        { key: "categories", label: REPORTS_TEXTS.frame.tabCategories, path: "/categorias" },
     ];
     protected readonly kicker = computed(() => {
         const name = this.active.active()?.name;

@@ -36,7 +36,6 @@ export const GROUP_TEXTS = {
     viewLists: "Ver listas compartidas",
     viewActivity: "Ver actividad",
     viewReports: "Ver reportes",
-    viewCategories: "Ver categorías",
     viewDetail: "Ver detalle",
     memberCount: (count: number) => (count === 1 ? "1 miembro" : `${String(count)} miembros`),
     createdWithCount: (date: string, count: string) => `Creado el ${date} · ${count}`,

@@ -3,10 +3,8 @@ import {
     needsNormalizing,
     parseBudgetListParams,
     parseCategoriaParam,
-    parseCategoryParams,
     parseReportParams,
     serializeBudgetListParams,
-    serializeCategoryParams,
     serializeReportParams,
 } from "./reports-params";
 
@@ -105,14 +103,7 @@ describe("parseReportParams", () => {
     });
 });
 
-describe("parseCategoryParams y utilidades", () => {
-    it("recorta la búsqueda y valida la página", () => {
-        expect(parseCategoryParams(source({ q: "  ali ", pagina: "2" }))).toEqual({ q: "ali", page: 2 });
-        expect(parseCategoryParams(source({ q: "   ", pagina: "-1" }))).toEqual({ q: "", page: 1 });
-        expect(serializeCategoryParams({ q: "", page: 1 })).toEqual({ q: null, pagina: null });
-        expect(serializeCategoryParams({ q: "ali", page: 2 })).toEqual({ q: "ali", pagina: "2" });
-    });
-
+describe("utilidades de parámetros", () => {
     it("categoria solo acepta un UUID", () => {
         const id = "c0000000-0000-4000-8000-000000000001";
         expect(parseCategoriaParam(source({ categoria: id }))).toBe(id);

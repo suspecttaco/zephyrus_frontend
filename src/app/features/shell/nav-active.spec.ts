@@ -21,7 +21,6 @@ describe("activeIds", () => {
         ["/gastos-grupo?mes=2026-11", ["group-expenses"]],
         ["/inversiones", ["investments"]],
         ["/prestamos/nuevo", ["loans"]],
-        ["/categorias", ["categories"]],
         ["/contactos", ["people"]],
         ["/administracion", ["admin"]],
         ["/no-existe", []],
@@ -36,7 +35,7 @@ describe("activeIds", () => {
         expect(menus("/tarjetas/abc")).toEqual([]);
         expect(menus("/movimientos")).toEqual([]);
         expect(menus("/balances/mi-parte")).toEqual(["hogar"]);
-        for (const path of ["prestamos", "inversiones", "presupuestos", "reportes", "categorias", "actividad"]) {
+        for (const path of ["prestamos", "inversiones", "presupuestos", "reportes", "actividad"]) {
             expect(menus(`/${path}`), path).toEqual(["hogar"]);
         }
         expect(menus("/cuentas")).toEqual([]);
@@ -57,7 +56,6 @@ describe("activeIds", () => {
             "/inversiones",
             "/presupuestos",
             "/reportes",
-            "/categorias",
             "/actividad",
         ]) {
             expect(menus(url), url).toEqual(["hogar"]);

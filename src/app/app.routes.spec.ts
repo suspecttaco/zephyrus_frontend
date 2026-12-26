@@ -65,9 +65,10 @@ describe("app.routes", () => {
         const children = (routes.find((route) => route.path === "")?.children ?? []).filter(
             (route) => route.outlet === undefined,
         );
+        // «categorias» solo redirige enlaces antiguos a la sección del detalle de grupo: no es una vista.
         const paths = children
             .map((child) => child.path)
-            .filter((path): path is string => path !== undefined && path !== "**");
+            .filter((path): path is string => path !== undefined && path !== "**" && path !== "categorias");
         const cataloged = [...NAV_ITEMS, ADMIN_NAV_ITEM].flatMap((item) => [item.path, ...(item.also ?? [])]);
         expect(paths.filter((path) => !cataloged.includes(path))).toEqual([]);
         expect(cataloged.filter((path) => !paths.includes(path))).toEqual([]);
@@ -652,7 +653,7 @@ describe("app.routes", () => {
         it("el catálogo no cambia y «Tarjetas y plazos» apunta a la pestaña de plazos, sin colgar de la cabecera", async () => {
             const cards = NAV_ITEMS.find((item) => item.id === "cards");
             expect(cards).toMatchObject({ path: "movimientos", zone: "sheet", also: ["tarjetas"] });
-            expect(NAV_ITEMS).toHaveLength(21);
+            expect(NAV_ITEMS).toHaveLength(20);
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
@@ -743,9 +744,9 @@ describe("app.routes", () => {
             }
         });
 
-        it("el catálogo tiene 21, «Pagos» lleva a /cortes y «Cuentas» queda activa en /cortes/abc/pagar", async () => {
+        it("el catálogo tiene 20, «Pagos» lleva a /cortes y «Cuentas» queda activa en /cortes/abc/pagar", async () => {
             expect(NAV_ITEMS.filter((item) => item.path === "cortes")).toHaveLength(1);
-            expect(NAV_ITEMS).toHaveLength(21);
+            expect(NAV_ITEMS).toHaveLength(20);
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
@@ -1213,7 +1214,7 @@ describe("app.routes", () => {
             ).map((item) => item.label);
             expect(withChild).toContain("Contactos");
             expect(availableNavItems(NAV_ITEMS, ["", "perfil"]).map((item) => item.label)).not.toContain("Contactos");
-            expect(NAV_ITEMS).toHaveLength(21);
+            expect(NAV_ITEMS).toHaveLength(20);
         });
     });
 

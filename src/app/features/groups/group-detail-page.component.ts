@@ -24,6 +24,7 @@ import {
     ToastService,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
+import { GroupCategoriesComponent } from "./categories/group-categories.component";
 import { GroupHeaderCardComponent } from "./group-header-card.component";
 import { GroupMutations } from "./groups-mutations.service";
 import { GroupsSkeletonComponent } from "./groups-skeleton.component";
@@ -43,6 +44,7 @@ function isMissing(error: unknown): boolean {
     imports: [
         AlertComponent,
         ErrorStateComponent,
+        GroupCategoriesComponent,
         GroupHeaderCardComponent,
         GroupsSkeletonComponent,
         MemberListComponent,
@@ -112,6 +114,8 @@ function isMissing(error: unknown): boolean {
                         <zx-groups-skeleton kind="members" />
                     }
                 </section>
+
+                <zx-group-categories [contentAboveSettled]="members() !== null || membersFailed()" />
             } @else {
                 <zx-groups-skeleton kind="detail" />
             }

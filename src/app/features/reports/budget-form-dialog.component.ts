@@ -55,7 +55,7 @@ import {
     type CreateBudgetBody,
 } from "./reports-model";
 import { parseCategoriaParam, serializeBudgetListParams } from "./reports-params";
-import type { ReportsOutcome } from "./reports-outcome";
+import type { WriteOutcome } from "@app/core/api/write-outcome";
 import { REPORTS_MESSAGES, REPORTS_TEXTS } from "./reports-texts";
 import { BUDGET_MONTHS_FORWARD, currentMonth, MONTHS_BACK, shiftMonth } from "./reports-time";
 
@@ -469,7 +469,7 @@ export class BudgetFormDialogComponent {
         });
     }
 
-    private async handle(outcome: ReportsOutcome<Budget>, body: CreateBudgetBody): Promise<void> {
+    private async handle(outcome: WriteOutcome<Budget>, body: CreateBudgetBody): Promise<void> {
         switch (outcome.kind) {
             case "ok":
                 this.toasts.show({ variant: "success", message: this.texts.created });

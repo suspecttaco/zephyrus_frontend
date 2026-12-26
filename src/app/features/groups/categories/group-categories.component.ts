@@ -1,6 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, Router } from "@angular/router";
+import {
+    afterNextRender,
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    DestroyRef,
+    effect,
+    inject,
+    Injector,
+    input,
+    signal,
+    untracked,
+    viewChild,
+    type ElementRef,
+} from "@angular/core";
+import { ActivatedRoute } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { categoryIcon, ExpenseCategories } from "@app/core/expense-categories";
 import {
@@ -9,34 +22,35 @@ import {
     DatePipe,
     EmptyStateComponent,
     ErrorStateComponent,
+    MovementsPagerComponent,
     SkeletonComponent,
     TextFieldComponent,
     ToastService,
-    MovementsPagerComponent,
 } from "@app/shared";
-import { BudgetsOpeningComponent } from "./budgets-opening.component";
 import { CategoriesState } from "./categories-state.service";
 import { CategoryDialogService } from "./category-dialog.component";
-import { CategoryMutations } from "./mutations.service";
-import type { Category } from "./reports-model";
-import {
-    clampPage,
-    needsNormalizing,
-    parseCategoryParams,
-    serializeCategoryParams,
-    type CategoryParams,
-} from "./reports-params";
-import { REPORTS_LIMITS, REPORTS_TEXTS } from "./reports-texts";
-import { OUTLINE_PILL, PAGE_HOST, PRIMARY_PILL } from "./reports-ui";
+import type { Category } from "./category-model";
+import { CategoryMutations } from "./category-mutations.service";
+import { CATEGORY_LIMITS, CATEGORY_TEXTS } from "./category-texts";
+
+export const CATEGORIES_FRAGMENT = "categorias";
 
 const SEARCH_WAIT_MS = 300;
 const MAX_STAGGER = 8;
+const PILL =
+    "inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full font-label text-label-lg transition duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+
+function scrollToSection(target: HTMLElement): void {
+    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if ("scrollIntoView" in target) {
+        target.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+    }
+}
 
 @Component({
-    selector: "zx-categories-page",
+    selector: "zx-group-categories",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        BudgetsOpeningComponent,
         DatePipe,
         EmptyStateComponent,
         ErrorStateComponent,
@@ -44,53 +58,37 @@ const MAX_STAGGER = 8;
         SkeletonComponent,
         TextFieldComponent,
     ],
-    host: { class: PAGE_HOST },
+    providers: [CategoriesState],
+    host: { class: "block" },
     template: `
-        <div class="mx-auto flex w-full max-w-[69rem] flex-col gap-gutter-lg">
-            <zx-budgets-opening
-                tab="categories"
-                [title]="frame.categoriesTitle"
-                [help]="frame.categoriesHelp"
-                [tabsLabel]="texts.tabsLabel"
-            >
-                <button
-                    type="button"
-                    [class]="outlineClasses"
-                    data-testid="refresh"
-                    [attr.aria-busy]="state.busy() ? 'true' : null"
-                    (click)="state.reload()"
-                >
-                    <span
-                        class="material-symbols-outlined text-[18px]"
-                        [class.animate-spin]="state.busy()"
-                        [class.motion-reduce:animate-none]="state.busy()"
-                        aria-hidden="true"
-                        >refresh</span
-                    >
-                    <span>{{ refreshLabel }}</span>
-                </button>
-                @if (isAdmin()) {
-                    <button type="button" [class]="primaryPill" data-testid="new-category" (click)="create()">
-                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-                        <span>{{ frame.newCategory }}</span>
-                    </button>
-                }
-            </zx-budgets-opening>
-
+        <div
+            #anchor
+            [id]="fragment"
+            class="zx-item-in flex flex-col gap-gutter-lg"
+            style="--zx-index: 2; scroll-margin-top: 5rem"
+        >
             <section
                 class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
                 [attr.aria-label]="texts.region"
                 [attr.aria-busy]="state.list.loading() ? 'true' : null"
             >
-                <div class="flex items-center justify-between gap-gutter-sm">
+                <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
                     <h2 class="font-headline text-title-lg text-on-surface">{{ texts.listRegion }}</h2>
-                    @if (state.list.state().data; as page) {
-                        <span
-                            class="font-label text-label-md text-on-surface-variant tabular-nums"
-                            data-testid="total"
-                            >{{ texts.total(page.total) }}</span
-                        >
-                    }
+                    <div class="flex flex-wrap items-center gap-gutter-sm">
+                        @if (state.list.state().data; as page) {
+                            <span
+                                class="font-label text-label-md text-on-surface-variant tabular-nums"
+                                data-testid="total"
+                                >{{ texts.total(page.total) }}</span
+                            >
+                        }
+                        @if (isAdmin()) {
+                            <button type="button" [class]="primaryPill" data-testid="new-category" (click)="create()">
+                                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                                <span>{{ texts.newCategory }}</span>
+                            </button>
+                        }
+                    </div>
                 </div>
                 <zx-text-field
                     type="search"
@@ -108,7 +106,7 @@ const MAX_STAGGER = 8;
                 } @else if (state.list.state().data; as page) {
                     @if (page.data.length === 0) {
                         <zx-empty-state icon="search_off" [title]="texts.empty" [message]="texts.emptyMessage">
-                            @if (params().q !== "") {
+                            @if (query() !== "") {
                                 <button type="button" [class]="secondaryClasses" (click)="clearSearch()">
                                     {{ texts.clearSearch }}
                                 </button>
@@ -205,69 +203,78 @@ const MAX_STAGGER = 8;
         </div>
     `,
 })
-export class CategoriesPageComponent {
-    private readonly route = inject(ActivatedRoute);
-    private readonly router = inject(Router);
+export class GroupCategoriesComponent {
     private readonly auth = inject(AuthService);
     private readonly mutations = inject(CategoryMutations);
     private readonly dialog = inject(CategoryDialogService);
     private readonly confirm = inject(ConfirmDialogService);
     private readonly toasts = inject(ToastService);
     private readonly catalog = inject(ExpenseCategories);
-    private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
+    private readonly anchor = viewChild.required<ElementRef<HTMLElement>>("anchor");
     private timer: ReturnType<typeof setTimeout> | null = null;
 
+    // Lo que va encima de la sección ya tiene su alto definitivo.
+    readonly contentAboveSettled = input(false);
+
     protected readonly state = inject(CategoriesState);
-    protected readonly texts = REPORTS_TEXTS.categories;
-    protected readonly frame = REPORTS_TEXTS.frame;
-    protected readonly refreshLabel = REPORTS_TEXTS.refresh;
-    protected readonly outlineClasses = OUTLINE_PILL;
-    protected readonly primaryPill = PRIMARY_PILL;
+    protected readonly texts = CATEGORY_TEXTS;
+    protected readonly fragment = CATEGORIES_FRAGMENT;
+    protected readonly outlineClasses = `${PILL} border border-outline-variant bg-surface px-gutter-md text-on-surface hover:bg-surface-container`;
+    protected readonly primaryPill = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-95`;
     protected readonly secondaryClasses = buttonClasses("secondary");
-    protected readonly search = signal(parseCategoryParams(this.query()).q);
+    protected readonly search = signal("");
+    protected readonly query = signal("");
+    protected readonly page = signal(1);
     protected readonly busyIds = signal<ReadonlySet<string>>(new Set());
-    protected readonly params = computed(() => parseCategoryParams(this.query()), {
-        equal: (a, b) => a.q === b.q && a.page === b.page,
-    });
     protected readonly isAdmin = computed(() => this.auth.role() === "HOUSEHOLD_ADMIN");
-    protected readonly tooLong = computed(() => this.search().trim().length > REPORTS_LIMITS.search);
+    protected readonly tooLong = computed(() => this.search().trim().length > CATEGORY_LIMITS.search);
 
     constructor() {
         effect(() => {
-            const { q, page } = this.params();
+            const q = this.query();
+            const page = this.page();
             untracked(() => {
-                this.state.load({ page, q: q === "" || q.length > REPORTS_LIMITS.search ? null : q });
+                this.state.load({ page, q: q === "" ? null : q });
             });
         });
         effect(() => {
-            const { q } = this.params();
+            const list = this.state.list.state();
+            if (list.status !== "ready" || list.data === null) {
+                return;
+            }
+            const last = Math.max(list.data.totalPages, 1);
             untracked(() => {
-                if (q !== this.search().trim()) {
-                    this.search.set(q);
+                if (this.page() > last) {
+                    this.page.set(last);
                 }
             });
         });
-        effect(() => {
-            const raw = this.query();
-            const params = this.params();
-            if (needsNormalizing(raw, serializeCategoryParams(params))) {
-                untracked(() => {
-                    void this.navigate(params, true);
-                });
-            }
+        inject(DestroyRef).onDestroy(() => {
+            this.cancelWait();
         });
-        effect(() => {
-            const page = this.state.list.state();
-            const params = this.params();
-            if (page.status !== "ready" || page.data === null) {
+        if (inject(ActivatedRoute).snapshot.fragment === CATEGORIES_FRAGMENT) {
+            this.revealWhenSettled();
+        }
+    }
+
+    // Con esqueletos el documento es corto y el desplazamiento se recorta: espera a que todo resuelva.
+    private revealWhenSettled(): void {
+        const injector = inject(Injector);
+        const watch = effect(() => {
+            const { status } = this.state.list.state();
+            if (!this.contentAboveSettled() || (status !== "ready" && status !== "error")) {
                 return;
             }
-            const target = clampPage(params.page, page.data.totalPages);
-            if (target !== params.page) {
-                untracked(() => {
-                    void this.navigate({ ...params, page: target }, true);
-                });
-            }
+            watch.destroy();
+            afterNextRender(
+                () => {
+                    // La navegación deja la vista arriba: otra posición es que la persona ya se desplazó.
+                    if (window.scrollY === 0) {
+                        scrollToSection(this.anchor().nativeElement);
+                    }
+                },
+                { injector },
+            );
         });
     }
 
@@ -279,25 +286,27 @@ export class CategoriesPageComponent {
         return Math.min(index, MAX_STAGGER);
     }
 
-    // La URL se actualiza tras una espera corta: cada tecla no dispara una consulta.
+    // La consulta se aplica tras una espera corta: cada tecla no dispara una petición.
     protected onSearch(value: string): void {
         this.search.set(value);
-        if (this.timer !== null) {
-            clearTimeout(this.timer);
+        this.cancelWait();
+        if (this.tooLong()) {
+            return;
         }
         this.timer = setTimeout(() => {
             this.timer = null;
-            void this.navigate({ q: value.trim(), page: 1 });
+            this.apply(value.trim());
         }, SEARCH_WAIT_MS);
     }
 
-    protected clearSearch(): void {
-        this.search.set("");
-        void this.navigate({ q: "", page: 1 });
+    protected goToPage(page: number): void {
+        this.page.set(page);
     }
 
-    protected goToPage(page: number): void {
-        void this.navigate({ ...this.params(), page });
+    protected clearSearch(): void {
+        this.cancelWait();
+        this.search.set("");
+        this.apply("");
     }
 
     protected async create(): Promise<void> {
@@ -370,10 +379,22 @@ export class CategoriesPageComponent {
                     this.toasts.show({ variant: "error", message: this.texts.noPermission });
                     return;
                 default:
-                    this.toasts.show({ variant: "error", message: REPORTS_TEXTS.errors.generic });
+                    this.toasts.show({ variant: "error", message: this.texts.failed });
             }
         } finally {
             this.mark(category.id, false);
+        }
+    }
+
+    private apply(query: string): void {
+        this.query.set(query);
+        this.page.set(1);
+    }
+
+    private cancelWait(): void {
+        if (this.timer !== null) {
+            clearTimeout(this.timer);
+            this.timer = null;
         }
     }
 
@@ -392,15 +413,6 @@ export class CategoriesPageComponent {
                 next.delete(id);
             }
             return next;
-        });
-    }
-
-    private navigate(params: CategoryParams, replaceUrl = false): Promise<boolean> {
-        return this.router.navigate([], {
-            relativeTo: this.route,
-            queryParams: serializeCategoryParams(params),
-            queryParamsHandling: "merge",
-            replaceUrl,
         });
     }
 }

@@ -10,12 +10,11 @@ import { fakeRealtime } from "@app/core/realtime/realtime-testing";
 import { ANA_ID, GROUP_ID } from "@app/core/groups/group-fixtures";
 import { BudgetsApi } from "./budgets-api.service";
 import { BudgetsState } from "./budgets-state.service";
-import { CategoriesApi } from "./categories-api.service";
 import { ExportActions, saveFile } from "./export-actions.service";
-import { BudgetMutations, CategoryMutations } from "./mutations.service";
+import { BudgetMutations } from "./mutations.service";
 import { ReportsApi } from "./reports-api.service";
 import { analyticsReport, budget, balanceReport } from "./reports-fixtures";
-import { classify } from "./reports-outcome";
+import { classify } from "@app/core/api/write-outcome";
 import { ReportsState } from "./reports-state.service";
 import { must, params } from "./reports-testing";
 
@@ -79,7 +78,7 @@ describe("APIs de F22: parámetros exactos", () => {
         expect(params(must(without))).toEqual({ mes: "2026-12" });
     });
 
-    it("presupuestos y categorías", () => {
+    it("presupuestos", () => {
         const { http } = setup();
         TestBed.inject(BudgetsApi).list(GROUP_ID, 2).subscribe();
         expect(params(http.expectOne((r) => r.url.endsWith("/presupuestos")))).toEqual({
@@ -89,12 +88,6 @@ describe("APIs de F22: parámetros exactos", () => {
             limit: "20",
             page: "2",
         });
-        const categories = TestBed.inject(CategoriesApi);
-        categories.list(1, null).subscribe();
-        categories.list(1, "ali").subscribe();
-        const [plain, searched] = http.match((r) => r.url.endsWith("/categoriagastos"));
-        expect(params(must(plain))).toEqual({ sortBy: "name", order: "asc", limit: "20", page: "1" });
-        expect(params(must(searched))).toMatchObject({ q: "ali" });
     });
 });
 
@@ -157,18 +150,6 @@ describe("mutaciones", () => {
         expect((await pending).kind).toBe("conflict");
         http.expectNone((r) => r.method === "POST");
         expect(mutations.busy(GROUP_ID)).toBe(false);
-    });
-
-    it("las categorías usan una clave por id y otra para el alta", () => {
-        const { http } = setup();
-        const mutations = TestBed.inject(CategoryMutations);
-        void mutations.rename("c1", "Nuevo");
-        void mutations.rename("c1", "Nuevo");
-        void mutations.create("Otra");
-        void mutations.remove("c2");
-        expect(http.match((r) => r.method === "PATCH")).toHaveLength(1);
-        expect(http.match((r) => r.method === "POST")).toHaveLength(1);
-        expect(http.match((r) => r.method === "DELETE")).toHaveLength(1);
     });
 });
 

@@ -214,8 +214,8 @@ const LIST_CAPS: Record<number, Caps> = {
 };
 const EMPTY_CAPS: Caps = { content: { 412: 485, 768: 348, 1280: 348, 1440: 348, 1920: 348 } };
 const DETAIL_CAPS: Record<"four" | "thirty", Caps> = {
-    four: { doc: { 412: 1389, 768: 1252, 1280: 1061, 1440: 1061, 1920: 1061 } },
-    thirty: { doc: { 412: 6025, 768: 4637, 1280: 4446, 1440: 4446, 1920: 4446 } },
+    four: { doc: { 412: 2088, 768: 1937, 1280: 1746, 1440: 1746, 1920: 1746 } },
+    thirty: { doc: { 412: 6674, 768: 5322, 1280: 5131, 1440: 5131, 1920: 5131 } },
 };
 
 test.describe("hogar: medidas de grupos y miembros", () => {

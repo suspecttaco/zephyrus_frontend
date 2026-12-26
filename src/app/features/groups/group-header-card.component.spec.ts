@@ -131,7 +131,7 @@ describe("GroupHeaderCardComponent: escritorio", () => {
         expect(card.querySelector("button, a[data-testid='edit-group']")).toBeNull();
     });
 
-    it("la fila de metadatos: border-t pt-sm, «4 miembros», «Activo», los diez enlaces, la insignia de rol y «Creado el …»", () => {
+    it("la fila de metadatos: border-t pt-sm, «4 miembros», «Activo», los nueve enlaces, la insignia de rol y «Creado el …»", () => {
         const { card } = setup();
         const meta = query(card, "[data-testid='group-meta']");
         expect(
@@ -153,7 +153,7 @@ describe("GroupHeaderCardComponent: escritorio", () => {
         expect(children[0]).toBe("span");
         expect(children[1]).toBe("zx-group-chip");
         expect(spacedText(meta.children[1] as HTMLElement)).toBe("Activo");
-        expect(meta.querySelectorAll("a[data-testid^='view-']")).toHaveLength(10);
+        expect(meta.querySelectorAll("a[data-testid^='view-']")).toHaveLength(9);
         const role = query(meta, "[data-testid='my-role']");
         expect(spacedText(role)).toBe("Administrador");
         expect(role.textContent).toContain("bolt");
@@ -240,7 +240,7 @@ describe("GroupHeaderCardComponent: móvil", () => {
         const { el, card } = setup({ phone: true });
         const section = query(el, "section[aria-label='Secciones del grupo']");
         expect(card.contains(section)).toBe(false);
-        expect(section.querySelectorAll("a")).toHaveLength(10);
+        expect(section.querySelectorAll("a")).toHaveLength(9);
         expect(card.querySelector("[data-testid='group-meta']")).toBeNull();
         expect(card.querySelector("a[data-testid^='view-']")).toBeNull();
         expect(section.parentElement?.previousElementSibling).toBe(card);

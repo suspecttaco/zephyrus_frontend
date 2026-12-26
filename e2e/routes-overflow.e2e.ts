@@ -20,7 +20,6 @@ const ROUTES = [
     "/inversiones",
     "/presupuestos",
     "/reportes",
-    "/categorias",
     "/actividad",
     "/perfil",
     "/perfil/eliminar-cuenta",

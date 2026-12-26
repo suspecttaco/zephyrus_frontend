@@ -144,7 +144,6 @@ describe("BottomNavComponent", () => {
             "Inversiones",
             "Presupuestos",
             "Reportes",
-            "Categorías",
             "Actividad",
             "Notificaciones",
             "Perfil",

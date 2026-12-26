@@ -23,11 +23,6 @@ export interface ReportParams {
     month: string;
 }
 
-export interface CategoryParams {
-    q: string;
-    page: number;
-}
-
 const PAGE = /^[1-9]\d{0,3}$/;
 
 function pageOf(source: ParamSource): number {
@@ -71,14 +66,6 @@ export function serializeReportParams(params: ReportParams, now: Date): Record<s
         periodo: params.period === "mes" ? null : params.period,
         mes: params.period === "mes" && params.month !== currentMonth(now) ? params.month : null,
     };
-}
-
-export function parseCategoryParams(source: ParamSource): CategoryParams {
-    return { q: (source.get("q") ?? "").trim(), page: pageOf(source) };
-}
-
-export function serializeCategoryParams(params: CategoryParams): Record<string, string | null> {
-    return { q: params.q === "" ? null : params.q, pagina: params.page > 1 ? String(params.page) : null };
 }
 
 export function parseCategoriaParam(source: ParamSource): string | null {

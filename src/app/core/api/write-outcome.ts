@@ -1,7 +1,7 @@
-import { ApiError } from "@app/core/api";
 import { firstValueFrom, type Observable } from "rxjs";
+import { ApiError } from "./api-error";
 
-export type ReportsFailure =
+export type WriteFailure =
     | { kind: "forbidden" }
     | { kind: "missing" }
     | { kind: "conflict" }
@@ -12,10 +12,10 @@ export type ReportsFailure =
     | { kind: "timeout" }
     | { kind: "unknown"; error: unknown };
 
-export type ReportsOutcome<T> = { kind: "ok"; value: T } | ReportsFailure;
+export type WriteOutcome<T> = { kind: "ok"; value: T } | WriteFailure;
 
 // Se decide por estado y código, nunca por el texto del servidor.
-export function classify(error: unknown): ReportsFailure {
+export function classify(error: unknown): WriteFailure {
     if (!(error instanceof ApiError)) {
         return { kind: "unknown", error };
     }
@@ -45,15 +45,15 @@ export function classify(error: unknown): ReportsFailure {
 export class SingleFlight {
     private readonly pending = new Map<string, Promise<unknown>>();
 
-    run<T>(key: string, send: () => Observable<T>): Promise<ReportsOutcome<T>> {
+    run<T>(key: string, send: () => Observable<T>): Promise<WriteOutcome<T>> {
         const inFlight = this.pending.get(key);
         if (inFlight) {
-            return inFlight as Promise<ReportsOutcome<T>>;
+            return inFlight as Promise<WriteOutcome<T>>;
         }
         const promise = firstValueFrom(send())
             .then(
-                (value): ReportsOutcome<T> => ({ kind: "ok", value }),
-                (error: unknown): ReportsOutcome<T> => classify(error),
+                (value): WriteOutcome<T> => ({ kind: "ok", value }),
+                (error: unknown): WriteOutcome<T> => classify(error),
             )
             .finally(() => {
                 this.pending.delete(key);

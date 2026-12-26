@@ -24,7 +24,6 @@ describe("REPORTS_TEXTS", () => {
     it("los plurales concuerdan", () => {
         expect(REPORTS_TEXTS.budgets.total(1)).toBe("1 presupuesto");
         expect(REPORTS_TEXTS.budgets.total(3)).toBe("3 presupuestos");
-        expect(REPORTS_TEXTS.categories.total(1)).toBe("1 categoría");
         expect(REPORTS_TEXTS.errors.busyAfter(1)).toContain("1 segundo.");
         expect(REPORTS_TEXTS.errors.busyAfter(7)).toContain("7 segundos.");
     });

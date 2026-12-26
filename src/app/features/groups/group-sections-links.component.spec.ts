@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 describe("GroupSectionsLinksComponent", () => {
-    it("lista los ocho enlaces del mockup en su orden y, al final, «Ver reportes» y «Ver categorías»", () => {
+    it("lista los ocho enlaces del mockup en su orden y, al final, «Ver reportes»", () => {
         expect(SECTION_LINKS.map((link) => [link.icon, link.label, link.path])).toEqual([
             ["receipt_long", "Ver gastos del grupo", "/gastos-grupo"],
             ["balance", "Ver balances y plan", "/balances"],
@@ -47,7 +47,6 @@ describe("GroupSectionsLinksComponent", () => {
             ["shopping_cart", "Ver listas compartidas", "/listas"],
             ["history", "Ver actividad", "/actividad"],
             ["bar_chart", "Ver reportes", "/reportes"],
-            ["category", "Ver categorías", "/categorias"],
         ]);
     });
 
@@ -83,7 +82,7 @@ describe("GroupSectionsLinksComponent", () => {
         for (const name of ["flex", "items-center", "gap-gutter-sm", "overflow-x-auto", "pb-1"]) {
             expect(section.classList.contains(name), name).toBe(true);
         }
-        expect(links()).toHaveLength(10);
+        expect(links()).toHaveLength(9);
         for (const a of links()) {
             for (const name of ["min-h-11", "px-gutter-md", "shrink-0", "text-label-md"]) {
                 expect(a.classList.contains(name), name).toBe(true);
@@ -104,7 +103,6 @@ describe("GroupSectionsLinksComponent", () => {
             "view-lists",
             "view-activity",
             "view-reports",
-            "view-categories",
         ]);
     });
 
@@ -120,7 +118,7 @@ describe("GroupSectionsLinksComponent", () => {
         }
     });
 
-    it("cada uno de los diez enlaces activa este grupo si había otro y avisa «Hogar activo: {grupo}»", () => {
+    it("cada uno de los nueve enlaces activa este grupo si había otro y avisa «Hogar activo: {grupo}»", () => {
         for (let index = 0; index < SECTION_LINKS.length; index++) {
             TestBed.resetTestingModule();
             const env = setup(false, "otro");

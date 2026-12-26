@@ -15,6 +15,21 @@ const NEW_BUDGET = /\/presupuestos\(modal:presupuesto\/nuevo\)$/;
 const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+// La sección queda bajo la cabecera o, si no hay contenido suficiente debajo, con la vista al final.
+// El margen de 16 px absorbe el desplazamiento de las animaciones de entrada mientras se calcula el destino.
+async function expectSectionRevealed(page: Page) {
+    await expect
+        .poll(() =>
+            page.evaluate(() => {
+                const top = document.getElementById("categorias")?.getBoundingClientRect().top ?? Number.NaN;
+                const end = document.documentElement.scrollHeight - window.innerHeight;
+                return window.scrollY > 0 && (Math.abs(top - 80) <= 16 || window.scrollY >= end - 16);
+            }),
+        )
+        .toBe(true);
+    await expect(page.getByRole("heading", { name: "Categorías", level: 2 })).toBeInViewport();
+}
+
 async function open(page: Page, user: TestUser, url: string) {
     await signIn(page, user);
     await page.goto(url);
@@ -26,21 +41,16 @@ function previousMonth(): string {
 }
 
 test.describe("navegación y presupuestos del mes", () => {
-    test("R1: Presupuestos, Reportes y Categorías quedan activos en su ruta y llevan al menú Hogar", async ({
-        page,
-        request,
-    }) => {
+    test("R1: Presupuestos y Reportes quedan activos en su ruta y llevan al menú Hogar", async ({ page, request }) => {
         const s = await seedBudgetScenario(request, page);
         await open(page, s.ana, "/presupuestos");
-        for (const url of ["/presupuestos", "/reportes", "/categorias"]) {
+        for (const url of ["/presupuestos", "/reportes"]) {
             await page.goto(url);
             await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-            await expectNavCurrent(
-                page,
-                { "/presupuestos": "Presupuestos", "/reportes": "Reportes", "/categorias": "Categorías" }[url] ?? "",
-            );
+            await expectNavCurrent(page, url === "/presupuestos" ? "Presupuestos" : "Reportes");
         }
-        await expect(page).toHaveTitle(/Categorías · Zephyrus/);
+        await expect(page.getByRole("tab")).toContainText(["Presupuestos", "Reportes"]);
+        await expect(page.getByRole("tab", { name: "Categorías" })).toHaveCount(0);
     });
 
     test("R3, R20: tres tarjetas con estado en texto, icono y color; barra acotada; sin desbordes", async ({
@@ -73,7 +83,6 @@ test.describe("navegación y presupuestos del mes", () => {
         await tab("Presupuestos").focus();
         for (const [name, url] of [
             ["Reportes", "/reportes"],
-            ["Categorías", "/categorias"],
             ["Presupuestos", "/presupuestos"],
         ] as const) {
             await page.keyboard.press("ArrowRight");
@@ -226,9 +235,6 @@ test.describe("registrar presupuesto", () => {
         for (const tab of await page.getByRole("tab").all()) {
             await expectTouchTarget(tab, { axis: "height" });
         }
-        await page.goto("/categorias");
-        await expect(page.getByTestId("category-row")).toHaveCount(7);
-        expect(await overflow(page)).toBeLessThanOrEqual(0);
         await page.setViewportSize({ width: 412, height: 900 });
         await page.goto("/presupuestos");
         await page.getByTestId("register").click();
@@ -247,12 +253,12 @@ test.describe("registrar presupuesto", () => {
 test.describe("categorías", () => {
     test("R6: un miembro ve el catálogo, busca «ali» y no tiene botones de gestión", async ({ page, request }) => {
         const s = await seedBudgetScenario(request, page);
-        await open(page, s.luis, "/categorias");
+        await open(page, s.luis, `/grupo/${s.group.id}`);
         await expect(page.getByTestId("category-row")).toHaveCount(7);
-        await page.getByRole("searchbox").or(page.getByLabel("Buscar")).first().fill("ali");
+        await page.getByLabel("Buscar categoría").fill("ali");
         await expect(page.getByTestId("category-row")).toHaveCount(1);
         await expect(page.getByTestId("category-row")).toContainText("Alimentos");
-        await expect(page).toHaveURL(/q=ali/);
+        await expect(page).toHaveURL(`/grupo/${s.group.id}`);
         await expect(page.getByTestId("rename")).toHaveCount(0);
         await expect(page.getByTestId("new-category")).toHaveCount(0);
         await expect(page.getByText("Solo la administración del sistema gestiona las categorías.")).toBeVisible();
@@ -286,7 +292,7 @@ test.describe("categorías", () => {
                       },
             );
         });
-        await open(page, s.ana, "/categorias");
+        await open(page, s.ana, `/grupo/${s.group.id}`);
         await page.getByTestId("new-category").click();
         await page.getByRole("dialog").getByRole("textbox").fill("Mascotas");
         await page.getByTestId("category-save").click();
@@ -302,6 +308,99 @@ test.describe("categorías", () => {
             .click();
         await expect(toast(page, "Categoría eliminada.")).toBeVisible();
         expect(writes.map((line) => line.split(" ")[0])).toEqual(["POST", "PATCH", "DELETE"]);
+    });
+
+    test("R4: buscar no sube al inicio, no cambia la dirección ni vuelve a pedir el grupo", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.ana, `/grupo/${s.group.id}`);
+        await expect(page.getByTestId("category-row")).toHaveCount(7);
+        const search = page.getByLabel("Buscar categoría");
+        await search.evaluate((input) => {
+            input.scrollIntoView({ block: "center" });
+        });
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+        const groupReads: string[] = [];
+        page.on("request", (r) => {
+            if (r.url().includes("/api/v1/grupohogares")) {
+                groupReads.push(r.url());
+            }
+        });
+        await search.fill("a");
+        await expect(page.getByTestId("category-row")).not.toHaveCount(7);
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+        await expect(search).toBeInViewport();
+        await expect(page).toHaveURL(`/grupo/${s.group.id}`);
+        expect(groupReads).toEqual([]);
+    });
+
+    test("R6: el enlace anterior abre el detalle en la sección y «atrás» no vuelve a él", async ({ page, request }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.ana, "/presupuestos");
+        await expect(cards(page)).toHaveCount(3);
+        await page.goto("/categorias?q=ali&pagina=2");
+        await expect(page).toHaveURL(`/grupo/${s.group.id}#categorias`);
+        await expect(page.getByTestId("category-row")).toHaveCount(7);
+        await expectSectionRevealed(page);
+        await page.goBack();
+        await expect(page).toHaveURL("/presupuestos");
+    });
+
+    for (const [name, members, categories] of [
+        ["miembros", 1500, 0],
+        ["categorías", 0, 1500],
+        ["ambos", 2500, 1500],
+    ] as const) {
+        test(`R6: con retraso en ${name} el enlace anterior termina en la sección`, async ({ page, request }) => {
+            const s = await seedBudgetScenario(request, page);
+            await open(page, s.ana, "/presupuestos");
+            await expect(cards(page)).toHaveCount(3);
+            for (const [pattern, delay] of [
+                ["**/api/v1/grupohogares/*/miembros", members],
+                ["**/api/v1/categoriagastos**", categories],
+            ] as const) {
+                await page.route(pattern, async (route) => {
+                    await new Promise((resolve) => setTimeout(resolve, delay));
+                    await route.continue();
+                });
+            }
+            await page.goto("/categorias");
+            await expect(page.getByTestId("category-row")).toHaveCount(7);
+            await expect(page.locator("zx-member-row")).toHaveCount(4);
+            await expectSectionRevealed(page);
+        });
+    }
+
+    test("R8: con nombres de 200 caracteres la sección no desborda a 360, 412 y 1280 px y los controles miden 44 px", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBalancesScenario(request, page);
+        await actAsGlobalAdmin(page);
+        await page.route("**/api/v1/categoriagastos**", async (route) => {
+            const response = await route.fetch();
+            const body = (await response.json()) as { data: { name: string }[] };
+            for (const item of body.data) {
+                item.name = "c".repeat(200);
+            }
+            await route.fulfill({ response, json: body });
+        });
+        await open(page, s.ana, `/grupo/${s.group.id}`);
+        await expect(page.getByTestId("category-row")).toHaveCount(7);
+        for (const width of [360, 412, 1280]) {
+            await page.setViewportSize({ width, height: 900 });
+            expect(await overflow(page), String(width)).toBeLessThanOrEqual(0);
+            for (const control of [
+                page.getByTestId("new-category"),
+                page.getByLabel("Buscar categoría"),
+                page.getByTestId("rename").first(),
+                page.getByTestId("remove").first(),
+            ]) {
+                await expectTouchTarget(control, { axis: "height" });
+            }
+        }
     });
 });
 

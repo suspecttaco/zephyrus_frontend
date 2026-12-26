@@ -18,7 +18,7 @@ const PILL =
 const DESKTOP = `${PILL} min-h-9 px-gutter-sm transition duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`;
 const COMPACT = `${PILL} min-h-11 shrink-0 px-gutter-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`;
 
-// Los ocho enlaces del mockup, en su orden; los dos últimos («Ver reportes» y «Ver categorías») se agregan por orden del humano para que esas vistas sigan teniendo entrada en escritorio.
+// Los ocho enlaces del mockup, en su orden; el último («Ver reportes») se agrega para que esa vista siga teniendo entrada en escritorio.
 export const SECTION_LINKS: readonly SectionLink[] = [
     {
         testId: "view-expenses",
@@ -53,13 +53,6 @@ export const SECTION_LINKS: readonly SectionLink[] = [
         carries: "active",
     },
     { testId: "view-reports", icon: "bar_chart", label: GROUP_TEXTS.viewReports, path: "/reportes", carries: "active" },
-    {
-        testId: "view-categories",
-        icon: "category",
-        label: GROUP_TEXTS.viewCategories,
-        path: "/categorias",
-        carries: "active",
-    },
 ];
 
 @Component({

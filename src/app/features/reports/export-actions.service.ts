@@ -2,7 +2,7 @@ import { Injectable, inject } from "@angular/core";
 import { map } from "rxjs";
 import { ReportsApi } from "./reports-api.service";
 import { exportFileName, parseContentDisposition, type ExportFormat } from "./reports-model";
-import { SingleFlight, type ReportsOutcome } from "./reports-outcome";
+import { SingleFlight, type WriteOutcome } from "@app/core/api/write-outcome";
 import { civilOf, type PeriodQuery } from "./reports-time";
 
 export interface ExportedFile {
@@ -16,7 +16,7 @@ const EXPECTED_TYPES = {
     pdf: "application/pdf",
 } as const satisfies Record<ExportFormat, string>;
 
-export type ExportOutcome = ReportsOutcome<ExportedFile> | { kind: "invalid" };
+export type ExportOutcome = WriteOutcome<ExportedFile> | { kind: "invalid" };
 
 @Injectable({ providedIn: "root" })
 export class ExportActions {

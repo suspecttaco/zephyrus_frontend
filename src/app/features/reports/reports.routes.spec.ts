@@ -3,7 +3,6 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import type { GlobalRole } from "@app/core/auth";
 import { BUDGETS_ROUTES } from "./budgets.routes";
-import { CATEGORIES_ROUTES } from "./categories.routes";
 import { REPORTS_ROUTES } from "./reports.routes";
 import { contextFor, roleStateOf } from "./reports-context";
 import type { MemberDirectory } from "@app/core/groups";
@@ -38,13 +37,10 @@ describe("rutas de F22", () => {
         expect(router.url).toBe(to);
     });
 
-    it("reportes y categorías: una sola ruta con título y estado de alcance de ruta", () => {
+    it("reportes: una sola ruta con título y estado de alcance de ruta", () => {
         expect(REPORTS_ROUTES.map((route) => route.path)).toEqual(["", "**"]);
         expect(REPORTS_ROUTES[0]?.title).toBe("Reportes · Zephyrus");
         expect(REPORTS_ROUTES[0]?.providers).toHaveLength(1);
-        expect(CATEGORIES_ROUTES.map((route) => route.path)).toEqual(["", "**"]);
-        expect(CATEGORIES_ROUTES[0]?.title).toBe("Categorías · Zephyrus");
-        expect(CATEGORIES_ROUTES[0]?.providers).toHaveLength(1);
     });
 });
 

@@ -143,7 +143,7 @@ export const routes: Routes = [
             },
             {
                 path: "categorias",
-                loadChildren: () => import("@app/features/reports/categories.routes"),
+                loadChildren: () => import("@app/features/groups/categories/legacy-categories.routes"),
             },
             {
                 path: "listas",

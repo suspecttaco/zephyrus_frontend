@@ -4,15 +4,15 @@ import { NavigationEnd, Router } from "@angular/router";
 import { filter, firstValueFrom } from "rxjs";
 import type { ApiError } from "@app/core/api";
 import { describeApiError, groupFieldErrors, translateValidationMessage } from "@app/core/api";
+import type { WriteOutcome } from "@app/core/api/write-outcome";
 import { AlertComponent, ButtonComponent, TextFieldComponent } from "@app/shared";
-import type { Category } from "./reports-model";
-import type { ReportsOutcome } from "./reports-outcome";
-import { REPORTS_MESSAGES, REPORTS_TEXTS } from "./reports-texts";
+import type { Category } from "./category-model";
+import { CATEGORY_LIMITS, CATEGORY_MESSAGES, CATEGORY_TEXTS } from "./category-texts";
 
 export interface CategoryDialogData {
     title: string;
     initial: string;
-    submit: (name: string) => Promise<ReportsOutcome<Category>>;
+    submit: (name: string) => Promise<WriteOutcome<Category>>;
 }
 
 const EXIT_MS = 200;
@@ -56,14 +56,14 @@ const EXIT_MS = 200;
                     data-testid="category-cancel"
                     (click)="finish(false)"
                 >
-                    {{ reports.cancel }}
+                    {{ texts.cancel }}
                 </button>
                 <button
                     zxButton
                     type="submit"
                     data-testid="category-save"
                     [loading]="sending()"
-                    [loadingLabel]="reports.working"
+                    [loadingLabel]="texts.working"
                 >
                     {{ texts.save }}
                 </button>
@@ -75,8 +75,7 @@ export class CategoryDialogComponent {
     private readonly ref = inject<DialogRef<boolean, CategoryDialogComponent>>(DialogRef);
     protected readonly data = inject<CategoryDialogData>(DIALOG_DATA);
 
-    protected readonly reports = REPORTS_TEXTS;
-    protected readonly texts = REPORTS_TEXTS.categories;
+    protected readonly texts = CATEGORY_TEXTS;
     protected readonly titleId = "zx-category-dialog-title";
     protected readonly name = signal(this.data.initial);
     protected readonly attempted = signal(false);
@@ -90,7 +89,7 @@ export class CategoryDialogComponent {
         if (this.attempted() && trimmed === "") {
             return this.texts.nameRequired;
         }
-        if (trimmed.length > 200) {
+        if (trimmed.length > CATEGORY_LIMITS.name) {
             return this.texts.nameTooLong;
         }
         return this.serverName();
@@ -134,7 +133,7 @@ export class CategoryDialogComponent {
         }
     }
 
-    private show(outcome: Exclude<ReportsOutcome<Category>, { kind: "ok" }>): void {
+    private show(outcome: Exclude<WriteOutcome<Category>, { kind: "ok" }>): void {
         switch (outcome.kind) {
             case "conflict":
                 this.formError.set(this.texts.duplicate);
@@ -152,14 +151,14 @@ export class CategoryDialogComponent {
                 this.formError.set(describeApiError(outcome.error));
                 return;
             default:
-                this.formError.set(REPORTS_TEXTS.errors.generic);
+                this.formError.set(this.texts.failed);
         }
     }
 
     private bind(error: ApiError): void {
         for (const [field, messages] of groupFieldErrors(error)) {
             if (field === "name") {
-                this.serverName.set(translateValidationMessage("name", messages[0] ?? "", REPORTS_MESSAGES));
+                this.serverName.set(translateValidationMessage("name", messages[0] ?? "", CATEGORY_MESSAGES));
                 return;
             }
         }

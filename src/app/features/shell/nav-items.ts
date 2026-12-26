@@ -136,14 +136,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
         sheet: true,
     },
     {
-        id: "categories",
-        path: "categorias",
-        label: "Categorías",
-        icon: "category",
-        zone: "seguimiento",
-        sheet: true,
-    },
-    {
         id: "activity",
         path: "actividad",
         label: "Actividad",

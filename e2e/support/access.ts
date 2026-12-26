@@ -90,7 +90,6 @@ const HOUSEHOLD_PATHS: Partial<Record<string, string>> = {
     Inversiones: "/inversiones",
     Presupuestos: "/presupuestos",
     Reportes: "/reportes",
-    Categorías: "/categorias",
     Actividad: "/actividad",
 };
 const MOBILE_TABS: Record<string, string> = {

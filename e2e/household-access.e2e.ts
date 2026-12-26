@@ -14,7 +14,6 @@ const PILLS: [string, string][] = [
     ["Ver listas compartidas", "/listas"],
     ["Ver actividad", "/actividad"],
     ["Ver reportes", "/reportes"],
-    ["Ver categorías", "/categorias"],
 ];
 
 const overflow = (page: Page) =>
@@ -29,7 +28,7 @@ async function detail(page: Page, request: Parameters<typeof seedBalancesScenari
 }
 
 test.describe("accesos del hogar", () => {
-    test("el detalle de grupo trae los ocho enlaces del mockup y los dos agregados, en orden, y sin desbordar", async ({
+    test("el detalle de grupo trae los ocho enlaces del mockup y «Ver reportes», en orden, sin «Ver categorías» y sin desbordar", async ({
         page,
         request,
     }) => {
@@ -86,7 +85,7 @@ test.describe("accesos del hogar", () => {
         }
     });
 
-    test("móvil: Reportes y Categorías siguen en la hoja «Más» y Hogar de la barra abre el grupo", async ({
+    test("móvil: Reportes sigue en la hoja «Más», «Categorías» ya no, y Hogar de la barra abre el grupo", async ({
         page,
         request,
     }) => {
@@ -94,7 +93,7 @@ test.describe("accesos del hogar", () => {
         await detail(page, request);
         const sheet = await openMoreSheet(page);
         await expect(sheet.getByRole("link", { name: "Reportes", exact: true })).toBeVisible();
-        await expect(sheet.getByRole("link", { name: "Categorías", exact: true })).toBeVisible();
+        await expect(sheet.getByRole("link", { name: "Categorías", exact: true })).toHaveCount(0);
         await page.keyboard.press("Escape");
         await mobileNav(page).getByRole("link", { name: "Hogar", exact: true }).click();
         await expect(page).toHaveURL("/grupo");

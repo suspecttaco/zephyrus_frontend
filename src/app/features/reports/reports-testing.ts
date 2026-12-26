@@ -17,7 +17,6 @@ import { ModalSession } from "@app/shared/modal/modal-session";
 import { query, spacedText } from "@app/testing/dom";
 import { BudgetFormDialogComponent } from "./budget-form-dialog.component";
 import { BUDGETS_ROUTES } from "./budgets.routes";
-import { CATEGORIES_ROUTES } from "./categories.routes";
 import { REPORTS_ROUTES } from "./reports.routes";
 
 export const API = "/api/v1";
@@ -92,7 +91,6 @@ export async function setup(options: SetupOptions = {}) {
             provideRouter([
                 { path: "presupuestos", children: BUDGETS_ROUTES },
                 { path: "reportes", children: REPORTS_ROUTES },
-                { path: "categorias", children: CATEGORIES_ROUTES },
                 { path: "grupo", children: [] },
             ]),
             provideHttpClient(withInterceptors([recorder, errorInterceptor])),

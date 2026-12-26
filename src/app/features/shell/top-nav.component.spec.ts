@@ -89,7 +89,6 @@ describe("TopNavComponent", () => {
         "/inversiones",
         "/presupuestos",
         "/reportes",
-        "/categorias",
         "/actividad",
     ])("%s ilumina «Hogar» y no «Pagos»", async (url) => {
         const { link, root } = await setup(url);

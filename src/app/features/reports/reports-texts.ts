@@ -1,10 +1,7 @@
 import type { ValidationMessageSet } from "@app/core/api";
 import { formatMoney } from "@app/shared";
 
-export const REPORTS_LIMITS = { categoryName: 200, search: 100 } as const;
-
 const amountInvalid = () => `Escribe un límite válido, mayor a ${formatMoney(0)}.`;
-const NAME_TOO_LONG = "El nombre puede tener hasta 200 caracteres.";
 
 function plural(count: number, one: string, many: string): string {
     return count === 1 ? `1 ${one}` : `${String(count)} ${many}`;
@@ -14,7 +11,6 @@ export const REPORTS_TEXTS = {
     routeTitles: {
         budgets: "Presupuestos · Zephyrus",
         reports: "Reportes · Zephyrus",
-        categories: "Categorías · Zephyrus",
     },
     working: "Procesando…",
     you: "Tú",
@@ -32,14 +28,10 @@ export const REPORTS_TEXTS = {
         budgetsHelp: "Lo que el hogar planea gastar por categoría y cuánto lleva consumido.",
         reportsTitle: "Reportes",
         reportsHelp: "Cifras del hogar y las tuyas, con gráficas y exportación del informe.",
-        categoriesTitle: "Categorías",
-        categoriesHelp: "Las categorías con que se clasifican los gastos del hogar y los presupuestos.",
         tabsLabel: "Vistas de presupuestos y reportes",
         tabBudgets: "Presupuestos",
         tabReports: "Reportes",
-        tabCategories: "Categorías",
         registerBudget: "Nuevo presupuesto",
-        newCategory: "Nueva categoría",
         readOnlyNote: "Tu rol en este hogar es de solo lectura.",
         noHouseTitle: "Todavía no tienes un hogar",
         noHouseMessage: "Crea un grupo o pide que te agreguen a uno para ver presupuestos y reportes del hogar.",
@@ -116,41 +108,6 @@ export const REPORTS_TEXTS = {
     unknown: {
         message: "No pudimos confirmar si se guardó. Revisa tus presupuestos antes de reintentar.",
         review: "Revisar",
-    },
-
-    categories: {
-        tabsLabel: "Vistas de presupuestos y reportes",
-        region: "Categorías del hogar",
-        searchLabel: "Buscar categoría",
-        searchPlaceholder: "Buscar por nombre…",
-        searchTooLong: "La búsqueda puede tener hasta 100 caracteres.",
-        listRegion: "Categorías",
-        created: (date: string) => `Alta: ${date}`,
-        empty: "No hay categorías que coincidan.",
-        emptyMessage: "Prueba con otra búsqueda.",
-        clearSearch: "Quitar búsqueda",
-        sharedNote: "Las categorías son comunes a todos los hogares.",
-        adminOnly: "Solo la administración del sistema gestiona las categorías.",
-        total: (count: number) => plural(count, "categoría", "categorías"),
-        paginationLabel: "Páginas de categorías",
-        rename: "Renombrar",
-        remove: "Eliminar",
-        nameLabel: "Nombre",
-        nameRequired: "Escribe un nombre.",
-        nameTooLong: NAME_TOO_LONG,
-        createTitle: "Nueva categoría",
-        renameTitle: "Renombrar categoría",
-        save: "Guardar",
-        createdOk: "Categoría creada.",
-        renamed: "Categoría renombrada.",
-        removed: "Categoría eliminada.",
-        duplicate: "Ya existe una categoría con ese nombre.",
-        inUse: "No se puede eliminar: la categoría se usa en gastos o en presupuestos.",
-        gone: "La categoría ya no existe.",
-        noPermission: "Solo la administración del sistema gestiona las categorías.",
-        removeTitle: (name: string) => `¿Eliminar «${name}»?`,
-        removeMessage: "Solo se pueden eliminar categorías sin gastos ni presupuestos.",
-        removeConfirm: "Eliminar",
     },
 
     reports: {
@@ -340,11 +297,6 @@ export const REPORTS_MESSAGES: ValidationMessageSet = {
             required: REPORTS_TEXTS.form.dateRequired,
             invalid_format: REPORTS_TEXTS.form.dateRequired,
         },
-        name: {
-            required: REPORTS_TEXTS.categories.nameRequired,
-            min_length: REPORTS_TEXTS.categories.nameRequired,
-            max_length: NAME_TOO_LONG,
-        },
     },
     fieldFallbacks: {
         categoryId: REPORTS_TEXTS.form.categoryRequired,
@@ -353,6 +305,5 @@ export const REPORTS_MESSAGES: ValidationMessageSet = {
         },
         periodStart: REPORTS_TEXTS.form.dateRequired,
         periodEnd: REPORTS_TEXTS.form.dateRequired,
-        name: REPORTS_TEXTS.categories.nameRequired,
     },
 };

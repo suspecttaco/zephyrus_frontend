@@ -3,7 +3,7 @@ import { AuthService } from "@app/core/auth";
 import { Block } from "@app/shared";
 import { Subject, takeUntil } from "rxjs";
 import { CategoriesApi } from "./categories-api.service";
-import type { CategoryPage } from "./reports-model";
+import type { CategoryPage } from "./category-model";
 
 export interface CategoryQuery {
     page: number;

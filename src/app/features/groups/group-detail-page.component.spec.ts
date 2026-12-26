@@ -35,6 +35,7 @@ interface Options {
     members?: Member[];
     id?: string;
     phone?: boolean;
+    fragment?: string;
 }
 
 async function setup(options: Options = {}) {
@@ -46,7 +47,7 @@ async function setup(options: Options = {}) {
                 ...["gastos-grupo", "balances", "deudas", "prestamos", "inversiones", "presupuestos", "listas"].map(
                     (path) => ({ path, children: [] }),
                 ),
-                ...["actividad", "reportes", "categorias"].map((path) => ({ path, children: [] })),
+                ...["actividad", "reportes"].map((path) => ({ path, children: [] })),
                 { path: "grupo/:id", component: GroupDetailPageComponent },
             ]),
             ...baseProviders(
@@ -61,7 +62,9 @@ async function setup(options: Options = {}) {
     const harness = await RouterTestingHarness.create();
     document.body.append(harness.fixture.nativeElement as HTMLElement);
     const http = TestBed.inject(HttpTestingController);
-    await harness.navigateByUrl(`/grupo/${options.id ?? GROUP_ID}`);
+    await harness.navigateByUrl(
+        `/grupo/${options.id ?? GROUP_ID}${options.fragment === undefined ? "" : `#${options.fragment}`}`,
+    );
     const el = harness.fixture.nativeElement as HTMLElement;
     return { harness, http, el, confirm, fixture: harness.fixture, router: TestBed.inject(Router) };
 }
@@ -684,11 +687,10 @@ describe("GroupDetailPageComponent: enlaces a las secciones del grupo", () => {
         ["view-lists", "Ver listas compartidas", "/listas"],
         ["view-activity", "Ver actividad", "/actividad"],
         ["view-reports", "Ver reportes", "/reportes"],
-        ["view-categories", "Ver categorías", "/categorias"],
     ];
     const pills = (env: Env) => [...env.el.querySelectorAll("a[data-testid^='view-']")];
 
-    it("escritorio: los diez enlaces van en la fila de metadatos, en orden, con sus textos, destinos y iconos de 16 px", async () => {
+    it("escritorio: los nueve enlaces van en la fila de metadatos, en orden, con sus textos, destinos y iconos de 16 px", async () => {
         const env = await open();
         expect(
             pills(env).map((a) => [a.getAttribute("data-testid"), spacedText(a).trim(), a.getAttribute("href")]),
@@ -721,7 +723,7 @@ describe("GroupDetailPageComponent: enlaces a las secciones del grupo", () => {
             "3 miembros",
             "Activo",
             "Ver gastos del grupo",
-            "Ver categorías",
+            "Ver reportes",
             "Administrador",
             "Creado el",
         ].map((part) => text.indexOf(part));
@@ -745,14 +747,14 @@ describe("GroupDetailPageComponent: enlaces a las secciones del grupo", () => {
                 expect(chip.classList.contains(name), name).toBe(true);
             }
         }
-        expect(pills(env)).toHaveLength(10);
+        expect(pills(env)).toHaveLength(9);
         expect(env.el.querySelector("[data-testid='group-meta']")).toBeNull();
         expect(query(env.el, "section[aria-labelledby='group-members']")).toBeDefined();
     });
 
-    it("sin el rol de administrador los diez enlaces siguen visibles (son de lectura)", async () => {
+    it("sin el rol de administrador los nueve enlaces siguen visibles (son de lectura)", async () => {
         const env = await open({ me: REA_ID, members: trio() });
-        expect(pills(env)).toHaveLength(10);
+        expect(pills(env)).toHaveLength(9);
     });
 
     it.each(EXPECTED.map(([testId]) => testId))(
@@ -813,5 +815,121 @@ describe("GroupDetailPageComponent: refresco por el modal", () => {
         await settle(env.fixture);
         env.http.expectNone(MEMBERS_URL);
         env.http.expectNone(`${GROUPS_URL}/${GROUP_ID}`);
+    });
+});
+
+describe("GroupDetailPageComponent: sección de categorías", () => {
+    const section = (env: Env) => env.el.querySelector("zx-group-categories");
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+    let scrolls: [Element, unknown][] = [];
+
+    beforeEach(() => {
+        scrolls = [];
+        Element.prototype.scrollIntoView = function (this: Element, options?: unknown) {
+            scrolls.push([this, options]);
+        };
+    });
+
+    afterEach(() => {
+        if (original === undefined) {
+            Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+        } else {
+            Object.defineProperty(Element.prototype, "scrollIntoView", original);
+        }
+    });
+
+    it.each(["MEMBER", "READER", "HOUSEHOLD_ADMIN"] as const)(
+        "va después de «Miembros» para el rol %s y no hay pill «Ver categorías»",
+        async (role) => {
+            const env = await open({ role });
+            const members = query(env.el, "section[aria-labelledby='group-members']");
+            expect(members.nextElementSibling).toBe(section(env));
+            expect(env.el.textContent).not.toContain("Ver categorías");
+            expect(scrolls).toEqual([]);
+        },
+    );
+
+    it("no se muestra mientras el grupo carga ni si el grupo no existe", async () => {
+        const env = await setup();
+        env.fixture.detectChanges();
+        expect(section(env)).toBeNull();
+        const gone = failure(404, "not_found");
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(gone.body, gone.init);
+        env.http.expectOne(MEMBERS_URL).flush(gone.body, gone.init);
+        await settle(env.fixture);
+        expect(section(env)).toBeNull();
+        env.http.expectNone((r) => r.url.endsWith("/categoriagastos"));
+    });
+
+    const CATEGORIES = { data: [], page: 1, limit: 20, total: 0, totalPages: 0 };
+    const categoriesRequest = (env: Env) => env.http.expectOne((r) => r.url.endsWith("/categoriagastos"));
+
+    async function arrive(env: Env, first: "members" | "categories"): Promise<void> {
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(group());
+        await settle(env.fixture);
+        const members = env.http.expectOne(MEMBERS_URL);
+        const categories = categoriesRequest(env);
+        const steps = [
+            () => {
+                members.flush({ data: trio() });
+            },
+            () => {
+                categories.flush(CATEGORIES);
+            },
+        ];
+        if (first === "categories") {
+            steps.reverse();
+        }
+        steps[0]?.();
+        await settle(env.fixture);
+        expect(scrolls).toEqual([]);
+        steps[1]?.();
+        await settle(env.fixture);
+    }
+
+    it.each(["members", "categories"] as const)(
+        "con el fragmento desplaza una sola vez, cuando han resuelto los dos (primero %s)",
+        async (first) => {
+            const env = await setup({ fragment: "categorias" });
+            await arrive(env, first);
+            expect(scrolls).toEqual([[query(env.el, "#categorias"), { behavior: "smooth" }]]);
+        },
+    );
+
+    it("si miembros o categorías fallan, desplaza igualmente", async () => {
+        const env = await setup({ fragment: "categorias" });
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(group());
+        await settle(env.fixture);
+        const down = failure(500, "internal_server_error");
+        env.http.expectOne(MEMBERS_URL).flush(down.body, down.init);
+        categoriesRequest(env).flush(down.body, down.init);
+        await settle(env.fixture);
+        expect(scrolls).toHaveLength(1);
+    });
+
+    it("si la persona ya se desplazó no le mueve la vista", async () => {
+        vi.stubGlobal("scrollY", 120);
+        const env = await setup({ fragment: "categorias" });
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(group());
+        await settle(env.fixture);
+        env.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+        categoriesRequest(env).flush(CATEGORIES);
+        await settle(env.fixture);
+        expect(scrolls).toEqual([]);
+        vi.unstubAllGlobals();
+    });
+
+    it("con movimiento reducido el desplazamiento no se anima", async () => {
+        vi.stubGlobal("matchMedia", () => ({
+            matches: true,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+        }));
+        const env = await setup({ fragment: "categorias" });
+        await arrive(env, "members");
+        expect(scrolls.map(([, options]) => options)).toEqual([{ behavior: "auto" }]);
+        vi.unstubAllGlobals();
     });
 });

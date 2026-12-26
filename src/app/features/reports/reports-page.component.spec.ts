@@ -44,7 +44,6 @@ describe("ReportsPage: marco, periodo y pestañas (R8)", () => {
         expect([...env.el.querySelectorAll("[role='tab']")].map((t) => text(t))).toEqual([
             "Presupuestos",
             "Reportes",
-            "Categorías",
             "Mensual",
             "Balance",
             "Distribución",
