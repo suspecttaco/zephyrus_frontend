@@ -283,7 +283,7 @@ export class AccountsPageComponent {
         onModalOutcome(["account-saved", "card-paid"], (event) => {
             void this.reload(event.id);
         });
-        onModalOutcome(["movement-saved", "movement-removed", "recurring-confirmed"], () => {
+        onModalOutcome(["movement-saved", "movement-removed", "purchase-created", "recurring-confirmed"], () => {
             void this.refreshBalances();
         });
     }

@@ -7,6 +7,7 @@ export interface AccountSeed {
     creditLimitInCents?: number;
     cutOffDay?: number;
     paymentDueDays?: number;
+    cutOffDayPurchaseCycle?: "NEXT" | "CLOSING";
 }
 
 export interface SeededAccount {
@@ -114,7 +115,6 @@ export interface AccountsApiSession {
     addMovement(accountId: string, seed: MovementSeed): Promise<void>;
     tryMovement(accountId: string, data: object): Promise<RawResponse>;
     createInstallment(seed: InstallmentSeed): Promise<SeededInstallment>;
-    payInstallment(id: string): Promise<SeededInstallment>;
     advanceInstallments(id: string, body: { count: number } | { amountInCents: number }): Promise<SeededInstallment>;
     cancelInstallment(id: string): Promise<SeededInstallment>;
     tryInstallment(data: object): Promise<RawResponse>;
@@ -161,13 +161,6 @@ export async function accountsApi(request: APIRequestContext, user: TestUser): P
                 throw new Error(`No se pudo preparar la compra a plazos: HTTP ${String(response.status())}`);
             }
             return (await response.json()) as SeededInstallment;
-        },
-        async payInstallment(id) {
-            const response = await request.post(`/api/v1/compras-plazos/${id}/pagar`, { headers, data: {} });
-            if (response.status() !== 200) {
-                throw new Error(`No se pudo pagar la mensualidad: HTTP ${String(response.status())}`);
-            }
-            return ((await response.json()) as { purchase: SeededInstallment }).purchase;
         },
         async advanceInstallments(id, body) {
             const response = await request.post(`/api/v1/compras-plazos/${id}/adelantar`, { headers, data: body });

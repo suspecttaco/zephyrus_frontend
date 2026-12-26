@@ -8,7 +8,6 @@ import {
     fromCardState,
     statusMeta,
     STATUS_PILL_CLASSES,
-    type CycleConflict,
     type InstallmentPurchase,
 } from "../installments/installment-model";
 import { INSTALLMENT_TEXTS } from "../installments/installments-texts";
@@ -90,7 +89,6 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
                     [inline]="true"
                     [purchase]="purchase()"
                     [cardName]="cardName()"
-                    [cycleConflict]="cycleConflict()"
                     [canWrite]="canWrite()"
                     (changed)="changed.emit($event)"
                     (gone)="gone.emit()"
@@ -137,7 +135,6 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
                 [pill]="true"
                 [purchase]="purchase()"
                 [cardName]="cardName()"
-                [cycleConflict]="cycleConflict()"
                 [canWrite]="canWrite()"
                 (changed)="changed.emit($event)"
                 (gone)="gone.emit()"
@@ -148,7 +145,6 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 export class CardInstallmentItemComponent {
     readonly purchase = input.required<InstallmentPurchase>();
     readonly cardName = input.required<string>();
-    readonly cycleConflict = input<CycleConflict | null>(null);
     readonly canWrite = input(false);
     readonly changed = output<InstallmentPurchase>();
     readonly gone = output();

@@ -21,7 +21,7 @@ import { chargedDebt, TYPE_ICONS, TYPE_LABELS, usagePercent, type AccountSummary
 import { ACCOUNT_TEXTS } from "../accounts-texts";
 import { owedOf } from "../own-vs-owed";
 import { CardStatementComponent } from "./card-statement.component";
-import { cutOffChip, installmentsUpToFollowingCutOff, plainMoney, type StatementView } from "./card-model";
+import { cutOffChip, plainMoney, type StatementView } from "./card-model";
 import { ownCycleShare, type CycleOwed } from "./card-own-share";
 import { CardTabsComponent } from "./card-tabs.component";
 import { CARD_TEXTS } from "./card-texts";
@@ -495,14 +495,7 @@ export class CardHeaderComponent {
         return percent >= 100 ? "bg-error" : percent >= WARNING_PERCENT ? "bg-warning" : "bg-primary";
     });
     protected readonly owed = computed(() => owedOf(this.data().owedToMeInCents));
-    protected readonly nextInstallments = computed(() =>
-        installmentsUpToFollowingCutOff(
-            this.data().pendingInstallments,
-            this.data().nextCutOffDate,
-            this.data().cutOffDay,
-            this.data().nextInstallmentsTotalInCents,
-        ),
-    );
+    protected readonly nextInstallments = computed(() => this.data().nextInstallmentsTotalInCents);
     protected readonly own = computed(() => {
         const owed = this.cycleOwed();
         return owed === null ? null : ownCycleShare(this.data().balanceInCents, owed);

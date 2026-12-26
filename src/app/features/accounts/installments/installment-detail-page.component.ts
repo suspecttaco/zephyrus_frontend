@@ -12,21 +12,17 @@ import {
     formatMoney,
     modalLink,
     MoneyPipe,
-    NOW,
-    TIME_ZONE,
-    todayCivil,
     ValueFlashDirective,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
-import type { AccountSummary } from "../account-model";
+import type { Account } from "../account-model";
 import { AccountsApi } from "../accounts-api.service";
-import { cycleLegendId, InstallmentActionsComponent } from "./installment-actions.component";
+import { InstallmentActionsComponent } from "./installment-actions.component";
 import { InstallmentCalendarComponent } from "./installment-calendar.component";
 import { InstallmentDetailSkeletonComponent } from "./installment-detail-skeleton.component";
 import {
     coveredCount,
     coveredPercent,
-    cycleChargeConflict,
     statusMeta,
     STATUS_PILL_CLASSES,
     type InstallmentPurchase,
@@ -168,7 +164,6 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
                         [detail]="true"
                         [purchase]="data"
                         [cardName]="cardName()"
-                        [cycleConflict]="cycleConflict()"
                         [canWrite]="canWrite()"
                         (changed)="onChanged($event)"
                         (gone)="onGone()"
@@ -178,18 +173,6 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
                                 <span class="font-label text-label-lg">{{ texts.nextChargeTitle }}:</span>
                                 {{ date | zxDate: "short" }} · {{ nextAmount() }}
                             </p>
-                            @if (cycleConflict(); as reason) {
-                                @for (key of [reason]; track key) {
-                                    <p
-                                        class="zx-content-in font-label text-label-sm tabular-nums text-on-surface-variant"
-                                        [id]="legendId()"
-                                        [attr.data-reason]="key"
-                                        data-testid="cycle-legend"
-                                    >
-                                        {{ texts.cycleConflictLegend(key, date | zxDate: "short") }}
-                                    </p>
-                                }
-                            }
                         }
                     </zx-installment-actions>
                     @if (canWrite()) {
@@ -211,7 +194,7 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
                 }
             </section>
 
-            @if (summaryFailed()) {
+            @if (cardFailed()) {
                 <zx-alert variant="warning">{{ texts.summaryFailed }}</zx-alert>
             }
 
@@ -219,7 +202,8 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
                 style="--zx-index: 2"
                 class="zx-item-in"
                 [purchase]="data"
-                [cutOffDay]="summary()?.cutOffDay ?? null"
+                [cutOffDay]="card()?.cutOffDay ?? null"
+                [cycle]="card()?.cutOffDayPurchaseCycle ?? 'NEXT'"
             />
 
             <div>
@@ -240,12 +224,10 @@ export class InstallmentDetailPageComponent {
     private readonly accounts = inject(AccountsApi);
     private readonly auth = inject(AuthService);
     private readonly router = inject(Router);
-    private readonly now = inject(NOW);
-    private readonly timeZone = inject(TIME_ZONE);
     private readonly origin = inject(Location).getState() as { origen?: string; cuenta?: string } | null;
     private readonly params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
     private attempt = 0;
-    private summaryAttempt = 0;
+    private cardAttempt = 0;
 
     protected readonly texts = INSTALLMENT_TEXTS;
     protected readonly backClasses = BACK;
@@ -256,9 +238,9 @@ export class InstallmentDetailPageComponent {
     protected readonly debtLinkClasses = DEBT_LINK;
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly purchase = signal<InstallmentPurchase | null>(null);
-    protected readonly summary = signal<AccountSummary | null>(null);
+    protected readonly card = signal<Account | null>(null);
     protected readonly error = signal<unknown>(null);
-    protected readonly summaryFailed = signal(false);
+    protected readonly cardFailed = signal(false);
 
     protected readonly canWrite = computed(() => this.auth.role() !== "READER");
     protected readonly notFound = computed(() => {
@@ -267,8 +249,7 @@ export class InstallmentDetailPageComponent {
     });
     protected readonly status = computed(() => statusMeta(this.purchase()?.status ?? "ACTIVE"));
     protected readonly statusClasses = computed(() => STATUS_PILL_CLASSES[this.purchase()?.status ?? "ACTIVE"]);
-    protected readonly legendId = computed(() => cycleLegendId(this.purchase()?.id ?? ""));
-    protected readonly cardName = computed(() => this.summary()?.name ?? INSTALLMENT_TEXTS.cardFallback);
+    protected readonly cardName = computed(() => this.card()?.name ?? INSTALLMENT_TEXTS.cardFallback);
     protected readonly covered = computed(() => {
         const data = this.purchase();
         return data === null ? 0 : coveredCount(data);
@@ -279,15 +260,6 @@ export class InstallmentDetailPageComponent {
     });
     protected readonly partial = computed(() => formatMoney(this.purchase()?.partialPaidInCents ?? 0));
     protected readonly nextAmount = computed(() => formatMoney(this.purchase()?.nextChargeAmountInCents ?? 0));
-    protected readonly cycleConflict = computed(() => {
-        const data = this.purchase();
-        return data === null
-            ? null
-            : cycleChargeConflict(data, {
-                  cutOffDay: this.summary()?.cutOffDay,
-                  today: todayCivil(this.now(), this.timeZone),
-              });
-    });
     // Desde la pestaña de plazos de una tarjeta vuelve a esa pestaña; de cualquier otra parte, a la lista de tarjetas.
     protected readonly back = computed(() => {
         const card = this.origin?.origen === "tarjeta" ? this.origin.cuenta : undefined;
@@ -308,15 +280,15 @@ export class InstallmentDetailPageComponent {
         const current = ++this.attempt;
         this.error.set(null);
         this.purchase.set(null);
-        this.summary.set(null);
-        this.summaryFailed.set(false);
+        this.card.set(null);
+        this.cardFailed.set(false);
         try {
             const data = await firstValueFrom(this.installments.get(id));
             if (current !== this.attempt) {
                 return;
             }
             this.purchase.set(data);
-            await this.loadSummary(data.accountId);
+            await this.loadCard(data.accountId);
         } catch (error) {
             if (current === this.attempt) {
                 this.error.set(error);
@@ -326,24 +298,24 @@ export class InstallmentDetailPageComponent {
 
     protected onChanged(updated: InstallmentPurchase): void {
         this.purchase.set(updated);
-        void this.loadSummary(updated.accountId);
+        void this.loadCard(updated.accountId);
     }
 
     protected onGone(): void {
         void this.router.navigate(["/movimientos"], { queryParams: { vista: "plazos" }, replaceUrl: true });
     }
 
-    private async loadSummary(accountId: string): Promise<void> {
-        const current = ++this.summaryAttempt;
+    private async loadCard(accountId: string): Promise<void> {
+        const current = ++this.cardAttempt;
         try {
-            const data = await firstValueFrom(this.accounts.summary(accountId));
-            if (current === this.summaryAttempt) {
-                this.summary.set(data);
-                this.summaryFailed.set(false);
+            const data = await firstValueFrom(this.accounts.get(accountId));
+            if (current === this.cardAttempt) {
+                this.card.set(data);
+                this.cardFailed.set(false);
             }
         } catch {
-            if (current === this.summaryAttempt && this.summary() === null) {
-                this.summaryFailed.set(true);
+            if (current === this.cardAttempt && this.card() === null) {
+                this.cardFailed.set(true);
             }
         }
     }

@@ -33,7 +33,7 @@ export const CUTOFF_TEXTS = {
     cutOffInDays: (days: number) => `Faltan ${String(days)} días`,
     cutOffNoDeadline: (date: string) => `Corte ${date} · sin fecha límite de pago`,
     chargedDebt: "Deuda cargada",
-    installmentsAtCutOff: (amount: string) => `Mensualidades en el corte: ${amount}`,
+    installmentsAtCutOff: (amount: string) => `Mensualidades próximo corte: ${amount}`,
     usageLabel: (percent: number) => `Uso del límite (${String(percent)} %)`,
     viewCycle: "Ver ciclo",
     pay: "Pagar",
@@ -68,7 +68,7 @@ export const CUTOFF_TEXTS = {
     elementsCount: (count: number) => `${String(count)} ${plural(count, "elemento", "elementos")}`,
 
     projectedTitle: "Por cargar en este ciclo",
-    projectedNote: "Las mensualidades se cargan el día del corte y cuentan en el ciclo que cierra.",
+    projectedNote: "Las mensualidades se cargan al inicio de cada ciclo y cuentan en él.",
     projectedRegion: "Mensualidades y pagos por cargar",
     installmentOf: (number: number, total: number) => `Mensualidad ${String(number)} de ${String(total)}`,
     recurring: "Pago recurrente",
@@ -117,11 +117,11 @@ export const CUTOFF_TEXTS = {
     date: "Fecha",
     description: "Descripción",
     descriptionHint: "Opcional. Si la dejas vacía, la tarjeta registra su descripción habitual.",
-    reserveNotice: (amount: string) =>
-        `La reserva de ${amount} de tus compras a meses no se paga aquí: cada mensualidad se cobra completa en su corte.`,
+    reserveNotice: (amount: string, hasCutOff: boolean) =>
+        `La reserva de ${amount} de tus compras a meses no se paga aquí: cada mensualidad se carga completa ${hasCutOff ? "al inicio de su ciclo" : "en su fecha"}.`,
     noDebtTitle: "Esta tarjeta no tiene deuda cargada",
-    noDebtMessage:
-        "Los pagos se aplican al saldo ya cargado; las mensualidades de tus compras a meses se cobran solas en su corte.",
+    noDebtMessage: (hasCutOff: boolean) =>
+        `Los pagos se aplican al saldo ya cargado; las mensualidades de tus compras a meses se cargan solas ${hasCutOff ? "al inicio de cada ciclo" : "en su fecha"}.`,
     viewCycleLink: "Ver ciclo",
     noOriginTitle: "Necesitas una cuenta de débito o efectivo para pagar",
     noOriginMessage: "El pago sale de una cuenta de débito o de efectivo.",

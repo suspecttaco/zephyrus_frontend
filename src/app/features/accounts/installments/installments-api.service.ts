@@ -23,10 +23,6 @@ export class InstallmentsApi {
         return this.api.post("/compras-plazos", { body });
     }
 
-    pay(id: string) {
-        return this.api.post("/compras-plazos/{id}/pagar", { params: { path: { id } }, body: {} });
-    }
-
     advance(id: string, body: AdvanceInstallmentsBody) {
         return this.api.post("/compras-plazos/{id}/adelantar", { params: { path: { id } }, body });
     }

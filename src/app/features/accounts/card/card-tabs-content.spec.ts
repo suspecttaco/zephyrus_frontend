@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from "@angular/common
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
-import { ConfirmDialogService, ModalOutcome, NOW, TIME_ZONE } from "@app/shared";
+import { ConfirmDialogService, NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { creditAccount, creditSummary, ID } from "../account-fixtures";
 import { cycleView, movement, NOMINA_ID, payment, paymentPage } from "../cutoffs/cutoff-fixtures";
@@ -89,6 +89,9 @@ describe("CardCycleTabComponent", () => {
         ].map((node) => node.tagName.toLowerCase());
         expect(order).toEqual(["zx-card-cycle-summary", "zx-card-cycle-projected", "zx-card-cycle-movements"]);
         expect(el.querySelector("zx-card-cycle-projected")?.textContent).toContain("Por cargar en este ciclo");
+        expect(el.querySelector("zx-card-cycle-projected")?.textContent).toContain(
+            "Las mensualidades se cargan al inicio de cada ciclo y cuentan en él.",
+        );
     });
 
     it("la insignia del ciclo mide lo que su contenido y no se estira entre los botones", async () => {
@@ -311,16 +314,15 @@ describe("CardInstallmentsTabComponent", () => {
         }
     });
 
-    it("al crearse una compra desde el modal recarga la lista y avisa al detalle", async () => {
-        const { http, fixture, el, changed } = mount();
+    it("al cambiar el contador de recarga del detalle vuelve a pedir la lista", async () => {
+        const { http, fixture, el } = mount();
         http.expectOne((r) => r.url === `${API}/compras-plazos`).flush(page([]));
         await settle(fixture);
-        TestBed.inject(ModalOutcome).emit({ type: "purchase-created", id: "p-9" });
+        fixture.componentRef.setInput("reloadToken", 1);
         await settle(fixture);
         http.expectOne((r) => r.url === `${API}/compras-plazos`).flush(page([purchase({ id: "p-9" })]));
         await settle(fixture);
         expect(el.querySelectorAll("zx-card-installment-item")).toHaveLength(1);
-        expect(changed).toHaveLength(1);
     });
 
     it("un lector no ve «Nueva compra a plazos»", async () => {

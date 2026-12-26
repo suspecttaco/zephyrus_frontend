@@ -5,7 +5,6 @@ import { compareExpenseRejections, readExpenseRejectionMessages } from "./expens
 
 const BACKEND_FILE = resolve(import.meta.dirname, "../../backend/src/presentation/request-validation.ts");
 const HTTP_FILE = resolve(import.meta.dirname, "../../backend/src/presentation/http.ts");
-const PAY_INSTALLMENT_FILE = resolve(import.meta.dirname, "../../backend/src/application/use-cases/pay-installment.ts");
 const REJECTION_FILE = resolve(import.meta.dirname, "../src/app/core/api/expense-rejection.ts");
 const FIXTURE_FILE = resolve(import.meta.dirname, "../src/app/core/api/validation-messages.fixture.ts");
 
@@ -79,17 +78,7 @@ try {
     ]) {
         (text.includes("{n}") ? bounds : fixed).add(text);
     }
-    const paySource = await readFile(PAY_INSTALLMENT_FILE, "utf8");
-    const conflictBlock = /const CONFLICT_MESSAGES[^{]*\{([\s\S]*?)\n\}/.exec(paySource);
-    if (!conflictBlock) {
-        throw new Error("No se encontró CONFLICT_MESSAGES en pay-installment.ts");
-    }
-    const conflicts = [...conflictBlock[1].matchAll(/:\s*"([^"]*)"/g)].map((match) => match[1]);
-    if (conflicts.length === 0) {
-        throw new Error("CONFLICT_MESSAGES de pay-installment.ts no contiene mensajes");
-    }
     const backend = {
-        conflicts: [...new Set(conflicts)].sort(),
         fixed: [...fixed].sort(),
         bounds: [...bounds].sort(),
         units: [...new Set(unitLiterals(source))].sort(),
@@ -97,7 +86,6 @@ try {
 
     const fixture = await import(pathToFileURL(FIXTURE_FILE).href);
     const known = {
-        conflicts: [...fixture.BACKEND_INSTALLMENT_CONFLICT_MESSAGES].sort(),
         fixed: [...fixture.BACKEND_FIXED_MESSAGES].sort(),
         bounds: [...fixture.BACKEND_BOUND_TEMPLATES].sort(),
         units: [...fixture.BACKEND_BOUND_UNITS].sort(),
@@ -124,7 +112,7 @@ try {
         process.exit(1);
     }
     console.log(
-        `Catálogo de mensajes al día: ${String(backend.fixed.length)} fijos, ${String(backend.bounds.length)} con límite, ${String(backend.units.length)} unidades, ${String(backend.conflicts.length)} de conflicto de ciclo y ${String(Object.keys(rejections).length)} causas de rechazo de gastos.`,
+        `Catálogo de mensajes al día: ${String(backend.fixed.length)} fijos, ${String(backend.bounds.length)} con límite, ${String(backend.units.length)} unidades y ${String(Object.keys(rejections).length)} causas de rechazo de gastos.`,
     );
 } catch (error) {
     console.error(error instanceof Error ? error.message : error);

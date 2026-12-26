@@ -45,12 +45,26 @@ export function nextChargeAfter(day: number, previous: string): string {
     return civil(nextYear, nextMonth, Math.min(day, daysInMonth(nextYear, nextMonth)));
 }
 
-export function buildCalendar(purchase: SchedulePurchase, cutOffDay: number | null): CalendarRow[] {
+export type PurchaseCycle = "NEXT" | "CLOSING";
+
+// Misma regla que el backend: con CLOSING el ciclo abre al día siguiente del corte, con NEXT el propio día del corte.
+export function nextOpeningAfter(day: number, cycle: PurchaseCycle, previous: string): string {
+    return cycle === "CLOSING"
+        ? addCivilDays(nextChargeAfter(day, addCivilDays(previous, -1)), 1)
+        : nextChargeAfter(day, previous);
+}
+
+export function buildCalendar(
+    purchase: SchedulePurchase,
+    cutOffDay: number | null,
+    cycle: PurchaseCycle = "NEXT",
+): CalendarRow[] {
     const total = purchase.totalInstallments;
     const monthly = purchase.monthlyPaymentInCents;
     const firstAdvanced = total - purchase.advancedInstallments + 1;
     const active = purchase.status === "ACTIVE";
     const day = cutOffDay ?? (purchase.nextChargeDate ? Number(purchase.nextChargeDate.slice(8, 10)) : null);
+    const rule = cutOffDay === null ? "NEXT" : cycle;
     const rows: CalendarRow[] = [];
     let previousDate: string | null = null;
     for (let number = 1; number <= total; number++) {
@@ -66,7 +80,7 @@ export function buildCalendar(purchase: SchedulePurchase, cutOffDay: number | nu
             const date: string | null = first
                 ? purchase.nextChargeDate
                 : previousDate !== null && day !== null
-                  ? nextChargeAfter(day, previousDate)
+                  ? nextOpeningAfter(day, rule, previousDate)
                   : null;
             const partial = last ? purchase.partialPaidInCents : 0;
             rows.push({

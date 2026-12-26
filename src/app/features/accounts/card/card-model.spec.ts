@@ -1,4 +1,4 @@
-import { cutOffChip, installmentsUpToFollowingCutOff, plainMoney, statementView } from "./card-model";
+import { cutOffChip, plainMoney, statementView } from "./card-model";
 
 describe("cutOffChip", () => {
     it.each([
@@ -49,46 +49,5 @@ describe("statementView", () => {
             days: null,
             owes: false,
         });
-    });
-});
-
-describe("installmentsUpToFollowingCutOff", () => {
-    // Corte el 15: el próximo es 2027-01-15 y el siguiente 2027-02-15.
-    const sum = (dates: (string | null)[], api = 0) =>
-        installmentsUpToFollowingCutOff(
-            dates.map((nextChargeDate) => ({ nextChargeDate, nextChargeAmountInCents: 10_000 })),
-            "2027-01-15",
-            15,
-            api,
-        );
-
-    it("cuenta el cargo antes del corte y el del corte mismo", () => {
-        expect(sum(["2027-01-10", "2027-01-15"])).toBe(20_000);
-    });
-
-    it("cuenta el cargo del ciclo siguiente", () => {
-        expect(sum(["2027-02-15"])).toBe(10_000);
-    });
-
-    it("excluye el cargo posterior al ciclo siguiente", () => {
-        expect(sum(["2027-03-15"])).toBe(0);
-    });
-
-    it("omite las compras sin fecha", () => {
-        expect(sum([null, "2027-02-01"])).toBe(10_000);
-    });
-
-    it("suma varias compras una sola vez cada una", () => {
-        expect(sum(["2027-01-15", "2027-02-15", "2027-03-15"])).toBe(20_000);
-    });
-
-    it("sin compras es 0 y respeta el total de la API si es mayor", () => {
-        expect(sum([])).toBe(0);
-        expect(sum([null], 30_000)).toBe(30_000);
-    });
-
-    it("sin fecha o día de corte devuelve el total de la API", () => {
-        expect(installmentsUpToFollowingCutOff([], null, 15, 5_000)).toBe(5_000);
-        expect(installmentsUpToFollowingCutOff([], "2027-01-15", null, 5_000)).toBe(5_000);
     });
 });

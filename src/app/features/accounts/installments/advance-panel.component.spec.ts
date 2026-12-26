@@ -255,7 +255,7 @@ describe("AdvancePanelComponent: por monto", () => {
     it("con una sola mensualidad restante el modo por monto queda deshabilitado con su nota", () => {
         const { radio, text } = setup(purchase({ remainingInstallments: 1, paidInstallments: 5 }));
         expect(radio("Por monto")?.disabled).toBe(true);
-        expect(text()).toContain("Solo queda una mensualidad: usa «Pagar mensualidad» o adelanta por mensualidades.");
+        expect(text()).toContain("Solo queda una mensualidad: adelántala por mensualidades.");
     });
 
     it("el cambio de modo usa el indicador del segmentado y panes con animación solo tras el primer cambio", async () => {

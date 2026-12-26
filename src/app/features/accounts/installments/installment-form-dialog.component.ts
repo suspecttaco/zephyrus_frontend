@@ -84,7 +84,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
     ],
     host: { class: "block" },
     template: `
-        <zx-modal-frame [session]="session" [title]="texts.routeTitle" [subtitle]="texts.formSubtitle">
+        <zx-modal-frame [session]="session" [title]="texts.routeTitle" [subtitle]="subtitle()">
             @if (loadError() !== null) {
                 <zx-error-state [error]="loadError()" (retry)="load()" />
             } @else if (accounts() === null) {
@@ -391,6 +391,9 @@ export class InstallmentFormDialogComponent {
     // Abierta desde una tarjeta, esta viene elegida y no se muestra la lista de opciones.
     protected readonly fixedCard = computed(() => this.cards().find((a) => a.id === this.requestedCard) ?? null);
     private readonly selectedCard = computed(() => this.cards().find((a) => a.id === this.model().accountId) ?? null);
+    protected readonly subtitle = computed(() =>
+        this.selectedCard()?.cutOffDay ? INSTALLMENT_TEXTS.formSubtitleCycle : INSTALLMENT_TEXTS.formSubtitle,
+    );
     private readonly totalCents = computed(() => parseMoney(this.model().total));
     protected readonly monthly = computed(() => {
         const total = this.totalCents();

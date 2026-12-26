@@ -72,9 +72,9 @@ test.describe("cortes y pagos: lista", () => {
         await expect(row).toContainText("Visa");
         await expect(row).toContainText("Mañana");
         await expect(row).toContainText(/Corte \d{1,2} \p{L}+ · pago \d{1,2} \p{L}+/u);
-        await expect(row).toContainText("$1,200.00");
+        await expect(row).toContainText("$1,700.00");
         await expect(row).toContainText("Deuda cargada");
-        await expect(row).toContainText("Mensualidades en el corte: $500.00");
+        await expect(row).toContainText("Mensualidades próximo corte: $500.00");
         await expect(row.getByRole("progressbar")).toHaveAttribute("aria-label", /Uso del límite \(\d+ %\)/);
         await expect(page.getByText("Pagos · Fechas de corte")).toBeVisible();
         await expect(page.getByRole("heading", { name: "Próximos cortes por tarjeta", level: 2 })).toBeVisible();

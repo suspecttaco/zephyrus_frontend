@@ -144,10 +144,27 @@ afterEach(() => {
 });
 
 describe("InstallmentFormDialogComponent: textos y campos del diseño", () => {
+    const CYCLE = "La primera mensualidad se carga hoy y las demás al inicio de cada ciclo.";
+    const NO_CYCLE = "Reserva tu crédito y se cobra mes a mes.";
+
+    it("el subtítulo cambia según la tarjeta elegida tenga o no día de corte", async () => {
+        const view = await open({}, [
+            creditAccount({ id: "con", name: "Oro", cutOffDay: 18 }),
+            creditAccount({ id: "sin", name: "Azul", cutOffDay: null }),
+        ]);
+        expect(view.text()).toContain(NO_CYCLE);
+        view.pickCard("Oro");
+        expect(view.text()).toContain(CYCLE);
+        expect(view.text()).not.toContain(NO_CYCLE);
+        view.pickCard("Azul");
+        expect(view.text()).toContain(NO_CYCLE);
+        expect(view.text()).not.toContain(CYCLE);
+    });
+
     it("muestra título, subtítulo, campos con sus textos de ayuda, 6 mensualidades y solo las tarjetas de crédito", async () => {
         const view = await open();
         expect(query(view.el, "h2").textContent.trim()).toBe("Nueva compra a plazos");
-        expect(view.text()).toContain("Reserva tu crédito y se cobra mes a mes en cada corte.");
+        expect(view.text()).toContain("Reserva tu crédito y se cobra mes a mes.");
         expect(view.cards()).toHaveLength(2);
         expect(view.cards().map((card) => card.textContent.includes("Nómina"))).toEqual([false, false]);
         const first = view.cards()[0];

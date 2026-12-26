@@ -1,6 +1,12 @@
 import { advancedPurchase, cancelledPurchase, purchase, settledPurchase } from "./installment-fixtures";
 import type { InstallmentPurchase } from "./installment-model";
-import { buildCalendar, calendarWindow, nextChargeAfter, type CalendarRow } from "./installment-schedule";
+import {
+    buildCalendar,
+    calendarWindow,
+    nextChargeAfter,
+    nextOpeningAfter,
+    type CalendarRow,
+} from "./installment-schedule";
 
 const pendingSum = (rows: CalendarRow[]) =>
     rows
@@ -27,7 +33,41 @@ describe("nextChargeAfter", () => {
     });
 });
 
+describe("nextOpeningAfter", () => {
+    const chain = (day: number, cycle: "NEXT" | "CLOSING", first: string) => {
+        const second = nextOpeningAfter(day, cycle, first);
+        return [first, second, nextOpeningAfter(day, cycle, second)];
+    };
+
+    it.each([
+        ["NEXT", 18, ["2027-01-18", "2027-02-18", "2027-03-18"]],
+        ["CLOSING", 18, ["2027-01-19", "2027-02-19", "2027-03-19"]],
+        ["CLOSING", 31, ["2027-02-01", "2027-03-01", "2027-04-01"]],
+        ["NEXT", 31, ["2027-01-31", "2027-02-28", "2027-03-31"]],
+        ["NEXT", 29, ["2027-01-29", "2027-02-28", "2027-03-29"]],
+        ["NEXT", 30, ["2028-01-30", "2028-02-29", "2028-03-30"]],
+        ["CLOSING", 29, ["2028-01-30", "2028-03-01", "2028-03-30"]],
+        ["CLOSING", 30, ["2026-12-31", "2027-01-31", "2027-03-01"]],
+    ] as const)("%s con corte %i encadena las aperturas", (cycle, day, dates) => {
+        expect(chain(day, cycle, dates[0])).toEqual([...dates]);
+    });
+});
+
 describe("buildCalendar", () => {
+    it("con CLOSING las siguientes fechas son el día posterior a cada corte", () => {
+        const three = purchase({ totalInstallments: 3, remainingInstallments: 3, nextChargeDate: "2027-01-19" });
+        expect(buildCalendar(three, 18, "CLOSING").map((row) => row.date)).toEqual([
+            "2027-01-19",
+            "2027-02-19",
+            "2027-03-19",
+        ]);
+    });
+
+    it("sin día de corte la tarjeta no aplica el ciclo CLOSING", () => {
+        const two = purchase({ totalInstallments: 2, remainingInstallments: 2, nextChargeDate: "2027-01-19" });
+        expect(buildCalendar(two, null, "CLOSING").map((row) => row.date)).toEqual(["2027-01-19", "2027-02-19"]);
+    });
+
     it("la compra del 6 dic: cargada, próxima, por cargar con abono y tres adelantadas", () => {
         const rows = buildCalendar(advancedPurchase(), 15);
         expect(view(rows)).toEqual([

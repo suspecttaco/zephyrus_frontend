@@ -425,11 +425,11 @@ export class AllMovementsPageComponent {
             }
         });
         void this.loadAccounts();
-        onModalOutcome(["card-paid", "purchase-created"], () => {
+        onModalOutcome(["card-paid"], () => {
             void this.loadPlans(true);
         });
         // Quitar un movimiento ya recarga la lista desde `onRemove`; guardar llega desde el modal.
-        onModalOutcome(["movement-saved", "recurring-confirmed", "personal-debt-saved"], () => {
+        onModalOutcome(["movement-saved", "purchase-created", "recurring-confirmed", "personal-debt-saved"], () => {
             this.reloads.update((value) => value + 1);
             void this.loadPlans(true);
         });

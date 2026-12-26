@@ -10,13 +10,7 @@ import {
     ValueFlashDirective,
 } from "@app/shared";
 import { InstallmentActionsComponent } from "./installment-actions.component";
-import {
-    coveredCount,
-    coveredPercent,
-    statusMeta,
-    type CycleConflict,
-    type InstallmentPurchase,
-} from "./installment-model";
+import { coveredCount, coveredPercent, statusMeta, type InstallmentPurchase } from "./installment-model";
 import { INSTALLMENT_TEXTS } from "./installments-texts";
 
 @Component({
@@ -108,7 +102,6 @@ import { INSTALLMENT_TEXTS } from "./installments-texts";
                 <zx-installment-actions
                     [purchase]="purchase()"
                     [cardName]="cardName()"
-                    [cycleConflict]="cycleConflict()"
                     [canWrite]="canWrite()"
                     [pill]="true"
                     [inline]="true"
@@ -124,7 +117,6 @@ export class InstallmentCardComponent {
     readonly cardName = input.required<string>();
     // Solo la lista de todas las tarjetas dibuja la pastilla con el nombre de la tarjeta.
     readonly accountName = input<string | null>(null);
-    readonly cycleConflict = input<CycleConflict | null>(null);
     readonly canWrite = input(false);
     readonly changed = output<InstallmentPurchase>();
     readonly gone = output();

@@ -69,8 +69,3 @@ export function expandBackendMessages(): string[] {
     );
     return [...BACKEND_FIXED_MESSAGES, ...bounded];
 }
-
-export const BACKEND_INSTALLMENT_CONFLICT_MESSAGES: readonly string[] = [
-    "an installment of this purchase was already charged for the cycle that closes today",
-    "the installment of the current cycle is already charged",
-];

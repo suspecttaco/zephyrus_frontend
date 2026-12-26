@@ -1,12 +1,5 @@
 import { GENERIC_VALIDATION_MESSAGES, translateValidationMessage } from "@app/core/api";
-import { ApiError } from "@app/core/api";
-import { BACKEND_INSTALLMENT_CONFLICT_MESSAGES } from "@app/core/api/validation-messages.fixture";
-import {
-    conflictReasonOf,
-    CYCLE_CONFLICT_MESSAGES,
-    INSTALLMENT_MESSAGES,
-    INSTALLMENT_TEXTS,
-} from "./installments-texts";
+import { INSTALLMENT_MESSAGES, INSTALLMENT_TEXTS } from "./installments-texts";
 
 const t = (field: string, message: string) => translateValidationMessage(field, message, INSTALLMENT_MESSAGES);
 
@@ -23,11 +16,7 @@ describe("INSTALLMENT_TEXTS", () => {
         expect(INSTALLMENT_TEXTS.invalidCard).toBe("Elige una tarjeta de crédito válida.");
     });
 
-    it("las confirmaciones de pago y cancelación coinciden literalmente", () => {
-        expect(INSTALLMENT_TEXTS.payTitle(2, 6)).toBe("Pagar la mensualidad 2 de 6");
-        expect(INSTALLMENT_TEXTS.payMessage("$500.00", "Oro", "Refrigerador")).toBe(
-            "Se cargará $500.00 a «Oro» como un egreso por la mensualidad de este ciclo de «Refrigerador». Esta acción no se puede deshacer.",
-        );
+    it("la confirmación de cancelación y los avisos del adelanto coinciden literalmente", () => {
         expect(INSTALLMENT_TEXTS.cancelTitle("Refrigerador")).toBe("¿Cancelar «Refrigerador»?");
         expect(INSTALLMENT_TEXTS.cancelMessage("Oro", "Refrigerador")).toBe(
             "Se libera el crédito reservado y se abona a «Oro» lo ya cargado o adelantado con un movimiento «Reembolso: Refrigerador». Los cargos hechos no se borran. Esta acción no se puede deshacer.",
@@ -39,6 +28,14 @@ describe("INSTALLMENT_TEXTS", () => {
             "Ya no puedes adelantar tanto: quedan 3 mensualidades por cargar.",
         );
         expect(INSTALLMENT_TEXTS.advanceConflict(1)).toContain("queda 1 mensualidad");
+    });
+
+    it("el subtítulo del alta y el monto con una sola mensualidad hablan del cargo al inicio del ciclo", () => {
+        expect(INSTALLMENT_TEXTS.formSubtitleCycle).toBe(
+            "La primera mensualidad se carga hoy y las demás al inicio de cada ciclo.",
+        );
+        expect(INSTALLMENT_TEXTS.formSubtitle).toBe("Reserva tu crédito y se cobra mes a mes.");
+        expect(INSTALLMENT_TEXTS.onlyOneLeft).toBe("Solo queda una mensualidad: adelántala por mensualidades.");
     });
 
     it("pluraliza avisos y contadores", () => {
@@ -73,47 +70,5 @@ describe("INSTALLMENT_MESSAGES", () => {
     it("lo no listado cae al texto genérico y las claves extra a «no se reconoce»", () => {
         expect(t("amountInCents", "Invalid format.")).toBe(GENERIC_VALIDATION_MESSAGES.invalid_format);
         expect(t("extra", "Unknown field.")).toBe(GENERIC_VALIDATION_MESSAGES.unknown_field);
-    });
-});
-
-describe("motivo del 409 de pagar", () => {
-    const conflict = (field: string, message: string, status = 409) =>
-        new ApiError(status, "conflict", "x", [{ field, message }]);
-
-    it("el catálogo del cliente cubre exactamente los mensajes vigilados del backend", () => {
-        expect(Object.keys(CYCLE_CONFLICT_MESSAGES).sort()).toEqual([...BACKEND_INSTALLMENT_CONFLICT_MESSAGES].sort());
-    });
-
-    it.each([
-        ["the installment of the current cycle is already charged", "CYCLE_CHARGED"],
-        [
-            "an installment of this purchase was already charged for the cycle that closes today",
-            "CHARGED_FOR_CLOSING_CYCLE",
-        ],
-    ])("%s → %s", (message, reason) => {
-        expect(conflictReasonOf(conflict("installmentPurchase", message))).toBe(reason);
-    });
-
-    it.each([
-        ["campo distinto", conflict("other", "the installment of the current cycle is already charged")],
-        ["mensaje desconocido", conflict("installmentPurchase", "new")],
-        [
-            "otro estado",
-            conflict("installmentPurchase", "the installment of the current cycle is already charged", 400),
-        ],
-        ["sin details", new ApiError(409, "conflict", "x")],
-        ["no es ApiError", new Error("x")],
-    ])("%s → null", (_name, error) => {
-        expect(conflictReasonOf(error)).toBeNull();
-    });
-
-    it("leyenda y aviso por motivo", () => {
-        expect(INSTALLMENT_TEXTS.cycleConflictLegend("CYCLE_CHARGED", "15 ene 2027")).toBe(
-            "La mensualidad de este ciclo ya está cargada. Próximo cargo: 15 ene 2027.",
-        );
-        expect(INSTALLMENT_TEXTS.cycleConflictLegend("CHARGED_FOR_CLOSING_CYCLE", "18 feb 2027")).toBe(
-            "Hoy es día de corte y ya se cargó una mensualidad del ciclo que cierra hoy. Próximo cargo: 18 feb 2027.",
-        );
-        expect(INSTALLMENT_TEXTS.cycleConflictNotice("CYCLE_CHARGED")).toBe(INSTALLMENT_TEXTS.cycleAlreadyCharged);
     });
 });

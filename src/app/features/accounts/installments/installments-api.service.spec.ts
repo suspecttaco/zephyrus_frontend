@@ -60,12 +60,9 @@ describe("InstallmentsApi", () => {
         expect(req.request.body).toEqual(body);
     });
 
-    it("pay y cancel envían POST con cuerpo vacío a sus rutas en español", () => {
+    it("cancel envía POST con cuerpo vacío a su ruta en español y no existe llamada de pago", () => {
         const { api, http } = setup();
-        api.pay(PURCHASE_ID).subscribe();
-        const pay = http.expectOne(`${BASE}/${PURCHASE_ID}/pagar`);
-        expect(pay.request.method).toBe("POST");
-        expect(pay.request.body).toEqual({});
+        expect("pay" in api).toBe(false);
         api.cancel(PURCHASE_ID).subscribe();
         const cancel = http.expectOne(`${BASE}/${PURCHASE_ID}/cancelar`);
         expect(cancel.request.method).toBe("POST");

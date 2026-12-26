@@ -226,12 +226,28 @@ describe("PaymentFormDialogComponent: textos y campos del diseño", () => {
     it("la nota de la reserva aparece solo con installmentDebtInCents > 0", async () => {
         const reserved = await open();
         expect(reserved.text()).toContain(
-            "La reserva de $3,000.00 de tus compras a meses no se paga aquí: cada mensualidad se cobra completa en su corte.",
+            "La reserva de $3,000.00 de tus compras a meses no se paga aquí: cada mensualidad se carga completa al inicio de su ciclo.",
         );
         TestBed.resetTestingModule();
         document.body.replaceChildren();
         const plain = await open(undefined, { summary: { ...VISA_SUMMARY, installmentDebtInCents: 0 } });
         expect(plain.text()).not.toContain("La reserva de");
+    });
+
+    it("sin día de corte la nota de la reserva y el vacío hablan de la fecha de cada mensualidad", async () => {
+        const reserved = await open(undefined, { summary: { ...VISA_SUMMARY, cutOffDay: null } });
+        expect(reserved.text()).toContain("cada mensualidad se carga completa en su fecha.");
+        TestBed.resetTestingModule();
+        document.body.replaceChildren();
+        const empty = await open(undefined, { summary: { ...VISA_SUMMARY, balanceInCents: 0, cutOffDay: null } });
+        expect(empty.text()).toContain("las mensualidades de tus compras a meses se cargan solas en su fecha.");
+    });
+
+    it("con día de corte el vacío dice que las mensualidades se cargan al inicio de cada ciclo", async () => {
+        const view = await open(undefined, { summary: { ...VISA_SUMMARY, balanceInCents: 0, cutOffDay: 18 } });
+        expect(view.text()).toContain(
+            "Los pagos se aplican al saldo ya cargado; las mensualidades de tus compras a meses se cargan solas al inicio de cada ciclo.",
+        );
     });
 
     it("no trae vista previa del pago ni lista de tarjetas: la tarjeta es la de la ruta", async () => {

@@ -7,7 +7,7 @@ import { expectTouchTarget } from "./support/geometry";
 
 type Request = Parameters<typeof registerViaApi>[0];
 
-// El corte nunca cae hoy: estos casos prueban la ventana de pago de un día cualquiera; el día del corte tiene su propio archivo (pay-installment-on-cutoff-day.e2e.ts).
+// El corte nunca cae hoy: el alta en el día del corte tiene su propio archivo (installments-cycle-start.e2e.ts).
 const cutOffDay = () => (Number(civilToday().slice(-2)) === 10 ? 11 : 10);
 
 async function start(page: Page, request: Request) {
@@ -141,6 +141,9 @@ test.describe("compras a plazos: alta", () => {
         await expect(months(page)).toHaveValue("6");
         const summary = page.getByTestId("live-summary");
         await expect(summary).toContainText("Escribe el monto para ver la mensualidad.");
+        await expect(
+            dialog(page).getByText("La primera mensualidad se carga hoy y las demás al inicio de cada ciclo."),
+        ).toBeVisible();
         await page.getByLabel("Descripción").fill("Refrigerador");
         await page.getByLabel("Monto total").fill("3,000");
         await expect(summary).toContainText("6 mensualidades de $500.00");
@@ -161,9 +164,10 @@ test.describe("compras a plazos: alta", () => {
         await openDetailOf(page, "Refrigerador");
         await expect(page.getByRole("heading", { name: "Calendario de mensualidades" })).toBeVisible();
         await expect(calendarRows(page)).toHaveCount(6);
-        await expect(calendarRows(page).first()).toContainText("Próxima");
+        await expect(calendarRows(page).first()).toContainText("Cargada");
         await expect(calendarRows(page).first()).toContainText("$500.00");
-        await expect(calendarRows(page).nth(1)).toContainText("Por cargar");
+        await expect(calendarRows(page).nth(1)).toContainText("Próxima");
+        await expect(calendarRows(page).nth(2)).toContainText("Por cargar");
         await expect(page.locator("zx-installment-calendar")).toContainText(
             "Fechas previstas según el corte de la tarjeta",
         );
@@ -340,7 +344,7 @@ test.describe("compras a plazos: alta", () => {
 });
 
 test.describe("compras a plazos: acciones", () => {
-    test("pagar la mensualidad actualiza las cifras, bloquea el segundo pago y explica por qué", async ({
+    test("el alta llega con la primera mensualidad cubierta y sin pago manual en la lista ni en el detalle", async ({
         page,
         request,
     }) => {
@@ -348,20 +352,18 @@ test.describe("compras a plazos: acciones", () => {
         await seed(api, oro);
         await open(page, user, "/movimientos?vista=plazos");
         const item = card(page, "Refrigerador");
-        await item.getByRole("button", { name: /^Pagar mensualidad/ }).click();
-        await confirmDialog(page, "Pagar la mensualidad 1 de 6", "Pagar mensualidad");
-        await expect(toast(page, "Mensualidad 1 de 6 pagada: $500.00.")).toBeVisible();
         await expect(item).toContainText("Cubiertas 1 de 6");
         await expect(item).toContainText("$2,500.00");
+        await expect(item).toContainText("Próximo cargo:");
         await expect(page.locator("zx-installments-summary")).toContainText("$2,500.00");
-        const pay = item.getByRole("button", { name: /^Pagar mensualidad/ });
-        await expect(pay).toHaveAttribute("aria-disabled", "true");
-        await expect(item).toContainText("La mensualidad de este ciclo ya está cargada. Próximo cargo:");
-        await pay.click({ force: true });
-        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect(item.getByRole("button", { name: /^Adelantar/ })).toBeVisible();
+        await expect(page.getByRole("button", { name: /^Pagar mensualidad/ })).toHaveCount(0);
+        await expect(page.getByTestId("cycle-legend")).toHaveCount(0);
         await item.getByRole("link", { name: /Ver detalle/ }).click();
         await expect(calendarRows(page).first()).toContainText("Cargada");
         await expect(calendarRows(page).nth(1)).toContainText("Próxima");
+        await expect(page.getByRole("button", { name: /^Pagar mensualidad/ })).toHaveCount(0);
+        await expect(page.getByTestId("cycle-legend")).toHaveCount(0);
     });
 
     test("«Volver a compras a plazos» regresa a la pestaña de plazos si se llegó desde ella y a la pestaña de plazos de /movimientos si no", async ({
@@ -385,19 +387,6 @@ test.describe("compras a plazos: acciones", () => {
         await expect(page).toHaveURL("/movimientos?vista=plazos");
     });
 
-    test("rechazar la confirmación no paga nada", async ({ page, request }) => {
-        const { user, api, oro } = await start(page, request);
-        await seed(api, oro);
-        await open(page, user, "/movimientos?vista=plazos");
-        await card(page, "Refrigerador")
-            .getByRole("button", { name: /^Pagar mensualidad/ })
-            .click();
-        const dialog = page.getByRole("dialog", { name: "Pagar la mensualidad 1 de 6" });
-        await dialog.getByRole("button", { name: "Cancelar", exact: true }).click();
-        await expect(dialog).toHaveCount(0);
-        await expect(card(page, "Refrigerador")).toContainText("Cubiertas 0 de 6");
-    });
-
     test("adelanta por mensualidades hasta liquidar, con el máximo igual a las que faltan", async ({
         page,
         request,
@@ -412,29 +401,29 @@ test.describe("compras a plazos: acciones", () => {
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
         await expect.poll(() => animations(page)).toContain("zx-pane-grow");
         const count = item.getByLabel("Mensualidades a adelantar");
-        await expect(item).toContainText("Máximo disponible: 6 de 6");
-        await expect(count).toHaveAttribute("aria-valuemax", "6");
+        await expect(item).toContainText("Máximo disponible: 5 de 6");
+        await expect(count).toHaveAttribute("aria-valuemax", "5");
         await item.getByRole("button", { name: "Sumar una mensualidad" }).click();
         await expect(item).toContainText(
             "Se cargarán $1,000.00 a «Oro» y se quitan las últimas 2 mensualidades del plan.",
         );
         await item.getByRole("button", { name: "Adelantar", exact: true }).click();
         await expect(toast(page, "Se adelantaron 2 mensualidades: $1,000.00.")).toBeVisible();
-        await expect(item).toContainText("Cubiertas 2 de 6");
-        await expect(item).toContainText("Cargadas 0 · Adelantadas 2");
+        await expect(item).toContainText("Cubiertas 3 de 6");
+        await expect(item).toContainText("Cargadas 1 · Adelantadas 2");
         await expect(count).toHaveCount(0);
 
         await toggle.click();
-        await expect(item).toContainText("Máximo disponible: 4 de 6");
+        await expect(item).toContainText("Máximo disponible: 3 de 6");
         await count.press("End");
-        await expect(count).toHaveValue("4");
+        await expect(count).toHaveValue("3");
         await expect(item.getByRole("button", { name: "Sumar una mensualidad" })).toHaveAttribute(
             "aria-disabled",
             "true",
         );
         await expect(item).toContainText("Esto liquida la compra.");
         await item.getByRole("button", { name: "Adelantar", exact: true }).click();
-        await expect(toast(page, "Se adelantaron 4 mensualidades: $2,000.00.")).toBeVisible();
+        await expect(toast(page, "Se adelantaron 3 mensualidades: $1,500.00.")).toBeVisible();
         await expect(page.getByText("No tienes compras a plazos activas")).toBeVisible();
         await chip(page, "Terminadas").click();
         await expect(card(page, "Refrigerador")).toContainText("Liquidada");
@@ -500,15 +489,15 @@ test.describe("compras a plazos: acciones", () => {
         const item = card(page, "Laptop");
         await item.getByRole("button", { name: /^Adelantar/ }).click();
         await item.getByRole("radio", { name: "Por monto" }).click();
-        await expect(item).toContainText("Máximo adelantable: $2,700.00");
+        await expect(item).toContainText("Máximo adelantable: $2,400.00");
         const amount = item.getByLabel("Monto a adelantar");
         await amount.fill("3,000");
         await item.getByRole("button", { name: "Adelantar", exact: true }).click();
-        await expect(item).toContainText("El monto máximo que se puede adelantar es $2,700.00.");
-        await amount.fill("2,600");
-        await expect(item).toContainText("Cubre 8 mensualidades completas y deja un abono de $200.00 en la última.");
+        await expect(item).toContainText("El monto máximo que se puede adelantar es $2,400.00.");
+        await amount.fill("2,300");
+        await expect(item).toContainText("Cubre 7 mensualidades completas y deja un abono de $200.00 en la última.");
         await item.getByRole("button", { name: "Adelantar", exact: true }).click();
-        await expect(toast(page, "Se adelantó $2,600.00.")).toBeVisible();
+        await expect(toast(page, "Se adelantó $2,300.00.")).toBeVisible();
         await expect(item).toContainText("Cubiertas 8 de 10");
         await expect(item).toContainText("Abono de $200.00 en la última mensualidad");
     });
@@ -518,8 +507,7 @@ test.describe("compras a plazos: acciones", () => {
         request,
     }) => {
         const { user, api, oro } = await start(page, request);
-        const refri = await seed(api, oro);
-        await api.payInstallment(refri.id);
+        await seed(api, oro);
         await open(page, user, "/movimientos?vista=plazos");
         const item = card(page, "Refrigerador");
         await item.getByRole("button", { name: /^Cancelar plan/ }).click();
@@ -547,17 +535,12 @@ test.describe("compras a plazos: acciones", () => {
         await expect(card(page, "Refrigerador")).toContainText("Activa");
     });
 
-    test("desde el detalle se paga, se adelanta y se cancela con el calendario al día", async ({ page, request }) => {
+    test("desde el detalle se adelanta y se cancela con el calendario al día", async ({ page, request }) => {
         const { user, api, oro } = await start(page, request);
         const refri = await seed(api, oro);
         await open(page, user, `/tarjetas/${refri.id}`);
         await expect(calendarRows(page)).toHaveCount(6);
-        await page.getByRole("button", { name: /^Pagar mensualidad/ }).click();
-        await confirmDialog(page, "Pagar la mensualidad 1 de 6", "Pagar mensualidad");
         await expect(calendarRows(page).first()).toContainText("Cargada");
-        await expect(page.locator("zx-installment-actions")).toContainText(
-            "La mensualidad de este ciclo ya está cargada.",
-        );
         await page.getByRole("button", { name: /^Adelantar/ }).click();
         await page.getByRole("button", { name: "Adelantar", exact: true }).click();
         await expect(toast(page, "Se adelantó 1 mensualidad: $500.00.")).toBeVisible();
@@ -612,15 +595,14 @@ test.describe("compras a plazos: movimiento, tema y contrato", () => {
         await expect(months(page)).toBeVisible();
     });
 
-    test("el pago anima el valor que cambió", async ({ page, request }) => {
+    test("el adelanto anima el valor que cambió", async ({ page, request }) => {
         const { user, api, oro } = await start(page, request);
         await seed(api, oro);
         await recordAnimations(page);
         await open(page, user, "/movimientos?vista=plazos");
-        await card(page, "Refrigerador")
-            .getByRole("button", { name: /^Pagar mensualidad/ })
-            .click();
-        await confirmDialog(page, "Pagar la mensualidad 1 de 6", "Pagar mensualidad");
+        const item = card(page, "Refrigerador");
+        await item.getByRole("button", { name: /^Adelantar/ }).click();
+        await item.getByRole("button", { name: "Adelantar", exact: true }).click();
         await expect.poll(() => animations(page)).toContain("zx-value-flash");
     });
 
@@ -657,7 +639,7 @@ test.describe("compras a plazos: movimiento, tema y contrato", () => {
                 background: getComputedStyle(el).backgroundColor,
             }));
             expect(contrast(pill.color, pill.background)).toBeGreaterThanOrEqual(4.5);
-            for (const control of [item.getByRole("button", { name: /^Pagar mensualidad/ }), chip(page, "Activas")]) {
+            for (const control of [item.getByRole("button", { name: /^Adelantar/ }), chip(page, "Activas")]) {
                 await expectTouchTarget(control, { axis: "height" });
             }
             if (!isDesktop(page)) {
@@ -671,7 +653,7 @@ test.describe("compras a plazos: movimiento, tema y contrato", () => {
                         return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
                     }),
                 );
-                expect(boxes.length).toBeGreaterThanOrEqual(4);
+                expect(boxes.length).toBeGreaterThanOrEqual(3);
                 for (const box of boxes) {
                     expect(box.left).toBeGreaterThanOrEqual(frame.left - 1);
                     expect(box.right).toBeLessThanOrEqual(frame.right + 1);
@@ -715,7 +697,7 @@ test.describe("compras a plazos: movimiento, tema y contrato", () => {
         });
     }
 
-    test("el backend responde 409 credit_limit_exceeded con el disponible y 409 conflict al pagar dos veces", async ({
+    test("el backend responde 409 credit_limit_exceeded con el disponible y 409 conflict al pedir el pago manual, sin cargar nada", async ({
         page,
         request,
     }) => {
@@ -734,13 +716,12 @@ test.describe("compras a plazos: movimiento, tema y contrato", () => {
             field: "amountInCents",
             availableInCents: 5_000_000 - 300_000,
         });
-        await api.payInstallment(first.id);
-        const second = await request.post(`/api/v1/compras-plazos/${first.id}/pagar`, {
-            headers: { Authorization: `Bearer ${api.token}` },
-            data: {},
-        });
-        expect(second.status()).toBe(409);
-        expect(((await second.json()) as { error: { code: string } }).error.code).toBe("conflict");
+        const headers = { Authorization: `Bearer ${api.token}` };
+        const manual = await request.post(`/api/v1/compras-plazos/${first.id}/pagar`, { headers, data: {} });
+        expect(manual.status()).toBe(409);
+        expect(((await manual.json()) as { error: { code: string } }).error.code).toBe("conflict");
+        const current = await request.get(`/api/v1/compras-plazos/${first.id}`, { headers });
+        expect(((await current.json()) as { paidInstallments: number }).paidInstallments).toBe(1);
         const mismatch = await api.tryInstallment({
             accountId: oro.id,
             description: "Raro",

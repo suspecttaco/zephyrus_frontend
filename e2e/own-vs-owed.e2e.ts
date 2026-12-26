@@ -30,7 +30,7 @@ test.describe("lo propio y lo que te deben: detalle de cuenta", () => {
     }) => {
         const { user, world } = await start(page, request);
         const api = await accountsApi(request, user);
-        // La compra a plazos sube la deuda total, pero sin mensualidad cargada no entra en «Tu parte» del ciclo.
+        // La compra a plazos solo mete en «Tu parte» la mensualidad que se carga al registrarla.
         await api.createInstallment({
             accountId: world.visa.id,
             description: "Laptop",
@@ -42,7 +42,7 @@ test.describe("lo propio y lo que te deben: detalle de cuenta", () => {
         if ((page.viewportSize()?.width ?? 0) >= 768) {
             await expect(page.getByTestId("charged-debt")).toBeVisible();
             await expect(page.getByTestId("own-card")).toContainText("Tu parte de este ciclo");
-            await expect(page.getByTestId("own-amount")).toHaveText(money(OWN));
+            await expect(page.getByTestId("own-amount")).toHaveText(money(OWN + 10_000));
             await page.getByTestId("owed-debts-link").click();
             await expect(page).toHaveURL(`/contactos/deudas?cuenta=${world.visa.id}`);
             await page.goBack();

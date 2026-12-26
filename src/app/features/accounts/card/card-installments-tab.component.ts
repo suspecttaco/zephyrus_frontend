@@ -22,10 +22,6 @@ import {
     formatMoney,
     leaveItem,
     modalLink,
-    NOW,
-    onModalOutcome,
-    TIME_ZONE,
-    todayCivil,
     MovementsPagerComponent,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
@@ -33,12 +29,7 @@ import type { AccountSummary } from "../account-model";
 import { ACCOUNT_TEXTS } from "../accounts-texts";
 import type { CycleParams } from "../cutoffs/cutoff-params";
 import { clampPage, STATUS_FILTERS, toListQuery, type StatusFilter } from "../installments/installment-filters";
-import {
-    cycleChargeConflict,
-    type CycleConflict,
-    type InstallmentPurchase,
-    type InstallmentPurchasePage,
-} from "../installments/installment-model";
+import type { InstallmentPurchase, InstallmentPurchasePage } from "../installments/installment-model";
 import { InstallmentsApi } from "../installments/installments-api.service";
 import { INSTALLMENT_TEXTS } from "../installments/installments-texts";
 import { CardInstallmentItemComponent } from "./card-installment-item.component";
@@ -193,7 +184,6 @@ const FILTER_LABELS: Record<StatusFilter, string> = {
                                         <zx-card-installment-item
                                             [purchase]="purchase"
                                             [cardName]="summary().name"
-                                            [cycleConflict]="conflictOf(purchase)"
                                             [canWrite]="canWrite()"
                                             (changed)="onChanged($event)"
                                             (gone)="onGone(purchase.id)"
@@ -228,8 +218,6 @@ const FILTER_LABELS: Record<StatusFilter, string> = {
 })
 export class CardInstallmentsTabComponent {
     private readonly api = inject(InstallmentsApi);
-    private readonly now = inject(NOW);
-    private readonly timeZone = inject(TIME_ZONE);
     private readonly heading = viewChild<ElementRef<HTMLElement>>("heading");
     private attempt = 0;
     private focusOnArrival = false;
@@ -302,10 +290,6 @@ export class CardInstallmentsTabComponent {
             this.reloadToken();
             untracked(() => void this.load(id, status, page, false));
         });
-        onModalOutcome(["purchase-created"], () => {
-            this.reloads.update((value) => value + 1);
-            this.changed.emit();
-        });
         liveRefresh({
             kinds: ["installment"],
             scope: () => LIVE_ANY,
@@ -328,13 +312,6 @@ export class CardInstallmentsTabComponent {
 
     protected leave(event: AnimationCallbackEvent): void {
         leaveItem(event);
-    }
-
-    protected conflictOf(purchase: InstallmentPurchase): CycleConflict | null {
-        return cycleChargeConflict(purchase, {
-            cutOffDay: this.summary().cutOffDay,
-            today: todayCivil(this.now(), this.timeZone),
-        });
     }
 
     protected setStatus(status: StatusFilter): void {

@@ -239,13 +239,15 @@ describe("InstallmentsGlobalList: estados", () => {
 });
 
 describe("InstallmentsGlobalList: acciones y refresco", () => {
-    it("«Ver detalle» enlaza a /tarjetas/:id y la tarjeta trae las tres acciones en píldora", async () => {
+    it("«Ver detalle» enlaza a /tarjetas/:id y la tarjeta trae adelantar y cancelar en píldora, sin pago ni leyenda", async () => {
         const view = await open();
         await view.flush(view.list(), listPage([listItem({ id: "p1" })]));
         expect(query(view.el, "[data-testid='view-detail']").getAttribute("href")).toBe("/tarjetas/p1");
-        for (const id of ["pay", "advance", "cancel-plan"]) {
+        for (const id of ["advance", "cancel-plan"]) {
             expect(query(view.el, `[data-testid='${id}']`)).not.toBeNull();
         }
+        expect(view.el.querySelector("[data-testid='pay']")).toBeNull();
+        expect(view.el.querySelector("[data-testid='cycle-legend']")).toBeNull();
     });
 
     it("pagar una mensualidad (card-paid) recarga la lista en silencio y conserva las filas mientras llega", async () => {

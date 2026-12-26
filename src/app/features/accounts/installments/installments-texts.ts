@@ -1,29 +1,6 @@
-import { ApiError, type ValidationMessageSet } from "@app/core/api";
+import type { ValidationMessageSet } from "@app/core/api";
 import { amountExample } from "@app/shared/format/money-hints";
 import { INSTALLMENT_DISCARD_TEXTS } from "./installment-discard-texts";
-import type { CycleConflict } from "./installment-model";
-
-// Mensajes fijos de details[0] del 409 de «pagar» (CONFLICT_MESSAGES del backend); api:messages vigila que coincidan.
-export const CYCLE_CONFLICT_MESSAGES: Readonly<Record<string, CycleConflict>> = {
-    "the installment of the current cycle is already charged": "CYCLE_CHARGED",
-    "an installment of this purchase was already charged for the cycle that closes today": "CHARGED_FOR_CLOSING_CYCLE",
-};
-
-export function conflictReasonOf(error: unknown): CycleConflict | null {
-    if (!(error instanceof ApiError) || error.status !== 409) {
-        return null;
-    }
-    const detail = error.details.at(0);
-    if (detail?.field !== "installmentPurchase") {
-        return null;
-    }
-    return CYCLE_CONFLICT_MESSAGES[detail.message] ?? null;
-}
-
-const conflictNotice = (reason: CycleConflict) =>
-    reason === "CHARGED_FOR_CLOSING_CYCLE"
-        ? "Hoy es día de corte y ya se cargó una mensualidad del ciclo que cierra hoy."
-        : "La mensualidad de este ciclo ya está cargada.";
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
@@ -100,23 +77,14 @@ export const INSTALLMENT_TEXTS = {
     nextCharge: (date: string, amount: string) => `Próximo cargo: ${date} · ${amount}`,
     viewDetail: "Ver detalle",
 
-    pay: "Pagar mensualidad",
     advance: "Adelantar",
     cancelPlan: "Cancelar plan",
-    cycleConflictNotice: conflictNotice,
-    cycleConflictLegend: (reason: CycleConflict, date: string) => `${conflictNotice(reason)} Próximo cargo: ${date}.`,
-    payTitle: (number: number, total: number) => `Pagar la mensualidad ${String(number)} de ${String(total)}`,
-    payMessage: (amount: string, card: string, description: string) =>
-        `Se cargará ${amount} a «${card}» como un egreso por la mensualidad de este ciclo de «${description}». Esta acción no se puede deshacer.`,
-    paid: (number: number, total: number, amount: string) =>
-        `Mensualidad ${String(number)} de ${String(total)} pagada: ${amount}.`,
     cancelTitle: (description: string) => `¿Cancelar «${description}»?`,
     cancelMessage: (card: string, description: string) =>
         `Se libera el crédito reservado y se abona a «${card}» lo ya cargado o adelantado con un movimiento «Reembolso: ${description}». Los cargos hechos no se borran. Esta acción no se puede deshacer.`,
     cancelKeep: "Conservar plan",
     cancelled: "Plan cancelado. El reembolso aparece en los movimientos de la tarjeta.",
     notActive: "Esta compra ya no está activa.",
-    cycleAlreadyCharged: "La mensualidad de este ciclo ya está cargada.",
     alreadyClosed: "Esta compra ya estaba liquidada o cancelada.",
     purchaseGone: "Esta compra ya no existe.",
 
@@ -135,7 +103,7 @@ export const INSTALLMENT_TEXTS = {
     maxAmount: (amount: string) => `Máximo adelantable: ${amount}`,
     amountPreview: (installments: number, partial: string | null) =>
         `Cubre ${String(installments)} ${plural(installments, "mensualidad completa", "mensualidades completas")}${partial === null ? "." : ` y deja un abono de ${partial} en la última.`}`,
-    onlyOneLeft: "Solo queda una mensualidad: usa «Pagar mensualidad» o adelanta por mensualidades.",
+    onlyOneLeft: "Solo queda una mensualidad: adelántala por mensualidades.",
     get amountRequired() {
         return amountInvalid();
     },
@@ -178,7 +146,8 @@ export const INSTALLMENT_TEXTS = {
     showAll: (total: number) => `Ver las ${String(total)} mensualidades`,
     showLess: "Ver menos",
 
-    formSubtitle: "Reserva tu crédito y se cobra mes a mes en cada corte.",
+    formSubtitle: "Reserva tu crédito y se cobra mes a mes.",
+    formSubtitleCycle: "La primera mensualidad se carga hoy y las demás al inicio de cada ciclo.",
     description: "Descripción",
     descriptionHint: "Por ejemplo, Refrigerador.",
     descriptionPlaceholder: "Ej. Refrigerador",

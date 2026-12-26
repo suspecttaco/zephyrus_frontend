@@ -102,7 +102,11 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                     [message]="texts.notCreditMessage"
                 />
             } @else if (debt() === 0) {
-                <zx-empty-state icon="check_circle" [title]="texts.noDebtTitle" [message]="texts.noDebtMessage">
+                <zx-empty-state
+                    icon="check_circle"
+                    [title]="texts.noDebtTitle"
+                    [message]="texts.noDebtMessage(hasCutOff())"
+                >
                     <div class="flex flex-wrap justify-center gap-gutter-sm">
                         <a [class]="secondaryClasses" [routerLink]="['/cuentas', cardId()]">{{
                             texts.viewCycleLink
@@ -163,7 +167,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                                 >info</span
                             >
                             <p class="font-body text-body-md text-on-surface-variant text-pretty tabular-nums">
-                                {{ texts.reserveNotice(money(summary()?.installmentDebtInCents ?? 0)) }}
+                                {{ texts.reserveNotice(money(summary()?.installmentDebtInCents ?? 0), hasCutOff()) }}
                             </p>
                         </div>
                     }
@@ -392,6 +396,7 @@ export class PaymentFormDialogComponent {
     );
     protected readonly origin = computed(() => this.origins().find((account) => account.id === this.model().originId));
     protected readonly amountInCents = computed(() => parseMoney(this.model().amount));
+    protected readonly hasCutOff = computed(() => !!this.summary()?.cutOffDay);
     protected readonly cardName = computed(() => this.summary()?.name ?? CUTOFF_TEXTS.cardFallback);
     // Con «por pagar» del estado cerrado el encabezado lo dice junto a la deuda cargada; sin el estado queda solo la deuda.
     protected readonly statement = computed<StatementView | null>(() => {

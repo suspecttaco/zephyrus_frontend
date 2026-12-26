@@ -22,11 +22,8 @@ import {
     ErrorStateComponent,
     leaveItem,
     modalLink,
-    NOW,
     onModalOutcome,
     SHARED_TEXTS,
-    TIME_ZONE,
-    todayCivil,
     MovementsPagerComponent,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
@@ -42,12 +39,7 @@ import {
     type GlobalListParams,
     type StatusFilter,
 } from "./installment-filters";
-import {
-    cycleChargeConflict,
-    type CycleConflict,
-    type InstallmentPurchase,
-    type InstallmentListPage,
-} from "./installment-model";
+import type { InstallmentPurchase, InstallmentListPage } from "./installment-model";
 import { InstallmentsApi } from "./installments-api.service";
 import type { InstallmentsSummaryView } from "./installments-summary";
 import { INSTALLMENT_TEXTS } from "./installments-texts";
@@ -161,7 +153,6 @@ const CHIP =
                                             [purchase]="purchase"
                                             [cardName]="purchase.accountName"
                                             [accountName]="purchase.accountName"
-                                            [cycleConflict]="conflictOf(purchase)"
                                             [canWrite]="canWrite()"
                                             (changed)="onChanged($event)"
                                             (gone)="onGone(purchase.id)"
@@ -227,8 +218,6 @@ export class InstallmentsGlobalListComponent {
     private readonly auth = inject(AuthService);
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
-    private readonly now = inject(NOW);
-    private readonly timeZone = inject(TIME_ZONE);
     private readonly heading = viewChild<ElementRef<HTMLElement>>("heading");
     private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
     private attempt = 0;
@@ -257,9 +246,6 @@ export class InstallmentsGlobalListComponent {
         const accounts = this.accounts();
         return accounts !== null && !accounts.some((account) => isCredit(account.type));
     });
-    private readonly cutOffs = computed(
-        () => new Map((this.accounts() ?? []).map((account) => [account.id, Number(account.cutOffDay) || null])),
-    );
     protected readonly counter = computed(() => {
         const counts = this.summary()?.counts[countKey(this.params().status)];
         if (counts !== undefined) {
@@ -316,13 +302,6 @@ export class InstallmentsGlobalListComponent {
 
     protected leave(event: AnimationCallbackEvent): void {
         leaveItem(event);
-    }
-
-    protected conflictOf(purchase: InstallmentPurchase): CycleConflict | null {
-        return cycleChargeConflict(purchase, {
-            cutOffDay: this.cutOffs().get(purchase.accountId),
-            today: todayCivil(this.now(), this.timeZone),
-        });
     }
 
     protected setStatus(status: StatusFilter): void {

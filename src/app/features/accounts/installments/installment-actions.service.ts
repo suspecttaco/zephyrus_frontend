@@ -4,7 +4,7 @@ import { ConfirmDialogService, formatMoney, ToastService } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import type { AdvanceInstallmentsBody, InstallmentPurchase } from "./installment-model";
 import { InstallmentsApi } from "./installments-api.service";
-import { conflictReasonOf, INSTALLMENT_MESSAGES, INSTALLMENT_TEXTS } from "./installments-texts";
+import { INSTALLMENT_MESSAGES, INSTALLMENT_TEXTS } from "./installments-texts";
 
 export type ActionOutcome =
     | { kind: "updated"; purchase: InstallmentPurchase }
@@ -32,43 +32,6 @@ export class InstallmentActions {
         return this.inFlight().has(id);
     }
 
-    pay(purchase: InstallmentPurchase, cardName: string): Promise<ActionOutcome> {
-        const number = purchase.paidInstallments + 1;
-        return this.exclusive(
-            purchase.id,
-            async () => {
-                const accepted = await this.confirm.confirm({
-                    title: INSTALLMENT_TEXTS.payTitle(number, purchase.totalInstallments),
-                    message: INSTALLMENT_TEXTS.payMessage(
-                        formatMoney(purchase.nextChargeAmountInCents),
-                        cardName,
-                        purchase.description,
-                    ),
-                    confirmLabel: INSTALLMENT_TEXTS.pay,
-                    icon: "payments",
-                });
-                if (!accepted) {
-                    return { kind: "kept" };
-                }
-                try {
-                    const result = await firstValueFrom(this.api.pay(purchase.id));
-                    this.toasts.show({
-                        variant: "success",
-                        message: INSTALLMENT_TEXTS.paid(
-                            number,
-                            purchase.totalInstallments,
-                            formatMoney(result.movement.amountInCents),
-                        ),
-                    });
-                    return { kind: "updated", purchase: result.purchase };
-                } catch (error) {
-                    return this.failed(error, purchase.id, INSTALLMENT_TEXTS.cycleAlreadyCharged);
-                }
-            },
-            { kind: "kept" },
-        );
-    }
-
     cancel(purchase: InstallmentPurchase, cardName: string): Promise<ActionOutcome> {
         return this.exclusive(
             purchase.id,
@@ -89,12 +52,7 @@ export class InstallmentActions {
                     this.toasts.show({ variant: "success", message: INSTALLMENT_TEXTS.cancelled });
                     return { kind: "updated", purchase: result };
                 } catch (error) {
-                    return this.failed(
-                        error,
-                        purchase.id,
-                        INSTALLMENT_TEXTS.alreadyClosed,
-                        INSTALLMENT_TEXTS.alreadyClosed,
-                    );
+                    return this.failed(error, purchase.id);
                 }
             },
             { kind: "kept" },
@@ -141,12 +99,7 @@ export class InstallmentActions {
         }
     }
 
-    private async failed(
-        error: unknown,
-        id: string,
-        activeNotice: string,
-        inactiveNotice: string = INSTALLMENT_TEXTS.notActive,
-    ): Promise<ActionOutcome> {
+    private async failed(error: unknown, id: string): Promise<ActionOutcome> {
         if (error instanceof ApiError && error.status === 404) {
             this.toasts.show({ variant: "warning", message: INSTALLMENT_TEXTS.purchaseGone });
             return { kind: "gone" };
@@ -160,14 +113,7 @@ export class InstallmentActions {
             if (current === null) {
                 return { kind: "kept" };
             }
-            const reason = conflictReasonOf(error);
-            const notice =
-                reason !== null
-                    ? INSTALLMENT_TEXTS.cycleConflictNotice(reason)
-                    : current.active
-                      ? activeNotice
-                      : inactiveNotice;
-            this.toasts.show({ variant: "warning", message: notice });
+            this.toasts.show({ variant: "warning", message: INSTALLMENT_TEXTS.alreadyClosed });
             return { kind: "refreshed", purchase: current };
         }
         this.toasts.show({ variant: "error", message: describeApiError(error) });

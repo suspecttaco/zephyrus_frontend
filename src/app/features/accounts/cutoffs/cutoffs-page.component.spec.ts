@@ -86,7 +86,7 @@ describe("CutoffsPageComponent: línea de tiempo", () => {
         expect(text).toContain("En 21 días");
         expect(text).toContain("$880.00");
         expect(text).toContain("Deuda cargada");
-        expect(text).toContain("Mensualidades en el corte: $500.00");
+        expect(text).toContain("Mensualidades próximo corte: $500.00");
         expect(query(row, "[role='progressbar']").getAttribute("aria-label")).toBe("Uso del límite (22 %)");
         expect(row.classList.contains("zx-item-in")).toBe(true);
         expect(query(view.el, "ol").tagName).toBe("OL");
@@ -335,7 +335,7 @@ describe("CutoffsPageComponent: tras pagar en el modal", () => {
         view.http.verify();
     });
 
-    it.each(["movement-saved", "movement-removed", "recurring-confirmed"] as const)(
+    it.each(["movement-saved", "movement-removed", "purchase-created", "recurring-confirmed"] as const)(
         "«%s» también vuelve a pedir cortes y cuentas: un cargo cambia la deuda cargada",
         async (type) => {
             const view = await open();

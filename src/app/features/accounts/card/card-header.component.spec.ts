@@ -180,7 +180,7 @@ describe("CardHeaderComponent", () => {
         expect(spacedText(query(el, "[data-testid='owed-card-compact']"))).not.toContain("Tu parte");
     });
 
-    it("«Mensualidades próximo corte» suma las compras del próximo ciclo y del siguiente aunque la API traiga 0", () => {
+    it("«Mensualidades próximo corte» muestra el total que entrega la API, sin sumar en el cliente", () => {
         const item = (nextChargeDate: string, nextChargeAmountInCents: number) =>
             ({
                 purchaseId: nextChargeDate,
@@ -191,11 +191,12 @@ describe("CardHeaderComponent", () => {
             ...CARD,
             cutOffDay: 10,
             nextCutOffDate: "2026-12-10",
-            nextInstallmentsTotalInCents: 0,
+            nextInstallmentsTotalInCents: 70_000,
             pendingInstallments: [item("2027-01-10", 50_000), item("2027-03-10", 90_000)],
         });
         expect(spacedText(query(el, "[data-testid='owed-card']"))).toContain("Mensualidades próximo corte");
-        expect(spacedText(query(el, "[data-testid='owed-card']"))).toContain("$500.00");
+        expect(spacedText(query(el, "[data-testid='owed-card']"))).toContain("$700.00");
+        expect(spacedText(query(el, "[data-testid='owed-card']"))).not.toContain("$1,400.00");
     });
 
     it("sin lo que te deben ni ciclo con ajeno no hay «Tu parte» ni enlace", () => {

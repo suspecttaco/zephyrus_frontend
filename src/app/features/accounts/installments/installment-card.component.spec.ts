@@ -59,16 +59,13 @@ describe("InstallmentCardComponent", () => {
         expect(text()).not.toContain("Abono de");
     });
 
-    it.each([
-        ["CYCLE_CHARGED", "La mensualidad de este ciclo ya está cargada."],
-        ["CHARGED_FOR_CLOSING_CYCLE", "Hoy es día de corte y ya se cargó una mensualidad del ciclo que cierra hoy."],
-    ] as const)("reenvía el motivo %s a las acciones", (reason, legend) => {
-        const { fixture, el } = setup(purchase({ paidInstallments: 1, nextChargeDate: "2027-02-18" }));
+    it("con el ciclo ya cargado no hay botón de pago ni leyenda", () => {
+        const { el, text } = setup(purchase({ paidInstallments: 1, nextChargeDate: "2027-02-18" }));
         expect(el.querySelector("[data-testid='cycle-legend']")).toBeNull();
-        fixture.componentRef.setInput("cycleConflict", reason);
-        fixture.detectChanges();
-        expect(query(el, "[data-testid='cycle-legend']").textContent).toContain(legend);
-        expect(query(el, "[data-testid='pay']").getAttribute("aria-disabled")).toBe("true");
+        expect(el.querySelector("[data-testid='pay']")).toBeNull();
+        expect(text()).not.toContain("Pagar mensualidad");
+        expect(text()).toContain("Próximo cargo: 18 feb 2027");
+        expect(query(el, "[data-testid='advance']").getAttribute("aria-disabled")).toBeNull();
     });
 
     it("«Ver detalle» enlaza a /tarjetas/:id con el nombre de la compra en un sufijo oculto", () => {
@@ -94,7 +91,7 @@ describe("InstallmentCardComponent", () => {
     });
 
     it("las acciones aparecen solo en compras activas y con permiso", () => {
-        expect(setup(purchase()).el.querySelectorAll("button")).toHaveLength(3);
+        expect(setup(purchase()).el.querySelectorAll("button")).toHaveLength(2);
         TestBed.resetTestingModule();
         expect(setup(purchase(), false).el.querySelectorAll("button")).toHaveLength(0);
     });
@@ -123,7 +120,7 @@ describe("InstallmentCardComponent: lista de todas las tarjetas", () => {
         expect(pill.closest("div")?.querySelector("h3")?.textContent.trim()).toBe("Refrigerador");
     });
 
-    it("calca el cuerpo del mockup: importe mono de 22 px, barra y fila inferior con «Ver detalle» y tres píldoras", () => {
+    it("calca el cuerpo del mockup: importe mono de 22 px, barra y fila inferior con «Ver detalle» y dos píldoras", () => {
         const { el, text } = setup(purchase());
         expect(query(el, "span.font-mono").className).toContain("text-headline-md");
         expect(text()).toContain("Deuda restante");
@@ -132,7 +129,6 @@ describe("InstallmentCardComponent: lista de todas las tarjetas", () => {
         expect(footer.className).toContain("pt-gutter-md");
         const buttons = [...footer.querySelectorAll("button")];
         expect(buttons.map((button) => button.textContent.replace(/\s+/g, " ").trim())).toEqual([
-            expect.stringContaining("Pagar mensualidad"),
             expect.stringContaining("Adelantar"),
             expect.stringContaining("Cancelar plan"),
         ]);

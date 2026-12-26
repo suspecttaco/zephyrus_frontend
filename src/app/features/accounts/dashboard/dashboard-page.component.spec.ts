@@ -588,6 +588,7 @@ describe("DashboardPageComponent: resultado del modal", () => {
         "account-saved",
         "account-removed",
         "card-paid",
+        "purchase-created",
         "movement-saved",
         "movement-removed",
         "recurring-saved",
@@ -605,7 +606,7 @@ describe("DashboardPageComponent: resultado del modal", () => {
     it("un evento ajeno no recarga", async () => {
         const v = await open();
         await v.respond(v.one(), fullSummary());
-        TestBed.inject(ModalOutcome).emit({ type: "purchase-created", id: "x" });
+        TestBed.inject(ModalOutcome).emit({ type: "contact-saved", id: "x" });
         expect(v.requests()).toHaveLength(0);
     });
 });

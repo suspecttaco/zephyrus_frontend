@@ -694,6 +694,15 @@ describe("AllMovementsPageComponent: resultado del modal", () => {
         expect(v.text()).toContain("Internet");
     });
 
+    it("`purchase-created` recarga la lista: la primera mensualidad entra como egreso", async () => {
+        const v = await open("/movimientos");
+        await fillList(v);
+        TestBed.inject(ModalOutcome).emit({ type: "purchase-created", id: "p1" });
+        await settle(v.fixture);
+        await v.respond(v.list(), globalPage([...three(), globalMovement({ id: "m11", description: "Pantalla" })]));
+        expect(v.text()).toContain("Pantalla");
+    });
+
     it("un evento ajeno no recarga la lista", async () => {
         const v = await open();
         await fillList(v);

@@ -193,10 +193,11 @@ async function runSurfaces(page: Page, surfaces: Surface[], widths: number[], re
 }
 
 test.describe("movimientos, plazos y cortes: geometría", () => {
-    test("7 movimientos y 2 compras a plazos: medidas a cada ancho", async ({ page, request }, info) => {
+    // Cada compra añade el egreso de su primera mensualidad: 5 movimientos propios dan las 7 filas que miden los topes.
+    test("7 movimientos, dos de ellos de compras a plazos: medidas a cada ancho", async ({ page, request }, info) => {
         test.skip(info.project.name !== "desktop", "Cada ancho se fija con setViewportSize en un solo proyecto");
         test.setTimeout(240_000);
-        await seedMovements(page, request, 7, 2);
+        await seedMovements(page, request, 5, 2);
         const report: string[] = [];
         await runSurfaces(
             page,

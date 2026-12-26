@@ -1,6 +1,5 @@
 import type { components } from "@app/core/api";
-import { addCivilDays, parseMoney, type BadgeTone } from "@app/shared";
-import { nextChargeAfter } from "./installment-schedule";
+import { parseMoney, type BadgeTone } from "@app/shared";
 
 export type InstallmentPurchase = components["schemas"]["InstallmentPurchase"];
 export type InstallmentListPage = components["schemas"]["InstallmentPurchasePage"];
@@ -91,28 +90,6 @@ export function previewPrepay(
         installments: Math.floor(total / purchase.monthlyPaymentInCents),
         partialInCents: total % purchase.monthlyPaymentInCents,
     };
-}
-
-export type CycleConflict = "CYCLE_CHARGED" | "CHARGED_FOR_CLOSING_CYCLE";
-
-// Espejo de InstallmentPurchase.cycleChargeConflict del backend: cualquier enmienda allá exige tocar esta función y su tabla.
-export function cycleChargeConflict(
-    purchase: Pick<InstallmentPurchase, "nextChargeDate" | "paidInstallments">,
-    context: { cutOffDay: number | null | undefined; today: string },
-): CycleConflict | null {
-    const { nextChargeDate } = purchase;
-    if (nextChargeDate === null || !context.cutOffDay) {
-        return null;
-    }
-    const closing = nextChargeAfter(context.cutOffDay, addCivilDays(context.today, -1));
-    if (nextChargeDate <= closing) {
-        return null;
-    }
-    if (closing !== context.today) {
-        return "CYCLE_CHARGED";
-    }
-    const opensToday = purchase.paidInstallments === 0 && nextChargeDate <= nextChargeAfter(context.cutOffDay, closing);
-    return opensToday ? null : "CHARGED_FOR_CLOSING_CYCLE";
 }
 
 export interface StatusMeta {

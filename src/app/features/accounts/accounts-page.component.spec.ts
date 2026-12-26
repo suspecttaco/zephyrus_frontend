@@ -253,7 +253,7 @@ describe("AccountsPageComponent", () => {
             expect(document.activeElement).toBe(query(env.el, "#zx-account-visa"));
         });
 
-        it.each(["movement-saved", "movement-removed", "recurring-confirmed"] as const)(
+        it.each(["movement-saved", "movement-removed", "purchase-created", "recurring-confirmed"] as const)(
             "%s actualiza los saldos en su sitio, sin esqueleto y sin mover el foco",
             async (type) => {
                 const env = setup();
@@ -272,7 +272,7 @@ describe("AccountsPageComponent", () => {
         it("otros eventos del modal no recargan la lista", async () => {
             const env = setup();
             await load(env, [A]);
-            TestBed.inject(ModalOutcome).emit({ type: "purchase-created", id: "x" });
+            TestBed.inject(ModalOutcome).emit({ type: "contact-saved", id: "x" });
             env.http.expectNone("/api/v1/accounts");
         });
     });

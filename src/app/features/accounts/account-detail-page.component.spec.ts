@@ -494,18 +494,21 @@ describe("AccountDetailPageComponent: tarjeta de crédito", () => {
         expect(ownAmount(env.el)).toBeNull();
     });
 
-    it.each(["movement-saved", "card-paid"] as const)("tras `%s` recalcula «Tu parte» sin recargar", async (type) => {
-        const env = await openCard(creditSummary({ accountId: ID, balanceInCents: 300_000 }));
-        await answerOwn(env, 50_000, 0, 0);
-        expect(ownAmount(env.el)).toBe("$2,500.00");
-        TestBed.inject(ModalOutcome).emit({ type, id: ID });
-        await settle(env.fixture);
-        expect(ownAmount(env.el)).toBeNull();
-        env.http.expectOne(URL).flush(creditSummary({ accountId: ID, balanceInCents: 120_000 }));
-        await settle(env.fixture);
-        await answerOwn(env, 20_000, 0, 0);
-        expect(ownAmount(env.el)).toBe("$1,000.00");
-    });
+    it.each(["movement-saved", "card-paid", "purchase-created"] as const)(
+        "tras `%s` recalcula «Tu parte» sin recargar",
+        async (type) => {
+            const env = await openCard(creditSummary({ accountId: ID, balanceInCents: 300_000 }));
+            await answerOwn(env, 50_000, 0, 0);
+            expect(ownAmount(env.el)).toBe("$2,500.00");
+            TestBed.inject(ModalOutcome).emit({ type, id: type === "purchase-created" ? "p-9" : ID });
+            await settle(env.fixture);
+            expect(ownAmount(env.el)).toBeNull();
+            env.http.expectOne(URL).flush(creditSummary({ accountId: ID, balanceInCents: 120_000 }));
+            await settle(env.fixture);
+            await answerOwn(env, 20_000, 0, 0);
+            expect(ownAmount(env.el)).toBe("$1,000.00");
+        },
+    );
 
     it("monta la vista unificada con un solo h1, las tres pestañas y la del ciclo activa", async () => {
         const { el } = await openCard(creditSummary({ accountId: ID }));

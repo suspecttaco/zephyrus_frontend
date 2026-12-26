@@ -7,6 +7,7 @@ import {
     WINDOW_SIZE,
     type CalendarRow,
     type CalendarState,
+    type PurchaseCycle,
 } from "./installment-schedule";
 import type { InstallmentPurchase } from "./installment-model";
 import { INSTALLMENT_TEXTS } from "./installments-texts";
@@ -132,6 +133,7 @@ const STATES: Record<CalendarState, StateView> = {
 export class InstallmentCalendarComponent {
     readonly purchase = input.required<InstallmentPurchase>();
     readonly cutOffDay = input<number | null>(null);
+    readonly cycle = input<PurchaseCycle>("NEXT");
 
     protected readonly texts = INSTALLMENT_TEXTS;
     protected readonly windowSize = WINDOW_SIZE;
@@ -139,7 +141,7 @@ export class InstallmentCalendarComponent {
     private readonly animate = signal(false);
 
     protected readonly total = computed(() => this.purchase().totalInstallments);
-    protected readonly rows = computed(() => buildCalendar(this.purchase(), this.cutOffDay()));
+    protected readonly rows = computed(() => buildCalendar(this.purchase(), this.cutOffDay(), this.cycle()));
     protected readonly visible = computed(() => calendarWindow(this.rows(), this.expanded()));
     protected readonly paneClasses = computed(() => paneClass(this.animate() ? "forward" : null));
     protected readonly hint = computed(() =>

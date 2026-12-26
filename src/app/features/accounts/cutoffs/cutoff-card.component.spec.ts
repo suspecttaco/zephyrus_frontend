@@ -45,7 +45,7 @@ describe("CutoffCardComponent", () => {
             "Corte 15 dic · pago 4 ene · En 21 días",
         );
         expect(query(el, "span.font-mono").className).toContain("text-headline-lg");
-        expect(text()).toContain("$880.00 Deuda cargada Mensualidades en el corte: $500.00");
+        expect(text()).toContain("$880.00 Deuda cargada Mensualidades próximo corte: $500.00");
     });
 
     it("la insignia de aviso lleva notifications_active a 14 px y la neutra calendar_today", () => {

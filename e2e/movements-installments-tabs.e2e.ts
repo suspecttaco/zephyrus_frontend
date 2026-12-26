@@ -40,7 +40,7 @@ test.describe("movimientos y compras a plazos: pestañas", () => {
         await expect(tab(page, /^Movimientos/)).toHaveAttribute("aria-selected", "true");
         await tab(page, /^Compras a plazos/).click();
         await expect(page).toHaveURL(/vista=plazos/);
-        await expect(page.getByTestId("plans-debt")).toContainText("$3,000.00");
+        await expect(page.getByTestId("plans-debt")).toContainText("$2,500.00");
         await expect(page.locator("zx-installment-card")).toHaveCount(1);
         await expect(page.getByTestId("card-pill")).toContainText("Oro");
         expect(await overflow(page)).toBeLessThanOrEqual(0);
