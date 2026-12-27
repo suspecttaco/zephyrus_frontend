@@ -99,7 +99,7 @@ test.describe("shell: navegación", () => {
         await loggedIn(page, request);
         await goToNav(page, "Contactos");
         await expect(page).toHaveURL("/contactos");
-        await expect(page).toHaveTitle("Contactos · Zephyrus");
+        await expect(page).toHaveTitle("Contactos · Zaldeo");
     });
 
     test("en la pestaña de plazos se ilumina Movimientos y el enlace Pagos no", async ({ page, request }) => {
@@ -171,10 +171,9 @@ test.describe("shell: navegación", () => {
         const saved = page.waitForResponse((response) => response.request().method() === "PATCH");
         if (isDesktop(page)) {
             await page.getByRole("button", { name: `Menú de cuenta de ${user.name}` }).click();
-            await page
-                .getByRole("dialog", { name: "Menú de cuenta" })
-                .getByRole("switch", { name: "Tema oscuro" })
-                .click();
+            const panel = page.getByRole("dialog", { name: "Menú de cuenta" });
+            await panel.getByRole("radio", { name: "Oscuro" }).click();
+            await expect(panel.getByRole("radio", { name: "Oscuro" })).toHaveAttribute("aria-checked", "true");
             await page.keyboard.press("Escape");
         } else {
             await goToProfile(page);
@@ -308,8 +307,70 @@ test.describe("shell: barra de escritorio sin menús", () => {
         await expect(panel).toContainText(user.name);
         await expect(panel).toContainText("Miembro");
         await expect(panel.getByRole("link", { name: "Administración" })).toHaveCount(0);
-        await expect(panel.getByRole("switch", { name: "Tema oscuro" })).toBeVisible();
+        await expect(panel.getByRole("radiogroup", { name: "Modo de tema" })).toBeVisible();
+        await expect(panel.getByRole("link", { name: "Mi perfil y preferencias" })).toBeVisible();
     });
+
+    for (const theme of ["light", "dark"] as const) {
+        test(`el menú de cuenta calca las medidas del mockup en tema ${theme}`, async ({ page, request }) => {
+            // Sin la animación de entrada, que escala el panel mientras se mide.
+            await page.emulateMedia({ reducedMotion: "reduce" });
+            const user = await loggedIn(page, request);
+            const trigger = page.getByRole("button", { name: `Menú de cuenta de ${user.name}` });
+            await trigger.click();
+            const panel = page.getByRole("dialog", { name: "Menú de cuenta" });
+            const radio = (name: string) => panel.getByRole("radio", { name });
+            if (theme === "dark") {
+                await radio("Oscuro").click();
+            }
+            const chosen = radio(theme === "dark" ? "Oscuro" : "Claro");
+            await expect(chosen).toHaveAttribute("aria-checked", "true");
+            await expect(page.locator("html[data-theme='dark']")).toHaveCount(theme === "dark" ? 1 : 0);
+
+            await expect(trigger).toHaveAttribute("title", `${user.name} · Miembro`);
+            const face = trigger.locator("span");
+            expect(await face.boundingBox()).toMatchObject({ width: 40, height: 40 });
+            await expect(face).toHaveCSS(
+                "background-color",
+                theme === "dark" ? "rgb(20, 61, 43)" : "rgb(230, 239, 234)",
+            );
+            await expect(panel).toHaveCSS("padding", "16px");
+            await expect(panel).toHaveCSS("border-radius", "16px");
+            const box = await panel.boundingBox();
+            const faceBox = await face.boundingBox();
+            expect(box?.width).toBeCloseTo(288, 0);
+            expect((box?.y ?? 0) - ((faceBox?.y ?? 0) + (faceBox?.height ?? 0))).toBeCloseTo(8, 0);
+            // En una página sin barra, su canal reservado queda fuera del contenedor del overlay y corre el panel.
+            const gutter = await page
+                .locator(".cdk-overlay-container")
+                .evaluate((container) => innerWidth - container.getBoundingClientRect().width);
+            expect((box?.x ?? 0) + (box?.width ?? 0)).toBeCloseTo(
+                (faceBox?.x ?? 0) + (faceBox?.width ?? 0) - gutter,
+                0,
+            );
+
+            // El indicador cubre la opción elegida y la píldora mide lo que dibuja el mockup.
+            const thumb = panel.getByTestId("theme-thumb");
+            await expect
+                .poll(async () => {
+                    const [a, b] = [await thumb.boundingBox(), await chosen.boundingBox()];
+                    return Math.abs((a?.x ?? 0) - (b?.x ?? 0)) + Math.abs((a?.width ?? 0) - (b?.width ?? 0));
+                })
+                .toBeLessThanOrEqual(1);
+            expect((await thumb.boundingBox())?.height).toBeCloseTo(22, 0);
+            expect((await panel.locator(".zxtc-track").boundingBox())?.height).toBeCloseTo(28, 0);
+            for (const name of ["Claro", "Oscuro"]) {
+                await expectTouchTarget(radio(name));
+            }
+            for (const item of [
+                panel.getByRole("link", { name: "Mi perfil y preferencias" }),
+                panel.getByRole("button", { name: "Cerrar sesión" }),
+            ]) {
+                await expectTouchTarget(item, { axis: "height" });
+            }
+            await page.screenshot({ path: test.info().outputPath(`menu-${theme}.png`) });
+        });
+    }
 });
 
 test.describe("shell: móvil", () => {

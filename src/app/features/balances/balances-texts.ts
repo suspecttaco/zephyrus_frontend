@@ -4,8 +4,8 @@ function plural(count: number, one: string, many: string): string {
 
 export const BALANCE_TEXTS = {
     routeTitles: {
-        main: "Balances y plan · Zephyrus",
-        myShare: "Mi parte · Zephyrus",
+        main: "Balances y plan · Zaldeo",
+        myShare: "Mi parte · Zaldeo",
     },
     title: "Balances y plan",
     shellTitle: "Balances y plan",

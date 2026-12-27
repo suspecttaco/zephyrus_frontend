@@ -2,10 +2,6 @@
     position: sticky;
     z-index: 20;
 }
-:host:host.zxa-bar-phone {
-    background: color-mix(in srgb, var(--zx-background) 95%, transparent);
-    backdrop-filter: blur(8px);
-}
 header {
     display: flex;
     align-items: center;
@@ -16,38 +12,12 @@ header {
     margin-inline: auto;
     padding-inline: 16px;
 }
-@media (min-width: 640px) {
-    header {
-        padding-inline: 24px;
-    }
-}
-:host.zxa-bar-phone header {
-    max-width: 448px;
-    padding-inline: 16px;
-}
 .brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-.mark {
     display: flex;
     flex: none;
     align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 9999px;
-}
-:host.zxa-bar-phone .brand {
     gap: 10px;
-}
-:host.zxa-bar-phone .mark {
-    width: 36px;
-    height: 36px;
-    border-radius: 16px;
-    font-weight: 700;
+    min-height: 44px;
 }
 nav {
     display: flex;
@@ -55,48 +25,54 @@ nav {
     align-items: center;
     gap: 8px;
 }
-:host.zxa-bar-phone nav {
-    gap: 6px;
-}
 .pill {
     display: inline-flex;
     flex: none;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    min-height: 40px;
-    padding-inline: 16px;
+    min-height: 44px;
+    padding-inline: 8px;
     border-radius: 9999px;
     white-space: nowrap;
 }
-.text {
-    min-height: 36px;
-    padding-inline: 8px;
-}
-:host.zxa-bar-phone .pill {
-    min-height: 44px;
+.filled {
     padding-inline: 14px;
 }
-:host.zxa-bar-phone .text {
-    padding-inline: 12px;
+.section {
+    display: none;
 }
-
-/* Con las medidas del mockup la marca y los dos enlaces piden 401 px: por debajo se estrechan los huecos. */
+@media (min-width: 640px) {
+    header {
+        padding-inline: 24px;
+    }
+    .access {
+        display: none;
+    }
+    .section:not(.wide) {
+        display: inline-flex;
+    }
+}
+@media (min-width: 768px) {
+    .section.wide {
+        display: inline-flex;
+    }
+}
+/* La marca y los dos botones piden unos 400 px: por debajo se estrechan los huecos. */
 @media (max-width: 401.98px) {
-    :host.zxa-bar-phone header {
+    header {
         gap: 4px;
         padding-inline: 12px;
     }
-    :host.zxa-bar-phone .brand {
+    .brand {
         gap: 6px;
     }
-    :host.zxa-bar-phone nav {
+    nav {
         gap: 2px;
     }
-    :host.zxa-bar-phone .pill {
-        padding-inline: 10px;
-    }
-    :host.zxa-bar-phone .text {
+    .pill {
         padding-inline: 4px;
+    }
+    .filled {
+        padding-inline: 10px;
     }
 }

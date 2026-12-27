@@ -33,7 +33,7 @@ test.describe("balances y plan", () => {
         const s = await seedBalancesScenario(request, page);
         await open(page, s.ana, "/balances");
         await expect(page.getByRole("heading", { name: "Balances y plan", level: 1 })).toBeVisible();
-        await expect(page).toHaveTitle("Balances y plan · Zephyrus");
+        await expect(page).toHaveTitle("Balances y plan · Zaldeo");
         await expect(page.getByTestId("help")).toContainText("Familia Gómez");
         await expect(cards(page)).toHaveCount(4);
         await expect(cards(page).nth(0)).toContainText("Ana Gómez (tú)");
@@ -207,7 +207,7 @@ test.describe("mi parte", () => {
         const s = await seedBalancesScenario(request, page);
         await open(page, s.luis, "/balances");
         await tab(page, "Mi parte").click();
-        await expect(page).toHaveTitle("Mi parte · Zephyrus");
+        await expect(page).toHaveTitle("Mi parte · Zaldeo");
         await expect(page.getByTestId("my-share-headline")).toHaveText("Debes $25.00");
         await expect(page.getByTestId("owed-to-me")).toHaveText("$15.00");
         await expect(page.getByTestId("i-owe")).toHaveText("$40.00");

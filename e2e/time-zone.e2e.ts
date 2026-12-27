@@ -326,7 +326,7 @@ test.describe("zona horaria: errores y sesión", () => {
         expect(calls).toEqual([]);
 
         await fillLogin(page, first.email, first.password);
-        await page.getByRole("button", { name: "Entrar", exact: true }).click();
+        await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
         await expect(page.getByRole("heading", { name: `Hola, ${first.name}` })).toBeVisible();
         await page.clock.setFixedTime("2026-12-18T06:30:00Z");
         await goToProfile(page);
@@ -335,7 +335,7 @@ test.describe("zona horaria: errores y sesión", () => {
         await expect(page.getByRole("tab", { name: "Iniciar sesión" })).toBeVisible();
 
         await fillLogin(page, second.email, second.password);
-        await page.getByRole("button", { name: "Entrar", exact: true }).click();
+        await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
         await expect(page.getByRole("heading", { name: `Hola, ${second.name}` })).toBeVisible();
         await goToProfile(page);
         await waitForZones(page);

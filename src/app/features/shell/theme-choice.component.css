@@ -1,0 +1,42 @@
+:host {
+    display: inline-flex;
+    /* El objetivo de 44 px sobresale de la píldora de 28 sin mover la fila. */
+    margin-block: -8px;
+}
+.zxtc {
+    position: relative;
+    display: inline-flex;
+    height: 44px;
+    padding-inline: 3px;
+}
+.zxtc-track {
+    position: absolute;
+    inset: 8px 0;
+}
+.zxtc-thumb {
+    position: absolute;
+    top: 11px;
+    left: 0;
+    height: 22px;
+    transition:
+        translate var(--zx-duration-base) var(--zx-ease-standard),
+        width var(--zx-duration-base) var(--zx-ease-standard);
+}
+.zxtc-option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+}
+.zxtc-option > span {
+    padding: 4px 10px;
+}
+.zxtc-option:focus-visible > span {
+    box-shadow: 0 0 0 2px var(--zx-primary);
+}
+@media (prefers-reduced-motion: reduce) {
+    .zxtc-thumb {
+        transition: none;
+    }
+}

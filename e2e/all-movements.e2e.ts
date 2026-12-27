@@ -59,7 +59,7 @@ test.describe("movimientos globales", () => {
             }
         });
         await open(page, user);
-        await expect(page).toHaveTitle("Movimientos · Zephyrus");
+        await expect(page).toHaveTitle("Movimientos · Zaldeo");
         await expect(rows(page)).toHaveCount(3);
         await expect(counter(page)).toHaveText("3 movimientos");
         await expect(rows(page).filter({ hasText: "Nómina → Ahorro" })).toHaveCount(1);

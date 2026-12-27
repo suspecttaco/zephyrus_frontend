@@ -57,7 +57,7 @@ test.describe("lista y resumen", () => {
         const id = await seedDebt(s);
         await open(page, s.mariana, "/deudas");
         await expect(page.getByRole("heading", { name: "Deudas del hogar", level: 1 })).toBeVisible();
-        await expect(page).toHaveTitle("Deudas del hogar · Zephyrus");
+        await expect(page).toHaveTitle("Deudas del hogar · Zaldeo");
         await expect(page.getByTestId("owe-amount")).toHaveText("$40.00");
         await expect(page.getByTestId("owe-count")).toHaveText("1 deuda abierta");
         await expect(rows(page)).toHaveCount(1);

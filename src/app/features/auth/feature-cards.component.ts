@@ -1,83 +1,49 @@
-import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
+import { ChangeDetectionStrategy, Component } from "@angular/core";
 
-const DESKTOP_CARDS = [
+const CARDS = [
     {
         icon: "lock",
-        tone: "",
+        tone: "text-primary",
         title: "Cuentas privadas",
-        text: "Tus tarjetas y saldos personales nunca son visibles para el grupo.",
+        text: "Tus saldos y tarjetas personales nunca se mezclan ni se muestran al grupo.",
     },
     {
         icon: "balance",
-        tone: "",
-        title: "Balances claros",
-        text: "Registra gastos del hogar, calcula quién debe a quién y liquida sin enredos.",
+        tone: "text-secondary",
+        title: "Balanza justa",
+        text: "Divide por partes iguales o porcentajes y liquida diferencias en un paso.",
     },
     {
         icon: "event_note",
-        tone: "",
-        title: "Cortes y límites",
-        text: "Anticipa fechas de pago, plazos y presupuestos antes del cierre.",
-    },
-] as const;
-
-const PHONE_CARDS = [
-    {
-        icon: "lock",
-        tone: "bg-primary-container text-on-primary-container",
-        title: "Cuentas privadas",
-        text: "Tus saldos, movimientos y compras a plazos permanecen solo para ti.",
-    },
-    {
-        icon: "balance",
-        tone: "bg-secondary-container text-on-secondary-container",
-        title: "Balances claros",
-        text: "Divide gastos del hogar por porcentajes o montos y liquida con un plan simple.",
-    },
-    {
-        icon: "credit_card",
-        tone: "bg-surface-container text-on-surface",
-        title: "Cortes y límites",
-        text: "Anticipa fechas de corte, meses sin intereses y pagos recurrentes sin sorpresas.",
+        tone: "text-primary",
+        title: "Cortes serenos",
+        text: "Anticipa fechas de corte, compras a plazos y límites antes de fin de mes.",
     },
 ] as const;
 
 @Component({
     selector: "zx-feature-cards",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { class: "block", "[class.zxa-cards-phone]": "phone()" },
+    host: { class: "block" },
     styleUrl: "./feature-cards.component.css",
     template: `
         <ul>
-            @for (card of cards(); track card.title) {
+            @for (card of cards; track card.title) {
                 <li class="rounded-lg border border-outline-variant bg-surface">
-                    @if (phone()) {
-                        <span class="box" [class]="card.tone" aria-hidden="true">
-                            <span class="material-symbols-outlined text-[20px]" data-testid="feature-icon">{{
-                                card.icon
-                            }}</span>
-                        </span>
-                        <div class="min-w-0">
-                            <h3 class="font-headline text-title-md text-on-surface">{{ card.title }}</h3>
-                            <p class="text-body-md text-on-surface-variant">{{ card.text }}</p>
-                        </div>
-                    } @else {
-                        <span
-                            class="material-symbols-outlined text-[20px] text-primary"
-                            data-testid="feature-icon"
-                            aria-hidden="true"
-                            >{{ card.icon }}</span
-                        >
-                        <h2 class="font-label text-title-md text-on-surface">{{ card.title }}</h2>
-                        <p class="text-body-md text-on-surface-variant text-pretty">{{ card.text }}</p>
-                    }
+                    <span
+                        class="material-symbols-outlined text-[20px]"
+                        [class]="card.tone"
+                        data-testid="feature-icon"
+                        aria-hidden="true"
+                        >{{ card.icon }}</span
+                    >
+                    <h2 class="font-label text-title-md text-on-surface">{{ card.title }}</h2>
+                    <p class="text-body-md text-on-surface-variant text-pretty">{{ card.text }}</p>
                 </li>
             }
         </ul>
     `,
 })
 export class FeatureCardsComponent {
-    readonly phone = input.required<boolean>();
-
-    protected readonly cards = computed(() => (this.phone() ? PHONE_CARDS : DESKTOP_CARDS));
+    protected readonly cards = CARDS;
 }

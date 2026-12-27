@@ -31,9 +31,9 @@ export type PanelAction = Extract<SettlementAction, "declare" | "reject" | "canc
 
 export const SETTLEMENT_TEXTS = {
     routeTitles: {
-        list: "Liquidaciones · Zephyrus",
-        form: "Registrar pago · Zephyrus",
-        detail: "Liquidación · Zephyrus",
+        list: "Liquidaciones · Zaldeo",
+        form: "Registrar pago · Zaldeo",
+        detail: "Liquidación · Zaldeo",
     },
     title: "Saldos, plan mínimo y liquidaciones",
     help: "Saldos por pares, transferencias sugeridas para liquidar todo y seguimiento en cinco estados.",

@@ -4,8 +4,8 @@ function plural(count: number, one: string, many: string): string {
 
 export const ADMIN_TEXTS = {
     routeTitles: {
-        users: "Usuarios · Administración · Zephyrus",
-        audit: "Bitácora · Administración · Zephyrus",
+        users: "Usuarios · Administración · Zaldeo",
+        audit: "Bitácora · Administración · Zaldeo",
     },
     notAdmin: "Esta sección es solo para administradores.",
     demoted: "Tu rol cambió y ya no tienes acceso a esta sección.",

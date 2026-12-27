@@ -18,7 +18,7 @@ describe("SETTLEMENTS_ROUTES", () => {
 
     it("la lista y el detalle llevan título y componente; `nueva` solo redirige al modal", () => {
         const [list, form, detail, wildcard] = SETTLEMENTS_ROUTES;
-        expect(list.title).toBe("Liquidaciones · Zephyrus");
+        expect(list.title).toBe("Liquidaciones · Zaldeo");
         expect(list.component).toBe(SettlementsPageComponent);
         expect(list.pathMatch).toBe("full");
         expect(form.component).toBeUndefined();
@@ -26,7 +26,7 @@ describe("SETTLEMENTS_ROUTES", () => {
         expect(form.children).toEqual([]);
         expect(form.canActivate).toHaveLength(1);
         expect(form.canDeactivate).toBeUndefined();
-        expect(detail.title).toBe("Liquidación · Zephyrus");
+        expect(detail.title).toBe("Liquidación · Zaldeo");
         expect(detail.component).toBe(SettlementDetailPageComponent);
         expect(wildcard.redirectTo).toBe("");
     });

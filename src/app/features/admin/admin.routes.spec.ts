@@ -17,10 +17,10 @@ describe("rutas de administración", () => {
         const children = root.children ?? [];
         expect(children.map((route) => route.path)).toEqual(["", "usuarios", "auditoria", "**"]);
         expect(children[0]?.redirectTo).toBe("usuarios");
-        expect(children[1]?.title).toBe("Usuarios · Administración · Zephyrus");
+        expect(children[1]?.title).toBe("Usuarios · Administración · Zaldeo");
         expect(children[1]?.component).toBe(UsersPageComponent);
         expect(children[1]?.providers).toHaveLength(2);
-        expect(children[2]?.title).toBe("Bitácora · Administración · Zephyrus");
+        expect(children[2]?.title).toBe("Bitácora · Administración · Zaldeo");
         expect(children[2]?.component).toBe(AuditPageComponent);
         expect(children[2]?.providers).toHaveLength(1);
         expect(children[3]?.redirectTo).toBe("usuarios");

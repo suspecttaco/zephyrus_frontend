@@ -73,7 +73,7 @@ test.describe("despertar del servidor", () => {
         const health = await holdHealth(fresh);
         const paths = apiOrder(fresh);
         await fresh.goto("/");
-        await expect(gate(fresh)).toContainText("Zephyrus");
+        await expect(gate(fresh)).toContainText("Zaldeo");
         await expect(gate(fresh).getByRole("progressbar")).toBeVisible();
         await fresh.clock.runFor(2000);
         await expect(gate(fresh)).toContainText("Despertando el servidor…");
@@ -119,7 +119,7 @@ test.describe("despertar del servidor", () => {
         await expectNoOverflow(page);
 
         await retry.click();
-        await expect(gate(page)).toContainText("Abriendo Zephyrus…");
+        await expect(gate(page)).toContainText("Abriendo Zaldeo…");
         await health.wake();
         await expect(gate(page)).toHaveCount(0);
         await expect(page).toHaveURL("/cuentas");
@@ -158,7 +158,7 @@ test.describe("despertar del servidor", () => {
         await openLogin(page);
         await expect.poll(health.calls).toBe(1);
         await fillLogin(page, user.email, user.password);
-        await page.getByRole("button", { name: "Entrar", exact: true }).click();
+        await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
         await expect.poll(() => answer !== null).toBe(true);
         await page.clock.runFor(5000);
         await expect(banner(page)).toContainText("Despertando el servidor…");

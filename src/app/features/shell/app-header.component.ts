@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { HeaderContext } from "@app/shared";
+import { BrandMarkComponent } from "@app/shared/brand/brand-mark.component";
 import { AccountMenuComponent } from "./account-menu.component";
 import { HeaderRefreshComponent } from "./header-refresh.component";
 import type { NavItem } from "./nav-items";
@@ -21,6 +22,7 @@ const ACTION =
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AccountMenuComponent,
+        BrandMarkComponent,
         HeaderRefreshComponent,
         NotificationBellComponent,
         RegisterMenuComponent,
@@ -42,11 +44,7 @@ const ACTION =
                         class="flex shrink-0 items-center gap-gutter-sm rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         [attr.aria-label]="texts.homeLink"
                     >
-                        <span
-                            class="flex h-8 w-8 items-center justify-center rounded-full bg-primary font-headline text-title-lg text-on-primary"
-                            aria-hidden="true"
-                            >Z</span
-                        >
+                        <zx-brand-mark [size]="30" />
                         <span class="hidden font-headline text-headline-md text-on-surface xl:inline">{{
                             texts.brand
                         }}</span>
@@ -80,11 +78,12 @@ const ACTION =
                         } @else {
                             <a
                                 routerLink="/"
-                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary font-headline text-title-lg text-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                 [attr.aria-label]="texts.homeLink"
                                 data-testid="header-context-home"
-                                >Z</a
                             >
+                                <zx-brand-mark [size]="30" />
+                            </a>
                         }
                         <p
                             class="truncate font-headline text-headline-md text-on-surface"
@@ -140,10 +139,11 @@ const ACTION =
                 <div class="flex min-w-0 items-center gap-gutter-sm">
                     <a
                         routerLink="/"
-                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary font-headline text-title-lg text-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         [attr.aria-label]="texts.homeLink"
-                        >Z</a
                     >
+                        <zx-brand-mark [size]="30" />
+                    </a>
                     <p class="truncate font-headline text-headline-md text-on-surface" data-testid="header-title">
                         {{ title() }}
                     </p>

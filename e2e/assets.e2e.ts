@@ -11,7 +11,7 @@ test.describe("fuentes e iconos alojados", () => {
         const loaded = await page.evaluate(
             async ({ text, icon }) => {
                 await Promise.all([
-                    ...text.map((family) => document.fonts.load(`600 16px "${family}"`, "Zephyrus")),
+                    ...text.map((family) => document.fonts.load(`600 16px "${family}"`, "Zaldeo")),
                     document.fonts.load(`16px "${icon}"`, "lock"),
                 ]);
                 return [...text, icon].map((family) => ({
@@ -58,4 +58,60 @@ test.describe("fuentes e iconos alojados", () => {
         expect(metrics.offsetWidth).toBeCloseTo(metrics.fontSize, 0);
         expect(metrics.scrollWidth).toBeLessThanOrEqual(Math.ceil(metrics.fontSize * 1.2));
     });
+});
+
+test.describe("marca Zaldeo", () => {
+    const fills = ["rgb(20, 61, 43)", "rgb(180, 83, 9)"];
+    const invertedFills = ["rgb(255, 255, 255)", "rgb(251, 191, 36)"];
+
+    for (const [theme, expected] of [
+        ["light", fills],
+        ["dark", invertedFills],
+    ] as const) {
+        test(`el isotipo de la cabecera usa los colores del manual en tema ${theme}`, async ({ page }) => {
+            await page.addInitScript((value) => {
+                localStorage.setItem("zx.theme", value);
+            }, theme);
+            await page.goto("/acceso");
+            const paths = page.locator("zx-public-header zx-brand-mark path");
+            await expect(paths).toHaveCount(2);
+            await expect
+                .poll(() => paths.evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).fill)))
+                .toEqual(expected);
+        });
+    }
+
+    test("el documento se titula Zaldeo y sirve el favicon del manual en SVG y en ICO de 16, 32 y 48 px", async ({
+        page,
+    }) => {
+        const index = await (await page.request.get("/")).text();
+        expect(index).toContain("<title>Zaldeo</title>");
+        expect(index).toContain('<link rel="icon" type="image/x-icon" href="favicon.ico" sizes="48x48"');
+        expect(index).toContain('<link rel="icon" type="image/svg+xml" href="favicon.svg"');
+
+        const svg = await page.request.get("/favicon.svg");
+        expect(svg.headers()["content-type"]).toContain("image/svg+xml");
+        const source = await svg.text();
+        expect(source).toContain('rx="14" fill="#143D2B"');
+        expect(source).toContain('d="M14 16H46L18 44H14V16Z" fill="#FFFFFF"');
+        expect(source).toContain('d="M50 48H18L46 20H50V48Z" fill="#FBBF24"');
+
+        const ico = await (await page.request.get("/favicon.ico")).body();
+        const count = ico.readUInt16LE(4);
+        expect(Array.from({ length: count }, (_, entry) => ico.readUInt8(6 + entry * 16))).toEqual([16, 32, 48]);
+    });
+
+    for (const [path, title] of [
+        ["/privacidad.html", "Política de privacidad · Zaldeo"],
+        ["/terminos.html", "Condiciones del servicio · Zaldeo"],
+    ] as const) {
+        test(`${path} lleva la marca y la fecha de la última actualización`, async ({ page }) => {
+            await page.goto(path);
+            await expect(page).toHaveTitle(title);
+            const body = page.locator("body");
+            await expect(body).toContainText("Última actualización: 26 de diciembre de 2026.");
+            await expect(body).toContainText("Volver a Zaldeo");
+            await expect(body).not.toContainText("Zephyrus");
+        });
+    }
 });

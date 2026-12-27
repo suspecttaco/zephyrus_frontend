@@ -19,7 +19,6 @@ import {
     ButtonComponent,
     CheckboxComponent,
     bindServerErrors,
-    injectIsPhone,
     PasswordFieldComponent,
     TextFieldComponent,
 } from "@app/shared";
@@ -63,7 +62,7 @@ const DEFAULT_RETRY_SECONDS = 60;
             <zx-password-field
                 label="Contraseña"
                 autocomplete="current-password"
-                [placeholder]="phone() ? 'Tu contraseña' : '••••••••'"
+                placeholder="••••••••"
                 [formField]="loginForm.password"
             />
             <button
@@ -73,11 +72,7 @@ const DEFAULT_RETRY_SECONDS = 60;
             >
                 ¿Olvidaste tu contraseña?
             </button>
-            <zx-checkbox
-                [label]="texts.remember"
-                [hint]="phone() ? texts.rememberHintPhone : texts.rememberHint"
-                [formField]="loginForm.remember"
-            />
+            <zx-checkbox [label]="texts.remember" [hint]="texts.rememberHint" [formField]="loginForm.remember" />
             <button
                 zxButton
                 type="submit"
@@ -85,10 +80,7 @@ const DEFAULT_RETRY_SECONDS = 60;
                 [blocked]="lockout.active()"
                 loadingLabel="Entrando…"
             >
-                Entrar
-                @if (phone()) {
-                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
-                }
+                Entrar a Zaldeo
             </button>
             <p class="sr-only" aria-live="polite">{{ lockout.announcement() }}</p>
         </form>
@@ -104,7 +96,6 @@ export class LoginFormComponent {
     readonly forgot = output<string>();
 
     protected readonly texts = AUTH_TEXTS;
-    protected readonly phone = injectIsPhone();
     protected readonly lockout = new Countdown(inject(DestroyRef));
     protected readonly formError = signal<string | null>(null);
     protected readonly model = linkedSignal(() => ({ email: this.initialEmail(), password: "", remember: false }));

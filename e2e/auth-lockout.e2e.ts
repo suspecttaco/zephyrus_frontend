@@ -16,12 +16,12 @@ test.describe("demasiados intentos", () => {
         }
         await openLogin(page);
         await fillLogin(page, user.email, user.password);
-        await page.getByRole("button", { name: "Entrar", exact: true }).click();
+        await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
         const alert = page.getByRole("alert");
         await expect(alert).toContainText("Demasiados intentos, espera un momento antes de volver a intentar.");
         await expect(alert).toContainText(/Vuelve a intentarlo en (1[0-5]|0\d):\d\d/);
         await expect(alert.locator(".material-symbols-outlined")).toHaveText("lock_clock");
-        const button = page.getByRole("button", { name: "Entrar", exact: true });
+        const button = page.getByRole("button", { name: "Entrar a Zaldeo", exact: true });
         await expect(button).toHaveAttribute("aria-disabled", "true");
         await expect(page.getByLabel("Contraseña", { exact: true })).toHaveValue(user.password);
         await expect(page).toHaveURL("/acceso");
@@ -40,7 +40,7 @@ test.describe("demasiados intentos", () => {
         });
         await openLogin(page);
         await fillLogin(page, "simulado@example.com", "clave-cualquiera-1");
-        const button = page.getByRole("button", { name: "Entrar", exact: true });
+        const button = page.getByRole("button", { name: "Entrar a Zaldeo", exact: true });
         await button.click();
         const alert = page.getByRole("alert");
         await expect(alert).toContainText("Vuelve a intentarlo en 00:03");
@@ -68,11 +68,11 @@ test.describe("demasiados intentos", () => {
         });
         await openLogin(page);
         await fillLogin(page, "simulado@example.com", "clave-cualquiera-1");
-        await page.getByRole("button", { name: "Entrar", exact: true }).click();
+        await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
         await expect(page.getByRole("alert")).toContainText("02:00");
         await page.getByLabel("Correo electrónico").fill("otro@example.com");
         await expect(page.getByRole("alert")).toHaveCount(0);
-        await page.getByRole("button", { name: "Entrar", exact: true }).click();
+        await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
         await expect(page.getByRole("alert")).toContainText("Demasiados intentos");
         await page.getByRole("tab", { name: "Crear cuenta" }).click();
         await expect(page.getByRole("alert")).toHaveCount(0);

@@ -53,7 +53,7 @@ test.describe("grupo familiar: lista y alta", () => {
         await signIn(page, ana);
         await goToNav(page, "Grupo familiar");
         await expect(page).toHaveURL("/grupo");
-        await expect(page).toHaveTitle("Grupo familiar · Zephyrus");
+        await expect(page).toHaveTitle("Grupo familiar · Zaldeo");
         await expect(page.getByRole("heading", { name: "Grupo familiar", level: 1 })).toBeVisible();
         await expect(page.getByText("Todavía no perteneces a ningún grupo")).toBeVisible();
         await expect(selectors(page)).toHaveCount(0);

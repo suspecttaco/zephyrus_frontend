@@ -35,8 +35,45 @@ zx-access-page .zxa-badge {
     display: inline-flex;
     align-self: flex-start;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
     padding: 6px 16px;
+}
+zx-access-page .zxa-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+}
+zx-access-page .zxa-dot-second {
+    margin-left: -4px;
+}
+zx-access-page .zxa-headline {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+zx-access-page .zxa-calm {
+    font-style: italic;
+}
+zx-access-page .zxa-lead {
+    max-width: 672px;
+}
+/* El mockup no reduce las pestañas de la tarjeta en angosto. */
+zx-access-page .zxa-card [role="tab"] {
+    font-size: 14px;
+    line-height: 20px;
+}
+/* Solo el acceso usa la cursiva: en la hoja global pesaría en el arranque. */
+@font-face {
+    font-family: "Fraunces Variable";
+    font-style: italic;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url("../../../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-opsz-italic.woff2")
+        format("woff2-variations");
+    unicode-range:
+        U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+        U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 zx-access-page .zxa-side {
     min-width: 0;
@@ -51,22 +88,4 @@ zx-access-page .zxa-card {
     zx-access-page .zxa-card {
         padding: 32px;
     }
-}
-zx-access-page .zxa-phone .zxa-hero {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 32px;
-    max-width: 448px;
-    padding: 24px 16px 0;
-}
-zx-access-page .zxa-phone .zxa-intro {
-    gap: 16px;
-}
-zx-access-page .zxa-phone .zxa-badge {
-    padding: 4px 12px;
-}
-zx-access-page .zxa-phone .zxa-card {
-    gap: 20px;
-    padding: 20px;
 }

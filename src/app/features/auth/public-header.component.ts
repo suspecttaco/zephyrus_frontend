@@ -1,58 +1,41 @@
-import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import { BrandMarkComponent } from "@app/shared/brand/brand-mark.component";
 import { jumpTo, showCard, toTop } from "./scroll";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const LINK = `pill font-label text-label-lg text-on-surface-variant hover:text-on-surface ${FOCUS}`;
 
 @Component({
     selector: "zx-public-header",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [RouterLink],
-    host: {
-        class: "zx-below-banner-top block border-b border-outline-variant",
-        "[class.zxa-bar-phone]": "phone()",
-        "[class.bg-surface]": "!phone()",
-    },
+    imports: [BrandMarkComponent, RouterLink],
+    host: { class: "zx-below-banner-top block border-b border-outline-variant bg-surface" },
     styleUrl: "./public-header.component.css",
     template: `
         <header>
             <a
                 class="brand rounded ${FOCUS}"
+                aria-label="Zaldeo Inicio"
                 [routerLink]="[]"
                 [queryParams]="{ modo: null }"
                 queryParamsHandling="merge"
                 [replaceUrl]="true"
                 (click)="top()"
             >
-                <span class="mark bg-primary font-headline text-title-lg text-on-primary" aria-hidden="true">Z</span>
-                @if (phone()) {
-                    <span class="truncate font-headline text-title-lg text-on-surface">Zephyrus</span>
-                } @else {
-                    <span class="font-headline text-headline-md tracking-tight text-on-surface">Zephyrus</span>
-                }
+                <zx-brand-mark [size]="30" />
+                <span class="font-headline text-headline-md tracking-tight text-on-surface">Zaldeo</span>
             </a>
             <nav aria-label="Navegación pública">
-                @if (!phone()) {
-                    <a
-                        class="pill text font-label text-label-lg text-on-surface-variant hover:text-on-surface ${FOCUS}"
-                        href="/acceso#como-funciona"
-                        (click)="jump($event, 'como-funciona')"
-                        >Cómo funciona</a
-                    >
-                    <a
-                        class="pill text font-label text-label-lg text-on-surface-variant hover:text-on-surface ${FOCUS}"
-                        href="/acceso#privacidad"
-                        (click)="jump($event, 'privacidad')"
-                        >Privacidad</a
-                    >
-                }
+                <a class="section ${LINK}" href="/acceso#como-funciona" (click)="jump($event, 'como-funciona')"
+                    >Cómo funciona</a
+                >
+                <a class="section wide ${LINK}" href="/acceso#equilibrio" (click)="jump($event, 'equilibrio')"
+                    >Equilibrio</a
+                >
+                <a class="section ${LINK}" href="/acceso#privacidad" (click)="jump($event, 'privacidad')">Privacidad</a>
                 <a
-                    class="pill font-label text-label-lg ${FOCUS}"
-                    [class]="
-                        phone()
-                            ? 'text text-on-surface-variant hover:text-on-surface'
-                            : 'border border-outline-variant bg-surface text-on-surface hover:bg-surface-container'
-                    "
+                    class="access ${LINK}"
                     [routerLink]="[]"
                     [queryParams]="{ modo: 'registro' }"
                     queryParamsHandling="merge"
@@ -61,7 +44,7 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
                     >Crear cuenta</a
                 >
                 <a
-                    class="pill bg-primary font-label text-label-lg text-on-primary hover:opacity-95 ${FOCUS}"
+                    class="access filled pill bg-primary font-label text-label-lg text-on-primary hover:opacity-95 ${FOCUS}"
                     [routerLink]="[]"
                     [queryParams]="{ modo: null }"
                     queryParamsHandling="merge"
@@ -74,8 +57,6 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
     `,
 })
 export class PublicHeaderComponent {
-    readonly phone = input.required<boolean>();
-
     protected readonly jump = jumpTo;
     protected readonly top = toTop;
     protected readonly card = showCard;

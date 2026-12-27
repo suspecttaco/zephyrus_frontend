@@ -1,7 +1,7 @@
 export const SHELL_TEXTS = {
     skipToContent: "Saltar al contenido",
-    brand: "Zephyrus",
-    homeLink: "Zephyrus, ir al inicio",
+    brand: "Zaldeo",
+    homeLink: "Zaldeo, ir al inicio",
     mainNavigation: "Navegación principal",
     mobileNavigation: "Navegación móvil",
     more: "Más",
@@ -16,9 +16,13 @@ export const SHELL_TEXTS = {
     registerPersonalDebt: "Deuda personal",
     registerGroupExpense: "Gasto del grupo",
     administration: "Administración",
-    darkTheme: "Tema oscuro",
+    theme: "Tema",
+    themeMode: "Modo de tema",
+    themeLight: "Claro",
+    themeDark: "Oscuro",
     notifications: "Notificaciones",
     profile: "Perfil",
+    profileAndPreferences: "Mi perfil y preferencias",
     userMenu: "Menú de cuenta",
     signOut: "Cerrar sesión",
     signedOut: "Cerraste sesión.",
@@ -40,6 +44,10 @@ export function bellLabel(count: number | null): string {
     return count !== null && count > 0
         ? `${SHELL_TEXTS.notifications}, ${String(count)} sin leer`
         : SHELL_TEXTS.notifications;
+}
+
+export function joinParts(...parts: (string | null | undefined)[]): string {
+    return parts.filter(Boolean).join(" · ");
 }
 
 export function sheetSubtitle(name: string | undefined, household: string | null): string {

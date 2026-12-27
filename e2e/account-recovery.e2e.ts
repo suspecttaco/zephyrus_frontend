@@ -164,7 +164,7 @@ test.describe("recuperar y restablecer", () => {
         await expect(page).toHaveURL("/acceso?motivo=restablecida");
         await expect(page.getByText("Contraseña cambiada. Inicia sesión con la nueva.")).toBeVisible();
         await fillLogin(page, user.email, NEW_PASSWORD);
-        await page.getByRole("button", { name: "Entrar", exact: true }).click();
+        await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
         await expect(greeting(page, user)).toBeVisible();
     });
 

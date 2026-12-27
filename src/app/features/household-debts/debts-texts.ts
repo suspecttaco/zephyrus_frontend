@@ -13,9 +13,9 @@ export type PanelAction = Extract<DebtAction, "collect" | "dispute" | "resolve">
 
 export const DEBT_TEXTS = {
     routeTitles: {
-        list: "Deudas del hogar · Zephyrus",
-        form: "Registrar deuda · Zephyrus",
-        detail: "Deuda · Zephyrus",
+        list: "Deudas del hogar · Zaldeo",
+        form: "Registrar deuda · Zaldeo",
+        detail: "Deuda · Zaldeo",
     },
     title: "Deudas del hogar",
     help: "Seguimiento de deudas activas, cobros parciales, disputas y resolución.",

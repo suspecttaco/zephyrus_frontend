@@ -1,4 +1,4 @@
-# Zephyrus — frontend
+# Zaldeo — frontend
 
 ![CI](https://github.com/suspecttaco/zephyrus_frontend/actions/workflows/ci.yml/badge.svg?branch=dev)
 
@@ -7,7 +7,7 @@ Aplicación web (Angular) de finanzas personales y del hogar. Consume la API RES
 ## Requisitos
 
 - Node `^22.22.3`, `^24.15.0` o `>=26` (los mismos que exige Angular CLI 22.3) y npm. El CI usa Node 26.
-- El backend de Zephyrus (`../backend`) para las pruebas end to end y para regenerar los tipos de la API.
+- El backend de Zaldeo (`../backend`) para las pruebas end to end y para regenerar los tipos de la API.
 
 ## Instalación
 

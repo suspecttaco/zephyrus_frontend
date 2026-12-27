@@ -10,7 +10,7 @@ describe("headerTitle", () => {
         ["/contactos", "Contactos"],
         ["/perfil", "Perfil"],
         ["/movimientos/nuevo", "Movimientos"],
-        ["/no-existe", "Zephyrus"],
+        ["/no-existe", "Zaldeo"],
     ])("%s muestra «%s»", (url, title) => {
         expect(headerTitle(SHELL_NAV_ITEMS, url)).toBe(title);
     });

@@ -32,8 +32,9 @@ describe("SessionGateComponent", () => {
 
     it("muestra marca e indicador desde el principio y a los 2 s avisa del despertar", () => {
         const { fixture, root } = setup();
-        expect(spacedText(root)).toContain("Zephyrus");
-        expect(spacedText(root)).toContain("Abriendo Zephyrus…");
+        expect(spacedText(root)).toContain("Zaldeo");
+        expect(spacedText(root)).toContain("Abriendo Zaldeo…");
+        expect(root.querySelector("zx-brand-mark svg")?.getAttribute("width")).toBe("32");
         expect(root.querySelector('[role="progressbar"] .zx-indeterminate')).not.toBeNull();
         const status = query(root, '[role="status"]');
         expect(status.getAttribute("aria-live")).toBe("polite");
@@ -60,7 +61,7 @@ describe("SessionGateComponent", () => {
         button.click();
         expect(retryRestore).toHaveBeenCalledOnce();
         go("restoring");
-        expect(spacedText(root)).toContain("Abriendo Zephyrus…");
+        expect(spacedText(root)).toContain("Abriendo Zaldeo…");
         expect(root.querySelector("button")).toBeNull();
         fixture.destroy();
         root.remove();

@@ -261,7 +261,7 @@ test.describe("actividad", () => {
         await transitionDebtViaApi(request, s.mariana, debtId, "disputar");
         await open(page, s.ana, "/actividad");
         await expect(page.getByRole("heading", { name: /^Actividad de / })).toBeVisible();
-        await expect(page).toHaveTitle("Actividad · Zephyrus");
+        await expect(page).toHaveTitle("Actividad · Zaldeo");
         await expect(page.getByTestId("activity-event").first()).toBeVisible();
 
         await page.getByRole("button", { name: "Deudas", exact: true }).click();

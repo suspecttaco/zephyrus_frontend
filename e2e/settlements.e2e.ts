@@ -56,7 +56,7 @@ test.describe("saldos, plan y lista", () => {
         await expect(
             page.getByRole("heading", { name: "Saldos, plan mínimo y liquidaciones", level: 1 }),
         ).toBeVisible();
-        await expect(page).toHaveTitle("Liquidaciones · Zephyrus");
+        await expect(page).toHaveTitle("Liquidaciones · Zaldeo");
         await expect(pairRows(page)).toHaveCount(3);
         await expect(pairRows(page).filter({ hasText: "Debes a" })).toContainText("$40.00");
         await expect(pairRows(page).filter({ hasText: `${s.mariana.name} debe a ${s.ana.name}` })).toHaveCount(1);

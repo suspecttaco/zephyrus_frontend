@@ -57,9 +57,9 @@ test.describe("contactos: marco, lista y menú", () => {
         await signIn(page, user);
         await goToNav(page, "Contactos");
         await expect(page).toHaveURL("/contactos");
-        await expect(page).toHaveTitle("Contactos · Zephyrus");
+        await expect(page).toHaveTitle("Contactos · Zaldeo");
         await expect(page.getByRole("heading", { name: "Contactos", level: 1 })).toBeVisible();
-        await expect(page.getByTestId("contacts-note")).toContainText("no son usuarios de Zephyrus");
+        await expect(page.getByTestId("contacts-note")).toContainText("no son usuarios de Zaldeo");
         await expect(page.getByText("Todavía no registras contactos")).toBeVisible();
         await expect(page.getByTestId("summary-total")).toHaveText("$0.00");
         await expect(page.getByTestId("summary-count")).toHaveText("0 deudas abiertas");

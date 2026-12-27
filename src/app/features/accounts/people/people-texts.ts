@@ -28,10 +28,10 @@ const UNKNOWN_REGISTER =
 
 export const PEOPLE_TEXTS = {
     routeTitles: {
-        list: "Contactos · Zephyrus",
-        debts: "Deudas por cobrar · Zephyrus",
-        debtDetail: "Deuda por cobrar · Zephyrus",
-        person: "Contacto · Zephyrus",
+        list: "Contactos · Zaldeo",
+        debts: "Deudas por cobrar · Zaldeo",
+        debtDetail: "Deuda por cobrar · Zaldeo",
+        person: "Contacto · Zaldeo",
     },
 
     title: "Contactos",
@@ -40,7 +40,7 @@ export const PEOPLE_TEXTS = {
     debtsHelp: "Lo que te deben los contactos registrados, con sus cobros.",
     kicker: "Agenda personal",
     contactsNote:
-        "Los contactos registrados no son usuarios de Zephyrus: no tienen acceso, no reciben avisos y no aparecen en tus grupos ni en tus balances.",
+        "Los contactos registrados no son usuarios de Zaldeo: no tienen acceso, no reciben avisos y no aparecen en tus grupos ni en tus balances.",
     readOnlyNote: "Tu rol es de solo lectura: puedes consultar, no registrar ni cambiar contactos ni deudas.",
     readOnlyPersonForm: "Tu rol es de solo lectura: no puedes registrar ni cambiar contactos.",
     readOnlyDebtForm: "Tu rol es de solo lectura: no puedes registrar deudas.",

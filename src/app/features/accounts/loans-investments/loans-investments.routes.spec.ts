@@ -21,20 +21,20 @@ describe("LOANS_ROUTES e INVESTMENTS_ROUTES", () => {
 
     it("cada hijo lleva su título y su componente", () => {
         const [list, form, detail, wildcard] = LOANS_ROUTES;
-        expect(list.title).toBe("Préstamos · Zephyrus");
+        expect(list.title).toBe("Préstamos · Zaldeo");
         expect(list.component).toBe(LoansListPageComponent);
         expect(list.pathMatch).toBe("full");
         expect(form.component).toBeUndefined();
         expect(form.children).toEqual([]);
-        expect(detail.title).toBe("Préstamo · Zephyrus");
+        expect(detail.title).toBe("Préstamo · Zaldeo");
         expect(detail.component).toBe(LoanDetailPageComponent);
         expect(wildcard.redirectTo).toBe("");
         const [ilist, iform, idetail, iwildcard] = INVESTMENTS_ROUTES;
-        expect(ilist.title).toBe("Inversiones · Zephyrus");
+        expect(ilist.title).toBe("Inversiones · Zaldeo");
         expect(ilist.component).toBe(InvestmentsListPageComponent);
         expect(iform.component).toBeUndefined();
         expect(iform.children).toEqual([]);
-        expect(idetail.title).toBe("Inversión · Zephyrus");
+        expect(idetail.title).toBe("Inversión · Zaldeo");
         expect(idetail.component).toBe(InvestmentDetailPageComponent);
         expect(iwildcard.redirectTo).toBe("");
     });

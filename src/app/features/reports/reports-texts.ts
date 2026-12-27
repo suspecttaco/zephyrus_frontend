@@ -9,8 +9,8 @@ function plural(count: number, one: string, many: string): string {
 
 export const REPORTS_TEXTS = {
     routeTitles: {
-        budgets: "Presupuestos · Zephyrus",
-        reports: "Reportes · Zephyrus",
+        budgets: "Presupuestos · Zaldeo",
+        reports: "Reportes · Zaldeo",
     },
     working: "Procesando…",
     you: "Tú",

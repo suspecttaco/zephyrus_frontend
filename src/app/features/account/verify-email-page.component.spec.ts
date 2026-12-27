@@ -70,6 +70,9 @@ describe("VerifyEmailPageComponent", () => {
         const { title, el, answer } = await setup("/verificar-correo#token=abc");
         await answer(204);
         expect(title()).toBe("Correo confirmado");
+        const home = query(el(), "header a[href='/']");
+        expect(home.textContent.trim()).toBe("Zaldeo");
+        expect(home.querySelector("zx-brand-mark svg")?.getAttribute("width")).toBe("32");
         expect(el().querySelector('a[href="/acceso"]')?.textContent.trim()).toBe("Iniciar sesión");
         expect(el().querySelector('a[href="/privacidad.html"]')).not.toBeNull();
         expect(el().querySelector('a[href="/terminos.html"]')).not.toBeNull();

@@ -14,7 +14,10 @@ class HostComponent {}
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function setup(role: GlobalRole = "MEMBER") {
+async function setup(
+    role: GlobalRole = "MEMBER",
+    who: { name?: string; household?: string } = { name: "Ana Gómez", household: "Familia Gómez" },
+) {
     const dark = signal(false);
     const logout = vi.fn(() => Promise.resolve());
     const setDark = vi.fn((value: boolean) => {
@@ -22,9 +25,12 @@ async function setup(role: GlobalRole = "MEMBER") {
     });
     TestBed.configureTestingModule({
         providers: [
-            provideRouter([]),
-            { provide: AuthService, useValue: { user: signal({ name: "Ana Gómez" }), role: signal(role), logout } },
-            { provide: ActiveGroup, useValue: { active: signal({ name: "Familia Gómez" }) } },
+            provideRouter([{ path: "perfil", children: [] }]),
+            { provide: AuthService, useValue: { user: signal({ name: who.name }), role: signal(role), logout } },
+            {
+                provide: ActiveGroup,
+                useValue: { active: signal(who.household === undefined ? null : { name: who.household }) },
+            },
             { provide: ThemeService, useValue: { isDark: dark } },
             { provide: PreferencesService, useValue: { setDark } },
         ],
@@ -53,27 +59,62 @@ describe("AccountMenuComponent", () => {
         document.body.replaceChildren();
     });
 
-    it("el avatar de 44 px se llama «Menú de cuenta de {nombre}» y anuncia el panel", async () => {
+    it("el botón de 44 px dibuja las iniciales, lleva «nombre · rol» y anuncia el panel", async () => {
         const { trigger } = await setup();
         expect(trigger.getAttribute("aria-label")).toBe("Menú de cuenta de Ana Gómez");
+        expect(trigger.getAttribute("title")).toBe("Ana Gómez · Miembro");
         expect(trigger.classList.contains("h-11")).toBe(true);
         expect(trigger.classList.contains("w-11")).toBe(true);
         expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
-        expect(trigger.textContent.trim()).toBe("AG");
+        const face = query(trigger, ".zxam-face");
+        expect(face.textContent.trim()).toBe("AG");
+        expect([...face.classList]).toEqual(expect.arrayContaining(["bg-primary-container", "border-primary"]));
     });
 
-    it("el panel muestra nombre, rol y hogar activo, Perfil, el interruptor de tema y Cerrar sesión", async () => {
+    it("el panel muestra la identidad, el tema, el perfil y Cerrar sesión, en ese orden", async () => {
         const { trigger, flush } = await setup("MEMBER");
         trigger.click();
         await flush();
-        const text = panel()?.textContent ?? "";
-        expect(text).toContain("Ana Gómez");
-        expect(text).toContain("Miembro · Familia Gómez");
-        expect(panel()?.querySelector("a[href='/perfil']")?.textContent.trim()).toContain("Perfil");
-        expect(panel()?.querySelector("[role='switch']")).not.toBeNull();
-        expect(text).toContain("Tema oscuro");
-        expect(text).toContain("Cerrar sesión");
-        expect(document.activeElement?.getAttribute("href")).toBe("/perfil");
+        const text = (panel()?.textContent ?? "").replace(/\s+/g, " ");
+        const expected = [
+            "Ana Gómez",
+            "Miembro · Familia Gómez",
+            "Tema",
+            "Claro",
+            "Oscuro",
+            "Mi perfil y preferencias",
+            "Cerrar sesión",
+        ];
+        const positions = expected.map((part) => text.indexOf(part));
+        expect(positions.every((position) => position >= 0)).toBe(true);
+        expect(positions).toEqual([...positions].sort((a, b) => a - b));
+        expect(text).not.toContain("Paleta");
+        expect(panel()?.querySelector("[role='switch']")).toBeNull();
+        expect(panel()?.querySelector("[role='radiogroup']")?.getAttribute("aria-label")).toBe("Modo de tema");
+        expect(document.activeElement?.textContent.trim()).toBe("Claro");
+    });
+
+    it("«Mi perfil y preferencias» va a /perfil y cierra el panel", async () => {
+        const { trigger, flush } = await setup();
+        trigger.click();
+        await flush();
+        const link = panel()?.querySelector<HTMLAnchorElement>("a[href='/perfil']");
+        expect(link?.textContent).toContain("Mi perfil y preferencias");
+        link?.click();
+        await flush();
+        expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it.each([
+        ["sin hogar", { name: "Ana Gómez" }, "Ana Gómez", "Miembro", "Ana Gómez · Miembro"],
+        ["sin nombre", { household: "Familia Gómez" }, null, "Miembro · Familia Gómez", "Miembro"],
+    ] as const)("%s omite la parte ausente sin separadores sueltos", async (_case, who, name, identity, title) => {
+        const { trigger, flush } = await setup("MEMBER", who);
+        expect(trigger.getAttribute("title")).toBe(title);
+        trigger.click();
+        await flush();
+        const lines = [...(panel()?.querySelectorAll("p") ?? [])].map((line) => line.textContent.trim());
+        expect(lines).toEqual(name === null ? [identity] : [name, identity]);
     });
 
     it.each([
@@ -87,17 +128,21 @@ describe("AccountMenuComponent", () => {
         expect(panel()?.querySelectorAll("a[href='/administracion']")).toHaveLength(count);
     });
 
-    it("el interruptor refleja ThemeService.isDark y usa PreferencesService.setDark", async () => {
+    it("el control de tema refleja ThemeService.isDark y usa PreferencesService.setDark", async () => {
         const { trigger, flush, setDark, dark } = await setup();
         trigger.click();
         await flush();
-        const toggle = () => panel()?.querySelector<HTMLButtonElement>("[role='switch']");
-        expect(toggle()?.getAttribute("aria-checked")).toBe("false");
-        toggle()?.click();
+        const radio = (label: string) =>
+            [...(panel()?.querySelectorAll<HTMLButtonElement>("[role='radio']") ?? [])].find(
+                (option) => option.textContent.trim() === label,
+            );
+        expect(radio("Claro")?.getAttribute("aria-checked")).toBe("true");
+        radio("Oscuro")?.click();
         await flush();
         expect(setDark).toHaveBeenCalledWith(true);
         expect(dark()).toBe(true);
-        expect(toggle()?.getAttribute("aria-checked")).toBe("true");
+        expect(radio("Oscuro")?.getAttribute("aria-checked")).toBe("true");
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
     });
 
     it("Cerrar sesión cierra la sesión, avisa «Cerraste sesión.» y cierra el panel", async () => {

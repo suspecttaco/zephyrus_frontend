@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import { BrandMarkComponent } from "@app/shared/brand/brand-mark.component";
 import { LegalLinksComponent } from "@app/shared/legal-links/legal-links.component";
 import { ACCOUNT_TEXTS } from "@app/shared/account/account-texts";
 
@@ -7,7 +8,7 @@ import { ACCOUNT_TEXTS } from "@app/shared/account/account-texts";
 @Component({
     selector: "zx-link-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LegalLinksComponent, RouterLink],
+    imports: [BrandMarkComponent, LegalLinksComponent, RouterLink],
     host: { class: "zx-below-banner-pad block" },
     template: `
         <div class="zx-below-banner-min-h flex min-h-screen flex-col bg-background text-on-background">
@@ -16,11 +17,7 @@ import { ACCOUNT_TEXTS } from "@app/shared/account/account-texts";
                     class="flex min-h-11 items-center gap-gutter-sm rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     routerLink="/"
                 >
-                    <span
-                        class="flex size-10 items-center justify-center rounded bg-primary font-headline text-title-lg text-on-primary"
-                        aria-hidden="true"
-                        >Z</span
-                    >
+                    <zx-brand-mark [size]="32" />
                     <span class="font-headline text-headline-md tracking-tight text-on-surface">{{ texts.brand }}</span>
                 </a>
             </header>

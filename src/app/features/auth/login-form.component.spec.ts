@@ -96,7 +96,7 @@ describe("LoginFormComponent", () => {
         expect(ui.inputs().email.type).toBe("email");
         expect(ui.inputs().password.getAttribute("autocomplete")).toBe("current-password");
         expect(el.querySelector("form")?.hasAttribute("novalidate")).toBe(true);
-        expect(ui.button().textContent.trim()).toBe("Entrar");
+        expect(ui.button().textContent.trim()).toBe("Entrar a Zaldeo");
     });
 
     it("con campos vacíos no llama a la API, muestra los textos y enfoca el primero inválido", async () => {

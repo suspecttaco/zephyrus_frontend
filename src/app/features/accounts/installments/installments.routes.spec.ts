@@ -23,7 +23,7 @@ describe("installments.routes", () => {
         expect(routes[0]?.component).toBeUndefined();
         expect(routes[0]?.canActivate).toHaveLength(1);
         expect(routes[2]).toMatchObject({
-            title: "Compra a plazos · Zephyrus",
+            title: "Compra a plazos · Zaldeo",
             component: InstallmentDetailPageComponent,
         });
     });

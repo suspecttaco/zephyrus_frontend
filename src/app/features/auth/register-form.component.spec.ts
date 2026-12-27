@@ -98,7 +98,9 @@ describe("RegisterFormComponent", () => {
         expect(ctx.inputs().password.getAttribute("autocomplete")).toBe("new-password");
         expect(ctx.inputs().password.getAttribute("aria-describedby")).toBeTruthy();
         expect(ctx.el.querySelector("form")?.hasAttribute("novalidate")).toBe(true);
-        expect(ctx.button().textContent.trim()).toBe("Crear cuenta");
+        expect(ctx.button().textContent.trim()).toBe("Crear cuenta en Zaldeo");
+        expect(ctx.el.querySelector<HTMLInputElement>("input[autocomplete=name]")?.placeholder).toBe("Ej. Ana Gómez");
+        expect(ctx.inputs().password.placeholder).toBe("••••••••");
     });
 
     it("envía { name, email, password, remember: false } con la contraseña sin recortar y navega", async () => {

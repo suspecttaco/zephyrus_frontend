@@ -4,17 +4,20 @@ import { AuthService, ROLE_LABELS } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import { PreferencesService } from "@app/core/preferences";
 import { ThemeService } from "@app/core/theme";
-import { AvatarComponent, PopoverComponent, SwitchComponent, ToastService } from "@app/shared";
+import { AvatarComponent, PopoverComponent, ToastService } from "@app/shared";
+import { initials } from "@app/shared/avatar/avatar.component";
 import { currentUrl } from "./current-url";
 import { activeIds } from "./nav-active";
 import { SHELL_NAV_ITEMS } from "./nav-items";
-import { SHELL_TEXTS, accountMenuLabel } from "./shell-texts";
+import { SHELL_TEXTS, accountMenuLabel, joinParts } from "./shell-texts";
+import { ThemeChoiceComponent } from "./theme-choice.component";
 
 @Component({
     selector: "zx-account-menu",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AvatarComponent, PopoverComponent, RouterLink, SwitchComponent],
+    imports: [AvatarComponent, PopoverComponent, RouterLink, ThemeChoiceComponent],
     host: { class: "inline-flex shrink-0" },
+    styleUrl: "./account-menu.component.css",
     template: `
         <button
             #trigger
@@ -22,55 +25,70 @@ import { SHELL_TEXTS, accountMenuLabel } from "./shell-texts";
             aria-haspopup="dialog"
             class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-opacity duration-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.98] motion-reduce:active:scale-100"
             [attr.aria-label]="label()"
+            [attr.title]="hint()"
             (click)="open.set(!open())"
         >
-            <zx-avatar [name]="name()" size="lg" />
+            <span
+                class="zxam-face rounded-full border border-primary bg-primary-container font-label text-label-md text-on-primary-container"
+                >{{ initials() }}</span
+            >
         </button>
-        <zx-popover [(open)]="open" [origin]="origin().nativeElement" [label]="texts.userMenu" focusTarget="first">
-            <div class="flex w-64 flex-col gap-gutter-xs">
-                <div
-                    class="flex min-w-0 flex-col border-b border-outline-variant px-gutter-sm pb-gutter-sm pt-gutter-xs"
-                >
-                    <span class="truncate font-label text-label-lg text-on-surface" [attr.title]="name()">{{
-                        name()
-                    }}</span>
-                    <span class="truncate font-label text-label-md text-on-surface-variant">{{ identity() }}</span>
+        <zx-popover
+            [(open)]="open"
+            [origin]="origin().nativeElement"
+            [label]="texts.userMenu"
+            focusTarget="first"
+            [roomy]="true"
+            [originInset]="2"
+        >
+            <div class="zxam-panel flex flex-col gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
+                    <zx-avatar [name]="name()" size="mid" />
+                    <div class="min-w-0">
+                        @if (name(); as fullName) {
+                            <p class="truncate font-label text-label-lg text-on-surface" [attr.title]="fullName">
+                                {{ fullName }}
+                            </p>
+                        }
+                        @if (identity(); as detail) {
+                            <p class="truncate font-label text-label-sm text-on-surface-variant">{{ detail }}</p>
+                        }
+                    </div>
                 </div>
-                <a
-                    [class]="itemClass"
-                    routerLink="/perfil"
-                    [attr.aria-current]="current().ids.has('profile') ? 'page' : null"
-                    (click)="open.set(false)"
+                <div
+                    class="zxam-theme flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm"
                 >
-                    <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true"
-                        >person_outline</span
-                    >
-                    {{ texts.profile }}
-                </a>
-                @if (isAdmin()) {
+                    <span class="font-label text-label-md text-on-surface">{{ texts.theme }}</span>
+                    <zx-theme-choice [dark]="theme.isDark()" (choose)="preferences.setDark($event)" />
+                </div>
+                <div class="zxam-actions flex flex-col">
                     <a
-                        [class]="itemClass"
-                        routerLink="/administracion"
-                        [attr.aria-current]="current().ids.has('admin') ? 'page' : null"
+                        [class]="linkClass"
+                        routerLink="/perfil"
+                        [attr.aria-current]="current().ids.has('profile') ? 'page' : null"
                         (click)="open.set(false)"
                     >
-                        <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true"
-                            >admin_panel_settings</span
-                        >
-                        {{ texts.administration }}
+                        <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">person</span>
+                        {{ texts.profileAndPreferences }}
                     </a>
-                }
-                <div class="px-gutter-sm">
-                    <zx-switch
-                        [label]="texts.darkTheme"
-                        [checked]="theme.isDark()"
-                        (checkedChange)="preferences.setDark($event)"
-                    />
+                    @if (isAdmin()) {
+                        <a
+                            [class]="linkClass"
+                            routerLink="/administracion"
+                            [attr.aria-current]="current().ids.has('admin') ? 'page' : null"
+                            (click)="open.set(false)"
+                        >
+                            <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true"
+                                >admin_panel_settings</span
+                            >
+                            {{ texts.administration }}
+                        </a>
+                    }
+                    <button type="button" [class]="exitClass" (click)="signOut()">
+                        <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+                        {{ texts.signOut }}
+                    </button>
                 </div>
-                <button type="button" [class]="itemClass + ' w-full text-left text-error'" (click)="signOut()">
-                    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">logout</span>
-                    {{ texts.signOut }}
-                </button>
             </div>
         </zx-popover>
     `,
@@ -83,8 +101,10 @@ export class AccountMenuComponent {
     protected readonly preferences = inject(PreferencesService);
 
     protected readonly texts = SHELL_TEXTS;
-    protected readonly itemClass =
-        "flex min-h-11 items-center gap-gutter-sm rounded-md px-gutter-sm font-label text-label-lg text-on-surface transition-colors duration-state-change hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    private readonly itemClass =
+        "zxam-item flex items-center gap-gutter-sm rounded-lg font-label text-label-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+    protected readonly linkClass = `${this.itemClass} text-on-surface hover:bg-surface-container`;
+    protected readonly exitClass = `${this.itemClass} zxam-exit w-full text-left text-error`;
     protected readonly origin = viewChild.required("trigger", { read: ElementRef<HTMLElement> });
     protected readonly open = signal(false);
     private readonly url = currentUrl();
@@ -92,12 +112,13 @@ export class AccountMenuComponent {
     protected readonly name = computed(() => this.auth.user()?.name);
     protected readonly isAdmin = computed(() => this.auth.role() === "HOUSEHOLD_ADMIN");
     protected readonly label = computed(() => accountMenuLabel(this.name()));
-    protected readonly identity = computed(() => {
+    protected readonly initials = computed(() => initials(this.name()));
+    private readonly roleLabel = computed(() => {
         const role = this.auth.role();
-        return [role ? ROLE_LABELS[role] : "", this.group.active()?.name ?? ""]
-            .filter((part) => part !== "")
-            .join(" · ");
+        return role ? ROLE_LABELS[role] : "";
     });
+    protected readonly identity = computed(() => joinParts(this.roleLabel(), this.group.active()?.name));
+    protected readonly hint = computed(() => joinParts(this.name(), this.roleLabel()) || null);
 
     protected signOut(): void {
         this.open.set(false);

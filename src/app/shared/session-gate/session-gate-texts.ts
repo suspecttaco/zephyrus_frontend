@@ -1,6 +1,6 @@
 export const SESSION_GATE_TEXTS = {
-    brand: "Zephyrus",
-    opening: { title: "Abriendo Zephyrus…", body: "" },
+    brand: "Zaldeo",
+    opening: { title: "Abriendo Zaldeo…", body: "" },
     waking: { title: "Despertando el servidor…", body: "La primera vez puede tardar hasta un minuto." },
     unreachable: {
         title: "No pudimos conectar con el servidor",

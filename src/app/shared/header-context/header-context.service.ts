@@ -11,7 +11,7 @@ export interface HeaderAction {
 
 export interface HeaderContextValue {
     title: string;
-    // Sin regreso la barra lleva la «Z» que va al inicio, como las vistas de nivel superior del hogar.
+    // Sin regreso la barra lleva el isotipo que va al inicio, como las vistas de nivel superior del hogar.
     backLabel?: string;
     backLink?: string;
     action?: HeaderAction;

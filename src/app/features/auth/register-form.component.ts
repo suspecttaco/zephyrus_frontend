@@ -8,7 +8,6 @@ import {
     ButtonComponent,
     CheckboxComponent,
     bindServerErrors,
-    injectIsPhone,
     PasswordFieldComponent,
     TextFieldComponent,
 } from "@app/shared";
@@ -34,7 +33,7 @@ import { focusFirstInvalid } from "./form-focus";
             <zx-text-field
                 label="Nombre completo"
                 autocomplete="name"
-                placeholder="Ej. Eva Vacía"
+                placeholder="Ej. Ana Gómez"
                 [formField]="registerForm.name"
             />
             <zx-text-field
@@ -44,28 +43,16 @@ import { focusFirstInvalid } from "./form-focus";
                 placeholder="tu@correo.com"
                 [formField]="registerForm.email"
             />
-            <div class="flex flex-col gap-gutter-xs">
-                <zx-password-field
-                    label="Contraseña"
-                    autocomplete="new-password"
-                    [placeholder]="phone() ? 'Crea una contraseña segura' : '••••••••'"
-                    [hint]="texts.passwordHint"
-                    [formField]="registerForm.password"
-                />
-                <p class="font-label text-on-surface-variant" [class]="phone() ? 'text-label-md' : 'text-label-sm'">
-                    {{ texts.roleNotice }}
-                </p>
-            </div>
-            <zx-checkbox
-                [label]="texts.remember"
-                [hint]="phone() ? texts.rememberHintPhone : texts.rememberHint"
-                [formField]="registerForm.remember"
+            <zx-password-field
+                label="Contraseña"
+                autocomplete="new-password"
+                placeholder="••••••••"
+                [hint]="texts.passwordHint"
+                [formField]="registerForm.password"
             />
+            <zx-checkbox [label]="texts.remember" [hint]="texts.rememberHint" [formField]="registerForm.remember" />
             <button zxButton type="submit" [loading]="registerForm().submitting()" loadingLabel="Creando cuenta…">
-                Crear cuenta
-                @if (phone()) {
-                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
-                }
+                Crear cuenta en Zaldeo
             </button>
         </form>
     `,
@@ -77,7 +64,6 @@ export class RegisterFormComponent {
     readonly returnTo = input<string | null>(null);
 
     protected readonly texts = AUTH_TEXTS;
-    protected readonly phone = injectIsPhone();
     protected readonly formError = signal<string | null>(null);
     private readonly model = signal({ name: "", email: "", password: "", remember: false });
     protected readonly registerForm = form(this.model, (path) => {

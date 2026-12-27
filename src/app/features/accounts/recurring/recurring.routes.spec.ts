@@ -10,9 +10,9 @@ describe("recurring.routes", () => {
 
     it("solo la lista y el detalle tienen página y título; el resto son enlaces anteriores sin vista", () => {
         expect(routes.map((route) => [route.title, route.component])).toEqual([
-            ["Pagos recurrentes · Zephyrus", RecurringListPageComponent],
+            ["Pagos recurrentes · Zaldeo", RecurringListPageComponent],
             [undefined, undefined],
-            ["Pago recurrente · Zephyrus", RecurringDetailPageComponent],
+            ["Pago recurrente · Zaldeo", RecurringDetailPageComponent],
             [undefined, undefined],
             [undefined, undefined],
         ]);

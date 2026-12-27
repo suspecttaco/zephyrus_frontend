@@ -263,7 +263,7 @@ describe("DeleteAccountPageComponent: bloqueos", () => {
         const { el, text, load } = await mount();
         await load(preview({ blockers: [systemBlocker, groupBlocker] }));
         expect(text()).toContain(
-            "Eres la única persona que administra Zephyrus. Nombra a otra antes de eliminar tu cuenta.",
+            "Eres la única persona que administra Zaldeo. Nombra a otra antes de eliminar tu cuenta.",
         );
         const users = query(el, "[data-testid=system-blocker] a");
         expect(users.textContent.trim()).toBe("Ir a usuarios");

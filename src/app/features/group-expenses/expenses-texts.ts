@@ -10,9 +10,9 @@ const DATE_INVALID = "Escribe una fecha válida.";
 
 export const EXPENSE_TEXTS = {
     routeTitles: {
-        list: "Gastos del grupo · Zephyrus",
-        create: "Registrar gasto del grupo · Zephyrus",
-        detail: "Detalle del gasto · Zephyrus",
+        list: "Gastos del grupo · Zaldeo",
+        create: "Registrar gasto del grupo · Zaldeo",
+        detail: "Detalle del gasto · Zaldeo",
     },
     listKicker: (household: string) => `Hogar · ${household}`,
     listKickerFallback: "Hogar",

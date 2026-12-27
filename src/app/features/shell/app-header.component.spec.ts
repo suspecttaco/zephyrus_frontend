@@ -69,15 +69,15 @@ describe("AppHeaderComponent", () => {
         expect(header.classList.contains("pointer-events-none")).toBe(false);
     });
 
-    it("escritorio (lg): 64 px, marca «Z» y «Zephyrus» a /, navegación y acciones de la derecha en orden", () => {
+    it("escritorio (lg): 64 px, isotipo y «Zaldeo» a /, navegación y acciones de la derecha en orden", () => {
         const { root } = setup();
         const desktop = query(root, "[data-testid='header-desktop']");
         expect(desktop.classList.contains("hidden")).toBe(true);
         expect(desktop.classList.contains("lg:flex")).toBe(true);
         expect(desktop.classList.contains("h-16")).toBe(true);
         const brand = query(desktop, "a[href='/']");
-        expect(brand.textContent).toContain("Z");
-        expect(brand.textContent).toContain("Zephyrus");
+        expect(brand.textContent.trim()).toBe("Zaldeo");
+        expect(brand.querySelector("zx-brand-mark svg")?.getAttribute("width")).toBe("30");
         expect(desktop.querySelector("nav[aria-label='Navegación principal']")).not.toBeNull();
         const right = [...query(desktop, ":scope > div:last-child").children].map((child) => child.tagName);
         expect(right).toEqual(["ZX-HEADER-REFRESH", "ZX-NOTIFICATION-BELL", "ZX-REGISTER-MENU", "ZX-ACCOUNT-MENU"]);
@@ -93,18 +93,21 @@ describe("AppHeaderComponent", () => {
         expect(desktop.classList.contains("xl:px-gutter-xl")).toBe(true);
     });
 
-    it("móvil (< lg): 64 px con «Z», el título del destino como párrafo (no h1), Registrar y campana, sin botón de refrescar (el gesto del navegador ya recarga)", () => {
+    it("móvil (< lg): 64 px con el isotipo, el título del destino como párrafo (no h1), Registrar y campana, sin botón de refrescar (el gesto del navegador ya recarga)", () => {
         const { fixture, host, root } = setup();
         const mobile = query(root, "[data-testid='header-mobile']");
         expect(mobile.classList.contains("lg:hidden")).toBe(true);
         expect(mobile.classList.contains("h-16")).toBe(true);
         const title = query(mobile, "[data-testid='header-title']");
+        const home = query(mobile, "a[href='/']");
+        expect(home.querySelector("zx-brand-mark svg")?.getAttribute("width")).toBe("30");
+        expect(home.textContent.trim()).toBe("");
         expect(title.tagName).toBe("P");
         expect(title.textContent.trim()).toBe("Cuentas");
         expect(title.classList.contains("font-headline")).toBe(true);
-        host.title.set("Zephyrus");
+        host.title.set("Zaldeo");
         fixture.detectChanges();
-        expect(title.textContent.trim()).toBe("Zephyrus");
+        expect(title.textContent.trim()).toBe("Zaldeo");
         expect(root.querySelectorAll("h1")).toHaveLength(0);
         const right = [...mobile.querySelectorAll(":scope > div:last-child > *")].map((child) => child.tagName);
         expect(right).toEqual(["ZX-REGISTER-MENU", "ZX-NOTIFICATION-BELL"]);
@@ -230,7 +233,7 @@ describe("AppHeaderComponent", () => {
             expect(action.getAttribute("href")).toBe("/(modal:pago-recurrente/nuevo)");
         });
 
-        it("una vista de nivel superior sin regreso lleva la «Z» a inicio, su título y la acción antes de la campana", () => {
+        it("una vista de nivel superior sin regreso lleva el isotipo a inicio, su título y la acción antes de la campana", () => {
             const { fixture, root } = setup();
             TestBed.inject(HeaderContext).connect({
                 title: "Hogar",
@@ -242,8 +245,8 @@ describe("AppHeaderComponent", () => {
             expect(bar.querySelector(".material-symbols-outlined")?.textContent).not.toBe("arrow_back");
             const home = query(bar, "[data-testid='header-context-home']");
             expect(home.getAttribute("href")).toBe("/");
-            expect(home.textContent.trim()).toBe("Z");
-            for (const name of ["h-8", "w-8", "rounded-full", "bg-primary", "text-on-primary"]) {
+            expect(home.querySelector("zx-brand-mark svg")?.getAttribute("width")).toBe("30");
+            for (const name of ["h-8", "w-8", "rounded-full"]) {
                 expect(home.classList.contains(name), name).toBe(true);
             }
             expect(query(bar, "[data-testid='header-context-title']").textContent.trim()).toBe("Hogar");
@@ -255,7 +258,7 @@ describe("AppHeaderComponent", () => {
             expect(right).toEqual(["A", "ZX-NOTIFICATION-BELL"]);
         });
 
-        it("con regreso la «Z» no aparece y el hueco vuelve a ser gap-gutter-xs", () => {
+        it("con regreso el isotipo no aparece y el hueco vuelve a ser gap-gutter-xs", () => {
             const { fixture, root } = setup();
             TestBed.inject(HeaderContext).connect(detail);
             fixture.detectChanges();

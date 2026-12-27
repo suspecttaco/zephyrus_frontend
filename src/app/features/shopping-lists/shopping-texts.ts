@@ -14,7 +14,7 @@ function plural(count: number, one: string, many: string): string {
 }
 
 export const SHOPPING_TEXTS = {
-    routeTitles: { lists: "Listas compartidas · Zephyrus", detail: "Lista · Zephyrus" },
+    routeTitles: { lists: "Listas compartidas · Zaldeo", detail: "Lista · Zaldeo" },
     title: "Listas compartidas",
     help: "Los productos que el hogar necesita comprar; cualquiera que escriba en el hogar los agrega y los marca.",
     household: (name: string) => `Hogar: ${name}`,

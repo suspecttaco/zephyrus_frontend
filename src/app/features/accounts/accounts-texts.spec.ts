@@ -55,7 +55,7 @@ describe("ACCOUNT_TEXTS", () => {
 
     it("los textos de la lista y del detalle coinciden literalmente con el spec", () => {
         expect(ACCOUNT_TEXTS.listTitle).toBe("Mis cuentas privadas");
-        expect(ACCOUNT_TEXTS.routeTitles.list).toBe("Cuentas · Zephyrus");
+        expect(ACCOUNT_TEXTS.routeTitles.list).toBe("Cuentas · Zaldeo");
         expect(ACCOUNT_TEXTS.dueUnavailable).toBe(
             "No pudimos cargar los vencimientos; las tarjetas se ordenan por deuda.",
         );

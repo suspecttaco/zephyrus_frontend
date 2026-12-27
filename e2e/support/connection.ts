@@ -91,7 +91,7 @@ export async function openLoginAwake(page: Page): Promise<void> {
 export async function submitLogin(page: Page): Promise<void> {
     await page.getByLabel("Correo electrónico").fill("simulado@example.com");
     await page.getByLabel("Contraseña", { exact: true }).fill("clave-cualquiera-1");
-    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
 }
 
 // Playwright no ve cuándo la página termina de procesar un fallo de red: una pausa real corta evita adelantar el reloj antes.

@@ -46,57 +46,128 @@ describe("AccessPageComponent", () => {
         expect(el.querySelector('[role="alert"]')).toBeNull();
     });
 
-    it("calca la portada de escritorio: cabecera, propuesta, tarjetas, formulario y secciones", async () => {
-        const { el, tabs, panel } = await setup("/acceso");
-        expect(el.querySelector("h1")?.textContent.trim()).toBe(
-            "Claridad editorial para tu dinero y los gastos que comparten en casa.",
+    it.each([false, true])("calca la portada Zaldeo con los mismos textos en todo ancho (móvil: %s)", async (phone) => {
+        const { el, tabs, panel } = await setup("/acceso", phone);
+        expect(el.querySelector("h1")?.textContent.replace(/\s+/g, " ").trim()).toBe("Cuentas claras, hogar en calma.");
+        expect(query(el, "h1 .zxa-calm").textContent.trim()).toBe("hogar en calma.");
+        expect(spacedText(query(el, ".zxa-badge"))).toContain("Dos partes en equilibrio · Finanzas del hogar");
+        expect(spacedText(query(el, ".zxa-lead"))).toBe(
+            "Mantén tus cuentas personales en privado y organiza los gastos que compartes en casa. Cada número explica quién pagó, cuánto toca y cómo quedar a mano sin enredos.",
         );
+        expect([...el.querySelectorAll("zx-feature-cards h2")].map((h) => h.textContent.trim())).toEqual([
+            "Cuentas privadas",
+            "Balanza justa",
+            "Cortes serenos",
+        ]);
+        expect([...el.querySelectorAll("zx-feature-cards p")].map((p) => p.textContent.trim())).toEqual([
+            "Tus saldos y tarjetas personales nunca se mezclan ni se muestran al grupo.",
+            "Divide por partes iguales o porcentajes y liquida diferencias en un paso.",
+            "Anticipa fechas de corte, compras a plazos y límites antes de fin de mes.",
+        ]);
+        const order = [...el.querySelectorAll("h1, zx-balance-preview, zx-feature-cards, #acceso-card")].map(
+            (node) => node.tagName,
+        );
+        expect(order).toEqual(["H1", "ZX-BALANCE-PREVIEW", "ZX-FEATURE-CARDS", "SECTION"]);
+        expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Iniciar sesión", "Crear cuenta"]);
+        expect(panel().querySelector("h2")?.textContent.trim()).toBe("Bienvenido a Zaldeo");
+        expect(spacedText(panel())).toContain("Ingresa con tu correo para revisar tus cuentas y saldos.");
+        expect(queryInput(el, "input[autocomplete=username]").placeholder).toBe("tu@correo.com");
+        expect(queryInput(el, "input[autocomplete=current-password]").placeholder).toBe("••••••••");
+        expect(spacedText(panel())).toContain("Déjala sin marcar si el equipo es de uso compartido.");
+        expect(query(panel(), "button[type=submit]").textContent.trim()).toBe("Entrar a Zaldeo");
+    });
+
+    it("la muestra de la balanza es fija, con nombre accesible y leyendas que no dependen del color", async () => {
+        const { el } = await setup("/acceso");
+        const preview = query(el, "zx-balance-preview");
+        const bar = query(preview, '[role="img"]');
+        expect(bar.getAttribute("aria-label")).toBe("Tu aportación: 58%. Contraparte: 42%");
+        expect([...bar.querySelectorAll("[title]")].map((part) => part.getAttribute("title"))).toEqual([
+            "Tu aportación: 58%",
+            "Contraparte: 42%",
+        ]);
+        expect(query(bar, ".fill").classList.contains("zx-bar-fill")).toBe(true);
+        for (const text of [
+            "Balanza del mes · Casa Centro",
+            "A favor +$1,450.00",
+            "Tu parte: $5,800.00",
+            "Grupo: $4,350.00",
+        ]) {
+            expect(spacedText(preview), text).toContain(text);
+        }
+        expect(preview.querySelector("zx-brand-mark svg")?.getAttribute("width")).toBe("20");
+    });
+
+    it("la cabecera lleva la marca con su nombre accesible y los enlaces de sección y de acceso", async () => {
+        const { el } = await setup("/acceso");
+        const brand = query(el, "zx-public-header a.brand");
+        expect(brand.getAttribute("aria-label")).toBe("Zaldeo Inicio");
+        expect(brand.textContent.trim()).toBe("Zaldeo");
+        expect(brand.querySelector("zx-brand-mark svg")?.getAttribute("width")).toBe("30");
         expect([...el.querySelectorAll("zx-public-header nav a")].map((a) => a.textContent.trim())).toEqual([
             "Cómo funciona",
+            "Equilibrio",
             "Privacidad",
             "Crear cuenta",
             "Iniciar sesión",
         ]);
-        expect([...el.querySelectorAll("zx-feature-cards p")].map((p) => p.textContent.trim())).toEqual([
-            "Tus tarjetas y saldos personales nunca son visibles para el grupo.",
-            "Registra gastos del hogar, calcula quién debe a quién y liquida sin enredos.",
-            "Anticipa fechas de pago, plazos y presupuestos antes del cierre.",
+    });
+
+    it.each([
+        ["Cómo funciona", "como-funciona"],
+        ["Equilibrio", "equilibrio"],
+        ["Privacidad", "privacidad"],
+    ])("«%s» desplaza y enfoca su sección sin cambiar la URL", async (label, id) => {
+        const scroll = vi.fn();
+        Element.prototype.scrollIntoView = scroll;
+        const { el, router } = await setup("/acceso?retorno=%2Fcuentas");
+        document.body.append(el);
+        try {
+            [...el.querySelectorAll<HTMLAnchorElement>("zx-public-header nav a")]
+                .find((a) => a.textContent.trim() === label)
+                ?.click();
+            expect(document.activeElement?.id).toBe(id);
+            expect(scroll).toHaveBeenCalledTimes(1);
+            expect(router.url).toBe("/acceso?retorno=%2Fcuentas");
+        } finally {
+            el.remove();
+            Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+        }
+    });
+
+    it("tiene los tres pasos, la voz de marca, la privacidad y el pie", async () => {
+        const { el } = await setup("/acceso");
+        expect(query(el, "#como-funciona h2").textContent.trim()).toBe("Diseñado para la convivencia real");
+        expect([...el.querySelectorAll("#como-funciona article > span")].map((n) => n.textContent.trim())).toEqual([
+            "01 · PRIVADO",
+            "02 · BALANZA DUAL",
+            "03 · VISIÓN",
         ]);
         expect([...el.querySelectorAll("#como-funciona h3")].map((h) => h.textContent.trim())).toEqual([
             "Cuentas, tarjetas y pagos",
-            "Grupos, balances y listas",
+            "Grupos, saldos y listas",
             "Presupuestos e inversiones",
         ]);
-        expect(spacedText(query(el, "#privacidad"))).toContain("Solo tú decides qué gastos compartes en un grupo.");
-        expect(spacedText(query(el, "footer"))).toContain("Zephyrus · Finanzas personales y del hogar");
-        expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Iniciar sesión", "Crear cuenta"]);
-        expect(panel().querySelector("h2")?.textContent.trim()).toBe("Bienvenido de vuelta");
-        expect(panel().querySelector("zx-login-form")).not.toBeNull();
-        expect(panel().querySelector("zx-register-form")).toBeNull();
-    });
-
-    it("bajo 768 px calca la portada móvil: textos, orden de las tarjetas y secciones propias", async () => {
-        const { el, panel } = await setup("/acceso", true);
-        expect([...el.querySelectorAll("zx-public-header nav a")].map((a) => a.textContent.trim())).toEqual([
-            "Crear cuenta",
-            "Iniciar sesión",
+        expect(spacedText(query(el, "#como-funciona"))).toContain("sigue las inversiones del hogar");
+        const voice = query(el, "#equilibrio");
+        expect(spacedText(voice)).toContain("Voz de marca · Clara, serena, justa");
+        expect(query(voice, "h2").textContent.trim()).toBe("Sin jerga bancaria ni alarmas estridentes.");
+        expect([...voice.querySelectorAll("li")].map(spacedText)).toEqual([
+            "100% Privacidad individual",
+            "2 vías Saldo en equilibrio",
+            "1 clic Para quedar a mano",
         ]);
-        const order = [...el.querySelectorAll("h1, #acceso-card, zx-feature-cards")].map((node) => node.tagName);
-        expect(order).toEqual(["H1", "SECTION", "ZX-FEATURE-CARDS"]);
-        expect(el.querySelector("zx-feature-cards p")?.textContent.trim()).toBe(
-            "Tus saldos, movimientos y compras a plazos permanecen solo para ti.",
+        expect(query(voice, "zx-brand-mark").classList.contains("inverted")).toBe(true);
+        expect(spacedText(query(el, "#privacidad"))).toContain(
+            "Cada cuenta nueva inicia con rol de Miembro y tú decides si tu sesión se mantiene.",
         );
-        expect([...el.querySelectorAll("#como-funciona h3")].map((h) => h.textContent.trim())).toEqual([
-            "Tu espacio personal primero",
-            "Gastos del hogar sin fricción",
-            "Reportes y presupuestos claros",
-        ]);
-        expect(spacedText(query(el, "#privacidad"))).not.toContain("Solo tú decides");
-        expect(queryInput(el, "input[autocomplete=current-password]").placeholder).toBe("Tu contraseña");
-        expect(panel().textContent).toContain("Recomendado solo en dispositivos personales.");
-        expect(panel().querySelector("button[type=submit] .material-symbols-outlined")?.textContent).toBe(
-            "arrow_forward",
-        );
+        expect(query(el, "#privacidad a").textContent.trim()).toBe("Crear cuenta gratis");
+        expect(spacedText(query(el, "footer"))).toContain("Zaldeo · Dos partes en equilibrio");
+        const sections = [...el.querySelectorAll("main ~ zx-landing-sections section, footer")].map((n) => n.id);
+        expect(sections).toEqual(["como-funciona", "equilibrio", "privacidad", ""]);
+        for (const id of ["como-funciona", "equilibrio", "privacidad"]) {
+            expect(query(el, `#${id}`).classList.contains("zx-content-in"), id).toBe(true);
+        }
     });
 
     it.each([false, true])(
@@ -104,13 +175,13 @@ describe("AccessPageComponent", () => {
         async (phone) => {
             const { el, tabs, panel } = await setup("/acceso?modo=registro&motivo=expirada", phone);
             expect(el.querySelectorAll("h1")).toHaveLength(1);
-            expect(el.querySelector("h1")?.textContent).toContain("Claridad editorial");
+            expect(el.querySelector("h1")?.textContent).toContain("Cuentas claras,");
             for (const selector of ["zx-feature-cards", "zx-landing-sections", "zx-public-header nav"]) {
                 expect(el.querySelector(selector), selector).not.toBeNull();
             }
             expect(el.textContent).not.toContain("Volver a inicio");
             expect(tabs()[1]?.getAttribute("aria-selected")).toBe("true");
-            expect(panel().querySelector("h2")?.textContent.trim()).toBe("Crear cuenta");
+            expect(panel().querySelector("h2")?.textContent.trim()).toBe("Crea tu cuenta en Zaldeo");
             expect(panel().textContent).toContain("Empieza a organizar tus cuentas privadas y los gastos de tu hogar.");
         },
     );
@@ -178,7 +249,7 @@ describe("AccessPageComponent", () => {
 
     it("las pestañas tienen role tablist/tab/tabpanel, aria-selected, aria-controls y 44 px", async () => {
         const { el, tabs, panel } = await setup("/acceso");
-        expect(el.querySelector('[role="tablist"]')?.getAttribute("aria-label")).toBe("Acceso a Zephyrus");
+        expect(el.querySelector('[role="tablist"]')?.getAttribute("aria-label")).toBe("Acceso a Zaldeo");
         expect(tabs().map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false"]);
         expect(tabs().map((tab) => tab.getAttribute("tabindex"))).toEqual(["0", "-1"]);
         for (const tab of tabs()) {

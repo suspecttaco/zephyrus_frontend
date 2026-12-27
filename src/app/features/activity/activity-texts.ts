@@ -1,5 +1,5 @@
 export const ACTIVITY_TEXTS = {
-    routeTitle: "Actividad · Zephyrus",
+    routeTitle: "Actividad · Zaldeo",
     title: (household: string) => `Actividad de ${household}`,
     fallbackTitle: "Actividad",
     subtitle: "Lo que ha pasado en el hogar: gastos, liquidaciones, deudas, listas e inversiones.",

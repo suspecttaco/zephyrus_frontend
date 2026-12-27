@@ -16,11 +16,11 @@ const POSTED_RANGE = "La fecha de asiento no puede ser anterior a la de pago ni 
 
 export const RECURRING_TEXTS = {
     routeTitles: {
-        list: "Pagos recurrentes · Zephyrus",
-        create: "Nuevo pago recurrente · Zephyrus",
-        detail: "Pago recurrente · Zephyrus",
-        edit: "Editar pago recurrente · Zephyrus",
-        confirm: "Confirmar pago · Zephyrus",
+        list: "Pagos recurrentes · Zaldeo",
+        create: "Nuevo pago recurrente · Zaldeo",
+        detail: "Pago recurrente · Zaldeo",
+        edit: "Editar pago recurrente · Zaldeo",
+        confirm: "Confirmar pago · Zaldeo",
     },
 
     kicker: "Pagos · Pagos periódicos",

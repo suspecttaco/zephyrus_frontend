@@ -9,8 +9,8 @@ const CYCLE_INVALID = "Elige una de las dos opciones.";
 
 export const ACCOUNT_TEXTS = {
     routeTitles: {
-        list: "Cuentas · Zephyrus",
-        detail: "Detalle de cuenta · Zephyrus",
+        list: "Cuentas · Zaldeo",
+        detail: "Detalle de cuenta · Zaldeo",
     },
     listTitle: "Mis cuentas privadas",
     listKicker: (count: number) =>

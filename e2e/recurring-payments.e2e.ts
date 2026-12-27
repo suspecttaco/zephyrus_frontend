@@ -91,7 +91,7 @@ test.describe("pagos recurrentes: lista y alta", () => {
         await signIn(page, user);
         await goToNav(page, "Pagos recurrentes");
         await expect(page).toHaveURL("/pagos-recurrentes");
-        await expect(page).toHaveTitle("Pagos recurrentes · Zephyrus");
+        await expect(page).toHaveTitle("Pagos recurrentes · Zaldeo");
         await expect(page.getByRole("heading", { name: "Pagos recurrentes", level: 1 })).toBeVisible();
         await expect(page.getByText("Aún no tienes pagos recurrentes")).toBeVisible();
         await page.locator("zx-empty-state").getByRole("link", { name: "Nuevo pago recurrente" }).click();

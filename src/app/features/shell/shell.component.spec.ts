@@ -178,7 +178,7 @@ describe("ShellComponent", () => {
         expect(query(root, "[data-testid='header-title']").textContent.trim()).toBe("Cuentas");
         await harness.navigateByUrl("/no-existe");
         harness.fixture.detectChanges();
-        expect(query(root, "[data-testid='header-title']").textContent.trim()).toBe("Zephyrus");
+        expect(query(root, "[data-testid='header-title']").textContent.trim()).toBe("Zaldeo");
     });
 
     it("mientras el shell está montado la raíz lleva zx-bottom-bar y al destruirse la quita", async () => {

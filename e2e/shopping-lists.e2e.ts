@@ -45,7 +45,7 @@ test.describe("índice de listas", () => {
         await seedList(s, "Terminada", 5, 5);
         await open(page, s.mariana, "/listas");
         await expect(page.getByRole("heading", { name: "Listas compartidas", level: 1 })).toBeVisible();
-        await expect(page).toHaveTitle("Listas compartidas · Zephyrus");
+        await expect(page).toHaveTitle("Listas compartidas · Zaldeo");
         await expect(cards(page)).toHaveCount(3);
         const byName = (name: string) => cards(page).filter({ hasText: name });
         await expect(byName("Vacía").getByTestId("progress")).toHaveText("Sin productos aún");

@@ -88,7 +88,7 @@ test.describe("estructura del shell", () => {
             /Hogar/,
             /Contactos$/,
         ]);
-        await expect(page.getByRole("link", { name: "Zephyrus, ir al inicio" })).toBeVisible();
+        await expect(page.getByRole("link", { name: "Zaldeo, ir al inicio" })).toBeVisible();
         for (const [name, href] of [
             ["Pagos", "/cortes"],
             ["Hogar", "/grupo"],
@@ -163,7 +163,7 @@ test.describe("estructura del shell", () => {
         }
     });
 
-    test("móvil: cabecera compacta con «Z», título del destino, «Registrar» y campana de 44 px dentro del viewport, y el título de la vista queda debajo", async ({
+    test("móvil: cabecera compacta con el isotipo, título del destino, «Registrar» y campana de 44 px dentro del viewport, y el título de la vista queda debajo", async ({
         page,
         request,
     }) => {
@@ -265,12 +265,12 @@ test.describe("estructura del shell", () => {
 
     test("el título cambia con la ruta y un usuario nuevo ve la bienvenida sin cifras", async ({ page, request }) => {
         const user = await loggedIn(page, request);
-        await expect(page).toHaveTitle("Inicio · Zephyrus");
+        await expect(page).toHaveTitle("Inicio · Zaldeo");
         await expect(greeting(page, user)).toBeVisible();
         await expect(page.getByRole("heading", { name: "Empieza creando una cuenta" })).toBeVisible();
         expect(await page.getByRole("main").innerText()).not.toMatch(/\$|\d{1,3}(,\d{3})+\.\d{2}/);
         await goToProfile(page);
-        await expect(page).toHaveTitle("Perfil · Zephyrus");
+        await expect(page).toHaveTitle("Perfil · Zaldeo");
     });
 
     test("404 dentro del shell con enlace al inicio", async ({ page, request }) => {
@@ -402,7 +402,7 @@ test.describe("cabecera: campana y menú de usuario", () => {
         await expect(bell).toBeFocused();
     });
 
-    test("menú de cuenta con teclado: Perfil y Cerrar sesión de 44 px, Escape devuelve el foco", async ({
+    test("menú de cuenta con teclado: el tema se mueve con flechas, controles de 44 px y Escape devuelve el foco", async ({
         page,
         request,
     }) => {
@@ -412,7 +412,20 @@ test.describe("cabecera: campana y menú de usuario", () => {
         await trigger.focus();
         await page.keyboard.press("Enter");
         const panel = page.getByRole("dialog", { name: "Menú de cuenta" });
-        const profile = panel.getByRole("link", { name: "Perfil" });
+        const light = panel.getByRole("radio", { name: "Claro" });
+        const dark = panel.getByRole("radio", { name: "Oscuro" });
+        const profile = panel.getByRole("link", { name: "Mi perfil y preferencias" });
+        await expect(light).toBeFocused();
+        await page.keyboard.press("ArrowRight");
+        await expect(dark).toBeFocused();
+        await expect(dark).toHaveAttribute("aria-checked", "true");
+        await expect(page.locator("html[data-theme='dark']")).toHaveCount(1);
+        await page.keyboard.press("Home");
+        await expect(light).toHaveAttribute("aria-checked", "true");
+        await expect(page.locator("html[data-theme='dark']")).toHaveCount(0);
+        await page.keyboard.press("End");
+        await expect(dark).toHaveAttribute("aria-checked", "true");
+        await page.keyboard.press("Tab");
         await expect(profile).toBeFocused();
         for (const target of [profile, panel.getByRole("button", { name: "Cerrar sesión" })]) {
             await expectTouchTarget(target, { axis: "height" });
@@ -421,8 +434,11 @@ test.describe("cabecera: campana y menú de usuario", () => {
         await expect(panel).toBeHidden();
         await expect(trigger).toBeFocused();
         await openUserMenu(page, user);
-        await page.getByRole("dialog", { name: "Menú de cuenta" }).getByRole("link", { name: "Perfil" }).click();
+        // Con el tema oscuro elegido, el foco entra en la opción marcada.
+        await expect(dark).toBeFocused();
+        await profile.click();
         await expect(page).toHaveURL("/perfil");
+        await expect(panel).toBeHidden();
     });
 });
 

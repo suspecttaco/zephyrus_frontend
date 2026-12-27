@@ -52,7 +52,7 @@ test.describe("cuentas", () => {
         const { user } = await start(page, request);
         await signIn(page, user);
         await goToAccounts(page);
-        await expect(page).toHaveTitle("Cuentas · Zephyrus");
+        await expect(page).toHaveTitle("Cuentas · Zaldeo");
         await expect(page.getByRole("heading", { name: "Mis cuentas privadas", level: 1 })).toBeVisible();
         await expect(
             page.getByText("Tus cuentas personales nunca aparecen en las vistas compartidas del grupo."),
@@ -67,7 +67,7 @@ test.describe("cuentas", () => {
         await page.getByRole("main").getByRole("link", { name: "Nueva cuenta" }).last().click();
         await expect(page).toHaveURL("/cuentas(modal:cuenta/nueva)");
         await expect(page.getByRole("dialog", { name: "Agregar nueva cuenta" })).toBeVisible();
-        await expect(page).toHaveTitle("Cuentas · Zephyrus");
+        await expect(page).toHaveTitle("Cuentas · Zaldeo");
     });
 
     test("alta de débito, efectivo y crédito: aparecen en la lista por tipo y con sus importes", async ({
@@ -165,7 +165,7 @@ test.describe("cuentas", () => {
         await page.getByRole("link", { name: "Editar Tarjeta Oro" }).click();
         await expect(page).toHaveURL(`/cuentas(modal:cuenta/${card.id}/editar)`);
         await expect(page.getByRole("dialog", { name: "Editar cuenta" })).toBeVisible();
-        await expect(page).toHaveTitle("Cuentas · Zephyrus");
+        await expect(page).toHaveTitle("Cuentas · Zaldeo");
         await expect(page.getByLabel("Nombre de la cuenta")).toHaveValue("Tarjeta Oro");
         await expect(page.getByLabel("Límite de crédito")).toHaveValue("40000.00");
         await expect(page.getByText("El tipo no se puede cambiar")).toBeVisible();
@@ -233,7 +233,7 @@ test.describe("cuentas", () => {
         });
         await api.move(card.id, "EXPENSE", 2_500_000);
         await open(page, user, `/cuentas/${card.id}`);
-        await expect(page).toHaveTitle("Detalle de cuenta · Zephyrus");
+        await expect(page).toHaveTitle("Detalle de cuenta · Zaldeo");
         await expect(page.getByRole("heading", { name: "Tarjeta Oro", level: 1 })).toBeVisible();
         await expect(page.getByTestId("debt-card")).toContainText("Deuda cargada");
         await expect(page.getByTestId("charged-debt")).toHaveText("$25,000.00");

@@ -113,11 +113,11 @@ test.describe("E1 menú y marco", () => {
         await expect(page).toHaveURL("/prestamos");
         await expectNavCurrent(page, "Préstamos");
         await expect(page.getByRole("heading", { name: "Préstamos", level: 1 })).toBeVisible();
-        await expect(page).toHaveTitle("Préstamos · Zephyrus");
+        await expect(page).toHaveTitle("Préstamos · Zaldeo");
         await expect(page.getByTestId("loans-kicker")).toHaveText("Hogar · Familia Gómez");
         await tab(page, "Inversiones").click();
         await expect(page).toHaveURL("/inversiones");
-        await expect(page).toHaveTitle("Inversiones · Zephyrus");
+        await expect(page).toHaveTitle("Inversiones · Zaldeo");
         await expect(page.getByRole("heading", { name: "Inversiones", level: 1 })).toBeVisible();
         await expect(page.getByTestId("investments-kicker")).toHaveText("Hogar · Familia Gómez");
         await expectNavCurrent(page, "Inversiones");

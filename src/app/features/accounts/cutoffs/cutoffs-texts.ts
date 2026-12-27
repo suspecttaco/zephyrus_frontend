@@ -12,7 +12,7 @@ const DATE_INVALID = "Escribe una fecha válida.";
 
 export const CUTOFF_TEXTS = {
     routeTitles: {
-        list: "Cortes y pagos de tarjeta · Zephyrus",
+        list: "Cortes y pagos de tarjeta · Zaldeo",
     },
     ...PAYMENT_DISCARD_TEXTS,
 

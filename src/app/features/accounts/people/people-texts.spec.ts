@@ -57,7 +57,7 @@ describe("PEOPLE_TEXTS: personas y conflictos", () => {
 
     it("la nota fija de usuarios y contactos y la ayuda están completas", () => {
         expect(PEOPLE_TEXTS.contactsNote).toBe(
-            "Los contactos registrados no son usuarios de Zephyrus: no tienen acceso, no reciben avisos y no aparecen en tus grupos ni en tus balances.",
+            "Los contactos registrados no son usuarios de Zaldeo: no tienen acceso, no reciben avisos y no aparecen en tus grupos ni en tus balances.",
         );
         expect(PEOPLE_TEXTS.help).toBe(
             "Tu agenda de contactos a quienes les prestas o les haces compras por encargo, con lo que te deben.",

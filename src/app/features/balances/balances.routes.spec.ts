@@ -14,10 +14,10 @@ describe("BALANCES_ROUTES", () => {
 
     it("cada hijo lleva su título y su componente", () => {
         const [main, mine, wildcard] = BALANCES_ROUTES[0].children ?? [];
-        expect(main.title).toBe("Balances y plan · Zephyrus");
+        expect(main.title).toBe("Balances y plan · Zaldeo");
         expect(main.component).toBe(BalancesPageComponent);
         expect(main.pathMatch).toBe("full");
-        expect(mine.title).toBe("Mi parte · Zephyrus");
+        expect(mine.title).toBe("Mi parte · Zaldeo");
         expect(mine.component).toBe(MySharePageComponent);
         expect(wildcard.redirectTo).toBe("");
     });

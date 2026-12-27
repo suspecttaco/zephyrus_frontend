@@ -35,7 +35,7 @@ describe("lista de contactos", () => {
         const env = await open("/contactos");
         expect(text(env.el.querySelector("h1"))).toBe("Contactos");
         expect(text(byId(env, "people-kicker"))).toBe("Agenda personal");
-        expect(text(byId(env, "contacts-note"))).toContain("no son usuarios de Zephyrus");
+        expect(text(byId(env, "contacts-note"))).toContain("no son usuarios de Zaldeo");
         expect(text(byId(env, "summary-total"))).toContain(formatMoney(149_000));
         expect(text(byId(env, "summary-count"))).toBe("3 deudas abiertas");
         expect(byId(env, "summary-due-now")).toBeNull();

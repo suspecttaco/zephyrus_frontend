@@ -11,7 +11,7 @@ import { ANA_ID, GROUP_ID } from "@app/core/groups/group-fixtures";
 describe("rutas de F22", () => {
     it("presupuestos: lista y redirección del alta antes del comodín", () => {
         expect(BUDGETS_ROUTES.map((route) => route.path)).toEqual(["", "nuevo", "**"]);
-        expect(BUDGETS_ROUTES[0]?.title).toBe("Presupuestos · Zephyrus");
+        expect(BUDGETS_ROUTES[0]?.title).toBe("Presupuestos · Zaldeo");
         expect(BUDGETS_ROUTES[0]?.providers).toHaveLength(1);
         expect(BUDGETS_ROUTES[1]?.component).toBeUndefined();
         expect(BUDGETS_ROUTES[2]?.redirectTo).toBe("");
@@ -39,7 +39,7 @@ describe("rutas de F22", () => {
 
     it("reportes: una sola ruta con título y estado de alcance de ruta", () => {
         expect(REPORTS_ROUTES.map((route) => route.path)).toEqual(["", "**"]);
-        expect(REPORTS_ROUTES[0]?.title).toBe("Reportes · Zephyrus");
+        expect(REPORTS_ROUTES[0]?.title).toBe("Reportes · Zaldeo");
         expect(REPORTS_ROUTES[0]?.providers).toHaveLength(1);
     });
 });

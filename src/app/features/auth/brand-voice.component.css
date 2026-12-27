@@ -1,0 +1,72 @@
+/* La banda es de marca: se mantiene verde y con la tinta clara en los dos temas. */
+section {
+    background: #143d2b;
+    color: #ffffff;
+}
+.wide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+    max-width: 1280px;
+    margin-inline: auto;
+    padding: 32px 16px;
+}
+.voice {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.kicker {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: rgb(255 255 255 / 0.8);
+    text-transform: uppercase;
+}
+.kicker span {
+    letter-spacing: 0.05em;
+}
+p {
+    max-width: 672px;
+    color: rgb(255 255 255 / 0.85);
+}
+ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid rgb(255 255 255 / 0.15);
+    background: rgb(255 255 255 / 0.1);
+}
+.value {
+    color: #fbbf24;
+}
+.label {
+    color: rgb(255 255 255 / 0.85);
+}
+@media (min-width: 640px) {
+    .wide {
+        padding-inline: 24px;
+    }
+}
+@media (min-width: 1024px) {
+    .wide {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .voice {
+        grid-column: span 7;
+    }
+    ul {
+        grid-column: span 5;
+    }
+}

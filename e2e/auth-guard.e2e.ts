@@ -21,18 +21,18 @@ test.describe("guardas y URL de retorno", () => {
         const user = await registerViaApi(request);
         await page.goto("/no-existe?x=1");
         await fillLogin(page, user.email, user.password);
-        await page.getByRole("button", { name: "Entrar", exact: true }).click();
+        await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
         await expect(page).toHaveURL("/no-existe?x=1");
         await expect(page.getByRole("heading", { name: "No encontramos esta página" })).toBeVisible();
         await expect(page.getByRole("main")).toContainText("La dirección no existe o ya no está disponible.");
-        await expect(page).toHaveTitle("No encontrada · Zephyrus");
+        await expect(page).toHaveTitle("No encontrada · Zaldeo");
     });
 
     test("con un retorno interno vuelve a él tras iniciar sesión", async ({ page, request }) => {
         const user = await registerViaApi(request);
         await openLogin(page, "?retorno=%2F%3Fseccion%3Dprueba");
         await fillLogin(page, user.email, user.password);
-        await page.getByRole("button", { name: "Entrar", exact: true }).click();
+        await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
         await expect(page).toHaveURL("/?seccion=prueba");
         await expect(greeting(page, user)).toBeVisible();
     });
@@ -42,7 +42,7 @@ test.describe("guardas y URL de retorno", () => {
             const user = await registerViaApi(request);
             await openLogin(page, `?retorno=${encodeURIComponent(retorno)}`);
             await fillLogin(page, user.email, user.password);
-            await page.getByRole("button", { name: "Entrar", exact: true }).click();
+            await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
             await expect(page).toHaveURL("/");
             expect(new URL(page.url()).hostname).toBe("localhost");
         });
@@ -160,7 +160,7 @@ test.describe("expiración simulada", () => {
         await expect(page).toHaveURL("/acceso?motivo=expirada");
         await page.unroute("**/api/v1/notificaciones/no-leidas");
         await fillLogin(page, user.email, user.password);
-        await page.getByRole("button", { name: "Entrar", exact: true }).click();
+        await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
         await expect(page).toHaveURL("/");
         await expect(greeting(page, user)).toBeVisible();
     });

@@ -11,7 +11,7 @@ const TYPE_INVALID = "Elige el tipo de movimiento.";
 
 export const MOVEMENT_TEXTS = {
     routeTitles: {
-        all: "Movimientos · Zephyrus",
+        all: "Movimientos · Zaldeo",
     },
 
     sectionTitle: (name: string) => `Movimientos de ${name}`,

@@ -6,11 +6,11 @@ const EMAIL_INVALID = "Escribe un correo válido.";
 
 export const GROUP_TEXTS = {
     routeTitles: {
-        list: "Grupo familiar · Zephyrus",
-        create: "Nuevo grupo · Zephyrus",
-        detail: "Detalle del grupo · Zephyrus",
-        edit: "Editar grupo · Zephyrus",
-        addMember: "Agregar miembro · Zephyrus",
+        list: "Grupo familiar · Zaldeo",
+        create: "Nuevo grupo · Zaldeo",
+        detail: "Detalle del grupo · Zaldeo",
+        edit: "Editar grupo · Zaldeo",
+        addMember: "Agregar miembro · Zaldeo",
     },
     listKicker: "Hogar · Grupos",
     listTitle: "Grupo familiar",

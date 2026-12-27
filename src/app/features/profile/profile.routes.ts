@@ -6,7 +6,7 @@ const routes: Routes = [
     { path: "", component: ProfilePageComponent, canDeactivate: [unsavedChangesGuard] },
     {
         path: "eliminar-cuenta",
-        title: "Eliminar cuenta · Zephyrus",
+        title: "Eliminar cuenta · Zaldeo",
         loadComponent: () =>
             import("@app/features/account/delete-account/delete-account-page.component").then(
                 (m) => m.DeleteAccountPageComponent,

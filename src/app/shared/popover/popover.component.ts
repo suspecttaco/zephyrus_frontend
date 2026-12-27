@@ -14,7 +14,9 @@ import {
 } from "@angular/core";
 import { waitForExit } from "../overlay/exit-animation";
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = ["a[href]", "button:not([disabled])", "input:not([disabled])", "[tabindex]"]
+    .map((selector) => `${selector}:not([tabindex="-1"])`)
+    .join(", ");
 
 @Component({
     selector: "zx-popover",
@@ -37,7 +39,8 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabi
                 data-popover-panel
                 tabindex="-1"
                 role="dialog"
-                class="bg-surface border border-outline-variant rounded shadow-lg p-gutter-sm focus:outline-none"
+                class="bg-surface border border-outline-variant shadow-lg focus:outline-none"
+                [class]="roomy() ? 'rounded-lg p-gutter-md' : 'rounded p-gutter-sm'"
                 [class.zx-surface-in]="!closing()"
                 [class.zx-surface-out]="closing()"
                 [attr.aria-label]="label()"
@@ -55,15 +58,21 @@ export class PopoverComponent {
     readonly label = input.required<string>();
     readonly align = input<"end" | "start">("end");
     readonly focusTarget = input<"panel" | "first">("panel");
+    readonly roomy = input(false);
+    // Cuánto sobresale el área táctil del disparador respecto de lo que dibuja: el panel se alinea con el dibujo.
+    readonly originInset = input(0);
 
     private readonly overlay = viewChild(CdkConnectedOverlay);
     protected readonly rendered = signal(false);
     protected readonly closing = signal(false);
     protected readonly positions = computed<ConnectedPosition[]>(() => {
         const edge = this.align();
+        const inset = this.originInset();
+        const offsetX = edge === "end" ? -inset : inset;
+        const offsetY = 8 - inset;
         return [
-            { originX: edge, originY: "bottom", overlayX: edge, overlayY: "top", offsetY: 8 },
-            { originX: edge, originY: "top", overlayX: edge, overlayY: "bottom", offsetY: -8 },
+            { originX: edge, originY: "bottom", overlayX: edge, overlayY: "top", offsetX, offsetY },
+            { originX: edge, originY: "top", overlayX: edge, overlayY: "bottom", offsetX, offsetY: -offsetY },
         ];
     });
 

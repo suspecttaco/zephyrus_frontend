@@ -1,0 +1,27 @@
+.zxam-face {
+    display: flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+}
+/* 288 px del panel menos su relleno y sus bordes. */
+.zxam-panel {
+    width: 254px;
+}
+.zxam-theme {
+    padding-top: 4px;
+}
+.zxam-actions {
+    gap: 2px;
+}
+.zxam-item {
+    min-height: 44px;
+    padding: 8px 10px;
+}
+.zxam-item .material-symbols-outlined {
+    font-size: 18px;
+}
+.zxam-exit:hover {
+    background-color: color-mix(in srgb, var(--zx-error-container) 40%, transparent);
+}

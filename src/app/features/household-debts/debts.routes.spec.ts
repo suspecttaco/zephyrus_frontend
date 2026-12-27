@@ -18,7 +18,7 @@ describe("DEBTS_ROUTES", () => {
 
     it("la lista y el detalle llevan título y componente; `nueva` solo redirige al modal", () => {
         const [list, form, detail, wildcard] = DEBTS_ROUTES;
-        expect(list.title).toBe("Deudas del hogar · Zephyrus");
+        expect(list.title).toBe("Deudas del hogar · Zaldeo");
         expect(list.component).toBe(DebtsPageComponent);
         expect(list.pathMatch).toBe("full");
         expect(form.component).toBeUndefined();
@@ -26,7 +26,7 @@ describe("DEBTS_ROUTES", () => {
         expect(form.children).toEqual([]);
         expect(form.canActivate).toHaveLength(1);
         expect(form.canDeactivate).toBeUndefined();
-        expect(detail.title).toBe("Deuda · Zephyrus");
+        expect(detail.title).toBe("Deuda · Zaldeo");
         expect(detail.component).toBe(DebtDetailPageComponent);
         expect(wildcard.redirectTo).toBe("");
     });

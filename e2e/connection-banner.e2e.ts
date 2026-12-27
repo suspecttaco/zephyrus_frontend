@@ -232,11 +232,13 @@ test.describe("aviso de conexión", () => {
         await controlHealth(page, "abort");
         await breakLogin(page, "abort");
         const tab = page.getByRole("tab", { name: "Iniciar sesión" });
-        const before = await tab.boundingBox();
+        // En móvil la tarjeta queda bajo la propuesta y enviar desplaza la página: se compara la posición en el documento.
+        const documentTop = () => tab.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+        const before = await documentTop();
         await submitLogin(page);
         const region = banner(page);
         await expect(region).toBeVisible();
-        const button = page.getByRole("button", { name: "Entrar", exact: true });
+        const button = page.getByRole("button", { name: "Entrar a Zaldeo", exact: true });
         await expect(button).toBeFocused();
         await expect(page.getByLabel("Correo electrónico")).toBeVisible();
         await expect.poll(async () => (await region.boundingBox())?.height ?? 0).toBeGreaterThan(40);
@@ -247,7 +249,7 @@ test.describe("aviso de conexión", () => {
                 return (tabBox?.y ?? 0) - ((regionBox?.y ?? 0) + (regionBox?.height ?? 0));
             })
             .toBeGreaterThanOrEqual(-0.5);
-        expect((await tab.boundingBox())?.y).toBeGreaterThan(before?.y ?? 0);
+        expect(await documentTop()).toBeGreaterThan(before);
         await page.getByLabel("Correo electrónico").click({ trial: true });
         await button.click({ trial: true });
     });

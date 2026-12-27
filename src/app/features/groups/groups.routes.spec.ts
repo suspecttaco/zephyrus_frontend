@@ -7,8 +7,8 @@ describe("groups.routes", () => {
 
     it("solo la lista y el detalle tienen título y vista; las demás solo redirigen al modal", () => {
         const [list, create, detail, edit, add] = routes;
-        expect(list.title).toBe("Grupo familiar · Zephyrus");
-        expect(detail.title).toBe("Detalle del grupo · Zephyrus");
+        expect(list.title).toBe("Grupo familiar · Zaldeo");
+        expect(detail.title).toBe("Detalle del grupo · Zaldeo");
         for (const route of [list, detail]) {
             expect(route.component).toBeDefined();
         }

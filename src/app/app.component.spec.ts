@@ -29,7 +29,7 @@ describe("AppComponent", () => {
 
     it("mientras restaura muestra la pantalla de espera en lugar del aviso y la quita al terminar", async () => {
         const { fixture, root, phase } = setup("restoring");
-        expect(root.textContent).toContain("Abriendo Zephyrus…");
+        expect(root.textContent).toContain("Abriendo Zaldeo…");
         expect(root.querySelector("zx-connection-banner")).toBeNull();
         await vi.waitFor(() => {
             fixture.detectChanges();
@@ -64,7 +64,7 @@ describe("AppComponent", () => {
         TestBed.tick();
         const button = root.querySelector("button");
         expect(root.textContent).toContain("No pudimos conectar con el servidor");
-        expect(root.textContent).not.toContain("Abriendo Zephyrus…");
+        expect(root.textContent).not.toContain("Abriendo Zaldeo…");
         expect(button?.textContent.trim()).toBe("Reintentar");
         expect(document.activeElement).toBe(button);
         button?.click();

@@ -26,10 +26,10 @@ function plural(count: number, one: string, many: string): string {
 
 export const LI_TEXTS = {
     routeTitles: {
-        loans: "Préstamos · Zephyrus",
-        loan: "Préstamo · Zephyrus",
-        investments: "Inversiones · Zephyrus",
-        investment: "Inversión · Zephyrus",
+        loans: "Préstamos · Zaldeo",
+        loan: "Préstamo · Zaldeo",
+        investments: "Inversiones · Zaldeo",
+        investment: "Inversión · Zaldeo",
     },
     working: "Procesando…",
     you: "Tú",

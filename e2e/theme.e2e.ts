@@ -38,7 +38,7 @@ test.describe("tokens de tema", () => {
             await expect(card).toHaveClass(name);
         }
         const padding = await card.evaluate((el) => getComputedStyle(el).paddingTop);
-        expect(padding).toBe((viewport?.width ?? 0) >= 768 ? "32px" : "20px");
+        expect(padding).toBe((viewport?.width ?? 0) >= 640 ? "32px" : "24px");
         const light = {
             background: await root.evaluate((el) => getComputedStyle(el).backgroundColor),
             card: await card.evaluate((el) => getComputedStyle(el).backgroundColor),
@@ -56,7 +56,7 @@ test.describe("tokens de tema", () => {
 
     test("sin desbordamiento horizontal y con el marcado igual en oscuro", async ({ page }) => {
         await page.goto("/acceso");
-        await expect(page.getByRole("heading", { name: "Bienvenido de vuelta" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Bienvenido a Zaldeo" })).toBeVisible();
         const light = await page.evaluate(() => document.querySelector("zx-access-page")?.innerHTML);
         expect(light).toContain("feature-icon");
         await page.evaluate(() => {

@@ -82,7 +82,9 @@ test.describe("R1, R7: sin ser administrador (backend real)", () => {
         if (isDesktop(page)) {
             await page.getByRole("button", { name: /^Menú de cuenta de / }).click();
             await expect(
-                page.getByRole("dialog", { name: "Menú de cuenta" }).getByRole("link", { name: "Perfil" }),
+                page
+                    .getByRole("dialog", { name: "Menú de cuenta" })
+                    .getByRole("link", { name: "Mi perfil y preferencias" }),
             ).toBeVisible();
             await expect(page.getByRole("link", { name: "Administración" })).toHaveCount(0);
         } else {
@@ -123,14 +125,14 @@ test.describe("R1, R2: marco y menú (administrador simulado)", () => {
         const title = page.getByRole("heading", { name: "Administración", level: 1 });
         await expect(title).toBeVisible();
         await expect(title).toBeFocused();
-        await expect(page).toHaveTitle("Usuarios · Administración · Zephyrus");
+        await expect(page).toHaveTitle("Usuarios · Administración · Zaldeo");
         await expect(page.getByText("Gestión de usuarios, roles globales y bitácora de auditoría.")).toBeVisible();
         await expect(page.getByTestId("privacy-note")).toContainText(
             "El administrador no ve las cuentas, los movimientos ni los contactos privados de otras personas.",
         );
         await expect(page.getByRole("tab")).toHaveText(["Usuarios", "Bitácora"]);
         await page.getByRole("tab", { name: "Bitácora" }).click();
-        await expect(page).toHaveTitle("Bitácora · Administración · Zephyrus");
+        await expect(page).toHaveTitle("Bitácora · Administración · Zaldeo");
         await expect(page.getByRole("tab", { name: "Bitácora" })).toHaveAttribute("aria-selected", "true");
     });
 });

@@ -47,7 +47,7 @@ export async function signIn(
     if (options.remember) {
         await page.getByLabel(REMEMBER_LABEL).check();
     }
-    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
     await expect(greeting(page, user)).toBeVisible();
 }
 
@@ -130,7 +130,8 @@ export async function navLink(page: Page, label: string): Promise<Locator> {
         }
         if (label === "Perfil" || label === "Administración") {
             await page.getByRole("button", { name: /^Menú de cuenta de / }).click();
-            return page.getByRole("dialog", { name: "Menú de cuenta" }).getByRole("link", { name: label });
+            const name = label === "Perfil" ? "Mi perfil y preferencias" : label;
+            return page.getByRole("dialog", { name: "Menú de cuenta" }).getByRole("link", { name });
         }
         if (label === "Notificaciones") {
             return page.getByRole("button", { name: /^Notificaciones/ });

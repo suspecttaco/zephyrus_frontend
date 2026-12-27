@@ -12,20 +12,20 @@ import { notificationModalRoutes } from "@app/features/notifications/notificatio
 export const routes: Routes = [
     {
         path: "acceso",
-        title: "Acceso · Zephyrus",
+        title: "Acceso · Zaldeo",
         canActivate: [anonymousGuard],
         loadChildren: () => import("@app/features/auth/access.routes"),
     },
     { path: "personas", redirectTo: legacyContactsRedirect },
     {
         path: "verificar-correo",
-        title: "Verificar correo · Zephyrus",
+        title: "Verificar correo · Zaldeo",
         loadComponent: () =>
             import("@app/features/account/verify-email-page.component").then((m) => m.VerifyEmailPageComponent),
     },
     {
         path: "restablecer-contrasena",
-        title: "Restablecer contraseña · Zephyrus",
+        title: "Restablecer contraseña · Zaldeo",
         loadComponent: () =>
             import("@app/features/account/reset-password-page.component").then((m) => m.ResetPasswordPageComponent),
     },
@@ -64,17 +64,17 @@ export const routes: Routes = [
             {
                 path: "",
                 pathMatch: "full",
-                title: "Inicio · Zephyrus",
+                title: "Inicio · Zaldeo",
                 loadChildren: () => import("@app/features/accounts/dashboard/dashboard.routes"),
             },
             {
                 path: "perfil",
-                title: "Perfil · Zephyrus",
+                title: "Perfil · Zaldeo",
                 loadChildren: () => import("@app/features/profile/profile.routes"),
             },
             {
                 path: "cuentas",
-                title: "Cuentas · Zephyrus",
+                title: "Cuentas · Zaldeo",
                 loadChildren: () => import("@app/features/accounts/accounts.routes"),
             },
             {
@@ -155,7 +155,7 @@ export const routes: Routes = [
             },
             {
                 path: "**",
-                title: "No encontrada · Zephyrus",
+                title: "No encontrada · Zaldeo",
                 loadComponent: () =>
                     import("@app/features/shell/not-found-page.component").then((m) => m.NotFoundPageComponent),
             },

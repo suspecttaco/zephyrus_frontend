@@ -16,8 +16,8 @@ const MONTHLY_MISMATCH = "La mensualidad no coincide con el monto entre las mens
 
 export const INSTALLMENT_TEXTS = {
     routeTitles: {
-        list: "Tarjetas y compras a plazos · Zephyrus",
-        detail: "Compra a plazos · Zephyrus",
+        list: "Tarjetas y compras a plazos · Zaldeo",
+        detail: "Compra a plazos · Zaldeo",
     },
     ...INSTALLMENT_DISCARD_TEXTS,
     routeTitle: "Nueva compra a plazos",

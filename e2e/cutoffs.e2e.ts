@@ -46,7 +46,7 @@ test.describe("cortes y pagos: lista", () => {
         await signIn(page, user);
         await goToNav(page, isDesktop(page) ? "Pagos" : "Cortes y pagos");
         await expect(page).toHaveURL("/cortes");
-        await expect(page).toHaveTitle("Cortes y pagos de tarjeta · Zephyrus");
+        await expect(page).toHaveTitle("Cortes y pagos de tarjeta · Zaldeo");
         await expect(page.getByRole("heading", { name: "Cortes y pagos de tarjeta", level: 1 })).toBeVisible();
         await expect(page.getByText("Primero crea una tarjeta de crédito")).toBeVisible();
         await page.locator("zx-empty-state").getByRole("link", { name: "Crear tarjeta de crédito" }).click();

@@ -86,8 +86,8 @@ describe("app.routes", () => {
 
     it("las pantallas de los enlaces del correo se abren sin guardas, fuera del shell y diferidas", () => {
         for (const [path, title] of [
-            ["verificar-correo", "Verificar correo · Zephyrus"],
-            ["restablecer-contrasena", "Restablecer contraseña · Zephyrus"],
+            ["verificar-correo", "Verificar correo · Zaldeo"],
+            ["restablecer-contrasena", "Restablecer contraseña · Zaldeo"],
         ]) {
             const route = routes.find((candidate) => candidate.path === path);
             expect(route?.loadComponent).toBeTypeOf("function");
@@ -102,7 +102,7 @@ describe("app.routes", () => {
         const access = routes.find((route) => route.path === "acceso");
         expect(access?.loadChildren).toBeTypeOf("function");
         expect(access?.canActivate).toEqual([anonymousGuard]);
-        expect(access?.title).toBe("Acceso · Zephyrus");
+        expect(access?.title).toBe("Acceso · Zaldeo");
     });
 
     it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones, deudas, notificaciones, actividad, contactos, prestamos, inversiones, presupuestos, reportes, categorias, listas y ** al final", () => {
@@ -135,10 +135,10 @@ describe("app.routes", () => {
             "administracion",
             "**",
         ]);
-        expect(children[0]?.title).toBe("Inicio · Zephyrus");
+        expect(children[0]?.title).toBe("Inicio · Zaldeo");
         expect(children[0]?.pathMatch).toBe("full");
-        expect(children[1]?.title).toBe("Perfil · Zephyrus");
-        expect(children[2]?.title).toBe("Cuentas · Zephyrus");
+        expect(children[1]?.title).toBe("Perfil · Zaldeo");
+        expect(children[2]?.title).toBe("Cuentas · Zaldeo");
         expect(children[2]?.loadChildren).toBeTypeOf("function");
         expect(children.at(-13)?.path).toBe("liquidaciones");
         expect(children.at(-13)?.loadChildren).toBeTypeOf("function");
@@ -164,7 +164,7 @@ describe("app.routes", () => {
             expect(children.at(offset)?.path).toBe(path);
             expect(children.at(offset)?.loadChildren).toBeTypeOf("function");
         }
-        expect(children.at(-1)?.title).toBe("No encontrada · Zephyrus");
+        expect(children.at(-1)?.title).toBe("No encontrada · Zaldeo");
         expect(routes.some((route) => route.path === "**")).toBe(false);
     });
 
@@ -174,7 +174,7 @@ describe("app.routes", () => {
         const component = await harness.navigateByUrl("/", AccessPageComponent);
         expect(component).toBeInstanceOf(AccessPageComponent);
         expect(router.url).toBe("/acceso");
-        expect(document.title).toBe("Acceso · Zephyrus");
+        expect(document.title).toBe("Acceso · Zaldeo");
     });
 
     it("sin sesión, una URL desconocida lleva a /acceso con retorno de la URL pedida", async () => {
@@ -190,7 +190,7 @@ describe("app.routes", () => {
         const shell = await harness.navigateByUrl("/", ShellComponent);
         expect(shell).toBeInstanceOf(ShellComponent);
         expect(dom(harness).querySelector("zx-shell main#contenido zx-dashboard-page")).not.toBeNull();
-        expect(document.title).toBe("Inicio · Zephyrus");
+        expect(document.title).toBe("Inicio · Zaldeo");
         await harness.navigateByUrl("/acceso");
         expect(router.url).toBe("/");
     });
@@ -200,7 +200,7 @@ describe("app.routes", () => {
         const harness = await RouterTestingHarness.create();
         await harness.navigateByUrl("/perfil", ShellComponent);
         expect(dom(harness).querySelector("zx-shell main#contenido zx-profile-page")).not.toBeNull();
-        expect(document.title).toBe("Perfil · Zephyrus");
+        expect(document.title).toBe("Perfil · Zaldeo");
     });
 
     it("/acceso/cuenta-eliminada es pública, fuera del shell, y con sesión redirige a inicio", async () => {
@@ -212,7 +212,7 @@ describe("app.routes", () => {
             "Tu cuenta se eliminó",
         );
         expect(dom(harness).querySelector("zx-shell")).toBeNull();
-        expect(document.title).toBe("Cuenta eliminada · Zephyrus");
+        expect(document.title).toBe("Cuenta eliminada · Zaldeo");
     });
 
     it("con sesión /acceso/cuenta-eliminada redirige a /", async () => {
@@ -227,7 +227,7 @@ describe("app.routes", () => {
         const harness = await RouterTestingHarness.create();
         await harness.navigateByUrl("/perfil/eliminar-cuenta", ShellComponent);
         expect(dom(harness).querySelector("zx-shell main#contenido zx-delete-account-page")).not.toBeNull();
-        expect(document.title).toBe("Eliminar cuenta · Zephyrus");
+        expect(document.title).toBe("Eliminar cuenta · Zaldeo");
     });
 
     it("con sesión, una URL desconocida muestra la 404 dentro del shell sin redirigir", async () => {
@@ -236,7 +236,7 @@ describe("app.routes", () => {
         await harness.navigateByUrl("/no-existe", ShellComponent);
         expect(router.url).toBe("/no-existe");
         expect(dom(harness).querySelector("zx-shell main#contenido zx-not-found-page")).not.toBeNull();
-        expect(document.title).toBe("No encontrada · Zephyrus");
+        expect(document.title).toBe("No encontrada · Zaldeo");
     });
 
     it("el enlace anterior /personas/** redirige a /contactos/** con consulta, fragmento y modal; el anónimo pasa por el acceso con la URL nueva", async () => {
@@ -244,7 +244,7 @@ describe("app.routes", () => {
         const harness = await RouterTestingHarness.create();
         await harness.navigateByUrl("/personas/deudas?estado=todas#lista", ShellComponent);
         expect(router.url).toBe("/contactos/deudas?estado=todas#lista");
-        expect(document.title).toBe("Deudas por cobrar · Zephyrus");
+        expect(document.title).toBe("Deudas por cobrar · Zaldeo");
         await harness.navigateByUrl("/personas(modal:cuenta/nueva)", ShellComponent);
         expect(router.url).toBe("/contactos(modal:cuenta/nueva)");
         TestBed.resetTestingModule();
@@ -260,7 +260,7 @@ describe("app.routes", () => {
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/cuentas", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-accounts-page")).not.toBeNull();
-            expect(document.title).toBe("Cuentas · Zephyrus");
+            expect(document.title).toBe("Cuentas · Zaldeo");
             const link = navEntry(harness, "/cuentas");
             expect(link?.textContent).toContain("Cuentas");
             expect(link?.getAttribute("aria-current")).toBe("page");
@@ -281,7 +281,7 @@ describe("app.routes", () => {
             expect(dom(harness).querySelector("zx-accounts-page")).not.toBeNull();
             expect(dom(harness).querySelector("zx-account-detail-page")).toBeNull();
             expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
-            expect(document.title).toBe("Cuentas · Zephyrus");
+            expect(document.title).toBe("Cuentas · Zaldeo");
             await vi.waitFor(async () => {
                 await settleModal();
                 expect(document.querySelector("zx-account-form-dialog")).not.toBeNull();
@@ -293,11 +293,11 @@ describe("app.routes", () => {
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/cuentas/abc", ShellComponent);
             expect(dom(harness).querySelector("zx-account-detail-page")).not.toBeNull();
-            expect(document.title).toBe("Detalle de cuenta · Zephyrus");
+            expect(document.title).toBe("Detalle de cuenta · Zaldeo");
             await harness.navigateByUrl("/cuentas/abc/editar", ShellComponent);
             expect(router.url).toBe("/cuentas/abc(modal:cuenta/abc/editar)");
             expect(dom(harness).querySelector("zx-account-detail-page")).not.toBeNull();
-            expect(document.title).toBe("Detalle de cuenta · Zephyrus");
+            expect(document.title).toBe("Detalle de cuenta · Zaldeo");
         });
 
         it("el enlace anterior conserva la query al abrir el modal", async () => {
@@ -514,7 +514,7 @@ describe("app.routes", () => {
             expect(router.url).toBe("/movimientos(modal:movimiento/nuevo)");
             expect(dom(harness).querySelector("zx-all-movements-page")).not.toBeNull();
             expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
-            expect(document.title).toBe("Movimientos · Zephyrus");
+            expect(document.title).toBe("Movimientos · Zaldeo");
             await vi.waitFor(async () => {
                 await settleModal();
                 expect(document.querySelector("zx-movement-form-dialog")).not.toBeNull();
@@ -584,7 +584,7 @@ describe("app.routes", () => {
             const entry = children.find((route) => route.path === "movimientos");
             const module = (await (entry?.loadChildren as () => Promise<{ default: Routes }>)()).default;
             const list = module.find((route) => route.path === "");
-            expect(list?.title).toBe("Movimientos · Zephyrus");
+            expect(list?.title).toBe("Movimientos · Zaldeo");
             expect(list?.canActivate).toBeUndefined();
             expect(list?.component).toBe(AllMovementsPageComponent);
         });
@@ -596,7 +596,7 @@ describe("app.routes", () => {
                 const harness = await RouterTestingHarness.create();
                 await harness.navigateByUrl("/movimientos", ShellComponent);
                 expect(dom(harness).querySelector("zx-shell main#contenido zx-all-movements-page")).not.toBeNull();
-                expect(document.title).toBe("Movimientos · Zephyrus");
+                expect(document.title).toBe("Movimientos · Zaldeo");
                 const link = navEntry(harness, "/movimientos");
                 expect(link?.getAttribute("aria-current")).toBe("page");
             },
@@ -660,7 +660,7 @@ describe("app.routes", () => {
             expect(dom(harness).querySelector("zx-top-nav a[href='/tarjetas']")).toBeNull();
             await harness.navigateByUrl("/tarjetas/abc", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-installment-detail-page")).not.toBeNull();
-            expect(document.title).toBe("Compra a plazos · Zephyrus");
+            expect(document.title).toBe("Compra a plazos · Zaldeo");
         });
 
         it("con sesión /tarjetas redirige a la pestaña de plazos de /movimientos", async () => {
@@ -717,7 +717,7 @@ describe("app.routes", () => {
             expect(children[index]?.loadChildren).toBeTypeOf("function");
             const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
             expect(module.map((route) => route.path)).toEqual(["", ":id/pagar", ":id"]);
-            expect(module[0]?.title).toBe("Cortes y pagos de tarjeta · Zephyrus");
+            expect(module[0]?.title).toBe("Cortes y pagos de tarjeta · Zaldeo");
             expect(module[1]?.component).toBeUndefined();
             expect(module[1]?.canActivate).toHaveLength(2);
             expect(module[1]?.canActivate?.[0]).toBe(writeAccessGuard);
@@ -761,7 +761,7 @@ describe("app.routes", () => {
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/cortes", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-cutoffs-page")).not.toBeNull();
-            expect(document.title).toBe("Cortes y pagos de tarjeta · Zephyrus");
+            expect(document.title).toBe("Cortes y pagos de tarjeta · Zaldeo");
             expect(navEntry(harness, "/cortes")?.getAttribute("aria-current")).toBe("page");
         });
 
@@ -814,9 +814,9 @@ describe("app.routes", () => {
             const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
             expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":id", ":id/editar", ":id/miembros/nuevo"]);
             expect(module.map((route) => route.title)).toEqual([
-                "Grupo familiar · Zephyrus",
+                "Grupo familiar · Zaldeo",
                 undefined,
-                "Detalle del grupo · Zephyrus",
+                "Detalle del grupo · Zaldeo",
                 undefined,
                 undefined,
             ]);
@@ -853,7 +853,7 @@ describe("app.routes", () => {
             expect(router.url).toBe("/grupo(modal:grupo/nuevo)");
             expect(dom(harness).querySelector("zx-groups-list-page")).not.toBeNull();
             expect(dom(harness).querySelector("zx-modal-route-host")).not.toBeNull();
-            expect(document.title).toBe("Grupo familiar · Zephyrus");
+            expect(document.title).toBe("Grupo familiar · Zaldeo");
             await vi.waitFor(async () => {
                 await settleModal();
                 expect(document.querySelector("zx-group-form-dialog")).not.toBeNull();
@@ -891,7 +891,7 @@ describe("app.routes", () => {
             expect(navEntry(harness, "/grupo")?.textContent).toContain("Hogar");
             await harness.navigateByUrl("/grupo/abc/miembros/nuevo", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-group-detail-page")).not.toBeNull();
-            expect(document.title).toBe("Detalle del grupo · Zephyrus");
+            expect(document.title).toBe("Detalle del grupo · Zaldeo");
             expect(navEntry(harness, "/grupo")?.getAttribute("aria-current")).toBe("page");
         });
 
@@ -924,10 +924,10 @@ describe("app.routes", () => {
             const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
             expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":id/editar", ":id"]);
             expect(module.map((route) => route.title)).toEqual([
-                "Gastos del grupo · Zephyrus",
+                "Gastos del grupo · Zaldeo",
                 undefined,
                 undefined,
-                "Detalle del gasto · Zephyrus",
+                "Detalle del gasto · Zaldeo",
             ]);
             expect(module.filter((route) => route.canActivate !== undefined).map((route) => route.path)).toEqual([
                 "nuevo",
@@ -974,7 +974,7 @@ describe("app.routes", () => {
             await harness.navigateByUrl("/gastos-grupo/abc/editar", ShellComponent);
             expect(router.url).toBe("/gastos-grupo/abc(modal:gasto-grupo/abc/editar)");
             expect(dom(harness).querySelector("zx-expense-detail-page")).not.toBeNull();
-            expect(document.title).toBe("Detalle del gasto · Zephyrus");
+            expect(document.title).toBe("Detalle del gasto · Zaldeo");
         });
 
         it.each([
@@ -994,7 +994,7 @@ describe("app.routes", () => {
             expect(navEntry(harness, "/gastos-grupo")?.textContent).toContain("Hogar");
             await harness.navigateByUrl("/gastos-grupo/abc", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-expense-detail-page")).not.toBeNull();
-            expect(document.title).toBe("Detalle del gasto · Zephyrus");
+            expect(document.title).toBe("Detalle del gasto · Zaldeo");
             expect(navEntry(harness, "/gastos-grupo")?.getAttribute("aria-current")).toBe("page");
         });
 
@@ -1033,10 +1033,10 @@ describe("app.routes", () => {
             expect(navEntry(harness, "/balances")?.textContent).toContain("Hogar");
             await harness.navigateByUrl("/balances/mi-parte", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-balances-layout")).not.toBeNull();
-            expect(document.title).toBe("Mi parte · Zephyrus");
+            expect(document.title).toBe("Mi parte · Zaldeo");
             expect(navEntry(harness, "/balances")?.getAttribute("aria-current")).toBe("page");
             await harness.navigateByUrl("/balances", ShellComponent);
-            expect(document.title).toBe("Balances y plan · Zephyrus");
+            expect(document.title).toBe("Balances y plan · Zaldeo");
         });
 
         it("sin sesión, /balances/mi-parte lleva a /acceso conservando el retorno", async () => {
@@ -1057,9 +1057,9 @@ describe("app.routes", () => {
             const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
             expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":id", ":id/editar", ":id/confirmar"]);
             expect(module.map((route) => route.title)).toEqual([
-                "Pagos recurrentes · Zephyrus",
+                "Pagos recurrentes · Zaldeo",
                 undefined,
-                "Pago recurrente · Zephyrus",
+                "Pago recurrente · Zaldeo",
                 undefined,
                 undefined,
             ]);
@@ -1077,7 +1077,7 @@ describe("app.routes", () => {
             expect(navEntry(harness, "/pagos-recurrentes")?.textContent).toContain("Pagos");
             await harness.navigateByUrl("/pagos-recurrentes/abc/confirmar", ShellComponent);
             expect(router.url).toBe("/pagos-recurrentes/abc(modal:pago-recurrente/abc/confirmar)");
-            expect(document.title).toBe("Pago recurrente · Zephyrus");
+            expect(document.title).toBe("Pago recurrente · Zaldeo");
             expect(navEntry(harness, "/pagos-recurrentes")?.getAttribute("aria-current")).toBe("page");
         });
 
@@ -1117,7 +1117,7 @@ describe("app.routes", () => {
             await harness.navigateByUrl("/notificaciones?estado=sin-leer", ShellComponent);
             expect(router.url).toBe("/(modal:notificaciones;estado=sin-leer)");
             await harness.navigateByUrl("/actividad", ShellComponent);
-            expect(document.title).toBe("Actividad · Zephyrus");
+            expect(document.title).toBe("Actividad · Zaldeo");
             expect(dom(harness).querySelector("zx-shell main#contenido zx-activity-page")).not.toBeNull();
         });
 

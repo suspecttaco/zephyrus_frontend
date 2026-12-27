@@ -87,7 +87,7 @@ test.describe("gastos del grupo: alta y lectura", () => {
         await page.getByRole("link", { name: "Agregar gasto" }).first().click();
         await expect(page).toHaveURL("/gastos-grupo(modal:gasto-grupo/nuevo)");
         await expect(page.getByRole("dialog", { name: "Registrar gasto compartido" })).toBeVisible();
-        await expect(page).toHaveTitle("Gastos del grupo · Zephyrus");
+        await expect(page).toHaveTitle("Gastos del grupo · Zaldeo");
         await fillForm(page, "Despensa", "100.00");
         await expect(page.getByRole("dialog").getByTestId("share")).toHaveText(["$33.34", "$33.33", "$33.33"]);
         await expect(page.getByTestId("split-exact")).toContainText("División exacta");

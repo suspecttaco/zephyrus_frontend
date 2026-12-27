@@ -45,7 +45,7 @@ test.describe("movimiento", () => {
                 names.push(`${(event.target as HTMLElement).tagName}:${event.animationName}`);
             });
         });
-        await page.getByRole("button", { name: "Entrar", exact: true }).click();
+        await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
         await expect(page.getByText("Escribe tu correo electrónico.")).toBeVisible();
         await expect
             .poll(() => page.evaluate(() => (window as unknown as { __anim: string[] }).__anim))
@@ -60,7 +60,7 @@ test.describe("movimiento", () => {
     }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await openLogin(page);
-        await page.getByRole("button", { name: "Entrar", exact: true }).click();
+        await page.getByRole("button", { name: "Entrar a Zaldeo", exact: true }).click();
         await expect(page.getByText("Escribe tu correo electrónico.")).toBeVisible();
         const email = page.getByLabel("Correo electrónico");
         expect(await email.evaluate((el) => getComputedStyle(el).animationName)).not.toBe("zx-shake");

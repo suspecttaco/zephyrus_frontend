@@ -17,6 +17,7 @@ import { ActivatedRoute, Router } from "@angular/router";
 import { ServerWake } from "@app/core/connection";
 import { AlertComponent, injectIsPhone, leavePane, TAB_LIST, tabClass } from "@app/shared";
 import { AUTH_TEXTS } from "./auth-texts";
+import { BalancePreviewComponent } from "./balance-preview.component";
 import { FeatureCardsComponent } from "./feature-cards.component";
 import { LandingSectionsComponent } from "./landing-sections.component";
 import { LoginFormComponent } from "./login-form.component";
@@ -37,6 +38,7 @@ const QUERY: Record<AccessMode, string | null> = { login: null, register: "regis
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AlertComponent,
+        BalancePreviewComponent,
         FeatureCardsComponent,
         LandingSectionsComponent,
         LoginFormComponent,
@@ -53,36 +55,26 @@ const QUERY: Record<AccessMode, string | null> = { login: null, register: "regis
             class="bg-background text-on-background font-body text-body-md zx-below-banner-min-h flex min-h-screen flex-col"
             [class.zxa-phone]="phone()"
         >
-            <zx-public-header [phone]="phone()" />
+            <zx-public-header />
             <main class="flex flex-1 flex-col">
                 <section class="zxa-hero">
-                    <div class="zxa-intro">
+                    <div class="zxa-intro zx-content-in">
                         <span class="zxa-badge rounded-full bg-primary-container text-on-primary-container">
-                            @if (!phone()) {
-                                <span class="material-symbols-outlined text-[16px]" aria-hidden="true"
-                                    >auto_awesome</span
-                                >
-                            }
-                            <span class="font-label text-label-md">Finanzas personales y del hogar</span>
+                            <span class="zxa-dot bg-primary" aria-hidden="true"></span>
+                            <span class="zxa-dot zxa-dot-second bg-secondary" aria-hidden="true"></span>
+                            <span class="font-label text-label-md">Dos partes en equilibrio · Finanzas del hogar</span>
                         </span>
-                        <div class="flex flex-col gap-gutter-md">
-                            <h1
-                                class="font-headline text-on-surface text-balance"
-                                [class]="phone() ? 'text-display-lg-mobile leading-tight' : 'text-headline-lg'"
-                            >
-                                Claridad editorial para tu dinero y los gastos que comparten en casa.
+                        <div class="zxa-headline">
+                            <h1 class="font-headline text-headline-lg text-on-surface text-balance">
+                                Cuentas claras, <span class="zxa-calm text-primary">hogar en calma.</span>
                             </h1>
-                            <p
-                                class="text-on-surface-variant max-w-2xl text-pretty"
-                                [class]="phone() ? 'text-body-md leading-relaxed' : 'text-body-lg'"
-                            >
-                                Lleva tus cuentas privadas sin mezclarlas con nadie y organiza los gastos, balances y
-                                presupuestos de tu grupo familiar en un solo lugar.
+                            <p class="zxa-lead text-body-lg text-on-surface-variant text-pretty">
+                                Mantén tus cuentas personales en privado y organiza los gastos que compartes en casa.
+                                Cada número explica quién pagó, cuánto toca y cómo quedar a mano sin enredos.
                             </p>
                         </div>
-                        @if (!phone()) {
-                            <zx-feature-cards [phone]="false" />
-                        }
+                        <zx-balance-preview />
+                        <zx-feature-cards />
                     </div>
 
                     <div class="zxa-side">
@@ -93,7 +85,7 @@ const QUERY: Record<AccessMode, string | null> = { login: null, register: "regis
                             [attr.aria-labelledby]="mode() + '-title'"
                         >
                             @if (mode() !== "recover") {
-                                <div class="relative" [class]="tabList" role="tablist" aria-label="Acceso a Zephyrus">
+                                <div class="relative" [class]="tabList" role="tablist" aria-label="Acceso a Zaldeo">
                                     <span
                                         class="pointer-events-none absolute -bottom-px left-0 h-0.5 w-[calc((100%-4px)/2)] bg-primary transition-transform duration-base ease-standard"
                                         data-testid="tab-indicator"
@@ -131,20 +123,17 @@ const QUERY: Record<AccessMode, string | null> = { login: null, register: "regis
                             >
                                 @if (mode() === "login") {
                                     <div [class]="paneClass()" (animate.leave)="leave($event)">
-                                        <div
-                                            class="flex min-h-0 flex-col"
-                                            [class]="phone() ? 'gap-5' : 'gap-gutter-lg'"
-                                        >
+                                        <div class="flex min-h-0 flex-col gap-gutter-lg">
                                             <div class="flex flex-col gap-gutter-xs">
                                                 <h2
                                                     id="login-title"
                                                     tabindex="-1"
                                                     class="font-headline text-headline-md text-on-surface focus:outline-none"
                                                 >
-                                                    Bienvenido de vuelta
+                                                    Bienvenido a Zaldeo
                                                 </h2>
                                                 <p class="text-body-md text-on-surface-variant">
-                                                    Ingresa con tu correo y contraseña para continuar.
+                                                    Ingresa con tu correo para revisar tus cuentas y saldos.
                                                 </p>
                                             </div>
                                             <zx-login-form
@@ -156,16 +145,13 @@ const QUERY: Record<AccessMode, string | null> = { login: null, register: "regis
                                     </div>
                                 } @else if (mode() === "register") {
                                     <div [class]="paneClass()" (animate.leave)="leave($event)">
-                                        <div
-                                            class="flex min-h-0 flex-col"
-                                            [class]="phone() ? 'gap-5' : 'gap-gutter-lg'"
-                                        >
+                                        <div class="flex min-h-0 flex-col gap-gutter-lg">
                                             <div class="flex flex-col gap-gutter-xs">
                                                 <h2
                                                     id="register-title"
                                                     class="font-headline text-headline-md text-on-surface"
                                                 >
-                                                    Crear cuenta
+                                                    Crea tu cuenta en Zaldeo
                                                 </h2>
                                                 <p class="text-body-md text-on-surface-variant">
                                                     Empieza a organizar tus cuentas privadas y los gastos de tu hogar.
@@ -176,10 +162,7 @@ const QUERY: Record<AccessMode, string | null> = { login: null, register: "regis
                                     </div>
                                 } @else {
                                     <div [class]="paneClass()" (animate.leave)="leave($event)">
-                                        <div
-                                            class="flex min-h-0 flex-col"
-                                            [class]="phone() ? 'gap-5' : 'gap-gutter-lg'"
-                                        >
+                                        <div class="flex min-h-0 flex-col gap-gutter-lg">
                                             <div class="flex flex-col gap-gutter-xs">
                                                 <h2
                                                     id="recover-title"
@@ -199,13 +182,9 @@ const QUERY: Record<AccessMode, string | null> = { login: null, register: "regis
                             </div>
                         </section>
                     </div>
-
-                    @if (phone()) {
-                        <zx-feature-cards [phone]="true" />
-                    }
                 </section>
             </main>
-            <zx-landing-sections [phone]="phone()" />
+            <zx-landing-sections />
         </div>
     `,
 })

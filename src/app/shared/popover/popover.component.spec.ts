@@ -7,8 +7,14 @@ import { PopoverComponent } from "./popover.component";
     template: `
         <button #trigger type="button" id="trigger" (click)="open.set(!open())">Abrir</button>
         <button type="button" id="elsewhere">Otro</button>
-        <zx-popover [(open)]="open" [origin]="trigger" label="Panel de prueba" [focusTarget]="focusTarget()">
-            <a href="#uno" id="first-link">Uno</a>
+        <zx-popover
+            [(open)]="open"
+            [origin]="trigger"
+            label="Panel de prueba"
+            [focusTarget]="focusTarget()"
+            [roomy]="roomy()"
+        >
+            <a href="#uno" id="first-link" [attr.tabindex]="skipFirst() ? -1 : null">Uno</a>
             <button type="button" id="second">Dos</button>
         </zx-popover>
     `,
@@ -16,6 +22,8 @@ import { PopoverComponent } from "./popover.component";
 class HostComponent {
     readonly open = signal(false);
     readonly focusTarget = signal<"panel" | "first">("panel");
+    readonly roomy = signal(false);
+    readonly skipFirst = signal(false);
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -71,6 +79,29 @@ describe("PopoverComponent", () => {
         trigger.click();
         await flush();
         expect(document.activeElement?.id).toBe("first-link");
+    });
+
+    it("con focusTarget=first salta los elementos fuera del orden de tabulación", async () => {
+        const { host, trigger, flush } = setup();
+        host.focusTarget.set("first");
+        host.skipFirst.set(true);
+        await flush();
+        trigger.click();
+        await flush();
+        expect(document.activeElement?.id).toBe("second");
+    });
+
+    it("el panel es compacto salvo con roomy, que usa las medidas amplias", async () => {
+        const { host, trigger, flush } = setup();
+        trigger.click();
+        await flush();
+        expect(panel()?.classList.contains("rounded")).toBe(true);
+        expect(panel()?.classList.contains("p-gutter-sm")).toBe(true);
+        host.roomy.set(true);
+        await flush();
+        expect(panel()?.classList.contains("rounded-lg")).toBe(true);
+        expect(panel()?.classList.contains("p-gutter-md")).toBe(true);
+        expect(panel()?.classList.contains("p-gutter-sm")).toBe(false);
     });
 
     it("Escape cierra, quita el panel tras la salida y devuelve el foco al disparador", async () => {

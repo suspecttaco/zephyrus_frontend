@@ -9,13 +9,14 @@ import {
     viewChild,
 } from "@angular/core";
 import { AuthService } from "@app/core/auth";
+import { BrandMarkComponent } from "../brand/brand-mark.component";
 import { ButtonComponent } from "../button/button.component";
 import { SESSION_GATE_SLOW_MS, SESSION_GATE_TEXTS } from "./session-gate-texts";
 
 @Component({
     selector: "zx-session-gate",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ButtonComponent],
+    imports: [BrandMarkComponent, ButtonComponent],
     host: {
         class:
             "zx-content-in fixed inset-0 z-50 flex flex-col items-center justify-center gap-gutter-lg overflow-y-auto " +
@@ -24,11 +25,7 @@ import { SESSION_GATE_SLOW_MS, SESSION_GATE_TEXTS } from "./session-gate-texts";
     },
     template: `
         <div class="flex items-center gap-gutter-sm">
-            <span
-                class="bg-primary font-headline text-title-lg text-on-primary flex size-10 items-center justify-center rounded"
-                aria-hidden="true"
-                >Z</span
-            >
+            <zx-brand-mark [size]="32" />
             <span class="font-headline text-headline-md text-on-surface tracking-tight">{{ texts.brand }}</span>
         </div>
         <div class="flex w-full max-w-sm flex-col items-center gap-gutter-md">

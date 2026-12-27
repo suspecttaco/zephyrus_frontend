@@ -30,7 +30,7 @@ export const DELETE_ACCOUNT_TEXTS = {
     blockedTitle: "Antes de continuar",
     groupBlocker: "Antes de eliminar tu cuenta, nombra a otra persona como administradora de estos hogares.",
     manageMembers: (group: string) => `Administrar miembros de ${group}`,
-    systemBlocker: "Eres la única persona que administra Zephyrus. Nombra a otra antes de eliminar tu cuenta.",
+    systemBlocker: "Eres la única persona que administra Zaldeo. Nombra a otra antes de eliminar tu cuenta.",
     goToUsers: "Ir a usuarios",
     confirmTitle: "Confirma la eliminación",
     confirmEmail: (email: string) => `Para eliminar tu cuenta, primero confirma tu correo ${email}.`,
