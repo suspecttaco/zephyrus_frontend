@@ -65,10 +65,14 @@ describe("PreferencesCache", () => {
         expect(setup(storage).read("u1")?.timeZone).toBe("America/Mexico_City");
     });
 
-    it("no guarda el tema", () => {
+    it("guarda el tema y la paleta confirmados y descarta los que no reconoce", () => {
         const storage = new FakeStorage();
-        setup(storage).write("u1", { currency: "USD", locale: "en-US", theme: "DARK" } as never);
-        expect(storage.data.get("zx.prefs")).not.toContain("theme");
+        const cache = setup(storage);
+        const format = { currency: "USD", locale: "en-US", timeZone: "America/Mazatlan" };
+        cache.write("u1", { ...format, theme: "SYSTEM", palette: "marino" });
+        expect(cache.read("u1")).toEqual({ ...format, theme: "SYSTEM", palette: "marino" });
+        storage.data.set("zx.prefs", JSON.stringify({ userId: "u1", ...format, theme: "NOPE", palette: "bbva" }));
+        expect(cache.read("u1")).toEqual(format);
     });
 
     it("ignora la caché de otro usuario", () => {

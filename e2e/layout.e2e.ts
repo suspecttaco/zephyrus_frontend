@@ -426,6 +426,8 @@ test.describe("cabecera: campana y menú de usuario", () => {
         await page.keyboard.press("End");
         await expect(dark).toHaveAttribute("aria-checked", "true");
         await page.keyboard.press("Tab");
+        await expect(panel.getByRole("radio", { name: "Bosque y Ámbar" })).toBeFocused();
+        await page.keyboard.press("Tab");
         await expect(profile).toBeFocused();
         for (const target of [profile, panel.getByRole("button", { name: "Cerrar sesión" })]) {
             await expectTouchTarget(target, { axis: "height" });

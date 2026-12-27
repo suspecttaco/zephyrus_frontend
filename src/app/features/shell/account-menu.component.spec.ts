@@ -4,7 +4,7 @@ import { provideRouter } from "@angular/router";
 import { AuthService, type GlobalRole } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import { PreferencesService } from "@app/core/preferences";
-import { ThemeService } from "@app/core/theme";
+import { ThemeService, type Palette } from "@app/core/theme";
 import { ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
 import { AccountMenuComponent } from "./account-menu.component";
@@ -23,6 +23,10 @@ async function setup(
     const setDark = vi.fn((value: boolean) => {
         dark.set(value);
     });
+    const palette = signal<Palette>("bosque");
+    const setPalette = vi.fn((value: Palette) => {
+        palette.set(value);
+    });
     TestBed.configureTestingModule({
         providers: [
             provideRouter([{ path: "perfil", children: [] }]),
@@ -31,8 +35,8 @@ async function setup(
                 provide: ActiveGroup,
                 useValue: { active: signal(who.household === undefined ? null : { name: who.household }) },
             },
-            { provide: ThemeService, useValue: { isDark: dark } },
-            { provide: PreferencesService, useValue: { setDark } },
+            { provide: ThemeService, useValue: { isDark: dark, palette } },
+            { provide: PreferencesService, useValue: { setDark, setPalette } },
         ],
     });
     const fixture = TestBed.createComponent(HostComponent);
@@ -46,7 +50,7 @@ async function setup(
     };
     await flush();
     const root = fixture.nativeElement as HTMLElement;
-    return { root, flush, logout, setDark, dark, trigger: query(root, "button") };
+    return { root, flush, logout, setDark, setPalette, dark, trigger: query(root, "button") };
 }
 
 const panel = () => document.querySelector<HTMLElement>("[data-popover-panel]");
@@ -71,7 +75,7 @@ describe("AccountMenuComponent", () => {
         expect([...face.classList]).toEqual(expect.arrayContaining(["bg-primary-container", "border-primary"]));
     });
 
-    it("el panel muestra la identidad, el tema, el perfil y Cerrar sesión, en ese orden", async () => {
+    it("el panel muestra la identidad, el tema, la paleta, el perfil y Cerrar sesión, en ese orden", async () => {
         const { trigger, flush } = await setup("MEMBER");
         trigger.click();
         await flush();
@@ -82,13 +86,14 @@ describe("AccountMenuComponent", () => {
             "Tema",
             "Claro",
             "Oscuro",
+            "Paleta",
+            "Bosque y Ámbar",
             "Mi perfil y preferencias",
             "Cerrar sesión",
         ];
         const positions = expected.map((part) => text.indexOf(part));
         expect(positions.every((position) => position >= 0)).toBe(true);
         expect(positions).toEqual([...positions].sort((a, b) => a - b));
-        expect(text).not.toContain("Paleta");
         expect(panel()?.querySelector("[role='switch']")).toBeNull();
         expect(panel()?.querySelector("[role='radiogroup']")?.getAttribute("aria-label")).toBe("Modo de tema");
         expect(document.activeElement?.textContent.trim()).toBe("Claro");
@@ -142,6 +147,30 @@ describe("AccountMenuComponent", () => {
         expect(setDark).toHaveBeenCalledWith(true);
         expect(dark()).toBe(true);
         expect(radio("Oscuro")?.getAttribute("aria-checked")).toBe("true");
+        expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("la fila «Paleta» nombra la activa y elegir otra usa setPalette sin cerrar el panel (F61 R8, R12)", async () => {
+        const { trigger, flush, setPalette } = await setup();
+        trigger.click();
+        await flush();
+        const group = panel()?.querySelector("[role='radiogroup'][aria-label='Paleta de colores']");
+        const options = [...(group?.querySelectorAll<HTMLButtonElement>("[role='radio']") ?? [])];
+        const name = () => panel()?.querySelector("[data-testid='palette-name']");
+        expect(options.map((option) => option.getAttribute("aria-label"))).toEqual([
+            "Bosque y Ámbar",
+            "Marino y Terracota",
+            "Arcilla y Salvia",
+            "Ciruela y Turquesa",
+        ]);
+        expect(name()?.textContent.trim()).toBe("Bosque y Ámbar");
+        expect(name()?.classList.contains("zx-value-flash")).toBe(false);
+        options[3].click();
+        await flush();
+        expect(setPalette).toHaveBeenCalledExactlyOnceWith("ciruela");
+        expect(name()?.textContent.trim()).toBe("Ciruela y Turquesa");
+        expect(name()?.classList.contains("zx-value-flash")).toBe(true);
+        expect(options[3].getAttribute("aria-checked")).toBe("true");
         expect(trigger.getAttribute("aria-expanded")).toBe("true");
     });
 

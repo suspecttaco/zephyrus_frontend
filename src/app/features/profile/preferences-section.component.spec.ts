@@ -66,6 +66,7 @@ function body(patch: Record<string, unknown> = {}) {
         currency: "MXN",
         locale: "es-MX",
         theme: "LIGHT",
+        palette: "BOSQUE",
         timeZone: "America/Mexico_City",
         updatedAt: null,
         ...patch,
@@ -217,30 +218,35 @@ async function settle(fixture: ComponentFixture<PreferencesSectionComponent>): P
 afterEach(() => {
     document.body.replaceChildren();
     document.documentElement.removeAttribute("data-theme");
+    document.documentElement.removeAttribute("data-palette");
 });
 
 describe("PreferencesSectionComponent: filas y textos (R5)", () => {
-    it("tiene cuatro filas: tema, moneda, formato regional y zona horaria con sus ayudas exactas", async () => {
+    it("tiene cinco filas: tema, paleta, moneda, formato regional y zona horaria con sus ayudas exactas", async () => {
         const { el } = await setup();
         const rows = el.querySelectorAll("ul > li");
-        expect(rows).toHaveLength(4);
+        expect(rows).toHaveLength(5);
         expect(el.querySelector("ul")?.classList.contains("divide-y")).toBe(true);
         expect(rows[0].textContent).toContain("Modo oscuro");
         expect(rows[0].textContent).toContain("Se guarda en tu cuenta y se aplica en todos tus dispositivos.");
-        expect(rows[1].querySelector("label")?.textContent.trim()).toBe("Moneda");
+        expect(rows[1].textContent).toContain("Paleta de colores");
         expect(rows[1].textContent).toContain(
+            "Elige la combinación visual que prefieras; funciona en modo claro y oscuro.",
+        );
+        expect(rows[2].querySelector("label")?.textContent.trim()).toBe("Moneda");
+        expect(rows[2].textContent).toContain(
             "Solo cambia el símbolo y el formato de tus montos. No convierte ni modifica tus cantidades. Los avisos y las exportaciones que genera el servidor siguen escritos en pesos.",
         );
-        expect(rows[2].querySelector("label")?.textContent.trim()).toBe("Formato regional");
-        expect(rows[2].textContent).toContain(
+        expect(rows[3].querySelector("label")?.textContent.trim()).toBe("Formato regional");
+        expect(rows[3].textContent).toContain(
             "Cambia cómo se escriben cifras y fechas. Los textos de la aplicación siguen en español.",
         );
-        expect(rows[3].querySelector("label[for]")?.textContent.trim()).toBe("Buscar zona");
-        expect(rows[3].textContent).toContain(
+        expect(rows[4].querySelector("label[for]")?.textContent.trim()).toBe("Buscar zona");
+        expect(rows[4].textContent).toContain(
             "Cambia el día en que empiezan y terminan tus cortes, pagos y reportes. Tus movimientos y montos no cambian. Si no ves la tuya, busca la ciudad más cercana.",
         );
         expect(el.textContent).toContain(
-            "Valores por defecto: peso mexicano, español de México y tema claro. No cambia tu zona horaria.",
+            "Valores por defecto: peso mexicano, español de México, tema claro y paleta Bosque y Ámbar. No cambia tu zona horaria.",
         );
     });
 
@@ -542,14 +548,14 @@ describe("PreferencesSectionComponent: carga y catálogos (R1, R4)", () => {
 });
 
 describe("PreferencesSectionComponent: restablecer (R8)", () => {
-    it("envía tres null, aplica la respuesta, avisa y reasienta los selectores", async () => {
+    it("envía cuatro null, aplica la respuesta, avisa y reasienta los selectores", async () => {
         const ctx = await setup({
             preferences: body({ currency: "USD", locale: "en-US", theme: "DARK", updatedAt: SAVED_AT }),
         });
         resetButton(ctx.el).click();
         ctx.fixture.detectChanges();
         const request = patch(ctx.http);
-        expect(request.request.body).toEqual({ currency: null, locale: null, theme: null });
+        expect(request.request.body).toEqual({ currency: null, locale: null, theme: null, palette: null });
         request.flush(body({ updatedAt: "2026-12-16T00:00:00.000Z" }));
         await settle(ctx.fixture);
         expect(ctx.toasts.toasts().map((toast) => toast.message)).toContain("Preferencias restablecidas.");
@@ -751,7 +757,7 @@ describe("PreferencesSectionComponent: zona horaria (F31)", () => {
         });
         resetButton(ctx.el).click();
         const request = patch(ctx.http);
-        expect(request.request.body).toEqual({ currency: null, locale: null, theme: null });
+        expect(request.request.body).toEqual({ currency: null, locale: null, theme: null, palette: null });
         request.flush(body({ timeZone: "America/Mazatlan", updatedAt: SAVED_AT }));
         await settle(ctx.fixture);
         expect(zoneSelect(ctx.el).value).toBe("America/Mazatlan");
@@ -820,5 +826,43 @@ describe("PreferencesSectionComponent: zona horaria (F31)", () => {
         expect(query(ctx.el, "[data-testid='preview-time']").classList.contains("zx-value-flash")).toBe(true);
         expect(query(ctx.el, "[data-testid='zone-results']").classList.contains("zx-value-flash")).toBe(true);
         expect(ctx.el.classList.contains("zx-content-in")).toBe(true);
+    });
+});
+
+describe("PreferencesSectionComponent: paleta (F61 R9, R13-R15)", () => {
+    const cards = (el: HTMLElement) => [
+        ...el.querySelectorAll<HTMLButtonElement>("[data-testid='preferences-palette'] [role='radio']"),
+    ];
+    const checked = (el: HTMLElement) => cards(el).map((card) => card.getAttribute("aria-checked"));
+
+    it("marca la paleta de la cuenta y elegir otra la guarda sin pasar por «Guardar preferencias»", async () => {
+        const ctx = await setup({ preferences: body({ palette: "ARCILLA", updatedAt: SAVED_AT }) });
+        expect(checked(ctx.el)).toEqual(["false", "false", "true", "false"]);
+        cards(ctx.el)[1].click();
+        ctx.fixture.detectChanges();
+        expect(checked(ctx.el)).toEqual(["false", "true", "false", "false"]);
+        const request = patch(ctx.http);
+        expect(request.request.body).toEqual({ palette: "MARINO" });
+        expect(saveButton(ctx.el).getAttribute("aria-disabled")).toBe("true");
+        expect(ctx.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+        request.flush(body({ palette: "MARINO", updatedAt: SAVED_AT }));
+        await settle(ctx.fixture);
+        expect(document.documentElement.getAttribute("data-palette")).toBe("marino");
+    });
+
+    it("con la carga fallida el selector sigue utilizable", async () => {
+        const { el } = await setup({ preferences: "failed" });
+        expect(cards(el)).toHaveLength(4);
+        expect(cards(el).some((card) => card.disabled)).toBe(false);
+    });
+
+    it("una paleta distinta de la base habilita «Restablecer», que vuelve a la base", async () => {
+        const ctx = await setup({ preferences: body({ palette: "CIRUELA", updatedAt: SAVED_AT }) });
+        expect(resetButton(ctx.el).getAttribute("aria-disabled")).toBeNull();
+        resetButton(ctx.el).click();
+        patch(ctx.http).flush(body({ updatedAt: SAVED_AT }));
+        await settle(ctx.fixture);
+        expect(checked(ctx.el)).toEqual(["true", "false", "false", "false"]);
+        expect(resetButton(ctx.el).getAttribute("aria-disabled")).toBe("true");
     });
 });

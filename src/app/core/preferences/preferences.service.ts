@@ -2,7 +2,7 @@ import { DestroyRef, DOCUMENT, Injectable, InjectionToken, inject, signal } from
 import { firstValueFrom, timeout } from "rxjs";
 import { ApiError, describeApiError } from "../api";
 import { AuthService } from "../auth";
-import { ThemeService } from "../theme";
+import { ThemeService, type Palette } from "../theme";
 import { resetFormat, setFormat } from "@app/shared/format/format-settings";
 import { ToastService } from "@app/shared/toast/toast.service";
 import { PREFERENCES_KEY, PreferencesCache, parseCachedPreferences } from "./preferences-cache";
@@ -20,6 +20,7 @@ export type SaveResult = { ok: true } | { ok: false; error: unknown };
 
 export const LOAD_TIMEOUT_MS = 3000;
 export const THEME_SAVE_ERROR = "No se pudo guardar el tema en tu cuenta.";
+export const PALETTE_SAVE_ERROR = "No se pudo guardar la paleta en tu cuenta.";
 
 export const COLOR_SCHEME_QUERY = new InjectionToken<MediaQueryList | null>("COLOR_SCHEME_QUERY", {
     factory: () =>
@@ -28,8 +29,8 @@ export const COLOR_SCHEME_QUERY = new InjectionToken<MediaQueryList | null>("COL
 
 interface PendingSave {
     change: PreferencesChange;
-    // true cuando el tema ya se aplicó al instante y, si el servidor lo rechaza, hay que devolverlo.
-    optimisticTheme: boolean;
+    // true cuando el tema o la paleta ya se aplicaron al instante y, si el servidor los rechaza, hay que devolverlos.
+    optimistic: boolean;
     waiters: ((result: SaveResult) => void)[];
 }
 
@@ -94,8 +95,13 @@ export class PreferencesService {
         void this.request({ theme: dark ? "DARK" : "LIGHT" }, true);
     }
 
+    setPalette(palette: Palette): void {
+        this.theme.setPalette(palette);
+        void this.request({ palette }, true);
+    }
+
     reset(): Promise<SaveResult> {
-        return this.request({ currency: null, locale: null, theme: null }, false);
+        return this.request({ currency: null, locale: null, theme: null, palette: null }, false);
     }
 
     clear(): void {
@@ -127,29 +133,32 @@ export class PreferencesService {
                 return;
             }
             const loaded = normalizePreferences(raw);
-            this.adopt(user.id, loaded);
-            // Con updatedAt nulo el servidor no tiene opinión: el tema local se conserva.
-            if (loaded.updatedAt !== null) {
-                this.applyTheme(loaded.theme, false);
+            // Con updatedAt nulo el servidor no tiene opinión: el tema y la paleta locales se conservan.
+            if (loaded.updatedAt === null) {
+                loaded.palette = this.theme.palette();
+            } else {
+                this.applyTheme(loaded.theme, false, loaded.palette);
             }
+            this.adopt(user.id, loaded);
             this.statusState.set("ready");
         } catch {
             if (epoch !== this.epoch) {
                 return;
             }
             const cached = this.cache.read(user.id);
-            this.confirmedState.set({ ...FACTORY_PREFERENCES, ...cached });
-            setFormat({ ...FACTORY_PREFERENCES, ...cached });
+            const kept = { ...FACTORY_PREFERENCES, ...cached, palette: this.theme.palette() };
+            this.confirmedState.set(kept);
+            setFormat(kept);
             this.statusState.set("failed");
         }
     }
 
-    private request(change: PreferencesChange, optimisticTheme: boolean): Promise<SaveResult> {
+    private request(change: PreferencesChange, optimistic: boolean): Promise<SaveResult> {
         return new Promise((resolve) => {
             const current = this.pending;
             this.pending = {
                 change: { ...current?.change, ...change },
-                optimisticTheme: (current?.optimisticTheme ?? false) || optimisticTheme,
+                optimistic: (current?.optimistic ?? false) || optimistic,
                 waiters: [...(current?.waiters ?? []), resolve],
             };
             this.savingState.set(true);
@@ -163,9 +172,9 @@ export class PreferencesService {
         this.inflight = true;
         try {
             while (this.pending !== null) {
-                const { change, optimisticTheme, waiters } = this.pending;
+                const { change, optimistic, waiters } = this.pending;
                 this.pending = null;
-                const result = await this.send(change, optimisticTheme);
+                const result = await this.send(change, optimistic);
                 for (const waiter of waiters) {
                     waiter(result);
                 }
@@ -176,7 +185,7 @@ export class PreferencesService {
         }
     }
 
-    private async send(change: PreferencesChange, optimisticTheme: boolean): Promise<SaveResult> {
+    private async send(change: PreferencesChange, optimistic: boolean): Promise<SaveResult> {
         const user = this.auth.user();
         if (user === null) {
             return { ok: false, error: new Error("no session") };
@@ -186,9 +195,15 @@ export class PreferencesService {
             return { ok: true };
         }
         const sentTheme = body.theme !== undefined;
-        if (this.confirmedState().updatedAt === null && !sentTheme) {
-            // Primer guardado de la cuenta: sin esto el tema local se perdería al crear la fila.
-            body.theme = this.theme.isDark() ? "DARK" : "LIGHT";
+        const sentPalette = body.palette !== undefined;
+        if (this.confirmedState().updatedAt === null) {
+            // Primer guardado de la cuenta: sin esto el tema y la paleta locales se perderían al crear la fila.
+            if (!sentTheme) {
+                body.theme = this.theme.isDark() ? "DARK" : "LIGHT";
+            }
+            if (!sentPalette && this.theme.palette() !== "bosque") {
+                body.palette = this.theme.palette();
+            }
         }
         const epoch = this.epoch;
         try {
@@ -197,13 +212,26 @@ export class PreferencesService {
                 return { ok: true };
             }
             this.adopt(user.id, response);
-            if (this.pending?.change.theme === undefined) {
-                this.applyTheme(response.theme);
+            // Lo que ya se pidió después manda sobre esta respuesta.
+            const next = this.pending?.change;
+            const palette = next?.palette === undefined ? response.palette : undefined;
+            if (next?.theme === undefined) {
+                this.applyTheme(response.theme, true, palette);
+            } else if (palette !== undefined) {
+                this.theme.setPalette(palette);
             }
             return { ok: true };
         } catch (error) {
-            if (epoch === this.epoch && optimisticTheme && sentTheme) {
-                this.revertTheme(error);
+            if (epoch === this.epoch && optimistic) {
+                // Un valor pedido después del que falló manda: no se pisa con el confirmado.
+                if (sentTheme && this.pending?.change.theme === undefined) {
+                    this.applyTheme(this.confirmedState().theme);
+                    this.warn(THEME_SAVE_ERROR, error);
+                }
+                if (sentPalette && this.pending?.change.palette === undefined) {
+                    this.theme.setPalette(this.confirmedState().palette);
+                    this.warn(PALETTE_SAVE_ERROR, error);
+                }
             }
             return { ok: false, error };
         }
@@ -221,6 +249,10 @@ export class PreferencesService {
                 (body as Record<string, unknown>)[key] = value;
             }
         }
+        // La paleta no se compara con lo confirmado: otra pestaña la muestra antes de que llegue su confirmación.
+        if (change.palette !== undefined) {
+            body.palette = change.palette;
+        }
         return body;
     }
 
@@ -230,29 +262,19 @@ export class PreferencesService {
         this.cache.write(userId, preferences);
     }
 
-    private revertTheme(error: unknown): void {
-        // Un valor pedido después del que falló manda: no se pisa con el confirmado.
-        if (this.pending?.change.theme !== undefined) {
-            return;
-        }
-        this.applyTheme(this.confirmedState().theme);
+    private warn(message: string, error: unknown): void {
         if (!(error instanceof ApiError && error.status === 401)) {
             const detail = error instanceof ApiError ? describeApiError(error) : null;
-            this.toasts.show({
-                variant: "error",
-                message: detail === null ? THEME_SAVE_ERROR : `${THEME_SAVE_ERROR} ${detail}`,
-            });
+            this.toasts.show({ variant: "error", message: detail === null ? message : `${message} ${detail}` });
         }
     }
 
-    private applyTheme(theme: ThemePreference, animate = true): void {
+    // Tema y paleta del servidor entran juntos, con un solo fundido.
+    private applyTheme(theme: ThemePreference, animate = true, palette?: Palette): void {
         this.stopFollowingSystem();
-        if (theme === "SYSTEM") {
-            this.followingSystem = true;
-            this.theme.set(this.systemTheme(), animate);
-        } else {
-            this.theme.set(theme === "DARK" ? "dark" : "light", animate);
-        }
+        this.followingSystem = theme === "SYSTEM";
+        const resolved = theme === "SYSTEM" ? this.systemTheme() : theme === "DARK" ? "dark" : "light";
+        this.theme.apply({ theme: resolved, palette }, animate);
     }
 
     private systemTheme(): "light" | "dark" {
@@ -271,5 +293,9 @@ export class PreferencesService {
         }
         setFormat(parsed);
         this.confirmedState.update((current) => ({ ...current, ...parsed }));
+        // La vista ya la cambió ThemeService; aquí solo se decide si esta pestaña sigue al sistema.
+        if (parsed.theme !== undefined) {
+            this.followingSystem = parsed.theme === "SYSTEM";
+        }
     }
 }

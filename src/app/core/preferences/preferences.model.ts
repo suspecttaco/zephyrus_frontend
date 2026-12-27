@@ -1,3 +1,4 @@
+import { PALETTES, type Palette } from "../theme";
 import { DEFAULT_CURRENCY, DEFAULT_LOCALE, DEFAULT_TIME_ZONE } from "@app/shared/format/format-settings";
 
 export type ThemePreference = "LIGHT" | "DARK" | "SYSTEM";
@@ -10,6 +11,7 @@ export interface FormatPreferences {
 
 export interface Preferences extends FormatPreferences {
     theme: ThemePreference;
+    palette: Palette;
 }
 
 export interface ConfirmedPreferences extends Preferences {
@@ -20,6 +22,7 @@ export interface PreferencesChange {
     currency?: string | null;
     locale?: string | null;
     theme?: ThemePreference | null;
+    palette?: Palette | null;
     timeZone?: string | null;
 }
 
@@ -28,6 +31,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
     locale: DEFAULT_LOCALE,
     timeZone: DEFAULT_TIME_ZONE,
     theme: "LIGHT",
+    palette: "bosque",
 };
 
 export const FACTORY_PREFERENCES: ConfirmedPreferences = { ...DEFAULT_PREFERENCES, updatedAt: null };
@@ -81,11 +85,13 @@ export function isTheme(value: unknown): value is ThemePreference {
 export function normalizePreferences(raw: unknown): ConfirmedPreferences {
     const source = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
     const updatedAt = source["updatedAt"];
+    const palette = String(source["palette"]).toLowerCase() as Palette;
     return {
         currency: isCurrencyCode(source["currency"]) ? source["currency"] : DEFAULT_PREFERENCES.currency,
         locale: isLocaleCode(source["locale"]) ? source["locale"] : DEFAULT_PREFERENCES.locale,
         timeZone: isTimeZoneCode(source["timeZone"]) ? source["timeZone"] : DEFAULT_PREFERENCES.timeZone,
         theme: isTheme(source["theme"]) ? source["theme"] : DEFAULT_PREFERENCES.theme,
+        palette: PALETTES.includes(palette) ? palette : DEFAULT_PREFERENCES.palette,
         updatedAt: typeof updatedAt === "string" ? updatedAt : null,
     };
 }

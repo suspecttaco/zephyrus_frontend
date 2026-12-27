@@ -1,8 +1,19 @@
 import { Injectable, InjectionToken, inject } from "@angular/core";
 import { DEFAULT_TIME_ZONE } from "@app/shared/format/format-settings";
-import { isCurrencyCode, isLocaleCode, isTimeZoneCode, type FormatPreferences } from "./preferences.model";
+import { PALETTES, type Palette } from "../theme";
+import {
+    isCurrencyCode,
+    isLocaleCode,
+    isTheme,
+    isTimeZoneCode,
+    type FormatPreferences,
+    type Preferences,
+} from "./preferences.model";
 
 export const PREFERENCES_KEY = "zx.prefs";
+
+// Tema y paleta son los que confirmó el servidor: así las demás pestañas no comparan ni revierten contra valores viejos.
+export type CachedPreferences = FormatPreferences & Partial<Pick<Preferences, "theme" | "palette">>;
 
 function safeLocalStorage(): Storage | null {
     try {
@@ -16,7 +27,7 @@ export const PREFERENCES_STORAGE = new InjectionToken<Storage | null>("PREFERENC
     factory: safeLocalStorage,
 });
 
-export function parseCachedPreferences(raw: string | null | undefined, userId: string): FormatPreferences | null {
+export function parseCachedPreferences(raw: string | null | undefined, userId: string): CachedPreferences | null {
     if (!raw) {
         return null;
     }
@@ -31,7 +42,15 @@ export function parseCachedPreferences(raw: string | null | undefined, userId: s
         ) {
             // Un registro anterior a la zona sigue siendo válido: cae al defecto del servidor.
             const timeZone = isTimeZoneCode(value["timeZone"]) ? value["timeZone"] : DEFAULT_TIME_ZONE;
-            return { currency: value["currency"], locale: value["locale"], timeZone };
+            const theme = value["theme"];
+            const palette = value["palette"] as Palette;
+            return {
+                currency: value["currency"],
+                locale: value["locale"],
+                timeZone,
+                ...(isTheme(theme) && { theme }),
+                ...(PALETTES.includes(palette) && { palette }),
+            };
         }
     } catch {
         return null;
@@ -43,7 +62,7 @@ export function parseCachedPreferences(raw: string | null | undefined, userId: s
 export class PreferencesCache {
     private readonly storage = inject(PREFERENCES_STORAGE);
 
-    read(userId: string): FormatPreferences | null {
+    read(userId: string): CachedPreferences | null {
         try {
             return parseCachedPreferences(this.storage?.getItem(PREFERENCES_KEY), userId);
         } catch {
@@ -51,11 +70,18 @@ export class PreferencesCache {
         }
     }
 
-    write(userId: string, value: FormatPreferences): void {
+    write(userId: string, value: CachedPreferences): void {
         try {
             this.storage?.setItem(
                 PREFERENCES_KEY,
-                JSON.stringify({ userId, currency: value.currency, locale: value.locale, timeZone: value.timeZone }),
+                JSON.stringify({
+                    userId,
+                    currency: value.currency,
+                    locale: value.locale,
+                    timeZone: value.timeZone,
+                    theme: value.theme,
+                    palette: value.palette,
+                }),
             );
         } catch {
             // Sin almacenamiento la caché simplemente no existe.

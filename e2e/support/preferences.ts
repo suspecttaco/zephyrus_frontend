@@ -5,6 +5,7 @@ export interface PreferencesBody {
     currency?: string | null;
     locale?: string | null;
     theme?: string | null;
+    palette?: string | null;
     timeZone?: string | null;
 }
 
@@ -13,6 +14,7 @@ export interface PreferencesView {
     currency: string;
     locale: string;
     theme: string;
+    palette: string;
     timeZone: string;
     updatedAt: string | null;
 }

@@ -117,7 +117,7 @@ test.describe("zona horaria: preferencias", () => {
         await expect(zoneSelect(page)).toHaveValue(MAZATLAN);
         await page.getByRole("button", { name: "Restablecer", exact: true }).click();
         await expect(toast(page, "Preferencias restablecidas.")).toBeVisible();
-        expect(traffic.patches().at(-1)).toEqual({ currency: null, locale: null, theme: null });
+        expect(traffic.patches().at(-1)).toEqual({ currency: null, locale: null, theme: null, palette: null });
         await expect(zoneSelect(page)).toHaveValue(MAZATLAN);
         expect((await (await preferencesApi(request, user)).get()).timeZone).toBe(MAZATLAN);
     });

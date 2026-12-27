@@ -31,8 +31,23 @@ test.describe("contrato de preferencias (sin interfaz)", () => {
             theme: "LIGHT",
             locale: "es-MX",
             timeZone: "America/Mexico_City",
+            palette: "BOSQUE",
             updatedAt: null,
         });
+    });
+
+    test("la paleta se guarda, null la reinicia y un valor fuera del catálogo responde 400", async ({ request }) => {
+        const api = await preferencesApi(request, await registerViaApi(request, newUser()));
+        for (const palette of ["MARINO", "ARCILLA", "CIRUELA", "BOSQUE"]) {
+            expect((await api.set({ palette })).palette).toBe(palette);
+        }
+        await api.set({ palette: "CIRUELA", theme: "DARK" });
+        const reset = await api.set({ palette: null });
+        expect([reset.palette, reset.theme]).toEqual(["BOSQUE", "DARK"]);
+        const invalid = await api.raw("PATCH", { palette: "marino" });
+        expect(invalid.status).toBe(400);
+        const details = (invalid.body as { error: { details: { field: string }[] } }).error.details;
+        expect(details.map((detail) => detail.field)).toEqual(["palette"]);
     });
 
     test("el PATCH es parcial y null reinicia esa clave", async ({ request }) => {

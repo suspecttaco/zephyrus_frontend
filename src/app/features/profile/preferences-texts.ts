@@ -31,8 +31,10 @@ export const PREFERENCES_TEXTS = {
     saving: "Guardando…",
     saved: "Preferencias guardadas.",
     reset: "Restablecer",
-    resetHint: "Valores por defecto: peso mexicano, español de México y tema claro. No cambia tu zona horaria.",
-    resetHintNarrow: "Por defecto: MXN · español de México · tema claro. No cambia tu zona horaria.",
+    resetHint:
+        "Valores por defecto: peso mexicano, español de México, tema claro y paleta Bosque y Ámbar. No cambia tu zona horaria.",
+    resetHintNarrow:
+        "Por defecto: MXN · español de México · tema claro y paleta Bosque y Ámbar. No cambia tu zona horaria.",
     resetDone: "Preferencias restablecidas.",
     loadError: "No pudimos cargar tus preferencias.",
     catalogError: (what: string) => `No pudimos cargar ${what}.`,

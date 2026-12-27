@@ -5,6 +5,7 @@ import { ActiveGroup } from "@app/core/groups";
 import { PreferencesService } from "@app/core/preferences";
 import { ThemeService } from "@app/core/theme";
 import { AvatarComponent, PopoverComponent, ToastService } from "@app/shared";
+import { PalettePickerComponent } from "@app/shared/palette-picker/palette-picker.component";
 import { initials } from "@app/shared/avatar/avatar.component";
 import { currentUrl } from "./current-url";
 import { activeIds } from "./nav-active";
@@ -15,7 +16,7 @@ import { ThemeChoiceComponent } from "./theme-choice.component";
 @Component({
     selector: "zx-account-menu",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AvatarComponent, PopoverComponent, RouterLink, ThemeChoiceComponent],
+    imports: [AvatarComponent, PalettePickerComponent, PopoverComponent, RouterLink, ThemeChoiceComponent],
     host: { class: "inline-flex shrink-0" },
     styleUrl: "./account-menu.component.css",
     template: `
@@ -55,12 +56,16 @@ import { ThemeChoiceComponent } from "./theme-choice.component";
                         }
                     </div>
                 </div>
-                <div
-                    class="zxam-theme flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm"
-                >
+                <div class="zxam-theme flex items-center justify-between gap-gutter-sm">
                     <span class="font-label text-label-md text-on-surface">{{ texts.theme }}</span>
                     <zx-theme-choice [dark]="theme.isDark()" (choose)="preferences.setDark($event)" />
                 </div>
+                <zx-palette-picker
+                    class="flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm"
+                    variant="compact"
+                    [selected]="theme.palette()"
+                    (choose)="preferences.setPalette($event)"
+                />
                 <div class="zxam-actions flex flex-col">
                     <a
                         [class]="linkClass"

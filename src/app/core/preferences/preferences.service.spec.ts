@@ -4,10 +4,16 @@ import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { ApiError, errorInterceptor } from "@app/core/api";
 import { AuthService, type SessionUser } from "@app/core/auth";
-import { THEME_KEY, THEME_STORAGE, ThemeService } from "@app/core/theme";
+import { PALETTE_KEY, THEME_KEY, THEME_STORAGE, ThemeService, type Palette } from "@app/core/theme";
 import { ToastService, formatCurrency, formatLocale, formatTimeZone, setFormat } from "@app/shared";
-import { PREFERENCES_KEY, PREFERENCES_STORAGE } from "./preferences-cache";
-import { COLOR_SCHEME_QUERY, LOAD_TIMEOUT_MS, PreferencesService, THEME_SAVE_ERROR } from "./preferences.service";
+import { PREFERENCES_KEY, PREFERENCES_STORAGE, PreferencesCache } from "./preferences-cache";
+import {
+    COLOR_SCHEME_QUERY,
+    LOAD_TIMEOUT_MS,
+    PALETTE_SAVE_ERROR,
+    PreferencesService,
+    THEME_SAVE_ERROR,
+} from "./preferences.service";
 
 const USER: SessionUser = {
     id: "0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11",
@@ -59,18 +65,26 @@ function body(patch: Record<string, unknown> = {}) {
         currency: "MXN",
         locale: "es-MX",
         theme: "LIGHT",
+        palette: "BOSQUE",
         timeZone: "America/Mexico_City",
         updatedAt: null,
         ...patch,
     };
 }
 
-function setup({ dark = false, localTheme }: { dark?: boolean; localTheme?: "light" | "dark" } = {}) {
+function setup({
+    dark = false,
+    localTheme,
+    localPalette,
+}: { dark?: boolean; localTheme?: "light" | "dark"; localPalette?: Palette } = {}) {
     const user = signal<SessionUser | null>(USER);
     const prefsStorage = new FakeStorage();
     const themeStorage = new FakeStorage();
     if (localTheme) {
         themeStorage.setItem(THEME_KEY, localTheme);
+    }
+    if (localPalette) {
+        themeStorage.setItem(PALETTE_KEY, localPalette);
     }
     const scheme = new FakeScheme(dark);
     TestBed.configureTestingModule({
@@ -120,6 +134,7 @@ const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 afterEach(() => {
     vi.useRealTimers();
     document.documentElement.removeAttribute("data-theme");
+    document.documentElement.removeAttribute("data-palette");
 });
 
 describe("PreferencesService: carga (R1)", () => {
@@ -139,6 +154,7 @@ describe("PreferencesService: carga (R1)", () => {
             currency: "USD",
             locale: "en-US",
             theme: "LIGHT",
+            palette: "bosque",
             timeZone: "America/Mexico_City",
             updatedAt: SAVED_AT,
         });
@@ -147,6 +163,8 @@ describe("PreferencesService: carga (R1)", () => {
             currency: "USD",
             locale: "en-US",
             timeZone: "America/Mexico_City",
+            theme: "LIGHT",
+            palette: "bosque",
         });
     });
 
@@ -527,13 +545,13 @@ describe("PreferencesService: guardar moneda y formato (R6)", () => {
 });
 
 describe("PreferencesService: restablecer (R8)", () => {
-    it("envía tres null y aplica la respuesta, incluido el tema claro", async () => {
+    it("envía cuatro null y aplica la respuesta, incluido el tema claro", async () => {
         const env = setup();
         await loaded(env, body({ currency: "USD", locale: "en-US", theme: "DARK", updatedAt: SAVED_AT }));
         expect(env.theme.isDark()).toBe(true);
         const result = env.service.reset();
         const request = expectPatch(env);
-        expect(request.request.body).toEqual({ currency: null, locale: null, theme: null });
+        expect(request.request.body).toEqual({ currency: null, locale: null, theme: null, palette: null });
         request.flush(body({ updatedAt: "2026-12-16T00:00:00.000Z" }));
         expect(await result).toEqual({ ok: true });
         expect(formatCurrency()).toBe("MXN");
@@ -543,6 +561,7 @@ describe("PreferencesService: restablecer (R8)", () => {
             currency: "MXN",
             locale: "es-MX",
             theme: "LIGHT",
+            palette: "bosque",
             timeZone: "America/Mexico_City",
             updatedAt: "2026-12-16T00:00:00.000Z",
         });
@@ -653,7 +672,7 @@ describe("PreferencesService: zona horaria (F31)", () => {
         const env = setup();
         await loaded(env, body({ currency: "USD", timeZone: MAZATLAN, updatedAt: SAVED_AT }));
         void env.service.reset();
-        expect(expectPatch(env).request.body).toEqual({ currency: null, locale: null, theme: null });
+        expect(expectPatch(env).request.body).toEqual({ currency: null, locale: null, theme: null, palette: null });
     });
 
     it("carga fallida sin caché usa el defecto del servidor", async () => {
@@ -823,5 +842,204 @@ describe("PreferencesService: fundido de colores (F61 R21)", () => {
         env.scheme.change(false);
         expect(env.theme.isDark()).toBe(false);
         expect(faded()).toBe(true);
+    });
+});
+
+describe("PreferencesService: paleta al cargar (F61 R14, R15)", () => {
+    it("con updatedAt no nulo manda la del servidor", async () => {
+        const env = setup({ localPalette: "marino" });
+        await loaded(env, body({ palette: "CIRUELA", updatedAt: SAVED_AT }));
+        expect(env.theme.palette()).toBe("ciruela");
+        expect(env.themeStorage.getItem(PALETTE_KEY)).toBe("ciruela");
+        expect(env.service.confirmed().palette).toBe("ciruela");
+    });
+
+    it("si el servidor no la trae, manda la base", async () => {
+        const env = setup({ localPalette: "marino" });
+        const { palette: _omitted, ...legacy } = body({ updatedAt: SAVED_AT });
+        await loaded(env, legacy);
+        expect(env.theme.palette()).toBe("bosque");
+    });
+
+    it("con updatedAt nulo conserva la local y viaja en el primer guardado, no en el segundo", async () => {
+        const env = setup({ localPalette: "marino" });
+        await loaded(env);
+        expect(env.theme.palette()).toBe("marino");
+        expect(env.service.confirmed().palette).toBe("marino");
+        expect(patches(env)).toHaveLength(0);
+        const first = env.service.saveFormat({ currency: "USD" });
+        const request = expectPatch(env);
+        expect(request.request.body).toEqual({ currency: "USD", theme: "LIGHT", palette: "MARINO" });
+        request.flush(body({ currency: "USD", palette: "MARINO", updatedAt: SAVED_AT }));
+        await first;
+        const second = env.service.saveFormat({ locale: "en-US" });
+        const next = expectPatch(env);
+        expect(next.request.body).toEqual({ locale: "en-US" });
+        next.flush(body({ currency: "USD", locale: "en-US", palette: "MARINO", updatedAt: SAVED_AT }));
+        await second;
+        expect(env.theme.palette()).toBe("marino");
+    });
+
+    it("elegir la base sin preferencias guardadas y con otra paleta local también se guarda", async () => {
+        const env = setup({ localPalette: "marino" });
+        await loaded(env);
+        env.service.setPalette("bosque");
+        const request = expectPatch(env);
+        expect(request.request.body).toEqual({ palette: "BOSQUE", theme: "LIGHT" });
+        request.flush(body({ updatedAt: SAVED_AT }));
+        await tick();
+    });
+
+    it("si la carga falla conserva la local, deja elegir y revierte a ella", async () => {
+        const env = setup({ localPalette: "arcilla" });
+        const promise = env.service.load();
+        fail(env.http.expectOne(URL), 500);
+        await promise;
+        expect(env.theme.palette()).toBe("arcilla");
+        env.service.setPalette("ciruela");
+        fail(expectPatch(env), 500);
+        await tick();
+        expect(env.theme.palette()).toBe("arcilla");
+    });
+});
+
+describe("PreferencesService: elegir paleta (F61 R13, R14, R21)", () => {
+    it("aplica al instante, con fundido, y envía un solo PATCH con la clave", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        document.documentElement.classList.remove("zx-theme-fade");
+        env.service.setPalette("marino");
+        expect(env.theme.palette()).toBe("marino");
+        expect(document.documentElement.getAttribute("data-palette")).toBe("marino");
+        expect(document.documentElement.classList.contains("zx-theme-fade")).toBe(true);
+        const request = expectPatch(env);
+        expect(request.request.body).toEqual({ palette: "MARINO" });
+        request.flush(body({ palette: "MARINO", updatedAt: SAVED_AT }));
+        await tick();
+        expect(env.service.confirmed().palette).toBe("marino");
+        expect(env.toasts.toasts()).toHaveLength(0);
+    });
+
+    it("elecciones rápidas seguidas terminan con la última, sin parpadear con las respuestas viejas", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        env.service.setPalette("marino");
+        const first = expectPatch(env);
+        env.service.setPalette("arcilla");
+        env.service.setPalette("ciruela");
+        first.flush(body({ palette: "MARINO", updatedAt: SAVED_AT }));
+        await tick();
+        expect(env.theme.palette()).toBe("ciruela");
+        const second = expectPatch(env);
+        expect(second.request.body).toEqual({ palette: "CIRUELA" });
+        second.flush(body({ palette: "CIRUELA", updatedAt: SAVED_AT }));
+        await tick();
+        expect(env.theme.palette()).toBe("ciruela");
+        expect(env.service.saving()).toBe(false);
+    });
+
+    it("si falla vuelve a la confirmada y avisa con el texto y el detalle", async () => {
+        const env = setup();
+        await loaded(env, body({ palette: "ARCILLA", updatedAt: SAVED_AT }));
+        env.service.setPalette("marino");
+        fail(expectPatch(env), 500);
+        await tick();
+        expect(env.theme.palette()).toBe("arcilla");
+        expect(env.themeStorage.getItem(PALETTE_KEY)).toBe("arcilla");
+        expect(env.toasts.toasts()).toHaveLength(1);
+        expect(env.toasts.toasts()[0]?.variant).toBe("error");
+        expect(env.toasts.toasts()[0]?.message.startsWith(`${PALETTE_SAVE_ERROR} `)).toBe(true);
+        expect(PALETTE_SAVE_ERROR).toBe("No se pudo guardar la paleta en tu cuenta.");
+    });
+
+    it("un fallo ante 401 revierte sin aviso", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        env.service.setPalette("marino");
+        fail(expectPatch(env), 401, "unauthorized");
+        await tick();
+        expect(env.theme.palette()).toBe("bosque");
+        expect(env.toasts.toasts()).toHaveLength(0);
+    });
+
+    it("el fallo de una paleta ya reemplazada no revierte la nueva", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        env.service.setPalette("marino");
+        const first = expectPatch(env);
+        env.service.setPalette("ciruela");
+        fail(first, 500);
+        await tick();
+        expect(env.theme.palette()).toBe("ciruela");
+        expect(env.toasts.toasts()).toHaveLength(0);
+        expectPatch(env).flush(body({ palette: "CIRUELA", updatedAt: SAVED_AT }));
+    });
+
+    it("restablecer vuelve a la base y al tema claro en un solo cambio", async () => {
+        const env = setup();
+        await loaded(env, body({ palette: "MARINO", theme: "DARK", updatedAt: SAVED_AT }));
+        const applied = vi.spyOn(env.theme, "apply");
+        const result = env.service.reset();
+        expectPatch(env).flush(body({ updatedAt: SAVED_AT }));
+        expect(await result).toEqual({ ok: true });
+        expect(applied.mock.calls).toEqual([[{ theme: "light", palette: "bosque" }, true]]);
+        expect(env.theme.palette()).toBe("bosque");
+        expect(env.theme.isDark()).toBe(false);
+    });
+});
+
+describe("PreferencesService: lo confirmado en otra pestaña (F61 R14, R15)", () => {
+    // La otra pestaña publica con la misma caché lo que el servidor le confirmó.
+    function otherTabConfirms(env: Env, theme: "LIGHT" | "DARK" | "SYSTEM", palette: Palette): void {
+        TestBed.inject(PreferencesCache).write(USER.id, { ...env.service.confirmed(), theme, palette });
+        window.dispatchEvent(
+            new StorageEvent("storage", {
+                key: PREFERENCES_KEY,
+                newValue: env.prefsStorage.data.get(PREFERENCES_KEY) ?? null,
+            }),
+        );
+    }
+
+    it("la confirmada sigue a la otra pestaña y un fallo vuelve a ella, no a la atrasada", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        otherTabConfirms(env, "DARK", "marino");
+        expect(env.service.confirmed()).toMatchObject({ theme: "DARK", palette: "marino", updatedAt: SAVED_AT });
+
+        env.service.setPalette("arcilla");
+        fail(expectPatch(env), 500);
+        await tick();
+        expect(env.theme.palette()).toBe("marino");
+        expect(env.themeStorage.getItem(PALETTE_KEY)).toBe("marino");
+
+        env.service.setDark(false);
+        const request = expectPatch(env);
+        expect(request.request.body).toEqual({ theme: "LIGHT" });
+        fail(request, 500);
+        await tick();
+        expect(env.theme.isDark()).toBe(true);
+        expect(env.themeStorage.getItem(THEME_KEY)).toBe("dark");
+    });
+
+    it("sigue o deja de seguir al sistema según el tema que confirmó la otra pestaña", async () => {
+        const env = setup();
+        await loaded(env, body({ theme: "SYSTEM", updatedAt: SAVED_AT }));
+        otherTabConfirms(env, "LIGHT", "bosque");
+        env.scheme.change(true);
+        expect(env.theme.isDark()).toBe(false);
+        otherTabConfirms(env, "SYSTEM", "bosque");
+        env.scheme.change(false);
+        env.scheme.change(true);
+        expect(env.theme.isDark()).toBe(true);
+    });
+
+    it("la paleta se envía aunque iguale a la confirmada: otra pestaña la muestra antes de confirmarla", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT }));
+        env.service.setPalette("bosque");
+        const request = expectPatch(env);
+        expect(request.request.body).toEqual({ palette: "BOSQUE" });
+        request.flush(body({ updatedAt: SAVED_AT }));
+        await tick();
     });
 });

@@ -29,6 +29,7 @@ import {
     formatTime,
 } from "@app/shared";
 import { injectIsNarrow } from "../../shared/layout/phone-query";
+import { PalettePickerComponent } from "../../shared/palette-picker/palette-picker.component";
 import { PROFILE_FIELDS } from "./field-classes";
 import { PREFERENCES_MESSAGES, PREFERENCES_TEXTS } from "./preferences-texts";
 
@@ -45,6 +46,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
         AlertComponent,
         ButtonComponent,
         FormField,
+        PalettePickerComponent,
         SelectFieldComponent,
         SkeletonComponent,
         SwitchComponent,
@@ -64,7 +66,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                 </div>
             }
             <ul
-                class="m-0 flex list-none flex-col gap-3.5 divide-y divide-outline-variant p-0 max-sm:[&>li:nth-child(n+2)]:border-b-0 sm:gap-gutter-md"
+                class="m-0 flex list-none flex-col gap-3.5 divide-y divide-outline-variant p-0 max-sm:[&>li:nth-child(n+3)]:border-b-0 sm:gap-gutter-md"
             >
                 <li class="py-gutter-xs">
                     <zx-switch
@@ -74,6 +76,14 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         [hint]="narrow() ? texts.darkModeHintNarrow : texts.darkModeHint"
                         [checked]="theme.isDark()"
                         (checkedChange)="preferences.setDark($event)"
+                    />
+                </li>
+                <li class="py-gutter-xs" data-testid="preferences-palette">
+                    <zx-palette-picker
+                        class="flex flex-col gap-gutter-sm"
+                        variant="cards"
+                        [selected]="theme.palette()"
+                        (choose)="preferences.setPalette($event)"
                     />
                 </li>
                 <li class="flex flex-col gap-gutter-sm sm:pb-gutter-sm" data-testid="preferences-currency">
@@ -299,11 +309,12 @@ export class PreferencesSectionComponent {
             this.resettingZone(),
     );
     protected readonly resetBlocked = computed(() => {
-        const { currency, locale, theme } = this.preferences.confirmed();
+        const { currency, locale, theme, palette } = this.preferences.confirmed();
         return (
             (currency === DEFAULT_PREFERENCES.currency &&
                 locale === DEFAULT_PREFERENCES.locale &&
-                theme === DEFAULT_PREFERENCES.theme) ||
+                theme === DEFAULT_PREFERENCES.theme &&
+                palette === DEFAULT_PREFERENCES.palette) ||
             this.preferences.status() !== "ready" ||
             this.preferences.saving() ||
             this.prefsForm().submitting()

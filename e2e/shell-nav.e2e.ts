@@ -308,6 +308,8 @@ test.describe("shell: barra de escritorio sin menús", () => {
         await expect(panel).toContainText("Miembro");
         await expect(panel.getByRole("link", { name: "Administración" })).toHaveCount(0);
         await expect(panel.getByRole("radiogroup", { name: "Modo de tema" })).toBeVisible();
+        await expect(panel.getByRole("radiogroup", { name: "Paleta de colores" })).toBeVisible();
+        await expect(panel.getByTestId("palette-name")).toHaveText("Bosque y Ámbar");
         await expect(panel.getByRole("link", { name: "Mi perfil y preferencias" })).toBeVisible();
     });
 

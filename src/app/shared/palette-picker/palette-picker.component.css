@@ -1,0 +1,120 @@
+/* Menú: el área de 32 × 44 sobresale del dibujo de 24 sin mover la fila ni separar más los círculos. */
+.zxpp-dots {
+    display: flex;
+    flex-shrink: 0;
+    margin: -10px -4px;
+}
+.zxpp-hit {
+    display: inline-flex;
+    width: 32px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+}
+.zxpp-dot {
+    display: flex;
+    width: 24px;
+    height: 24px;
+    overflow: hidden;
+    border-radius: 9999px;
+    rotate: -45deg;
+    box-shadow: 0 0 0 1px var(--zx-outline-variant);
+    transition:
+        box-shadow var(--zx-duration-fast) var(--zx-ease-standard),
+        scale var(--zx-duration-fast) var(--zx-ease-standard);
+}
+.zxpp-dot > span {
+    width: 50%;
+    height: 100%;
+}
+.zxpp-hit:hover > .zxpp-dot {
+    scale: 1.05;
+}
+.zxpp-hit[aria-checked="true"] > .zxpp-dot {
+    scale: 1;
+    box-shadow:
+        0 0 0 2px var(--zx-surface),
+        0 0 0 4px var(--zx-primary);
+}
+.zxpp-hit:focus-visible,
+.zxpp-card:focus-visible {
+    outline: 2px solid var(--zx-primary);
+    outline-offset: 2px;
+}
+
+.zxpp-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.zxpp-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+}
+@media (min-width: 640px) {
+    .zxpp-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+.zxpp-card {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid var(--zx-outline-variant);
+    border-radius: 16px;
+    background-color: var(--zx-surface);
+    text-align: left;
+    transition:
+        border-color var(--zx-duration-fast) var(--zx-ease-standard),
+        background-color var(--zx-duration-fast) var(--zx-ease-standard),
+        border-width var(--zx-duration-fast) var(--zx-ease-standard);
+}
+.zxpp-card:hover {
+    background-color: var(--zx-surface-container-low);
+}
+.zxpp-card[aria-checked="true"] {
+    border: 2px solid var(--zx-primary);
+    background-color: color-mix(in srgb, var(--zx-primary-container) 40%, transparent);
+}
+.zxpp-body {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+}
+.zxpp-pair {
+    display: flex;
+    flex-shrink: 0;
+}
+.zxpp-pair > span {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--zx-surface);
+    border-radius: 9999px;
+}
+.zxpp-pair > span + span {
+    margin-left: -6px;
+}
+/* Sin marca no ocupa sitio: el margen negativo anula el hueco de la tarjeta. */
+.zxpp-check {
+    width: 0;
+    margin-left: -8px;
+    overflow: hidden;
+    flex-shrink: 0;
+    font-size: 18px;
+    opacity: 0;
+    transition:
+        opacity var(--zx-duration-fast) var(--zx-ease-standard),
+        width var(--zx-duration-fast) var(--zx-ease-standard),
+        margin var(--zx-duration-fast) var(--zx-ease-standard);
+}
+.zxpp-card[aria-checked="true"] > .zxpp-check {
+    width: 18px;
+    margin-left: 0;
+    opacity: 1;
+}

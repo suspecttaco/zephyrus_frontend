@@ -16,7 +16,8 @@ export class PreferencesApi {
     update(userId: string, body: PreferencesChange) {
         return this.api.patch("/usuarios/{id}/preferencias", {
             params: { path: { id: userId } },
-            body: body as UpdateBody,
+            // La paleta viaja en mayúsculas; dentro de la app usa los nombres de sus atributos CSS.
+            body: { ...body, palette: body.palette === null ? null : body.palette?.toUpperCase() } as UpdateBody,
         });
     }
 

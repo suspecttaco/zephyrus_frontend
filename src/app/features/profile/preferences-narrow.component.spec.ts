@@ -31,12 +31,12 @@ describe("PreferencesSectionComponent por ancho", () => {
         [
             true,
             "Alterna entre el tema claro y oscuro de la interfaz.",
-            "Por defecto: MXN · español de México · tema claro. No cambia tu zona horaria.",
+            "Por defecto: MXN · español de México · tema claro y paleta Bosque y Ámbar. No cambia tu zona horaria.",
         ],
         [
             false,
             "Se guarda en tu cuenta y se aplica en todos tus dispositivos.",
-            "Valores por defecto: peso mexicano, español de México y tema claro. No cambia tu zona horaria.",
+            "Valores por defecto: peso mexicano, español de México, tema claro y paleta Bosque y Ámbar. No cambia tu zona horaria.",
         ],
     ])("con pantalla estrecha=%s usa las ayudas de su mockup", (narrow, dark, reset) => {
         const el = render(narrow);

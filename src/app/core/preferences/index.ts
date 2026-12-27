@@ -13,6 +13,7 @@ export {
     COLOR_SCHEME_QUERY,
     LOAD_TIMEOUT_MS,
     PreferencesService,
+    PALETTE_SAVE_ERROR,
     THEME_SAVE_ERROR,
     type PreferencesStatus,
     type SaveResult,

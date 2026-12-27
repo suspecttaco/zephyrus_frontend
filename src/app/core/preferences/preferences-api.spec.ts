@@ -36,6 +36,23 @@ describe("PreferencesApi", () => {
         http.verify();
     });
 
+    it("PATCH de la paleta: en mayúsculas, null para reiniciar y sin la llave si no cambia (F61 R13)", () => {
+        const { api, http } = setup();
+        api.update(USER, { palette: "marino" }).subscribe();
+        const change = http.expectOne(`/api/v1/usuarios/${USER}/preferencias`);
+        expect(change.request.serializeBody()).toBe('{"palette":"MARINO"}');
+        change.flush({});
+        api.update(USER, { palette: null }).subscribe();
+        const reset = http.expectOne(`/api/v1/usuarios/${USER}/preferencias`);
+        expect(reset.request.serializeBody()).toBe('{"palette":null}');
+        reset.flush({});
+        api.update(USER, { currency: "USD" }).subscribe();
+        const other = http.expectOne(`/api/v1/usuarios/${USER}/preferencias`);
+        expect(other.request.serializeBody()).toBe('{"currency":"USD"}');
+        other.flush({});
+        http.verify();
+    });
+
     it("PATCH de la zona: solo la llave que cambia, y null para reiniciar", () => {
         const { api, http } = setup();
         api.update(USER, { timeZone: "America/Mazatlan" }).subscribe();

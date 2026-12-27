@@ -104,14 +104,15 @@ describe("ProfilePageComponent", () => {
         }
     });
 
-    it("Preferencias es una lista de cuatro filas con «Modo oscuro», moneda, formato regional y zona horaria", () => {
+    it("Preferencias es una lista de cinco filas con «Modo oscuro», paleta, moneda, formato regional y zona horaria", () => {
         const { el } = setup();
         const preferences = [...el.querySelectorAll("zx-profile-section")].find(
             (s) => s.querySelector("h2")?.textContent.trim() === "Preferencias",
         );
         const list = preferences?.querySelector("ul");
         expect(list?.classList.contains("divide-y")).toBe(true);
-        expect(list?.querySelectorAll(":scope > li")).toHaveLength(4);
+        expect(list?.querySelectorAll(":scope > li")).toHaveLength(5);
+        expect(list?.textContent).toContain("Paleta de colores");
         expect(list?.textContent).toContain("Modo oscuro");
         expect(list?.textContent).toContain("Se guarda en tu cuenta y se aplica en todos tus dispositivos.");
         expect(list?.textContent).not.toContain("Se guarda solo en este dispositivo.");

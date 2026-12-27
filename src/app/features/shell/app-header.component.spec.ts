@@ -38,7 +38,7 @@ function setup() {
                     activeId: signal(null),
                 },
             },
-            { provide: ThemeService, useValue: { isDark: signal(false) } },
+            { provide: ThemeService, useValue: { isDark: signal(false), palette: signal("bosque") } },
             { provide: PreferencesService, useValue: { setDark: vi.fn() } },
         ],
     });

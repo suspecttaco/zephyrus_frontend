@@ -22,6 +22,7 @@ describe("normalizePreferences", () => {
             currency: "USD",
             locale: "en-US",
             theme: "DARK",
+            palette: "bosque",
             timeZone: "America/Mazatlan",
             updatedAt: "2026-12-15T18:00:00.000Z",
         });
@@ -105,5 +106,20 @@ describe("validadores", () => {
     it("tema", () => {
         expect(["LIGHT", "DARK", "SYSTEM"].every((value) => isTheme(value))).toBe(true);
         expect(["light", "NOPE", null].some((value) => isTheme(value))).toBe(false);
+    });
+});
+
+describe("normalizePreferences: paleta (F61 R15)", () => {
+    it.each([
+        ["BOSQUE", "bosque"],
+        ["MARINO", "marino"],
+        ["ARCILLA", "arcilla"],
+        ["CIRUELA", "ciruela"],
+    ])("%s del servidor es la paleta %s", (palette, expected) => {
+        expect(normalizePreferences({ ...VALID, palette }).palette).toBe(expected);
+    });
+
+    it.each([undefined, null, "", "BBVA", 3])("%j cae en la base sin descartar el resto", (palette) => {
+        expect(normalizePreferences({ ...VALID, palette })).toMatchObject({ palette: "bosque", currency: "USD" });
     });
 });
