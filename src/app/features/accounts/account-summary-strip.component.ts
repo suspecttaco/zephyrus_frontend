@@ -16,7 +16,7 @@ const FIGURE = "font-mono tabular-nums whitespace-nowrap md:whitespace-normal md
     },
     template: `
         <div
-            class="flex items-center justify-between gap-gutter-sm rounded-md bg-primary-container p-gutter-md text-on-primary-container md:flex-col md:items-start md:justify-start md:gap-gutter-xs"
+            class="flex items-center justify-between gap-gutter-sm rounded-md bg-success-container p-gutter-md text-on-success-container md:flex-col md:items-start md:justify-start md:gap-gutter-xs"
             data-testid="strip-liquidity"
         >
             <span class="font-label text-label-md">{{ texts.liquidity }}</span>

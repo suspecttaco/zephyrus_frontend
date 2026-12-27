@@ -120,7 +120,7 @@ export class DebtRowComponent {
         this.texts.collectedOf(formatMoney(this.debt().collectedInCents), formatMoney(this.debt().amountInCents)),
     );
     protected readonly amountTone = computed(() =>
-        this.debtor().isMe ? "text-error" : this.creditor().isMe ? "text-primary" : "text-on-surface",
+        this.debtor().isMe ? "text-error" : this.creditor().isMe ? "text-success" : "text-on-surface",
     );
     protected readonly closedText = computed(() => {
         const debt = this.debt();

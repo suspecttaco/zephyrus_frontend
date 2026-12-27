@@ -5,7 +5,7 @@ export type StatTone = "default" | "positive" | "negative";
 
 const TONES: Record<StatTone, string> = {
     default: "text-on-surface",
-    positive: "text-primary",
+    positive: "text-success",
     negative: "text-error",
 };
 

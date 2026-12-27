@@ -67,6 +67,15 @@ describe("DashboardBalanceComponent: apertura", () => {
         expect(v.text("type-box-CASH")).toBe("$0.00");
     });
 
+    it("el saldo a favor y los ingresos van en color de éxito, no en el de la marca", () => {
+        const v = setup();
+        for (const id of ["assets", "total-income"]) {
+            const figure = query(v.el, `[data-testid='${id}']`);
+            expect(figure.className, id).toContain("text-success");
+            expect(figure.className, id).not.toContain("text-primary");
+        }
+    });
+
     it("un saldo y un patrimonio negativos llevan signo y color de error", () => {
         const base = fullSummary().accounts;
         const v = setup({ ...base, assetsInCents: -12_300, netWorthInCents: -50_000 }, undefined, { due: 0 });
@@ -84,6 +93,13 @@ describe("DashboardBalanceComponent: recuadros, barra y cifras", () => {
         expect(v.text("total-net")).toBe("+$3,750.00");
         expect(spacedText(query(v.el, "[data-testid='type-box-CREDIT']"))).toBe("Crédito disponible $7,500.00");
         expect(v.el.querySelector("[data-testid='credit-support']")).toBeNull();
+    });
+
+    it("un flujo neto positivo va en el recuadro de éxito, no en el de la marca", () => {
+        const v = setup();
+        const box = query(v.el, "[data-testid='total-net']").closest("div") ?? v.el;
+        expect(box.className).toContain("bg-success-container");
+        expect(box.className).not.toContain("bg-primary-container");
     });
 
     it("un flujo neto negativo cambia el recuadro a tono de error", () => {

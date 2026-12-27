@@ -134,6 +134,19 @@ describe("DashboardRecentComponent: filtro local", () => {
         v.fixture.detectChanges();
     };
 
+    it("el chip de reembolso va en éxito, no en el color de la marca", () => {
+        const v = setup([
+            globalMovement({
+                id: "r1",
+                type: "INCOME",
+                reimbursement: { debtId: "d1", collectionId: "c1", kind: "EXPENSE" },
+            }),
+        ]);
+        const chip = [...v.el.querySelectorAll("span")].find((span) => span.textContent.trim() === "Cobro de deuda");
+        expect(chip?.className).toContain("bg-success-container");
+        expect(v.el.querySelector(".bg-primary-container")).toBeNull();
+    });
+
     it("ofrece Todos, Egresos, Ingresos y Por cobrar con «Todos» activo y aria-pressed", () => {
         const v = setup(mixed());
         const group = query(v.el, "zx-dashboard-segmented [role='group']");

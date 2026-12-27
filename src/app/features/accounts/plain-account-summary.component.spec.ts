@@ -57,10 +57,10 @@ describe("PlainAccountSummaryComponent", () => {
         expect(query(badge, ".material-symbols-outlined").classList.contains("text-[14px]")).toBe(true);
     });
 
-    it("«Saldo disponible» con el importe en font-mono display-lg (28 px en móvil) sobre primary-container", () => {
+    it("«Saldo disponible» con el importe en font-mono display-lg (28 px en móvil) sobre success-container", () => {
         const { el, text } = setup();
         const card = query(el, "[data-testid='balance-card']");
-        for (const name of ["bg-primary-container", "rounded-md", "p-gutter-md", "gap-gutter-xs"]) {
+        for (const name of ["bg-success-container", "rounded-md", "p-gutter-md", "gap-gutter-xs"]) {
             expect(card.classList.contains(name)).toBe(true);
         }
         expect(text()).toContain("Saldo disponible");
@@ -70,7 +70,7 @@ describe("PlainAccountSummaryComponent", () => {
             "text-display-lg-mobile",
             "md:text-display-lg",
             "tabular-nums",
-            "text-on-primary-container",
+            "text-on-success-container",
         ]) {
             expect(value.classList.contains(name)).toBe(true);
         }

@@ -793,3 +793,35 @@ describe("PreferencesService: ciclo de vida (R12)", () => {
         expect(formatCurrency()).toBe("USD");
     });
 });
+
+describe("PreferencesService: fundido de colores (F61 R21)", () => {
+    const faded = () => document.documentElement.classList.contains("zx-theme-fade");
+
+    beforeEach(() => {
+        document.documentElement.classList.remove("zx-theme-fade");
+    });
+
+    afterEach(() => {
+        document.documentElement.classList.remove("zx-theme-fade");
+    });
+
+    it("la carga de la sesión aplica el tema sin fundido y la elección posterior sí funde", async () => {
+        const env = setup({ localTheme: "light" });
+        await loaded(env, body({ theme: "DARK", updatedAt: SAVED_AT }));
+        expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+        expect(faded()).toBe(false);
+        env.service.setDark(false);
+        expect(faded()).toBe(true);
+        expectPatch(env).flush(body({ theme: "LIGHT", updatedAt: SAVED_AT }));
+    });
+
+    it("la carga con SYSTEM tampoco funde y el cambio posterior del sistema sí", async () => {
+        const env = setup({ localTheme: "light", dark: true });
+        await loaded(env, body({ theme: "SYSTEM", updatedAt: SAVED_AT }));
+        expect(env.theme.isDark()).toBe(true);
+        expect(faded()).toBe(false);
+        env.scheme.change(false);
+        expect(env.theme.isDark()).toBe(false);
+        expect(faded()).toBe(true);
+    });
+});

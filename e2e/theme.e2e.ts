@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DARK_TOKENS, LIGHT_TOKENS } from "./tokens";
+import { computedTokens, DARK_TOKENS, LIGHT_TOKENS } from "./tokens";
 
 function readTokens(page: Page, names: string[]) {
     return page.evaluate((list) => {
@@ -12,7 +12,7 @@ test.describe("tokens de tema", () => {
     test("el tema claro es el predeterminado y coincide con el sistema de diseño", async ({ page }) => {
         await page.goto("/acceso");
         expect(await page.evaluate(() => document.documentElement.dataset["theme"])).toBeUndefined();
-        expect(await readTokens(page, Object.keys(LIGHT_TOKENS))).toEqual(LIGHT_TOKENS);
+        expect(await readTokens(page, Object.keys(LIGHT_TOKENS))).toEqual(computedTokens(LIGHT_TOKENS));
         expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("light");
         expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(248, 246, 241)");
     });
@@ -22,7 +22,7 @@ test.describe("tokens de tema", () => {
         await page.evaluate(() => {
             document.documentElement.dataset["theme"] = "dark";
         });
-        expect(await readTokens(page, Object.keys(DARK_TOKENS))).toEqual(DARK_TOKENS);
+        expect(await readTokens(page, Object.keys(DARK_TOKENS))).toEqual(computedTokens(DARK_TOKENS));
         expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
         expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(18, 20, 18)");
     });

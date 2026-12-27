@@ -16,7 +16,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
             <div class="flex items-baseline justify-between gap-gutter-md md:gap-2">
                 <h2 id="dash-owed-title" [class]="title">{{ texts.owedTitle }}</h2>
                 <p
-                    class="m-0 w-fit max-w-full rounded-sm font-mono text-title-lg tabular-nums text-primary md:text-lg md:font-medium"
+                    class="m-0 w-fit max-w-full rounded-sm font-mono text-title-lg tabular-nums text-success md:text-lg md:font-medium"
                     [zxValueFlash]="owed().totalInCents"
                     data-testid="owed-total"
                 >

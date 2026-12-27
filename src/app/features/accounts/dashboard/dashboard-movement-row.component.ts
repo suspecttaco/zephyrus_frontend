@@ -14,7 +14,7 @@ interface Chip {
 }
 
 const NEUTRAL = "bg-surface-container text-on-surface";
-const SUCCESS = "bg-primary-container text-primary";
+const SUCCESS = "bg-success-container text-success";
 const WARNING = "bg-warning-container text-warning";
 
 const AMOUNT_TONES: Record<MovementTone, string> = {

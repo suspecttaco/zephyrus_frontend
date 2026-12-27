@@ -30,7 +30,7 @@ const PILLS: Record<BadgeTone, string> = {
         <div class="flex min-w-0 items-start gap-gutter-md">
             <span
                 class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-                [class]="circle()"
+                [class]="pill()"
                 aria-hidden="true"
                 data-testid="entry-icon"
             >
@@ -80,8 +80,5 @@ export class AuditRowComponent {
     protected readonly actor = computed(() => actorLabel(this.entry().actorId, (id) => this.directory.nameOf(id)));
     protected readonly outcome = computed(() => outcomeTone(this.entry().outcome));
     protected readonly pill = computed(() => PILLS[this.outcome().tone]);
-    protected readonly circle = computed(() =>
-        this.outcome().tone === "success" ? "bg-primary-container text-on-primary-container" : this.pill(),
-    );
     protected readonly stamp = computed(() => stampOf(this.entry().occurredAt, this.now(), this.timeZone));
 }

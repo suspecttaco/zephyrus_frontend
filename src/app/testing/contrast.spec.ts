@@ -1,4 +1,16 @@
-import { DARK_TOKENS, LIGHT_TOKENS } from "../../../e2e/tokens";
+import { readFileSync } from "node:fs";
+import { PALETTES } from "../core/theme/theme.service";
+import { parseBlocks, resolveTokens } from "./theme-css";
+
+const BLOCKS = parseBlocks(
+    `${readFileSync("src/styles/theme.css", "utf8")}\n${readFileSync("public/themes.css", "utf8")}`,
+);
+const COMBINATIONS = PALETTES.flatMap((palette) =>
+    (["light", "dark"] as const).map(
+        (mode) =>
+            [`${palette} ${mode === "light" ? "claro" : "oscuro"}`, resolveTokens(BLOCKS, palette, mode)] as const,
+    ),
+);
 
 function channel(value: number): number {
     const s = value / 255;
@@ -58,39 +70,54 @@ const PAIRS: [string, string, string][] = [
     ["texto de ejemplo de acceso en móvil", "--zx-placeholder", "--zx-surface-container-low"],
 ];
 
-describe.each([
-    ["claro", LIGHT_TOKENS],
-    ["oscuro", DARK_TOKENS],
-])("contraste AA en el tema %s", (_theme, tokens) => {
-    it.each(PAIRS)("%s ≥ 4.5:1", (_name, foreground, background) => {
+const STATES = ["success", "error", "warning", "info"];
+
+const STATE_PAIRS: [string, string, string][] = [
+    ...STATES.flatMap((state): [string, string, string][] => [
+        [`texto sobre ${state}`, `--zx-on-${state}`, `--zx-${state}`],
+        [`texto sobre ${state}-container`, `--zx-on-${state}-container`, `--zx-${state}-container`],
+        [`${state} sobre la superficie`, `--zx-${state}`, "--zx-surface"],
+        [`${state} sobre el contenedor bajo`, `--zx-${state}`, "--zx-surface-container-low"],
+        [`${state} sobre el fondo`, `--zx-${state}`, "--zx-background"],
+    ]),
+    ["success sobre el contenedor", "--zx-success", "--zx-surface-container"],
+    ["error sobre el contenedor", "--zx-error", "--zx-surface-container"],
+    ["cifra o icono de éxito sobre su contenedor", "--zx-success", "--zx-success-container"],
+    ["texto sobre secondary", "--zx-on-secondary", "--zx-secondary"],
+    ["texto sobre tertiary", "--zx-on-tertiary", "--zx-tertiary"],
+    ["texto sobre tertiary-container", "--zx-on-tertiary-container", "--zx-tertiary-container"],
+    ["texto invertido", "--zx-inverse-on-surface", "--zx-inverse-surface"],
+    ["acento invertido", "--zx-inverse-primary", "--zx-inverse-surface"],
+];
+
+const GRAPHIC_PAIRS: [string, string, string][] = [
+    ...[1, 2, 3, 4, 5, 6].flatMap((n): [string, string, string][] => [
+        [`serie ${String(n)} sobre la superficie`, `--zx-chart-${String(n)}`, "--zx-surface"],
+        [`serie ${String(n)} sobre su contenedor`, `--zx-chart-${String(n)}`, "--zx-surface-container"],
+    ]),
+    ["borde de controles sobre la superficie", "--zx-outline", "--zx-surface"],
+    ["interruptor apagado sobre la pista", "--zx-on-surface-variant", "--zx-surface-container"],
+];
+
+it("la matriz cubre las ocho combinaciones de paleta y modo", () => {
+    expect(COMBINATIONS).toHaveLength(8);
+    expect(PAIRS).toHaveLength(39);
+});
+
+describe.each(COMBINATIONS)("contraste en %s", (_name, tokens) => {
+    const check = (foreground: string, background: string, minimum: number) => {
         const fg = tokens[foreground];
         const bg = tokens[background];
         expect(fg, foreground).toBeDefined();
         expect(bg, background).toBeDefined();
-        expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
-    });
-});
+        expect(ratio(fg, bg)).toBeGreaterThanOrEqual(minimum);
+    };
 
-describe.each([
-    ["claro", LIGHT_TOKENS],
-    ["oscuro", DARK_TOKENS],
-])("colores de serie de las gráficas en el tema %s", (_theme, tokens) => {
-    it.each([1, 2, 3, 4, 5, 6])("--zx-chart-%i ≥ 3:1 contra la superficie y su contenedor", (n) => {
-        const color = tokens[`--zx-chart-${String(n)}`];
-        expect(color).toBeDefined();
-        expect(ratio(color, tokens["--zx-surface"])).toBeGreaterThanOrEqual(3);
-        expect(ratio(color, tokens["--zx-surface-container"])).toBeGreaterThanOrEqual(3);
+    it.each([...PAIRS, ...STATE_PAIRS])("%s ≥ 4.5:1", (_pair, foreground, background) => {
+        check(foreground, background, 4.5);
     });
-});
 
-describe.each([
-    ["claro", LIGHT_TOKENS],
-    ["oscuro", DARK_TOKENS],
-])("interruptor apagado en el tema %s", (_theme, tokens) => {
-    it.each([
-        ["borde sobre la superficie", "--zx-outline", "--zx-surface"],
-        ["botón sobre la pista", "--zx-on-surface-variant", "--zx-surface-container"],
-    ])("%s ≥ 3:1", (_name, foreground, background) => {
-        expect(ratio(tokens[foreground] ?? "", tokens[background] ?? "")).toBeGreaterThanOrEqual(3);
+    it.each(GRAPHIC_PAIRS)("%s ≥ 3:1", (_pair, foreground, background) => {
+        check(foreground, background, 3);
     });
 });

@@ -99,7 +99,7 @@ describe("AccountMovementRowComponent: alcance global", () => {
                 cashLoan: { debtId: "d3" },
             }),
         );
-        expect(query(view.row, "[data-testid='reimbursement-chip']").className).toContain("bg-primary-container");
+        expect(query(view.row, "[data-testid='reimbursement-chip']").className).toContain("bg-success-container");
         expect(query(view.row, "[data-testid='reimbursement-chip']").textContent).toContain("Cobro de deuda");
         const loan = query(view.row, "[data-testid='cash-loan-chip']");
         expect(loan.className).toContain("bg-warning-container");

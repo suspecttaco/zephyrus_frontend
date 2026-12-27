@@ -51,7 +51,7 @@ const WRAP_AMOUNT = " max-md:whitespace-normal max-md:break-all";
                         {{ texts.heroTitle }}
                         <span
                             class="w-fit sm:font-medium"
-                            [class]="amount + wrap() + (accounts().assetsInCents < 0 ? ' text-error' : ' text-primary')"
+                            [class]="amount + wrap() + (accounts().assetsInCents < 0 ? ' text-error' : ' text-success')"
                             [zxValueFlash]="accounts().assetsInCents"
                             data-testid="assets"
                             >{{ accounts().assetsInCents | zxMoney }}</span
@@ -89,7 +89,7 @@ const WRAP_AMOUNT = " max-md:whitespace-normal max-md:break-all";
                         [class]="
                             month().netInCents < 0
                                 ? 'bg-error-container text-on-error-container'
-                                : 'bg-primary-container text-on-primary-container'
+                                : 'bg-success-container text-on-success-container'
                         "
                     >
                         <span class="font-label text-label-md md:text-xs md:font-medium">{{ texts.netFlow }}</span>
@@ -159,7 +159,7 @@ const WRAP_AMOUNT = " max-md:whitespace-normal max-md:break-all";
                         </dt>
                         <dd
                             class="m-0 max-md:mt-0.5"
-                            [class]="amount + wrap() + ' text-title-md text-primary md:text-base md:font-medium'"
+                            [class]="amount + wrap() + ' text-title-md text-success md:text-base md:font-medium'"
                             [zxValueFlash]="month().incomeInCents"
                             data-testid="total-income"
                         >

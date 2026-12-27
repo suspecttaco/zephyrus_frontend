@@ -32,7 +32,7 @@ function rows(entries: [id: string, valueId: string, label: string, cents: numbe
             </div>
             @if (month().totalInCents === 0) {
                 <div
-                    class="zx-content-in flex items-center gap-gutter-sm rounded-md bg-primary-container px-gutter-md py-gutter-sm text-on-primary-container md:gap-2.5 md:px-3.5 md:py-2.5 md:text-primary"
+                    class="zx-content-in flex items-center gap-gutter-sm rounded-md bg-success-container px-gutter-md py-gutter-sm text-on-success-container md:gap-2.5 md:px-3.5 md:py-2.5 md:text-success"
                 >
                     <span class="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">check_circle</span>
                     <div>

@@ -184,6 +184,7 @@ describe("ListDetailPage: filas (R5)", () => {
         expect(row.getAttribute("data-state")).toBe("PURCHASED");
         expect(row.querySelector("[data-testid='item-name']")?.classList.contains("line-through")).toBe(true);
         const purchased = must(byTestId(row, "item-purchased"));
+        expect(purchased.classList.contains("text-success")).toBe(true);
         expect(purchased.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("check_circle");
         expect(text(purchased)).toMatch(/^Comprado por Luis · .+ · \$45\.50$/);
         expect(text(byTestId(row, "item-definitive"))).toBe("Compra definitiva");

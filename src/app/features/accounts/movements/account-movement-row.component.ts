@@ -17,7 +17,7 @@ import { MOVEMENT_TEXTS } from "./movements-texts";
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
 const ICON_TONES: Record<MovementTone, string> = {
-    success: "bg-primary-container text-on-primary-container",
+    success: "bg-success-container text-on-success-container",
     error: "bg-error-container text-on-error-container",
     neutral: "bg-surface-container text-on-surface-variant",
 };
@@ -44,7 +44,7 @@ interface RowChip {
     label: string | null;
 }
 
-const PRIMARY_CHIP = "bg-primary-container text-on-primary-container";
+const IN_FAVOR_CHIP = "bg-success-container text-on-success-container";
 
 const ACTION = `inline-flex items-center gap-gutter-xs font-label text-label-md ${FOCUS}`;
 const CHIP = "items-center rounded-full px-gutter-sm py-0.5 font-label text-label-sm";
@@ -113,8 +113,8 @@ const CHIP = "items-center rounded-full px-gutter-sm py-0.5 font-label text-labe
                         >
                         @if (mobileChip(); as text) {
                             <span
-                                class="mt-gutter-xs inline-flex bg-primary-container text-on-primary-container md:hidden"
-                                [class]="chip"
+                                class="mt-gutter-xs inline-flex md:hidden"
+                                [class]="chip + ' ' + mobileChipTone()"
                                 data-testid="debt-chip-compact"
                                 >{{ text }}</span
                             >
@@ -290,7 +290,7 @@ export class AccountMovementRowComponent {
             chips.push({
                 id: "debt-chip",
                 text: debt,
-                classes: PRIMARY_CHIP,
+                classes: IN_FAVOR_CHIP,
                 icon: "person",
                 link: link ? ["/contactos/deudas", only.debtId] : null,
                 label: link ? MOVEMENT_TEXTS.viewReceivable(only.contactName) : null,
@@ -300,7 +300,7 @@ export class AccountMovementRowComponent {
             chips.push({
                 id: "reimbursement-chip",
                 text: MOVEMENT_TEXTS.reimbursement,
-                classes: PRIMARY_CHIP,
+                classes: IN_FAVOR_CHIP,
                 icon: "payments",
                 link: ["/contactos/deudas", movement.reimbursement.debtId],
                 label: MOVEMENT_TEXTS.viewReimbursement,
@@ -340,6 +340,10 @@ export class AccountMovementRowComponent {
         }
         return movement.reimbursement ? MOVEMENT_TEXTS.reimbursement : this.debtText();
     });
+    // El préstamo en efectivo no es dinero a favor: conserva el color de la marca.
+    protected readonly mobileChipTone = computed(() =>
+        this.global() && this.movement().cashLoan ? "bg-primary-container text-on-primary-container" : IN_FAVOR_CHIP,
+    );
     protected readonly mobilePrefix = computed(() => {
         const label = this.category();
         return this.global() || label === null ? "" : `${label} · `;

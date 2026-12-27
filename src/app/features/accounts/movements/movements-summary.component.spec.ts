@@ -31,9 +31,9 @@ describe("MovementsSummaryComponent", () => {
         }
     });
 
-    it("Ingresos en primary-container y las otras tres en surface-container-low con borde", () => {
+    it("Ingresos en success-container y las otras tres en surface-container-low con borde", () => {
         const { metric } = setup(totals());
-        expect(metric("income").classList.contains("bg-primary-container")).toBe(true);
+        expect(metric("income").classList.contains("bg-success-container")).toBe(true);
         for (const id of ["expense", "net", "transfer"]) {
             expect(metric(id).classList.contains("bg-surface-container-low"), id).toBe(true);
             expect(metric(id).classList.contains("border"), id).toBe(true);

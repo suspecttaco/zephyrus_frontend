@@ -258,9 +258,9 @@ describe("Reportes: calca del mockup (F46 R1)", () => {
         const env = await openReports();
         const colour = (label: string) =>
             must(env.el.querySelector(`zx-stat[aria-label='${label}'] [data-testid='stat-value']`)).className;
-        expect(colour("Ingresos (sin transferencias)")).toContain("text-primary");
+        expect(colour("Ingresos (sin transferencias)")).toContain("text-success");
         expect(colour("Gastos del mes")).toContain("text-error");
-        expect(colour("Neto")).toContain("text-primary");
+        expect(colour("Neto")).toContain("text-success");
         expect(colour("Abonos a tarjeta (no cuentan como gasto)")).toContain("text-on-surface");
     });
 

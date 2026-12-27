@@ -21,7 +21,7 @@ export function summaryMetrics(totals: MovementTotals): SummaryMetric[] {
             count: totals.incomeCount,
             note: null,
             highlighted: true,
-            tone: "text-on-primary-container",
+            tone: "text-on-success-container",
             sign: "auto",
         },
         {

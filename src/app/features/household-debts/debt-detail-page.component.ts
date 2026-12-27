@@ -315,7 +315,7 @@ export class DebtDetailPageComponent {
     protected readonly debtorAvatar = computed(() => plainName(this.debt()?.debtorUserId ?? "", this.directory));
     protected readonly creditorAvatar = computed(() => plainName(this.debt()?.creditorUserId ?? "", this.directory));
     protected readonly amountTone = computed(() =>
-        this.debtor().isMe ? "text-error" : this.creditor().isMe ? "text-primary" : "text-on-surface",
+        this.debtor().isMe ? "text-error" : this.creditor().isMe ? "text-success" : "text-on-surface",
     );
     protected readonly percent = computed(() => {
         const current = this.debt();

@@ -8,7 +8,7 @@ import { formatReturn } from "./loans-investments-model";
     imports: [ValueFlashDirective],
     host: {
         class: "inline-flex flex-wrap items-center gap-1 font-mono text-title-md font-medium tabular-nums",
-        "[class.text-primary]": "view().sense === 'gain'",
+        "[class.text-success]": "view().sense === 'gain'",
         "[class.text-error]": "view().sense === 'loss'",
         "[class.text-on-surface]": "view().sense === 'zero'",
     },

@@ -147,9 +147,9 @@ describe("DashboardPeopleComponent: «Ver balances»", () => {
         }
     });
 
-    it("el título y el total usan la tipografía del diseño: editorial y mono en color primario", () => {
+    it("el título y el total usan la tipografía del diseño: editorial y mono en color de éxito", () => {
         const v = setup(fullSummary());
         expect(query(v.el, "h2").className).toContain("font-headline");
-        expect(query(v.el, "[data-testid='owed-total']").className).toContain("text-primary");
+        expect(query(v.el, "[data-testid='owed-total']").className).toContain("text-success");
     });
 });

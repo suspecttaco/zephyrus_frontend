@@ -155,6 +155,8 @@ describe("DashboardCreditCardRowComponent: estado y acciones", () => {
             card({ totalDebtInCents: 0, usedCreditInCents: 0, dueThisMonthInCents: 0 }),
         );
         expect(empty.text()).toContain("Sin saldo");
+        const badge = [...empty.el.querySelectorAll("span")].find((span) => span.textContent.trim() === "Sin saldo");
+        expect(badge?.className).toContain("bg-success-container");
     });
 
     it("con estado por pagar y permiso hay un solo botón: «Pagar» relleno que abre el modal sobre el tablero, sin «Cortes»", () => {

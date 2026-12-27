@@ -247,7 +247,7 @@ describe("DashboardMonthTotalComponent", () => {
         expect(v.text()).toContain("No tienes pagos pendientes este mes");
         expect(v.text()).toContain("Mes de diciembre de 2026");
         expect(query(v.el, "[data-testid='month-total']").parentElement?.nextElementSibling?.className).toContain(
-            "bg-primary-container",
+            "bg-success-container",
         );
         for (const id of ["owes-households-line", "owes-own-line", "owes-owed-line", "owes-installments"]) {
             expect(v.el.querySelector(`[data-testid='${id}']`)).toBeNull();

@@ -20,14 +20,14 @@ import { MOVEMENT_TEXTS } from "./movements-texts";
                         class="flex min-w-0 flex-col gap-gutter-xs rounded-md p-gutter-md md:justify-between"
                         [class]="
                             metric.highlighted
-                                ? 'bg-primary-container'
+                                ? 'bg-success-container'
                                 : 'border border-outline-variant bg-surface-container-low'
                         "
                         [attr.data-testid]="'total-' + metric.id"
                     >
                         <span
                             class="font-label text-label-md"
-                            [class]="metric.highlighted ? 'text-on-primary-container' : 'text-on-surface-variant'"
+                            [class]="metric.highlighted ? 'text-on-success-container' : 'text-on-surface-variant'"
                             >{{ metric.label }}
                             @if (metric.count !== null) {
                                 <span class="md:hidden"> ({{ metric.count }})</span>
@@ -42,7 +42,7 @@ import { MOVEMENT_TEXTS } from "./movements-texts";
                         @if (metric.count !== null) {
                             <span
                                 class="font-label text-label-sm tabular-nums max-md:hidden"
-                                [class]="metric.highlighted ? 'text-on-primary-container' : 'text-on-surface-variant'"
+                                [class]="metric.highlighted ? 'text-on-success-container' : 'text-on-surface-variant'"
                                 >{{ texts.totalsCount(metric.count) }}</span
                             >
                         } @else if (metric.note; as note) {

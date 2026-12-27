@@ -87,7 +87,7 @@ describe("AuditPageComponent: lista (R8)", () => {
         const env = await loaded();
         const icons = allByTestId(env.root, "entry-icon");
         expect(icons.map((icon) => icon.textContent.trim())).toEqual(["manage_accounts", "gpp_bad", "login"]);
-        expect(icons[0]?.className).toContain("bg-primary-container");
+        expect(icons[0]?.className).toContain("bg-success-container");
         expect(icons[1]?.className).toContain("bg-error-container");
         expect(allByTestId(env.root, "outcome-badge")[1]?.className).toContain("bg-error-container");
     });

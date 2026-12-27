@@ -35,7 +35,7 @@ const CARD = "rounded-lg border border-outline-variant bg-surface p-gutter-lg";
                 <article [class]="card + ' zx-item-in flex flex-col gap-1'" data-testid="card-owed">
                     <span class="font-label text-label-md text-on-surface-variant">{{ texts.owedToMe }}</span>
                     <span
-                        class="w-fit font-mono text-headline-md font-medium tabular-nums text-primary"
+                        class="w-fit font-mono text-headline-md font-medium tabular-nums text-success"
                         data-testid="owed-amount"
                         [zxValueFlash]="data.owedToMeInCents"
                         >{{ data.owedToMeInCents | zxMoney }}</span
@@ -108,7 +108,7 @@ const CARD = "rounded-lg border border-outline-variant bg-surface p-gutter-lg";
                                         >
                                         @if (row.owedToMe > 0) {
                                             <span
-                                                class="font-label text-label-sm text-primary"
+                                                class="font-label text-label-sm text-success"
                                                 data-testid="person-owes-you"
                                                 >{{ texts.theyOweYou(row.owedToMeText) }}</span
                                             >
@@ -133,7 +133,7 @@ const CARD = "rounded-lg border border-outline-variant bg-surface p-gutter-lg";
                                     class="flex shrink-0 flex-col items-end font-mono text-title-md font-medium tabular-nums"
                                 >
                                     @if (row.owedToMe > 0) {
-                                        <span class="text-primary" data-testid="person-owes-you-amount"
+                                        <span class="text-success" data-testid="person-owes-you-amount"
                                             >+{{ row.owedToMeText }}</span
                                         >
                                     }

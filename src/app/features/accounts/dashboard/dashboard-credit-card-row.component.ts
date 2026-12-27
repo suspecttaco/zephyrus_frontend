@@ -40,7 +40,7 @@ type AccountItem = DashboardAccounts["items"][number];
                     >
                     @if (status(); as badge) {
                         <span
-                            class="inline-flex items-center rounded-full bg-primary-container px-gutter-sm py-0.5 font-label text-label-md text-primary md:px-2 md:text-[11px] md:font-medium"
+                            class="inline-flex items-center rounded-full bg-success-container px-gutter-sm py-0.5 font-label text-label-md text-success md:px-2 md:text-[11px] md:font-medium"
                             >{{ badge.text }}</span
                         >
                     }

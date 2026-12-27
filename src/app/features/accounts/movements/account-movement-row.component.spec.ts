@@ -76,10 +76,10 @@ describe("AccountMovementRowComponent", () => {
         }
     });
 
-    it("ingreso: south_west en primary-container, importe en éxito y sin «Registrar deuda»", () => {
+    it("ingreso: south_west en success-container, importe en éxito y sin «Registrar deuda»", () => {
         const view = render(movement({ type: "INCOME", amountInCents: 2_500_000, description: "Nómina quincena" }));
         expect(view.icon()).toBe("south_west");
-        expect(view.iconCircle().classList.contains("bg-primary-container")).toBe(true);
+        expect(view.iconCircle().classList.contains("bg-success-container")).toBe(true);
         expect(view.visibleAmount()).toBe("+$25,000.00");
         expect(view.amount.classList.contains("text-success")).toBe(true);
         expect(view.actions()).toEqual(["edit Editar", "delete Eliminar"]);
@@ -159,10 +159,11 @@ describe("AccountMovementRowComponent", () => {
         const chip = query(view.row, "[data-testid='debt-chip']");
         expect(chip.textContent.replace(/\s+/g, " ").trim()).toContain("Por cobrar a Carlos Contreras");
         expect(chip.querySelector(".material-symbols-outlined")?.textContent).toBe("person");
-        expect(chip.classList.contains("bg-primary-container")).toBe(true);
+        expect(chip.classList.contains("bg-success-container")).toBe(true);
         const compact = query(view.row, "[data-testid='debt-chip-compact']");
         expect(compact.textContent.trim()).toBe("Por cobrar a Carlos Contreras");
         expect(compact.classList.contains("md:hidden")).toBe(true);
+        expect(compact.classList.contains("bg-success-container")).toBe(true);
         expect(view.row.querySelector("a[data-testid='debt-badge-link']")).toBeNull();
     });
 

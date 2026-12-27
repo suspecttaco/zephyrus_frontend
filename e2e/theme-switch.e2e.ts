@@ -41,7 +41,7 @@ test.describe("interruptor de tema", () => {
         expect(await themeColor(page)).toBe("#121412");
         expect((await saved).status()).toBe(200);
         expect(await page.evaluate(() => localStorage.getItem("zx.theme"))).toBe("dark");
-        expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(18, 20, 18)");
+        await expect(page.locator("body")).toHaveCSS("background-color", "rgb(18, 20, 18)");
 
         await page.reload();
         await expect(page.getByRole("switch", { name: "Modo oscuro" })).toHaveAttribute("aria-checked", "true");

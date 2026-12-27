@@ -81,7 +81,7 @@ export interface BuyRequest {
                     >
                     @if (purchased()) {
                         <div
-                            class="flex items-center gap-1 pt-0.5 text-primary"
+                            class="flex items-center gap-1 pt-0.5 text-success"
                             data-testid="item-purchased"
                             [zxValueFlash]="item().purchasedPriceInCents"
                         >

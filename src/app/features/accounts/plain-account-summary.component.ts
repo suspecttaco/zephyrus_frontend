@@ -73,12 +73,12 @@ const ICON_ACTION = `inline-flex h-11 w-11 items-center justify-center rounded-f
                 [class]="owed() > 0 ? 'md:grid-cols-2' : 'md:grid-cols-1'"
             >
                 <div
-                    class="flex flex-col gap-gutter-xs rounded-md bg-primary-container p-gutter-md md:justify-between"
+                    class="flex flex-col gap-gutter-xs rounded-md bg-success-container p-gutter-md md:justify-between"
                     data-testid="balance-card"
                 >
-                    <span class="font-label text-label-md text-on-primary-container">{{ texts.availableBalance }}</span>
+                    <span class="font-label text-label-md text-on-success-container">{{ texts.availableBalance }}</span>
                     <span
-                        class="rounded-sm font-mono text-display-lg-mobile text-on-primary-container tabular-nums whitespace-nowrap md:text-display-lg md:whitespace-normal"
+                        class="rounded-sm font-mono text-display-lg-mobile text-on-success-container tabular-nums whitespace-nowrap md:text-display-lg md:whitespace-normal"
                         [zxValueFlash]="data().balanceInCents"
                         [zxValueFlashKey]="data().accountId + ':balance'"
                         >{{ data().balanceInCents | zxMoney }}</span

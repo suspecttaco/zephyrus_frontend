@@ -130,7 +130,7 @@ export class PreferencesService {
             this.adopt(user.id, loaded);
             // Con updatedAt nulo el servidor no tiene opinión: el tema local se conserva.
             if (loaded.updatedAt !== null) {
-                this.applyTheme(loaded.theme);
+                this.applyTheme(loaded.theme, false);
             }
             this.statusState.set("ready");
         } catch {
@@ -245,13 +245,13 @@ export class PreferencesService {
         }
     }
 
-    private applyTheme(theme: ThemePreference): void {
+    private applyTheme(theme: ThemePreference, animate = true): void {
         this.stopFollowingSystem();
         if (theme === "SYSTEM") {
             this.followingSystem = true;
-            this.theme.set(this.systemTheme());
+            this.theme.set(this.systemTheme(), animate);
         } else {
-            this.theme.set(theme === "DARK" ? "dark" : "light");
+            this.theme.set(theme === "DARK" ? "dark" : "light", animate);
         }
     }
 

@@ -22,9 +22,9 @@ describe("summaryMetrics", () => {
         expect(metrics.map((metric) => metric.sign)).toEqual(["auto", "auto", "always", "auto"]);
     });
 
-    it("tonos: ingresos sobre primary-container, egresos en error, balance en éxito o error si es negativo", () => {
+    it("tonos: ingresos sobre success-container, egresos en error, balance en éxito o error si es negativo", () => {
         expect(summaryMetrics(totals()).map((metric) => metric.tone)).toEqual([
-            "text-on-primary-container",
+            "text-on-success-container",
             "text-error",
             "text-success",
             "text-on-surface",

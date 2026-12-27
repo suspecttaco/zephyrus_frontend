@@ -79,6 +79,17 @@ describe("detalle (R6)", () => {
         expect(env.el.querySelectorAll("h1")).toHaveLength(1);
     });
 
+    it("el importe que te deben va en color de éxito y no en el de la marca", async () => {
+        const env = await openDetail(
+            debtIn("ACTIVE", { role: "creditor", creditorUserId: MARIANA_ID, debtorUserId: LUIS_ID }),
+            collectionPage([]),
+            mariana,
+        );
+        const amount = query(env.el, "[data-testid='detail-amount']");
+        expect(amount.className).toContain("text-success");
+        expect(amount.className).not.toContain("text-primary");
+    });
+
     it("pide la deuda y los cobros (página 1, 20) y el hogar de la deuda aunque no sea el activo", async () => {
         const data = debtIn("ACTIVE", { groupId: OTHER_GROUP_ID });
         const env = await setup({ url: `/deudas/${data.id}` });

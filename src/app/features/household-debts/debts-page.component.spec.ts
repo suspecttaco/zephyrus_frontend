@@ -254,7 +254,7 @@ describe("resumen (R3)", () => {
         expect(env.el.textContent).toContain("Suma las dos direcciones");
         expect(env.el.textContent).not.toContain("Cobradas $");
         expect(text(query(summarySection(env), "[data-testid='card-owed'] span"))).toBe("Te deben");
-        expect(query(env.el, "[data-testid='owed-amount']").className).toContain("text-primary");
+        expect(query(env.el, "[data-testid='owed-amount']").className).toContain("text-success");
         expect(query(env.el, "[data-testid='owe-amount']").className).toContain("text-error");
         const byPerson = query(env.el, "section[aria-label='Por persona']");
         expect(text(query(byPerson, "h2"))).toBe("Por persona");
@@ -267,6 +267,8 @@ describe("resumen (R3)", () => {
         expect(text(query(people[0], "[data-testid='person-you-owe-amount']"))).toBe("-$45.00");
         expect(text(query(people[1], "[data-testid='person-owes-you-amount']"))).toBe("+$10.00");
         expect(text(query(people[1], "[data-testid='person-you-owe-amount']"))).toBe("-$10.00");
+        expect(query(people[1], "[data-testid='person-owes-you']").className).toContain("text-success");
+        expect(query(people[1], "[data-testid='person-owes-you-amount']").className).toContain("text-success");
         expect(people.every((row) => row.querySelector("[data-testid='person-disputed']") === null)).toBe(true);
     });
 
@@ -341,7 +343,7 @@ describe("lista (R4)", () => {
         expect(text(query(first, "zx-debt-status"))).toBe("Activa");
         expect(text(query(first, "[data-testid='debt-pending']"))).toBe("$40.00");
         expect(first.getAttribute("href")).toBe(`/deudas/${debtId("ACTIVE")}`);
-        expect(query(first, "[data-testid='debt-pending']").className).toContain("text-primary");
+        expect(query(first, "[data-testid='debt-pending']").className).toContain("text-success");
         expect(query(first, ".material-symbols-outlined").textContent).toBe("chevron_right");
         expect(first.className).toContain("rounded-md");
         expect(env.el.querySelectorAll("ul[aria-label='Deudas del hogar']")).toHaveLength(1);
