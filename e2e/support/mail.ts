@@ -4,11 +4,11 @@ import { expect } from "@playwright/test";
 
 const OUTBOX = fileURLToPath(new URL("../../tmp/mail-outbox", import.meta.url));
 
-export const VERIFY_SUBJECT = "Confirma tu correo en Zephyrus";
-export const RESET_SUBJECT = "Restablece tu contraseña de Zephyrus";
-export const PASSWORD_CODE_SUBJECT = "Tu código para cambiar la contraseña de Zephyrus";
-export const EMAIL_CODE_SUBJECT = "Tu código para cambiar el correo de Zephyrus";
-export const DELETE_CODE_SUBJECT = "Tu código para eliminar tu cuenta de Zephyrus";
+export const VERIFY_SUBJECT = "Confirma tu correo en Zaldeo";
+export const RESET_SUBJECT = "Restablece tu contraseña de Zaldeo";
+export const PASSWORD_CODE_SUBJECT = "Tu código para cambiar la contraseña de Zaldeo";
+export const EMAIL_CODE_SUBJECT = "Tu código para cambiar el correo de Zaldeo";
+export const DELETE_CODE_SUBJECT = "Tu código para eliminar tu cuenta de Zaldeo";
 
 interface Mail {
     to: string;
