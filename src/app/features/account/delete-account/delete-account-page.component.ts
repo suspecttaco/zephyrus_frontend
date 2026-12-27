@@ -11,8 +11,10 @@ import {
 } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { ApiClient, type components } from "@app/core/api";
+import { AuthMethodsStore } from "@app/core/auth/auth-methods";
 import { AlertComponent } from "@app/shared/alert/alert.component";
 import { buttonClasses } from "@app/shared/button/button.component";
+import { ACCOUNT_TEXTS } from "@app/shared/account/account-texts";
 import { formatMoney } from "@app/shared/format/money";
 import { ErrorStateComponent } from "@app/shared/states/error-state.component";
 import { SkeletonComponent } from "@app/shared/states/skeleton.component";
@@ -59,6 +61,7 @@ function linesOf(household: Pending): string[] {
             <section [class]="card" aria-labelledby="delete-erased-title">
                 <h2 id="delete-erased-title" [class]="heading">{{ texts.erasedTitle }}</h2>
                 <ul class="m-0 flex list-disc flex-col gap-gutter-xs pl-5 text-body-md text-on-surface">
+                    <li>{{ identity() }}</li>
                     @for (item of texts.erased; track item) {
                         <li>{{ item }}</li>
                     }
@@ -140,7 +143,17 @@ function linesOf(household: Pending): string[] {
 
             @if (preview(); as data) {
                 @if (!blocked()) {
-                    <zx-delete-account-form [codeRequired]="data.codeRequired" [recheck]="recheck" />
+                    @if (methods(); as access) {
+                        <zx-delete-account-form
+                            [codeRequired]="data.codeRequired"
+                            [methods]="access"
+                            [recheck]="recheck"
+                        />
+                    } @else if (methodsError()) {
+                        <zx-error-state [error]="methodsError()" [retryable]="true" (retry)="loadMethods()" />
+                    } @else {
+                        <zx-skeleton [rows]="2" [label]="account.methodsLoading" />
+                    }
                 }
             } @else if (error() !== null) {
                 <zx-error-state [error]="error()" [retryable]="true" (retry)="load()" />
@@ -155,6 +168,15 @@ export class DeleteAccountPageComponent {
     private readonly injector = inject(Injector);
     private readonly blockedTitle = viewChild<ElementRef<HTMLElement>>("blockedTitle");
 
+    private readonly store = inject(AuthMethodsStore);
+    protected readonly methods = this.store.methods;
+    protected readonly methodsError = this.store.error;
+    // Mientras no se sabe cómo entra la cuenta se muestra el texto de siempre.
+    protected readonly identity = computed(() => {
+        const methods = this.methods();
+        return DELETE_ACCOUNT_TEXTS.erasedIdentity(methods?.hasPassword !== false, !!methods?.google);
+    });
+    protected readonly account = ACCOUNT_TEXTS;
     protected readonly texts = DELETE_ACCOUNT_TEXTS;
     protected readonly card = CARD;
     protected readonly heading = HEADING;
@@ -178,6 +200,11 @@ export class DeleteAccountPageComponent {
 
     constructor() {
         void this.load();
+        this.loadMethods();
+    }
+
+    protected loadMethods(): void {
+        void this.store.load();
     }
 
     protected async load(): Promise<void> {

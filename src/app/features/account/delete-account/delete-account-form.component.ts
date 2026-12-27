@@ -16,6 +16,7 @@ import { disabled, form, FormField, required, submit } from "@angular/forms/sign
 import { Router } from "@angular/router";
 import { ApiClient, ApiError, describeApiError, toApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
+import type { AuthMethods } from "@app/core/auth/auth-methods";
 import { accountRejectionOf } from "@app/shared/account/account-rejection-of";
 import { ACCOUNT_TEXTS, PASSWORD_MESSAGES } from "@app/shared/account/account-texts";
 import { injectCodeStep, requireCode } from "@app/shared/account/email-code/code-step";
@@ -86,11 +87,17 @@ const DEFAULT_RETRY_SECONDS = 60;
                             }}</span>.
                         </zx-alert>
                     }
-                    <zx-password-field
-                        [label]="account.currentPassword"
-                        autocomplete="current-password"
-                        [formField]="deleteForm.currentPassword"
-                    />
+                    @if (unavailable()) {
+                        <zx-alert class="zx-content-in" variant="error">{{ account.codeUnavailable }}</zx-alert>
+                    }
+                    @if (methods().hasPassword) {
+                        <zx-password-field
+                            class="zx-content-in"
+                            [label]="account.currentPassword"
+                            autocomplete="current-password"
+                            [formField]="deleteForm.currentPassword"
+                        />
+                    }
                     @if (code.active()) {
                         <zx-email-code-field
                             class="zx-content-in"
@@ -105,7 +112,7 @@ const DEFAULT_RETRY_SECONDS = 60;
                             (resend)="step.resend()"
                             (animate.leave)="leave($event)"
                         />
-                    } @else if (needsCode()) {
+                    } @else if (needsCode() && !unavailable()) {
                         <zx-email-code-wait [cooldown]="step.cooldown()" [offer]="true" (opened)="step.show()" />
                     }
                     <button
@@ -115,7 +122,7 @@ const DEFAULT_RETRY_SECONDS = 60;
                         class="w-full sm:w-auto sm:self-start"
                         data-testid="delete-submit"
                         [variant]="asking() ? 'primary' : 'destructive'"
-                        [blocked]="blocked()"
+                        [blocked]="blocked() || unavailable()"
                         [loading]="deleting() || code.sending()"
                         [loadingLabel]="deleting() ? texts.deleting : codeTexts.sending"
                     >
@@ -139,6 +146,7 @@ export class DeleteAccountFormComponent {
     protected readonly code = inject(EmailCodeRequest);
 
     readonly codeRequired = input.required<boolean>();
+    readonly methods = input.required<AuthMethods>();
     // Vuelve a consultar y responde si ahora hay algo que bloquea.
     readonly recheck = input.required<() => Promise<boolean>>();
 
@@ -157,8 +165,12 @@ export class DeleteAccountFormComponent {
     protected readonly step = injectCodeStep({
         purpose: "delete_account",
         code: () => this.deleteForm.code,
-        currentPassword: () => this.deleteForm.currentPassword,
+        currentPassword: () => (this.methods().hasPassword ? this.deleteForm.currentPassword : null),
     });
+    private readonly codeRefused = signal(false);
+    protected readonly unavailable = computed(
+        () => !this.methods().hasPassword && (!this.methods().codeRequired || this.codeRefused()),
+    );
     protected readonly unverified = computed(
         () => (this.codeRequired() || this.refusedByServer()) && this.step.notVerified(),
     );
@@ -166,7 +178,10 @@ export class DeleteAccountFormComponent {
     private busy = false;
     private readonly model = signal({ currentPassword: "", code: "" });
     protected readonly deleteForm = form(this.model, (path) => {
-        required(path.currentPassword, { message: ACCOUNT_TEXTS.currentRequired });
+        required(path.currentPassword, {
+            message: ACCOUNT_TEXTS.currentRequired,
+            when: () => this.methods().hasPassword,
+        });
         requireCode(path.code, this.code);
         disabled(path.currentPassword, { when: () => this.deleting() });
         disabled(path.code, { when: () => this.deleting() });
@@ -174,7 +189,7 @@ export class DeleteAccountFormComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
-        if (this.busy || this.blocked()) {
+        if (this.busy || this.blocked() || this.unavailable()) {
             return;
         }
         this.busy = true;
@@ -195,7 +210,8 @@ export class DeleteAccountFormComponent {
         const valid = await submit(this.deleteForm, {
             action: async () => {
                 if (this.asking()) {
-                    const outcome = await this.code.advance("delete_account", this.model().currentPassword);
+                    const current = this.methods().hasPassword ? this.model().currentPassword : null;
+                    const outcome = await this.code.advance("delete_account", current);
                     if (outcome instanceof ApiError) {
                         return this.handle(outcome, false);
                     }
@@ -262,7 +278,10 @@ export class DeleteAccountFormComponent {
     // La petición lleva su propia cabecera: así un 401 suyo no espera a la retención que ella misma ocupa.
     private async send(retry: boolean): Promise<void> {
         const { currentPassword, code } = this.model();
-        const body = { currentPassword, ...(this.code.active() ? { code } : {}) };
+        const body = {
+            ...(this.methods().hasPassword ? { currentPassword } : {}),
+            ...(this.code.active() ? { code } : {}),
+        };
         const token = this.auth.accessToken() ?? "";
         try {
             await this.auth.closeDeletedAccount(() =>
@@ -303,6 +322,10 @@ export class DeleteAccountFormComponent {
         if (reason === "email_not_verified") {
             this.refusedByServer.set(true);
             this.step.refuse();
+            return undefined;
+        }
+        if (reason === "email_code_unavailable") {
+            this.codeRefused.set(true);
             return undefined;
         }
         if (reason === "code_required") {

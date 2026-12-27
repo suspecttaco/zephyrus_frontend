@@ -5,6 +5,7 @@ import type { components } from "@app/core/api";
 import { fakeAuth, httpProviders, problem, settle, USER } from "@app/shared/account/account-testing";
 import { ConfirmDialogService, formatMoney } from "@app/shared";
 import { query, queryInput, spacedText } from "@app/testing/dom";
+import { fakeAuthMethods, WITHOUT_PASSWORD } from "@app/testing/auth-methods";
 import { DELETE_TIMEOUT_MS } from "./delete-account-form.component";
 import { DeleteAccountPageComponent } from "./delete-account-page.component";
 
@@ -35,13 +36,14 @@ function household(patch: Partial<Preview["pending"][number]> = {}): Preview["pe
     };
 }
 
-async function mount(user = VERIFIED, accepted = true) {
+async function mount(user = VERIFIED, accepted = true, methods = fakeAuthMethods()) {
     const auth = fakeAuth(user);
     const confirm = vi.fn((_options: unknown) => Promise.resolve(accepted));
     TestBed.configureTestingModule({
         providers: [
             provideRouter([]),
             ...httpProviders(auth),
+            methods.provider,
             { provide: ConfirmDialogService, useValue: { confirm } },
         ],
     });
@@ -595,5 +597,69 @@ describe("DeleteAccountFormComponent: al terminar", () => {
             [{ outlets: { primary: ["acceso", "cuenta-eliminada"], modal: null } }],
             { replaceUrl: true },
         );
+    });
+});
+
+describe("DeleteAccountPageComponent: cuenta sin contraseña", () => {
+    const firstErased = (el: HTMLElement) => el.querySelector("section li")?.textContent.trim();
+
+    it.each([
+        [WITHOUT_PASSWORD, "Tu nombre, correo, preferencias y el vínculo con Google."],
+        [
+            { ...WITHOUT_PASSWORD, hasPassword: true },
+            "Tu nombre, correo, contraseña, preferencias y el vínculo con Google.",
+        ],
+        [{ ...WITHOUT_PASSWORD, google: null }, "Tu nombre, correo y preferencias."],
+    ])("la primera línea de «Se borra» según la cuenta (%o)", async (value, line) => {
+        const { el } = await mount(VERIFIED, true, fakeAuthMethods(value));
+        expect(firstErased(el)).toBe(line);
+    });
+
+    it("pide solo el código, confirma y borra sin currentPassword", async () => {
+        const context = await mount(VERIFIED, true, fakeAuthMethods(WITHOUT_PASSWORD));
+        const { el, load, submit, http, fixture, type, confirm, button } = context;
+        await load();
+        expect(el.querySelector(PASSWORD)).toBeNull();
+        expect(button().textContent.trim()).toBe("Continuar");
+        await submit();
+        const code = http.expectOne(CODE);
+        expect(code.request.body).toEqual({ purpose: "delete_account" });
+        code.flush(null, { status: 202, statusText: "Accepted" });
+        await settle(fixture);
+        type(DIGITS, "123456");
+        await submit();
+        expect(confirm).toHaveBeenCalledTimes(1);
+        const request = http.expectOne("/api/v1/auth/account-deletion");
+        expect(request.request.method).toBe("POST");
+        expect(request.request.body).toEqual({ code: "123456" });
+    });
+
+    it("sin envío de correo queda deshabilitada y no pide nada", async () => {
+        const context = await mount(VERIFIED, true, fakeAuthMethods({ ...WITHOUT_PASSWORD, codeRequired: false }));
+        const { load, submit, http, text, button } = context;
+        await load(preview({ codeRequired: false }));
+        expect(text()).toContain("Ahora no podemos enviar correos");
+        expect(button().getAttribute("aria-disabled")).toBe("true");
+        await submit();
+        http.expectNone(CODE);
+        http.expectNone((request) => request.method === "POST");
+    });
+
+    it("con correo sin confirmar muestra el aviso con reenvío", async () => {
+        const { el, load, text } = await mount(USER, true, fakeAuthMethods(WITHOUT_PASSWORD));
+        await load();
+        expect(text()).toContain("primero confirma tu correo");
+        expect(el.querySelector("zx-resend-verification")).not.toBeNull();
+    });
+
+    it("sin saber cómo entra la cuenta no hay formulario: esqueleto y después error con «Reintentar»", async () => {
+        const methods = fakeAuthMethods(null);
+        const { el, load, fixture } = await mount(VERIFIED, true, methods);
+        await load();
+        expect(el.querySelector("form")).toBeNull();
+        expect(el.querySelector("zx-skeleton")).not.toBeNull();
+        methods.error.set(new Error("x"));
+        fixture.detectChanges();
+        expect(el.querySelector("zx-error-state")?.textContent).toContain("Reintentar");
     });
 });

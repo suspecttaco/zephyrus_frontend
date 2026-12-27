@@ -82,6 +82,9 @@ export const AUDIT_ACTION_LABELS = {
     "auth.change_code_rejected": "Código de cambio rechazado",
     "auth.account_deleted": "Eliminó una cuenta",
     "auth.account_deletion_blocked": "Borrado de cuenta bloqueado",
+    "auth.google_linked": "Vinculó Google",
+    "auth.google_unlinked": "Desvinculó Google",
+    "auth.google_rejected": "Acceso con Google rechazado",
 } as const satisfies Record<AuditAction, string>;
 
 export const AUDIT_ENTITY_LABELS = {

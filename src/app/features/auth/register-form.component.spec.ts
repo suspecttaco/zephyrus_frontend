@@ -5,6 +5,7 @@ import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { RegisterFormComponent } from "./register-form.component";
 import { queryInput, queryButton } from "@app/testing/dom";
+import { fakeGoogle } from "@app/testing/google";
 
 @Component({
     imports: [RegisterFormComponent],
@@ -31,7 +32,7 @@ async function settle(fixture: ComponentFixture<HostComponent>) {
 
 type Field = "name" | "email" | "password";
 
-function setup() {
+function setup(google = fakeGoogle()) {
     const register = vi
         .fn<(input: { name: string; email: string; password: string; remember?: boolean }) => Promise<void>>()
         .mockResolvedValue(undefined);
@@ -40,6 +41,7 @@ function setup() {
         providers: [
             { provide: AuthService, useValue: { register } },
             { provide: Router, useValue: { navigateByUrl } },
+            ...google.providers,
         ],
     });
     const fixture = TestBed.createComponent(HostComponent);
@@ -239,5 +241,22 @@ describe("RegisterFormComponent", () => {
         expect(ctx.register).toHaveBeenCalledTimes(1);
         finish();
         await settle(ctx.fixture);
+    });
+});
+
+describe("RegisterFormComponent: Google", () => {
+    it("ofrece «Continuar con Google» bajo el principal y sale como registro", async () => {
+        const google = fakeGoogle(true);
+        const { el, fixture, register, button } = setup(google);
+        const texts = [...el.querySelectorAll("button")].map((node) => node.textContent.trim());
+        expect(texts.indexOf("Continuar con Google")).toBe(texts.indexOf("Crear cuenta en Zaldeo") + 1);
+        el.querySelector<HTMLButtonElement>("zx-google-button button")?.click();
+        await settle(fixture);
+        expect(google.start).toHaveBeenCalledWith(
+            { remember: false, retorno: null, modo: "register" },
+            expect.any(Function),
+        );
+        expect(button().getAttribute("aria-disabled")).toBe("true");
+        expect(register).not.toHaveBeenCalled();
     });
 });

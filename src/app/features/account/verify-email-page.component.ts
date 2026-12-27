@@ -7,8 +7,8 @@ import { Countdown } from "@app/shared/countdown/countdown";
 import { ToastService } from "@app/shared/toast/toast.service";
 import { firstValueFrom } from "rxjs";
 import { ACCOUNT_TEXTS } from "@app/shared/account/account-texts";
-import { LinkPageComponent } from "./link-page.component";
-import { focusTitleOnChange, takeLinkToken } from "./link-page";
+import { LinkPageComponent } from "@app/shared/link-page/link-page.component";
+import { focusTitleOnChange, takeLinkToken } from "@app/shared/link-page/link-page";
 import { injectReloadUser } from "@app/shared/account/reload-user";
 import { ResendVerificationComponent } from "@app/shared/account/resend-verification.component";
 

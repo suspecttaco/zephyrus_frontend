@@ -7,16 +7,18 @@ import { AuthService } from "@app/core/auth";
 import { ServerWake } from "@app/core/connection";
 import { AccessPageComponent } from "./access-page.component";
 import { query, queryInput, spacedText } from "@app/testing/dom";
+import { fakeGoogle } from "@app/testing/google";
 
 const ensureAwake = vi.fn(() => Promise.resolve(false));
 
-async function setup(url: string, phone = false) {
+async function setup(url: string, phone = false, google = fakeGoogle()) {
     TestBed.configureTestingModule({
         providers: [
             provideRouter([{ path: "acceso", component: AccessPageComponent }]),
             { provide: BreakpointObserver, useValue: { observe: () => of({ matches: phone }) } },
             { provide: AuthService, useValue: { login: vi.fn(), register: vi.fn() } },
             { provide: ServerWake, useValue: { ensureAwake } },
+            ...google.providers,
         ],
     });
     const harness = await RouterTestingHarness.create();
@@ -423,4 +425,53 @@ describe("AccessPageComponent", () => {
         const hrefs = [...el.querySelectorAll("footer zx-legal-links a")].map((a) => a.getAttribute("href"));
         expect(hrefs).toEqual(["/privacidad.html", "/terminos.html"]);
     });
+});
+
+describe("AccessPageComponent: Google", () => {
+    it("consulta la disponibilidad al abrir y «Recuperar» no ofrece el botón", async () => {
+        const google = fakeGoogle(true);
+        const { el, harness } = await setup("/acceso?modo=recuperar", false, google);
+        await harness.fixture.whenStable();
+        expect(google.load).toHaveBeenCalled();
+        expect(el.querySelector("zx-google-button")).toBeNull();
+    });
+
+    it.each([
+        ["cancelado", "status", "Cancelaste el acceso con Google."],
+        ["sesion_expirada", "status", "La solicitud a Google venció. Inténtalo de nuevo."],
+        ["google_fallo", "alert", "No pudimos entrar con Google. Inténtalo de nuevo o usa tu contraseña."],
+        [
+            "correo_no_verificado",
+            "alert",
+            "Google no ha verificado ese correo. Verifícalo en tu cuenta de Google o usa correo y contraseña.",
+        ],
+        [
+            "cuenta_existente",
+            "status",
+            "Ya existe una cuenta con ese correo. Entra con tu contraseña (o recupérala) y vincula Google desde tu Perfil.",
+        ],
+        [
+            "cuenta_ya_vinculada",
+            "status",
+            "La cuenta con ese correo está vinculada a otra cuenta de Google. Elige esa o entra con tu contraseña.",
+        ],
+        ["demasiados_intentos", "status", "Demasiados intentos con Google. Espera unos minutos."],
+        ["sin_sesion", "alert", "No pudimos abrir tu sesión. Inténtalo de nuevo."],
+    ])("aviso google-%s con rol %s", async (code, role, text) => {
+        const { el, harness } = await setup(`/acceso?aviso=google-${code}`);
+        await harness.fixture.whenStable();
+        const alert = query(el, "#acceso-card zx-alert");
+        expect(alert.getAttribute("role")).toBe(role);
+        expect(alert.textContent).toContain(text);
+        const announced = query(el, "[data-testid=access-announcement]").textContent.trim();
+        expect(announced).toBe(role === "status" ? text : "");
+    });
+
+    it.each(["google-otro", "google-toString", "cancelado"])(
+        "un aviso desconocido (%s) no muestra nada",
+        async (aviso) => {
+            const { el } = await setup(`/acceso?aviso=${aviso}`);
+            expect(el.querySelector("#acceso-card zx-alert")).toBeNull();
+        },
+    );
 });

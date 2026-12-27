@@ -6,6 +6,7 @@ export const AUTH_TEXTS = {
     remember: "Mantener sesión iniciada en este equipo",
     rememberHint: "Déjala sin marcar si el equipo es de uso compartido.",
     loginFailed: "El correo o la contraseña no son correctos.",
+    loginFailedGoogle: "Si te registraste con Google, usa «Continuar con Google».",
     emailTaken: "Ya existe una cuenta con este correo. Inicia sesión o usa otro.",
     lockout: "Demasiados intentos, espera un momento antes de volver a intentar.",
     passwordHint:

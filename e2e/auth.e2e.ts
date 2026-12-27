@@ -530,7 +530,7 @@ test.describe("portada Zaldeo", () => {
         const calls: string[] = [];
         page.on("request", (request) => {
             const path = new URL(request.url()).pathname;
-            if (path.startsWith("/api/") && !/\/(health|auth\/refresh-token)$/.test(path)) {
+            if (path.startsWith("/api/") && !/\/(health|auth\/refresh-token|auth\/providers)$/.test(path)) {
                 calls.push(path);
             }
         });

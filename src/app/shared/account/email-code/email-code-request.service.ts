@@ -59,18 +59,18 @@ export class EmailCodeRequest {
     }
 
     // Un envío reciente sigue valiendo: no se pide otro.
-    async advance(purpose: CodePurpose, currentPassword: string): Promise<CodeRequestOutcome> {
+    async advance(purpose: CodePurpose, currentPassword: string | null): Promise<CodeRequestOutcome> {
         const wait = this.cooldown(purpose);
         return wait.active() && wait.kind() === "sent" ? "sent" : this.request(purpose, currentPassword);
     }
 
-    async request(purpose: CodePurpose, currentPassword: string): Promise<CodeRequestOutcome> {
+    async request(purpose: CodePurpose, currentPassword: string | null): Promise<CodeRequestOutcome> {
         if (this.pending()) {
             return "busy";
         }
         this.pending.set(true);
         const wait = this.cooldown(purpose);
-        const body: ChangeCodeBody = { purpose, currentPassword };
+        const body: ChangeCodeBody = { purpose, ...(currentPassword === null ? {} : { currentPassword }) };
         try {
             const response = await firstValueFrom(this.http.post(this.url, body, { observe: "response" }));
             if (response.status === 204) {

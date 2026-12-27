@@ -16,6 +16,7 @@ export type AuthStatus = "checking" | "authenticated" | "anonymous";
 export type SessionUser = components["schemas"]["User"];
 export type RestorePhase = "restoring" | "unreachable" | "done";
 export type EndReason = "expirada" | "terminada";
+export type ExternalSignInResult = "ok" | "denied" | "failed";
 export type UnauthorizedResolution =
     { kind: "token"; token: string } | { kind: "ended" } | { kind: "failed"; error: ApiError };
 
@@ -133,6 +134,22 @@ export class AuthService {
         );
         this.startSession(response, input.remember === true);
         await this.notifyStart(response.user);
+    }
+
+    // La cookie de renovación ya la puso el servidor al volver del proveedor.
+    async completeExternalSignIn(remember: boolean): Promise<ExternalSignInResult> {
+        await this.ready;
+        const epoch = this.epoch;
+        const outcome = await this.renewer.request(() => epoch === this.epoch);
+        if (epoch !== this.epoch) {
+            return "denied";
+        }
+        if (outcome.kind !== "renewed") {
+            return outcome.kind === "failed" ? "failed" : "denied";
+        }
+        this.startSession(outcome.session, remember);
+        await this.notifyStart(outcome.session.user);
+        return "ok";
     }
 
     async logout(): Promise<void> {

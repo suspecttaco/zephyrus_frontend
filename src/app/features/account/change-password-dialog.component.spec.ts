@@ -5,6 +5,7 @@ import { convertToParamMap } from "@angular/router";
 import { ModalSession, ToastService } from "@app/shared";
 import { query, queryButton, queryInput, spacedText } from "@app/testing/dom";
 import { fakeAuth, httpProviders, problem, settle, USER } from "@app/shared/account/account-testing";
+import { fakeAuthMethods, WITHOUT_PASSWORD } from "@app/testing/auth-methods";
 import { ChangePasswordDialogComponent } from "./change-password-dialog.component";
 
 const URL = "/api/v1/auth/password";
@@ -13,13 +14,13 @@ const CODE = "/api/v1/auth/change-code";
 const ME = "/api/v1/auth/me";
 const DIGITS = "input[autocomplete=one-time-code]";
 
-function setup(user = { ...USER, emailVerified: true }) {
+function setup(user = { ...USER, emailVerified: true }, methods = fakeAuthMethods()) {
     const auth = fakeAuth(user);
     const complete = vi.fn(() => Promise.resolve());
     const requestClose = vi.fn(() => Promise.resolve());
     const session = new ModalSession(convertToParamMap({}), "lg", "t-id", "d-id", { requestClose, complete });
     TestBed.configureTestingModule({
-        providers: [...httpProviders(auth), { provide: DIALOG_DATA, useValue: { session } }],
+        providers: [...httpProviders(auth), methods.provider, { provide: DIALOG_DATA, useValue: { session } }],
     });
     const fixture = TestBed.createComponent(ChangePasswordDialogComponent);
     document.body.append(fixture.nativeElement as HTMLElement);
@@ -429,5 +430,107 @@ describe("ChangePasswordDialogComponent", () => {
                 context.el.querySelector("[data-testid=email-not-verified]")?.getAttribute("aria-hidden") ?? "true",
             ).toBe("true");
         });
+    });
+});
+
+describe("ChangePasswordDialogComponent: cuenta sin contraseña", () => {
+    const VERIFIED = { ...USER, emailVerified: true };
+    afterEach(() => {
+        document.body.replaceChildren();
+    });
+    beforeEach(() => {
+        sessionStorage.clear();
+    });
+
+    const current = (el: HTMLElement) => el.querySelector("input[autocomplete=current-password]");
+
+    it("mientras carga muestra el esqueleto, sin campos y sin poder enviar", () => {
+        const { el, button } = setup(VERIFIED, fakeAuthMethods(null));
+        expect(el.querySelector("zx-skeleton")?.textContent.trim()).toBe("Revisando tu acceso…");
+        expect(el.querySelector("form")).toBeNull();
+        expect(button().getAttribute("aria-disabled")).toBe("true");
+    });
+
+    it("si la lectura falla ofrece «Reintentar»", () => {
+        const methods = fakeAuthMethods(null);
+        methods.error.set(new Error("x"));
+        const { el } = setup(VERIFIED, methods);
+        const retry = [...el.querySelectorAll("button")].find((item) => item.textContent.includes("Reintentar"));
+        methods.load.mockClear();
+        retry?.click();
+        expect(methods.load).toHaveBeenCalledTimes(1);
+    });
+
+    it("«Crear contraseña» sin actual ni enlace de recuperación; envía sin currentPassword y avisa", async () => {
+        const methods = fakeAuthMethods(WITHOUT_PASSWORD);
+        const context = setup(VERIFIED, methods);
+        const { el, text, type, submit, http, fixture, complete, buttonText, digits } = context;
+        expect(text()).toContain("Crear contraseña");
+        expect(text()).toContain("Además de Google, podrás entrar con tu correo. Se cerrarán tus otras sesiones.");
+        expect(current(el)).toBeNull();
+        expect(text()).not.toContain("¿No recuerdas la actual?");
+        type("new-password", "nueva-clave-1");
+        await submit();
+        const code = http.expectOne(CODE);
+        expect(code.request.body).toEqual({ purpose: "password" });
+        code.flush(null, { status: 202, statusText: "Accepted" });
+        await settle(fixture);
+        const input = digits();
+        if (!input) {
+            throw new Error("sin campo de código");
+        }
+        input.value = "123456";
+        input.dispatchEvent(new Event("input"));
+        expect(buttonText()).toBe("Crear contraseña");
+        await submit();
+        const request = http.expectOne(URL);
+        expect(request.request.body).toEqual({
+            newPassword: "nueva-clave-1",
+            refreshTransport: "cookie",
+            code: "123456",
+        });
+        request.flush({ accessToken: "n", expiresIn: 3600, tokenType: "Bearer", user: USER });
+        await settle(fixture);
+        expect(complete).toHaveBeenCalledTimes(1);
+        expect(methods.passwordSaved).toHaveBeenCalledTimes(1);
+        expect(
+            TestBed.inject(ToastService)
+                .toasts()
+                .map((toast) => toast.message),
+        ).toEqual(["Contraseña creada."]);
+    });
+
+    it("sin envío de correo queda deshabilitada con la explicación y no envía nada", async () => {
+        const { text, type, submit, http, button } = setup(
+            VERIFIED,
+            fakeAuthMethods({ ...WITHOUT_PASSWORD, codeRequired: false }),
+        );
+        expect(text()).toContain(
+            "Ahora no podemos enviar correos y, sin código, no podemos confirmar que eres tú. Inténtalo más tarde.",
+        );
+        expect(button().getAttribute("aria-disabled")).toBe("true");
+        type("new-password", "nueva-clave-1");
+        await submit();
+        http.expectNone(CODE);
+        http.expectNone(URL);
+    });
+
+    it("un 422 email_code_unavailable deja la misma explicación", async () => {
+        const { text, type, submit, http, fixture, button } = setup(VERIFIED, fakeAuthMethods(WITHOUT_PASSWORD));
+        type("new-password", "nueva-clave-1");
+        await submit();
+        const { body, init } = problem(422, "unprocessable_entity", [
+            { field: "code", message: "x", reason: "email_code_unavailable" },
+        ]);
+        http.expectOne(CODE).flush(body, init);
+        await settle(fixture);
+        expect(text()).toContain("Ahora no podemos enviar correos");
+        expect(button().getAttribute("aria-disabled")).toBe("true");
+    });
+
+    it("con correo sin confirmar muestra el aviso con reenvío", () => {
+        const { el, text } = setup({ ...USER, emailVerified: false }, fakeAuthMethods(WITHOUT_PASSWORD));
+        expect(text()).toContain("primero confirma tu correo ana@example.com");
+        expect(el.querySelector("zx-resend-verification")).not.toBeNull();
     });
 });

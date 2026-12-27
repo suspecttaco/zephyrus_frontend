@@ -2,6 +2,7 @@ export {
     AuthService,
     type AuthStatus,
     type EndReason,
+    type ExternalSignInResult,
     type RestorePhase,
     type SessionUser,
     type UnauthorizedResolution,

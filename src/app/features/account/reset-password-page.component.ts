@@ -10,8 +10,8 @@ import { PasswordFieldComponent } from "@app/shared/form-field/password-field.co
 import { bindServerErrors } from "@app/shared/form-field/server-errors";
 import { firstValueFrom } from "rxjs";
 import { ACCOUNT_TEXTS, PASSWORD_MESSAGES } from "@app/shared/account/account-texts";
-import { LinkPageComponent } from "./link-page.component";
-import { focusTitleOnChange, takeLinkToken } from "./link-page";
+import { LinkPageComponent } from "@app/shared/link-page/link-page.component";
+import { focusTitleOnChange, takeLinkToken } from "@app/shared/link-page/link-page";
 
 type State = "loading" | "form" | "invalid" | "closing";
 

@@ -1,10 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { AuthService, ROLE_LABELS } from "@app/core/auth";
+import { AuthMethodsStore } from "@app/core/auth/auth-methods";
 import { ACCOUNT_TEXTS } from "@app/shared/account/account-texts";
 import { EmailStatusComponent } from "@app/shared/account/email-status.component";
 import { LegalLinksComponent } from "@app/shared/legal-links/legal-links.component";
-import { AvatarComponent, buttonClasses, DatePipe, modalLink, ToastService } from "@app/shared";
+import {
+    AvatarComponent,
+    buttonClasses,
+    DatePipe,
+    ErrorStateComponent,
+    modalLink,
+    SkeletonComponent,
+    ToastService,
+} from "@app/shared";
 import { PreferencesSectionComponent } from "./preferences-section.component";
 import { ProfileFormComponent } from "./profile-form.component";
 import { ProfileSectionComponent } from "./profile-section.component";
@@ -17,11 +26,13 @@ import { PROFILE_TEXTS } from "./profile-texts";
         AvatarComponent,
         DatePipe,
         EmailStatusComponent,
+        ErrorStateComponent,
         LegalLinksComponent,
         PreferencesSectionComponent,
         ProfileFormComponent,
         ProfileSectionComponent,
         RouterLink,
+        SkeletonComponent,
     ],
     host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
@@ -77,17 +88,25 @@ import { PROFILE_TEXTS } from "./profile-texts";
             </zx-profile-section>
 
             <zx-profile-section [title]="account.security" [tight]="true">
-                <div>
-                    <a
-                        class="inline-flex min-h-11 w-full items-center justify-center gap-gutter-sm rounded-full border border-outline-variant bg-surface px-gutter-lg font-label text-label-lg text-primary transition duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:w-auto sm:gap-gutter-xs"
-                        [routerLink]="passwordLink"
-                        [relativeTo]="null"
-                        queryParamsHandling="preserve"
-                    >
-                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">lock_reset</span>
-                        <span>{{ account.changeTitle }}</span>
-                    </a>
-                </div>
+                @if (methods()) {
+                    <div class="zx-content-in">
+                        <a
+                            class="inline-flex min-h-11 w-full items-center justify-center gap-gutter-sm rounded-full border border-outline-variant bg-surface px-gutter-lg font-label text-label-lg text-primary transition duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:w-auto sm:gap-gutter-xs"
+                            [routerLink]="passwordLink"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
+                        >
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">lock_reset</span>
+                            @for (label of [passwordLabel()]; track label) {
+                                <span class="zx-content-in">{{ label }}</span>
+                            }
+                        </a>
+                    </div>
+                } @else if (methodsError()) {
+                    <zx-error-state [error]="methodsError()" [retryable]="true" (retry)="loadMethods()" />
+                } @else {
+                    <zx-skeleton [rows]="1" [label]="account.methodsLoading" />
+                }
             </zx-profile-section>
 
             <zx-profile-section [title]="texts.session" [tight]="true">
@@ -125,6 +144,12 @@ export class ProfilePageComponent {
     private readonly form = viewChild(ProfileFormComponent);
     private readonly preferences = viewChild(PreferencesSectionComponent);
 
+    private readonly store = inject(AuthMethodsStore);
+    protected readonly methods = this.store.methods;
+    protected readonly methodsError = this.store.error;
+    protected readonly passwordLabel = computed(() =>
+        this.methods()?.hasPassword === false ? ACCOUNT_TEXTS.createTitle : ACCOUNT_TEXTS.changeTitle,
+    );
     protected readonly texts = PROFILE_TEXTS;
     protected readonly account = ACCOUNT_TEXTS;
     protected readonly passwordLink = modalLink("contrasena");
@@ -134,6 +159,14 @@ export class ProfilePageComponent {
         const role = this.auth.role();
         return role ? ROLE_LABELS[role] : "";
     });
+
+    constructor() {
+        this.loadMethods();
+    }
+
+    protected loadMethods(): void {
+        void this.store.load();
+    }
 
     hasUnsavedChanges(): boolean {
         return (this.form()?.hasUnsavedChanges() ?? false) || (this.preferences()?.hasUnsavedChanges() ?? false);

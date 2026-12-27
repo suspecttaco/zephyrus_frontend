@@ -172,6 +172,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saber qué proveedores de acceso están configurados */
+        get: operations["getAuthProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/google/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Empezar a entrar o registrarse con Google (navegación, no XHR)
+         * @description Redirige a Google con código de autorización, scope openid email profile, prompt=select_account, state, nonce y PKCE S256, y fija la cookie firmada zx_google (HttpOnly, SameSite=Lax, Path=/api/v1/auth/google, 10 minutos). 404 si Google no está configurado.
+         */
+        get: operations["startGoogleSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retorno de Google: abre la sesión y vuelve a la aplicación
+         * @description Siempre redirige a APP_PUBLIC_URL/acceso/google: con resultado=ok (y nuevo=1 si creó la cuenta) fija zx_refresh; si no, error=cancelado, sesion_expirada, google_fallo, correo_no_verificado, cuenta_existente, cuenta_ya_vinculada o demasiados_intentos. Límite: GOOGLE_AUTH_RATE_LIMIT_IP_MAX retornos (30) por IP cada 15 minutos. 404 si Google no está configurado. Borra zx_google.
+         */
+        get: operations["completeGoogleSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saber cómo entra la cuenta propia y qué se le pide para las acciones delicadas */
+        get: operations["getAuthMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/email-verification": {
         parameters: {
             query?: never;
@@ -251,7 +325,7 @@ export interface paths {
         put?: never;
         /**
          * Pedir el código por correo para cambiar la contraseña, el correo o eliminar la cuenta
-         * @description Exige la contraseña actual y un correo confirmado. El código (6 dígitos, 10 minutos, 5 intentos, un solo uso) va al correo actual de la cuenta; solo vale el último pedido por propósito. Límite: 1 cada 60 s, 3 por hora y 10 al día por cuenta y propósito.
+         * @description Exige la contraseña actual (422 current_password_required si falta; las cuentas sin contraseña no la envían) y un correo confirmado. El código (6 dígitos, 10 minutos, 5 intentos, un solo uso) va al correo actual de la cuenta; solo vale el último pedido por propósito. Límite: 1 cada 60 s, 3 por hora y 10 al día por cuenta y propósito.
          */
         post: operations["requestChangeCode"];
         delete?: never;
@@ -271,7 +345,7 @@ export interface paths {
         put?: never;
         /**
          * Cambiar la contraseña con la actual; revoca las sesiones previas y devuelve una nueva
-         * @description Con envío de correo activo exige además code (de POST /auth/change-code con purpose password) y el correo confirmado; 422 code_required, code_invalid_or_expired o email_not_verified.
+         * @description Exige currentPassword (422 current_password_required si falta). Con envío de correo activo exige además code (de POST /auth/change-code con purpose password) y el correo confirmado; 422 code_required, code_invalid_or_expired o email_not_verified. Una cuenta sin contraseña crea la primera sin currentPassword, solo con el código; sin envío de correo responde 422 email_code_unavailable.
          */
         post: operations["changePassword"];
         delete?: never;
@@ -292,7 +366,7 @@ export interface paths {
         put?: never;
         /**
          * Eliminar la cuenta propia; es irreversible
-         * @description Borra los datos privados, anonimiza el historial compartido, cierra todas las sesiones y libera el correo. Con envío de correo activo exige además code (de POST /auth/change-code con purpose delete_account) y el correo confirmado. 409 con reason last_system_admin o last_group_admin (con groupId) sin consumir el código.
+         * @description Borra los datos privados, anonimiza el historial compartido, cierra todas las sesiones y libera el correo. Exige currentPassword, salvo en cuentas sin contraseña (que sin envío de correo responden 422 email_code_unavailable). Con envío de correo activo exige además code (de POST /auth/change-code con purpose delete_account) y el correo confirmado. 409 con reason last_system_admin o last_group_admin (con groupId) sin consumir el código.
          */
         post: operations["deleteOwnAccount"];
         delete?: never;
@@ -339,7 +413,7 @@ export interface paths {
         head?: never;
         /**
          * Editar nombre o correo de un usuario (él mismo o un administrador)
-         * @description Con envío de correo activo, cambiar el correo propio exige currentPassword, code (de POST /auth/change-code con purpose email) y el correo actual confirmado. Cambiar el nombre, o que un administrador edite a otro, no los pide.
+         * @description Con envío de correo activo, cambiar el correo propio exige currentPassword, code (de POST /auth/change-code con purpose email) y el correo actual confirmado. Cambiar el nombre, o que un administrador edite a otro, no los pide. Una cuenta sin contraseña no envía currentPassword; sin envío de correo responde 422 email_code_unavailable.
          */
         patch: operations["updateUser"];
         trace?: never;
@@ -4765,7 +4839,7 @@ export interface components {
             totalPages: number;
         };
         /** @enum {string} */
-        SecurityAuditAction: "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed" | "auth.refresh_reuse_detected" | "auth.refresh_throttled" | "auth.password_reset_requested" | "auth.password_reset_completed" | "auth.password_changed" | "auth.email_verified" | "auth.account_token_rejected" | "auth.password_change_failed" | "auth.account_email_throttled" | "auth.change_code_requested" | "auth.change_code_rejected" | "auth.account_deleted" | "auth.account_deletion_blocked";
+        SecurityAuditAction: "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed" | "auth.refresh_reuse_detected" | "auth.refresh_throttled" | "auth.password_reset_requested" | "auth.password_reset_completed" | "auth.password_changed" | "auth.email_verified" | "auth.account_token_rejected" | "auth.password_change_failed" | "auth.account_email_throttled" | "auth.change_code_requested" | "auth.change_code_rejected" | "auth.account_deleted" | "auth.account_deletion_blocked" | "auth.google_linked" | "auth.google_unlinked" | "auth.google_rejected";
         /** @enum {string} */
         SecurityAuditEntity: "auth" | "access" | "security";
         /** @enum {string} */
@@ -5257,6 +5331,20 @@ export interface components {
             total: number;
             totalPages: number;
         };
+        AuthProviders: {
+            google: boolean;
+        };
+        AuthMethods: {
+            hasPassword: boolean;
+            /** @description true si las acciones delicadas piden código. */
+            codeRequired: boolean;
+            google: {
+                /** Format: email */
+                email: string;
+                /** Format: date-time */
+                linkedAt: string;
+            } | null;
+        };
         AuthSession: {
             user: components["schemas"]["User"];
             /** @description JWT para la cabecera Authorization: Bearer. */
@@ -5370,7 +5458,7 @@ export interface components {
                      * @description Causa del 422 en las escrituras de gastos, en los flujos de la cuenta y en el alta de miembros por correo (member_not_addable); en el 409 del borrado de cuenta, qué lo impide.
                      * @enum {string}
                      */
-                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "user_not_found" | "email_not_verified" | "last_system_admin" | "last_group_admin";
+                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "user_not_found" | "email_not_verified" | "last_system_admin" | "last_group_admin";
                 }[];
             };
         };
@@ -5851,6 +5939,116 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    getAuthProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proveedores */
+            200: {
+                headers: {
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthProviders"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    startGoogleSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirección a Google */
+            303: {
+                headers: {
+                    /** @description Página de autorización de Google. */
+                    Location?: string;
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    completeGoogleSignIn: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirección a la aplicación */
+            303: {
+                headers: {
+                    /** @description Ruta fija de la aplicación. */
+                    Location?: string;
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAuthMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Métodos de acceso */
+            200: {
+                headers: {
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthMethods"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     requestEmailVerification: {
         parameters: {
             query?: never;
@@ -5997,7 +6195,7 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     purpose: "password" | "email" | "delete_account";
-                    currentPassword: string;
+                    currentPassword?: string;
                 };
             };
         };
@@ -6040,7 +6238,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    currentPassword: string;
+                    currentPassword?: string;
                     newPassword: string;
                     code?: string;
                     /** @enum {string} */
@@ -6110,7 +6308,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    currentPassword: string;
+                    currentPassword?: string;
                     code?: string;
                 };
             };
@@ -11121,7 +11319,7 @@ export interface operations {
                 /** @description Identificador (UUID) de la entidad afectada. */
                 entidadId?: string;
                 /** @description Acción auditada (uno de los 31 tipos de dominio o de las 16 acciones de seguridad). */
-                accion?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled" | "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed" | "auth.refresh_reuse_detected" | "auth.refresh_throttled" | "auth.password_reset_requested" | "auth.password_reset_completed" | "auth.password_changed" | "auth.email_verified" | "auth.account_token_rejected" | "auth.password_change_failed" | "auth.account_email_throttled" | "auth.change_code_requested" | "auth.change_code_rejected" | "auth.account_deleted" | "auth.account_deletion_blocked";
+                accion?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled" | "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed" | "auth.refresh_reuse_detected" | "auth.refresh_throttled" | "auth.password_reset_requested" | "auth.password_reset_completed" | "auth.password_changed" | "auth.email_verified" | "auth.account_token_rejected" | "auth.password_change_failed" | "auth.account_email_throttled" | "auth.change_code_requested" | "auth.change_code_rejected" | "auth.account_deleted" | "auth.account_deletion_blocked" | "auth.google_linked" | "auth.google_unlinked" | "auth.google_rejected";
                 /** @description Resultado del asiento: success, failure, denied, throttled o suppressed (success en los de dominio). */
                 resultado?: "success" | "failure" | "denied" | "throttled" | "suppressed";
                 /** @description Inicio del rango de fechas (incluido), ISO 8601 con zona. */

@@ -1,7 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, type ElementRef, viewChild } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { buttonClasses } from "@app/shared/button/button.component";
-import { LinkPageComponent } from "../link-page.component";
+import { LinkPageComponent } from "@app/shared/link-page/link-page.component";
 import { DELETE_ACCOUNT_TEXTS } from "./delete-account-texts";
 
 @Component({

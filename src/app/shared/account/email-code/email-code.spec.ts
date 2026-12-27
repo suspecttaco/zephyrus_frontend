@@ -36,6 +36,15 @@ describe("EmailCodeRequest", () => {
         expect(sessionStorage.getItem(KEY)).not.toContain("secreta-123");
     });
 
+    it("sin contraseña (null) pide el código sin el campo", async () => {
+        const { code, http } = setup();
+        const pending = code.advance("password", null);
+        const request = http.expectOne(URL);
+        expect(request.request.body).toEqual({ purpose: "password" });
+        request.flush(null, { status: 202, statusText: "Accepted" });
+        expect(await pending).toBe("sent");
+    });
+
     it("204: «not_required» sin espera", async () => {
         const { code, http } = setup();
         const pending = code.request("email", "x");

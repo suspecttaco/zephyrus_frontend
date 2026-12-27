@@ -6,6 +6,10 @@ const backendPort = process.env["E2E_BACKEND_PORT"] ?? "3000";
 const frontendPort = process.env["E2E_FRONTEND_PORT"] ?? "4200";
 // E2E_BACKEND_DIR permite probar contra otra copia del backend sin tocar ../backend.
 const backendDir = process.env["E2E_BACKEND_DIR"] ?? "../backend";
+const googlePort = process.env["E2E_GOOGLE_PORT"] ?? "4599";
+// Otro sitio que la app, como el Google real: la cookie de la vuelta cruza igual que en producción.
+const googleIssuer = `http://127.0.0.1:${googlePort}`;
+const googleClient = { GOOGLE_AUTH_CLIENT_ID: "fake-client", GOOGLE_AUTH_CLIENT_SECRET: "fake-secret" };
 const defaultPorts = backendPort === "3000" && frontendPort === "4200";
 const ci = !!process.env["CI"];
 // En tmp/ (ignorado por git y fuera de los artefactos): los correos llevan enlaces que abren cuentas.
@@ -47,6 +51,14 @@ export default defineConfig({
     ],
     webServer: [
         {
+            command: "npm run google:fake",
+            cwd: backendDir,
+            url: `${googleIssuer}/certs`,
+            env: { GOOGLE_FAKE_PORT: googlePort, ...googleClient },
+            reuseExistingServer: false,
+            timeout: 120_000,
+        },
+        {
             command: "node --import tsx src/server.ts",
             cwd: backendDir,
             url: `http://localhost:${backendPort}/api/v1/health`,
@@ -64,6 +76,9 @@ export default defineConfig({
                 // La suite da de alta cientos de cuentas desde la misma IP y cada alta manda un correo.
                 ACCOUNT_EMAIL_RATE_LIMIT_IP_MAX: "100000",
                 MAIL_DAILY_CAP: "100000",
+                ...googleClient,
+                GOOGLE_AUTH_ISSUER_URL: googleIssuer,
+                GOOGLE_AUTH_RATE_LIMIT_IP_MAX: "100000",
             },
             // Un backend ya encendido no tendría el buzón de archivo.
             reuseExistingServer: false,

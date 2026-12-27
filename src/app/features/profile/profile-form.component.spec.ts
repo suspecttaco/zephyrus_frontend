@@ -7,6 +7,7 @@ import { AuthService, type SessionUser } from "@app/core/auth";
 import { ToastService } from "@app/shared";
 import { ProfileFormComponent } from "./profile-form.component";
 import { queryButton, queryInput } from "@app/testing/dom";
+import { fakeAuthMethods, WITHOUT_PASSWORD } from "@app/testing/auth-methods";
 
 const USER: SessionUser = {
     id: "0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11",
@@ -23,7 +24,7 @@ const VERIFIED: SessionUser = { ...USER, emailVerified: true };
 const CODE = "/api/v1/auth/change-code";
 const DIGITS = "input[autocomplete='one-time-code']";
 
-function setup(initial: SessionUser = USER) {
+function setup(initial: SessionUser = USER, methods = fakeAuthMethods()) {
     const user = signal<SessionUser | null>(initial);
     const auth = {
         user,
@@ -36,6 +37,7 @@ function setup(initial: SessionUser = USER) {
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
             { provide: AuthService, useValue: auth },
+            methods.provider,
         ],
     });
     const fixture = TestBed.createComponent(ProfileFormComponent);
@@ -485,5 +487,59 @@ describe("ProfileFormComponent", () => {
         expect(ctx.ui.button().getAttribute("aria-disabled")).toBeNull();
         expect(resendButton(ctx).getAttribute("aria-disabled")).toBe("true");
         expect(resendButton(ctx).textContent.trim()).toBe("Enviar código");
+    });
+});
+
+describe("ProfileFormComponent: cuenta sin contraseña", () => {
+    const password = (el: HTMLElement) => el.querySelector("input[autocomplete=current-password]");
+
+    it("al cambiar el correo pide solo el código y guarda sin currentPassword", async () => {
+        const { el, ui, http, fixture } = setup(VERIFIED, fakeAuthMethods(WITHOUT_PASSWORD));
+        ui.type("email", "nueva@example.com");
+        expect(password(el)).toBeNull();
+        expect(ui.button().textContent.trim()).toBe("Continuar");
+        await ui.submit();
+        const code = http.expectOne(CODE);
+        expect(code.request.body).toEqual({ purpose: "email" });
+        code.flush(null, { status: 202, statusText: "Accepted" });
+        await settle(fixture);
+        const input = queryInput(el, DIGITS);
+        input.value = "123456";
+        input.dispatchEvent(new Event("input"));
+        fixture.detectChanges();
+        expect(ui.button().textContent.trim()).toBe("Guardar cambios");
+        await ui.submit();
+        const patch = http.expectOne(URL);
+        expect(patch.request.body).toEqual({ email: "nueva@example.com", code: "123456" });
+    });
+
+    it("sin envío de correo bloquea el cambio de correo, pero no el de nombre", async () => {
+        const { el, ui, http } = setup(VERIFIED, fakeAuthMethods({ ...WITHOUT_PASSWORD, codeRequired: false }));
+        ui.type("email", "nueva@example.com");
+        expect(el.textContent).toContain("Ahora no podemos enviar correos");
+        expect(ui.button().getAttribute("aria-disabled")).toBe("true");
+        await ui.submit();
+        http.expectNone(CODE);
+        http.expectNone(URL);
+        ui.type("email", VERIFIED.email);
+        ui.type("name", "Otra");
+        await ui.submit();
+        expect(http.expectOne(URL).request.body).toEqual({ name: "Otra" });
+    });
+
+    it("mientras no se sabe cómo entra: esqueleto en vez del campo y sin poder enviar", () => {
+        const { el, ui } = setup(VERIFIED, fakeAuthMethods(null));
+        ui.type("email", "nueva@example.com");
+        expect(password(el)).toBeNull();
+        expect(el.querySelector("zx-skeleton")).not.toBeNull();
+        expect(ui.button().getAttribute("aria-disabled")).toBe("true");
+    });
+
+    it("si la lectura falla ofrece «Reintentar»", () => {
+        const methods = fakeAuthMethods(null);
+        methods.error.set(new Error("x"));
+        const { el, ui } = setup(VERIFIED, methods);
+        ui.type("email", "nueva@example.com");
+        expect(el.querySelector("zx-error-state")?.textContent).toContain("Reintentar");
     });
 });

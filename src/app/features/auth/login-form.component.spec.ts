@@ -6,6 +6,7 @@ import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { LoginFormComponent } from "./login-form.component";
 import { queryInput, queryButton } from "@app/testing/dom";
+import { fakeGoogle } from "@app/testing/google";
 
 @Component({
     imports: [LoginFormComponent],
@@ -32,7 +33,7 @@ function makeError(
     return new ApiError(status, code, "x", details, null, retryAfter);
 }
 
-function setup() {
+function setup(google = fakeGoogle()) {
     const login = vi
         .fn<(input: { email: string; password: string; remember?: boolean }) => Promise<void>>()
         .mockResolvedValue(undefined);
@@ -41,6 +42,7 @@ function setup() {
         providers: [
             { provide: AuthService, useValue: { login } },
             { provide: Router, useValue: { navigateByUrl } },
+            ...google.providers,
         ],
     });
     const fixture = TestBed.createComponent(HostComponent);
@@ -359,5 +361,78 @@ describe("LoginFormComponent", () => {
             expect(ui.button().hasAttribute("aria-disabled")).toBe(false);
             expect(el.querySelector("p[aria-live=polite]")?.textContent).toBe("Ya puedes intentarlo de nuevo.");
         });
+    });
+});
+
+describe("LoginFormComponent: Google", () => {
+    const googleButton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>("zx-google-button button");
+
+    it("sin Google no hay botón, separador ni frase añadida al error", async () => {
+        const { el, login, ui } = setup();
+        expect(googleButton(el)).toBeNull();
+        expect(el.querySelector("zx-google-access")?.textContent.trim()).toBe("");
+        login.mockRejectedValue(makeError(401, "unauthorized"));
+        ui.type("email", "a@b.c");
+        ui.type("password", "mala");
+        await ui.submit();
+        expect(el.textContent).toContain("El correo o la contraseña no son correctos.");
+        expect(el.textContent).not.toContain("Continuar con Google");
+    });
+
+    it("con Google: botón bajo el principal, separador «o» y la frase en el error de credenciales", async () => {
+        const { el, login, ui } = setup(fakeGoogle(true));
+        const buttons = [...el.querySelectorAll("button")].map((button) => button.textContent.trim());
+        expect(buttons.indexOf("Continuar con Google")).toBe(buttons.indexOf("Entrar a Zaldeo") + 1);
+        expect(el.querySelector("zx-google-access p")?.textContent.trim()).toBe("o");
+        login.mockRejectedValue(makeError(401, "unauthorized"));
+        ui.type("email", "a@b.c");
+        ui.type("password", "mala");
+        await ui.submit();
+        expect(el.textContent).toContain(
+            "El correo o la contraseña no son correctos. Si te registraste con Google, usa «Continuar con Google».",
+        );
+    });
+
+    it("al pulsar sale con «mantener», retorno y pestaña, sin validar campos y bloqueando el principal", async () => {
+        const google = fakeGoogle(true);
+        const { el, host, fixture, login, ui } = setup(google);
+        host.returnTo.set("/cuentas");
+        el.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+        fixture.detectChanges();
+        googleButton(el)?.click();
+        await settle(fixture);
+        expect(google.start).toHaveBeenCalledWith(
+            { remember: true, retorno: "/cuentas", modo: "login" },
+            expect.any(Function),
+        );
+        expect(googleButton(el)?.textContent).toContain("Abriendo Google…");
+        expect(ui.button().getAttribute("aria-disabled")).toBe("true");
+        expect(el.querySelectorAll("ul li")).toHaveLength(0);
+        googleButton(el)?.click();
+        await ui.submit();
+        expect(google.start).toHaveBeenCalledTimes(1);
+        expect(login).not.toHaveBeenCalled();
+    });
+
+    it("si el servidor no despierta avisa y el botón vuelve a servir", async () => {
+        const google = fakeGoogle(true);
+        google.start.mockResolvedValue(false);
+        const { el, fixture } = setup(google);
+        googleButton(el)?.click();
+        await settle(fixture);
+        expect(el.textContent).toContain("No pudimos conectar. Inténtalo de nuevo.");
+        expect(googleButton(el)?.getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it.each([
+        [true, null],
+        [false, "true"],
+    ])("pageshow con persisted=%s deja el botón con aria-disabled=%s", async (persisted, expected) => {
+        const { el, fixture } = setup(fakeGoogle(true));
+        googleButton(el)?.click();
+        await settle(fixture);
+        window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }));
+        fixture.detectChanges();
+        expect(googleButton(el)?.getAttribute("aria-disabled")).toBe(expected);
     });
 });

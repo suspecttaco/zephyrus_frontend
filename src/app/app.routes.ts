@@ -10,6 +10,13 @@ import { householdModalRoutes } from "@app/features/household-modal.routes";
 import { notificationModalRoutes } from "@app/features/notifications/notification-modal.routes";
 
 export const routes: Routes = [
+    // Sin guarda: la vuelta de Google abre aquí la sesión y aplica «mantener sesión».
+    {
+        path: "acceso/google",
+        title: "Acceso · Zaldeo",
+        loadComponent: () =>
+            import("@app/features/auth/google-return-page.component").then((m) => m.GoogleReturnPageComponent),
+    },
     {
         path: "acceso",
         title: "Acceso · Zaldeo",

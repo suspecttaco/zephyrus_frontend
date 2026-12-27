@@ -5,8 +5,13 @@ export const DELETE_ACCOUNT_TEXTS = {
     back: "Volver al Perfil",
     warning: "Es inmediato y no se puede deshacer. No hay un periodo para arrepentirse.",
     erasedTitle: "Se borra",
+    erasedIdentity: (hasPassword: boolean, google: boolean) => {
+        const items = ["correo", ...(hasPassword ? ["contraseña"] : []), "preferencias"];
+        return google
+            ? `Tu nombre, ${items.join(", ")} y el vínculo con Google.`
+            : `Tu nombre, ${items.slice(0, -1).join(", ")} y ${items.at(-1) ?? ""}.`;
+    },
     erased: [
-        "Tu nombre, correo, contraseña y preferencias.",
         "Tus cuentas de efectivo, débito y tarjetas, aunque tengan saldo, con sus movimientos y compras a plazos.",
         "Tus pagos recurrentes y tus contactos.",
         "Tus deudas personales, incluido lo que te falte por cobrar.",

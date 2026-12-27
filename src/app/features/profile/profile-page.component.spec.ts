@@ -9,6 +9,7 @@ import { THEME_STORAGE } from "@app/core/theme";
 import { NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { ProfilePageComponent } from "./profile-page.component";
 import { queryButton, queryInput } from "@app/testing/dom";
+import { fakeAuthMethods, WITHOUT_PASSWORD } from "@app/testing/auth-methods";
 
 const USER: SessionUser = {
     id: "1",
@@ -33,7 +34,7 @@ function toggleTheme(el: HTMLElement): void {
     queryButton(el, "button[role='switch']").click();
 }
 
-function setup(user: SessionUser = USER, storage = new FakeStorage()) {
+function setup(user: SessionUser = USER, storage = new FakeStorage(), methods = fakeAuthMethods()) {
     const auth = { user: signal<SessionUser | null>(user), role: signal<GlobalRole>(user.role), logout: vi.fn() };
     TestBed.configureTestingModule({
         providers: [
@@ -44,6 +45,7 @@ function setup(user: SessionUser = USER, storage = new FakeStorage()) {
             { provide: THEME_STORAGE, useValue: storage },
             { provide: NOW, useValue: () => new Date("2026-12-05T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
+            methods.provider,
         ],
     });
     const fixture = TestBed.createComponent(ProfilePageComponent);
@@ -242,5 +244,47 @@ describe("ProfilePageComponent: eliminar cuenta", () => {
         expect(link?.textContent).toContain("Eliminar cuenta");
         expect(link?.classList.contains("bg-error")).toBe(true);
         expect(link?.classList.contains("min-h-11")).toBe(true);
+    });
+});
+
+describe("ProfilePageComponent: acceso de la cuenta", () => {
+    const security = (el: HTMLElement) =>
+        [...el.querySelectorAll("zx-profile-section")].find((section) => section.textContent.includes("Seguridad"));
+
+    it.each([
+        [undefined, "Cambiar contraseña"],
+        [WITHOUT_PASSWORD, "Crear contraseña"],
+    ])("lee los métodos y «Seguridad» ofrece %o → %s", (value, label) => {
+        const methods = fakeAuthMethods(value);
+        const { el } = setup(USER, new FakeStorage(), methods);
+        expect(methods.load).toHaveBeenCalled();
+        expect(security(el)?.querySelector("a")?.textContent.replace("lock_reset", "").trim()).toBe(label);
+    });
+
+    it("cambia a «Cambiar contraseña» sin recrear el enlace", () => {
+        const methods = fakeAuthMethods(WITHOUT_PASSWORD);
+        const { el, fixture } = setup(USER, new FakeStorage(), methods);
+        const link = security(el)?.querySelector("a");
+        methods.passwordSaved();
+        fixture.detectChanges();
+        expect(security(el)?.querySelector("a")).toBe(link);
+        expect(link?.textContent).toContain("Cambiar contraseña");
+    });
+
+    it("mientras carga muestra el esqueleto en «Seguridad» y el resto del perfil sigue", () => {
+        const { el } = setup(USER, new FakeStorage(), fakeAuthMethods(null));
+        expect(security(el)?.querySelector("zx-skeleton")).not.toBeNull();
+        expect(security(el)?.querySelector("a")).toBeNull();
+        expect(el.querySelector("zx-profile-form form")).not.toBeNull();
+    });
+
+    it("si falla ofrece «Reintentar» solo en «Seguridad»", () => {
+        const methods = fakeAuthMethods(null);
+        methods.error.set(new Error("x"));
+        const { el } = setup(USER, new FakeStorage(), methods);
+        methods.load.mockClear();
+        security(el)?.querySelector<HTMLButtonElement>("zx-error-state button")?.click();
+        expect(methods.load).toHaveBeenCalledTimes(1);
+        expect(el.querySelector("zx-profile-form form")).not.toBeNull();
     });
 });

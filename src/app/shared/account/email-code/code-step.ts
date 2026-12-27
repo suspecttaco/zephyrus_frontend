@@ -10,7 +10,8 @@ import { CODE_PATTERN, CODE_TEXTS, currentPasswordProblem } from "./email-code-t
 export interface CodeStepForm {
     readonly purpose: CodePurpose;
     readonly code: () => FieldTree<string>;
-    readonly currentPassword: () => FieldTree<string>;
+    // null en una cuenta sin contraseña: no hay campo que enviar ni que exigir.
+    readonly currentPassword: () => FieldTree<string> | null;
     // Falso si la vista dejó de necesitar el paso mientras llegaba la respuesta.
     readonly wanted?: () => boolean;
 }
@@ -66,12 +67,12 @@ export function injectCodeStep(form: CodeStepForm) {
         request.resendError.set(null);
         request.announcement.set("");
         const password = form.currentPassword();
-        if (password().value() === "") {
+        if (password && password().value() === "") {
             password().markAsTouched();
             password().focusBoundControl();
             return;
         }
-        const outcome = await request.request(form.purpose, password().value());
+        const outcome = await request.request(form.purpose, password ? password().value() : null);
         if (form.wanted?.() === false) {
             return;
         }
@@ -90,7 +91,7 @@ export function injectCodeStep(form: CodeStepForm) {
             const problem = currentPasswordProblem(reason);
             request.resendError.set(problem ?? describeApiError(outcome));
             if (problem !== null) {
-                password().focusBoundControl();
+                password?.().focusBoundControl();
             }
         }
     };

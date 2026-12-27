@@ -13,6 +13,7 @@ import {
 } from "@app/shared";
 import { AUTH_TEXTS, REGISTER_MESSAGES } from "./auth-texts";
 import { focusFirstInvalid } from "./form-focus";
+import { GoogleAccessComponent } from "./google-access.component";
 
 @Component({
     selector: "zx-register-form",
@@ -22,6 +23,7 @@ import { focusFirstInvalid } from "./form-focus";
         ButtonComponent,
         CheckboxComponent,
         FormField,
+        GoogleAccessComponent,
         PasswordFieldComponent,
         TextFieldComponent,
     ],
@@ -51,9 +53,22 @@ import { focusFirstInvalid } from "./form-focus";
                 [formField]="registerForm.password"
             />
             <zx-checkbox [label]="texts.remember" [hint]="texts.rememberHint" [formField]="registerForm.remember" />
-            <button zxButton type="submit" [loading]="registerForm().submitting()" loadingLabel="Creando cuenta…">
+            <button
+                zxButton
+                type="submit"
+                [loading]="registerForm().submitting()"
+                [blocked]="leaving()"
+                loadingLabel="Creando cuenta…"
+            >
                 Crear cuenta en Zaldeo
             </button>
+            <zx-google-access
+                mode="register"
+                [remember]="model().remember"
+                [returnTo]="returnTo()"
+                [blocked]="registerForm().submitting()"
+                [(leaving)]="leaving"
+            />
         </form>
     `,
 })
@@ -65,7 +80,8 @@ export class RegisterFormComponent {
 
     protected readonly texts = AUTH_TEXTS;
     protected readonly formError = signal<string | null>(null);
-    private readonly model = signal({ name: "", email: "", password: "", remember: false });
+    protected readonly leaving = signal(false);
+    protected readonly model = signal({ name: "", email: "", password: "", remember: false });
     protected readonly registerForm = form(this.model, (path) => {
         validate(path.name, ({ value }) =>
             value().trim() === "" ? requiredError({ message: AUTH_TEXTS.nameRequired }) : undefined,
@@ -76,6 +92,9 @@ export class RegisterFormComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
+        if (this.leaving()) {
+            return;
+        }
         this.formError.set(null);
         const succeeded = await submit(this.registerForm, {
             action: async () => this.attempt(),

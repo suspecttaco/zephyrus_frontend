@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { form, FormField, required, submit } from "@angular/forms/signals";
 import { ApiClient, ApiError, describeApiError, toApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
+import { AuthMethodsStore } from "@app/core/auth/auth-methods";
 import { AlertComponent } from "@app/shared/alert/alert.component";
 import { buttonClasses, ButtonComponent } from "@app/shared/button/button.component";
 import { Countdown } from "@app/shared/countdown/countdown";
@@ -10,6 +11,8 @@ import { PasswordFieldComponent } from "@app/shared/form-field/password-field.co
 import { leaveItem } from "@app/shared/overlay/pane-animation";
 import { bindServerErrors } from "@app/shared/form-field/server-errors";
 import { ModalFrameComponent } from "@app/shared/modal/modal-frame.component";
+import { ErrorStateComponent } from "@app/shared/states/error-state.component";
+import { SkeletonComponent } from "@app/shared/states/skeleton.component";
 import type { ModalData } from "@app/shared/modal/modal-session";
 import { ToastService } from "@app/shared/toast/toast.service";
 import { firstValueFrom, timeout, TimeoutError } from "rxjs";
@@ -39,87 +42,114 @@ const DEFAULT_RETRY_SECONDS = 60;
         EmailCodeWaitComponent,
         EmailNotVerifiedComponent,
         EmailSendStatusComponent,
+        ErrorStateComponent,
         FormField,
         ModalFrameComponent,
         PasswordFieldComponent,
         ResendVerificationComponent,
+        SkeletonComponent,
     ],
     providers: [EmailCodeRequest],
     host: { class: "block" },
     template: `
-        <zx-modal-frame [session]="session" [title]="texts.changeTitle" [subtitle]="texts.changeNotice">
-            <form [id]="formId" class="flex flex-col gap-gutter-md" novalidate (submit)="onSubmit($event)">
-                <input
-                    class="sr-only"
-                    type="text"
-                    autocomplete="username"
-                    tabindex="-1"
-                    aria-hidden="true"
-                    readonly
-                    [value]="email()"
-                />
-                @if (failure(); as message) {
-                    <zx-alert variant="error">{{ message }}</zx-alert>
-                }
-                @if (wait.active()) {
-                    <zx-alert variant="error" icon="lock_clock">
-                        {{ texts.tooMany }}
-                        <span class="tabular-nums" aria-live="off" data-testid="retry-clock">{{ wait.clock() }}</span>.
-                    </zx-alert>
-                }
-                @if (step.notVerified()) {
-                    <zx-email-not-verified
-                        class="zx-content-in"
-                        [message]="codeTexts.confirmForPassword(email())"
-                        (animate.leave)="leave($event)"
-                    >
-                        <zx-resend-verification />
-                    </zx-email-not-verified>
-                }
-                <zx-password-field
-                    data-autofocus
-                    [label]="texts.currentPassword"
-                    autocomplete="current-password"
-                    [formField]="passwordForm.currentPassword"
-                />
-                <zx-password-field
-                    [label]="texts.newPassword"
-                    [hint]="texts.passwordHint"
-                    autocomplete="new-password"
-                    [formField]="passwordForm.newPassword"
-                />
-                @if (code.active()) {
-                    <zx-email-code-field
-                        class="zx-content-in"
-                        [label]="codeTexts.label"
-                        [email]="email()"
-                        [cooldown]="step.cooldown()"
-                        [sent]="code.sent()"
-                        [sending]="code.sending()"
-                        [error]="code.resendError()"
-                        [announcement]="code.announcement()"
-                        [formField]="passwordForm.code"
-                        (resend)="step.resend()"
-                        (animate.leave)="leave($event)"
+        <zx-modal-frame
+            [session]="session"
+            [title]="creating() ? texts.createTitle : texts.changeTitle"
+            [subtitle]="creating() ? texts.createNotice : texts.changeNotice"
+        >
+            @if (methods()) {
+                <form
+                    [id]="formId"
+                    class="zx-content-in flex flex-col gap-gutter-md"
+                    novalidate
+                    (submit)="onSubmit($event)"
+                >
+                    <input
+                        class="sr-only"
+                        type="text"
+                        autocomplete="username"
+                        tabindex="-1"
+                        aria-hidden="true"
+                        readonly
+                        [value]="email()"
                     />
-                } @else {
-                    <zx-email-code-wait [cooldown]="step.cooldown()" [offer]="true" (opened)="step.show()" />
-                }
-                <div class="flex flex-col gap-gutter-xs">
-                    @if (recoveryError(); as message) {
+                    @if (failure(); as message) {
                         <zx-alert variant="error">{{ message }}</zx-alert>
                     }
-                    <zx-email-send-status [cooldown]="cooldown()" [sentText]="texts.recoverySent" />
-                    <button
-                        type="button"
-                        class="inline-flex min-h-11 items-center self-start rounded text-left font-label text-label-lg text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:text-on-surface-variant disabled:no-underline"
-                        [disabled]="requesting() || cooldown().active()"
-                        (click)="recover()"
-                    >
-                        {{ texts.forgot }}
-                    </button>
-                </div>
-            </form>
+                    @if (wait.active()) {
+                        <zx-alert variant="error" icon="lock_clock">
+                            {{ texts.tooMany }}
+                            <span class="tabular-nums" aria-live="off" data-testid="retry-clock">{{
+                                wait.clock()
+                            }}</span>.
+                        </zx-alert>
+                    }
+                    @if (step.notVerified()) {
+                        <zx-email-not-verified
+                            class="zx-content-in"
+                            [message]="codeTexts.confirmForPassword(email())"
+                            (animate.leave)="leave($event)"
+                        >
+                            <zx-resend-verification />
+                        </zx-email-not-verified>
+                    }
+                    @if (unavailable()) {
+                        <zx-alert class="zx-content-in" variant="error">{{ texts.codeUnavailable }}</zx-alert>
+                    }
+                    @if (!creating()) {
+                        <zx-password-field
+                            data-autofocus
+                            [label]="texts.currentPassword"
+                            autocomplete="current-password"
+                            [formField]="passwordForm.currentPassword"
+                        />
+                    }
+                    <zx-password-field
+                        [attr.data-autofocus]="creating() ? '' : null"
+                        [label]="texts.newPassword"
+                        [hint]="texts.passwordHint"
+                        autocomplete="new-password"
+                        [formField]="passwordForm.newPassword"
+                    />
+                    @if (code.active()) {
+                        <zx-email-code-field
+                            class="zx-content-in"
+                            [label]="codeTexts.label"
+                            [email]="email()"
+                            [cooldown]="step.cooldown()"
+                            [sent]="code.sent()"
+                            [sending]="code.sending()"
+                            [error]="code.resendError()"
+                            [announcement]="code.announcement()"
+                            [formField]="passwordForm.code"
+                            (resend)="step.resend()"
+                            (animate.leave)="leave($event)"
+                        />
+                    } @else {
+                        <zx-email-code-wait [cooldown]="step.cooldown()" [offer]="true" (opened)="step.show()" />
+                    }
+                    @if (!creating()) {
+                        <div class="flex flex-col gap-gutter-xs">
+                            @if (recoveryError(); as message) {
+                                <zx-alert variant="error">{{ message }}</zx-alert>
+                            }
+                            <zx-email-send-status [cooldown]="cooldown()" [sentText]="texts.recoverySent" />
+                            <button
+                                type="button"
+                                class="inline-flex min-h-11 items-center self-start rounded text-left font-label text-label-lg text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:text-on-surface-variant disabled:no-underline"
+                                [disabled]="requesting() || cooldown().active()"
+                                (click)="recover()"
+                            >
+                                {{ texts.forgot }}
+                            </button>
+                        </div>
+                    }
+                </form>
+            } @else if (methodsError()) {
+                <zx-error-state [error]="methodsError()" [retryable]="true" (retry)="loadMethods()" />
+            } @else {
+                <zx-skeleton [rows]="2" [label]="texts.methodsLoading" />
+            }
             <div zxModalFooter class="flex flex-wrap items-center justify-end gap-gutter-sm">
                 <button type="button" [class]="secondary" (click)="session.requestClose()">{{ texts.cancel }}</button>
                 <button
@@ -127,11 +157,11 @@ const DEFAULT_RETRY_SECONDS = 60;
                     type="submit"
                     data-testid="submit"
                     [attr.form]="formId"
-                    [blocked]="blocked()"
+                    [blocked]="blocked() || !methods() || unavailable()"
                     [loading]="passwordForm().submitting()"
                     [loadingLabel]="code.sending() ? codeTexts.sending : texts.saving"
                 >
-                    {{ code.active() ? texts.changeTitle : codeTexts.continue }}
+                    {{ code.active() ? (creating() ? texts.createTitle : texts.changeTitle) : codeTexts.continue }}
                 </button>
             </div>
         </zx-modal-frame>
@@ -142,6 +172,7 @@ export class ChangePasswordDialogComponent {
     private readonly auth = inject(AuthService);
     private readonly toasts = inject(ToastService);
     private readonly cooldowns = inject(EmailCooldowns);
+    private readonly store = inject(AuthMethodsStore);
     protected readonly session = inject<ModalData>(DIALOG_DATA).session;
     protected readonly code = inject(EmailCodeRequest);
 
@@ -156,19 +187,34 @@ export class ChangePasswordDialogComponent {
     protected readonly failure = signal<string | null>(null);
     protected readonly recoveryError = signal<string | null>(null);
     protected readonly requesting = signal(false);
+    protected readonly methods = this.store.methods;
+    protected readonly methodsError = this.store.error;
+    protected readonly creating = computed(() => this.methods()?.hasPassword === false);
+    private readonly refused = signal(false);
+    protected readonly unavailable = computed(
+        () => this.creating() && (this.methods()?.codeRequired === false || this.refused()),
+    );
     protected readonly step = injectCodeStep({
         purpose: "password",
         code: () => this.passwordForm.code,
-        currentPassword: () => this.passwordForm.currentPassword,
+        currentPassword: () => (this.creating() ? null : this.passwordForm.currentPassword),
     });
     protected readonly blocked = computed(() => this.wait.active() || this.step.limited());
     private finished = false;
     private readonly model = signal({ currentPassword: "", newPassword: "", code: "" });
     protected readonly passwordForm = form(this.model, (path) => {
-        required(path.currentPassword, { message: ACCOUNT_TEXTS.currentRequired });
+        required(path.currentPassword, { message: ACCOUNT_TEXTS.currentRequired, when: () => !this.creating() });
         required(path.newPassword, { message: ACCOUNT_TEXTS.newRequired });
         requireCode(path.code, this.code);
     });
+
+    constructor() {
+        this.loadMethods();
+    }
+
+    protected loadMethods(): void {
+        void this.store.load();
+    }
 
     hasUnsavedChanges(): boolean {
         const { currentPassword, newPassword, code } = this.model();
@@ -177,7 +223,7 @@ export class ChangePasswordDialogComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
-        if (this.blocked()) {
+        if (this.blocked() || !this.methods() || this.unavailable()) {
             return;
         }
         this.failure.set(null);
@@ -214,6 +260,7 @@ export class ChangePasswordDialogComponent {
     // La petición lleva su propia cabecera: así un 401 suyo no espera a la sustitución que ella misma ocupa.
     private async change(retry: boolean): Promise<void> {
         const { currentPassword, newPassword, code } = this.model();
+        const current = this.creating() ? {} : { currentPassword };
         const token = this.auth.accessToken() ?? "";
         try {
             await this.auth.replaceSession(() =>
@@ -221,7 +268,7 @@ export class ChangePasswordDialogComponent {
                     this.api
                         .post("/auth/password", {
                             body: {
-                                currentPassword,
+                                ...current,
                                 newPassword,
                                 refreshTransport: "cookie",
                                 ...(this.code.active() ? { code } : {}),
@@ -242,7 +289,8 @@ export class ChangePasswordDialogComponent {
 
     private async attempt() {
         if (!this.code.active()) {
-            const outcome = await this.code.advance("password", this.model().currentPassword);
+            const current = this.creating() ? null : this.model().currentPassword;
+            const outcome = await this.code.advance("password", current);
             if (outcome instanceof ApiError) {
                 return this.handle(outcome, false);
             }
@@ -257,6 +305,7 @@ export class ChangePasswordDialogComponent {
     }
 
     private async apply() {
+        const creating = this.creating();
         try {
             await this.change(true);
         } catch (caught) {
@@ -268,8 +317,10 @@ export class ChangePasswordDialogComponent {
         }
         this.finished = true;
         this.code.finish("password");
-        this.toasts.show({ variant: "success", message: ACCOUNT_TEXTS.changed });
+        this.toasts.show({ variant: "success", message: creating ? ACCOUNT_TEXTS.created : ACCOUNT_TEXTS.changed });
         await this.session.complete();
+        // Después de cerrar: antes, la ventana cambiaría de variante a la vista.
+        this.store.passwordSaved();
         return undefined;
     }
 
@@ -277,10 +328,18 @@ export class ChangePasswordDialogComponent {
         const reason = accountRejectionOf(error);
         const password = currentPasswordProblem(reason);
         if (password !== null) {
+            // La cuenta ya tenía contraseña (creada en otro dispositivo): aparece su campo.
+            if (this.creating()) {
+                this.store.passwordSaved();
+            }
             return [{ kind: "server", fieldTree: this.passwordForm.currentPassword, message: password }];
         }
         if (reason === "email_not_verified") {
             this.step.refuse();
+            return undefined;
+        }
+        if (reason === "email_code_unavailable") {
+            this.refused.set(true);
             return undefined;
         }
         if (reason === "code_required") {

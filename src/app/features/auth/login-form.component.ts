@@ -14,6 +14,7 @@ import { form, FormField, required, submit } from "@angular/forms/signals";
 import { Router } from "@angular/router";
 import { ApiError, describeApiError } from "@app/core/api";
 import { AuthService, safeReturnUrl } from "@app/core/auth";
+import { GoogleProviders } from "@app/core/auth/google-providers";
 import {
     AlertComponent,
     ButtonComponent,
@@ -24,6 +25,7 @@ import {
 } from "@app/shared";
 import { AUTH_TEXTS, LOGIN_MESSAGES } from "./auth-texts";
 import { focusFirstInvalid } from "./form-focus";
+import { GoogleAccessComponent } from "./google-access.component";
 import { Countdown } from "@app/shared/countdown/countdown";
 
 const DEFAULT_RETRY_SECONDS = 60;
@@ -36,6 +38,7 @@ const DEFAULT_RETRY_SECONDS = 60;
         ButtonComponent,
         CheckboxComponent,
         FormField,
+        GoogleAccessComponent,
         PasswordFieldComponent,
         TextFieldComponent,
     ],
@@ -77,11 +80,18 @@ const DEFAULT_RETRY_SECONDS = 60;
                 zxButton
                 type="submit"
                 [loading]="loginForm().submitting()"
-                [blocked]="lockout.active()"
+                [blocked]="lockout.active() || leaving()"
                 loadingLabel="Entrando…"
             >
                 Entrar a Zaldeo
             </button>
+            <zx-google-access
+                mode="login"
+                [remember]="model().remember"
+                [returnTo]="returnTo()"
+                [blocked]="loginForm().submitting()"
+                [(leaving)]="leaving"
+            />
             <p class="sr-only" aria-live="polite">{{ lockout.announcement() }}</p>
         </form>
     `,
@@ -89,6 +99,7 @@ const DEFAULT_RETRY_SECONDS = 60;
 export class LoginFormComponent {
     private readonly auth = inject(AuthService);
     private readonly router = inject(Router);
+    private readonly google = inject(GoogleProviders);
 
     readonly returnTo = input<string | null>(null);
 
@@ -98,6 +109,7 @@ export class LoginFormComponent {
     protected readonly texts = AUTH_TEXTS;
     protected readonly lockout = new Countdown(inject(DestroyRef));
     protected readonly formError = signal<string | null>(null);
+    protected readonly leaving = signal(false);
     protected readonly model = linkedSignal(() => ({ email: this.initialEmail(), password: "", remember: false }));
     protected readonly loginForm = form(this.model, (path) => {
         required(path.email, { message: AUTH_TEXTS.emailRequired });
@@ -115,7 +127,7 @@ export class LoginFormComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
-        if (this.lockout.active()) {
+        if (this.lockout.active() || this.leaving()) {
             return;
         }
         this.formError.set(null);
@@ -147,7 +159,12 @@ export class LoginFormComponent {
             return undefined;
         }
         if (error.status === 401) {
-            this.formError.set(AUTH_TEXTS.loginFailed);
+            // El servidor no distingue una cuenta sin contraseña: la pista se da a todo el mundo.
+            this.formError.set(
+                this.google.available()
+                    ? `${AUTH_TEXTS.loginFailed} ${AUTH_TEXTS.loginFailedGoogle}`
+                    : AUTH_TEXTS.loginFailed,
+            );
             this.model.update((value) => ({ ...value, password: "" }));
             this.loginForm.password().focusBoundControl();
             return undefined;

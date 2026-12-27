@@ -1,0 +1,50 @@
+/* Medidas y colores de la guía de marca de Google: no siguen la paleta de la app. */
+@font-face {
+    font-family: "Google Sans";
+    font-style: normal;
+    font-weight: 500;
+    font-display: swap;
+    src: url("../../../../node_modules/@fontsource/google-sans/files/google-sans-latin-500-normal.woff2")
+        format("woff2");
+}
+:host {
+    display: block;
+}
+button {
+    display: inline-flex;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 0 12px;
+    border: 1px solid #747775;
+    border-radius: 9999px;
+    background: #ffffff;
+    color: #1f1f1f;
+    font-family: "Google Sans", sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+}
+button:hover {
+    box-shadow: 0 1px 2px rgb(60 64 67 / 0.3);
+}
+button[aria-disabled="true"] {
+    cursor: not-allowed;
+}
+:host-context([data-theme="dark"]) button {
+    border-color: #8e918f;
+    background: #131314;
+    color: #e3e3e3;
+}
+img,
+.spinner {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    object-fit: contain;
+}
+.spinner {
+    font-size: 20px;
+}

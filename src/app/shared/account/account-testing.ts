@@ -4,6 +4,7 @@ import { signal } from "@angular/core";
 import { type ComponentFixture } from "@angular/core/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type SessionUser } from "@app/core/auth";
+import { fakeAuthMethods } from "@app/testing/auth-methods";
 import { vi } from "vitest";
 
 export const USER: SessionUser = {
@@ -47,6 +48,7 @@ export const httpProviders = (auth: ReturnType<typeof fakeAuth>) => [
     provideHttpClient(withInterceptors([errorInterceptor])),
     provideHttpClientTesting(),
     { provide: AuthService, useValue: auth },
+    fakeAuthMethods().provider,
 ];
 
 export async function settle(fixture: ComponentFixture<unknown>): Promise<void> {

@@ -1400,4 +1400,50 @@ describe("AuthService.closeDeletedAccount", () => {
         await tick(3_600_000);
         ctx.http.expectOne(REFRESH);
     });
+
+    describe("completeExternalSignIn", () => {
+        const started = () => {
+            const onStart = vi.fn();
+            const ctx = setup("/acceso/google", [
+                { provide: SESSION_LIFECYCLE, multi: true, useValue: { onStart, onEnd: vi.fn() } },
+            ]);
+            return { ...ctx, onStart };
+        };
+
+        it.each([
+            [true, "remember"],
+            [false, "browser"],
+        ])(
+            "abre la sesión con la cookie (mantener=%s), escribe el marcador %s y avisa el inicio",
+            async (remember, mode) => {
+                const { service, http, onStart } = started();
+                await service.restore();
+                const done = service.completeExternalSignIn(remember);
+                await tick();
+                http.expectOne(REFRESH).flush(session(NEXT_TOKEN));
+                expect(await done).toBe("ok");
+                expect(service.isAuthenticated()).toBe(true);
+                expect(service.accessToken()).toBe(NEXT_TOKEN);
+                expect(localStorage.getItem(HINT_KEY)).toBe(mode);
+                expect(onStart).toHaveBeenCalledWith(USER);
+            },
+        );
+
+        it.each([
+            [401, "unauthorized", "denied"],
+            [429, "too_many_requests", "failed"],
+            [503, "service_unavailable", "failed"],
+        ])("con %s devuelve %s sin sesión", async (status, code, result) => {
+            const { service, http, onStart } = started();
+            await service.restore();
+            const done = service.completeExternalSignIn(true);
+            await tick();
+            const { body, init } = problem(status, code);
+            http.expectOne(REFRESH).flush(body, init);
+            expect(await done).toBe(result);
+            expect(service.status()).toBe("anonymous");
+            expect(localStorage.getItem(HINT_KEY)).toBeNull();
+            expect(onStart).not.toHaveBeenCalled();
+        });
+    });
 });

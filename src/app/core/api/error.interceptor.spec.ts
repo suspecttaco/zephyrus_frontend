@@ -115,15 +115,17 @@ describe("toApiError", () => {
         expect(error.details).toEqual([{ field: "split", reason, message: "English message." }]);
     });
 
-    it.each(["token_invalid_or_expired", "current_password_required", "current_password_incorrect"])(
-        "conserva la causa de cuenta %s",
-        (reason) => {
-            const error = toApiError(
-                httpError(422, backendBody("unprocessable_entity", [{ field: "token", reason, message: "m" }])),
-            );
-            expect(error.details[0]?.reason).toBe(reason);
-        },
-    );
+    it.each([
+        "token_invalid_or_expired",
+        "current_password_required",
+        "current_password_incorrect",
+        "email_code_unavailable",
+    ])("conserva la causa de cuenta %s", (reason) => {
+        const error = toApiError(
+            httpError(422, backendBody("unprocessable_entity", [{ field: "token", reason, message: "m" }])),
+        );
+        expect(error.details[0]?.reason).toBe(reason);
+    });
 
     it.each(["user_not_found", "email_not_verified"])(
         "conserva el código member_not_addable y la reason %s",

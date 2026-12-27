@@ -14,11 +14,13 @@ import {
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router } from "@angular/router";
+import { GoogleProviders } from "@app/core/auth/google-providers";
 import { ServerWake } from "@app/core/connection";
 import { AlertComponent, injectIsPhone, leavePane, TAB_LIST, tabClass } from "@app/shared";
 import { AUTH_TEXTS } from "./auth-texts";
 import { BalancePreviewComponent } from "./balance-preview.component";
 import { FeatureCardsComponent } from "./feature-cards.component";
+import { googleNotice } from "./google-texts";
 import { LandingSectionsComponent } from "./landing-sections.component";
 import { LoginFormComponent } from "./login-form.component";
 import { PublicHeaderComponent } from "./public-header.component";
@@ -111,8 +113,13 @@ const QUERY: Record<AccessMode, string | null> = { login: null, register: "regis
                                 </div>
                             }
 
+                            <div class="sr-only" aria-live="polite" data-testid="access-announcement">
+                                {{ announcement() }}
+                            </div>
                             @if (notice(); as notice) {
-                                <zx-alert [variant]="notice.variant" [icon]="notice.icon">{{ notice.text }}</zx-alert>
+                                <zx-alert class="zx-content-in" [variant]="notice.variant" [icon]="notice.icon">{{
+                                    notice.text
+                                }}</zx-alert>
                             }
 
                             <div
@@ -199,6 +206,7 @@ export class AccessPageComponent {
 
     protected readonly phone = injectIsPhone();
     protected readonly email = signal("");
+    protected readonly announcement = signal("");
     // En escritorio el hueco entre columnas suma al desplazamiento del indicador.
     protected readonly thumbOffset = computed(() => (this.mode() === "login" ? "0 0" : "calc(100% + 4px) 0"));
     protected readonly tabs: readonly { mode: AccessMode; label: string }[] = [
@@ -219,6 +227,10 @@ export class AccessPageComponent {
         return direction ? `zx-pane zx-pane-in-${direction}` : "zx-pane";
     });
     protected readonly notice = computed(() => {
+        const external = googleNotice(this.params().get("aviso"));
+        if (external) {
+            return external;
+        }
         switch (this.params().get("motivo")) {
             case "expirada":
                 return { variant: "warning" as const, icon: "warning", text: AUTH_TEXTS.expired };
@@ -234,9 +246,18 @@ export class AccessPageComponent {
 
     constructor() {
         // El servidor empieza a despertar mientras se escriben las credenciales; si falla no se avisa.
-        void inject(ServerWake).ensureAwake();
+        const google = inject(GoogleProviders);
+        // Con el servidor dormido la consulta fallaría: se hace cuando ya respondió.
+        void inject(ServerWake)
+            .ensureAwake()
+            .then(() => google.load());
         // En móvil el formulario queda bajo la propuesta: al llegar ya en «Crear cuenta» se desplaza hasta él.
         afterNextRender(() => {
+            // La región ya está en la página al recibir el texto: así se lee. Los errores ya son «alert».
+            const arrival = googleNotice(this.params().get("aviso"));
+            if (arrival && arrival.variant !== "error") {
+                this.announcement.set(arrival.text);
+            }
             if (this.phone() && this.mode() !== "login") {
                 showCard();
             }
@@ -277,7 +298,7 @@ export class AccessPageComponent {
     private go(mode: AccessMode): Promise<boolean> {
         return this.router.navigate([], {
             relativeTo: this.route,
-            queryParams: { modo: QUERY[mode], ...(mode === "recover" ? { motivo: null } : {}) },
+            queryParams: { modo: QUERY[mode], ...(mode === "recover" ? { motivo: null, aviso: null } : {}) },
             queryParamsHandling: "merge",
             replaceUrl: true,
         });

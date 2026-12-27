@@ -271,7 +271,7 @@ test.describe("sesión iniciada", () => {
         await dialog.getByLabel("Contraseña actual").fill("algo");
         await page.keyboard.press("Escape");
         const discard = page.getByRole("alertdialog").or(page.getByRole("dialog", { name: "¿Descartar los cambios?" }));
-        await expect(discard.first()).toContainText("La contraseña no se ha cambiado.");
+        await expect(discard.first()).toContainText("La contraseña no se ha guardado.");
     });
 
     test("cambiar un correo confirmado pide la contraseña y lo deja sin confirmar", async ({ page, request }) => {

@@ -57,6 +57,8 @@ test.describe("tokens de tema", () => {
     test("sin desbordamiento horizontal y con el marcado igual en oscuro", async ({ page }) => {
         await page.goto("/acceso");
         await expect(page.getByRole("heading", { name: "Bienvenido a Zaldeo" })).toBeVisible();
+        // El botón de Google llega con la respuesta del servidor: antes, el marcado cambiaría entre lecturas.
+        await expect(page.getByRole("button", { name: "Continuar con Google" })).toBeVisible();
         const light = await page.evaluate(() => document.querySelector("zx-access-page")?.innerHTML);
         expect(light).toContain("feature-icon");
         await page.evaluate(() => {

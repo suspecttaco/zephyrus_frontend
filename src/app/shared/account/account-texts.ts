@@ -45,6 +45,12 @@ export const ACCOUNT_TEXTS = {
         `Cerraremos la sesión de este navegador en ${String(seconds)} ${seconds === 1 ? "segundo" : "segundos"}.`,
     changeTitle: "Cambiar contraseña",
     changeNotice: "Se cerrarán tus otras sesiones.",
+    createTitle: "Crear contraseña",
+    createNotice: "Además de Google, podrás entrar con tu correo. Se cerrarán tus otras sesiones.",
+    created: "Contraseña creada.",
+    codeUnavailable:
+        "Ahora no podemos enviar correos y, sin código, no podemos confirmar que eres tú. Inténtalo más tarde.",
+    methodsLoading: "Revisando tu acceso…",
     currentPassword: "Contraseña actual",
     currentPasswordHint: "La pedimos para proteger tu cuenta.",
     currentRequired: "Escribe tu contraseña actual.",
@@ -59,7 +65,7 @@ export const ACCOUNT_TEXTS = {
 
 export const CHANGE_PASSWORD_DISCARD = {
     discardTitle: "¿Descartar los cambios?",
-    discardMessage: "La contraseña no se ha cambiado.",
+    discardMessage: "La contraseña no se ha guardado.",
     discardConfirm: "Descartar",
     discardCancel: "Seguir editando",
 } as const;
