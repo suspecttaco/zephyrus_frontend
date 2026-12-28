@@ -11,6 +11,8 @@ const PUBLIC_PATHS = new Set([
     "/auth/email-verification/confirm",
     "/auth/password-recovery",
     "/auth/password-recovery/confirm",
+    "/auth/email-change/confirm",
+    "/auth/email-change/cancel",
 ]);
 const CREDENTIALED_PATHS = new Set([...SESSION_PATHS, "/auth/logout", "/auth/password"]);
 

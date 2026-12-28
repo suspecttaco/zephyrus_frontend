@@ -28,6 +28,7 @@ export type ValidationRule =
     | "transfer_category"
     | "duplicate_account"
     | "control_characters"
+    | "reserved_domain"
     | "pay_month_forbidden"
     | "pay_month_required"
     | "pay_day_invalid_for_month"
@@ -68,6 +69,7 @@ export const GENERIC_VALIDATION_MESSAGES: Record<ValidationRule, ValidationText>
     password_digit: "La contraseña debe incluir al menos un número.",
     at_least_one_field: "Cambia al menos un dato.",
     user_id_or_email: "Indica un correo o elige a una persona.",
+    reserved_domain: "Ese dominio de correo está reservado. Usa otro.",
     split_duplicate_user: "Cada persona puede aparecer una sola vez.",
     month_excludes_range: "No combines el mes con un rango de fechas.",
     range_order: "La fecha inicial debe ser anterior a la final.",
@@ -101,6 +103,7 @@ const FIXED_RULES = new Map<string, ValidationRule>([
     ["Must contain at least one digit.", "password_digit"],
     ["At least one field is required.", "at_least_one_field"],
     ["Provide exactly one of userId or email.", "user_id_or_email"],
+    ["This email domain is reserved.", "reserved_domain"],
     ["Each user may appear only once.", "split_duplicate_user"],
     ["Cannot be combined with from or to.", "month_excludes_range"],
     ["Must be earlier than to.", "range_order"],

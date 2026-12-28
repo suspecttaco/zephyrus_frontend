@@ -13,11 +13,11 @@ import { SectionTabsComponent, paneClass, type SectionTab } from "@app/shared";
 import { ADMIN_TEXTS } from "./admin-texts";
 import { FeedbackCount } from "./feedback/feedback-count.service";
 
-export type AdminTab = "usuarios" | "auditoria" | "comentarios";
+export type AdminTab = "usuarios" | "auditoria" | "comentarios" | "soporte";
 
 const TAB_PREFIX = "adm-tab";
 const PANEL_ID = "adm-panel";
-const ORDER: readonly AdminTab[] = ["usuarios", "auditoria", "comentarios"];
+const ORDER: readonly AdminTab[] = ["usuarios", "auditoria", "comentarios", "soporte"];
 
 @Component({
     selector: "zx-admin-frame",
@@ -89,6 +89,7 @@ export class AdminFrameComponent {
                 path: "/administracion/comentarios",
                 ...(badge === null ? {} : { badge, ariaLabel: ADMIN_TEXTS.frame.tabFeedbackWithNew(badge) }),
             },
+            { key: "soporte", label: ADMIN_TEXTS.frame.tabSupport, path: "/administracion/soporte" },
         ];
     });
     protected readonly tab = signal<AdminTab>("usuarios");
@@ -106,7 +107,8 @@ export class AdminFrameComponent {
     }
 
     protected onActivate(path: string | undefined): void {
-        this.show(ORDER.find((tab) => tab === path) ?? "usuarios");
+        const section = path?.split("/")[0];
+        this.show(ORDER.find((tab) => tab === section) ?? "usuarios");
     }
 
     private show(next: AdminTab): void {

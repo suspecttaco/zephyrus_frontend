@@ -128,7 +128,7 @@ test.describe("marca Zaldeo", () => {
         await expect(body).toContainText(
             "Tus comentarios y esos datos los lee quien administra el servicio, junto con tu nombre y tu correo. No incluyas contraseñas ni datos bancarios.",
         );
-        await expect(body).toContainText("notificaciones, comentarios enviados y sesiones");
+        await expect(body).toContainText("notificaciones, comentarios enviados, solicitudes de soporte y sesiones");
     });
 
     for (const [path, title, updated] of [

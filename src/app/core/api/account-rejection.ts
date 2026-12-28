@@ -12,6 +12,8 @@ export const ACCOUNT_REJECTION_REASONS = [
     "email_not_verified",
     "email_code_unavailable",
     "password_required_to_unlink",
+    "mail_disabled",
+    "email_unchanged",
 ] as const satisfies readonly NonNullable<RejectionDetailSchema["reason"]>[];
 
 export type AccountRejectionReason = (typeof ACCOUNT_REJECTION_REASONS)[number];

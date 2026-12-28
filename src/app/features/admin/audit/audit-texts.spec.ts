@@ -2,6 +2,7 @@ import type { components } from "@app/core/api";
 import {
     ACTION_GROUPS,
     AUDIT_ACTION_LABELS,
+    isAction,
     AUDIT_ENTITY_LABELS,
     AUDIT_OUTCOME_LABELS,
     AUDIT_REASON_LABELS,
@@ -29,7 +30,7 @@ describe("catálogos de la bitácora", () => {
         expectTypeOf<keyof typeof AUDIT_OUTCOME_LABELS>().toEqualTypeOf<Schemas["AuditOutcome"]>();
         expectTypeOf<keyof typeof AUDIT_OUTCOME_LABELS>().toEqualTypeOf<AuditOutcome>();
         expectTypeOf<keyof typeof AUDIT_REASON_LABELS>().toEqualTypeOf<AuditReason>();
-        expect(Object.keys(AUDIT_ACTION_LABELS)).toHaveLength(77);
+        expect(Object.keys(AUDIT_ACTION_LABELS)).toHaveLength(84);
         expect(Object.keys(AUDIT_ENTITY_LABELS)).toHaveLength(18);
         expect(Object.keys(AUDIT_OUTCOME_LABELS)).toHaveLength(5);
         expect(Object.keys(AUDIT_REASON_LABELS)).toHaveLength(10);
@@ -96,8 +97,8 @@ describe("catálogos de la bitácora", () => {
         expect(actionLabel("expense.created")).toBe("Registró un gasto");
     });
 
-    it("el agrupado por entidad contiene las 77 acciones, cada una bajo la entidad de su prefijo", () => {
-        expect(ACTION_GROUPS.reduce((total, group) => total + group.actions.length, 0)).toBe(77);
+    it("el agrupado por entidad contiene las 84 acciones, cada una bajo la entidad de su prefijo", () => {
+        expect(ACTION_GROUPS.reduce((total, group) => total + group.actions.length, 0)).toBe(84);
         for (const group of ACTION_GROUPS) {
             expect(group.label).toBe(entityLabel(group.entity));
             for (const action of group.actions) {
@@ -105,5 +106,21 @@ describe("catálogos de la bitácora", () => {
             }
         }
         expect(ACTION_GROUPS.find((group) => group.entity === "auth")?.actions).toHaveLength(21);
+    });
+
+    it("F65 R11: los eventos de soporte tienen etiqueta y se pueden filtrar", () => {
+        const support = ACTION_GROUPS.find((group) => group.entity === "user")?.actions.filter((action) =>
+            action.value.startsWith("user.support_"),
+        );
+        expect(support?.map((action) => [action.value, action.label])).toEqual([
+            ["user.support_password_link_requested", "Pidió un enlace de contraseña para una cuenta"],
+            ["user.support_password_link_failed", "No se pudo enviar un enlace de contraseña"],
+            ["user.support_email_change_requested", "Pidió cambiar el correo de una cuenta"],
+            ["user.support_email_change_confirmed", "Confirmó un cambio de correo"],
+            ["user.support_email_change_cancelled", "Canceló un cambio de correo"],
+            ["user.support_email_change_applied", "Aplicó un cambio de correo"],
+            ["user.support_email_change_failed", "No se completó una solicitud de soporte"],
+        ]);
+        expect(isAction("user.support_email_change_failed")).toBe(true);
     });
 });

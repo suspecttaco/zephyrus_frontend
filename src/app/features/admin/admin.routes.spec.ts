@@ -3,6 +3,8 @@ import { ADMIN_ROUTES } from "./admin.routes";
 import { AdminFrameComponent } from "./admin-frame.component";
 import { AuditPageComponent } from "./audit/audit-page.component";
 import { FeedbackPageComponent } from "./feedback/feedback-page.component";
+import { SupportAccountPageComponent } from "./support/support-account-page.component";
+import { SupportPageComponent } from "./support/support-page.component";
 import { UsersPageComponent } from "./users/users-page.component";
 
 describe("rutas de administración", () => {
@@ -14,9 +16,17 @@ describe("rutas de administración", () => {
         expect(root.canActivate).toEqual([adminGuard]);
     });
 
-    it("hijos: redirección, usuarios, bitácora, comentarios y comodín, con sus títulos", () => {
+    it("hijos: redirección, usuarios, bitácora, comentarios, soporte y comodín, con sus títulos", () => {
         const children = root.children ?? [];
-        expect(children.map((route) => route.path)).toEqual(["", "usuarios", "auditoria", "comentarios", "**"]);
+        expect(children.map((route) => route.path)).toEqual([
+            "",
+            "usuarios",
+            "auditoria",
+            "comentarios",
+            "soporte",
+            "soporte/:userId",
+            "**",
+        ]);
         expect(children[0]?.redirectTo).toBe("usuarios");
         expect(children[1]?.title).toBe("Usuarios · Administración · Zaldeo");
         expect(children[1]?.component).toBe(UsersPageComponent);
@@ -26,6 +36,12 @@ describe("rutas de administración", () => {
         expect(children[2]?.providers).toHaveLength(1);
         expect(children[3]?.title).toBe("Comentarios · Administración · Zaldeo");
         expect(children[3]?.component).toBe(FeedbackPageComponent);
-        expect(children[4]?.redirectTo).toBe("usuarios");
+        for (const index of [4, 5]) {
+            expect(children[index]?.title).toBe("Soporte · Administración · Zaldeo");
+            expect(children[index]?.providers).toHaveLength(2);
+        }
+        expect(children[4]?.component).toBe(SupportPageComponent);
+        expect(children[5]?.component).toBe(SupportAccountPageComponent);
+        expect(children[6]?.redirectTo).toBe("usuarios");
     });
 });

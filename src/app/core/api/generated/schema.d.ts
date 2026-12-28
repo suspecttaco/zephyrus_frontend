@@ -1339,6 +1339,158 @@ export interface paths {
         patch: operations["updateFeedbackStatus"];
         trace?: never;
     };
+    "/soporte/usuarios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estado de una cuenta para decidir un soporte (administrador del sistema) */
+        get: operations["getSupportAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/soporte/usuarios/{id}/enlace-contrasena": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enviar a la persona un enlace para poner su contraseña (administrador del sistema)
+         * @description `reason` (10 a 500 caracteres) e `identityVerified: true` son obligatorios: la identidad se verifica fuera de la app. Sobre uno mismo u otro administrador responde 403 y una cuenta inexistente o eliminada, 404. Sin envío de correo responde 422 `mail_disabled`. El enlace (30 minutos, un solo uso) solo viaja al correo actual de la cuenta. Máximo 1 cada 10 minutos y 3 cada 24 horas por cuenta: 429 con `Retry-After`.
+         */
+        post: operations["sendSupportPasswordLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/soporte/usuarios/{id}/cambio-correo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Solicitar el cambio de correo de una cuenta (administrador del sistema)
+         * @description `reason` (10 a 500 caracteres) e `identityVerified: true` son obligatorios: la identidad se verifica fuera de la app. Sobre uno mismo u otro administrador responde 403 y una cuenta inexistente o eliminada, 404. Sin envío de correo responde 422 `mail_disabled`. Si el administrador tiene contraseña debe enviar `currentPassword`. La cuenta no cambia: la persona confirma desde el correo nuevo (48 horas), el correo anterior recibe un aviso para cancelar y el cambio se aplica no antes de 24 horas después. 409 si el correo está en uso o ya hay una solicitud abierta, 422 `email_unchanged`. Máximo 3 por cuenta cada 30 días y 5 por administrador cada 24 horas.
+         */
+        post: operations["requestSupportEmailChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/soporte/solicitudes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las solicitudes de soporte (administrador del sistema)
+         * @description Las más recientes primero. `usuarioId` y `estado` filtran.
+         */
+        get: operations["listSupportRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/soporte/solicitudes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancelar un cambio de correo abierto (administrador del sistema)
+         * @description Repetir sobre una cancelada responde 204; cerrada de otro modo, 409.
+         */
+        delete: operations["cancelSupportRequest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/email-change/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmar el correo nuevo con el token del enlace
+         * @description No cambia la cuenta todavía: programa el cambio y avisa al correo anterior. `appliesAt` es null hasta que ese aviso sale.
+         */
+        post: operations["confirmEmailChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/email-change/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancelar el cambio con el enlace enviado al correo anterior */
+        post: operations["cancelEmailChangeByToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/email-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar mi cambio de correo pendiente */
+        get: operations["getOwnEmailChange"];
+        put?: never;
+        post?: never;
+        /** Cancelar mi cambio de correo pendiente */
+        delete: operations["cancelOwnEmailChange"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pagos-recurrentes": {
         parameters: {
             query?: never;
@@ -3313,6 +3465,128 @@ export interface components {
             /** @enum {string} */
             status: "NEW" | "READ" | "RESOLVED";
         };
+        SupportRequest: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "email_change" | "password_link";
+            /** @enum {string} */
+            status: "PENDING" | "SENT" | "AWAITING_CONFIRMATION" | "SCHEDULED" | "APPLIED" | "CANCELLED" | "EXPIRED" | "FAILED";
+            reason: string;
+            user: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                email: string;
+            };
+            requestedBy: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /** Format: email */
+            newEmail: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** Format: date-time */
+            confirmedAt: string | null;
+            /** Format: date-time */
+            appliesAt: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            /** @enum {string|null} */
+            cancelledBy: "ADMIN" | "USER" | "OLD_EMAIL" | null;
+            /** @enum {string|null} */
+            failureReason: "email_taken" | "account_changed" | "account_unavailable" | "requester_not_admin" | "notice_undeliverable" | "undeliverable" | null;
+        };
+        SupportAccount: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            emailVerified: boolean;
+            hasPassword: boolean;
+            googleLinked: boolean;
+            mailEnabled: boolean;
+            /** @enum {string|null} */
+            blockedReason: "self" | "system_admin" | null;
+            openRequest: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: "email_change" | "password_link";
+                /** @enum {string} */
+                status: "PENDING" | "SENT" | "AWAITING_CONFIRMATION" | "SCHEDULED" | "APPLIED" | "CANCELLED" | "EXPIRED" | "FAILED";
+                reason: string;
+                user: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                    email: string;
+                };
+                requestedBy: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                };
+                /** Format: email */
+                newEmail: string | null;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                expiresAt: string | null;
+                /** Format: date-time */
+                confirmedAt: string | null;
+                /** Format: date-time */
+                appliesAt: string | null;
+                /** Format: date-time */
+                closedAt: string | null;
+                /** @enum {string|null} */
+                cancelledBy: "ADMIN" | "USER" | "OLD_EMAIL" | null;
+                /** @enum {string|null} */
+                failureReason: "email_taken" | "account_changed" | "account_unavailable" | "requester_not_admin" | "notice_undeliverable" | "undeliverable" | null;
+            } | null;
+        };
+        SupportRequestPage: {
+            data: components["schemas"]["SupportRequest"][];
+            page: number;
+            limit: number;
+            total: number;
+            totalPages: number;
+        };
+        EmailChangeConfirmation: {
+            /** Format: date-time */
+            appliesAt: string | null;
+        };
+        OwnEmailChange: {
+            pending: {
+                newEmailMasked: string;
+                /** @enum {string} */
+                status: "PENDING" | "SENT" | "AWAITING_CONFIRMATION" | "SCHEDULED" | "APPLIED" | "CANCELLED" | "EXPIRED" | "FAILED";
+                /** Format: date-time */
+                appliesAt: string | null;
+                /** Format: date-time */
+                createdAt: string;
+            } | null;
+        };
+        SupportPasswordLinkRequest: {
+            reason: string;
+            /** @enum {boolean} */
+            identityVerified: true;
+        };
+        SupportEmailChangeRequest: {
+            /** Format: email */
+            newEmail: string;
+            reason: string;
+            /** @enum {boolean} */
+            identityVerified: true;
+            currentPassword?: string;
+        };
+        EmailChangeTokenRequest: {
+            token: string;
+        };
         RecurringPayment: {
             /** Format: uuid */
             id: string;
@@ -4954,7 +5228,7 @@ export interface components {
             movement: components["schemas"]["Movement"];
         };
         /** @enum {string} */
-        DomainEventType: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled";
+        DomainEventType: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled" | "user.support_password_link_requested" | "user.support_password_link_failed" | "user.support_email_change_requested" | "user.support_email_change_confirmed" | "user.support_email_change_cancelled" | "user.support_email_change_applied" | "user.support_email_change_failed";
         /** @enum {string} */
         DomainAggregate: "expense" | "participation" | "settlement" | "account" | "movement" | "installment_purchase" | "user" | "loan" | "investment" | "shopping_list" | "contact" | "personal_debt" | "household_debt" | "recurring_payment" | "user_preferences";
         DomainEvent: {
@@ -5611,7 +5885,7 @@ export interface components {
                      * @description Causa del 422 en las escrituras de gastos, en los flujos de la cuenta y en el alta de miembros por correo (member_not_addable); en el 409 del borrado de cuenta, qué lo impide.
                      * @enum {string}
                      */
-                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "password_required_to_unlink" | "user_not_found" | "email_not_verified" | "last_system_admin" | "last_group_admin";
+                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "password_required_to_unlink" | "mail_disabled" | "email_unchanged" | "user_not_found" | "email_not_verified" | "last_system_admin" | "last_group_admin";
                 }[];
             };
         };
@@ -9397,6 +9671,299 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    getSupportAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado de la cuenta */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: datos de cuentas ajenas. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccount"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    sendSupportPasswordLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportPasswordLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Solicitud registrada */
+            202: {
+                headers: {
+                    /** @description Siempre no-store: datos de cuentas ajenas. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    requestSupportEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportEmailChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Solicitud creada */
+            201: {
+                headers: {
+                    /** @description Siempre no-store: datos de cuentas ajenas. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listSupportRequests: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                usuarioId?: string;
+                estado?: "PENDING" | "SENT" | "AWAITING_CONFIRMATION" | "SCHEDULED" | "APPLIED" | "CANCELLED" | "EXPIRED" | "FAILED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: datos de cuentas ajenas. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportRequestPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    cancelSupportRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelada */
+            204: {
+                headers: {
+                    /** @description Siempre no-store: datos de cuentas ajenas. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    confirmEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailChangeTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Confirmado */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: datos de cuentas ajenas. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailChangeConfirmation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    cancelEmailChangeByToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailChangeTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Cancelado */
+            204: {
+                headers: {
+                    /** @description Siempre no-store: datos de cuentas ajenas. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getOwnEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Solicitud abierta o null */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: datos de cuentas ajenas. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnEmailChange"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    cancelOwnEmailChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelado */
+            204: {
+                headers: {
+                    /** @description Siempre no-store: datos de cuentas ajenas. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     listRecurringPayments: {
         parameters: {
             query?: {
@@ -11598,7 +12165,7 @@ export interface operations {
                 page?: number;
                 limit?: number;
                 /** @description Tipo (del catálogo del recurso). */
-                tipo?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled";
+                tipo?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled" | "user.support_password_link_requested" | "user.support_password_link_failed" | "user.support_email_change_requested" | "user.support_email_change_confirmed" | "user.support_email_change_cancelled" | "user.support_email_change_applied" | "user.support_email_change_failed";
                 /** @description Agregado al que pertenece el evento. */
                 agregado?: "expense" | "participation" | "settlement" | "account" | "movement" | "installment_purchase" | "user" | "loan" | "investment" | "shopping_list" | "contact" | "personal_debt" | "household_debt" | "recurring_payment" | "user_preferences";
                 /** @description Identificador (UUID) del agregado del evento. */
@@ -11652,7 +12219,7 @@ export interface operations {
                 /** @description Identificador (UUID) de la entidad afectada. */
                 entidadId?: string;
                 /** @description Acción auditada (uno de los 31 tipos de dominio o de las 16 acciones de seguridad). */
-                accion?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled" | "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed" | "auth.refresh_reuse_detected" | "auth.refresh_throttled" | "auth.password_reset_requested" | "auth.password_reset_completed" | "auth.password_changed" | "auth.email_verified" | "auth.account_token_rejected" | "auth.password_change_failed" | "auth.account_email_throttled" | "auth.change_code_requested" | "auth.change_code_rejected" | "auth.account_deleted" | "auth.account_deletion_blocked" | "auth.google_linked" | "auth.google_unlinked" | "auth.google_rejected";
+                accion?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled" | "user.support_password_link_requested" | "user.support_password_link_failed" | "user.support_email_change_requested" | "user.support_email_change_confirmed" | "user.support_email_change_cancelled" | "user.support_email_change_applied" | "user.support_email_change_failed" | "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed" | "auth.refresh_reuse_detected" | "auth.refresh_throttled" | "auth.password_reset_requested" | "auth.password_reset_completed" | "auth.password_changed" | "auth.email_verified" | "auth.account_token_rejected" | "auth.password_change_failed" | "auth.account_email_throttled" | "auth.change_code_requested" | "auth.change_code_rejected" | "auth.account_deleted" | "auth.account_deletion_blocked" | "auth.google_linked" | "auth.google_unlinked" | "auth.google_rejected";
                 /** @description Resultado del asiento: success, failure, denied, throttled o suppressed (success en los de dominio). */
                 resultado?: "success" | "failure" | "denied" | "throttled" | "suppressed";
                 /** @description Inicio del rango de fechas (incluido), ISO 8601 con zona. */

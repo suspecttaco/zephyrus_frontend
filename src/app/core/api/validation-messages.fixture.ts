@@ -2,6 +2,7 @@ export const BACKEND_FIXED_MESSAGES: readonly string[] = [
     "Required.",
     "Invalid type.",
     "Must be a valid email address.",
+    "This email domain is reserved.",
     "Invalid format.",
     "Invalid value.",
     "Unknown field.",

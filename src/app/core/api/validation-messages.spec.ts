@@ -92,7 +92,7 @@ describe("translateValidationMessage", () => {
 
     it("cada regla tiene texto genérico", () => {
         const rules = Object.keys(GENERIC_VALIDATION_MESSAGES) as ValidationRule[];
-        expect(rules).toHaveLength(35);
+        expect(rules).toHaveLength(36);
         for (const rule of rules) {
             const text = GENERIC_VALIDATION_MESSAGES[rule];
             expect(typeof text === "function" ? text("3") : text, rule).not.toBe("");
@@ -134,8 +134,8 @@ describe("translateValidationMessage", () => {
         expect(translateValidationMessage("constructor", "Boom", set)).toBe(VALIDATION_FALLBACK);
     });
 
-    it("el fixture cubre los 29 mensajes fijos", () => {
-        expect(BACKEND_FIXED_MESSAGES).toHaveLength(29);
+    it("el fixture cubre los 30 mensajes fijos", () => {
+        expect(BACKEND_FIXED_MESSAGES).toHaveLength(30);
     });
 });
 

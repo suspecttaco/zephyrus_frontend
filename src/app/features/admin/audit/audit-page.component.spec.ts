@@ -285,10 +285,10 @@ describe("AuditPageComponent: filtros (R9)", () => {
         reset.flush(auditPage([]));
     });
 
-    it("el selector de acción lista las 77 acciones agrupadas por entidad", async () => {
+    it("el selector de acción lista las 84 acciones agrupadas por entidad", async () => {
         const env = await loaded();
         const options = [...must(byTestId(env.root, "filter-action")).querySelectorAll("option")];
-        expect(options).toHaveLength(78);
+        expect(options).toHaveLength(85);
         expect(options[1]?.textContent.trim()).toBe("Gasto del hogar · Registró un gasto");
         expect(options.some((o) => o.textContent.trim() === "Usuario · Cambió el rol de un usuario")).toBe(true);
     });

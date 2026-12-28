@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from "@angular/common";
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { AuthService, ROLE_LABELS } from "@app/core/auth";
 import { AvatarComponent, NOW, TIME_ZONE, ValueFlashDirective, formatDate } from "@app/shared";
 import { ADMIN_TEXTS } from "../admin-texts";
@@ -24,7 +25,7 @@ const CHANGE_BUTTON =
     // eslint-disable-next-line @angular-eslint/component-selector
     selector: "[zxUserRow]",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AvatarComponent, NgTemplateOutlet, ValueFlashDirective],
+    imports: [AvatarComponent, NgTemplateOutlet, RouterLink, ValueFlashDirective],
     host: {
         "[class]": "hostClasses()",
         "data-testid": "user-row",
@@ -59,7 +60,11 @@ const CHANGE_BUTTON =
             </td>
             <td class="px-gutter-md py-gutter-md text-right">
                 <div class="inline-flex flex-col items-end gap-1">
-                    <ng-container [ngTemplateOutlet]="action" />
+                    <div class="flex flex-wrap items-center justify-end gap-gutter-xs">
+                        <ng-container [ngTemplateOutlet]="support" />
+                        <ng-container [ngTemplateOutlet]="action" />
+                    </div>
+                    <ng-container [ngTemplateOutlet]="legend" />
                 </div>
             </td>
         } @else {
@@ -84,7 +89,11 @@ const CHANGE_BUTTON =
                     <ng-container [ngTemplateOutlet]="role" />
                     <span class="font-label text-label-md text-on-surface-variant">{{ sinceLabel() }}</span>
                 </div>
-                <ng-container [ngTemplateOutlet]="action" />
+                <div class="grid grid-cols-2 gap-gutter-sm">
+                    <ng-container [ngTemplateOutlet]="support" />
+                    <ng-container [ngTemplateOutlet]="action" />
+                </div>
+                <ng-container [ngTemplateOutlet]="legend" />
             </div>
         }
         <ng-template #self>
@@ -105,6 +114,15 @@ const CHANGE_BUTTON =
                 <span>{{ roleName() }}</span>
             </span>
         </ng-template>
+        <ng-template #support>
+            <a
+                [class]="buttonClass"
+                data-testid="support-user"
+                [routerLink]="['/administracion/soporte', user().id]"
+                [attr.aria-label]="texts.supportOf(user().name)"
+                >{{ texts.support }}</a
+            >
+        </ng-template>
         <ng-template #action>
             <button
                 type="button"
@@ -117,6 +135,8 @@ const CHANGE_BUTTON =
             >
                 {{ texts.changeRole }}
             </button>
+        </ng-template>
+        <ng-template #legend>
             @if (!canChange()) {
                 <span
                     [id]="legendId()"

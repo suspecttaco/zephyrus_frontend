@@ -37,6 +37,22 @@ export const routes: Routes = [
             import("@app/features/account/reset-password-page.component").then((m) => m.ResetPasswordPageComponent),
     },
     {
+        path: "confirmar-correo-nuevo",
+        title: "Confirmar correo nuevo · Zaldeo",
+        loadComponent: () =>
+            import("@app/features/account/confirm-email-change-page.component").then(
+                (m) => m.ConfirmEmailChangePageComponent,
+            ),
+    },
+    {
+        path: "cancelar-cambio-correo",
+        title: "Cancelar cambio de correo · Zaldeo",
+        loadComponent: () =>
+            import("@app/features/account/cancel-email-change-page.component").then(
+                (m) => m.CancelEmailChangePageComponent,
+            ),
+    },
+    {
         path: "",
         canActivate: [authGuard],
         loadComponent: () => import("@app/features/shell/shell.component").then((m) => m.ShellComponent),

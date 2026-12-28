@@ -395,16 +395,19 @@ describe("authInterceptor con AuthService real", () => {
 });
 
 describe("authInterceptor y las rutas de cuenta", () => {
-    it.each(["/auth/email-verification/confirm", "/auth/password-recovery", "/auth/password-recovery/confirm"])(
-        "%s va sin Authorization aunque haya sesión",
-        (path) => {
-            const { http, ctrl } = setup();
-            http.post(`/api/v1${path}`, {}).subscribe();
-            const request = ctrl.expectOne(`/api/v1${path}`).request;
-            expect(request.headers.has("Authorization")).toBe(false);
-            expect(request.withCredentials).toBe(false);
-        },
-    );
+    it.each([
+        "/auth/email-verification/confirm",
+        "/auth/password-recovery",
+        "/auth/password-recovery/confirm",
+        "/auth/email-change/confirm",
+        "/auth/email-change/cancel",
+    ])("%s va sin Authorization aunque haya sesión", (path) => {
+        const { http, ctrl } = setup();
+        http.post(`/api/v1${path}`, {}).subscribe();
+        const request = ctrl.expectOne(`/api/v1${path}`).request;
+        expect(request.headers.has("Authorization")).toBe(false);
+        expect(request.withCredentials).toBe(false);
+    });
 
     it("/auth/password lleva Bearer y cookies; /auth/email-verification solo Bearer", () => {
         const { http, ctrl } = setup();

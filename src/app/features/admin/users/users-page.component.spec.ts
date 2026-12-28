@@ -473,3 +473,17 @@ describe("UsersPageComponent: rol desactualizado (R7)", () => {
         expect(toastMessages(env)).toEqual(["Esta sección es solo para el administrador del sistema."]);
     });
 });
+
+describe("F65 R1: botón «Soporte»", () => {
+    it.each([true, false])("cada persona, incluida la propia, enlaza a su ficha (escritorio: %s)", async (desktop) => {
+        const env = await loaded({ desktop });
+        const links = allByTestId(env.root, "support-user");
+        expect(links).toHaveLength(threeRoles().length);
+        expect(links.map((link) => link.getAttribute("aria-label"))).toEqual(
+            threeRoles().map((person) => `Soporte para ${person.name}`),
+        );
+        expect(links.map((link) => link.getAttribute("href"))).toEqual(
+            threeRoles().map((person) => `/administracion/soporte/${person.id}`),
+        );
+    });
+});

@@ -98,6 +98,8 @@ test.describe("despertar del servidor", () => {
         await signIn(page, user);
         await page.goto("/cuentas");
         await expect(page).toHaveURL("/cuentas");
+        // El shell pide datos de la sesión al montarse: que ya lo haya hecho antes de contar peticiones.
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         const before = await storedSession(page);
 
         await page.clock.install();

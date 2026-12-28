@@ -5,6 +5,10 @@ import { adminGuard } from "./admin.guards";
 import { AuditPageComponent } from "./audit/audit-page.component";
 import { AuditState } from "./audit/audit-state.service";
 import { FeedbackPageComponent } from "./feedback/feedback-page.component";
+import { SupportAccountPageComponent } from "./support/support-account-page.component";
+import { SupportMutations } from "./support/support-mutations.service";
+import { SupportPageComponent } from "./support/support-page.component";
+import { SupportState } from "./support/support-state.service";
 import { RoleMutations } from "./users/role-mutations.service";
 import { UsersPageComponent } from "./users/users-page.component";
 import { UsersState } from "./users/users-state.service";
@@ -32,6 +36,18 @@ export const ADMIN_ROUTES: Routes = [
                 path: "comentarios",
                 title: ADMIN_TEXTS.routeTitles.feedback,
                 component: FeedbackPageComponent,
+            },
+            {
+                path: "soporte",
+                title: ADMIN_TEXTS.routeTitles.support,
+                component: SupportPageComponent,
+                providers: [SupportState, SupportMutations],
+            },
+            {
+                path: "soporte/:userId",
+                title: ADMIN_TEXTS.routeTitles.support,
+                component: SupportAccountPageComponent,
+                providers: [SupportState, SupportMutations],
             },
             { path: "**", redirectTo: "usuarios" },
         ],

@@ -13,6 +13,7 @@ import { ActivatedRoute, NavigationEnd, Router, RouterOutlet, type ActivatedRout
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import { NoticeWatcher, UnreadCountService } from "@app/core/notifications";
+import { EmailChangeBannerComponent } from "@app/shared/account/email-change-banner.component";
 import { filter } from "rxjs";
 import { AppHeaderComponent } from "./app-header.component";
 import { BottomNavComponent } from "./bottom-nav.component";
@@ -48,7 +49,13 @@ function layoutOf(root: ActivatedRouteSnapshot): ShellLayout {
 @Component({
     selector: "zx-shell",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AppHeaderComponent, BottomNavComponent, RouterOutlet, TimeZoneProposalComponent],
+    imports: [
+        AppHeaderComponent,
+        BottomNavComponent,
+        EmailChangeBannerComponent,
+        RouterOutlet,
+        TimeZoneProposalComponent,
+    ],
     host: { class: "zx-below-banner-pad flex min-h-dvh flex-col bg-background text-on-background" },
     template: `
         <a
@@ -66,6 +73,7 @@ function layoutOf(root: ActivatedRouteSnapshot): ShellLayout {
             [class]="mainClasses()"
             [attr.data-layout]="layout()"
         >
+            <zx-email-change-banner />
             <zx-time-zone-proposal />
             <div #route [attr.data-route-key]="routeKey()">
                 <router-outlet />
