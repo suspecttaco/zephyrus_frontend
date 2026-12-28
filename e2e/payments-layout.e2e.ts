@@ -134,11 +134,14 @@ async function seedMovements(page: Page, request: Request, count: number, plans:
     await mockUnreadCount(page, 0);
     const payroll = await api.create({ name: "Nómina Ana", type: "DEBIT" });
     await api.move(payroll.id, "INCOME", 5_000_000);
+    // Los cargos a plazos se fechan a mediodía: con compras de ayer quedan arriba a cualquier hora.
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString();
     for (let index = 0; index < count; index += 1) {
         await api.addMovement(payroll.id, {
             type: "EXPENSE",
             amountInCents: 10_000 + index * 100,
             description: `Compra ${String(index + 1)}`,
+            date: yesterday,
         });
     }
     const cards = [];
@@ -242,7 +245,7 @@ test.describe("movimientos, plazos y cortes: geometría", () => {
                     name: "movimientos (25)",
                     url: "/movimientos",
                     ready: (p) => p.locator("zx-account-movement-row").first(),
-                    caps: { 360: 3523, 412: 3506, 768: 3278, 1280: 3009, 1440: 3009, 1920: 3009 },
+                    caps: { 360: 3581, 412: 3506, 768: 3278, 1280: 3009, 1440: 3009, 1920: 3009 },
                 },
                 {
                     name: "plazos (10)",
