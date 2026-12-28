@@ -245,11 +245,12 @@ describe("RegisterFormComponent", () => {
 });
 
 describe("RegisterFormComponent: Google", () => {
-    it("ofrece «Continuar con Google» bajo el principal y sale como registro", async () => {
+    it("ofrece «Registrarse con Google» sobre el formulario y sale como registro", async () => {
         const google = fakeGoogle(true);
         const { el, fixture, register, button } = setup(google);
         const texts = [...el.querySelectorAll("button")].map((node) => node.textContent.trim());
-        expect(texts.indexOf("Continuar con Google")).toBe(texts.indexOf("Crear cuenta en Zaldeo") + 1);
+        expect(texts[0]).toBe("Registrarse con Google");
+        expect(el.querySelector("zx-google-access")?.nextElementSibling?.tagName).toBe("FORM");
         el.querySelector<HTMLButtonElement>("zx-google-button button")?.click();
         await settle(fixture);
         expect(google.start).toHaveBeenCalledWith(

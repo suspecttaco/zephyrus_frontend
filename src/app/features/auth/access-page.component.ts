@@ -20,7 +20,7 @@ import { AlertComponent, injectIsPhone, leavePane, TAB_LIST, tabClass } from "@a
 import { AUTH_TEXTS } from "./auth-texts";
 import { BalancePreviewComponent } from "./balance-preview.component";
 import { FeatureCardsComponent } from "./feature-cards.component";
-import { googleNotice } from "./google-texts";
+import { ACCESS_LEADS, googleNotice } from "./google-texts";
 import { LandingSectionsComponent } from "./landing-sections.component";
 import { LoginFormComponent } from "./login-form.component";
 import { PublicHeaderComponent } from "./public-header.component";
@@ -140,7 +140,7 @@ const QUERY: Record<AccessMode, string | null> = { login: null, register: "regis
                                                     Bienvenido a Zaldeo
                                                 </h2>
                                                 <p class="text-body-md text-on-surface-variant">
-                                                    Ingresa con tu correo para revisar tus cuentas y saldos.
+                                                    {{ google() ? leads.login : leads.loginEmail }}
                                                 </p>
                                             </div>
                                             <zx-login-form
@@ -161,7 +161,7 @@ const QUERY: Record<AccessMode, string | null> = { login: null, register: "regis
                                                     Crea tu cuenta en Zaldeo
                                                 </h2>
                                                 <p class="text-body-md text-on-surface-variant">
-                                                    Empieza a organizar tus cuentas privadas y los gastos de tu hogar.
+                                                    {{ google() ? leads.register : leads.registerEmail }}
                                                 </p>
                                             </div>
                                             <zx-register-form [returnTo]="returnTo()" />
@@ -204,6 +204,9 @@ export class AccessPageComponent {
     });
     private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>("tabButton");
 
+    private readonly providers = inject(GoogleProviders);
+    protected readonly google = this.providers.available;
+    protected readonly leads = ACCESS_LEADS;
     protected readonly phone = injectIsPhone();
     protected readonly email = signal("");
     protected readonly announcement = signal("");
@@ -251,11 +254,10 @@ export class AccessPageComponent {
 
     constructor() {
         // El servidor empieza a despertar mientras se escriben las credenciales; si falla no se avisa.
-        const google = inject(GoogleProviders);
         // Con el servidor dormido la consulta fallaría: se hace cuando ya respondió.
         void inject(ServerWake)
             .ensureAwake()
-            .then(() => google.load());
+            .then(() => this.providers.load());
         // En móvil el formulario queda bajo la propuesta: al llegar ya en «Crear cuenta» se desplaza hasta él.
         afterNextRender(() => {
             // La región ya está en la página al recibir el texto: así se lee. Los errores ya son «alert».

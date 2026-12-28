@@ -109,8 +109,9 @@ import { PROFILE_TEXTS } from "./profile-texts";
                 } @else {
                     <zx-skeleton [rows]="1" [label]="account.methodsLoading" />
                 }
-                <zx-google-section />
             </zx-profile-section>
+
+            <zx-google-section />
 
             <zx-profile-section [title]="texts.session" [tight]="true">
                 <div>

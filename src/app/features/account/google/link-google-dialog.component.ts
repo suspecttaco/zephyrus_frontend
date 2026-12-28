@@ -12,11 +12,10 @@ import { EmailNotVerifiedComponent } from "@app/shared/account/email-code/email-
 import { injectReloadUser } from "@app/shared/account/reload-user";
 import { ResendVerificationComponent } from "@app/shared/account/resend-verification.component";
 import { AlertComponent } from "@app/shared/alert/alert.component";
-import { buttonClasses } from "@app/shared/button/button.component";
+import { buttonClasses, ButtonComponent } from "@app/shared/button/button.component";
 import { Countdown } from "@app/shared/countdown/countdown";
 import { PasswordFieldComponent } from "@app/shared/form-field/password-field.component";
 import { bindServerErrors } from "@app/shared/form-field/server-errors";
-import { GoogleButtonComponent } from "@app/shared/google-button/google-button.component";
 import { ModalFrameComponent } from "@app/shared/modal/modal-frame.component";
 import type { ModalData } from "@app/shared/modal/modal-session";
 import { firstValueFrom } from "rxjs";
@@ -29,9 +28,9 @@ const DEFAULT_RETRY_SECONDS = 60;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AlertComponent,
+        ButtonComponent,
         EmailNotVerifiedComponent,
         FormField,
-        GoogleButtonComponent,
         ModalFrameComponent,
         PasswordFieldComponent,
         ResendVerificationComponent,
@@ -42,13 +41,24 @@ const DEFAULT_RETRY_SECONDS = 60;
         "(window:pageshow)": "onPageShow($event)",
     },
     template: `
-        <zx-modal-frame [session]="session" [title]="texts.linkTitle" [subtitle]="texts.linkNotice">
+        <zx-modal-frame
+            [session]="session"
+            [title]="texts.linkTitle"
+            [subtitle]="unverified() ? undefined : texts.linkNotice"
+            [compactLabels]="true"
+            [insetFooter]="true"
+        >
             @if (unverified()) {
                 <zx-email-not-verified class="zx-content-in" [message]="texts.confirmFirst(email())">
                     <zx-resend-verification />
                 </zx-email-not-verified>
             } @else {
-                <form [id]="formId" class="flex flex-col gap-gutter-md" novalidate (submit)="onSubmit($event)">
+                <form
+                    [id]="formId"
+                    class="[--zx-field-bg:var(--zx-surface)] [&_input]:rounded-md [&_input]:px-gutter-sm flex flex-col gap-gutter-md"
+                    novalidate
+                    (submit)="onSubmit($event)"
+                >
                     <input
                         class="sr-only"
                         type="text"
@@ -77,14 +87,24 @@ const DEFAULT_RETRY_SECONDS = 60;
                     />
                 </form>
             }
-            <div zxModalFooter class="flex flex-col-reverse gap-gutter-sm sm:flex-row sm:items-center sm:justify-end">
+            <div
+                zxModalFooter
+                class="flex flex-wrap items-center justify-end gap-gutter-sm border-t border-outline-variant pt-gutter-md"
+            >
                 <button type="button" [class]="secondary" (click)="session.requestClose()">{{ account.cancel }}</button>
                 @if (!unverified()) {
-                    <zx-google-button
-                        [form]="formId"
+                    <button
+                        zxButton
+                        type="submit"
+                        class="rounded-full! px-gutter-lg!"
+                        data-testid="submit"
+                        [attr.form]="formId"
                         [loading]="linkForm().submitting() || leaving()"
+                        [loadingLabel]="texts.linking"
                         [blocked]="wait.active()"
-                    />
+                    >
+                        {{ texts.link }}
+                    </button>
                 }
             </div>
         </zx-modal-frame>
@@ -100,7 +120,7 @@ export class LinkGoogleDialogComponent {
 
     protected readonly texts = GOOGLE_DIALOG_TEXTS;
     protected readonly account = ACCOUNT_TEXTS;
-    protected readonly secondary = buttonClasses("secondary");
+    protected readonly secondary = `${buttonClasses("secondary")} rounded-full!`;
     protected readonly formId = "zx-link-google-form";
     protected readonly email = computed(() => this.auth.user()?.email ?? "");
     protected readonly wait = new Countdown(inject(DestroyRef));
@@ -157,7 +177,8 @@ export class LinkGoogleDialogComponent {
         const reason = accountRejectionOf(error);
         const password = currentPasswordProblem(reason);
         if (password !== null) {
-            return [{ kind: "server", fieldTree: this.linkForm.currentPassword, message: password }];
+            const message = reason === "current_password_incorrect" ? GOOGLE_DIALOG_TEXTS.wrongPassword : password;
+            return [{ kind: "server", fieldTree: this.linkForm.currentPassword, message }];
         }
         if (reason === "email_not_verified") {
             this.refused.set(true);

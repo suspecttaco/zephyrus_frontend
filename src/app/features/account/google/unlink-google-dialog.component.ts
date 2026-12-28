@@ -37,7 +37,13 @@ const DEFAULT_RETRY_SECONDS = 60;
     ],
     host: { class: "block" },
     template: `
-        <zx-modal-frame [session]="session" [title]="texts.unlinkTitle" [subtitle]="subtitle()">
+        <zx-modal-frame
+            [session]="session"
+            [title]="texts.unlinkTitle"
+            [subtitle]="subtitle()"
+            [compactLabels]="true"
+            [insetFooter]="true"
+        >
             @if (!methods()) {
                 @if (methodsError()) {
                     <zx-error-state [error]="methodsError()" [retryable]="true" (retry)="loadMethods()" />
@@ -49,7 +55,7 @@ const DEFAULT_RETRY_SECONDS = 60;
             } @else {
                 <form
                     [id]="formId"
-                    class="zx-content-in flex flex-col gap-gutter-md"
+                    class="zx-content-in [--zx-field-bg:var(--zx-surface)] [&_input]:rounded-md [&_input]:px-gutter-sm flex flex-col gap-gutter-md"
                     novalidate
                     (submit)="onSubmit($event)"
                 >
@@ -62,6 +68,15 @@ const DEFAULT_RETRY_SECONDS = 60;
                         readonly
                         [value]="email()"
                     />
+                    <div
+                        class="flex items-start gap-gutter-xs rounded-lg border border-secondary/30 bg-secondary-container/60 p-gutter-sm text-on-secondary-container"
+                        data-testid="open-sessions"
+                    >
+                        <span class="material-symbols-outlined mt-0.5 shrink-0 text-[18px]" aria-hidden="true"
+                            >info</span
+                        >
+                        <p class="font-label text-label-sm text-pretty">{{ texts.openSessions }}</p>
+                    </div>
                     @if (failure(); as message) {
                         <zx-alert class="zx-content-in" variant="error">{{ message }}</zx-alert>
                     }
@@ -81,15 +96,21 @@ const DEFAULT_RETRY_SECONDS = 60;
                     />
                 </form>
             }
-            <div zxModalFooter class="flex flex-wrap items-center justify-end gap-gutter-sm">
+            <div
+                zxModalFooter
+                class="flex flex-wrap items-center justify-end gap-gutter-sm border-t border-outline-variant pt-gutter-md"
+            >
                 <button type="button" [class]="secondary" (click)="session.requestClose()">{{ account.cancel }}</button>
                 @if (needsPassword()) {
-                    <button zxButton type="button" (click)="createPassword()">{{ account.createTitle }}</button>
+                    <button zxButton type="button" class="rounded-full! px-gutter-lg!" (click)="createPassword()">
+                        {{ account.createTitle }}
+                    </button>
                 } @else {
                     <button
                         zxButton
                         variant="destructive"
                         type="submit"
+                        class="rounded-full! px-gutter-lg!"
                         data-testid="submit"
                         [attr.form]="formId"
                         [blocked]="wait.active() || !methods()"
@@ -113,7 +134,7 @@ export class UnlinkGoogleDialogComponent {
 
     protected readonly texts = GOOGLE_DIALOG_TEXTS;
     protected readonly account = ACCOUNT_TEXTS;
-    protected readonly secondary = buttonClasses("secondary");
+    protected readonly secondary = `${buttonClasses("secondary")} rounded-full!`;
     protected readonly formId = "zx-unlink-google-form";
     protected readonly email = computed(() => this.auth.user()?.email ?? "");
     protected readonly methods = this.store.methods;
@@ -193,7 +214,8 @@ export class UnlinkGoogleDialogComponent {
         const reason = accountRejectionOf(error);
         const password = currentPasswordProblem(reason);
         if (password !== null) {
-            return [{ kind: "server", fieldTree: this.unlinkForm.currentPassword, message: password }];
+            const message = reason === "current_password_incorrect" ? GOOGLE_DIALOG_TEXTS.wrongPassword : password;
+            return [{ kind: "server", fieldTree: this.unlinkForm.currentPassword, message }];
         }
         if (reason === "password_required_to_unlink") {
             this.refused.set(true);

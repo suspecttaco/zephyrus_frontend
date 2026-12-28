@@ -27,7 +27,15 @@ import { GoogleAccessComponent } from "./google-access.component";
         PasswordFieldComponent,
         TextFieldComponent,
     ],
+    host: { class: "flex flex-col gap-gutter-lg" },
     template: `
+        <zx-google-access
+            mode="register"
+            [remember]="model().remember"
+            [returnTo]="returnTo()"
+            [blocked]="registerForm().submitting()"
+            [(leaving)]="leaving"
+        />
         <form class="flex flex-col gap-gutter-md" novalidate (submit)="onSubmit($event)">
             @if (formError(); as message) {
                 <zx-alert variant="error">{{ message }}</zx-alert>
@@ -62,13 +70,6 @@ import { GoogleAccessComponent } from "./google-access.component";
             >
                 Crear cuenta en Zaldeo
             </button>
-            <zx-google-access
-                mode="register"
-                [remember]="model().remember"
-                [returnTo]="returnTo()"
-                [blocked]="registerForm().submitting()"
-                [(leaving)]="leaving"
-            />
         </form>
     `,
 })

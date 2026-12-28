@@ -92,13 +92,14 @@ describe("ProfilePageComponent", () => {
         expect(el.querySelector("h1")?.classList.contains("max-sm:sr-only")).toBe(true);
     });
 
-    it("estructura por secciones: h2 de Datos personales, Preferencias, Seguridad y Sesión sobre tarjetas", () => {
+    it("estructura por secciones: h2 de Datos personales, Preferencias, Seguridad, Cuentas vinculadas y Sesión sobre tarjetas", () => {
         const { el } = setup();
         const sections = [...el.querySelectorAll("zx-profile-section section")];
         expect(sections.map((s) => s.querySelector("h2")?.textContent.trim())).toEqual([
             "Datos personales",
             "Preferencias",
             "Seguridad",
+            "Cuentas vinculadas",
             "Sesión",
             "Eliminar cuenta",
         ]);
@@ -263,9 +264,13 @@ describe("ProfilePageComponent: acceso de la cuenta", () => {
         expect(security(el)?.querySelector("a")?.textContent.replace("lock_reset", "").trim()).toBe(label);
     });
 
-    it("«Seguridad» incluye Google junto a la contraseña", () => {
+    it("Google va en su propia tarjeta, tras «Seguridad»", () => {
         const { el } = setup();
-        expect(security(el)?.querySelector("zx-google-section")?.textContent).toContain("Vincular Google");
+        expect(security(el)?.textContent).not.toContain("Google");
+        const card = security(el)?.nextElementSibling;
+        expect(card?.tagName).toBe("ZX-GOOGLE-SECTION");
+        expect(card?.querySelector("h2")?.textContent.trim()).toBe("Cuentas vinculadas");
+        expect(card?.querySelector("a")?.textContent.trim()).toBe("Vincular con Google");
     });
 
     it("cambia a «Cambiar contraseña» sin recrear el enlace", () => {

@@ -37,3 +37,8 @@ zx-access-page .zxa-phone .zxa-card zx-checkbox > span {
         height: 44px;
     }
 }
+zx-access-page .zxa-phone :is(zx-login-form, zx-register-form),
+zx-access-page .zxa-phone zx-google-access > div,
+zx-access-page .zxa-phone #access-panel > div > div {
+    gap: 20px;
+}

@@ -5,7 +5,7 @@ import type { ModalRouteData } from "@app/shared/modal/modal-route-host.componen
 const loadHost = () => import("@app/shared/modal/modal-route-host.component").then((m) => m.ModalRouteHostComponent);
 const loadDialog = () => import("./link-google-dialog.component").then((m) => m.LinkGoogleDialogComponent);
 
-const data = { modal: { load: loadDialog, size: "lg" } satisfies ModalRouteData };
+const data = { modal: { load: loadDialog, size: "md" } satisfies ModalRouteData };
 
 const routes: Routes = [{ path: "", loadComponent: loadHost, canDeactivate: [modalLeaveGuard], data }];
 

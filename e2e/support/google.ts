@@ -20,7 +20,9 @@ export function newGoogleAccount(domain = "gmail.com"): GoogleAccount {
     };
 }
 
-export const googleButton = (page: Page): Locator => page.getByRole("button", { name: "Continuar con Google" });
+// En «Crear cuenta» el botón dice «Registrarse».
+export const googleButton = (page: Page): Locator =>
+    page.getByRole("button", { name: /^(Continuar|Registrarse) con Google$/ });
 
 export async function answerGoogle(
     page: Page,

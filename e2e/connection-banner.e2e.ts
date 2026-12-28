@@ -244,6 +244,10 @@ test.describe("aviso de conexión", () => {
         await expect.poll(async () => (await region.boundingBox())?.height ?? 0).toBeGreaterThan(40);
         await expect
             .poll(async () => {
+                // Enviar desplaza hasta el botón: arriba del todo se ve si el aviso tapa la tarjeta.
+                await page.evaluate(() => {
+                    window.scrollTo(0, 0);
+                });
                 const regionBox = await region.boundingBox();
                 const tabBox = await tab.boundingBox();
                 return (tabBox?.y ?? 0) - ((regionBox?.y ?? 0) + (regionBox?.height ?? 0));

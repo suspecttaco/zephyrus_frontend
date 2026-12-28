@@ -437,6 +437,21 @@ describe("AccessPageComponent: Google", () => {
     });
 
     it.each([
+        ["/acceso", true, "Ingresa con Google o con tu correo para revisar tus cuentas y saldos."],
+        ["/acceso", false, "Ingresa con tu correo para revisar tus cuentas y saldos."],
+        [
+            "/acceso?modo=registro",
+            true,
+            "Empieza con Google o con tu correo para organizar tus cuentas y las de tu hogar.",
+        ],
+        ["/acceso?modo=registro", false, "Empieza a organizar tus cuentas privadas y los gastos de tu hogar."],
+    ])("en %s con Google=%s el subtítulo es «%s»", async (url, available, lead) => {
+        const { el, harness } = await setup(url, false, fakeGoogle(available));
+        await harness.fixture.whenStable();
+        expect(el.querySelector("#access-panel h2 + p")?.textContent.trim()).toBe(lead);
+    });
+
+    it.each([
         ["cancelado", "status", "Cancelaste el acceso con Google."],
         ["sesion_expirada", "status", "La solicitud a Google venció. Inténtalo de nuevo."],
         ["google_fallo", "alert", "No pudimos entrar con Google. Inténtalo de nuevo o usa tu contraseña."],

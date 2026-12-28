@@ -165,23 +165,41 @@ test.describe("entrar y registrarse con Google", () => {
             page.on("request", (sent) => {
                 origins.add(new URL(sent.url()).origin);
             });
-            for (const query of ["", "?modo=registro"]) {
+            for (const [query, label, lead] of [
+                ["", "Continuar con Google", "Ingresa con Google o con tu correo para revisar tus cuentas y saldos."],
+                [
+                    "?modo=registro",
+                    "Registrarse con Google",
+                    "Empieza con Google o con tu correo para organizar tus cuentas y las de tu hogar.",
+                ],
+            ] as const) {
                 await page.goto(`/acceso${query}`);
                 const button = googleButton(page);
-                await expect(button).toBeVisible();
+                await expect(button).toHaveText(label);
+                await expect(page.locator("#access-panel h2 + p")).toHaveText(lead);
+                const divider = page.locator("zx-google-access p");
+                await expect(divider).toHaveText("o con tu correo");
                 await expectTouchTarget(button, { axis: "height", minimum: 44 });
                 const submit = page.locator('#acceso-card button[type="submit"]');
+                const email = page.getByLabel("Correo electrónico");
+                const gap = (page.viewportSize()?.width ?? 0) < 768 ? 20 : 24;
                 await expect
                     .poll(async () => {
-                        const [own, main] = [await button.boundingBox(), await submit.boundingBox()];
-                        return (
-                            own !== null &&
-                            main !== null &&
-                            Math.abs(own.width - main.width) <= 1 &&
-                            own.y > main.y + main.height
-                        );
+                        const [own, line, field, main] = [
+                            await button.boundingBox(),
+                            await divider.boundingBox(),
+                            await email.boundingBox(),
+                            await submit.boundingBox(),
+                        ];
+                        return own && line && field && main
+                            ? {
+                                  width: Math.abs(own.width - main.width) <= 1,
+                                  gap: Math.round(line.y - own.y - own.height),
+                                  above: line.y + line.height < field.y,
+                              }
+                            : null;
                     })
-                    .toBe(true);
+                    .toEqual({ width: true, gap, above: true });
                 await expect
                     .poll(() =>
                         button.locator("img").evaluate((image: HTMLImageElement) => ({
@@ -265,10 +283,10 @@ test.describe("entrar y registrarse con Google", () => {
         await expect.poll(duration).toBe("0.1s");
     });
 
-    test("se usa con teclado: el foco llega tras el botón principal e Intro sale a Google", async ({ page }) => {
+    test("se usa con teclado: el foco pasa de la pestaña al botón e Intro sale a Google", async ({ page }) => {
         await page.goto("/acceso");
         await expect(googleButton(page)).toBeVisible();
-        await page.locator('#acceso-card button[type="submit"]').focus();
+        await page.getByRole("tab", { name: "Iniciar sesión" }).focus();
         await page.keyboard.press("Tab");
         await expect(googleButton(page)).toBeFocused();
         await page.keyboard.press("Enter");

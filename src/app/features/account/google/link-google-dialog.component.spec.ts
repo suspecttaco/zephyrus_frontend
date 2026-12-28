@@ -49,7 +49,7 @@ function setup(emailVerified = true) {
         http.expectOne(URL).flush(body, init);
         await settle(fixture);
     };
-    const button = () => queryButton(el, "zx-google-button button");
+    const button = () => queryButton(el, "[data-testid=submit]");
     return { fixture, el, http, methods, navigate, submit, send, fail, button, text: () => spacedText(el) };
 }
 
@@ -58,15 +58,16 @@ describe("LinkGoogleDialogComponent", () => {
         document.body.replaceChildren();
     });
 
-    it("explica la salida y ofrece cancelar y el botón de Google como envío del formulario", () => {
+    it("pide la contraseña y ofrece cancelar y «Vincular Google» como envío del formulario", () => {
         const { text, el, button } = setup();
         expect(text()).toContain("Vincular Google");
-        expect(text()).toContain("Te llevaremos a Google para elegir la cuenta. Puede tener un correo distinto.");
+        expect(text()).toContain("Ingresa tu contraseña actual para confirmar y conectar tu cuenta de Google.");
         expect(text()).toContain("Contraseña actual");
         expect(text()).toContain("Cancelar");
-        expect(button().textContent.trim()).toBe("Continuar con Google");
+        expect(button().textContent.trim()).toBe("Vincular Google");
         expect(button().type).toBe("submit");
         expect(button().getAttribute("form")).toBe(query(el, "form").id);
+        expect(el.querySelector("zx-google-button")).toBeNull();
     });
 
     it("sin contraseña escrita marca el campo y no envía", async () => {
@@ -87,14 +88,14 @@ describe("LinkGoogleDialogComponent", () => {
         expect(button().textContent).toContain("Abriendo Google…");
         window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
         fixture.detectChanges();
-        expect(button().textContent.trim()).toBe("Continuar con Google");
+        expect(button().textContent.trim()).toBe("Vincular Google");
     });
 
     it("la contraseña errónea se marca en el campo", async () => {
         const { send, fail, el, text, navigate } = setup();
         await send();
         await fail(422, "unprocessable_entity", "current_password_incorrect");
-        expect(text()).toContain("La contraseña actual no es correcta.");
+        expect(text()).toContain("La contraseña no es correcta");
         expect(queryInput(el, PASSWORD).getAttribute("aria-invalid")).toBe("true");
         expect(navigate).not.toHaveBeenCalled();
     });
@@ -129,11 +130,12 @@ describe("LinkGoogleDialogComponent", () => {
         expect(methods.refresh).toHaveBeenCalledTimes(1);
     });
 
-    it("con correo sin confirmar pide confirmarlo, con reenvío y sin contraseña ni botón de Google", () => {
+    it("con correo sin confirmar pide confirmarlo, con reenvío y sin contraseña ni botón de envío", () => {
         const { el, text } = setup(false);
         expect(text()).toContain("Para vincular Google, primero confirma tu correo ana@example.com.");
         expect(el.querySelector("zx-resend-verification")).not.toBeNull();
         expect(el.querySelector(PASSWORD)).toBeNull();
-        expect(el.querySelector("zx-google-button")).toBeNull();
+        expect(el.querySelector("[data-testid=submit]")).toBeNull();
+        expect(text()).not.toContain("Ingresa tu contraseña actual");
     });
 });

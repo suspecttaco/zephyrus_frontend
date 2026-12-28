@@ -44,7 +44,7 @@ export function googleNotice(aviso: string | null): Notice | null {
 }
 
 export const GOOGLE_ACCESS_TEXTS = {
-    divider: "o",
+    divider: "o con tu correo",
     unreachable: "No pudimos conectar. Inténtalo de nuevo.",
 } as const;
 
@@ -54,4 +54,12 @@ export const GOOGLE_RETURN_TEXTS = {
     failedTitle: "No pudimos abrir tu sesión",
     failedBody: "Revisa tu conexión y vuelve a intentarlo.",
     retry: "Reintentar",
+} as const;
+
+// Sin Google configurado no se puede invitar a usarlo.
+export const ACCESS_LEADS = {
+    login: "Ingresa con Google o con tu correo para revisar tus cuentas y saldos.",
+    loginEmail: "Ingresa con tu correo para revisar tus cuentas y saldos.",
+    register: "Empieza con Google o con tu correo para organizar tus cuentas y las de tu hogar.",
+    registerEmail: "Empieza a organizar tus cuentas privadas y los gastos de tu hogar.",
 } as const;

@@ -42,7 +42,15 @@ const DEFAULT_RETRY_SECONDS = 60;
         PasswordFieldComponent,
         TextFieldComponent,
     ],
+    host: { class: "flex flex-col gap-gutter-lg" },
     template: `
+        <zx-google-access
+            mode="login"
+            [remember]="model().remember"
+            [returnTo]="returnTo()"
+            [blocked]="loginForm().submitting()"
+            [(leaving)]="leaving"
+        />
         <form class="flex flex-col gap-gutter-md" novalidate (submit)="onSubmit($event)">
             @if (formError(); as message) {
                 <zx-alert variant="error">{{ message }}</zx-alert>
@@ -85,13 +93,6 @@ const DEFAULT_RETRY_SECONDS = 60;
             >
                 Entrar a Zaldeo
             </button>
-            <zx-google-access
-                mode="login"
-                [remember]="model().remember"
-                [returnTo]="returnTo()"
-                [blocked]="loginForm().submitting()"
-                [(leaving)]="leaving"
-            />
             <p class="sr-only" aria-live="polite">{{ lockout.announcement() }}</p>
         </form>
     `,

@@ -16,8 +16,11 @@ async function googleProfile(page: Page, account: GoogleAccount = newGoogleAccou
     return account;
 }
 
+const securityLink = (page: Page, name: string) =>
+    page.getByRole("region", { name: "Seguridad" }).getByRole("link", { name });
+
 async function openCreate(page: Page): Promise<Locator> {
-    await page.getByRole("link", { name: "Crear contraseña" }).click();
+    await securityLink(page, "Crear contraseña").click();
     return page.getByRole("dialog", { name: "Crear contraseña" });
 }
 
@@ -42,7 +45,7 @@ test.describe("cuenta sin contraseña", () => {
         await dialog.getByRole("button", { name: "Crear contraseña" }).click();
         await expect(page.getByText("Contraseña creada.")).toBeVisible();
         await expect(page.getByRole("dialog")).toHaveCount(0);
-        await expect(page.getByRole("link", { name: "Cambiar contraseña" })).toBeFocused();
+        await expect(securityLink(page, "Cambiar contraseña")).toBeFocused();
 
         await signOut(page, account);
         await expect(page).toHaveURL("/acceso");

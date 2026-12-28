@@ -69,12 +69,13 @@ describe("UnlinkGoogleDialogComponent", () => {
 
     it("dice con qué correo se deja de entrar y pide la contraseña", () => {
         const { text, el } = setup();
-        expect(text()).toContain(
-            "Dejarás de poder entrar con ana@gmail.com. Seguirás entrando con tu correo y contraseña.",
+        expect(text()).toContain("Ingresa tu contraseña actual para desconectar ana@gmail.com.");
+        expect(query(el, "[data-testid=open-sessions]").textContent).toContain(
+            "Las sesiones que ya tengas abiertas no se cerrarán al desvincular Google.",
         );
         expect(el.querySelector(PASSWORD)).not.toBeNull();
         expect(text()).toContain("Cancelar");
-        expect(query(el, "[data-testid=submit]").textContent.trim()).toBe("Desvincular");
+        expect(query(el, "[data-testid=submit]").textContent.trim()).toBe("Desvincular Google");
     });
 
     it("204: cierra, avisa y después actualiza los métodos", async () => {
@@ -96,7 +97,7 @@ describe("UnlinkGoogleDialogComponent", () => {
         const { send, fail, el, text, complete } = setup();
         await send();
         await fail(422, "unprocessable_entity", "current_password_incorrect");
-        expect(text()).toContain("La contraseña actual no es correcta.");
+        expect(text()).toContain("La contraseña no es correcta");
         expect(queryInput(el, PASSWORD).getAttribute("aria-invalid")).toBe("true");
         expect(complete).not.toHaveBeenCalled();
     });
@@ -113,7 +114,7 @@ describe("UnlinkGoogleDialogComponent", () => {
         const { text, el, http, fixture, order, navigate } = setup({ ...LINKED, hasPassword: false });
         expect(text()).toContain(FIRST);
         expect(el.querySelector("form")).toBeNull();
-        expect(text()).not.toContain("Seguirás entrando");
+        expect(text()).not.toContain("para desconectar");
         const create = [...el.querySelectorAll("button")].find(
             (item) => item.textContent.trim() === "Crear contraseña",
         );

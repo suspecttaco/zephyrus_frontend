@@ -11,6 +11,7 @@ function fakeRef() {
 
 describe("positionModal", () => {
     it.each<[ModalSize, string]>([
+        ["md", "28rem"],
         ["lg", "32rem"],
         ["xl", "36rem"],
         ["2xl", "42rem"],
@@ -22,7 +23,7 @@ describe("positionModal", () => {
         expect(overlayRef.updatePositionStrategy).toHaveBeenCalledTimes(1);
     });
 
-    it.each<ModalSize>(["lg", "xl", "2xl", "3xl"])(
+    it.each<ModalSize>(["md", "lg", "xl", "2xl", "3xl"])(
         "en móvil el tamaño %s se ignora y la hoja ocupa el ancho completo",
         (size) => {
             const { ref, overlayRef } = fakeRef();

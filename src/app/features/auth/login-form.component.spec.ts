@@ -394,11 +394,13 @@ describe("LoginFormComponent: Google", () => {
         expect(el.textContent).not.toContain("Continuar con Google");
     });
 
-    it("con Google: botón bajo el principal, separador «o» y la frase en el error de credenciales", async () => {
+    it("con Google: botón sobre el formulario, separador «o con tu correo» y la frase en el error de credenciales", async () => {
         const { el, login, ui } = setup(fakeGoogle(true));
         const buttons = [...el.querySelectorAll("button")].map((button) => button.textContent.trim());
-        expect(buttons.indexOf("Continuar con Google")).toBe(buttons.indexOf("Entrar a Zaldeo") + 1);
-        expect(el.querySelector("zx-google-access p")?.textContent.trim()).toBe("o");
+        expect(buttons[0]).toBe("Continuar con Google");
+        expect(el.querySelector("zx-google-access")?.nextElementSibling?.tagName).toBe("FORM");
+        expect(el.textContent).toContain("¿Olvidaste tu contraseña?");
+        expect(el.querySelector("zx-google-access p")?.textContent.trim()).toBe("o con tu correo");
         login.mockRejectedValue(makeError(401, "unauthorized"));
         ui.type("email", "a@b.c");
         ui.type("password", "mala");

@@ -1,12 +1,22 @@
 import type { ToastVariant } from "@app/shared";
 
 export const GOOGLE_SECTION_TEXTS = {
-    title: "Google",
-    description: "Entra con tu cuenta de Google además de tu contraseña.",
-    link: "Vincular Google",
-    linkedTitle: "Google vinculado",
-    linkedOn: (date: string) => `Vinculado el ${date}`,
-    unlink: "Desvincular Google",
+    title: "Cuentas vinculadas",
+    description: "Conecta tu cuenta de Google para iniciar sesión con un clic sin escribir tu contraseña.",
+    phoneDescription: "Conecta tu cuenta de Google para entrar con un clic sin escribir tu contraseña.",
+    provider: "Google",
+    linked: "Vinculada",
+    notLinked: "No vinculada",
+    empty: "Sin cuenta de Google conectada",
+    withoutPassword: (email: string) => `${email} · Sin contraseña`,
+    link: "Vincular con Google",
+    unlink: "Desvincular",
+    hints: {
+        linked: "Si desvinculas Google, seguirás pudiendo entrar con tu correo y contraseña.",
+        unlinked: "Sirve para entrar con un clic sin escribir tu contraseña y mantener tu acceso sincronizado.",
+        passwordless:
+            "Tu cuenta fue creada con Google y aún no tiene contraseña. Crea una contraseña antes de desvincular Google para no perder el acceso.",
+    },
     unavailable: "El acceso con Google no está disponible ahora.",
 } as const;
 

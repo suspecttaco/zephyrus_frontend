@@ -11,9 +11,14 @@ import { nextSectionId } from "./section-id";
             [class.max-sm:gap-gutter-sm]="tight()"
             [attr.aria-labelledby]="headingId"
         >
-            <h2 [id]="headingId" class="font-headline text-title-lg text-on-surface sm:font-title sm:text-title-md">
-                {{ title() }}
-            </h2>
+            <div class="flex flex-col gap-gutter-xs">
+                <h2 [id]="headingId" class="font-headline text-title-lg text-on-surface sm:font-title sm:text-title-md">
+                    {{ title() }}
+                </h2>
+                @if (description(); as text) {
+                    <p class="text-body-md text-on-surface-variant text-pretty">{{ text }}</p>
+                }
+            </div>
             <ng-content />
         </section>
     `,
@@ -21,5 +26,6 @@ import { nextSectionId } from "./section-id";
 export class ProfileSectionComponent {
     readonly title = input.required<string>();
     readonly tight = input(false);
+    readonly description = input<string>();
     protected readonly headingId = nextSectionId();
 }

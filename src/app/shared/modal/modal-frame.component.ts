@@ -69,7 +69,8 @@ const SHEET_GAP_PX = 8;
         </div>
         <footer
             #foot
-            class="shrink-0 border-t border-outline-variant px-gutter-md py-gutter-md empty:hidden sm:px-gutter-lg"
+            class="shrink-0 px-gutter-md empty:hidden sm:px-gutter-lg"
+            [class]="insetFooter() ? 'pb-gutter-md sm:pb-gutter-lg' : 'border-t border-outline-variant py-gutter-md'"
         >
             <ng-content select="[zxModalFooter]" />
         </footer>
@@ -85,6 +86,8 @@ export class ModalFrameComponent {
     readonly flush = input(false);
     // Los mockups de contacto, deudas, préstamo, inversión y presupuesto rotulan los campos en `label-md`.
     readonly compactLabels = input(false);
+    // La raya del pie no llega a los bordes: la dibuja el contenido del pie.
+    readonly insetFooter = input(false);
 
     protected readonly texts = SHARED_TEXTS;
     // Con el teclado virtual abierto el área visible es menor que dvh; el cuerpo desplaza y el pie queda a la vista.
@@ -96,7 +99,10 @@ export class ModalFrameComponent {
             : "flex w-full flex-col overflow-hidden [--zx-field-bg:var(--zx-surface-container-low)] rounded-lg border border-outline-variant bg-surface shadow-lg",
     );
     protected readonly bodyClasses = computed(() => {
-        const padding = this.flush() ? "" : "px-gutter-md py-gutter-md sm:px-gutter-lg sm:py-gutter-lg";
+        const vertical = this.insetFooter()
+            ? "py-gutter-md sm:pt-gutter-lg sm:pb-gutter-md"
+            : "py-gutter-md sm:py-gutter-lg";
+        const padding = this.flush() ? "" : `px-gutter-md ${vertical} sm:px-gutter-lg`;
         return this.compactLabels() ? `${padding} [&_[data-field-label]]:text-label-md` : padding;
     });
     protected readonly height = computed(() => {

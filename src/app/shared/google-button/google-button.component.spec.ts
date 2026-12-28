@@ -6,7 +6,7 @@ import { GoogleButtonComponent } from "./google-button.component";
 
 const css = readFileSync("src/app/shared/google-button/google-button.component.css", "utf8");
 
-function setup(inputs: { loading?: boolean; blocked?: boolean; form?: string } = {}) {
+function setup(inputs: { loading?: boolean; blocked?: boolean; label?: string } = {}) {
     const fixture = TestBed.createComponent(GoogleButtonComponent);
     for (const [name, value] of Object.entries(inputs)) {
         fixture.componentRef.setInput(name, value);
@@ -47,12 +47,9 @@ describe("GoogleButtonComponent", () => {
         expect(pressed).not.toHaveBeenCalled();
     });
 
-    it("con un formulario es su botón de envío y no emite aparte", () => {
-        const { button, pressed } = setup({ form: "f" });
-        expect(button.type).toBe("submit");
-        expect(button.getAttribute("form")).toBe("f");
-        button.click();
-        expect(pressed).not.toHaveBeenCalled();
+    it("admite el texto del registro", () => {
+        const { button } = setup({ label: "Registrarse con Google" });
+        expect(button.textContent.trim()).toBe("Registrarse con Google");
     });
 
     it("colores, medidas y letra de la guía en claro y oscuro, sin recursos externos", () => {
