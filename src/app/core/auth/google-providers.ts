@@ -14,6 +14,7 @@ export class GoogleProviders {
     private readonly storage = inject(HINT_STORAGE);
     private readonly state = signal(this.remembered());
     private inflight: Promise<void> | null = null;
+    private answered = false;
 
     // Con el servidor dormido manda la última respuesta conocida.
     readonly available = this.state.asReadonly();
@@ -23,6 +24,14 @@ export class GoogleProviders {
             this.inflight = null;
         });
         return this.inflight;
+    }
+
+    // El recuerdo puede estar desfasado: antes de salir de la página hace falta una respuesta de ahora.
+    async confirm(): Promise<boolean> {
+        if (!this.answered) {
+            await this.load();
+        }
+        return this.state();
     }
 
     private async fetch(): Promise<void> {
@@ -50,6 +59,7 @@ export class GoogleProviders {
     }
 
     private remember(available: boolean): void {
+        this.answered = true;
         this.state.set(available);
         try {
             this.storage?.setItem(GOOGLE_AVAILABLE_KEY, available ? "1" : "0");

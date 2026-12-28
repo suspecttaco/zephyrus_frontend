@@ -58,6 +58,17 @@
     animation: zx-fade-in var(--zx-duration-base) var(--zx-ease-enter) backwards;
 }
 
+/* Lo que aparece a mitad de un formulario se abre en alto para que lo de abajo no salte. */
+.zx-reveal {
+    display: grid;
+    animation: zx-reveal var(--zx-duration-base) var(--zx-ease-standard) backwards;
+}
+
+.zx-reveal > * {
+    min-height: 0;
+    animation: zx-reveal-clip var(--zx-duration-base) backwards;
+}
+
 details[open] > .zx-details-body {
     animation: zx-fade-in var(--zx-duration-base) var(--zx-ease-enter) backwards;
 }
@@ -233,6 +244,27 @@ details[open] > .zx-details-body {
     }
 }
 
+/* El margen negativo compensa el hueco del formulario, que si no aparecería de golpe. */
+@keyframes zx-reveal {
+    from {
+        grid-template-rows: 0fr;
+        margin-top: calc(-1 * var(--spacing-gutter-md, 1rem));
+        opacity: 0;
+    }
+    to {
+        grid-template-rows: 1fr;
+        opacity: 1;
+    }
+}
+
+/* clip y no hidden: enfocar el campo no debe desplazar la caja mientras se abre. */
+@keyframes zx-reveal-clip {
+    from,
+    to {
+        overflow: clip;
+    }
+}
+
 @keyframes zx-error-in {
     from {
         opacity: 0;
@@ -286,6 +318,8 @@ details[open] > .zx-details-body {
         transition: none !important;
     }
 
+    .zx-reveal,
+    .zx-reveal > *,
     .zx-skeleton-block,
     .zx-bar-fill,
     .zx-field-shake {

@@ -634,6 +634,31 @@ describe("DeleteAccountPageComponent: cuenta sin contraseña", () => {
         expect(request.request.body).toEqual({ code: "123456" });
     });
 
+    it("si la contraseña se creó en otro dispositivo, el 422 hace aparecer su campo con el mensaje", async () => {
+        const methods = fakeAuthMethods(WITHOUT_PASSWORD);
+        const context = await mount(VERIFIED, true, methods);
+        const { el, load, submit, text, fail } = context;
+        await load();
+        await submit();
+        await fail(CODE, 422, "unprocessable_entity", [
+            { field: "currentPassword", message: "x", reason: "current_password_required" },
+        ]);
+        expect(methods.passwordSaved).toHaveBeenCalledTimes(1);
+        expect(queryInput(el, PASSWORD).getAttribute("aria-invalid")).toBe("true");
+        expect(text()).toContain("Escribe tu contraseña actual.");
+    });
+
+    it("el código y la contraseña se abren dentro de un contenedor que crece", async () => {
+        const context = await mount();
+        const { el, load, submit, password, reply } = context;
+        await load();
+        expect(el.querySelector("zx-reveal zx-password-field")).not.toBeNull();
+        password();
+        await submit();
+        await reply(CODE, 202);
+        expect(el.querySelector("zx-reveal.zx-reveal > div > zx-email-code-field")).not.toBeNull();
+    });
+
     it("sin envío de correo queda deshabilitada y no pide nada", async () => {
         const context = await mount(VERIFIED, true, fakeAuthMethods({ ...WITHOUT_PASSWORD, codeRequired: false }));
         const { load, submit, http, text, button } = context;

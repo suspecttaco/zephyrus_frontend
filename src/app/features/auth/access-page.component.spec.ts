@@ -467,6 +467,16 @@ describe("AccessPageComponent: Google", () => {
         expect(announced).toBe(role === "status" ? text : "");
     });
 
+    it("quita el aviso de Google de la URL sin ocultarlo, también al cambiar de pestaña", async () => {
+        const { el, harness, router, tabs } = await setup("/acceso?retorno=%2Fcuentas&aviso=google-cancelado");
+        await harness.fixture.whenStable();
+        expect(router.url).toBe("/acceso?retorno=%2Fcuentas");
+        tabs()[1]?.click();
+        await harness.fixture.whenStable();
+        expect(router.url).toBe("/acceso?retorno=%2Fcuentas&modo=registro");
+        expect(query(el, "#acceso-card zx-alert").textContent).toContain("Cancelaste el acceso con Google.");
+    });
+
     it.each(["google-otro", "google-toString", "cancelado"])(
         "un aviso desconocido (%s) no muestra nada",
         async (aviso) => {

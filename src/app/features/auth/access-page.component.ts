@@ -226,8 +226,13 @@ export class AccessPageComponent {
         const direction = this.direction();
         return direction ? `zx-pane zx-pane-in-${direction}` : "zx-pane";
     });
+    // El aviso se conserva aunque se quite de la URL: recargar no debe repetirlo.
+    private readonly arrived = linkedSignal<string | null, ReturnType<typeof googleNotice>>({
+        source: () => this.params().get("aviso"),
+        computation: (aviso, previous) => (aviso === null ? (previous?.value ?? null) : googleNotice(aviso)),
+    });
     protected readonly notice = computed(() => {
-        const external = googleNotice(this.params().get("aviso"));
+        const external = this.arrived();
         if (external) {
             return external;
         }
@@ -254,9 +259,17 @@ export class AccessPageComponent {
         // En móvil el formulario queda bajo la propuesta: al llegar ya en «Crear cuenta» se desplaza hasta él.
         afterNextRender(() => {
             // La región ya está en la página al recibir el texto: así se lee. Los errores ya son «alert».
-            const arrival = googleNotice(this.params().get("aviso"));
+            const arrival = this.arrived();
             if (arrival && arrival.variant !== "error") {
                 this.announcement.set(arrival.text);
+            }
+            if (arrival) {
+                void this.router.navigate([], {
+                    relativeTo: this.route,
+                    queryParams: { aviso: null },
+                    queryParamsHandling: "merge",
+                    replaceUrl: true,
+                });
             }
             if (this.phone() && this.mode() !== "login") {
                 showCard();
@@ -296,9 +309,12 @@ export class AccessPageComponent {
     }
 
     private go(mode: AccessMode): Promise<boolean> {
+        if (mode === "recover") {
+            this.arrived.set(null);
+        }
         return this.router.navigate([], {
             relativeTo: this.route,
-            queryParams: { modo: QUERY[mode], ...(mode === "recover" ? { motivo: null, aviso: null } : {}) },
+            queryParams: { modo: QUERY[mode], ...(mode === "recover" ? { motivo: null } : {}) },
             queryParamsHandling: "merge",
             replaceUrl: true,
         });

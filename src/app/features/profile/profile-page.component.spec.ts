@@ -10,6 +10,7 @@ import { NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { ProfilePageComponent } from "./profile-page.component";
 import { queryButton, queryInput } from "@app/testing/dom";
 import { fakeAuthMethods, WITHOUT_PASSWORD } from "@app/testing/auth-methods";
+import { fakeGoogle } from "@app/testing/google";
 
 const USER: SessionUser = {
     id: "1",
@@ -46,6 +47,7 @@ function setup(user: SessionUser = USER, storage = new FakeStorage(), methods = 
             { provide: NOW, useValue: () => new Date("2026-12-05T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
             methods.provider,
+            ...fakeGoogle(true).providers,
         ],
     });
     const fixture = TestBed.createComponent(ProfilePageComponent);
@@ -259,6 +261,11 @@ describe("ProfilePageComponent: acceso de la cuenta", () => {
         const { el } = setup(USER, new FakeStorage(), methods);
         expect(methods.load).toHaveBeenCalled();
         expect(security(el)?.querySelector("a")?.textContent.replace("lock_reset", "").trim()).toBe(label);
+    });
+
+    it("«Seguridad» incluye Google junto a la contraseña", () => {
+        const { el } = setup();
+        expect(security(el)?.querySelector("zx-google-section")?.textContent).toContain("Vincular Google");
     });
 
     it("cambia a «Cambiar contraseña» sin recrear el enlace", () => {

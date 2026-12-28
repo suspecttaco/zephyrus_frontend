@@ -101,15 +101,24 @@ test.describe("marca Zaldeo", () => {
         expect(Array.from({ length: count }, (_, entry) => ico.readUInt8(6 + entry * 16))).toEqual([16, 32, 48]);
     });
 
-    for (const [path, title] of [
-        ["/privacidad.html", "Política de privacidad · Zaldeo"],
-        ["/terminos.html", "Condiciones del servicio · Zaldeo"],
+    test("la política de privacidad explica el acceso con Google y su cookie", async ({ page }) => {
+        await page.goto("/privacidad.html");
+        const body = page.locator("body");
+        await expect(body).toContainText(
+            "Si entras con Google, Zaldeo recibe de Google tu nombre, tu correo, si está verificado y un identificador de tu cuenta de Google. Solo se usan para crear o abrir tu cuenta: no se pide acceso a tu correo, contactos ni archivos, y Zaldeo no guarda claves de Google. Puedes desvincularlo desde tu Perfil y se borra al eliminar tu cuenta.",
+        );
+        await expect(body).toContainText("Al entrar con Google se usa además una cookie temporal de 10 minutos.");
+    });
+
+    for (const [path, title, updated] of [
+        ["/privacidad.html", "Política de privacidad · Zaldeo", "27"],
+        ["/terminos.html", "Condiciones del servicio · Zaldeo", "26"],
     ] as const) {
         test(`${path} lleva la marca y la fecha de la última actualización`, async ({ page }) => {
             await page.goto(path);
             await expect(page).toHaveTitle(title);
             const body = page.locator("body");
-            await expect(body).toContainText("Última actualización: 26 de diciembre de 2026.");
+            await expect(body).toContainText(`Última actualización: ${updated} de diciembre de 2026.`);
             await expect(body).toContainText("Volver a Zaldeo");
             await expect(body).not.toContainText("Zephyrus");
         });

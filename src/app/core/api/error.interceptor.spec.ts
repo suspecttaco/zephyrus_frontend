@@ -120,6 +120,7 @@ describe("toApiError", () => {
         "current_password_required",
         "current_password_incorrect",
         "email_code_unavailable",
+        "password_required_to_unlink",
     ])("conserva la causa de cuenta %s", (reason) => {
         const error = toApiError(
             httpError(422, backendBody("unprocessable_entity", [{ field: "token", reason, message: "m" }])),

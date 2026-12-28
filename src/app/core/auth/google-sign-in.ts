@@ -2,6 +2,7 @@ import { Injectable, inject } from "@angular/core";
 import { API_BASE_URL } from "@app/core/api";
 import { ServerWake } from "@app/core/connection";
 import { EXTERNAL_NAVIGATION } from "./external-navigation";
+import { GoogleProviders } from "./google-providers";
 import { safeReturnUrl } from "./return-url";
 import { SessionHint } from "./session-hint";
 import { STORAGE } from "./session-store";
@@ -18,6 +19,7 @@ export interface GoogleFlow {
 export class GoogleSignIn {
     private readonly wake = inject(ServerWake);
     private readonly hint = inject(SessionHint);
+    private readonly providers = inject(GoogleProviders);
     private readonly storage = inject(STORAGE);
     private readonly navigate = inject(EXTERNAL_NAVIGATION);
     private readonly url = `${inject(API_BASE_URL)}/auth/google/start`;
@@ -27,7 +29,8 @@ export class GoogleSignIn {
         if (!(await this.wake.ensureAwake())) {
             return false;
         }
-        if (stillWanted()) {
+        // Con Google desactivado la salida acabaría en el 404 de la API.
+        if ((await this.providers.confirm()) && stillWanted()) {
             this.save({ ...flow, retorno: safeReturnUrl(flow.retorno) });
             // Con el marcador anterior, el arranque de la vuelta revocaría la cookie recién emitida.
             this.hint.clear();

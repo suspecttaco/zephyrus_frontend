@@ -528,6 +528,14 @@ describe("ChangePasswordDialogComponent: cuenta sin contraseña", () => {
         expect(button().getAttribute("aria-disabled")).toBe("true");
     });
 
+    it("el campo del código se abre dentro de un contenedor que crece", async () => {
+        const { el, type, submit, answerCode } = setup(VERIFIED, fakeAuthMethods(WITHOUT_PASSWORD));
+        type("new-password", "nueva-clave-1");
+        await submit();
+        await answerCode(202);
+        expect(el.querySelector("zx-reveal.zx-reveal > div > zx-email-code-field")).not.toBeNull();
+    });
+
     it("con correo sin confirmar muestra el aviso con reenvío", () => {
         const { el, text } = setup({ ...USER, emailVerified: false }, fakeAuthMethods(WITHOUT_PASSWORD));
         expect(text()).toContain("primero confirma tu correo ana@example.com");

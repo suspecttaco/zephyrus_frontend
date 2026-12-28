@@ -217,8 +217,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Retorno de Google: abre la sesión y vuelve a la aplicación
-         * @description Siempre redirige a APP_PUBLIC_URL/acceso/google: con resultado=ok (y nuevo=1 si creó la cuenta) fija zx_refresh; si no, error=cancelado, sesion_expirada, google_fallo, correo_no_verificado, cuenta_existente, cuenta_ya_vinculada o demasiados_intentos. Límite: GOOGLE_AUTH_RATE_LIMIT_IP_MAX retornos (30) por IP cada 15 minutos. 404 si Google no está configurado. Borra zx_google.
+         * Retorno de Google: abre la sesión o vincula la cuenta y vuelve a la aplicación
+         * @description Siempre redirige a la aplicación. Al entrar va a APP_PUBLIC_URL/acceso/google: con resultado=ok (y nuevo=1 si creó la cuenta) fija zx_refresh; si no, error=cancelado, sesion_expirada, google_fallo, correo_no_verificado, cuenta_existente, cuenta_ya_vinculada o demasiados_intentos. Si el flujo lo inició POST /auth/google/link va a APP_PUBLIC_URL/perfil?google= con los valores de esa ruta. Límite: GOOGLE_AUTH_RATE_LIMIT_IP_MAX retornos (30) por IP cada 15 minutos. 404 si Google no está configurado. Borra zx_google.
          */
         get: operations["completeGoogleSignIn"];
         put?: never;
@@ -240,6 +240,46 @@ export interface paths {
         get: operations["getAuthMethods"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/google/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empezar a vincular Google a la cuenta propia
+         * @description Exige el correo confirmado (422 email_not_verified) y la contraseña actual (422 current_password_incorrect, con el mismo freno que el inicio de sesión). 409 si la cuenta ya tiene Google, 404 si Google no está configurado. Responde la URL a la que la aplicación debe navegar y fija la cookie zx_google ligada a esta sesión. El retorno vuelve a APP_PUBLIC_URL/perfil?google=vinculada, google_en_uso, sesion_no_valida, cuenta_ya_vinculada, cancelado, google_fallo, correo_no_verificado o demasiados_intentos; no abre ni cambia sesiones.
+         */
+        post: operations["startGoogleLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/google/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Desvincular Google de la cuenta propia
+         * @description Exige la contraseña actual (422 current_password_required o current_password_incorrect). Una cuenta sin contraseña responde 422 password_required_to_unlink: primero tiene que crear una. Sin Google vinculado responde 204 sin efectos. No cierra sesiones.
+         */
+        post: operations["unlinkGoogle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5334,6 +5374,10 @@ export interface components {
         AuthProviders: {
             google: boolean;
         };
+        GoogleAuthorization: {
+            /** Format: uri */
+            authorizationUrl: string;
+        };
         AuthMethods: {
             hasPassword: boolean;
             /** @description true si las acciones delicadas piden código. */
@@ -5458,7 +5502,7 @@ export interface components {
                      * @description Causa del 422 en las escrituras de gastos, en los flujos de la cuenta y en el alta de miembros por correo (member_not_addable); en el 409 del borrado de cuenta, qué lo impide.
                      * @enum {string}
                      */
-                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "user_not_found" | "email_not_verified" | "last_system_admin" | "last_group_admin";
+                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "password_required_to_unlink" | "user_not_found" | "email_not_verified" | "last_system_admin" | "last_group_admin";
                 }[];
             };
         };
@@ -6046,6 +6090,80 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    startGoogleLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    currentPassword: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Navegar a Google */
+            200: {
+                headers: {
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleAuthorization"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    unlinkGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    currentPassword?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Google desvinculado */
+            204: {
+                headers: {
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
     };

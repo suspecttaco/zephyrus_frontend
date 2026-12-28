@@ -14,6 +14,7 @@ import {
     SkeletonComponent,
     ToastService,
 } from "@app/shared";
+import { GoogleSectionComponent } from "./google-section.component";
 import { PreferencesSectionComponent } from "./preferences-section.component";
 import { ProfileFormComponent } from "./profile-form.component";
 import { ProfileSectionComponent } from "./profile-section.component";
@@ -27,6 +28,7 @@ import { PROFILE_TEXTS } from "./profile-texts";
         DatePipe,
         EmailStatusComponent,
         ErrorStateComponent,
+        GoogleSectionComponent,
         LegalLinksComponent,
         PreferencesSectionComponent,
         ProfileFormComponent,
@@ -107,6 +109,7 @@ import { PROFILE_TEXTS } from "./profile-texts";
                 } @else {
                     <zx-skeleton [rows]="1" [label]="account.methodsLoading" />
                 }
+                <zx-google-section />
             </zx-profile-section>
 
             <zx-profile-section [title]="texts.session" [tight]="true">

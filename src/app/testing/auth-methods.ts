@@ -16,11 +16,10 @@ export function fakeAuthMethods(initial: AuthMethods | null = WITH_PASSWORD) {
     const passwordSaved = vi.fn(() => {
         methods.update((value) => value && { ...value, hasPassword: true });
     });
-    return {
-        methods,
-        error,
-        load,
-        passwordSaved,
-        provider: { provide: AuthMethodsStore, useValue: { methods, error, load, passwordSaved } },
-    };
+    const googleUnlinked = vi.fn(() => {
+        methods.update((value) => value && { ...value, google: null });
+    });
+    const refresh = vi.fn(() => Promise.resolve());
+    const store = { methods, error, load, refresh, passwordSaved, googleUnlinked };
+    return { ...store, provider: { provide: AuthMethodsStore, useValue: store } };
 }

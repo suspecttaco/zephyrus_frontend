@@ -16,7 +16,7 @@ import { disabled, form, FormField, required, submit } from "@angular/forms/sign
 import { Router } from "@angular/router";
 import { ApiClient, ApiError, describeApiError, toApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import type { AuthMethods } from "@app/core/auth/auth-methods";
+import { AuthMethodsStore, type AuthMethods } from "@app/core/auth/auth-methods";
 import { accountRejectionOf } from "@app/shared/account/account-rejection-of";
 import { ACCOUNT_TEXTS, PASSWORD_MESSAGES } from "@app/shared/account/account-texts";
 import { injectCodeStep, requireCode } from "@app/shared/account/email-code/code-step";
@@ -31,6 +31,7 @@ import { ButtonComponent } from "@app/shared/button/button.component";
 import { Countdown } from "@app/shared/countdown/countdown";
 import { ConfirmDialogService } from "@app/shared/dialog/confirm-dialog.service";
 import { PasswordFieldComponent } from "@app/shared/form-field/password-field.component";
+import { RevealComponent } from "@app/shared/motion/reveal.component";
 import { bindServerErrors } from "@app/shared/form-field/server-errors";
 import { leaveItem } from "@app/shared/overlay/pane-animation";
 import { firstValueFrom, timeout, TimeoutError } from "rxjs";
@@ -52,6 +53,7 @@ const DEFAULT_RETRY_SECONDS = 60;
         FormField,
         PasswordFieldComponent,
         ResendVerificationComponent,
+        RevealComponent,
     ],
     providers: [EmailCodeRequest],
     host: { class: "block" },
@@ -91,27 +93,28 @@ const DEFAULT_RETRY_SECONDS = 60;
                         <zx-alert class="zx-content-in" variant="error">{{ account.codeUnavailable }}</zx-alert>
                     }
                     @if (methods().hasPassword) {
-                        <zx-password-field
-                            class="zx-content-in"
-                            [label]="account.currentPassword"
-                            autocomplete="current-password"
-                            [formField]="deleteForm.currentPassword"
-                        />
+                        <zx-reveal>
+                            <zx-password-field
+                                [label]="account.currentPassword"
+                                autocomplete="current-password"
+                                [formField]="deleteForm.currentPassword"
+                            />
+                        </zx-reveal>
                     }
                     @if (code.active()) {
-                        <zx-email-code-field
-                            class="zx-content-in"
-                            [label]="codeTexts.label"
-                            [email]="email()"
-                            [cooldown]="step.cooldown()"
-                            [sent]="code.sent()"
-                            [sending]="code.sending()"
-                            [error]="code.resendError()"
-                            [announcement]="code.announcement()"
-                            [formField]="deleteForm.code"
-                            (resend)="step.resend()"
-                            (animate.leave)="leave($event)"
-                        />
+                        <zx-reveal (animate.leave)="leave($event)">
+                            <zx-email-code-field
+                                [label]="codeTexts.label"
+                                [email]="email()"
+                                [cooldown]="step.cooldown()"
+                                [sent]="code.sent()"
+                                [sending]="code.sending()"
+                                [error]="code.resendError()"
+                                [announcement]="code.announcement()"
+                                [formField]="deleteForm.code"
+                                (resend)="step.resend()"
+                            />
+                        </zx-reveal>
                     } @else if (needsCode() && !unavailable()) {
                         <zx-email-code-wait [cooldown]="step.cooldown()" [offer]="true" (opened)="step.show()" />
                     }
@@ -144,6 +147,7 @@ export class DeleteAccountFormComponent {
         read: ElementRef,
     });
     protected readonly code = inject(EmailCodeRequest);
+    private readonly store = inject(AuthMethodsStore);
 
     readonly codeRequired = input.required<boolean>();
     readonly methods = input.required<AuthMethods>();
@@ -317,6 +321,10 @@ export class DeleteAccountFormComponent {
         const reason = accountRejectionOf(error);
         const password = currentPasswordProblem(reason);
         if (password !== null) {
+            // La contraseña se creó en otro dispositivo: sin releer los métodos no hay campo donde mostrarlo.
+            if (!this.methods().hasPassword) {
+                this.store.passwordSaved();
+            }
             return [{ kind: "server", fieldTree: this.deleteForm.currentPassword, message: password }];
         }
         if (reason === "email_not_verified") {

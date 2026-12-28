@@ -58,13 +58,25 @@ export class AuthMethodsStore {
     }
 
     passwordSaved(): void {
+        this.patch({ hasPassword: true });
+    }
+
+    googleUnlinked(): void {
+        this.patch({ google: null });
+    }
+
+    // Una lectura en marcha es anterior al cambio.
+    refresh(): Promise<void> {
+        this.inflight = null;
+        return this.load();
+    }
+
+    private patch(change: Partial<AuthMethods>): void {
         const entry = this.current();
         if (entry?.methods) {
-            this.entry.set({ ...entry, methods: { ...entry.methods, hasPassword: true } });
+            this.entry.set({ ...entry, methods: { ...entry.methods, ...change } });
         }
-        // Una lectura en marcha es anterior al cambio.
-        this.inflight = null;
-        void this.load();
+        void this.refresh();
     }
 
     private async fetch(userId: string): Promise<void> {

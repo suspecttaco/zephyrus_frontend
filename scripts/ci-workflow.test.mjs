@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
 const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+const playwright = readFileSync(new URL("../playwright.config.ts", import.meta.url), "utf8");
 const code = workflow
     .split("\n")
     .filter((line) => !line.trim().startsWith("#"))
@@ -62,6 +63,12 @@ describe("ci.yml", () => {
         assert.match(code, /^ {2}BACKEND_REF: [0-9a-f]{40}$/m);
         assert.equal([...code.matchAll(/ref: \$\{\{ env\.BACKEND_REF \}\}/g)].length, 2);
         assert.equal([...code.matchAll(/repository: \$\{\{ env\.BACKEND_REPOSITORY \}\}/g)].length, 2);
+    });
+
+    test("e2e arranca el doble de Google del backend y apunta la API a él", () => {
+        assert.match(playwright, /command: "npm run google:fake",\n\s+cwd: backendDir,/);
+        assert.match(playwright, /GOOGLE_AUTH_ISSUER_URL: googleIssuer,/);
+        assert.doesNotMatch(jobs()["e2e"], /GOOGLE_/);
     });
 
     test("no usa pgrep ni pkill", () => {

@@ -6,7 +6,7 @@ import { GoogleButtonComponent } from "./google-button.component";
 
 const css = readFileSync("src/app/shared/google-button/google-button.component.css", "utf8");
 
-function setup(inputs: { loading?: boolean; blocked?: boolean } = {}) {
+function setup(inputs: { loading?: boolean; blocked?: boolean; form?: string } = {}) {
     const fixture = TestBed.createComponent(GoogleButtonComponent);
     for (const [name, value] of Object.entries(inputs)) {
         fixture.componentRef.setInput(name, value);
@@ -43,6 +43,14 @@ describe("GoogleButtonComponent", () => {
     it("bloqueado conserva el texto y no emite", () => {
         const { button, pressed } = setup({ blocked: true });
         expect(button.textContent.trim()).toBe("Continuar con Google");
+        button.click();
+        expect(pressed).not.toHaveBeenCalled();
+    });
+
+    it("con un formulario es su botón de envío y no emite aparte", () => {
+        const { button, pressed } = setup({ form: "f" });
+        expect(button.type).toBe("submit");
+        expect(button.getAttribute("form")).toBe("f");
         button.click();
         expect(pressed).not.toHaveBeenCalled();
     });

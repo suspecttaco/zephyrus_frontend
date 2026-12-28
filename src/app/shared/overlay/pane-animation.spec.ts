@@ -47,6 +47,14 @@ describe("leavePane", () => {
 });
 
 describe("leaveItem", () => {
+    it("retira la apertura en alto para que gane la animación de salida", () => {
+        const target = document.createElement("div");
+        target.classList.add("zx-reveal");
+        leaveItem({ target, animationComplete: vi.fn() });
+        expect(target.classList.contains("zx-reveal")).toBe(false);
+        expect(target.classList.contains("zx-item-out")).toBe(true);
+    });
+
     it("quita la clase de entrada para que mande la de salida", () => {
         const { target, event } = leaving();
         target.classList.add("zx-content-in");

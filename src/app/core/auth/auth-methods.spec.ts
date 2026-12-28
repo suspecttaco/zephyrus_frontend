@@ -80,6 +80,28 @@ describe("AuthMethodsStore", () => {
         expect(store.methods()).toBeNull();
     });
 
+    it("al desvincular quita Google al momento y vuelve a leer", async () => {
+        const { store, http } = setup();
+        const first = store.load();
+        http.expectOne(URL).flush(WITHOUT_PASSWORD);
+        await first;
+        store.googleUnlinked();
+        expect(store.methods()?.google).toBeNull();
+        http.expectOne(URL).flush(WITH_PASSWORD);
+    });
+
+    it("refrescar descarta la lectura en marcha, que es anterior al cambio", async () => {
+        const { store, http } = setup();
+        void store.load();
+        const stale = http.expectOne(URL);
+        const fresh = store.refresh();
+        http.expectOne(URL).flush(WITHOUT_PASSWORD);
+        await fresh;
+        stale.flush(WITH_PASSWORD);
+        await Promise.resolve();
+        expect(store.methods()).toEqual(WITHOUT_PASSWORD);
+    });
+
     it("sin sesión no pide nada", async () => {
         const { store, http, auth } = setup();
         auth.user.set(null);

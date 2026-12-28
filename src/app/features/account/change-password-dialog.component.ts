@@ -8,6 +8,7 @@ import { AlertComponent } from "@app/shared/alert/alert.component";
 import { buttonClasses, ButtonComponent } from "@app/shared/button/button.component";
 import { Countdown } from "@app/shared/countdown/countdown";
 import { PasswordFieldComponent } from "@app/shared/form-field/password-field.component";
+import { RevealComponent } from "@app/shared/motion/reveal.component";
 import { leaveItem } from "@app/shared/overlay/pane-animation";
 import { bindServerErrors } from "@app/shared/form-field/server-errors";
 import { ModalFrameComponent } from "@app/shared/modal/modal-frame.component";
@@ -47,6 +48,7 @@ const DEFAULT_RETRY_SECONDS = 60;
         ModalFrameComponent,
         PasswordFieldComponent,
         ResendVerificationComponent,
+        RevealComponent,
         SkeletonComponent,
     ],
     providers: [EmailCodeRequest],
@@ -112,19 +114,19 @@ const DEFAULT_RETRY_SECONDS = 60;
                         [formField]="passwordForm.newPassword"
                     />
                     @if (code.active()) {
-                        <zx-email-code-field
-                            class="zx-content-in"
-                            [label]="codeTexts.label"
-                            [email]="email()"
-                            [cooldown]="step.cooldown()"
-                            [sent]="code.sent()"
-                            [sending]="code.sending()"
-                            [error]="code.resendError()"
-                            [announcement]="code.announcement()"
-                            [formField]="passwordForm.code"
-                            (resend)="step.resend()"
-                            (animate.leave)="leave($event)"
-                        />
+                        <zx-reveal (animate.leave)="leave($event)">
+                            <zx-email-code-field
+                                [label]="codeTexts.label"
+                                [email]="email()"
+                                [cooldown]="step.cooldown()"
+                                [sent]="code.sent()"
+                                [sending]="code.sending()"
+                                [error]="code.resendError()"
+                                [announcement]="code.announcement()"
+                                [formField]="passwordForm.code"
+                                (resend)="step.resend()"
+                            />
+                        </zx-reveal>
                     } @else {
                         <zx-email-code-wait [cooldown]="step.cooldown()" [offer]="true" (opened)="step.show()" />
                     }

@@ -365,6 +365,21 @@ describe("LoginFormComponent", () => {
 });
 
 describe("LoginFormComponent: Google", () => {
+    it("si al pulsar resulta que Google se desactivó, quita el botón y libera el principal", async () => {
+        const google = fakeGoogle(true);
+        google.start.mockImplementation(() => {
+            google.available.set(false);
+            return Promise.resolve(true);
+        });
+        const { el, fixture } = setup(google);
+        googleButton(el)?.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const submit = el.querySelector("button[type=submit]");
+        expect(submit?.getAttribute("aria-disabled")).not.toBe("true");
+        expect(el.textContent).not.toContain("Abriendo Google…");
+    });
+
     const googleButton = (el: HTMLElement) => el.querySelector<HTMLButtonElement>("zx-google-button button");
 
     it("sin Google no hay botón, separador ni frase añadida al error", async () => {

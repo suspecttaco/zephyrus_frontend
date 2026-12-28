@@ -467,6 +467,13 @@ describe("ProfileFormComponent", () => {
         }
     });
 
+    it("la contraseña y el código se abren dentro de contenedores que crecen", async () => {
+        const ctx = await toCodeStep();
+        expect(ctx.el.querySelector("zx-reveal.zx-reveal > div > zx-password-field")).not.toBeNull();
+        await answerCode(ctx, 202);
+        expect(ctx.el.querySelector("zx-reveal.zx-reveal > div > zx-email-code-field")).not.toBeNull();
+    });
+
     it("429 al pedir bloquea «Continuar» con la espera y «Ya tengo un código» abre el paso 2", async () => {
         const ctx = await toCodeStep();
         ctx.http

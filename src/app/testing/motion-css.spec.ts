@@ -78,9 +78,19 @@ describe("motion.css", () => {
     });
 
     it("solo anima transform y opacity: ninguna regla de keyframes toca width, height, top ni left", () => {
-        const keyframes = [...BASE.matchAll(/@keyframes[\s\S]*?\n\}/g)].map((match) => match[0]).join("\n");
+        // Única excepción, decidida el 27 dic: lo que aparece a mitad de un formulario se abre en alto (zx-reveal).
+        const keyframes = [...BASE.matchAll(/@keyframes[\s\S]*?\n\}/g)]
+            .map((match) => match[0])
+            .filter((frames) => !frames.startsWith("@keyframes zx-reveal {"))
+            .join("\n");
         expect(keyframes).not.toMatch(/\b(width|height|top|left)\s*:/);
         expect(keyframes).toMatch(/transform|opacity/);
+    });
+
+    it("zx-reveal, la excepción, solo abre la fila, compensa el hueco y funde", () => {
+        const frames = /@keyframes zx-reveal \{([\s\S]*?)\n\}/.exec(BASE)?.[1] ?? "";
+        const animated = new Set([...frames.matchAll(/^\s*([a-z-]+):/gm)].map((match) => match[1]));
+        expect([...animated].sort()).toEqual(["grid-template-rows", "margin-top", "opacity"]);
     });
 
     it("zx-value-flash solo anima background-color con duración tokenizada y se acorta con movimiento reducido", () => {

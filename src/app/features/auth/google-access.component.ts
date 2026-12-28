@@ -56,8 +56,14 @@ export class GoogleAccessComponent {
         this.leaving.set(true);
         const flow = { remember: this.remember(), retorno: this.returnTo(), modo: this.mode() };
         const reached = await this.google.start(flow, () => !this.destroyed);
-        if (!reached && !this.destroyed) {
+        if (this.destroyed) {
+            return;
+        }
+        if (!reached) {
             this.failed.set(true);
+        }
+        // Sin Google el bloque desaparece y no debe dejar bloqueado el botón principal.
+        if (!reached || !this.available()) {
             this.leaving.set(false);
         }
     }

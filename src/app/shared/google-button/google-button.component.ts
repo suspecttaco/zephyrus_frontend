@@ -8,11 +8,12 @@ export const GOOGLE_BUTTON_TEXTS = { label: "Continuar con Google", loading: "Ab
     styleUrl: "./google-button.component.css",
     template: `
         <button
-            type="button"
+            [attr.type]="form() ? 'submit' : 'button'"
+            [attr.form]="form()"
             class="transition-[box-shadow,opacity] duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.98] motion-reduce:active:scale-100"
             [attr.aria-busy]="loading() ? true : null"
             [attr.aria-disabled]="inert() ? true : null"
-            (click)="press()"
+            (click)="press($event)"
         >
             @if (loading()) {
                 <span
@@ -32,12 +33,16 @@ export class GoogleButtonComponent {
     readonly loading = input(false);
     readonly blocked = input(false);
     readonly pressed = output();
+    // Con un formulario es su botón de envío: Intro en un campo vale lo mismo que pulsarlo.
+    readonly form = input<string | null>(null);
 
     protected readonly texts = GOOGLE_BUTTON_TEXTS;
     protected readonly inert = computed(() => this.loading() || this.blocked());
 
-    protected press(): void {
-        if (!this.inert()) {
+    protected press(event: Event): void {
+        if (this.inert()) {
+            event.preventDefault();
+        } else if (this.form() === null) {
             this.pressed.emit();
         }
     }

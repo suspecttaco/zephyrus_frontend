@@ -54,6 +54,16 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/account/change-password.routes"),
             },
             {
+                path: "vincular-google",
+                outlet: "modal",
+                loadChildren: () => import("@app/features/account/google/link-google.routes"),
+            },
+            {
+                path: "desvincular-google",
+                outlet: "modal",
+                loadChildren: () => import("@app/features/account/google/unlink-google.routes"),
+            },
+            {
                 path: "prestamo",
                 outlet: "modal",
                 loadChildren: () => import("@app/features/accounts/loans-investments/loan-modal.routes"),

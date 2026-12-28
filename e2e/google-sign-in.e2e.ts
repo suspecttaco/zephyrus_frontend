@@ -81,7 +81,7 @@ test.describe("entrar y registrarse con Google", () => {
     test("cancelar vuelve a la misma pestaña con el retorno y el aviso anunciado", async ({ page }) => {
         await page.goto("/acceso?modo=registro&retorno=%2Fcuentas");
         await continueWithGoogle(page, newGoogleAccount(), "Cancelar");
-        await expect(page).toHaveURL("/acceso?modo=registro&retorno=%2Fcuentas&aviso=google-cancelado");
+        await expect(page).toHaveURL("/acceso?modo=registro&retorno=%2Fcuentas");
         await expect(notice(page)).toContainText("Cancelaste el acceso con Google.");
         await expect(page.getByTestId("access-announcement")).toHaveText("Cancelaste el acceso con Google.");
         await expect(page.getByRole("tab", { name: "Crear cuenta" })).toHaveAttribute("aria-selected", "true");
@@ -95,7 +95,7 @@ test.describe("entrar y registrarse con Google", () => {
         await registerViaApi(request, { ...newUser(), email: account.email });
         await page.goto("/acceso?modo=registro");
         await continueWithGoogle(page, account);
-        await expect(page).toHaveURL("/acceso?aviso=google-cuenta_existente");
+        await expect(page).toHaveURL("/acceso");
         await expect(notice(page)).toContainText("Ya existe una cuenta con ese correo.");
         await expect(page.getByRole("tab", { name: "Iniciar sesión" })).toHaveAttribute("aria-selected", "true");
         expect(await storedSession(page)).toBeNull();

@@ -22,6 +22,7 @@ import { EmailCodeRequest } from "@app/shared/account/email-code/email-code-requ
 import { CODE_MESSAGES, CODE_TEXTS, currentPasswordProblem } from "@app/shared/account/email-code/email-code-texts";
 import { EmailCodeWaitComponent } from "@app/shared/account/email-code/email-code-wait.component";
 import { EmailNotVerifiedComponent } from "@app/shared/account/email-code/email-not-verified.component";
+import { RevealComponent } from "@app/shared/motion/reveal.component";
 import { leaveItem } from "@app/shared/overlay/pane-animation";
 import {
     AlertComponent,
@@ -57,6 +58,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
         ErrorStateComponent,
         FormField,
         PasswordFieldComponent,
+        RevealComponent,
         SkeletonComponent,
         TextFieldComponent,
     ],
@@ -84,29 +86,29 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         }}</zx-alert>
                     } @else {
                         @if (hasPassword()) {
-                            <zx-password-field
-                                class="zx-content-in"
-                                [label]="account.currentPassword"
-                                [hint]="account.currentPasswordHint"
-                                autocomplete="current-password"
-                                [formField]="profileForm.currentPassword"
-                                (animate.leave)="leave($event)"
-                            />
+                            <zx-reveal (animate.leave)="leave($event)">
+                                <zx-password-field
+                                    [label]="account.currentPassword"
+                                    [hint]="account.currentPasswordHint"
+                                    autocomplete="current-password"
+                                    [formField]="profileForm.currentPassword"
+                                />
+                            </zx-reveal>
                         }
                         @if (code.active()) {
-                            <zx-email-code-field
-                                class="zx-content-in"
-                                [label]="codeTexts.label"
-                                [email]="currentEmail()"
-                                [cooldown]="step.cooldown()"
-                                [sent]="code.sent()"
-                                [sending]="code.sending()"
-                                [error]="code.resendError()"
-                                [announcement]="code.announcement()"
-                                [formField]="profileForm.code"
-                                (resend)="step.resend()"
-                                (animate.leave)="leave($event)"
-                            />
+                            <zx-reveal (animate.leave)="leave($event)">
+                                <zx-email-code-field
+                                    [label]="codeTexts.label"
+                                    [email]="currentEmail()"
+                                    [cooldown]="step.cooldown()"
+                                    [sent]="code.sent()"
+                                    [sending]="code.sending()"
+                                    [error]="code.resendError()"
+                                    [announcement]="code.announcement()"
+                                    [formField]="profileForm.code"
+                                    (resend)="step.resend()"
+                                />
+                            </zx-reveal>
                         } @else {
                             <zx-email-code-wait [cooldown]="step.cooldown()" [offer]="true" (opened)="step.show()" />
                         }

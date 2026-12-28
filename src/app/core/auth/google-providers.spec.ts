@@ -53,6 +53,16 @@ describe("GoogleProviders", () => {
         expect(google.available()).toBe(false);
     });
 
+    it("confirmar espera a una respuesta de esta sesión aunque haya recuerdo, y después no repite", async () => {
+        localStorage.setItem(GOOGLE_AVAILABLE_KEY, "1");
+        const { google, http } = setup();
+        const confirmed = google.confirm();
+        http.expectOne(URL).flush({ google: false });
+        expect(await confirmed).toBe(false);
+        expect(await google.confirm()).toBe(false);
+        http.expectNone(URL);
+    });
+
     it.each([
         [null, false],
         ["1", true],
