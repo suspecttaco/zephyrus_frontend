@@ -81,6 +81,7 @@ test.describe("vincular y desvincular Google", () => {
         await signInWithGoogle(page, account);
         await expect(greeting(page, account)).toBeVisible();
         await signOut(page, account);
+        await expect(page).toHaveURL("/acceso");
 
         await profile(page, request);
         await link(page, account);

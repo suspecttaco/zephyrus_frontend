@@ -45,6 +45,7 @@ test.describe("cuenta sin contraseña", () => {
         await expect(page.getByRole("link", { name: "Cambiar contraseña" })).toBeFocused();
 
         await signOut(page, account);
+        await expect(page).toHaveURL("/acceso");
         await fillLogin(page, account.email, TEST_PASSWORD);
         await page.getByRole("button", { name: "Entrar a Zaldeo" }).click();
         await expect(greeting(page, account)).toBeVisible();
