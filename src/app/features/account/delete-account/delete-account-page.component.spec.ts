@@ -134,7 +134,8 @@ describe("DeleteAccountPageComponent: consulta y avisos", () => {
             items: [...section.querySelectorAll("li")].map((item) => item.textContent.trim()),
         }));
         expect(lists[0]?.title).toBe("Se borra");
-        expect(lists[0]?.items).toHaveLength(5);
+        expect(lists[0]?.items).toHaveLength(6);
+        expect(lists[0]?.items[5]).toBe("Los comentarios que enviaste.");
         expect(lists[0]?.items[1]).toBe(
             "Tus cuentas de efectivo, débito y tarjetas, aunque tengan saldo, con sus movimientos y compras a plazos.",
         );

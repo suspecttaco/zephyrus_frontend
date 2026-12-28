@@ -64,6 +64,11 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/account/google/unlink-google.routes"),
             },
             {
+                path: "comentario",
+                outlet: "modal",
+                loadChildren: () => import("@app/features/feedback/feedback-modal.routes"),
+            },
+            {
                 path: "prestamo",
                 outlet: "modal",
                 loadChildren: () => import("@app/features/accounts/loans-investments/loan-modal.routes"),

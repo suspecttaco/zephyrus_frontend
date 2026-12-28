@@ -16,6 +16,7 @@ export const DELETE_ACCOUNT_TEXTS = {
         "Tus pagos recurrentes y tus contactos.",
         "Tus deudas personales, incluido lo que te falte por cobrar.",
         "Tus notificaciones y tus sesiones en todos los dispositivos.",
+        "Los comentarios que enviaste.",
     ],
     keptTitle: "Se conserva para los demás",
     kept: [

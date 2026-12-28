@@ -152,6 +152,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
         zone: "cuenta",
         sheet: true,
     },
+    {
+        id: "feedback",
+        path: "comentario",
+        modal: "comentario",
+        label: "Enviar comentario",
+        icon: "rate_review",
+        zone: "cuenta",
+        sheet: true,
+    },
     { id: "profile", path: "perfil", label: "Perfil", icon: "person_outline", zone: "cuenta", sheet: true },
 ];
 

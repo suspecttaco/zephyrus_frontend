@@ -14,7 +14,7 @@ import {
 const labels = (items: readonly { label: string }[]) => items.map((item) => item.label);
 
 describe("catálogo de navegación", () => {
-    it("tiene 20 destinos con destinos únicos (ruta y consulta), el orden del diseño y «Contactos» sobre /contactos", () => {
+    it("tiene 21 destinos con destinos únicos (ruta y consulta), el orden del diseño y «Contactos» sobre /contactos", () => {
         expect(labels(NAV_ITEMS)).toEqual([
             "Inicio",
             "Cuentas",
@@ -35,9 +35,10 @@ describe("catálogo de navegación", () => {
             "Reportes",
             "Actividad",
             "Notificaciones",
+            "Enviar comentario",
             "Perfil",
         ]);
-        expect(new Set(NAV_ITEMS.map((item) => `${item.path}?${JSON.stringify(item.query ?? {})}`)).size).toBe(20);
+        expect(new Set(NAV_ITEMS.map((item) => `${item.path}?${JSON.stringify(item.query ?? {})}`)).size).toBe(21);
         expect(NAV_ITEMS.find((item) => item.id === "people")?.path).toBe("contactos");
     });
 
@@ -50,7 +51,7 @@ describe("catálogo de navegación", () => {
 
     it("el ítem de administración es solo para el administrador y va al final del catálogo del shell", () => {
         expect(ADMIN_NAV_ITEM.roles).toEqual(["SYSTEM_ADMIN"]);
-        expect(SHELL_NAV_ITEMS).toHaveLength(21);
+        expect(SHELL_NAV_ITEMS).toHaveLength(22);
         expect(SHELL_NAV_ITEMS.at(-1)).toBe(ADMIN_NAV_ITEM);
         expect(NAV_ITEMS.some((item) => item.id === "admin")).toBe(false);
     });
@@ -63,7 +64,7 @@ describe("catálogo de navegación", () => {
     ] as const)("visibleNavItems con el rol %s muestra «Administración»: %s", (role, visible) => {
         const visibleItems = visibleNavItems(SHELL_NAV_ITEMS, role);
         expect(labels(visibleItems).includes("Administración")).toBe(visible);
-        expect(visibleItems).toHaveLength(visible ? 21 : 20);
+        expect(visibleItems).toHaveLength(visible ? 22 : 21);
     });
 
     it("availableNavItems conserva solo las rutas que existen y se ignoran ** y las rutas sin path", () => {
@@ -119,10 +120,18 @@ describe("derivados de navegación", () => {
             "Reportes",
             "Actividad",
             "Notificaciones",
+            "Enviar comentario",
             "Perfil",
             "Administración",
         ]);
         expect(labels(sheetItems(visibleNavItems(SHELL_NAV_ITEMS, "MEMBER")))).not.toContain("Administración");
+    });
+});
+
+describe("entrada «Enviar comentario» (R1)", () => {
+    it.each(["SYSTEM_ADMIN", "MEMBER", "READER"] as const)("con el rol %s está en la hoja y abre su modal", (role) => {
+        const item = sheetItems(visibleNavItems(SHELL_NAV_ITEMS, role)).find((entry) => entry.id === "feedback");
+        expect(item).toMatchObject({ modal: "comentario", zone: "cuenta", icon: "rate_review" });
     });
 });
 

@@ -4,7 +4,7 @@ import { AuthService, ROLE_LABELS } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import { PreferencesService } from "@app/core/preferences";
 import { ThemeService } from "@app/core/theme";
-import { AvatarComponent, PopoverComponent, ToastService } from "@app/shared";
+import { AvatarComponent, PopoverComponent, ToastService, modalLink } from "@app/shared";
 import { PalettePickerComponent } from "@app/shared/palette-picker/palette-picker.component";
 import { initials } from "@app/shared/avatar/avatar.component";
 import { currentUrl } from "./current-url";
@@ -76,6 +76,18 @@ import { ThemeChoiceComponent } from "./theme-choice.component";
                         <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">person</span>
                         {{ texts.profileAndPreferences }}
                     </a>
+                    <a
+                        [class]="linkClass"
+                        [routerLink]="feedbackLink"
+                        [relativeTo]="null"
+                        queryParamsHandling="preserve"
+                        (click)="open.set(false)"
+                    >
+                        <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true"
+                            >rate_review</span
+                        >
+                        {{ texts.sendFeedback }}
+                    </a>
                     @if (isAdmin()) {
                         <a
                             [class]="linkClass"
@@ -106,6 +118,7 @@ export class AccountMenuComponent {
     protected readonly preferences = inject(PreferencesService);
 
     protected readonly texts = SHELL_TEXTS;
+    protected readonly feedbackLink = modalLink("comentario");
     private readonly itemClass =
         "zxam-item flex items-center gap-gutter-sm rounded-lg font-label text-label-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
     protected readonly linkClass = `${this.itemClass} text-on-surface hover:bg-surface-container`;

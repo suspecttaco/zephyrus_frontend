@@ -119,18 +119,20 @@ test.describe("R1, R2: marco y menú (administrador simulado)", () => {
         }
     });
 
-    test("título, subtítulo, aviso de privacidad, dos pestañas y el foco en el título", async ({ page, request }) => {
+    test("título, subtítulo, aviso de privacidad, tres pestañas y el foco en el título", async ({ page, request }) => {
         await adminSession(page, request);
         await page.goto("/administracion/usuarios");
         const title = page.getByRole("heading", { name: "Administración", level: 1 });
         await expect(title).toBeVisible();
         await expect(title).toBeFocused();
         await expect(page).toHaveTitle("Usuarios · Administración · Zaldeo");
-        await expect(page.getByText("Gestión de usuarios, roles globales y bitácora de auditoría.")).toBeVisible();
+        await expect(
+            page.getByText("Gestión de usuarios, roles globales, bitácora de auditoría y comentarios."),
+        ).toBeVisible();
         await expect(page.getByTestId("privacy-note")).toContainText(
             "El administrador del sistema no ve las cuentas, los movimientos ni los contactos privados de otras personas, ni los hogares de los que no es miembro.",
         );
-        await expect(page.getByRole("tab")).toHaveText(["Usuarios", "Bitácora"]);
+        await expect(page.getByRole("tab")).toHaveText(["Usuarios", "Bitácora", "Comentarios"]);
         await page.getByRole("tab", { name: "Bitácora" }).click();
         await expect(page).toHaveTitle("Bitácora · Administración · Zaldeo");
         await expect(page.getByRole("tab", { name: "Bitácora" })).toHaveAttribute("aria-selected", "true");

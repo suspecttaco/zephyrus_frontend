@@ -176,6 +176,9 @@ function paginate<T>(items: T[], query: URLSearchParams) {
 }
 
 export async function mockAdminApi(page: Page, state: AdminBackend): Promise<void> {
+    await page.route(/\/api\/v1\/comentarios(\?.*)?$/, async (route) => {
+        await route.fulfill({ json: paginate([], new URL(route.request().url()).searchParams) });
+    });
     await page.route(/\/api\/v1\/usuarios(\?.*)?$/, async (route) => {
         const query = new URL(route.request().url()).searchParams;
         state.reads.users.push(query);

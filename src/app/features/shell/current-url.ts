@@ -3,11 +3,9 @@ import type { Signal } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { NavigationEnd, Router } from "@angular/router";
 import { filter, map } from "rxjs";
+import { withoutModal } from "@app/shared/modal/without-modal";
 
-// La ruta auxiliar de los modales no cambia en qué vista está el usuario: el origen sigue siendo la ruta primaria.
-export function withoutModal(url: string): string {
-    return url.replace(/\([^)]*\)/g, "");
-}
+export { withoutModal };
 
 export function currentUrl(): Signal<string> {
     const router = inject(Router);

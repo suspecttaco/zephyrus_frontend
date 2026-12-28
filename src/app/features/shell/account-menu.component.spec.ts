@@ -29,7 +29,10 @@ async function setup(
     });
     TestBed.configureTestingModule({
         providers: [
-            provideRouter([{ path: "perfil", children: [] }]),
+            provideRouter([
+                { path: "perfil", children: [] },
+                { path: "comentario", outlet: "modal", children: [] },
+            ]),
             { provide: AuthService, useValue: { user: signal({ name: who.name }), role: signal(role), logout } },
             {
                 provide: ActiveGroup,
@@ -89,6 +92,7 @@ describe("AccountMenuComponent", () => {
             "Paleta",
             "Bosque y Ámbar",
             "Mi perfil y preferencias",
+            "Enviar comentario",
             "Cerrar sesión",
         ];
         const positions = expected.map((part) => text.indexOf(part));
@@ -109,6 +113,22 @@ describe("AccountMenuComponent", () => {
         await flush();
         expect(trigger.getAttribute("aria-expanded")).toBe("false");
     });
+
+    it.each(["SYSTEM_ADMIN", "MEMBER", "READER"] as const)(
+        "con el rol %s ofrece «Enviar comentario» entre el perfil y Administración y cierra el panel (R1)",
+        async (role) => {
+            const { trigger, flush } = await setup(role);
+            trigger.click();
+            await flush();
+            const links = [...(panel()?.querySelectorAll("a") ?? [])];
+            const hrefs = links.map((link) => link.getAttribute("href"));
+            expect(hrefs.slice(0, 2)).toEqual(["/perfil", "/(modal:comentario)"]);
+            expect(links[1].textContent).toContain("Enviar comentario");
+            links[1].click();
+            await flush();
+            expect(trigger.getAttribute("aria-expanded")).toBe("false");
+        },
+    );
 
     it.each([
         ["sin hogar", { name: "Ana Gómez" }, "Ana Gómez", "Miembro", "Ana Gómez · Miembro"],

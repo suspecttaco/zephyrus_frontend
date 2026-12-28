@@ -1295,6 +1295,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/comentarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar los comentarios recibidos (administrador del sistema)
+         * @description Por fecha de creación, los más recientes primero (`order=asc` invierte), con desempate por id. `estado` y `tipo` filtran.
+         */
+        get: operations["listFeedback"];
+        put?: never;
+        /**
+         * Enviar un comentario o reportar un problema
+         * @description Cualquier rol. El autor sale del token; `page` es la ruta de la pantalla, sin query ni fragmento (máximo 200), `appVersion` tiene de 1 a 20 caracteres y `screenWidth`/`screenHeight` son el tamaño de la ventana en píxeles (1 a 10000), todos opcionales. El navegador se toma de la cabecera User-Agent (recortada a 300). No se guarda la IP. Máximo 5 envíos por hora y 20 por 24 horas por usuario, y 30 por hora por IP: al exceder, 429 con `Retry-After`. Los cuerpos rechazados no cuentan.
+         */
+        post: operations["sendFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comentarios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cambiar el estado de un comentario (administrador del sistema)
+         * @description Cualquier cambio de estado es válido y fija `statusChangedAt`; repetir el actual responde 200 sin modificar nada. Un id inexistente o mal formado responde 404.
+         */
+        patch: operations["updateFeedbackStatus"];
+        trace?: never;
+    };
     "/pagos-recurrentes": {
         parameters: {
             query?: never;
@@ -3212,6 +3256,62 @@ export interface components {
         UpdateContactRequest: {
             name?: string;
             email?: string | null;
+        };
+        Feedback: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "BUG" | "IDEA" | "OTHER";
+            message: string;
+            page: string | null;
+            appVersion: string | null;
+            userAgent: string | null;
+            screenWidth: number | null;
+            screenHeight: number | null;
+            /** @enum {string} */
+            status: "NEW" | "READ" | "RESOLVED";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            statusChangedAt: string | null;
+            author: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** Format: email */
+                email: string;
+            };
+        };
+        FeedbackReceipt: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "BUG" | "IDEA" | "OTHER";
+            /** @enum {string} */
+            status: "NEW" | "READ" | "RESOLVED";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        FeedbackPage: {
+            data: components["schemas"]["Feedback"][];
+            page: number;
+            limit: number;
+            total: number;
+            totalPages: number;
+        };
+        SendFeedbackRequest: {
+            /** @enum {string} */
+            type: "BUG" | "IDEA" | "OTHER";
+            /** @description Se recorta y los saltos CRLF pasan a LF antes de medir. Admite salto de línea y tabulador; cualquier otro carácter de control responde 400. */
+            message: string;
+            page?: string;
+            appVersion?: string;
+            screenWidth?: number;
+            screenHeight?: number;
+        };
+        UpdateFeedbackStatusRequest: {
+            /** @enum {string} */
+            status: "NEW" | "READ" | "RESOLVED";
         };
         RecurringPayment: {
             /** Format: uuid */
@@ -5610,7 +5710,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Demasiados intentos fallidos de inicio de sesión o de renovación, o demasiadas solicitudes de correo o de altas de miembros por correo */
+        /** @description Demasiados intentos fallidos de inicio de sesión o de renovación, demasiadas solicitudes de correo o de altas de miembros por correo, o demasiados comentarios enviados */
         TooManyRequests: {
             headers: {
                 /** @description Segundos hasta poder reintentar */
@@ -9185,6 +9285,113 @@ export interface operations {
             404: components["responses"]["NotFound"];
             405: components["responses"]["MethodNotAllowed"];
             409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listFeedback: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Dirección del ordenamiento: ASC o DESC. */
+                order?: "ASC" | "DESC" | "asc" | "desc";
+                estado?: "NEW" | "READ" | "RESOLVED";
+                /** @description Tipo (del catálogo del recurso). */
+                tipo?: "BUG" | "IDEA" | "OTHER";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de comentarios */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: los comentarios son privados. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    sendFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Comentario guardado */
+            201: {
+                headers: {
+                    /** @description Siempre no-store: los comentarios son privados. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackReceipt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateFeedbackStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFeedbackStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Comentario actualizado */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: los comentarios son privados. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             default: components["responses"]["UnexpectedError"];

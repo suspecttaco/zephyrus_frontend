@@ -3,6 +3,7 @@ import {
     allByTestId,
     answer,
     AUDIT_URL,
+    FEEDBACK_URL,
     byTestId,
     ME_URL,
     must,
@@ -402,7 +403,7 @@ describe("AuditPageComponent: detalle (R10)", () => {
         await settle(env.fixture);
         expect(document.querySelector("zx-audit-detail-dialog")).toBeNull();
         expect(document.activeElement).toBe(allByTestId(env.root, "open-detail")[0]);
-        expect(env.http.match(() => true)).toHaveLength(0);
+        expect(env.http.match((request) => request.url !== FEEDBACK_URL)).toHaveLength(0);
     });
 
     it("antes/después del cambio de rol: el campo role dice «Cambió» y el id no", async () => {

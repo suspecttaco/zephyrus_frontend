@@ -117,8 +117,22 @@ test.describe("marca Zaldeo", () => {
         );
     });
 
+    test("la política de privacidad explica los comentarios: qué se guarda, quién los lee y que se borran", async ({
+        page,
+    }) => {
+        await page.goto("/privacidad.html");
+        const body = page.locator("body");
+        await expect(body).toContainText(
+            "Si nos envías un comentario o reportas un problema, se guarda tu texto, el tipo, la pantalla desde la que lo envías, la versión de la app, tu navegador, el tamaño de la ventana y la fecha, asociado a tu cuenta.",
+        );
+        await expect(body).toContainText(
+            "Tus comentarios y esos datos los lee quien administra el servicio, junto con tu nombre y tu correo. No incluyas contraseñas ni datos bancarios.",
+        );
+        await expect(body).toContainText("notificaciones, comentarios enviados y sesiones");
+    });
+
     for (const [path, title, updated] of [
-        ["/privacidad.html", "Política de privacidad · Zaldeo", "27"],
+        ["/privacidad.html", "Política de privacidad · Zaldeo", "28"],
         ["/terminos.html", "Condiciones del servicio · Zaldeo", "26"],
     ] as const) {
         test(`${path} lleva la marca y la fecha de la última actualización`, async ({ page }) => {

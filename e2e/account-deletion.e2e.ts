@@ -82,6 +82,7 @@ test.describe("eliminar la cuenta propia", () => {
         await name.fill(user.name);
         const main = await openDeletion(page);
         await expect(main.getByRole("heading", { name: "Se borra" })).toBeVisible();
+        await expect(main.getByText("Los comentarios que enviaste.")).toBeVisible();
         await expect(main.getByRole("heading", { name: "Se conserva para los demás" })).toBeVisible();
         await expect(main.getByTestId("nothing-pending")).toBeVisible();
         await askForCode(main, user);

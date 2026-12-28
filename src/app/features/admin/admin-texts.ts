@@ -6,6 +6,7 @@ export const ADMIN_TEXTS = {
     routeTitles: {
         users: "Usuarios · Administración · Zaldeo",
         audit: "Bitácora · Administración · Zaldeo",
+        feedback: "Comentarios · Administración · Zaldeo",
     },
     notAdmin: "Esta sección es solo para el administrador del sistema.",
     demoted: "Tu rol cambió y ya no tienes acceso a esta sección.",
@@ -20,12 +21,14 @@ export const ADMIN_TEXTS = {
 
     frame: {
         title: "Administración",
-        subtitle: "Gestión de usuarios, roles globales y bitácora de auditoría.",
+        subtitle: "Gestión de usuarios, roles globales, bitácora de auditoría y comentarios.",
         privacy:
             "El administrador del sistema no ve las cuentas, los movimientos ni los contactos privados de otras personas, ni los hogares de los que no es miembro.",
         tabsLabel: "Secciones de administración",
         tabUsers: "Usuarios",
         tabAudit: "Bitácora",
+        tabFeedback: "Comentarios",
+        tabFeedbackWithNew: (count: string) => `Comentarios, ${count} ${count === "1" ? "nuevo" : "nuevos"}`,
     },
 
     users: {
@@ -52,6 +55,37 @@ export const ADMIN_TEXTS = {
         emptyMessage: "Cuando alguien se registre aparecerá aquí.",
         reloadFailed: "No se pudo actualizar la lista. Mostramos lo que ya tenías.",
         skeleton: "Cargando usuarios…",
+    },
+
+    feedback: {
+        heading: "Comentarios",
+        listRegion: "Comentarios recibidos",
+        total: (count: number) => plural(count, "comentario", "comentarios"),
+        statusFilter: "Estado",
+        typeFilter: "Tipo",
+        statusOptions: { "": "Todos", NEW: "Nuevos", READ: "Leídos", RESOLVED: "Resueltos" },
+        typeOptions: { "": "Todos", BUG: "Problemas", IDEA: "Ideas", OTHER: "Otros" },
+        orderLabel: "Orden",
+        orderOptions: { recientes: "Más recientes", antiguos: "Más antiguos" },
+        paginationLabel: "Paginación de comentarios",
+        emptyTitle: "Todavía no hay comentarios",
+        emptyMessage: "Cuando alguien envíe uno aparecerá aquí.",
+        emptyFiltered: "No hay comentarios con esos filtros.",
+        clearFilters: "Quitar filtros",
+        reloadFailed: "No se pudo actualizar la lista. Mostramos lo que ya tenías.",
+        skeleton: "Cargando comentarios…",
+        gone: "Ese comentario ya no existe.",
+        marked: { NEW: "nuevo", READ: "leído", RESOLVED: "resuelto" },
+        markedMessage: (status: string) => `Comentario marcado como ${status}.`,
+        statusOf: (name: string) => `Estado del comentario de ${name}`,
+        expand: "Ver completo",
+        collapse: "Ocultar",
+        details: "Detalles técnicos",
+        screen: "Pantalla",
+        version: "Versión",
+        window: "Ventana",
+        windowSize: (width: number, height: number) => `${String(width)} × ${String(height)} px`,
+        browser: "Navegador",
     },
 
     roleDialog: {

@@ -13,7 +13,7 @@ const ITEMS: SectionTab[] = [
 @Component({
     imports: [SectionTabsComponent],
     template: `<zx-section-tabs
-        [items]="items"
+        [items]="items()"
         [active]="active()"
         ariaLabel="Secciones"
         idPrefix="demo-tab"
@@ -21,7 +21,7 @@ const ITEMS: SectionTab[] = [
     />`,
 })
 class HostComponent {
-    readonly items = ITEMS;
+    readonly items = signal(ITEMS);
     readonly active = signal("main");
 }
 
@@ -154,5 +154,19 @@ describe("SectionTabsComponent con tres pestañas", () => {
         expect(tab.classList.contains("flex-auto")).toBe(true);
         expect(tab.classList.contains("md:whitespace-nowrap")).toBe(true);
         expect(tab.classList.contains("whitespace-nowrap")).toBe(false);
+    });
+});
+
+describe("SectionTabsComponent: contador", () => {
+    it("la píldora queda fuera del nombre accesible y solo aparece con badge", () => {
+        const { fixture, tab } = setup();
+        expect(tab("main").getAttribute("aria-label")).toBeNull();
+        expect(tab("main").querySelector("[data-testid='section-tab-badge']")).toBeNull();
+        fixture.componentInstance.items.set([{ ...ITEMS[0], badge: "3", ariaLabel: "Balances y plan, 3 nuevos" }]);
+        fixture.detectChanges();
+        const badge = query(tab("main"), "[data-testid='section-tab-badge']");
+        expect(badge.textContent.trim()).toBe("3");
+        expect(badge.getAttribute("aria-hidden")).toBe("true");
+        expect(tab("main").getAttribute("aria-label")).toBe("Balances y plan, 3 nuevos");
     });
 });

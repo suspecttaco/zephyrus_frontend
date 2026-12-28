@@ -4,6 +4,7 @@ import { ADMIN_TEXTS } from "./admin-texts";
 import { adminGuard } from "./admin.guards";
 import { AuditPageComponent } from "./audit/audit-page.component";
 import { AuditState } from "./audit/audit-state.service";
+import { FeedbackPageComponent } from "./feedback/feedback-page.component";
 import { RoleMutations } from "./users/role-mutations.service";
 import { UsersPageComponent } from "./users/users-page.component";
 import { UsersState } from "./users/users-state.service";
@@ -26,6 +27,11 @@ export const ADMIN_ROUTES: Routes = [
                 title: ADMIN_TEXTS.routeTitles.audit,
                 component: AuditPageComponent,
                 providers: [AuditState],
+            },
+            {
+                path: "comentarios",
+                title: ADMIN_TEXTS.routeTitles.feedback,
+                component: FeedbackPageComponent,
             },
             { path: "**", redirectTo: "usuarios" },
         ],

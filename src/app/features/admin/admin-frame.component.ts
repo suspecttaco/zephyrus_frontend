@@ -3,6 +3,7 @@ import {
     Component,
     ElementRef,
     afterNextRender,
+    computed,
     inject,
     signal,
     viewChild,
@@ -10,17 +11,19 @@ import {
 import { RouterOutlet } from "@angular/router";
 import { SectionTabsComponent, paneClass, type SectionTab } from "@app/shared";
 import { ADMIN_TEXTS } from "./admin-texts";
+import { FeedbackCount } from "./feedback/feedback-count.service";
 
-export type AdminTab = "usuarios" | "auditoria";
+export type AdminTab = "usuarios" | "auditoria" | "comentarios";
 
 const TAB_PREFIX = "adm-tab";
 const PANEL_ID = "adm-panel";
-const ORDER: readonly AdminTab[] = ["usuarios", "auditoria"];
+const ORDER: readonly AdminTab[] = ["usuarios", "auditoria", "comentarios"];
 
 @Component({
     selector: "zx-admin-frame",
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [RouterOutlet, SectionTabsComponent],
+    providers: [FeedbackCount],
     // Mismo encaje de ancho que las demás vistas rediseñadas.
     host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
@@ -47,7 +50,7 @@ const ORDER: readonly AdminTab[] = ["usuarios", "auditoria"];
                     [idPrefix]="tabPrefix"
                     [panelId]="panelId"
                     [active]="tab()"
-                    [items]="tabs"
+                    [items]="tabs()"
                     [ariaLabel]="texts.tabsLabel"
                 />
             </section>
@@ -70,17 +73,28 @@ const ORDER: readonly AdminTab[] = ["usuarios", "auditoria"];
 export class AdminFrameComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly pane = viewChild.required<ElementRef<HTMLElement>>("pane");
+    private readonly feedback = inject(FeedbackCount);
 
     protected readonly texts = ADMIN_TEXTS.frame;
     protected readonly tabPrefix = TAB_PREFIX;
     protected readonly panelId = PANEL_ID;
-    protected readonly tabs: readonly SectionTab[] = [
-        { key: "usuarios", label: ADMIN_TEXTS.frame.tabUsers, path: "/administracion/usuarios" },
-        { key: "auditoria", label: ADMIN_TEXTS.frame.tabAudit, path: "/administracion/auditoria" },
-    ];
+    protected readonly tabs = computed<readonly SectionTab[]>(() => {
+        const badge = this.feedback.badge();
+        return [
+            { key: "usuarios", label: ADMIN_TEXTS.frame.tabUsers, path: "/administracion/usuarios" },
+            { key: "auditoria", label: ADMIN_TEXTS.frame.tabAudit, path: "/administracion/auditoria" },
+            {
+                key: "comentarios",
+                label: ADMIN_TEXTS.frame.tabFeedback,
+                path: "/administracion/comentarios",
+                ...(badge === null ? {} : { badge, ariaLabel: ADMIN_TEXTS.frame.tabFeedbackWithNew(badge) }),
+            },
+        ];
+    });
     protected readonly tab = signal<AdminTab>("usuarios");
 
     constructor() {
+        this.feedback.refresh();
         // El shell mueve el foco al contenido en cada navegación; el título lo recupera una vez que ese movimiento ocurrió.
         afterNextRender(() => {
             setTimeout(() => {
@@ -92,7 +106,7 @@ export class AdminFrameComponent {
     }
 
     protected onActivate(path: string | undefined): void {
-        this.show(path === "auditoria" ? "auditoria" : "usuarios");
+        this.show(ORDER.find((tab) => tab === path) ?? "usuarios");
     }
 
     private show(next: AdminTab): void {

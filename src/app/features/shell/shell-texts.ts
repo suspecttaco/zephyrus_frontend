@@ -22,6 +22,7 @@ export const SHELL_TEXTS = {
     themeDark: "Oscuro",
     notifications: "Notificaciones",
     profile: "Perfil",
+    sendFeedback: "Enviar comentario",
     profileAndPreferences: "Mi perfil y preferencias",
     userMenu: "Menú de cuenta",
     signOut: "Cerrar sesión",

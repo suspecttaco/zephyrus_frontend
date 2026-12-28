@@ -20,16 +20,13 @@ import { waitForExit } from "../overlay/exit-animation";
 import { MOBILE_SHEET_QUERY, positionModal } from "./modal-layout";
 import { ModalOutcome, type ModalEvent } from "./modal-outcome.service";
 import { ModalSession, type ModalData, type ModalHost, type ModalSize } from "./modal-session";
+import { withoutModal } from "./without-modal";
 
 export interface ModalRouteData {
     load: () => Promise<Type<unknown>>;
     size: ModalSize;
     // Ausente en los modales sin formulario: no hay nada que descartar.
     discard?: UnsavedChangesTexts;
-}
-
-function withoutModal(url: string): string {
-    return url.replace(/\([^)]*\)/g, "");
 }
 
 @Component({

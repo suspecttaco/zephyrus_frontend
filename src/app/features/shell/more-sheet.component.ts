@@ -62,7 +62,7 @@ const EXIT_MS = 150;
                         [relativeTo]="null"
                         [queryParams]="item.query"
                         [queryParamsHandling]="item.modal ? 'preserve' : ''"
-                        (click)="close()"
+                        (click)="leaveTo(item)"
                     >
                         <span class="flex min-w-0 items-center gap-gutter-sm">
                             <span
@@ -144,6 +144,15 @@ export class MoreSheetComponent {
 
     protected linkOf(item: NavItem) {
         return item.modal ? modalLink(item.modal) : `/${item.path}`;
+    }
+
+    // El modal usa otro servicio de diálogo: si la hoja sigue abierta al abrirlo, la app queda `aria-hidden` y el foco se pierde.
+    protected leaveTo(item: NavItem): void {
+        if (item.modal) {
+            this.ref.close();
+        } else {
+            this.close();
+        }
     }
 
     close(): void {

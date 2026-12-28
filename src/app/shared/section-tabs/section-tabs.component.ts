@@ -17,6 +17,9 @@ export interface SectionTab {
     label: string;
     path: string | readonly string[];
     queryParams?: Params;
+    badge?: string;
+    // Nombre accesible cuando el texto visible no basta (el contador).
+    ariaLabel?: string;
 }
 
 // Compartida entre barras: cambiar de sección puede destruir la que recibió la tecla.
@@ -38,12 +41,21 @@ let refocus: Subscription | undefined;
                     [attr.aria-selected]="item.key === active() ? 'true' : 'false'"
                     [attr.aria-current]="item.key === active() ? 'page' : null"
                     [attr.aria-controls]="panelId()"
+                    [attr.aria-label]="item.ariaLabel ?? null"
                     [attr.tabindex]="item.key === active() ? 0 : -1"
                     [attr.data-testid]="'section-tab-' + item.key"
                     [class]="tabClass(item.key === active())"
                     (keydown)="onKey($event)"
-                    >{{ item.label }}</a
-                >
+                    >{{ item.label }}
+                    @if (item.badge; as badge) {
+                        <span
+                            class="zx-surface-in ml-gutter-xs inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-error px-gutter-xs font-label text-label-sm text-on-error"
+                            aria-hidden="true"
+                            data-testid="section-tab-badge"
+                            >{{ badge }}</span
+                        >
+                    }
+                </a>
             }
         </div>
     `,

@@ -146,6 +146,7 @@ describe("BottomNavComponent", () => {
             "Reportes",
             "Actividad",
             "Notificaciones",
+            "Enviar comentario",
             "Perfil",
         ]);
         expect(sheet()?.querySelector("section, h3, [role='switch']")).toBeNull();
@@ -159,10 +160,23 @@ describe("BottomNavComponent", () => {
             "/pagos-recurrentes",
             "/inversiones",
         ]);
+        expect(sheet()?.querySelector("a[href='/(modal:comentario)']")?.textContent).toContain("Enviar comentario");
         const notices = sheet()?.querySelector("a[href='/(modal:notificaciones)']");
         expect(notices?.textContent).toContain("4");
         expect(notices?.getAttribute("aria-label")).toBe("Notificaciones, 4 sin leer");
     });
+
+    it.each(["Enviar comentario", "Notificaciones"])(
+        "«%s» cierra la hoja al momento, antes de que se abra su modal",
+        async (label) => {
+            const { more, flush } = await setup();
+            more().click();
+            await flush();
+            const link = [...(sheet()?.querySelectorAll("a") ?? [])].find((a) => a.textContent.includes(label));
+            link?.click();
+            expect(sheet()).toBeNull();
+        },
+    );
 
     it("el administrador ve «Administración» en la hoja", async () => {
         const admin = await setup("/", "SYSTEM_ADMIN");
