@@ -23,7 +23,7 @@ describe("writeAccessGuard", () => {
         expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe("/cuentas");
     });
 
-    it.each(["MEMBER", "HOUSEHOLD_ADMIN"] as const)("%s puede pasar", (role) => {
+    it.each(["MEMBER", "SYSTEM_ADMIN"] as const)("%s puede pasar", (role) => {
         setup("authenticated", role);
         expect(TestBed.runInInjectionContext(() => writeAccessGuard(none, none))).toBe(true);
     });

@@ -76,7 +76,7 @@ describe("ProfilePageComponent", () => {
     });
 
     it.each([
-        ["HOUSEHOLD_ADMIN", "Administrador del hogar"],
+        ["SYSTEM_ADMIN", "Administrador del sistema"],
         ["MEMBER", "Miembro"],
         ["READER", "Lector"],
     ] as const)("rol %s: píldora «%s» redondeada, igual para todos los roles", (role, label) => {

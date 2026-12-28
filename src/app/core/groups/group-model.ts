@@ -7,7 +7,7 @@ export type GroupRole = Member["role"];
 export type DirectoryUser = components["schemas"]["User"];
 
 export const GROUP_ROLE_LABELS: Record<GroupRole, string> = {
-    GROUP_ADMIN: "Administrador",
+    GROUP_ADMIN: "Administrador del hogar",
     MEMBER: "Miembro",
     READER: "Lector",
 };
@@ -29,11 +29,12 @@ export function canCreate(globalRole: GlobalRole | null): boolean {
     return globalRole !== null && ROLE_ORDER[globalRole] >= ROLE_ORDER.MEMBER;
 }
 
+export function canWriteInGroup(globalRole: GlobalRole | null, groupRole: GroupRole | null): boolean {
+    return canCreate(globalRole) && (groupRole === "GROUP_ADMIN" || groupRole === "MEMBER");
+}
+
 export function canManage(globalRole: GlobalRole | null, myRole: GroupRole | null): boolean {
-    if (globalRole === null) {
-        return false;
-    }
-    return globalRole === "HOUSEHOLD_ADMIN" || (canCreate(globalRole) && myRole === "GROUP_ADMIN");
+    return canCreate(globalRole) && myRole === "GROUP_ADMIN";
 }
 
 export function adminCount(members: readonly Member[]): number {

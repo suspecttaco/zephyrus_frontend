@@ -207,7 +207,6 @@ export class InvestmentFormDialogComponent {
     protected readonly unknownResult = signal(false);
     private readonly serverErrors = signal<Partial<Record<FieldKey, string[]>>>({});
 
-    // Sin roster, solo el administrador global puede seguir: el servidor decide, esto es ergonomía.
     protected readonly state = computed<DialogState>(() => {
         const status = this.active.status();
         const id = this.active.activeId();
@@ -220,9 +219,6 @@ export class InvestmentFormDialogComponent {
         }
         if (id === null) {
             return status === "ready" ? "no-house" : "loading";
-        }
-        if (role === "HOUSEHOLD_ADMIN") {
-            return "form";
         }
         const roster = this.directory.rosterOf(id);
         const roleState = roleStateOf(this.directory, id);

@@ -96,7 +96,7 @@ describe("permisos y cuentas de cobro", () => {
     it("solo el rol global READER no escribe", () => {
         expect(canWritePeople("READER")).toBe(false);
         expect(canWritePeople("MEMBER")).toBe(true);
-        expect(canWritePeople("HOUSEHOLD_ADMIN")).toBe(true);
+        expect(canWritePeople("SYSTEM_ADMIN")).toBe(true);
         expect(canWritePeople(null)).toBe(false);
     });
 

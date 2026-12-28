@@ -403,7 +403,7 @@ describe("ChangePasswordDialogComponent", () => {
         it("sin confirmar avisa de entrada con «Enviar correo» y conserva el formulario", () => {
             const { text, el, buttonText } = setup(USER);
             expect(text()).toContain("Para cambiar la contraseña, primero confirma tu correo ana@example.com.");
-            expect(text()).toContain("Si el correo está mal escrito, pide ayuda a un administrador.");
+            expect(text()).toContain("Si el correo está mal escrito, pide ayuda al administrador del sistema.");
             expect(query(el, "[data-testid=resend-verification]").textContent.trim()).toBe("Enviar correo");
             expect(buttonText()).toBe("Continuar");
         });

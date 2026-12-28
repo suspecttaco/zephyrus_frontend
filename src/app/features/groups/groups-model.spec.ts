@@ -55,7 +55,7 @@ describe("ayudas de vista", () => {
     });
 
     it("roleBadge da texto, icono y tono por rol", () => {
-        expect(roleBadge("GROUP_ADMIN")).toEqual({ label: "Administrador", icon: "bolt", tone: "primary" });
+        expect(roleBadge("GROUP_ADMIN")).toEqual({ label: "Administrador del hogar", icon: "bolt", tone: "primary" });
         expect(roleBadge("MEMBER").label).toBe("Miembro");
         expect(roleBadge("READER")).toEqual({ label: "Lector", icon: "visibility", tone: "neutral" });
         expect(roleBadge("MEMBER").tone).toBe("neutral");
@@ -80,7 +80,7 @@ describe("headerCardModel", () => {
         expect(headerCardModel({ memberCount: 3, isActive: true, myRole: "GROUP_ADMIN" })).toEqual({
             countLabel: "3 miembros",
             showActive: true,
-            role: { label: "Administrador", icon: "bolt", tone: "primary" },
+            role: { label: "Administrador del hogar", icon: "bolt", tone: "primary" },
         });
     });
 

@@ -37,13 +37,12 @@ describe("categoryLabel", () => {
     });
 });
 
-const GLOBAL: GlobalRole[] = ["READER", "MEMBER", "HOUSEHOLD_ADMIN"];
+const GLOBAL: GlobalRole[] = ["READER", "MEMBER", "SYSTEM_ADMIN"];
 const GROUP: (GroupRole | null)[] = ["GROUP_ADMIN", "MEMBER", "READER", null];
 
 describe("canRegisterExpense", () => {
     it.each(GLOBAL.flatMap((global) => GROUP.map((group) => [global, group] as const)))("%s × %s", (global, group) => {
-        const expected =
-            global === "HOUSEHOLD_ADMIN" || (global === "MEMBER" && (group === "GROUP_ADMIN" || group === "MEMBER"));
+        const expected = global !== "READER" && (group === "GROUP_ADMIN" || group === "MEMBER");
         expect(canRegisterExpense(global, group)).toBe(expected);
     });
 
@@ -53,9 +52,12 @@ describe("canRegisterExpense", () => {
 });
 
 describe("canChoosePayer", () => {
-    it("solo el administrador del grupo o el global eligen al pagador", () => {
+    it("solo el administrador del hogar elige al pagador, sea cual sea el rol global", () => {
         expect(canChoosePayer("MEMBER", "GROUP_ADMIN")).toBe(true);
-        expect(canChoosePayer("HOUSEHOLD_ADMIN", null)).toBe(true);
+        expect(canChoosePayer("SYSTEM_ADMIN", "GROUP_ADMIN")).toBe(true);
+        expect(canChoosePayer("SYSTEM_ADMIN", "MEMBER")).toBe(false);
+        expect(canChoosePayer("SYSTEM_ADMIN", null)).toBe(false);
+        expect(canChoosePayer("READER", "GROUP_ADMIN")).toBe(false);
         expect(canChoosePayer("MEMBER", "MEMBER")).toBe(false);
         expect(canChoosePayer("MEMBER", "READER")).toBe(false);
     });
@@ -151,14 +153,24 @@ describe("buildExpenseBody", () => {
 describe("canManageExpense", () => {
     const luisPaid = { paidBy: LUIS_ID };
 
-    it("quien pagó puede, con cualquier rol de grupo, salvo lector global", () => {
-        expect(canManageExpense(luisPaid, LUIS_ID, "MEMBER", "MEMBER")).toBe(true);
-        expect(canManageExpense(luisPaid, LUIS_ID, "READER", "MEMBER")).toBe(false);
+    it.each([
+        ["MEMBER", "GROUP_ADMIN", true],
+        ["MEMBER", "MEMBER", true],
+        ["MEMBER", "READER", false],
+        ["MEMBER", null, false],
+        ["SYSTEM_ADMIN", "MEMBER", true],
+        ["SYSTEM_ADMIN", "READER", false],
+        ["SYSTEM_ADMIN", null, false],
+        ["READER", "MEMBER", false],
+    ] as const)("quien pagó, con rol global %s y del hogar %s → %s", (global, group, expected) => {
+        expect(canManageExpense(luisPaid, LUIS_ID, global, group)).toBe(expected);
     });
 
-    it("el administrador del grupo y el global pueden aunque no hayan pagado", () => {
+    it("solo el administrador del hogar puede con gastos ajenos", () => {
         expect(canManageExpense(luisPaid, ANA_ID, "MEMBER", "GROUP_ADMIN")).toBe(true);
-        expect(canManageExpense(luisPaid, ANA_ID, "HOUSEHOLD_ADMIN", null)).toBe(true);
+        expect(canManageExpense(luisPaid, ANA_ID, "SYSTEM_ADMIN", "GROUP_ADMIN")).toBe(true);
+        expect(canManageExpense(luisPaid, ANA_ID, "SYSTEM_ADMIN", "MEMBER")).toBe(false);
+        expect(canManageExpense(luisPaid, ANA_ID, "SYSTEM_ADMIN", null)).toBe(false);
     });
 
     it("un miembro que no pagó, o sin rol de grupo conocido, no puede", () => {

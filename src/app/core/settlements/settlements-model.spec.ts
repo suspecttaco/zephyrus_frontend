@@ -108,10 +108,10 @@ const MATRIX: Matrix = {
 
 describe("canWriteSettlements", () => {
     const cases: [GlobalRole, GroupRole | null, boolean][] = [
-        ["HOUSEHOLD_ADMIN", "GROUP_ADMIN", true],
-        ["HOUSEHOLD_ADMIN", "MEMBER", true],
-        ["HOUSEHOLD_ADMIN", "READER", true],
-        ["HOUSEHOLD_ADMIN", null, true],
+        ["SYSTEM_ADMIN", "GROUP_ADMIN", true],
+        ["SYSTEM_ADMIN", "MEMBER", true],
+        ["SYSTEM_ADMIN", "READER", false],
+        ["SYSTEM_ADMIN", null, false],
         ["MEMBER", "GROUP_ADMIN", true],
         ["MEMBER", "MEMBER", true],
         ["MEMBER", "READER", false],

@@ -17,7 +17,7 @@ export function roleStateOf(directory: MemberDirectory, groupId: string | null):
     return roster?.status === "failed" ? "failed" : "pending";
 }
 
-// Mientras el roster no llega, quien no es administrador global no puede escribir.
+// Mientras el roster no llega, nadie puede escribir.
 export function contextFor(auth: AuthService, directory: MemberDirectory, groupId: string | null): ShoppingContext {
     const roster = groupId === null ? undefined : directory.rosterOf(groupId);
     const groupRole = roster?.status === "ready" ? roster.role : null;

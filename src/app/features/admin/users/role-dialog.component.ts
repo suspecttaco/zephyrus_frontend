@@ -181,7 +181,7 @@ export class RoleDialogComponent {
                     await this.finish(outcome.kind === "ok");
                     return;
                 case "conflict":
-                    this.formError.set(this.texts.conflict);
+                    this.formError.set(this.selected() === "READER" ? this.texts.conflictReader : this.texts.conflict);
                     return;
                 case "invalid":
                     this.fieldError.set(this.texts.invalidRole);

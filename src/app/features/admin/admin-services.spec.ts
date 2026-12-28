@@ -172,7 +172,7 @@ describe("AdminAccess", () => {
         expect(await first).toBe("still-admin");
         expect(await second).toBe("still-admin");
         http.verify();
-        expect(session()?.role).toBe("HOUSEHOLD_ADMIN");
+        expect(session()?.role).toBe("SYSTEM_ADMIN");
     });
 
     it("con el rol degradado actualiza la sesión, avisa y navega a «/»", async () => {
@@ -196,7 +196,7 @@ describe("AdminAccess", () => {
         const result = TestBed.inject(AdminAccess).handleForbidden();
         flushError(http, ME_URL, 500);
         expect(await result).toBe("unknown");
-        expect(session()?.role).toBe("HOUSEHOLD_ADMIN");
+        expect(session()?.role).toBe("SYSTEM_ADMIN");
         expect(TestBed.inject(ToastService).toasts()).toHaveLength(0);
     });
 
@@ -324,7 +324,7 @@ describe("RoleMutations", () => {
 
     it("409: no cambia nada y recarga la página sin borrar la lista", async () => {
         const { mutations, http, users, target } = setup();
-        const done = mutations.change(target, "HOUSEHOLD_ADMIN");
+        const done = mutations.change(target, "SYSTEM_ADMIN");
         flushError(http, ROLE_URL, 409, "PATCH");
         expect((await done).kind).toBe("conflict");
         http.expectOne((r) => r.url === USERS_URL).flush(userPage(threeRoles()));

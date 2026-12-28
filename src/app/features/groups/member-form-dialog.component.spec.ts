@@ -99,7 +99,7 @@ describe("MemberFormDialogComponent", () => {
         expect(v.field("Rol").value).toBe("MEMBER");
         expect([...v.field("Rol").querySelectorAll("option")].map((o) => o.textContent.trim())).toEqual([
             "Miembro",
-            "Administrador",
+            "Administrador del hogar",
             "Lector",
         ]);
         expect(submitButton(v.el).textContent.trim()).toBe("Agregar");
@@ -211,7 +211,7 @@ describe("MemberFormDialogComponent", () => {
         const v = await setup();
         await reply(v, failure(403, "forbidden"));
         expect(query(v.el, "zx-error-state").textContent).toContain(
-            "Solo el administrador del grupo puede agregar miembros.",
+            "Solo el administrador del hogar puede agregar miembros.",
         );
         expect(v.el.querySelector("form")).toBeNull();
         expect(v.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
@@ -241,7 +241,7 @@ describe("MemberFormDialogComponent", () => {
         const v = await setup("MEMBER", LUIS_ID);
         const state = query(v.el, "zx-error-state");
         expect(state.textContent).toContain("No puedes agregar miembros");
-        expect(state.textContent).toContain("Solo el administrador del grupo puede agregar miembros.");
+        expect(state.textContent).toContain("Solo el administrador del hogar puede agregar miembros.");
         expect(v.el.querySelector("form")).toBeNull();
         [...state.querySelectorAll("button")].find((b) => b.textContent.trim() === "Cerrar")?.click();
         expect(v.requestClose).toHaveBeenCalledTimes(1);
@@ -265,9 +265,20 @@ describe("MemberFormDialogComponent", () => {
         expect(dialog.hasUnsavedChanges()).toBe(true);
     });
 
-    describe("administrador global", () => {
+    it.each(["MEMBER", "READER"] as const)(
+        "el administrador del sistema que es %s del hogar no ve el formulario ni pide usuarios",
+        async (role) => {
+            const v = await setup("SYSTEM_ADMIN", SYSTEM_ID, [member(ANA_ID, "GROUP_ADMIN"), member(SYSTEM_ID, role)]);
+            expect(v.el.textContent).toContain("No puedes agregar miembros");
+            expect(v.el.querySelector("form")).toBeNull();
+            v.http.expectNone((r) => r.url === USERS_URL);
+        },
+    );
+
+    describe("administrador del sistema que administra el hogar", () => {
         async function adminSetup() {
-            const v = await setup("HOUSEHOLD_ADMIN", SYSTEM_ID, [
+            const v = await setup("SYSTEM_ADMIN", SYSTEM_ID, [
+                member(SYSTEM_ID, "GROUP_ADMIN"),
                 member(ANA_ID, "GROUP_ADMIN"),
                 member(REA_ID, "READER"),
             ]);

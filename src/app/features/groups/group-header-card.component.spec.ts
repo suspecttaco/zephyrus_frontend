@@ -155,7 +155,7 @@ describe("GroupHeaderCardComponent: escritorio", () => {
         expect(spacedText(meta.children[1] as HTMLElement)).toBe("Activo");
         expect(meta.querySelectorAll("a[data-testid^='view-']")).toHaveLength(9);
         const role = query(meta, "[data-testid='my-role']");
-        expect(spacedText(role)).toBe("Administrador");
+        expect(spacedText(role)).toBe("Administrador del hogar");
         expect(role.textContent).toContain("bolt");
         expect(role.classList.contains("bg-primary-container")).toBe(true);
         const created = meta.lastElementChild as HTMLElement;
@@ -175,7 +175,9 @@ describe("GroupHeaderCardComponent: escritorio", () => {
         const { card } = setup();
         const note = query(card, "[data-testid='last-admin-help']");
         expect(note.tagName).toBe("P");
-        expect(note.textContent.trim()).toBe("Nombra a otro administrador antes de salir, o elimina el grupo.");
+        expect(note.textContent.trim()).toBe(
+            "Nombra a otro administrador del hogar antes de salir, o elimina el grupo.",
+        );
         expect(note.classList.contains("border-t")).toBe(false);
     });
 
@@ -221,7 +223,7 @@ describe("GroupHeaderCardComponent: móvil", () => {
         expect([...row.children].map((child) => spacedText(child as HTMLElement))).toEqual([
             "4 miembros",
             "Activo",
-            "Administrador",
+            "Administrador del hogar",
         ]);
         expect(row.nextElementSibling?.textContent).toMatch(/^Creado el 10 dic\.? 2026$/);
     });

@@ -42,9 +42,9 @@ describe("groupLabel", () => {
 
 describe("diffFields", () => {
     it("marca el campo que cambió y deja igual el resto", () => {
-        expect(diffFields({ id: ID, role: "MEMBER" }, { id: ID, role: "HOUSEHOLD_ADMIN" })).toEqual([
+        expect(diffFields({ id: ID, role: "MEMBER" }, { id: ID, role: "SYSTEM_ADMIN" })).toEqual([
             { key: "id", before: ID, after: ID, changed: false },
-            { key: "role", before: "MEMBER", after: "HOUSEHOLD_ADMIN", changed: true },
+            { key: "role", before: "MEMBER", after: "SYSTEM_ADMIN", changed: true },
         ]);
     });
 

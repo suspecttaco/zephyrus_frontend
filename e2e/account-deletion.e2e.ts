@@ -156,7 +156,7 @@ test.describe("eliminar la cuenta propia", () => {
         await signIn(page, leaving);
         let main = await openDeletion(page);
         await expect(main).toContainText(
-            "Antes de eliminar tu cuenta, nombra a otra persona como administradora de estos hogares.",
+            "Antes de eliminar tu cuenta, nombra a otra persona como administradora de estos hogares. No sirve una cuenta de solo lectura.",
         );
         await expect(main.getByTestId("pending-household")).toContainText("Te deben $50.00");
         await expect(main).toContainText("Después de borrar tu cuenta ya no podrás cerrarlo tú.");
@@ -169,7 +169,7 @@ test.describe("eliminar la cuenta propia", () => {
         await manage.click();
         await expect(page).toHaveURL(`/grupo/${group.id}`);
         await page.getByRole("combobox", { name: "Rol de Beto Queda" }).selectOption("GROUP_ADMIN");
-        await expect(page.getByText("Ahora Beto Queda es Administrador.")).toBeVisible();
+        await expect(page.getByText("Ahora Beto Queda es Administrador del hogar.")).toBeVisible();
 
         main = await openDeletion(page);
         await expect(main.getByRole("heading", { name: "Antes de continuar" })).toHaveCount(0);

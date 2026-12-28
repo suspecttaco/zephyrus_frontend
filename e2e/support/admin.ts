@@ -1,9 +1,9 @@
 import type { Page, Route } from "@playwright/test";
-import { actAsGlobalAdmin } from "./budgets";
+import { actAsSystemAdmin } from "./budgets";
 
-export { actAsGlobalAdmin };
+export { actAsSystemAdmin };
 
-export type GlobalRole = "HOUSEHOLD_ADMIN" | "MEMBER" | "READER";
+export type GlobalRole = "SYSTEM_ADMIN" | "MEMBER" | "READER";
 
 export interface SimUser {
     id: string;

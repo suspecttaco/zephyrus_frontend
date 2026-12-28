@@ -49,14 +49,14 @@ describe("catálogo de navegación", () => {
     });
 
     it("el ítem de administración es solo para el administrador y va al final del catálogo del shell", () => {
-        expect(ADMIN_NAV_ITEM.roles).toEqual(["HOUSEHOLD_ADMIN"]);
+        expect(ADMIN_NAV_ITEM.roles).toEqual(["SYSTEM_ADMIN"]);
         expect(SHELL_NAV_ITEMS).toHaveLength(21);
         expect(SHELL_NAV_ITEMS.at(-1)).toBe(ADMIN_NAV_ITEM);
         expect(NAV_ITEMS.some((item) => item.id === "admin")).toBe(false);
     });
 
     it.each([
-        ["HOUSEHOLD_ADMIN", true],
+        ["SYSTEM_ADMIN", true],
         ["MEMBER", false],
         ["READER", false],
         [null, false],
@@ -109,7 +109,7 @@ describe("derivados de navegación", () => {
     });
 
     it("la hoja es la lista plana del mockup, en su orden", () => {
-        expect(labels(sheetItems(visibleNavItems(SHELL_NAV_ITEMS, "HOUSEHOLD_ADMIN")))).toEqual([
+        expect(labels(sheetItems(visibleNavItems(SHELL_NAV_ITEMS, "SYSTEM_ADMIN")))).toEqual([
             "Tarjetas y plazos",
             "Pagos recurrentes",
             "Contactos",

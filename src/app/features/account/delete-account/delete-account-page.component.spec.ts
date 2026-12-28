@@ -245,7 +245,7 @@ describe("DeleteAccountPageComponent: bloqueos", () => {
         const { el, text, load } = await mount();
         await load(preview({ blockers: [groupBlocker] }));
         expect(text()).toContain(
-            "Antes de eliminar tu cuenta, nombra a otra persona como administradora de estos hogares.",
+            "Antes de eliminar tu cuenta, nombra a otra persona como administradora de estos hogares. No sirve una cuenta de solo lectura.",
         );
         expect(
             [...query(el, "[data-testid=group-blocker]").querySelectorAll("a")].map((a) => [
@@ -265,7 +265,7 @@ describe("DeleteAccountPageComponent: bloqueos", () => {
         const { el, text, load } = await mount();
         await load(preview({ blockers: [systemBlocker, groupBlocker] }));
         expect(text()).toContain(
-            "Eres la única persona que administra Zaldeo. Nombra a otra antes de eliminar tu cuenta.",
+            "Eres el único administrador del sistema de Zaldeo. Nombra a otro antes de eliminar tu cuenta.",
         );
         const users = query(el, "[data-testid=system-blocker] a");
         expect(users.textContent.trim()).toBe("Ir a usuarios");
@@ -380,7 +380,7 @@ describe("DeleteAccountFormComponent: confirmación", () => {
         const context = await mount(USER);
         await context.load();
         expect(context.text()).toContain("Para eliminar tu cuenta, primero confirma tu correo ana@example.com.");
-        expect(context.text()).toContain("Si el correo está mal escrito, pide ayuda a un administrador.");
+        expect(context.text()).toContain("Si el correo está mal escrito, pide ayuda al administrador del sistema.");
         expect(context.el.querySelector("[data-testid=resend-verification]")?.textContent.trim()).toBe("Enviar correo");
         expect(context.el.querySelector("form")).toBeNull();
         context.auth.user.set(VERIFIED);

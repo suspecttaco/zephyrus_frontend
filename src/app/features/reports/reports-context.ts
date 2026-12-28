@@ -16,7 +16,7 @@ export function roleStateOf(directory: MemberDirectory, groupId: string | null):
     return roster?.status === "failed" ? "failed" : "pending";
 }
 
-// Registrar presupuestos es de la administración del hogar; mientras el roster no llega nadie salvo el administrador global puede.
+// Registrar presupuestos es de la administración del hogar; mientras el roster no llega nadie puede.
 export function contextFor(auth: AuthService, directory: MemberDirectory, groupId: string | null): ReportsContext {
     const roster = groupId === null ? undefined : directory.rosterOf(groupId);
     const groupRole = roster?.status === "ready" ? roster.role : null;

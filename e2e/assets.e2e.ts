@@ -110,6 +110,13 @@ test.describe("marca Zaldeo", () => {
         await expect(body).toContainText("Al entrar con Google se usa además una cookie temporal de 10 minutos.");
     });
 
+    test("la política de privacidad explica lo que ve el administrador del sistema", async ({ page }) => {
+        await page.goto("/privacidad.html");
+        await expect(page.locator("body")).toContainText(
+            "El administrador del sistema ve en la aplicación la lista de cuentas (nombre y correo) y la bitácora de seguridad y cambios, que puede incluir direcciones IP, y gestiona roles y categorías. No ve tus cuentas ni tus movimientos, ni entra en grupos de los que no es miembro. Quien administra el servicio tiene acceso técnico a la base de datos.",
+        );
+    });
+
     for (const [path, title, updated] of [
         ["/privacidad.html", "Política de privacidad · Zaldeo", "27"],
         ["/terminos.html", "Condiciones del servicio · Zaldeo", "26"],

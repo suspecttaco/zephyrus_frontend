@@ -308,7 +308,6 @@ export class BudgetFormDialogComponent {
     protected readonly unknownResult = signal(false);
     private readonly serverErrors = signal<Partial<Record<FieldKey, string[]>>>({});
 
-    // Sin roster solo el administrador global puede seguir: el servidor decide, esto es ergonomía.
     protected readonly state = computed<DialogState>(() => {
         const status = this.active.status();
         const id = this.active.activeId();
@@ -320,9 +319,6 @@ export class BudgetFormDialogComponent {
         }
         if (id === null) {
             return status === "ready" ? "no-house" : "loading";
-        }
-        if (this.auth.role() === "HOUSEHOLD_ADMIN") {
-            return "form";
         }
         const roleState = roleStateOf(this.directory, id);
         if (roleState !== "ready") {

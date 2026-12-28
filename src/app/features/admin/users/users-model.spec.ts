@@ -29,14 +29,14 @@ describe("modelo de usuarios", () => {
     });
 
     it.each([
-        ["MEMBER", "HOUSEHOLD_ADMIN", true, false],
-        ["READER", "HOUSEHOLD_ADMIN", true, false],
-        ["HOUSEHOLD_ADMIN", "MEMBER", false, true],
-        ["HOUSEHOLD_ADMIN", "READER", false, true],
+        ["MEMBER", "SYSTEM_ADMIN", true, false],
+        ["READER", "SYSTEM_ADMIN", true, false],
+        ["SYSTEM_ADMIN", "MEMBER", false, true],
+        ["SYSTEM_ADMIN", "READER", false, true],
         ["MEMBER", "READER", false, false],
         ["READER", "MEMBER", false, false],
         ["MEMBER", "MEMBER", false, false],
-        ["HOUSEHOLD_ADMIN", "HOUSEHOLD_ADMIN", false, false],
+        ["SYSTEM_ADMIN", "SYSTEM_ADMIN", false, false],
     ] as const)("%s → %s: promoción %s, degradación %s", (from, to, promotion, demotion) => {
         expect(isPromotion(from, to)).toBe(promotion);
         expect(isDemotion(from, to)).toBe(demotion);

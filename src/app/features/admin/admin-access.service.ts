@@ -28,7 +28,7 @@ export class AdminAccess {
         try {
             const user = await firstValueFrom(this.api.get("/auth/me"));
             this.auth.updateUser(user);
-            if (user.role === "HOUSEHOLD_ADMIN") {
+            if (user.role === "SYSTEM_ADMIN") {
                 return "still-admin";
             }
             this.toast.show({ variant: "warning", message: ADMIN_TEXTS.demoted });

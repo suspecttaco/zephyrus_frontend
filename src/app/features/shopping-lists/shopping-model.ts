@@ -1,6 +1,6 @@
 import type { components } from "@app/core/api";
 import type { GlobalRole } from "@app/core/auth";
-import { canCreate, type GroupRole } from "@app/core/groups";
+import { canWriteInGroup, type GroupRole } from "@app/core/groups";
 import { parseMoney } from "@app/shared";
 import { SHOPPING_LIMITS, SHOPPING_TEXTS } from "./shopping-texts";
 
@@ -29,15 +29,8 @@ export function metaOfListStatus(status: string): StatusMeta {
     return Object.hasOwn(LIST_STATUS_META, status) ? LIST_STATUS_META[status as ShoppingListStatus] : UNKNOWN_META;
 }
 
-// Sale del permiso de escritura propia del servidor: administración global, o rol global de miembro o más con rol de grupo que escribe.
 export function canContribute(globalRole: GlobalRole | null, groupRole: GroupRole | null): boolean {
-    if (globalRole === null) {
-        return false;
-    }
-    if (globalRole === "HOUSEHOLD_ADMIN") {
-        return true;
-    }
-    return canCreate(globalRole) && (groupRole === "GROUP_ADMIN" || groupRole === "MEMBER");
+    return canWriteInGroup(globalRole, groupRole);
 }
 
 export function validateName(name: string): "required" | "tooLong" | null {

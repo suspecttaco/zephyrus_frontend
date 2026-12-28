@@ -1,6 +1,6 @@
 import type { components } from "@app/core/api";
-import { ROLE_ORDER, type GlobalRole } from "@app/core/auth";
-import type { GroupRole } from "@app/core/groups";
+import type { GlobalRole } from "@app/core/auth";
+import { canWriteInGroup, type GroupRole } from "@app/core/groups";
 import type { BadgeTone } from "@app/shared";
 
 export type HouseholdDebt = components["schemas"]["HouseholdDebt"];
@@ -53,13 +53,7 @@ export function labelOf(status: string): string {
 export type DebtAction = "collect" | "cancel" | "dispute" | "withdraw" | "resolve";
 
 export function canWriteDebts(globalRole: GlobalRole | null, groupRole: GroupRole | null): boolean {
-    if (globalRole === null) {
-        return false;
-    }
-    if (globalRole === "HOUSEHOLD_ADMIN") {
-        return true;
-    }
-    return ROLE_ORDER[globalRole] >= ROLE_ORDER.MEMBER && (groupRole === "GROUP_ADMIN" || groupRole === "MEMBER");
+    return canWriteInGroup(globalRole, groupRole);
 }
 
 type Side = "creditor" | "debtor";

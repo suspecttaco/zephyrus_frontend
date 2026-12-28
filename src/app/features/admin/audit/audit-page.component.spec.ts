@@ -423,6 +423,17 @@ describe("AuditPageComponent: detalle (R10)", () => {
         expect(allByTestId(dialog, "changed-mark")).toHaveLength(2);
     });
 
+    it("el rol nuevo del sistema se muestra igual que el anterior", async () => {
+        const changed = entry({
+            before: { id: TARGET_USER, role: "HOUSEHOLD_ADMIN" },
+            after: { id: TARGET_USER, role: "SYSTEM_ADMIN" },
+        });
+        const env = await loaded({}, auditPage([changed]));
+        const dialog = await open(env, 0);
+        expect(text(must(byTestId(dialog, "diff-before")))).toContain("HOUSEHOLD_ADMIN");
+        expect(text(must(byTestId(dialog, "diff-after")))).toContain("SYSTEM_ADMIN");
+    });
+
     it("una entrada solo con «después» muestra «Sin estado previo.» y formatea montos, fechas e identificadores", async () => {
         const env = await loaded({}, auditPage([LIST_CREATED()]));
         const dialog = await open(env, 0);

@@ -466,22 +466,22 @@ describe("ExpenseFormDialogComponent", () => {
         expect(v.requestClose).toHaveBeenCalledTimes(1);
     });
 
-    it("el administrador global que no es miembro debe elegir quién pagó", async () => {
-        const v = await setup({
-            role: "HOUSEHOLD_ADMIN",
-            members: [member(LUIS_ID, "GROUP_ADMIN"), member(REA_ID, "MEMBER")],
-        });
-        const select = v.field("Quién pagó") as unknown as HTMLSelectElement;
-        expect([...select.options].map((o) => o.textContent.trim())).toEqual(["Elige quién pagó", "Luis", "Rea"]);
-        fillValid(v);
-        await v.submit();
-        expect(v.errors("Quién pagó")).toEqual(["Elige quién pagó."]);
-        v.http.expectNone(SPLIT_URL);
-        v.choose("Quién pagó", REA_ID);
-        await v.submit();
-        const request = v.http.expectOne(SPLIT_URL);
-        expect(sent(request).paidBy).toBe(REA_ID);
-        request.flush(expense({ id: CREATED_ID }), { status: 201, statusText: "Created" });
+    it.each(["MEMBER", "READER"] as const)(
+        "el administrador del sistema que es %s del hogar no elige quién pagó",
+        async (role) => {
+            const v = await setup({
+                role: "SYSTEM_ADMIN",
+                members: [member(ANA_ID, role), member(LUIS_ID, "GROUP_ADMIN"), member(REA_ID, "MEMBER")],
+            });
+            expect(v.has("Quién pagó")).toBe(false);
+            expect(v.el.querySelector("form") === null).toBe(role === "READER");
+        },
+    );
+
+    it("el administrador del sistema sin rol en el hogar no puede registrar", async () => {
+        const v = await setup({ role: "SYSTEM_ADMIN", members: [member(LUIS_ID, "GROUP_ADMIN")] });
+        expect(v.el.querySelector("form")).toBeNull();
+        expect(v.el.textContent).toContain("No puedes registrar gastos");
     });
 
     it("el pagador puede no estar entre los participantes", async () => {
@@ -733,6 +733,17 @@ describe("ExpenseFormDialogComponent: edición", () => {
         expect(v.el.querySelector("form")).toBeNull();
         expect(v.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
     });
+
+    it.each(["READER", null] as const)(
+        "quien pagó no puede editar si su rol del hogar es %s: motivo y sin formulario",
+        async (role) => {
+            const others = [member(ANA_ID, "GROUP_ADMIN")];
+            const members = role === null ? others : [...others, member(LUIS_ID, role)];
+            const v = await setupEdit({ me: LUIS_ID, members });
+            expect(query(v.el, "zx-error-state").textContent).toContain("No puedes editar este gasto");
+            expect(v.el.querySelector("form")).toBeNull();
+        },
+    );
 
     it("un id mal formado muestra «No encontramos este gasto» sin pedir el gasto", async () => {
         const v = await setupEdit({ id: "no-es-un-id" });

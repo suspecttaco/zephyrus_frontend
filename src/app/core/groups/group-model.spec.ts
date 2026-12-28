@@ -5,6 +5,8 @@ import {
     canCreate,
     canLeave,
     canManage,
+    canWriteInGroup,
+    GROUP_ROLE_LABELS,
     isLastAdmin,
     isUuid,
     roleOf,
@@ -16,7 +18,7 @@ import {
 import { group } from "./group-fixtures";
 
 describe("canManage", () => {
-    const globals: (GlobalRole | null)[] = ["READER", "MEMBER", "HOUSEHOLD_ADMIN", null];
+    const globals: (GlobalRole | null)[] = ["READER", "MEMBER", "SYSTEM_ADMIN", null];
     const roles: (GroupRole | null)[] = ["GROUP_ADMIN", "MEMBER", "READER", null];
 
     it.each(
@@ -26,7 +28,7 @@ describe("canManage", () => {
                     [
                         global,
                         role,
-                        global === "HOUSEHOLD_ADMIN" || (global === "MEMBER" && role === "GROUP_ADMIN"),
+                        (global === "MEMBER" || global === "SYSTEM_ADMIN") && role === "GROUP_ADMIN",
                     ] as const,
             ),
         ),
@@ -35,11 +37,39 @@ describe("canManage", () => {
     });
 });
 
+describe("canWriteInGroup", () => {
+    it.each(
+        (["READER", "MEMBER", "SYSTEM_ADMIN", null] as const).flatMap((global) =>
+            (["GROUP_ADMIN", "MEMBER", "READER", null] as const).map(
+                (role) =>
+                    [
+                        global,
+                        role,
+                        (global === "MEMBER" || global === "SYSTEM_ADMIN") &&
+                            (role === "GROUP_ADMIN" || role === "MEMBER"),
+                    ] as const,
+            ),
+        ),
+    )("rol global %s y rol del grupo %s → %s", (global, role, expected) => {
+        expect(canWriteInGroup(global, role)).toBe(expected);
+    });
+});
+
+describe("GROUP_ROLE_LABELS", () => {
+    it("nombra al administrador del hogar, distinto del rol global", () => {
+        expect(GROUP_ROLE_LABELS).toEqual({
+            GROUP_ADMIN: "Administrador del hogar",
+            MEMBER: "Miembro",
+            READER: "Lector",
+        });
+    });
+});
+
 describe("canCreate", () => {
     it.each([
         ["READER", false],
         ["MEMBER", true],
-        ["HOUSEHOLD_ADMIN", true],
+        ["SYSTEM_ADMIN", true],
         [null, false],
     ] as const)("%s → %s", (role, expected) => {
         expect(canCreate(role)).toBe(expected);

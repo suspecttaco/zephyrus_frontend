@@ -26,7 +26,7 @@ export function threeRoles(): UserRecord[] {
             id: ADMIN_ID,
             email: "ana@example.com",
             name: "Ana Administradora",
-            role: "HOUSEHOLD_ADMIN",
+            role: "SYSTEM_ADMIN",
             createdAt: "2026-12-10T18:00:00.000Z",
             emailVerified: true,
         }),

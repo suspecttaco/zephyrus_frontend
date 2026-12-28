@@ -130,8 +130,10 @@ describe("waitingHint", () => {
 
 describe("canWriteDebts", () => {
     const table: [GlobalRole, GroupRole | null, boolean][] = [
-        ["HOUSEHOLD_ADMIN", null, true],
-        ["HOUSEHOLD_ADMIN", "READER", true],
+        ["SYSTEM_ADMIN", "GROUP_ADMIN", true],
+        ["SYSTEM_ADMIN", "MEMBER", true],
+        ["SYSTEM_ADMIN", null, false],
+        ["SYSTEM_ADMIN", "READER", false],
         ["MEMBER", "GROUP_ADMIN", true],
         ["MEMBER", "MEMBER", true],
         ["MEMBER", "READER", false],

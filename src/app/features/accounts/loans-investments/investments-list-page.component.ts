@@ -260,9 +260,7 @@ export class InvestmentsListPageComponent {
     );
     protected readonly params = computed(() => parseInvestmentListParams(this.query()));
     protected readonly ctx = computed(() => contextFor(this.auth, this.directory, this.active.activeId()));
-    protected readonly roleReady = computed(
-        () => this.auth.role() === "HOUSEHOLD_ADMIN" || roleStateOf(this.directory, this.active.activeId()) === "ready",
-    );
+    protected readonly roleReady = computed(() => this.roleState() === "ready");
 
     constructor() {
         effect(() => {

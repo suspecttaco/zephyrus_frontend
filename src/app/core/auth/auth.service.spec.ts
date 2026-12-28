@@ -571,10 +571,10 @@ describe("AuthService", () => {
             await loggedIn(ctx);
             expect(ctx.service.role()).toBe("MEMBER");
             const pending = ctx.service.handleUnauthorized(TOKEN);
-            ctx.http.expectOne(REFRESH).flush(session(NEXT_TOKEN, 3600, { ...USER, role: "HOUSEHOLD_ADMIN" }));
+            ctx.http.expectOne(REFRESH).flush(session(NEXT_TOKEN, 3600, { ...USER, role: "SYSTEM_ADMIN" }));
             await pending;
-            expect(ctx.service.role()).toBe("HOUSEHOLD_ADMIN");
-            expect(ctx.service.atLeast("HOUSEHOLD_ADMIN")).toBe(true);
+            expect(ctx.service.role()).toBe("SYSTEM_ADMIN");
+            expect(ctx.service.atLeast("SYSTEM_ADMIN")).toBe(true);
         });
 
         it("con el token usado distinto al vigente resuelve token sin petición", async () => {
@@ -1050,10 +1050,10 @@ describe("AuthService", () => {
             expect(ctx.service.atLeast("READER")).toBe(false);
             await loggedIn(ctx);
             expect(ctx.service.hasRole("MEMBER")).toBe(true);
-            expect(ctx.service.hasRole("READER", "HOUSEHOLD_ADMIN")).toBe(false);
+            expect(ctx.service.hasRole("READER", "SYSTEM_ADMIN")).toBe(false);
             expect(ctx.service.atLeast("READER")).toBe(true);
             expect(ctx.service.atLeast("MEMBER")).toBe(true);
-            expect(ctx.service.atLeast("HOUSEHOLD_ADMIN")).toBe(false);
+            expect(ctx.service.atLeast("SYSTEM_ADMIN")).toBe(false);
         });
 
         it("updateUser asigna el usuario autenticado sin tocar token ni expiración", async () => {

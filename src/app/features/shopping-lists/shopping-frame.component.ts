@@ -205,7 +205,7 @@ export class ShoppingFrameComponent {
         return at === null ? null : formatTime(at);
     });
     protected readonly note = computed<string | null>(() => {
-        if (!this.ready() || this.auth.role() === null || this.auth.role() === "HOUSEHOLD_ADMIN") {
+        if (!this.ready() || this.auth.role() === null) {
             return null;
         }
         if (this.auth.role() === "READER") {

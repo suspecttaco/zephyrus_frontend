@@ -1,4 +1,4 @@
-import { ANA_ID, LUIS_ID } from "@app/core/groups/group-fixtures";
+import { ANA_ID, LUIS_ID, REA_ID } from "@app/core/groups/group-fixtures";
 import { query } from "@app/testing/dom";
 import {
     ACCOUNTS_URL,
@@ -186,5 +186,40 @@ describe("InvestmentDetailPageComponent", () => {
         await settle(env.fixture);
         expect(env.el.querySelector("[data-testid=open-contribute]")).toBe(document.activeElement);
         expect(env.el.querySelector("[data-testid=contribute-panel]")).toBeNull();
+    });
+});
+
+describe("InvestmentDetailPageComponent: administrador del sistema", () => {
+    async function openAs(me: string, replies: Replies = {}) {
+        const env = await setup({ role: "SYSTEM_ADMIN", me, url: `/inversiones/${INVESTMENT_ID}` });
+        await flushGroups(env);
+        await answer(env, table(), replies);
+        await answer(env, table(), replies);
+        return env;
+    }
+    const has = (env: Env, id: string) => env.el.querySelector(`[data-testid=${id}]`) !== null;
+
+    it("que es miembro aporta pero no registra rendimientos", async () => {
+        const env = await openAs(LUIS_ID);
+        expect(has(env, "open-contribute")).toBe(true);
+        expect(has(env, "open-return")).toBe(false);
+        expect(has(env, "return-hint")).toBe(true);
+    });
+
+    it("que es lector del hogar no tiene ninguna escritura", async () => {
+        const env = await openAs(REA_ID);
+        expect(has(env, "open-contribute")).toBe(false);
+        expect(has(env, "open-return")).toBe(false);
+    });
+
+    it.each([
+        ["pendiente", "hold", false],
+        ["fallido", { fail: 500 }, true],
+    ] as const)("con el roster %s no hay acciones ni notas de rol", async (_, members, failed) => {
+        const env = await openAs(ANA_ID, { members });
+        expect(has(env, "open-contribute")).toBe(false);
+        expect(has(env, "open-return")).toBe(false);
+        expect(has(env, "contribute-hint")).toBe(false);
+        expect(has(env, "roster-error")).toBe(failed);
     });
 });

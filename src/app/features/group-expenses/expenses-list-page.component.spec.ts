@@ -315,15 +315,15 @@ describe("ExpensesListPageComponent", () => {
         expect(text(rows(env)[1])).toContain("Tu parte: $0.00");
     });
 
-    it("un administrador global que no es miembro no ve línea de parte", async () => {
-        const env = await setup("HOUSEHOLD_ADMIN");
+    it("un administrador del sistema que no es miembro no ve línea de parte ni el alta", async () => {
+        const env = await setup("SYSTEM_ADMIN");
         await load(env, {
             expenses: [probeExpenses()[2]],
             members: [member(LUIS_ID, "GROUP_ADMIN"), member(REA_ID, "MEMBER")],
         });
         expect(env.el.querySelectorAll("[data-testid='share']")).toHaveLength(0);
         expect(text(rows(env)[0])).not.toContain("No participas");
-        expect(query(env.el, "a[href^='/gastos-grupo(modal:gasto-grupo/nuevo)']")).not.toBeNull();
+        expect(env.el.querySelector("a[href^='/gastos-grupo(modal:gasto-grupo/nuevo)']")).toBeNull();
     });
 
     it("el total del mes es el totalInCents de la página aunque traiga 20 de 45 gastos", async () => {

@@ -48,7 +48,7 @@ test.describe("contrato de mensajes de validación contra el backend real", () =
         ["sin número", { email: "a@example.com", password: "abcdefgh", name: "Ana" }],
         ["tipos erróneos", { email: 1, password: 2, name: 3 }],
         ["nombre muy largo", { email: "a@example.com", password: "clave1234", name: "n".repeat(101) }],
-        ["rol no permitido", { email: "a@example.com", password: "clave1234", name: "Ana", role: "HOUSEHOLD_ADMIN" }],
+        ["rol no permitido", { email: "a@example.com", password: "clave1234", name: "Ana", role: "SYSTEM_ADMIN" }],
         ["nulos", { email: null, password: null, name: null }],
     ];
 

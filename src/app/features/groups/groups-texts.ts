@@ -1,4 +1,5 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import { GROUP_ROLE_LABELS } from "@app/core/groups";
 import { GROUP_DISCARD_TEXTS } from "./group-discard-texts";
 
 const NAME_REQUIRED = "Escribe el nombre del grupo.";
@@ -39,10 +40,10 @@ export const GROUP_TEXTS = {
     viewDetail: "Ver detalle",
     memberCount: (count: number) => (count === 1 ? "1 miembro" : `${String(count)} miembros`),
     createdWithCount: (date: string, count: string) => `Creado el ${date} · ${count}`,
-    roles: { GROUP_ADMIN: "Administrador", MEMBER: "Miembro", READER: "Lector" },
+    roles: GROUP_ROLE_LABELS,
 
     formCreateTitle: "Nuevo grupo",
-    formCreateSubtitle: "Quien crea el grupo queda como su administrador.",
+    formCreateSubtitle: "Quien crea el grupo queda como administrador del hogar.",
     formEditTitle: "Editar grupo",
     formEditSubtitle: (group: string) => `Actualiza el nombre o la descripción de ${group}.`,
     noAccessTitle: "No puedes editar este grupo",
@@ -61,7 +62,7 @@ export const GROUP_TEXTS = {
     updated: "Grupo actualizado.",
     nameRequired: NAME_REQUIRED,
     noChanges: "Cambia al menos un dato.",
-    onlyAdminEdit: "Solo el administrador del grupo puede editarlo.",
+    onlyAdminEdit: "Solo el administrador del hogar puede editarlo.",
     ...GROUP_DISCARD_TEXTS,
 
     detailKicker: "Hogar · Grupo familiar",
@@ -79,7 +80,7 @@ export const GROUP_TEXTS = {
     retry: "Reintentar",
     you: "Tú",
     joinedOn: (date: string) => `Desde ${date}`,
-    onlyAdminHelp: "Nombra a otro administrador antes de salir, o elimina el grupo.",
+    onlyAdminHelp: "Nombra a otro administrador del hogar antes de salir, o elimina el grupo.",
 
     deleteTitle: (name: string) => `¿Eliminar ${name}?`,
     deleteMessage:
@@ -94,7 +95,7 @@ export const GROUP_TEXTS = {
     leaveConfirm: "Abandonar grupo",
     left: "Saliste del grupo.",
     leaveBlocked:
-        "No puedes salir: eres el último administrador o todavía tienes gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
+        "No puedes salir: no hay otro administrador del hogar que pueda gestionarlo o todavía tienes gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
 
     memberFormTitle: "Agregar miembro",
     memberFormSubtitle: (group: string) => `Se agregará a ${group}.`,
@@ -118,14 +119,14 @@ export const GROUP_TEXTS = {
     personGone: "Esa persona ya no existe. Actualiza la lista.",
     tooManyAdds: "Hiciste demasiadas altas por correo. Vuelve a intentarlo en",
     alreadyMember: "Esa persona ya pertenece al grupo.",
-    onlyAdminAdd: "Solo el administrador del grupo puede agregar miembros.",
+    onlyAdminAdd: "Solo el administrador del hogar puede agregar miembros.",
     memberAdded: (name: string) => `${name} se agregó al grupo.`,
 
     changeRoleFor: (name: string) => `Rol de ${name}`,
     roleChanged: (name: string, role: string) => `Ahora ${name} es ${role}.`,
-    roleLastAdmin: "Nombra a otro administrador antes de cambiar este rol.",
-    roleConflict: "No se pudo cambiar el rol: el grupo necesita al menos un administrador.",
-    onlyAdminRole: "Solo el administrador del grupo puede cambiar roles.",
+    roleLastAdmin: "Nombra a otro administrador del hogar antes de cambiar este rol.",
+    roleConflict: "No se pudo cambiar el rol: el hogar necesita otro administrador que pueda gestionarlo.",
+    onlyAdminRole: "Solo el administrador del hogar puede cambiar roles.",
     notMemberAnymore: "Esa persona ya no es miembro.",
     removeMember: "Quitar",
     removeMemberFor: (name: string) => `Quitar a ${name}`,
@@ -135,7 +136,7 @@ export const GROUP_TEXTS = {
     removeConfirm: "Quitar",
     removed: (name: string) => `${name} salió del grupo.`,
     removeBlocked: (name: string) =>
-        `No se pudo quitar a ${name}: es el último administrador o todavía tiene gastos, liquidaciones, préstamos o deudas abiertas en el grupo.`,
+        `No se pudo quitar a ${name}: no hay otro administrador del hogar que pueda gestionarlo o todavía tiene gastos, liquidaciones, préstamos o deudas abiertas en el grupo.`,
 } as const;
 
 export const GROUP_MESSAGES: ValidationMessageSet = {

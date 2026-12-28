@@ -210,7 +210,7 @@ describe("zx-group-categories: lectura (R1, R3, R4)", () => {
     });
 
     it("el paginador cambia de página sin navegar y una página que ya no existe se ajusta a la última", async () => {
-        const env = await open({ role: "HOUSEHOLD_ADMIN" }, categoryPage(names, { total: 21, totalPages: 2 }));
+        const env = await open({ role: "SYSTEM_ADMIN" }, categoryPage(names, { total: 21, totalPages: 2 }));
         const pager = () => must(env.el.querySelector("zx-movements-pager"));
         must([...pager().querySelectorAll("button")].at(-1)).click();
         await settle(env.fixture);
@@ -232,7 +232,7 @@ describe("zx-group-categories: lectura (R1, R3, R4)", () => {
 });
 
 describe("zx-group-categories: administración (R2, R3)", () => {
-    const admin = { role: "HOUSEHOLD_ADMIN" as const };
+    const admin = { role: "SYSTEM_ADMIN" as const };
 
     it("el administrador ve «Nueva categoría», «Renombrar» y «Eliminar» y no la nota", async () => {
         const env = await open(admin);

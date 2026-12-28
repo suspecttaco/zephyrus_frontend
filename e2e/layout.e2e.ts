@@ -14,7 +14,7 @@ import {
     trackConsole,
     greeting,
 } from "./support/access";
-import { actAsGlobalAdmin } from "./support/admin";
+import { actAsSystemAdmin } from "./support/admin";
 import { registerViaApi, type TestUser } from "./support/users";
 import { expectTouchTarget } from "./support/geometry";
 
@@ -122,7 +122,7 @@ test.describe("estructura del shell", () => {
     }) => {
         const user = await registerViaApi(request);
         await mockUnreadCount(page, 0);
-        await actAsGlobalAdmin(page);
+        await actAsSystemAdmin(page);
         await signIn(page, user);
         const link = await navLink(page, "Administración");
         await expect(link).toBeVisible();

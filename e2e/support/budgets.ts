@@ -71,15 +71,15 @@ export async function seedBudgetScenario(request: APIRequestContext, page: Page)
     return { ...s, budgets, month };
 }
 
-// La base de pruebas no tiene administrador global: se le da el rol a la sesión y las escrituras del catálogo se simulan.
-export async function actAsGlobalAdmin(page: Page): Promise<void> {
+// La base de pruebas no tiene administrador del sistema: se le da el rol a la sesión y las escrituras del catálogo se simulan.
+export async function actAsSystemAdmin(page: Page): Promise<void> {
     const patch = async (route: Route): Promise<void> => {
         const response = await route.fetch();
         const body = (await response.json()) as { role?: string; user?: { role?: string } };
         if (body.user) {
-            body.user.role = "HOUSEHOLD_ADMIN";
+            body.user.role = "SYSTEM_ADMIN";
         } else {
-            body.role = "HOUSEHOLD_ADMIN";
+            body.role = "SYSTEM_ADMIN";
         }
         await route.fulfill({ response, json: body });
     };

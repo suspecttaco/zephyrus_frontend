@@ -5,6 +5,7 @@ export {
     canLeave,
     canManage,
     GROUP_ROLE_LABELS,
+    canWriteInGroup,
     GROUP_ROLE_OPTIONS,
     isLastAdmin,
     isUuid,

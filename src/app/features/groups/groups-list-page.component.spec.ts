@@ -241,7 +241,7 @@ describe("GroupsListPageComponent: tarjetas", () => {
         env.http.expectNone((r) => r.url.endsWith("/miembros"));
         expect(env.el.querySelector("[data-testid='roster-loading']")).toBeNull();
         const admin = query(cards(env)[0], "zx-group-chip");
-        expect(spacedText(admin)).toBe("Administrador");
+        expect(spacedText(admin)).toBe("Administrador del hogar");
         expect(admin.textContent).toContain("bolt");
         expect(admin.classList.contains("bg-primary-container")).toBe(true);
         expect(spacedText(query(cards(env)[1] as HTMLElement, "zx-group-chip"))).toBe("Miembro");
@@ -298,7 +298,7 @@ describe("GroupsListPageComponent: tarjetas", () => {
     });
 
     it("con myRole null no hay insignia y el conteo sigue siendo el del hogar", async () => {
-        const env = await setup("HOUSEHOLD_ADMIN");
+        const env = await setup("SYSTEM_ADMIN");
         await load(env, [group({ myRole: null, memberCount: 1 })]);
         const card = query(env.el, "zx-group-card");
         expect(card.querySelector("zx-group-chip")).toBeNull();

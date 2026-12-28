@@ -352,9 +352,7 @@ export class LoanDetailPageComponent {
         if (hint === null) {
             return null;
         }
-        const role = this.auth.role();
-        const decided =
-            hint === "paid" || this.roleState() === "ready" || role === "HOUSEHOLD_ADMIN" || role === "READER";
+        const decided = hint === "paid" || this.roleState() === "ready" || this.auth.role() === "READER";
         return decided ? this.texts.hints[hint] : null;
     });
     protected readonly showActions = computed(

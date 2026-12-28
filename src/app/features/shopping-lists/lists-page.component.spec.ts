@@ -295,13 +295,26 @@ describe("ListsPage: roles y frescura (R9, R12)", () => {
         }
     });
 
-    it("el administrador global ve «Nueva lista» sin ser miembro del hogar", async () => {
+    it("el administrador del sistema que no es miembro del hogar no ve «Nueva lista» y la nota lo explica", async () => {
         const env = await openLists(listPage(threeLists()), {
-            role: "HOUSEHOLD_ADMIN",
+            role: "SYSTEM_ADMIN",
             me: "ffffffff-ffff-4fff-8fff-ffffffffffff",
         });
-        expect(byTestId(env.el, "new-list")).not.toBeNull();
-        expect(byTestId(env.el, "role-note")).toBeNull();
+        expect(byTestId(env.el, "new-list")).toBeNull();
+        expect(text(byTestId(env.el, "role-note"))).toBe(
+            "Solo lectura: tu rol en este hogar no permite agregar ni marcar productos.",
+        );
+    });
+
+    it("el administrador del sistema espera su rol como los demás", async () => {
+        const key = "members:dddddddd-dddd-4ddd-8ddd-dddddddd0001";
+        const env = await openLists(listPage(threeLists()), { role: "SYSTEM_ADMIN" }, { [key]: "hold" });
+        expect(byTestId(env.el, "new-list")).toBeNull();
+        expect(text(byTestId(env.el, "role-note"))).toBe("Cargando tu rol…");
+        resetBody();
+        const failed = await openLists(listPage(threeLists()), { role: "SYSTEM_ADMIN" }, { [key]: { fail: 500 } });
+        expect(byTestId(failed.el, "new-list")).toBeNull();
+        expect(text(byTestId(failed.el, "role-note"))).toBe("No se pudo comprobar tu rol; actualiza para escribir.");
     });
 
     it("mientras el roster llega nadie escribe y la nota lo dice; si falla, también", async () => {

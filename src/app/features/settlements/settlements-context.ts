@@ -12,7 +12,7 @@ export function roleStateOf(directory: MemberDirectory, groupId: string | null):
     return roster?.status === "failed" ? "failed" : "pending";
 }
 
-// El rol en el hogar sale del roster de F8: mientras no llega, quien no es administrador global no puede escribir.
+// El rol en el hogar sale del roster de F8: mientras no llega, nadie puede escribir.
 export function contextFor(auth: AuthService, directory: MemberDirectory, groupId: string | null): ActionContext {
     const roster = groupId === null ? undefined : directory.rosterOf(groupId);
     const groupRole = roster?.status === "ready" ? roster.role : null;

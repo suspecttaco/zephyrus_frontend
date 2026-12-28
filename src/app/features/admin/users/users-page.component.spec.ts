@@ -82,7 +82,7 @@ describe("UsersPageComponent: lista (R3)", () => {
         const first = text(rows(env)[0]);
         expect(first).toContain("Ana Administradora");
         expect(first).toContain("ana@example.com");
-        expect(first).toContain("Administrador del hogar");
+        expect(first).toContain("Administrador del sistema");
         expect(first).toContain("Alta: 10 dic 2026");
         expect(text(rows(env)[1])).toContain("Miembro");
         expect(text(rows(env)[2])).toContain("Lector");
@@ -271,7 +271,7 @@ describe("UsersPageComponent: cambio de rol (R5, R6)", () => {
         expect(dialog.textContent).toContain("luis@example.com");
         expect(text(byTestId(dialog, "current-role"))).toBe("Miembro");
         const options = [...dialog.querySelectorAll("option")].map((option) => option.textContent.trim());
-        expect(options).toEqual(["Administrador del hogar", "Miembro", "Lector"]);
+        expect(options).toEqual(["Administrador del sistema", "Miembro", "Lector"]);
         expect(save(dialog).disabled).toBe(true);
         expect(document.activeElement?.tagName).toBe("SELECT");
     });
@@ -304,16 +304,19 @@ describe("UsersPageComponent: cambio de rol (R5, R6)", () => {
     it("promover a administrador advierte y exige confirmar antes de enviar", async () => {
         const env = await loaded();
         const dialog = await openRoleDialog(env);
-        await choose(env, dialog, "HOUSEHOLD_ADMIN");
+        await choose(env, dialog, "SYSTEM_ADMIN");
         expect(text(byTestId(dialog, "role-warning"))).toContain(
-            "Podrá ver la bitácora, cambiar roles y ver los hogares de todas las personas.",
+            "Podrá ver la bitácora, cambiar roles y gestionar categorías. No entrará en hogares de los que no sea miembro.",
+        );
+        expect(text(byTestId(dialog, "role-warning"))).toContain(
+            "Entiendo que Luis Prueba tendrá acceso de administrador del sistema.",
         );
         expect(save(dialog).disabled).toBe(true);
         await confirm(env, dialog);
         expect(save(dialog).disabled).toBe(false);
         await choose(env, dialog, "READER");
         expect(byTestId(dialog, "role-warning")).toBeNull();
-        await choose(env, dialog, "HOUSEHOLD_ADMIN");
+        await choose(env, dialog, "SYSTEM_ADMIN");
         expect(save(dialog).disabled).toBe(true);
         expect(env.http.match((request) => request.url === ROLE_URL)).toHaveLength(0);
     });
@@ -321,15 +324,15 @@ describe("UsersPageComponent: cambio de rol (R5, R6)", () => {
     it("degradar a un administrador advierte que perderá el acceso", async () => {
         const env = await loaded(
             {},
-            userPage([
-                user({ id: MEMBER_ID, name: "Otro Admin", role: "HOUSEHOLD_ADMIN" }),
-                ...threeRoles().slice(0, 1),
-            ]),
+            userPage([user({ id: MEMBER_ID, name: "Otro Admin", role: "SYSTEM_ADMIN" }), ...threeRoles().slice(0, 1)]),
         );
         const dialog = await openRoleDialog(env, "Otro Admin");
         await choose(env, dialog, "MEMBER");
         expect(text(byTestId(dialog, "role-warning"))).toContain(
             "Dejará de ver esta sección y perderá la gestión de roles.",
+        );
+        expect(text(byTestId(dialog, "role-warning"))).toContain(
+            "Entiendo que Otro Admin perderá el acceso de administrador del sistema.",
         );
         expect(save(dialog).disabled).toBe(true);
         await confirm(env, dialog);
@@ -352,9 +355,12 @@ describe("UsersPageComponent: cambio de rol (R5, R6)", () => {
         expect(document.activeElement).toBe(byTestId(rows(env)[1], "change-role"));
     });
 
-    async function submitWith(env: Env, status: number) {
+    async function submitWith(env: Env, status: number, role = "READER") {
         const dialog = await openRoleDialog(env);
-        await choose(env, dialog, "READER");
+        await choose(env, dialog, role);
+        if (role === "SYSTEM_ADMIN") {
+            await confirm(env, dialog);
+        }
         save(dialog).click();
         await settle(env.fixture);
         const [request] = env.http.match((r) => r.url === ROLE_URL);
@@ -364,12 +370,20 @@ describe("UsersPageComponent: cambio de rol (R5, R6)", () => {
         return dialog;
     }
 
-    it("409: explica las dos causas, recarga la página y deja el diálogo abierto", async () => {
+    it.each([
+        [
+            "READER",
+            "No se pudo cambiar el rol. No puedes cambiar el tuyo, degradar al último administrador del sistema ni pasar a Lector a quien es el único administrador de un hogar: antes debe nombrarse a otra persona en ese hogar.",
+        ],
+        [
+            "SYSTEM_ADMIN",
+            "No se pudo cambiar el rol. No puedes cambiar el tuyo ni degradar al último administrador del sistema.",
+        ],
+    ])("409 al pedir %s: explica la causa, recarga y deja el diálogo abierto", async (role, message) => {
         const env = await loaded();
-        const dialog = await submitWith(env, 409);
-        expect(text(byTestId(dialog, "role-error"))).toBe(
-            "No se pudo cambiar el rol. No puedes cambiar el tuyo ni degradar al último administrador.",
-        );
+        const dialog = await submitWith(env, 409, role);
+        expect(text(byTestId(dialog, "role-error"))).toBe(message);
+        expect(toastMessages(env)).toEqual([]);
         expect(document.querySelector("zx-role-dialog")).not.toBeNull();
         const reloads = requests(env, USERS_URL);
         expect(reloads).toHaveLength(1);
@@ -456,6 +470,6 @@ describe("UsersPageComponent: rol desactualizado (R7)", () => {
         const env = await setup({ role: "MEMBER" });
         expect(env.router.url).toBe("/");
         expect(requests(env, USERS_URL)).toHaveLength(0);
-        expect(toastMessages(env)).toEqual(["Esta sección es solo para administradores."]);
+        expect(toastMessages(env)).toEqual(["Esta sección es solo para el administrador del sistema."]);
     });
 });

@@ -11,7 +11,7 @@ function user(id: string, role: GlobalRole): SessionUser {
     return { id, email: "a@b.c", name: "Ana Gómez", role, createdAt: "2026-12-01T00:00:00.000Z", emailVerified: true };
 }
 
-function setup(role: GlobalRole = "HOUSEHOLD_ADMIN") {
+function setup(role: GlobalRole = "SYSTEM_ADMIN") {
     const session = signal<SessionUser | null>(user(ANA_ID, role));
     TestBed.configureTestingModule({
         providers: [
@@ -77,7 +77,7 @@ describe("SystemUsers", () => {
         expect(users.usersStatus()).toBe("error");
     });
 
-    it("quien no es administrador global nunca consulta /usuarios", async () => {
+    it("quien no es administrador del sistema nunca consulta /usuarios", async () => {
         const { users, http } = setup("MEMBER");
         await users.loadUsers();
         http.expectNone((r) => r.url.startsWith(URL));
@@ -102,7 +102,7 @@ describe("SystemUsers", () => {
         const { users, identities, http, session } = setup();
         const loading = users.loadUsers();
         const request = http.expectOne((r) => r.url === URL);
-        session.set(user(REA_ID, "HOUSEHOLD_ADMIN"));
+        session.set(user(REA_ID, "SYSTEM_ADMIN"));
         TestBed.tick();
         request.flush(usersPage([[LUIS_ID, "Luis"]]));
         await loading;

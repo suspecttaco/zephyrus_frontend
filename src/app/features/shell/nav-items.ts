@@ -162,7 +162,7 @@ export const ADMIN_NAV_ITEM: NavItem = {
     icon: "admin_panel_settings",
     zone: "cuenta",
     sheet: true,
-    roles: ["HOUSEHOLD_ADMIN"],
+    roles: ["SYSTEM_ADMIN"],
 };
 
 export const SHELL_NAV_ITEMS: readonly NavItem[] = [...NAV_ITEMS, ADMIN_NAV_ITEM];

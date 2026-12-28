@@ -1,3 +1,4 @@
+import { canManage } from "@app/core/groups";
 import { setFormat } from "@app/shared";
 import { ApiError } from "@app/core/api";
 import type { GlobalRole } from "@app/core/auth";
@@ -36,7 +37,7 @@ import {
     type GroupContext,
 } from "./loans-investments-model";
 
-const GLOBALS: GlobalRole[] = ["HOUSEHOLD_ADMIN", "MEMBER", "READER"];
+const GLOBALS: GlobalRole[] = ["SYSTEM_ADMIN", "MEMBER", "READER"];
 const GROUPS: (GroupRole | null)[] = ["GROUP_ADMIN", "MEMBER", "READER", null];
 
 function ctxOf(global: GlobalRole, group: GroupRole | null, me: string | null = ANA_ID): GroupContext {
@@ -44,7 +45,7 @@ function ctxOf(global: GlobalRole, group: GroupRole | null, me: string | null = 
     return {
         me,
         canWrite,
-        manager: global === "HOUSEHOLD_ADMIN" || (global !== "READER" && group === "GROUP_ADMIN"),
+        manager: canManage(global, group),
         member: group !== null,
     };
 }
@@ -67,17 +68,16 @@ describe("permisos por rol (R13)", () => {
 
     it.each(rows)("aportar y rendimiento con rol global %s y de grupo %s", (global, group) => {
         const ctx = ctxOf(global, group);
-        const write =
-            global === "HOUSEHOLD_ADMIN" || (global !== "READER" && (group === "GROUP_ADMIN" || group === "MEMBER"));
-        const manage = global === "HOUSEHOLD_ADMIN" || (global !== "READER" && group === "GROUP_ADMIN");
+        const write = global !== "READER" && (group === "GROUP_ADMIN" || group === "MEMBER");
+        const manage = global !== "READER" && group === "GROUP_ADMIN";
         expect(canRegisterReturn(ctx)).toBe(manage);
-        expect(canContribute(ctx)).toBe(write && group !== null);
+        expect(canContribute(ctx)).toBe(write);
     });
 
-    it("el administrador global sin membresía no aporta pero sí administra", () => {
-        const ctx = ctxOf("HOUSEHOLD_ADMIN", null);
+    it("el administrador del sistema sin membresía no aporta ni administra", () => {
+        const ctx = ctxOf("SYSTEM_ADMIN", null);
         expect(canContribute(ctx)).toBe(false);
-        expect(canRegisterReturn(ctx)).toBe(true);
+        expect(canRegisterReturn(ctx)).toBe(false);
     });
 
     const loanRows: [string, GlobalRole, GroupRole | null, string, string, boolean, boolean, string | null][] = [
@@ -87,7 +87,17 @@ describe("permisos por rol (R13)", () => {
         ["tercero miembro", "MEMBER", "MEMBER", MARIANA_ID, "ACTIVE", false, false, "not-party"],
         ["lector de grupo prestatario", "MEMBER", "READER", LUIS_ID, "ACTIVE", false, false, "read-only"],
         ["lector global prestamista", "READER", "MEMBER", ANA_ID, "ACTIVE", false, false, "read-only"],
-        ["administrador global", "HOUSEHOLD_ADMIN", null, REA_ID, "ACTIVE", true, true, null],
+        ["administrador del sistema sin membresía", "SYSTEM_ADMIN", null, REA_ID, "ACTIVE", false, false, "read-only"],
+        [
+            "administrador del sistema miembro y tercero",
+            "SYSTEM_ADMIN",
+            "MEMBER",
+            MARIANA_ID,
+            "ACTIVE",
+            false,
+            false,
+            "not-party",
+        ],
         ["administradora con préstamo pagado", "MEMBER", "GROUP_ADMIN", ANA_ID, "PAID", false, false, "paid"],
         ["prestatario con préstamo pagado", "MEMBER", "MEMBER", LUIS_ID, "PAID", false, false, "paid"],
     ];

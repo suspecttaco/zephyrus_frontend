@@ -102,7 +102,7 @@ test.describe("código para cambiar la cuenta", () => {
         const dialog = await openDialog(page);
         const notice = dialog.getByTestId("email-not-verified");
         await expect(notice).toContainText(`Para cambiar la contraseña, primero confirma tu correo ${user.email}.`);
-        await expect(notice).toContainText("Si el correo está mal escrito, pide ayuda a un administrador.");
+        await expect(notice).toContainText("Si el correo está mal escrito, pide ayuda al administrador del sistema.");
         await fillPasswords(dialog, user);
         const rejected = page.waitForResponse("**/api/v1/auth/change-code");
         await dialog.getByRole("button", { name: "Continuar" }).click();

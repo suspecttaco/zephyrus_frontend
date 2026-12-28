@@ -23,7 +23,7 @@ describe("groupCreateGuard", () => {
         expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe("/grupo");
     });
 
-    it.each(["MEMBER", "HOUSEHOLD_ADMIN"] as const)("%s puede pasar", (role) => {
+    it.each(["MEMBER", "SYSTEM_ADMIN"] as const)("%s puede pasar", (role) => {
         setup(role);
         expect(TestBed.runInInjectionContext(() => groupCreateGuard(none, none))).toBe(true);
     });

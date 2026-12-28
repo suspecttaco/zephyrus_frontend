@@ -254,6 +254,15 @@ afterEach(() => {
 });
 
 describe("ExpenseDetailPageComponent: acciones de gasto", () => {
+    it.each(["READER", null] as const)("quien pagó no ve las acciones si su rol del hogar es %s", async (role) => {
+        const env = await setup(`/gastos-grupo/${ID}`, LUIS_ID);
+        const others = [member(ANA_ID, "GROUP_ADMIN")];
+        await arriveWithRoster(env, role === null ? others : [...others, member(LUIS_ID, role)]);
+        expect(actions(env).edit).toBeNull();
+        expect(actions(env).remove).toBeNull();
+        expect(env.el.querySelector("[data-testid='register-debt']")).toBeNull();
+    });
+
     it("quien pagó ve «Editar» y «Eliminar» aunque su rol de grupo sea miembro", async () => {
         const env = await setup(`/gastos-grupo/${ID}`, LUIS_ID);
         await arriveWithRoster(env, trio());
@@ -283,7 +292,7 @@ describe("ExpenseDetailPageComponent: acciones de gasto", () => {
         expect(actions(env).remove).toBeNull();
     });
 
-    it("con el roster cargando o fallido quedan ocultas salvo para el pagador o el administrador global", async () => {
+    it("con el roster cargando o fallido quedan ocultas, también para el pagador", async () => {
         const loading = await setup();
         await arriveWithRoster(loading, "pending");
         expect(actions(loading).edit).toBeNull();
@@ -296,13 +305,31 @@ describe("ExpenseDetailPageComponent: acciones de gasto", () => {
 
         const payer = await setup(`/gastos-grupo/${ID}`, LUIS_ID);
         await arriveWithRoster(payer, "pending");
-        expect(actions(payer).edit).not.toBeNull();
+        expect(actions(payer).edit).toBeNull();
+        expect(actions(payer).remove).toBeNull();
         resetBody();
 
-        const admin = await setup(`/gastos-grupo/${ID}`, ANA_ID, [FAMILIA], "HOUSEHOLD_ADMIN");
+        const payerFailed = await setup(`/gastos-grupo/${ID}`, LUIS_ID);
+        await arriveWithRoster(payerFailed, "failed");
+        expect(actions(payerFailed).edit).toBeNull();
+        expect(actions(payerFailed).remove).toBeNull();
+        resetBody();
+
+        const admin = await setup(`/gastos-grupo/${ID}`, ANA_ID, [FAMILIA], "SYSTEM_ADMIN");
         await arriveWithRoster(admin, "failed");
-        expect(actions(admin).remove).not.toBeNull();
+        expect(actions(admin).edit).toBeNull();
+        expect(actions(admin).remove).toBeNull();
     });
+
+    it.each(["MEMBER", "READER"] as const)(
+        "el administrador del sistema que es %s del hogar no edita ni elimina gastos ajenos",
+        async (role) => {
+            const env = await setup(`/gastos-grupo/${ID}`, ANA_ID, [FAMILIA], "SYSTEM_ADMIN");
+            await arriveWithRoster(env, [member(ANA_ID, role), member(LUIS_ID, "GROUP_ADMIN")]);
+            expect(actions(env).edit).toBeNull();
+            expect(actions(env).remove).toBeNull();
+        },
+    );
 
     it("eliminar confirma de forma destructiva, borra, avisa y vuelve a la lista", async () => {
         const env = await setup();

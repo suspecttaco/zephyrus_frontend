@@ -155,7 +155,7 @@ describe("ShellComponent", () => {
         query(root, "zx-account-menu button").click();
         await flush();
         expect(adminLinks()).toBe(0);
-        role.set("HOUSEHOLD_ADMIN");
+        role.set("SYSTEM_ADMIN");
         harness.fixture.detectChanges();
         await flush();
         expect(adminLinks()).toBe(1);

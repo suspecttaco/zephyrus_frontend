@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { goToNav, isDesktop, mockUnreadCount, openMoreSheet, signIn } from "./support/access";
-import { actAsGlobalAdmin } from "./support/admin";
+import { actAsSystemAdmin } from "./support/admin";
 import { contrast } from "./support/contrast";
 import { controlMin, expectTouchTarget } from "./support/geometry";
 import { groupsApi, idOf } from "./support/groups";
@@ -76,7 +76,7 @@ test.describe("grupo familiar: lista y alta", () => {
         await expect(page).toHaveURL("/grupo");
         const card = page.getByRole("article", { name: "Familia Gómez" });
         await expect(card).toContainText("Activo");
-        await expect(card).toContainText("Administrador");
+        await expect(card).toContainText("Administrador del hogar");
         await expect(card).toContainText("· 1 miembro");
         await expect(card).not.toContainText("Gastos de la casa");
         await card.getByRole("link", { name: /^Ver detalle/ }).click();
@@ -259,7 +259,7 @@ test.describe("grupo familiar: miembros", () => {
         const { ana, api } = await start(page, request);
         const rea = await register(request, "Rea Díaz");
         const group = await api.create("Familia Gómez");
-        await actAsGlobalAdmin(page);
+        await actAsSystemAdmin(page);
         await page.route("**/api/v1/usuarios?*", (route) =>
             route.fulfill({
                 json: {
@@ -306,7 +306,7 @@ test.describe("grupo familiar: miembros", () => {
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test("el único administrador no tiene «Quitar» ni «Abandonar» y su selector solo ofrece «Administrador»", async ({
+    test("el único administrador no tiene «Quitar» ni «Abandonar» y su selector solo ofrece «Administrador del hogar»", async ({
         page,
         request,
     }) => {
@@ -316,12 +316,14 @@ test.describe("grupo familiar: miembros", () => {
         await api.addMember(group.id, luis.id);
         await open(page, ana, `/grupo/${group.id}`);
         await expect(page.getByRole("button", { name: "Abandonar grupo" })).toHaveCount(0);
-        await expect(page.getByText("Nombra a otro administrador antes de salir, o elimina el grupo.")).toBeVisible();
+        await expect(
+            page.getByText("Nombra a otro administrador del hogar antes de salir, o elimina el grupo."),
+        ).toBeVisible();
         await expect(page.getByRole("button", { name: "Quitar a Ana Gómez" })).toHaveCount(0);
         await expect(page.getByRole("button", { name: "Quitar a Luis Pérez" })).toBeVisible();
         const own = page.getByRole("article", { name: "Ana Gómez" });
-        await expect(own.locator("option")).toHaveText(["Administrador"]);
-        await expect(own).toContainText("Nombra a otro administrador antes de cambiar este rol.");
+        await expect(own.locator("option")).toHaveText(["Administrador del hogar"]);
+        await expect(own).toContainText("Nombra a otro administrador del hogar antes de cambiar este rol.");
     });
 
     test("un miembro abandona el grupo y este desaparece de su lista", async ({ page, request }) => {
@@ -365,7 +367,7 @@ test.describe("grupo familiar: lector y autorización", () => {
         await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/editar)`);
         const blocked = modal(page, "Editar grupo");
         await expect(blocked).toContainText("No puedes editar este grupo");
-        await expect(blocked).toContainText("Solo el administrador del grupo puede editarlo.");
+        await expect(blocked).toContainText("Solo el administrador del hogar puede editarlo.");
         await expect(blocked.getByLabel("Nombre")).toHaveCount(0);
         await blocked.getByRole("button", { name: "Cerrar" }).first().click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -388,6 +390,99 @@ test.describe("grupo familiar: lector y autorización", () => {
             await expect(page.getByText("No encontramos este grupo")).toBeVisible();
             await expect(page.getByRole("heading", { name: "Familia Gómez" })).toHaveCount(0);
         }
+    });
+});
+
+test.describe("administrador del sistema en los hogares", () => {
+    test("como miembro de un hogar ajeno no ve acciones de gestión", async ({ page, request }) => {
+        const { ana, api } = await start(page, request);
+        const luis = await register(request, "Luis Pérez");
+        const group = await api.create("Familia Gómez");
+        await api.addMember(group.id, luis.id);
+        await actAsSystemAdmin(page);
+        await open(page, luis, `/grupo/${group.id}`);
+        await expect(page.getByRole("article", { name: "Ana Gómez" })).toContainText(ana.email);
+        await expect(page.getByRole("article", { name: "Ana Gómez" })).toContainText("Administrador del hogar");
+        for (const name of ["Editar", "Agregar miembro", "Eliminar grupo"]) {
+            await expect(page.getByRole("link", { name })).toHaveCount(0);
+            await expect(page.getByRole("button", { name })).toHaveCount(0);
+        }
+        await expect(page.getByRole("combobox", { name: /^Rol de/ })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: /^Quitar/ })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Abandonar grupo" })).toBeVisible();
+    });
+
+    test("un hogar del que no es miembro no está en su lista y por URL muestra que no hay acceso", async ({
+        page,
+        request,
+    }) => {
+        const { api } = await start(page, request);
+        const luis = await register(request, "Luis Pérez");
+        const group = await api.create("Familia Gómez");
+        await actAsSystemAdmin(page);
+        await open(page, luis, "/grupo");
+        await expect(page.getByText("Todavía no perteneces a ningún grupo")).toBeVisible();
+        for (const url of [`/grupo/${group.id}`, `/prestamos?hogar=${group.id}`]) {
+            await page.goto(url);
+            await expect(page.getByText(/No encontramos este grupo|Todavía no tienes un hogar/)).toBeVisible();
+            await expect(page.getByText("Familia Gómez")).toHaveCount(0);
+        }
+    });
+
+    test("las etiquetas largas no desbordan ni parten los nombres a 360, 412, 768 y 1280 px", async ({
+        page,
+        request,
+    }) => {
+        test.setTimeout(90_000);
+        const { ana, api } = await start(page, request);
+        const luis = await register(request, "Luis Pérez");
+        const group = await api.create("Familia Gómez");
+        await api.addMember(group.id, luis.id);
+        await actAsSystemAdmin(page);
+        await signIn(page, ana);
+        const oneLine = async (name: Locator) => {
+            await expect(name).toBeVisible();
+            await expect
+                .poll(() =>
+                    name.evaluate((el) => {
+                        const range = document.createRange();
+                        range.selectNodeContents(el);
+                        const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+                        return tops.size === 1 && el.scrollWidth <= el.clientWidth + 1;
+                    }),
+                )
+                .toBe(true);
+        };
+        for (const width of [360, 412, 768, 1280]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.goto("/perfil");
+            await expect(page.getByTestId("profile-role")).toHaveText("Administrador del sistema");
+            await oneLine(page.locator("#profile-name"));
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+            await page.goto("/grupo");
+            await expect(page.getByRole("article", { name: "Familia Gómez" })).toContainText("Administrador del hogar");
+            await oneLine(page.getByRole("article", { name: "Familia Gómez" }).locator("h2"));
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+            await page.goto(`/grupo/${group.id}`);
+            await expect(page.getByTestId("my-role")).toContainText("Administrador del hogar");
+            for (const name of ["Ana Gómez", "Luis Pérez"]) {
+                await oneLine(page.getByRole("article", { name }).getByText(name, { exact: true }));
+            }
+            const select = page.getByRole("combobox", { name: "Rol de Luis Pérez" });
+            await expectTouchTarget(select, { axis: "height" });
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+            await page.goto(`/grupo/${group.id}/miembros/nuevo`);
+            await expect(page.getByLabel("Rol", { exact: true })).toContainText("Administrador del hogar");
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+        }
+        const menu = page.getByRole("button", { name: `Menú de cuenta de ${ana.name}` });
+        await page.goto("/grupo");
+        await menu.click();
+        const identity = page.getByRole("dialog", { name: "Menú de cuenta" }).getByText("Administrador del sistema");
+        await oneLine(identity);
     });
 });
 
@@ -536,7 +631,7 @@ test.describe("grupo familiar: aspecto", () => {
             await useTheme(page, dark);
             await open(page, ana, "/grupo");
             const card = page.getByRole("article").first();
-            await expect(card).toContainText("Administrador");
+            await expect(card).toContainText("Administrador del hogar");
             expect(await overflow(page)).toBeLessThanOrEqual(0);
             const surface = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
             const name = await card.locator("h2").evaluate((el) => getComputedStyle(el).color);

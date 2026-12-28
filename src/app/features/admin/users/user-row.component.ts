@@ -9,7 +9,7 @@ import { ROLE_ICONS, canChangeRole, type UserRecord } from "./users-model";
 export type RowLayout = "table" | "card";
 
 const ROLE_PILLS = {
-    HOUSEHOLD_ADMIN: "bg-primary-container text-on-primary-container",
+    SYSTEM_ADMIN: "bg-primary-container text-on-primary-container",
     MEMBER: "bg-surface-container text-on-surface",
     READER: "bg-warning-container text-on-warning-container",
 } as const satisfies Record<UserRecord["role"], string>;

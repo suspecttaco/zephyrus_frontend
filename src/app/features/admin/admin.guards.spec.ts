@@ -18,7 +18,7 @@ function run(role: GlobalRole | null) {
 
 describe("adminGuard", () => {
     it("el administrador entra sin aviso", () => {
-        const { result, toasts } = run("HOUSEHOLD_ADMIN");
+        const { result, toasts } = run("SYSTEM_ADMIN");
         expect(result).toBe(true);
         expect(toasts).toEqual([]);
     });
@@ -26,6 +26,8 @@ describe("adminGuard", () => {
     it.each<GlobalRole | null>(["MEMBER", "READER", null])("el rol %s sale a «/» con el aviso", (role) => {
         const { result, toasts, router } = run(role);
         expect(router.serializeUrl(result as UrlTree)).toBe("/");
-        expect(toasts).toEqual([{ variant: "warning", message: "Esta sección es solo para administradores." }]);
+        expect(toasts).toEqual([
+            { variant: "warning", message: "Esta sección es solo para el administrador del sistema." },
+        ]);
     });
 });

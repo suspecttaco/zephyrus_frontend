@@ -114,3 +114,23 @@ describe("InvestmentFormDialogComponent", () => {
         expect(env.router.url).toBe("/inversiones");
     });
 });
+
+describe("InvestmentFormDialogComponent: administrador del sistema", () => {
+    it.each([
+        ["miembro", LUIS_ID],
+        ["lector", REA_ID],
+    ] as const)("que es %s del hogar ve el aviso y ningún formulario", async (_, me) => {
+        const env = await open({ role: "SYSTEM_ADMIN", me });
+        expect(env.el.querySelector("[data-testid=read-only]")).not.toBeNull();
+        expect(env.el.querySelector("form")).toBeNull();
+    });
+
+    it("espera el roster y muestra el error como los demás", async () => {
+        const env = mountInvestmentForm({ role: "SYSTEM_ADMIN" });
+        await flushGroups(env);
+        expect(env.el.querySelector("form")).toBeNull();
+        await answer(env, membersTable(), { members: { fail: 500 } });
+        expect(env.el.querySelector("form")).toBeNull();
+        expect(env.el.querySelector("zx-error-state")).not.toBeNull();
+    });
+});

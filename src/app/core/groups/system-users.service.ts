@@ -39,7 +39,7 @@ export class SystemUsers {
     }
 
     async loadUsers(force = false): Promise<void> {
-        if (this.auth.role() !== "HOUSEHOLD_ADMIN") {
+        if (this.auth.role() !== "SYSTEM_ADMIN") {
             return;
         }
         const status = this.statusState();

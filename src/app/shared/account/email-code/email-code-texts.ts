@@ -19,7 +19,7 @@ export const CODE_TEXTS = {
     invalid: "El código no es correcto o ya venció. Tras 5 intentos fallidos hay que pedir otro.",
     confirmForPassword: (email: string) => `Para cambiar la contraseña, primero confirma tu correo ${email}.`,
     confirmForEmail: (email: string) => `Para cambiar el correo, primero confirma tu correo ${email}.`,
-    wrongAddress: "Si el correo está mal escrito, pide ayuda a un administrador.",
+    wrongAddress: "Si el correo está mal escrito, pide ayuda al administrador del sistema.",
 } as const;
 
 export const CODE_MESSAGES: ValidationMessageSet = {

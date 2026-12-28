@@ -7,7 +7,7 @@ export const ADMIN_TEXTS = {
         users: "Usuarios · Administración · Zaldeo",
         audit: "Bitácora · Administración · Zaldeo",
     },
-    notAdmin: "Esta sección es solo para administradores.",
+    notAdmin: "Esta sección es solo para el administrador del sistema.",
     demoted: "Tu rol cambió y ya no tienes acceso a esta sección.",
     retry: "Reintentar",
     refresh: "Actualizar",
@@ -21,7 +21,8 @@ export const ADMIN_TEXTS = {
     frame: {
         title: "Administración",
         subtitle: "Gestión de usuarios, roles globales y bitácora de auditoría.",
-        privacy: "El administrador no ve las cuentas, los movimientos ni los contactos privados de otras personas.",
+        privacy:
+            "El administrador del sistema no ve las cuentas, los movimientos ni los contactos privados de otras personas, ni los hogares de los que no es miembro.",
         tabsLabel: "Secciones de administración",
         tabUsers: "Usuarios",
         tabAudit: "Bitácora",
@@ -59,11 +60,15 @@ export const ADMIN_TEXTS = {
         newRole: "Nuevo rol",
         save: "Guardar rol",
         retry: "Reintentar",
-        confirmPromote: (name: string) => `Entiendo que ${name} tendrá acceso de administrador.`,
-        confirmDemote: (name: string) => `Entiendo que ${name} perderá el acceso de administrador.`,
-        promote: "Podrá ver la bitácora, cambiar roles y ver los hogares de todas las personas.",
+        confirmPromote: (name: string) => `Entiendo que ${name} tendrá acceso de administrador del sistema.`,
+        confirmDemote: (name: string) => `Entiendo que ${name} perderá el acceso de administrador del sistema.`,
+        promote:
+            "Podrá ver la bitácora, cambiar roles y gestionar categorías. No entrará en hogares de los que no sea miembro.",
         demote: "Dejará de ver esta sección y perderá la gestión de roles.",
-        conflict: "No se pudo cambiar el rol. No puedes cambiar el tuyo ni degradar al último administrador.",
+        conflict:
+            "No se pudo cambiar el rol. No puedes cambiar el tuyo ni degradar al último administrador del sistema.",
+        conflictReader:
+            "No se pudo cambiar el rol. No puedes cambiar el tuyo, degradar al último administrador del sistema ni pasar a Lector a quien es el único administrador de un hogar: antes debe nombrarse a otra persona en ese hogar.",
         gone: "Esa persona ya no existe.",
         invalidRole: "Elige un rol válido.",
         noPermission: "No tienes permiso para cambiar roles.",

@@ -58,7 +58,7 @@ describe("settlementWriteGuard", () => {
         ]);
     });
 
-    it.each<GlobalRole>(["MEMBER", "HOUSEHOLD_ADMIN"])("%s pasa sin aviso", (role) => {
+    it.each<GlobalRole>(["MEMBER", "SYSTEM_ADMIN"])("%s pasa sin aviso", (role) => {
         const { result, toasts } = run(role);
         expect(result).toBe(true);
         expect(toasts.toasts()).toHaveLength(0);

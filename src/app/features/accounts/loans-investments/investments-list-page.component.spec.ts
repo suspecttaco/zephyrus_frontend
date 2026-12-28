@@ -1,5 +1,5 @@
 import { TestBed } from "@angular/core/testing";
-import { ANA_ID, GROUP_ID, LUIS_ID } from "@app/core/groups/group-fixtures";
+import { ANA_ID, GROUP_ID, LUIS_ID, REA_ID } from "@app/core/groups/group-fixtures";
 import { ModalOutcome } from "@app/shared";
 import { query } from "@app/testing/dom";
 import { investment, INVESTMENT_ID, investmentPage } from "./loans-investments-fixtures";
@@ -77,5 +77,25 @@ describe("InvestmentsListPageComponent", () => {
         TestBed.tick();
         expect(env.http.match((r) => r.url === INVESTMENTS_URL)).toHaveLength(1);
         expect(env.el.querySelector("zx-skeleton")).toBeNull();
+    });
+});
+
+describe("InvestmentsListPageComponent: administrador del sistema", () => {
+    it.each([
+        ["miembro", LUIS_ID],
+        ["lector", REA_ID],
+    ] as const)("que es %s del hogar no puede registrar", async (_, me) => {
+        const env = await open({}, { role: "SYSTEM_ADMIN", me });
+        expect(env.el.querySelector("[data-testid=register]")).toBeNull();
+        expect(env.el.querySelector("[data-testid=only-admin]")).not.toBeNull();
+    });
+
+    it.each([
+        ["pendiente", "hold"],
+        ["fallido", { fail: 500 }],
+    ] as const)("con el roster %s no se le ofrece registrar ni se afirma su rol", async (_, members) => {
+        const env = await open({ members }, { role: "SYSTEM_ADMIN" });
+        expect(env.el.querySelector("[data-testid=register]")).toBeNull();
+        expect(env.el.querySelector("[data-testid=only-admin]")).toBeNull();
     });
 });

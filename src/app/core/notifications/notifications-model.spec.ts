@@ -104,7 +104,7 @@ describe("canMarkNotifications", () => {
     it.each([
         ["READER", false],
         ["MEMBER", true],
-        ["HOUSEHOLD_ADMIN", true],
+        ["SYSTEM_ADMIN", true],
         [null, false],
     ] as const)("%s → %s", (role, expected) => {
         expect(canMarkNotifications(role)).toBe(expected);

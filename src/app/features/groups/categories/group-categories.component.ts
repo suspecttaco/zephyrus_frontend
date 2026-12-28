@@ -226,7 +226,7 @@ export class GroupCategoriesComponent {
     protected readonly query = signal("");
     protected readonly page = signal(1);
     protected readonly busyIds = signal<ReadonlySet<string>>(new Set());
-    protected readonly isAdmin = computed(() => this.auth.role() === "HOUSEHOLD_ADMIN");
+    protected readonly isAdmin = computed(() => this.auth.role() === "SYSTEM_ADMIN");
     protected readonly tooLong = computed(() => this.search().trim().length > CATEGORY_LIMITS.search);
 
     constructor() {

@@ -57,7 +57,7 @@ describe("MemberDirectory: nombres", () => {
     });
 
     it("nunca consulta /usuarios ni /usuarios/{id} para resolver un nombre", () => {
-        const { directory, http } = setup("HOUSEHOLD_ADMIN");
+        const { directory, http } = setup("SYSTEM_ADMIN");
         directory.nameOf(LUIS_ID);
         http.expectNone((r) => r.url.startsWith("/api/v1/usuarios"));
     });

@@ -42,7 +42,7 @@ describe("GroupFormDialogComponent: alta", () => {
         const v = await openCreate();
         expect(query(v.el, "h2").textContent.trim()).toBe("Nuevo grupo");
         expect(query(v.el, "h2").id).toBe("t");
-        expect(v.el.textContent).toContain("Quien crea el grupo queda como su administrador.");
+        expect(v.el.textContent).toContain("Quien crea el grupo queda como administrador del hogar.");
         const labels = [...v.el.querySelectorAll("label")].map((l) => l.textContent.trim());
         expect(labels).toEqual(["Nombre", "Descripción"]);
         expect(v.field("Nombre").getAttribute("placeholder")).toBe("Ej. Familia Gómez");
@@ -225,7 +225,7 @@ describe("GroupFormDialogComponent: edición", () => {
         const v = await edit({}, members);
         const state = query(v.el, "zx-error-state");
         expect(state.textContent).toContain("No puedes editar este grupo");
-        expect(state.textContent).toContain("Solo el administrador del grupo puede editarlo.");
+        expect(state.textContent).toContain("Solo el administrador del hogar puede editarlo.");
         expect(v.el.querySelector("form")).toBeNull();
         expect(v.el.querySelector("button[type='submit']")).toBeNull();
         expect(v.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
@@ -288,11 +288,14 @@ describe("GroupFormDialogComponent: edición", () => {
         expect(dialog.hasUnsavedChanges()).toBe(false);
     });
 
-    it("el administrador global edita aunque no sea miembro", async () => {
-        const v = await openEdit("HOUSEHOLD_ADMIN");
+    it("el administrador del sistema que no administra el hogar no puede editarlo", async () => {
+        const v = await openEdit("SYSTEM_ADMIN");
         v.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(group());
-        v.http.expectOne(`${GROUPS_URL}/${GROUP_ID}/miembros`).flush({ data: [member(LUIS_ID, "GROUP_ADMIN")] });
+        v.http
+            .expectOne(`${GROUPS_URL}/${GROUP_ID}/miembros`)
+            .flush({ data: [member(LUIS_ID, "GROUP_ADMIN"), member(ANA_ID, "MEMBER")] });
         await settle(v.fixture);
-        expect(v.field("Nombre").value).toBe("Familia Gómez");
+        expect(v.el.textContent).toContain("No puedes editar este grupo");
+        expect(v.el.querySelector("form")).toBeNull();
     });
 });

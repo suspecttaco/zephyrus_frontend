@@ -405,9 +405,7 @@ export class InvestmentDetailPageComponent {
     private readonly groupId = computed(() => this.investment()?.groupId ?? null);
     protected readonly roleState = computed(() => roleStateOf(this.directory, this.groupId()));
     private readonly ctx = computed(() => contextFor(this.auth, this.directory, this.groupId()));
-    protected readonly roleKnown = computed(
-        () => this.roleState() === "ready" || this.auth.role() === "HOUSEHOLD_ADMIN" || this.auth.role() === "READER",
-    );
+    protected readonly roleKnown = computed(() => this.roleState() === "ready" || this.auth.role() === "READER");
     protected readonly mayContribute = computed(() => canContribute(this.ctx()));
     protected readonly mayReturn = computed(() => canRegisterReturn(this.ctx()));
 

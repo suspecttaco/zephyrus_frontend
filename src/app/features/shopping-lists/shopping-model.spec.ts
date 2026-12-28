@@ -32,10 +32,9 @@ describe("shopping-model: etiquetas (R11)", () => {
 });
 
 describe("shopping-model: canContribute (R9)", () => {
-    const globals: GlobalRole[] = ["READER", "MEMBER", "HOUSEHOLD_ADMIN"];
+    const globals: GlobalRole[] = ["READER", "MEMBER", "SYSTEM_ADMIN"];
     const groups: (GroupRole | null)[] = ["GROUP_ADMIN", "MEMBER", "READER", null];
     const expected: Record<string, boolean> = {
-        HOUSEHOLD_ADMIN: true,
         "MEMBER:GROUP_ADMIN": true,
         "MEMBER:MEMBER": true,
         "MEMBER:READER": false,
@@ -49,7 +48,7 @@ describe("shopping-model: canContribute (R9)", () => {
     it.each(globals.flatMap((global) => groups.map((group) => [global, group] as const)))(
         "rol global %s con rol de grupo %s",
         (global, group) => {
-            const key = global === "HOUSEHOLD_ADMIN" ? global : `${global}:${String(group)}`;
+            const key = `${global === "SYSTEM_ADMIN" ? "MEMBER" : global}:${String(group)}`;
             expect(canContribute(global, group)).toBe(expected[key]);
         },
     );

@@ -234,7 +234,7 @@ describe("Mi parte: estados y permisos (R5, R8)", () => {
 
     it("quien no pertenece al hogar (rol nulo) ve el estado y no se pide mi-parte ni el detalle", async () => {
         const env = await open(
-            { role: "HOUSEHOLD_ADMIN", me: "99999999-9999-4999-8999-999999999999", name: "Sistema" },
+            { role: "SYSTEM_ADMIN", me: "99999999-9999-4999-8999-999999999999", name: "Sistema" },
             { members: { body: { data: [member(ANA_ID, "GROUP_ADMIN")] } } },
         );
         expect(text(env.el)).toContain("Balance neto por miembro");
@@ -244,9 +244,9 @@ describe("Mi parte: estados y permisos (R5, R8)", () => {
         expect(text(env.el)).toContain("Mi parte solo existe para quienes pertenecen al hogar");
     });
 
-    it("un administrador global no miembro no dispara mi-parte mientras el roster llega", async () => {
+    it("un administrador del sistema no miembro no dispara mi-parte mientras el roster llega", async () => {
         const env = await open(
-            { url: URL, role: "HOUSEHOLD_ADMIN", me: "99999999-9999-4999-8999-999999999999", name: "Sistema" },
+            { url: URL, role: "SYSTEM_ADMIN", me: "99999999-9999-4999-8999-999999999999", name: "Sistema" },
             { members: "hold", mine: "hold", detail: "hold" },
         );
         expect(env.http.match(URLS.mine)).toHaveLength(0);

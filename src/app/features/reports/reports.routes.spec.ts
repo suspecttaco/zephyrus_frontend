@@ -59,7 +59,10 @@ describe("contextFor", () => {
         ["MEMBER", "MEMBER", false],
         ["MEMBER", "READER", false],
         ["READER", "GROUP_ADMIN", false],
-        ["HOUSEHOLD_ADMIN", null, true],
+        ["SYSTEM_ADMIN", "GROUP_ADMIN", true],
+        ["SYSTEM_ADMIN", "MEMBER", false],
+        ["SYSTEM_ADMIN", "READER", false],
+        ["SYSTEM_ADMIN", null, false],
         ["MEMBER", null, false],
     ] as const)("rol global %s y de grupo %s → canWrite %s", (role, groupRole, expected) => {
         expect(ctx(role, groupRole).context.canWrite).toBe(expected);

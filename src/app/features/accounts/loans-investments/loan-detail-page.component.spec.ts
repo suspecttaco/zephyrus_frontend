@@ -1,4 +1,4 @@
-import { ANA_ID, GROUP_ID, LUIS_ID } from "@app/core/groups/group-fixtures";
+import { ANA_ID, GROUP_ID, LUIS_ID, REA_ID } from "@app/core/groups/group-fixtures";
 import { query } from "@app/testing/dom";
 import { LOAN_ID, loan, MARIANA_ID, paidLoan, paymentPage, payment } from "./loans-investments-fixtures";
 import {
@@ -166,5 +166,36 @@ describe("LoanDetailPageComponent", () => {
         input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         await settle(env.fixture);
         expect(env.el.querySelector("[data-testid=open-pay]")).toBe(document.activeElement);
+    });
+});
+
+describe("LoanDetailPageComponent: administrador del sistema", () => {
+    async function openAs(me: string, replies: Replies = {}) {
+        const env = await setup({ role: "SYSTEM_ADMIN", me, url: `/prestamos/${LOAN_ID}` });
+        await flushGroups(env);
+        await answer(env, table(), replies);
+        await answer(env, table(), replies);
+        return env;
+    }
+    const hint = (env: Env) => env.el.querySelector("[data-testid=action-hint]");
+
+    it.each([
+        ["miembro ajeno al préstamo", MARIANA_ID],
+        ["lector del hogar", REA_ID],
+    ] as const)("%s no registra ni liquida", async (_, me) => {
+        const env = await openAs(me);
+        expect(payButton(env)).toBeNull();
+        expect(env.el.querySelector("[data-testid=liquidate]")).toBeNull();
+        expect(hint(env)).not.toBeNull();
+    });
+
+    it.each([
+        ["pendiente", "hold"],
+        ["fallido", { fail: 500 }],
+    ] as const)("con el roster %s no hay acciones ni se afirma su rol", async (_, members) => {
+        const env = await openAs(MARIANA_ID, { members });
+        expect(payButton(env)).toBeNull();
+        expect(env.el.querySelector("[data-testid=liquidate]")).toBeNull();
+        expect(hint(env)).toBeNull();
     });
 });

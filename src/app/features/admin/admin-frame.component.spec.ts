@@ -24,7 +24,7 @@ describe("AdminFrameComponent", () => {
         expect(query(env.root, "h1").textContent.trim()).toBe("Administración");
         expect(env.root.textContent).toContain("Gestión de usuarios, roles globales y bitácora de auditoría.");
         expect(spacedText(must(byTestId(env.root, "privacy-note")))).toBe(
-            "El administrador no ve las cuentas, los movimientos ni los contactos privados de otras personas.",
+            "El administrador del sistema no ve las cuentas, los movimientos ni los contactos privados de otras personas, ni los hogares de los que no es miembro.",
         );
         const tabs = [...env.root.querySelectorAll("[role='tab']")];
         expect(tabs.map((tab) => tab.textContent.trim())).toEqual(["Usuarios", "Bitácora"]);

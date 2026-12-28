@@ -61,14 +61,14 @@ describe("GROUP_TEXTS", () => {
         );
         expect(GROUP_TEXTS.removeTitle("Luis")).toBe("¿Quitar a Luis?");
         expect(GROUP_TEXTS.removeBlocked("Luis")).toBe(
-            "No se pudo quitar a Luis: es el último administrador o todavía tiene gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
+            "No se pudo quitar a Luis: no hay otro administrador del hogar que pueda gestionarlo o todavía tiene gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
         );
         expect(GROUP_TEXTS.leaveTitle("Casa")).toBe("¿Abandonar Casa?");
         expect(GROUP_TEXTS.leaveBlocked).toBe(
-            "No puedes salir: eres el último administrador o todavía tienes gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
+            "No puedes salir: no hay otro administrador del hogar que pueda gestionarlo o todavía tienes gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
         );
         expect(GROUP_TEXTS.roleConflict).toBe(
-            "No se pudo cambiar el rol: el grupo necesita al menos un administrador.",
+            "No se pudo cambiar el rol: el hogar necesita otro administrador que pueda gestionarlo.",
         );
         expect(GROUP_TEXTS.memberCount(1)).toBe("1 miembro");
         expect(GROUP_TEXTS.memberCount(3)).toBe("3 miembros");
@@ -97,8 +97,10 @@ describe("GROUP_TEXTS", () => {
         expect(GROUP_TEXTS.createdOn("19 dic 2026")).toBe("Creado el 19 dic 2026");
         expect(GROUP_TEXTS.createdWithCount("19 dic 2026", "4 miembros")).toBe("Creado el 19 dic 2026 · 4 miembros");
         expect(GROUP_TEXTS.joinedOn("19 dic 2026")).toBe("Desde 19 dic 2026");
-        expect(GROUP_TEXTS.roleLastAdmin).toBe("Nombra a otro administrador antes de cambiar este rol.");
-        expect(GROUP_TEXTS.onlyAdminHelp).toBe("Nombra a otro administrador antes de salir, o elimina el grupo.");
+        expect(GROUP_TEXTS.roleLastAdmin).toBe("Nombra a otro administrador del hogar antes de cambiar este rol.");
+        expect(GROUP_TEXTS.onlyAdminHelp).toBe(
+            "Nombra a otro administrador del hogar antes de salir, o elimina el grupo.",
+        );
         expect(GROUP_TEXTS.changeRoleFor("Miembro ·30ad")).toBe("Rol de Miembro ·30ad");
         expect(GROUP_TEXTS.householdActivated("Familia Gómez")).toBe("Hogar activo: Familia Gómez");
     });

@@ -165,8 +165,8 @@ describe("BottomNavComponent", () => {
     });
 
     it("el administrador ve «Administración» en la hoja", async () => {
-        const admin = await setup("/", "HOUSEHOLD_ADMIN");
-        admin.host.items.set(visibleNavItems(SHELL_NAV_ITEMS, "HOUSEHOLD_ADMIN"));
+        const admin = await setup("/", "SYSTEM_ADMIN");
+        admin.host.items.set(visibleNavItems(SHELL_NAV_ITEMS, "SYSTEM_ADMIN"));
         admin.fixture.detectChanges();
         admin.more().click();
         await admin.flush();

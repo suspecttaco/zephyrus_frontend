@@ -122,8 +122,18 @@ describe("AccountMenuComponent", () => {
         expect(lines).toEqual(name === null ? [identity] : [name, identity]);
     });
 
+    it("el administrador del sistema ve solo su rol, sin el hogar activo en la identidad ni en el title", async () => {
+        const { trigger, flush } = await setup("SYSTEM_ADMIN");
+        expect(trigger.getAttribute("title")).toBe("Administrador del sistema");
+        trigger.click();
+        await flush();
+        const lines = [...(panel()?.querySelectorAll("p") ?? [])].map((line) => line.textContent.trim());
+        expect(lines).toEqual(["Ana Gómez", "Administrador del sistema"]);
+        expect(panel()?.textContent).not.toContain("Familia Gómez");
+    });
+
     it.each([
-        ["HOUSEHOLD_ADMIN", 1],
+        ["SYSTEM_ADMIN", 1],
         ["MEMBER", 0],
         ["READER", 0],
     ] as const)("con el rol %s hay %i enlaces a «Administración»", async (role, count) => {

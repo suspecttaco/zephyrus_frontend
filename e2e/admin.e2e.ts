@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from "@
 import { isDesktop, mockUnreadCount, navLink, openMoreSheet, signIn } from "./support/access";
 import {
     TARGET_ID,
-    actAsGlobalAdmin,
+    actAsSystemAdmin,
     backend,
     demoteSession,
     manyUsers,
@@ -42,12 +42,12 @@ async function adminSession(
         id,
         email: user.email,
         name: user.name,
-        role: "HOUSEHOLD_ADMIN",
+        role: "SYSTEM_ADMIN",
         createdAt: "2026-12-10T18:00:00.000Z",
     });
     const built = build(me);
     const state = backend(built.users, built.audits ?? threeAudits(id));
-    await actAsGlobalAdmin(page);
+    await actAsSystemAdmin(page);
     await mockAdminApi(page, state);
     await mockUnreadCount(page, 0);
     await signIn(page, user);
@@ -67,7 +67,7 @@ test.describe("R1, R7: sin ser administrador (backend real)", () => {
         const calls: string[] = [];
         page.on("request", (candidate) => calls.push(candidate.url()));
         await page.goto("/administracion/usuarios");
-        await expect(page.getByText("Esta sección es solo para administradores.")).toBeVisible();
+        await expect(page.getByText("Esta sección es solo para el administrador del sistema.")).toBeVisible();
         await expect(page).toHaveURL(/\/$/);
         expect(
             calls.filter((url) => /\/api\/v1\/(usuarios|bitacora)/.test(url) && !url.endsWith("/preferencias")),
@@ -128,7 +128,7 @@ test.describe("R1, R2: marco y menú (administrador simulado)", () => {
         await expect(page).toHaveTitle("Usuarios · Administración · Zaldeo");
         await expect(page.getByText("Gestión de usuarios, roles globales y bitácora de auditoría.")).toBeVisible();
         await expect(page.getByTestId("privacy-note")).toContainText(
-            "El administrador no ve las cuentas, los movimientos ni los contactos privados de otras personas.",
+            "El administrador del sistema no ve las cuentas, los movimientos ni los contactos privados de otras personas, ni los hogares de los que no es miembro.",
         );
         await expect(page.getByRole("tab")).toHaveText(["Usuarios", "Bitácora"]);
         await page.getByRole("tab", { name: "Bitácora" }).click();
@@ -147,7 +147,7 @@ test.describe("R3, R4: usuarios", () => {
         await expect(userRows(page)).toHaveCount(20);
         await expect(page.getByTestId("users-total")).toHaveText("45 usuarios");
         await expect(page.getByTestId("self-badge")).toHaveCount(1);
-        await expect(userRows(page).first()).toContainText("Administrador del hogar");
+        await expect(userRows(page).first()).toContainText("Administrador del sistema");
         if (isDesktop(page)) {
             await expect(page.getByTestId("users-table")).toBeVisible();
             await expect(page.getByRole("columnheader")).toHaveText(["Nombre", "Correo", "Rol", "Alta", "Acciones"]);
@@ -183,18 +183,18 @@ test.describe("R5, R6: cambio de rol", () => {
         await expect(dialog).toContainText("luis@example.com");
         const save = dialog.getByRole("button", { name: "Guardar rol" });
         await expect(save).toBeDisabled();
-        await dialog.getByLabel("Nuevo rol").selectOption("HOUSEHOLD_ADMIN");
+        await dialog.getByLabel("Nuevo rol").selectOption("SYSTEM_ADMIN");
         await expect(dialog.getByTestId("role-warning")).toContainText(
-            "Podrá ver la bitácora, cambiar roles y ver los hogares de todas las personas.",
+            "Podrá ver la bitácora, cambiar roles y gestionar categorías. No entrará en hogares de los que no sea miembro.",
         );
         await expect(save).toBeDisabled();
         await dialog.getByText(/Entiendo que Luis Prueba tendrá/).click();
         await expect(save).toBeEnabled();
         await save.click();
         await expect(dialog).toHaveCount(0);
-        expect(state.patches).toEqual([{ id: TARGET_ID, body: { role: "HOUSEHOLD_ADMIN" } }]);
-        await expect(rowOf(page, "Luis Prueba")).toContainText("Administrador del hogar");
-        await expect(page.getByText("Luis Prueba ahora es Administrador del hogar.")).toBeVisible();
+        expect(state.patches).toEqual([{ id: TARGET_ID, body: { role: "SYSTEM_ADMIN" } }]);
+        await expect(rowOf(page, "Luis Prueba")).toContainText("Administrador del sistema");
+        await expect(page.getByText("Luis Prueba ahora es Administrador del sistema.")).toBeVisible();
         await expect(page.getByRole("button", { name: "Cambiar rol de Luis Prueba" })).toBeFocused();
     });
 
@@ -210,7 +210,7 @@ test.describe("R5, R6: cambio de rol", () => {
         await dialog.getByLabel("Nuevo rol").selectOption("READER");
         await dialog.getByRole("button", { name: "Guardar rol" }).click();
         await expect(dialog.getByTestId("role-error")).toContainText(
-            "No se pudo cambiar el rol. No puedes cambiar el tuyo ni degradar al último administrador.",
+            "No se pudo cambiar el rol. No puedes cambiar el tuyo, degradar al último administrador del sistema ni pasar a Lector a quien es el único administrador de un hogar: antes debe nombrarse a otra persona en ese hogar.",
         );
         state.patchStatus[TARGET_ID] = 404;
         const reads = state.reads.users.length;

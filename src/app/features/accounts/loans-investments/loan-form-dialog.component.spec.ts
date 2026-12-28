@@ -28,7 +28,7 @@ async function open(options: SetupOptions = {}) {
     return env;
 }
 
-const admin = { role: "HOUSEHOLD_ADMIN" } as const;
+const admin = { role: "SYSTEM_ADMIN" } as const;
 const select = (el: HTMLElement, label: string) => {
     const found = [...el.querySelectorAll("label")].find((l) => l.textContent.trim() === label);
     return query(el, `#${found?.htmlFor ?? "-"}`) as HTMLSelectElement;
@@ -189,14 +189,15 @@ describe("LoanFormDialogComponent", () => {
 
 describe("LoanFormDialogComponent: homónimos", () => {
     it("distingue por correo a las personas con el mismo nombre", async () => {
-        const env = mountLoanForm({ role: "HOUSEHOLD_ADMIN", me: REA_ID });
+        const env = mountLoanForm({ role: "MEMBER", me: REA_ID });
         await flushGroups(env);
         const members = [
             member(ANA_ID, "GROUP_ADMIN", { name: "Luis", email: "otro@example.com" }),
             member(LUIS_ID, "MEMBER"),
+            member(REA_ID, "GROUP_ADMIN"),
         ];
         await answer(env, membersTable(GROUP_ID, members));
         const labels = [...select(env.el, "Quién presta").options].map((o) => o.textContent.trim());
-        expect(labels.slice(1)).toEqual(["Luis (otro@example.com)", "Luis (luis@example.com)"]);
+        expect(labels.slice(1)).toEqual(["Luis (otro@example.com)", "Luis (luis@example.com)", "Ana Gómez (Tú)"]);
     });
 });

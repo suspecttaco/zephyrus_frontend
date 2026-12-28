@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNavCurrent, signIn } from "./support/access";
 import { seedBalancesScenario } from "./support/balances";
-import { actAsGlobalAdmin, seedBudgetScenario, currentMonthRange } from "./support/budgets";
+import { actAsSystemAdmin, seedBudgetScenario, currentMonthRange } from "./support/budgets";
 import { contrast } from "./support/contrast";
 import { mexicoToday } from "./support/expenses";
 import { expectTouchTarget } from "./support/geometry";
@@ -269,7 +269,7 @@ test.describe("categorías", () => {
         request,
     }) => {
         const s = await seedBalancesScenario(request, page);
-        await actAsGlobalAdmin(page);
+        await actAsSystemAdmin(page);
         const writes: string[] = [];
         await page.route("**/api/v1/categoriagastos**", async (route) => {
             const method = route.request().method();
@@ -378,7 +378,7 @@ test.describe("categorías", () => {
         request,
     }) => {
         const s = await seedBalancesScenario(request, page);
-        await actAsGlobalAdmin(page);
+        await actAsSystemAdmin(page);
         await page.route("**/api/v1/categoriagastos**", async (route) => {
             const response = await route.fetch();
             const body = (await response.json()) as { data: { name: string }[] };

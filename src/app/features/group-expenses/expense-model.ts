@@ -1,6 +1,6 @@
 import type { components, paths } from "@app/core/api";
-import { ROLE_ORDER, type GlobalRole } from "@app/core/auth";
-import { canManage, type GroupRole } from "@app/core/groups";
+import type { GlobalRole } from "@app/core/auth";
+import { canManage, canWriteInGroup, type GroupRole } from "@app/core/groups";
 import { centsToInput, civilNoonIso, todayCivil } from "@app/shared";
 import {
     buildEqualParticipants,
@@ -29,13 +29,7 @@ export function categoryLabel(expense: Pick<Expense, "categoryName">): string | 
 }
 
 export function canRegisterExpense(globalRole: GlobalRole | null, groupRole: GroupRole | null): boolean {
-    if (globalRole === null) {
-        return false;
-    }
-    return (
-        globalRole === "HOUSEHOLD_ADMIN" ||
-        (ROLE_ORDER[globalRole] >= ROLE_ORDER.MEMBER && (groupRole === "GROUP_ADMIN" || groupRole === "MEMBER"))
-    );
+    return canWriteInGroup(globalRole, groupRole);
 }
 
 export function canChoosePayer(globalRole: GlobalRole | null, groupRole: GroupRole | null): boolean {
@@ -98,10 +92,9 @@ export function canManageExpense(
     globalRole: GlobalRole | null,
     groupRole: GroupRole | null,
 ): boolean {
-    if (globalRole === null || globalRole === "READER") {
-        return false;
-    }
-    return expense.paidBy === myId || canChoosePayer(globalRole, groupRole);
+    return (
+        canRegisterExpense(globalRole, groupRole) && (expense.paidBy === myId || canChoosePayer(globalRole, groupRole))
+    );
 }
 
 export function toExpenseFormValue(expense: Expense, timeZone: string | undefined): ExpenseFormValue {

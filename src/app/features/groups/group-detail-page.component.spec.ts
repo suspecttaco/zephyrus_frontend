@@ -111,7 +111,7 @@ describe("GroupDetailPageComponent: lectura", () => {
         const card = query(env.el, "[data-testid='group-header']");
         expect(query(card, "h1").textContent.trim()).toBe("Familia Gómez");
         expect(query(card, "[data-testid='member-count']").textContent.trim()).toBe("3 miembros");
-        expect(spacedText(query(card, "[data-testid='my-role']"))).toBe("Administrador");
+        expect(spacedText(query(card, "[data-testid='my-role']"))).toBe("Administrador del hogar");
         expect(card.textContent).toMatch(/Creado el 10 dic\.? 2026/);
         expect(env.el.textContent).not.toContain("Gastos de la casa");
         expect(query(env.el, "h2#group-members").textContent.trim()).toBe("Miembros");
@@ -183,7 +183,7 @@ describe("GroupDetailPageComponent: lectura", () => {
         const roles = [...env.el.querySelectorAll("zx-member-row zx-group-chip")].map((b) =>
             b.lastElementChild?.textContent.trim(),
         );
-        expect(roles).toEqual(["Administrador", "Tú", "Miembro", "Lector"]);
+        expect(roles).toEqual(["Administrador del hogar", "Tú", "Miembro", "Lector"]);
     });
 
     it("con un solo miembro dice «1 miembro»", async () => {
@@ -267,16 +267,37 @@ describe("GroupDetailPageComponent: lectura", () => {
         expect(env.el.querySelector("zx-member-list")).not.toBeNull();
     });
 
-    it("el administrador global que no es miembro ve el detalle completo, sin fila propia, sin nota ni «Abandonar»", async () => {
-        const env = await open({ role: "HOUSEHOLD_ADMIN", me: "99999999-9999-4999-8999-999999999999" });
-        expect(rowNames(env)).toHaveLength(3);
-        expect(env.el.textContent).not.toContain("Tú");
-        expect(env.el.querySelector("[data-testid='system-admin-note']")).toBeNull();
-        expect(env.el.textContent).not.toContain("administrador del sistema");
-        expect(env.el.querySelector("[data-testid='my-role']")).toBeNull();
-        expect(buttonByText(env.el, "Eliminar grupo")).toBeDefined();
-        expect(buttonByText(env.el, "Editar")).toBeDefined();
-        expect(buttonByText(env.el, "Abandonar grupo")).toBeUndefined();
+    it.each([
+        ["miembro", "MEMBER"],
+        ["lector", "READER"],
+    ] as const)(
+        "el administrador del sistema que es %s del hogar no tiene acciones de gestión",
+        async (_name, role) => {
+            const me = "99999999-9999-4999-8999-999999999999";
+            const env = await open({
+                role: "SYSTEM_ADMIN",
+                me,
+                members: [member(ANA_ID, "GROUP_ADMIN"), member(me, role)],
+            });
+            expect(rowNames(env)).toHaveLength(2);
+            expect(buttonByText(env.el, "Eliminar grupo")).toBeUndefined();
+            expect(buttonByText(env.el, "Editar")).toBeUndefined();
+            expect(env.el.querySelector("a[href*='miembros/nuevo']")).toBeNull();
+            expect(env.el.querySelectorAll("zx-member-row select")).toHaveLength(0);
+            expect(env.el.querySelectorAll("zx-member-row button")).toHaveLength(0);
+            // El rol Lector del hogar no impide salir; solo lo haría una cuenta Lectora.
+            expect(buttonByText(env.el, "Abandonar grupo")).toBeDefined();
+        },
+    );
+
+    it("el administrador del sistema ante un hogar ajeno ve el estado de sin acceso", async () => {
+        const env = await setup({ role: "SYSTEM_ADMIN" });
+        const forbidden = failure(403, "forbidden");
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(forbidden.body, forbidden.init);
+        env.http.expectOne(MEMBERS_URL).flush(forbidden.body, forbidden.init);
+        await settle(env.fixture);
+        expect(env.el.textContent).toContain("No encontramos este grupo");
+        expect(buttonByText(env.el, "Eliminar grupo")).toBeUndefined();
     });
 });
 
@@ -494,7 +515,7 @@ describe("GroupDetailPageComponent: abandonar", () => {
         env.http.expectOne(MEMBERS_URL).flush({ data: trio() });
         await settle(env.fixture);
         expect(toasts()).toContain(
-            "No puedes salir: eres el último administrador o todavía tienes gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
+            "No puedes salir: no hay otro administrador del hogar que pueda gestionarlo o todavía tienes gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
         );
         expect(env.router.url).toBe(`/grupo/${GROUP_ID}`);
     });
@@ -503,7 +524,7 @@ describe("GroupDetailPageComponent: abandonar", () => {
         const env = await open();
         expect(buttonByText(env.el, "Abandonar grupo")).toBeUndefined();
         expect(query(env.el, "[data-testid='last-admin-help']").textContent).toContain(
-            "Nombra a otro administrador antes de salir, o elimina el grupo.",
+            "Nombra a otro administrador del hogar antes de salir, o elimina el grupo.",
         );
     });
 
@@ -547,7 +568,9 @@ describe("GroupDetailPageComponent: cambiar de rol", () => {
         env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`).flush(body, init);
         await settle(env.fixture);
         expect((query(row(env, "Luis"), "select") as HTMLSelectElement).value).toBe("GROUP_ADMIN");
-        expect(toasts()).toContain("No se pudo cambiar el rol: el grupo necesita al menos un administrador.");
+        expect(toasts()).toContain(
+            "No se pudo cambiar el rol: el hogar necesita otro administrador que pueda gestionarlo.",
+        );
         env.http.expectOne(MEMBERS_URL).flush({ data: trio() });
     });
 
@@ -570,17 +593,19 @@ describe("GroupDetailPageComponent: cambiar de rol", () => {
         const { body, init } = failure(403, "forbidden");
         env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`).flush(body, init);
         await settle(env.fixture);
-        expect(toasts()).toContain("Solo el administrador del grupo puede cambiar roles.");
+        expect(toasts()).toContain("Solo el administrador del hogar puede cambiar roles.");
     });
 
     it("con un solo administrador su selector solo ofrece «Administrador» y muestra la ayuda", async () => {
         const env = await open();
         const own = row(env, "Ana");
-        expect([...own.querySelectorAll("option")].map((o) => o.textContent.trim())).toEqual(["Administrador"]);
-        expect(own.textContent).toContain("Nombra a otro administrador antes de cambiar este rol.");
+        expect([...own.querySelectorAll("option")].map((o) => o.textContent.trim())).toEqual([
+            "Administrador del hogar",
+        ]);
+        expect(own.textContent).toContain("Nombra a otro administrador del hogar antes de cambiar este rol.");
         const other = row(env, "Luis");
         expect([...other.querySelectorAll("option")].map((o) => o.textContent.trim())).toEqual([
-            "Administrador",
+            "Administrador del hogar",
             "Miembro",
             "Lector",
         ]);
@@ -590,7 +615,7 @@ describe("GroupDetailPageComponent: cambiar de rol", () => {
         const env = await open({ members: [member(ANA_ID, "GROUP_ADMIN"), member(LUIS_ID, "GROUP_ADMIN")] });
         const own = row(env, "Ana");
         expect([...own.querySelectorAll("option")].map((o) => o.textContent.trim())).toEqual([
-            "Administrador",
+            "Administrador del hogar",
             "Miembro",
             "Lector",
         ]);
@@ -639,7 +664,7 @@ describe("GroupDetailPageComponent: quitar miembros", () => {
         env.http.expectOne(`${MEMBERS_URL}/${LUIS_ID}`).flush(body, init);
         await settle(env.fixture);
         expect(toasts()).toContain(
-            "No se pudo quitar a Luis: es el último administrador o todavía tiene gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
+            "No se pudo quitar a Luis: no hay otro administrador del hogar que pueda gestionarlo o todavía tiene gastos, liquidaciones, préstamos o deudas abiertas en el grupo.",
         );
         env.http.expectOne(MEMBERS_URL).flush({ data: trio() });
     });
@@ -666,13 +691,14 @@ describe("GroupDetailPageComponent: quitar miembros", () => {
         expect(env.el.querySelector("button[aria-label='Quitar a Luis']")).not.toBeNull();
     });
 
-    it("el administrador global ve «Quitar» incluso en los administradores si hay más de uno", async () => {
+    it("el administrador del sistema que administra el hogar quita como cualquier administrador del hogar", async () => {
         const env = await open({
-            role: "HOUSEHOLD_ADMIN",
-            me: "99999999-9999-4999-8999-999999999999",
+            role: "SYSTEM_ADMIN",
             members: [member(ANA_ID, "GROUP_ADMIN"), member(LUIS_ID, "GROUP_ADMIN")],
         });
-        expect(env.el.querySelectorAll("zx-member-row button")).toHaveLength(2);
+        expect([...env.el.querySelectorAll("zx-member-row button")].map((b) => b.getAttribute("aria-label"))).toEqual([
+            "Quitar a Luis",
+        ]);
     });
 });
 
@@ -724,7 +750,7 @@ describe("GroupDetailPageComponent: enlaces a las secciones del grupo", () => {
             "Activo",
             "Ver gastos del grupo",
             "Ver reportes",
-            "Administrador",
+            "Administrador del hogar",
             "Creado el",
         ].map((part) => text.indexOf(part));
         expect(order.every((index) => index >= 0)).toBe(true);
@@ -838,7 +864,7 @@ describe("GroupDetailPageComponent: sección de categorías", () => {
         }
     });
 
-    it.each(["MEMBER", "READER", "HOUSEHOLD_ADMIN"] as const)(
+    it.each(["MEMBER", "READER", "SYSTEM_ADMIN"] as const)(
         "va después de «Miembros» para el rol %s y no hay pill «Ver categorías»",
         async (role) => {
             const env = await open({ role });

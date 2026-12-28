@@ -202,7 +202,7 @@ export class MemberFormDialogComponent {
     protected readonly wait = new Countdown(inject(DestroyRef));
     protected readonly waitOver = computed(() => this.wait.announcement() === COUNTDOWN_DONE);
     protected readonly waitOverText = COUNTDOWN_DONE;
-    protected readonly systemAdmin = computed(() => this.auth.role() === "HOUSEHOLD_ADMIN");
+    protected readonly systemAdmin = computed(() => this.auth.role() === "SYSTEM_ADMIN");
     protected readonly memberIds = computed(() => new Set(this.members().map((member) => member.userId)));
     protected readonly subtitle = computed(() => {
         const group = this.group();

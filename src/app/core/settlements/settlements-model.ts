@@ -1,7 +1,7 @@
 import type { components } from "@app/core/api";
-import { ROLE_ORDER, type GlobalRole } from "@app/core/auth";
+import type { GlobalRole } from "@app/core/auth";
 import type { DirectBalance, PlanRow } from "@app/core/balances";
-import type { GroupRole } from "@app/core/groups";
+import { canWriteInGroup, type GroupRole } from "@app/core/groups";
 import type { BadgeTone } from "@app/shared";
 
 export type Settlement = components["schemas"]["Settlement"];
@@ -91,13 +91,7 @@ export interface ActionContext {
 }
 
 export function canWriteSettlements(globalRole: GlobalRole | null, groupRole: GroupRole | null): boolean {
-    if (globalRole === null) {
-        return false;
-    }
-    if (globalRole === "HOUSEHOLD_ADMIN") {
-        return true;
-    }
-    return ROLE_ORDER[globalRole] >= ROLE_ORDER.MEMBER && (groupRole === "GROUP_ADMIN" || groupRole === "MEMBER");
+    return canWriteInGroup(globalRole, groupRole);
 }
 
 export function availableActions(

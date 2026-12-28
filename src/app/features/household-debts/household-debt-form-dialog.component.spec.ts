@@ -64,7 +64,7 @@ describe("diálogo: cuentas eliminadas", () => {
         return [...env.el.querySelectorAll<HTMLOptionElement>(`#${found?.htmlFor ?? "-"} option`)].map((o) => o.value);
     };
 
-    const open = () => openForm({ me: ANA_ID, role: "HOUSEHOLD_ADMIN" }, { members: { body: { data: members } } });
+    const open = () => openForm({ me: ANA_ID, role: "SYSTEM_ADMIN" }, { members: { body: { data: members } } });
 
     it("no se ofrecen como quien debe ni como quien pagó", async () => {
         const env = await open();

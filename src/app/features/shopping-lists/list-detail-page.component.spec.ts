@@ -339,24 +339,24 @@ describe("ListDetailPage: roles y límites (R8, R9)", () => {
         ["MEMBER", LUIS_ID, true],
         ["MEMBER", REA_ID, false],
         ["READER", ANA_ID, false],
-        ["HOUSEHOLD_ADMIN", "ffffffff-ffff-4fff-8fff-ffffffffffff", true],
+        ["SYSTEM_ADMIN", ANA_ID, true],
+        ["SYSTEM_ADMIN", REA_ID, false],
+        ["SYSTEM_ADMIN", "ffffffff-ffff-4fff-8fff-ffffffffffff", false],
     ] as const)("rol global %s, sesión %s: formulario y acciones = %s", async (role, me, can) => {
         const env = await openList(header(), twoItems(), { role, me });
         expect(byTestId(env.el, "item-form") !== null).toBe(can);
         expect(byTestId(env.el, "item-buy") !== null).toBe(can);
         const check = env.el.querySelector<HTMLInputElement>("[data-testid='item-row'][data-state='PENDING'] input");
         expect(check?.disabled).toBe(!can);
-        if (role !== "HOUSEHOLD_ADMIN") {
-            expect(byTestId(env.el, "role-note") !== null).toBe(!can);
-        }
+        expect(byTestId(env.el, "role-note") !== null).toBe(!can);
     });
 
-    it("mientras el roster no llega, nadie salvo el administrador global ve acciones", async () => {
-        const env = await openList(header(), twoItems(), {}, { [`members:${GROUP_ID}`]: "hold" });
+    it.each(["MEMBER", "SYSTEM_ADMIN"] as const)("mientras el roster no llega, %s no ve acciones", async (role) => {
+        const env = await openList(header(), twoItems(), { role }, { [`members:${GROUP_ID}`]: "hold" });
         expect(byTestId(env.el, "item-form")).toBeNull();
         expect(text(byTestId(env.el, "role-note"))).toBe("Cargando tu rol…");
         resetBody();
-        const failed = await openList(header(), twoItems(), {}, { [`members:${GROUP_ID}`]: { fail: 500 } });
+        const failed = await openList(header(), twoItems(), { role }, { [`members:${GROUP_ID}`]: { fail: 500 } });
         expect(byTestId(failed.el, "item-form")).toBeNull();
         expect(text(byTestId(failed.el, "role-note"))).toBe("No se pudo comprobar tu rol; actualiza para escribir.");
     });

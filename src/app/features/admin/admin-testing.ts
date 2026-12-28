@@ -62,13 +62,13 @@ export function sessionAdmin(patch: Partial<UserRecord> = {}): SessionUser {
         id: ADMIN_ID,
         email: "ana@example.com",
         name: "Ana Administradora",
-        role: "HOUSEHOLD_ADMIN",
+        role: "SYSTEM_ADMIN",
         ...patch,
     });
 }
 
 export async function setup(options: SetupOptions = {}) {
-    const session = signal<SessionUser | null>(sessionAdmin({ role: options.role ?? "HOUSEHOLD_ADMIN" }));
+    const session = signal<SessionUser | null>(sessionAdmin({ role: options.role ?? "SYSTEM_ADMIN" }));
     const role = signal<GlobalRole | null>(session()?.role ?? null);
     const auth = {
         user: session,

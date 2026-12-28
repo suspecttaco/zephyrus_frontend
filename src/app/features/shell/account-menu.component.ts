@@ -115,15 +115,20 @@ export class AccountMenuComponent {
     private readonly url = currentUrl();
     protected readonly current = computed(() => activeIds(SHELL_NAV_ITEMS, this.url()));
     protected readonly name = computed(() => this.auth.user()?.name);
-    protected readonly isAdmin = computed(() => this.auth.role() === "HOUSEHOLD_ADMIN");
+    protected readonly isAdmin = computed(() => this.auth.role() === "SYSTEM_ADMIN");
     protected readonly label = computed(() => accountMenuLabel(this.name()));
     protected readonly initials = computed(() => initials(this.name()));
     private readonly roleLabel = computed(() => {
         const role = this.auth.role();
         return role ? ROLE_LABELS[role] : "";
     });
-    protected readonly identity = computed(() => joinParts(this.roleLabel(), this.group.active()?.name));
-    protected readonly hint = computed(() => joinParts(this.name(), this.roleLabel()) || null);
+    // Junto al nombre de un hogar, el rol del sistema se leería como su rol en ese hogar.
+    protected readonly identity = computed(() =>
+        this.isAdmin() ? this.roleLabel() : joinParts(this.roleLabel(), this.group.active()?.name),
+    );
+    protected readonly hint = computed(() =>
+        this.isAdmin() ? this.roleLabel() : joinParts(this.name(), this.roleLabel()) || null,
+    );
 
     protected signOut(): void {
         this.open.set(false);

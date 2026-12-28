@@ -137,10 +137,10 @@ describe("MemberRowComponent: escritorio", () => {
             ]),
         ).toBe(true);
         expect(select.parentElement?.classList.contains("min-w-52")).toBe(true);
-        expect([...select.options].map((option) => option.textContent.trim())).toEqual(["Administrador"]);
+        expect([...select.options].map((option) => option.textContent.trim())).toEqual(["Administrador del hogar"]);
         expect(select.value).toBe("GROUP_ADMIN");
         const note = query(article, "span.text-label-sm");
-        expect(note.textContent.trim()).toBe("Nombra a otro administrador antes de cambiar este rol.");
+        expect(note.textContent.trim()).toBe("Nombra a otro administrador del hogar antes de cambiar este rol.");
         expect(note.parentElement?.classList.contains("sm:items-end")).toBe(true);
         expect(article.querySelector("button")).toBeNull();
     });
@@ -150,7 +150,7 @@ describe("MemberRowComponent: escritorio", () => {
         const select = query(article, "select") as HTMLSelectElement;
         expect(select.parentElement?.classList.contains("min-w-44")).toBe(true);
         expect([...select.options].map((option) => option.textContent.trim())).toEqual([
-            "Administrador",
+            "Administrador del hogar",
             "Miembro",
             "Lector",
         ]);
@@ -213,7 +213,7 @@ describe("MemberRowComponent: móvil", () => {
         const select = query(article, "select");
         expect(select.parentElement?.classList.contains("w-full")).toBe(true);
         expect(query(article, "span.text-label-sm").textContent.trim()).toBe(
-            "Nombra a otro administrador antes de cambiar este rol.",
+            "Nombra a otro administrador del hogar antes de cambiar este rol.",
         );
         expect(article.querySelector("button")).toBeNull();
     });

@@ -33,9 +33,10 @@ export const DELETE_ACCOUNT_TEXTS = {
     loans: (count: number) => counted(count, "préstamo activo", "préstamos activos"),
     debts: (count: number) => counted(count, "deuda del hogar abierta", "deudas del hogar abiertas"),
     blockedTitle: "Antes de continuar",
-    groupBlocker: "Antes de eliminar tu cuenta, nombra a otra persona como administradora de estos hogares.",
+    groupBlocker:
+        "Antes de eliminar tu cuenta, nombra a otra persona como administradora de estos hogares. No sirve una cuenta de solo lectura.",
     manageMembers: (group: string) => `Administrar miembros de ${group}`,
-    systemBlocker: "Eres la única persona que administra Zaldeo. Nombra a otra antes de eliminar tu cuenta.",
+    systemBlocker: "Eres el único administrador del sistema de Zaldeo. Nombra a otro antes de eliminar tu cuenta.",
     goToUsers: "Ir a usuarios",
     confirmTitle: "Confirma la eliminación",
     confirmEmail: (email: string) => `Para eliminar tu cuenta, primero confirma tu correo ${email}.`,
