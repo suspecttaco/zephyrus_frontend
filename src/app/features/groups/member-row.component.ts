@@ -266,6 +266,7 @@ export class MemberRowComponent {
             case "gone":
                 this.toasts.show({ variant: "warning", message: GROUP_TEXTS.notMemberAnymore });
                 break;
+            case "limited":
             case "error":
                 this.toasts.show({ variant: "error", message: describeApiError(outcome.error) });
                 return;

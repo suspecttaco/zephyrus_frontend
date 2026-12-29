@@ -21,6 +21,8 @@ import { ShoppingSkeletonComponent } from "./shopping-skeleton.component";
 import { clampPage, needsNormalizing, parseListParams, serializeListParams, type ListParams } from "./shopping-params";
 import { ListsState } from "./shopping-state.service";
 import { SHOPPING_TEXTS } from "./shopping-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 const MAX_STAGGER = 8;
 const CHIP =
@@ -38,6 +40,7 @@ const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface-vari
         MovementsPagerComponent,
         ShoppingFrameComponent,
         ShoppingSkeletonComponent,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -49,10 +52,12 @@ const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface-vari
             [rosterGroupId]="active.activeId()"
             [busy]="state.busy()"
             [showNewList]="true"
+            [newListBlockedBy]="listsLimit.blockedBy()"
             (refresh)="state.reload()"
             (newList)="create()"
         >
             <ng-template>
+                <zx-limit-notice [usage]="listsLimit" />
                 <section class="flex flex-col gap-gutter-md" [attr.aria-label]="texts.index.filtersRegion">
                     <div
                         class="flex flex-col gap-gutter-xs text-on-surface-variant sm:flex-row sm:items-center sm:justify-between"
@@ -114,8 +119,11 @@ const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface-vari
                                         <button
                                             type="button"
                                             [class]="primaryClasses"
+                                            [class.zx-limit-blocked]="listsLimit.full()"
+                                            [attr.aria-disabled]="listsLimit.full() ? 'true' : null"
+                                            [attr.aria-describedby]="listsLimit.blockedBy()"
                                             data-testid="create-first"
-                                            (click)="create()"
+                                            (click)="listsLimit.full() || create()"
                                         >
                                             {{ texts.index.createFirst }}
                                         </button>
@@ -181,6 +189,12 @@ export class ListsPageComponent {
     protected readonly updated = computed(() => {
         const at = this.state.receivedAt();
         return at === null ? null : formatTime(at);
+    });
+
+    protected readonly listsLimit = limitUsage({
+        resources: ["shopping_lists"],
+        groupId: () => this.active.activeId(),
+        enabled: () => this.ctx().canWrite,
     });
 
     constructor() {

@@ -1,5 +1,5 @@
 import { Injectable, inject } from "@angular/core";
-import { ApiError } from "@app/core/api";
+import { ApiError, isLimitRejection, type LimitedFailure } from "@app/core/api";
 import {
     ActiveGroup,
     GroupsApi,
@@ -19,14 +19,18 @@ export type GroupOutcome<T = void> =
     | { kind: "gone" }
     | { kind: "conflict" }
     | { kind: "unprocessable"; error: ApiError }
+    | LimitedFailure
     | { kind: "forbidden" }
     | { kind: "error"; error: unknown };
 
-type Table = Partial<Record<number, Exclude<GroupOutcome["kind"], "ok" | "invalid" | "error">>>;
+type Table = Partial<Record<number, Exclude<GroupOutcome["kind"], "ok" | "invalid" | "limited" | "error">>>;
 
 function classify(error: unknown, table: Table): GroupOutcome<never> {
     if (!(error instanceof ApiError)) {
         return { kind: "error", error };
+    }
+    if (isLimitRejection(error)) {
+        return { kind: "limited", error };
     }
     if (error.status === 400 && error.details.length > 0) {
         return { kind: "invalid", error };

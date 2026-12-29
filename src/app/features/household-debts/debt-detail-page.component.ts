@@ -474,6 +474,7 @@ export class DebtDetailPageComponent {
             case "conflict":
                 await this.explain(request, before);
                 return;
+            case "limited":
             case "invalid":
             case "throttled":
                 this.notice.set({ variant: "error", text: describeApiError(outcome.error) });

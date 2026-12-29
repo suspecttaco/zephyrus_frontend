@@ -1,5 +1,11 @@
 import { Injectable, inject } from "@angular/core";
-import { ApiError, expenseRejectionOf, type ExpenseRejection } from "@app/core/api";
+import {
+    ApiError,
+    expenseRejectionOf,
+    type ExpenseRejection,
+    isLimitRejection,
+    type LimitedFailure,
+} from "@app/core/api";
 import { IntentKeys } from "@app/core/idempotency";
 import { firstValueFrom } from "rxjs";
 import type { Expense, SplitExpenseBody, UpdateExpenseBody } from "./expense-model";
@@ -9,6 +15,7 @@ export type ExpenseOutcome =
     | { kind: "created"; expense: Expense }
     | { kind: "updated"; expense: Expense }
     | { kind: "removed" }
+    | LimitedFailure
     | { kind: "conflict" }
     | { kind: "invalid"; error: ApiError }
     | { kind: "forbidden" }
@@ -20,6 +27,9 @@ export type ExpenseOutcome =
 function classify(error: unknown, withConflict = false): ExpenseOutcome {
     if (!(error instanceof ApiError)) {
         return { kind: "unknown", error };
+    }
+    if (isLimitRejection(error)) {
+        return { kind: "limited", error };
     }
     switch (error.status) {
         case 400:

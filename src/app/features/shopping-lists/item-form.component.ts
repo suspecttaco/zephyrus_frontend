@@ -260,6 +260,9 @@ export class ItemFormComponent {
                     this.formError.set(SHOPPING_TEXTS.errors.itemClosed);
                     this.problem.emit("closed");
                     return;
+                case "limited":
+                    this.formError.set(describeApiError(outcome.error));
+                    return;
                 case "forbidden":
                     this.formError.set(SHOPPING_TEXTS.errors.itemForbidden);
                     this.problem.emit("forbidden");

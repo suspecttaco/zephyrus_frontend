@@ -28,6 +28,9 @@ import { clampPage, parseGroupsParams, serializeGroupsParams } from "./groups-pa
 import { GroupsSkeletonComponent } from "./groups-skeleton.component";
 import { GROUP_TEXTS } from "./groups-texts";
 import { HouseholdActivation } from "./household-activation.service";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const PAGE_SIZE = 20;
 const MAX_STAGGER = 8;
@@ -44,7 +47,15 @@ interface GroupsData {
 @Component({
     selector: "zx-groups-list-page",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ErrorStateComponent, GroupCardComponent, GroupsSkeletonComponent, MovementsPagerComponent, RouterLink],
+    imports: [
+        ErrorStateComponent,
+        GroupCardComponent,
+        GroupsSkeletonComponent,
+        MovementsPagerComponent,
+        RouterLink,
+        LimitNoticeComponent,
+        CreateLinkComponent,
+    ],
     // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo que incluye ese relleno.
     host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
@@ -81,21 +92,21 @@ interface GroupsData {
                     </p>
                 </div>
                 @if (canWrite()) {
-                    <a
-                        [class]="newClasses"
-                        class="max-md:hidden md:self-center"
-                        [class.px-gutter-md]="!empty()"
-                        [class.px-gutter-lg]="empty()"
-                        [routerLink]="newLink"
-                        [relativeTo]="null"
-                        queryParamsHandling="preserve"
-                        data-testid="new-group"
+                    <zx-create-link
+                        [link]="newLink"
+                        [linkClass]="
+                            newClasses + ' max-md:hidden md:self-center ' + (empty() ? 'px-gutter-lg' : 'px-gutter-md')
+                        "
+                        [blockedBy]="householdsLimit.blockedBy()"
+                        testId="new-group"
                     >
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                         <span>{{ texts.newGroup }}</span>
-                    </a>
+                    </zx-create-link>
                 }
             </section>
+
+            <zx-limit-notice [usage]="householdsLimit" />
 
             <section
                 class="flex items-center gap-gutter-sm overflow-x-auto pb-1 md:hidden"
@@ -149,19 +160,17 @@ interface GroupsData {
                                     </p>
                                 </div>
                                 @if (canWrite()) {
-                                    <a
-                                        [class]="newClasses"
-                                        class="px-gutter-lg"
-                                        [routerLink]="newLink"
-                                        [relativeTo]="null"
-                                        queryParamsHandling="preserve"
-                                        data-testid="new-group-empty"
+                                    <zx-create-link
+                                        [link]="newLink"
+                                        [linkClass]="newClasses + ' px-gutter-lg'"
+                                        [blockedBy]="householdsLimit.blockedBy()"
+                                        testId="new-group-empty"
                                     >
                                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
                                             >add</span
                                         >
                                         <span>{{ texts.newGroup }}</span>
-                                    </a>
+                                    </zx-create-link>
                                 }
                             </div>
                         </div>
@@ -225,13 +234,27 @@ export class GroupsListPageComponent {
     protected readonly empty = computed(() => this.data()?.groups.length === 0);
     private readonly requestedPage = computed(() => parseGroupsParams(this.query()).page);
 
+    protected readonly householdsLimit = limitUsage({
+        resources: ["households"],
+        enabled: () => this.canWrite(),
+    });
+
     constructor() {
         effect((onCleanup) => {
             const canWrite = this.canWrite();
             onCleanup(
                 this.headerContext.connect({
                     title: GROUP_TEXTS.shellTitle,
-                    ...(canWrite ? { action: { label: GROUP_TEXTS.newGroup, icon: "add", link: this.newLink } } : {}),
+                    ...(canWrite
+                        ? {
+                              action: {
+                                  label: GROUP_TEXTS.newGroup,
+                                  icon: "add",
+                                  link: this.newLink,
+                                  blockedBy: this.householdsLimit.blockedBy() ?? undefined,
+                              },
+                          }
+                        : {}),
                 }),
             );
         });

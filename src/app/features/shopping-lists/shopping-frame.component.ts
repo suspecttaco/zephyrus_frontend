@@ -133,7 +133,10 @@ const BACK_LINK =
                                     type="button"
                                     data-testid="new-list"
                                     [class]="primaryClasses"
-                                    (click)="newList.emit()"
+                                    [class.zx-limit-blocked]="newListBlockedBy() !== null"
+                                    [attr.aria-disabled]="newListBlockedBy() !== null ? 'true' : null"
+                                    [attr.aria-describedby]="newListBlockedBy()"
+                                    (click)="newListBlockedBy() === null && newList.emit()"
                                 >
                                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                                     <span>{{ texts.index.newList }}</span>
@@ -183,6 +186,7 @@ export class ShoppingFrameComponent {
     readonly busy = input(false);
     readonly updatedAt = input<Date | null>(null);
     readonly showNewList = input(false);
+    readonly newListBlockedBy = input<string | null>(null);
     readonly refresh = output();
     readonly newList = output();
     protected readonly content = contentChild.required(TemplateRef);

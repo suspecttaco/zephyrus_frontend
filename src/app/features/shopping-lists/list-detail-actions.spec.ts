@@ -439,3 +439,17 @@ describe("PurchaseDialog: compra de ítem (R6)", () => {
         expect(env.headers.map((name) => name.toLowerCase())).not.toContain("idempotency-key");
     });
 });
+
+describe("agregar producto: topes (F66)", () => {
+    it("el tope no marca la lista como cerrada ni recarga el encabezado", async () => {
+        const env = await openList();
+        await submitItem(env, "Leche");
+        const { body, init } = failure(409, "limit_reached", [
+            { field: "limit", message: "x", resource: "shopping_list_items", limit: 200 },
+        ] as never);
+        posts(env, ITEMS_URL)[0]?.flush(body, init);
+        await settle(env.fixture);
+        expect(text(byTestId(env.el, "item-error"))).toContain("Esta lista llegó al máximo de 200 productos.");
+        expect(env.http.match((r) => r.url === `${LISTS_URL}/${LIST_ID}` && r.method === "GET")).toHaveLength(0);
+    });
+});

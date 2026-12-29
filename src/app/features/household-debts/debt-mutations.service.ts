@@ -1,5 +1,5 @@
 import { Injectable, inject } from "@angular/core";
-import { ApiError } from "@app/core/api";
+import { ApiError, isLimitRejection, type LimitedFailure } from "@app/core/api";
 import {
     HouseholdDebtsApi,
     type CollectResult,
@@ -12,6 +12,7 @@ import { firstValueFrom, type Observable } from "rxjs";
 import { IntentKeys } from "@app/core/idempotency";
 
 export type DebtFailure =
+    | LimitedFailure
     | { kind: "invalid"; error: ApiError }
     | { kind: "forbidden" }
     | { kind: "gone" }
@@ -38,6 +39,9 @@ export type TransitionOutcome = DoneDebt | DebtFailure;
 function classify(error: unknown): DebtFailure {
     if (!(error instanceof ApiError)) {
         return { kind: "unknown", error };
+    }
+    if (isLimitRejection(error)) {
+        return { kind: "limited", error };
     }
     switch (error.status) {
         case 400:

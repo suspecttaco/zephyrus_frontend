@@ -78,6 +78,8 @@ import { ExpensesApi } from "./expenses-api.service";
 import { markedMembers, validateSplit, type SplitState } from "./expense-split";
 import { EXPENSE_MESSAGES, EXPENSE_TEXTS } from "./expenses-texts";
 import { SplitEditorComponent, type EditorMember } from "./split-editor.component";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 function focusFirstInvalid(root: FieldTree<unknown>): void {
     root().errorSummary().at(0)?.fieldTree().focusBoundControl();
@@ -126,6 +128,7 @@ const PAYER_BOX =
         SplitEditorComponent,
         TextareaFieldComponent,
         TextFieldComponent,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -264,6 +267,7 @@ const PAYER_BOX =
                             [serverIssue]="participantsIssue()"
                             [serverRowIssues]="rowIssues()"
                         />
+                        <zx-limit-notice [usage]="limit" />
                     </form>
                 }
             }
@@ -430,6 +434,11 @@ export class ExpenseFormDialogComponent {
         validate(path.paidBy, ({ value }) =>
             this.choosePayer() && value() === "" ? { kind: "payer", message: EXPENSE_TEXTS.payerRequired } : undefined,
         );
+    });
+
+    protected readonly limit = limitUsage({
+        enabled: () => !this.editing,
+        writes: true,
     });
 
     constructor() {
@@ -667,6 +676,7 @@ export class ExpenseFormDialogComponent {
                 this.formError.set(EXPENSE_TEXTS.updateUnprocessable);
                 void this.refreshMembers(current.groupId);
                 return undefined;
+            case "limited":
             case "throttled":
                 this.formError.set(describeApiError(outcome.error));
                 return undefined;
@@ -734,6 +744,7 @@ export class ExpenseFormDialogComponent {
                 this.formError.set(EXPENSE_TEXTS.unprocessable);
                 void this.refreshMembers(groupId);
                 return undefined;
+            case "limited":
             case "throttled":
                 this.formError.set(describeApiError(outcome.error));
                 return undefined;

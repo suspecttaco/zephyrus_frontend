@@ -36,6 +36,9 @@ import {
 import { REPORTS_TEXTS } from "./reports-texts";
 import { currentMonth, monthWindow } from "./reports-time";
 import { LINK_ACTION, OUTLINE_PILL, PAGE_HOST, PRIMARY_PILL } from "./reports-ui";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const MAX_STAGGER = 8;
 
@@ -55,6 +58,8 @@ const MAX_STAGGER = 8;
         RouterLink,
         SkeletonComponent,
         ValueFlashDirective,
+        LimitNoticeComponent,
+        CreateLinkComponent,
     ],
     host: { class: PAGE_HOST },
     template: `
@@ -83,16 +88,15 @@ const MAX_STAGGER = 8;
                         <span>{{ refreshLabel }}</span>
                     </button>
                     @if (ctx().canWrite) {
-                        <a
-                            [class]="primaryPill"
-                            [routerLink]="budgetLink"
-                            [relativeTo]="null"
-                            queryParamsHandling="preserve"
-                            data-testid="register"
+                        <zx-create-link
+                            [link]="budgetLink"
+                            [linkClass]="primaryPill"
+                            [blockedBy]="budgetsLimit.blockedBy()"
+                            testId="register"
                         >
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                             <span>{{ frame.registerBudget }}</span>
-                        </a>
+                        </zx-create-link>
                     }
                 }
             </zx-budgets-opening>
@@ -126,6 +130,8 @@ const MAX_STAGGER = 8;
                         data-testid="roster-error"
                     />
                 }
+
+                <zx-limit-notice [usage]="budgetsLimit" />
 
                 <section class="flex flex-wrap items-center gap-gutter-sm" [attr.aria-label]="texts.periodRegion">
                     <zx-chip-group
@@ -164,13 +170,12 @@ const MAX_STAGGER = 8;
                                     [message]="ctx().canWrite ? texts.emptyWithPermission : texts.emptyMessage"
                                 >
                                     @if (ctx().canWrite) {
-                                        <a
-                                            [class]="primaryClasses"
-                                            [routerLink]="budgetLink"
-                                            [relativeTo]="null"
-                                            queryParamsHandling="preserve"
-                                            data-testid="empty-register"
-                                            >{{ texts.unbudgetedRegister }}</a
+                                        <zx-create-link
+                                            [link]="budgetLink"
+                                            [linkClass]="primaryClasses"
+                                            [blockedBy]="budgetsLimit.blockedBy()"
+                                            testId="empty-register"
+                                            >{{ texts.unbudgetedRegister }}</zx-create-link
                                         >
                                     }
                                 </zx-empty-state>
@@ -248,12 +253,11 @@ const MAX_STAGGER = 8;
                                                             >{{ money(item.spentInCents) }}</span
                                                         >
                                                         @if (ctx().canWrite) {
-                                                            <a
-                                                                [class]="linkClasses"
-                                                                [routerLink]="budgetLinkFor(item.categoryId)"
-                                                                [relativeTo]="null"
-                                                                queryParamsHandling="preserve"
-                                                                >{{ texts.unbudgetedRegister }}</a
+                                                            <zx-create-link
+                                                                [link]="budgetLinkFor(item.categoryId)"
+                                                                [linkClass]="linkClasses"
+                                                                [blockedBy]="budgetsLimit.blockedBy()"
+                                                                >{{ texts.unbudgetedRegister }}</zx-create-link
                                                             >
                                                         }
                                                     </span>
@@ -295,12 +299,11 @@ const MAX_STAGGER = 8;
                             @if (page.data.length === 0) {
                                 <zx-empty-state icon="savings" [title]="texts.listEmpty" [message]="texts.emptyMessage">
                                     @if (ctx().canWrite) {
-                                        <a
-                                            [class]="primaryClasses"
-                                            [routerLink]="budgetLink"
-                                            [relativeTo]="null"
-                                            queryParamsHandling="preserve"
-                                            >{{ texts.unbudgetedRegister }}</a
+                                        <zx-create-link
+                                            [link]="budgetLink"
+                                            [linkClass]="primaryClasses"
+                                            [blockedBy]="budgetsLimit.blockedBy()"
+                                            >{{ texts.unbudgetedRegister }}</zx-create-link
                                         >
                                     }
                                 </zx-empty-state>
@@ -382,6 +385,12 @@ export class BudgetsPageComponent {
     protected readonly readOnly = computed(
         () => this.ready() && (this.auth.role() === "READER" || (this.roleState() === "ready" && !this.ctx().canWrite)),
     );
+
+    protected readonly budgetsLimit = limitUsage({
+        resources: ["budgets"],
+        groupId: () => this.active.activeId(),
+        enabled: () => this.ctx().canWrite,
+    });
 
     constructor() {
         effect(() => {

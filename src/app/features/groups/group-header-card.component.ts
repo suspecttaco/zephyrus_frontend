@@ -8,6 +8,7 @@ import { GroupChipComponent } from "./group-chip.component";
 import { GroupSectionsLinksComponent } from "./group-sections-links.component";
 import { headerCardModel } from "./groups-model";
 import { GROUP_TEXTS } from "./groups-texts";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const ACTION = `inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full px-gutter-md font-label text-label-lg transition duration-state-change disabled:opacity-60 ${FOCUS}`;
@@ -19,7 +20,14 @@ const DANGER = `${ACTION} border border-outline-variant bg-surface text-error ho
 @Component({
     selector: "zx-group-header-card",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DatePipe, GroupChipComponent, GroupSectionsLinksComponent, NgTemplateOutlet, RouterLink],
+    imports: [
+        DatePipe,
+        GroupChipComponent,
+        GroupSectionsLinksComponent,
+        NgTemplateOutlet,
+        RouterLink,
+        CreateLinkComponent,
+    ],
     host: { class: "contents" },
     template: `
         <ng-template #actions>
@@ -34,16 +42,15 @@ const DANGER = `${ACTION} border border-outline-variant bg-surface text-error ho
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit</span>
                     <span>{{ texts.edit }}</span>
                 </a>
-                <a
-                    [class]="primary"
-                    [routerLink]="addMemberLink()"
-                    [relativeTo]="null"
-                    queryParamsHandling="preserve"
-                    data-testid="add-member"
+                <zx-create-link
+                    [link]="addMemberLink()"
+                    [linkClass]="primary"
+                    [blockedBy]="addBlockedBy()"
+                    testId="add-member"
                 >
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
                     <span>{{ texts.addMember }}</span>
-                </a>
+                </zx-create-link>
                 <button
                     type="button"
                     [class]="danger"
@@ -190,6 +197,7 @@ export class GroupHeaderCardComponent {
     readonly isActive = input(false);
     readonly myRole = input<GroupRole | null>(null);
     readonly manage = input(false);
+    readonly addBlockedBy = input<string | null>(null);
     readonly leave = input<LeaveVerdict>({ allowed: false });
     readonly busy = input(false);
     readonly remove = output();

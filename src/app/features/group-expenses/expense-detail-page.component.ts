@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from "@angular/core";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
-import { ApiError } from "@app/core/api";
+import { ApiError, describeApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { isUuid, MemberDirectory } from "@app/core/groups";
 import { statusMeta } from "@app/core/household-debts";
@@ -435,6 +435,9 @@ export class ExpenseDetailPageComponent {
             case "removed":
                 this.toasts.show({ variant: "success", message: EXPENSE_TEXTS.deleted });
                 void this.router.navigate(["/gastos-grupo"], { replaceUrl: true });
+                return;
+            case "limited":
+                this.actionError.set(describeApiError(outcome.error));
                 return;
             case "conflict":
                 this.actionError.set(EXPENSE_TEXTS.deleteConflict);

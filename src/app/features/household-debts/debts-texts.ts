@@ -218,9 +218,9 @@ export const DEBT_TEXTS = {
     createForbidden: "Tu rol en este hogar no permite registrar esta deuda.",
     createUnprocessable:
         "Revisa los datos: el gasto o alguna de las personas ya no pertenece al hogar, o la deuda supera el gasto.",
-    createConflictNew: "Se alcanzó el límite de deudas abiertas del hogar o del acreedor.",
+    createConflictNew: "No se pudo registrar la deuda: los datos cambiaron. Actualiza e inténtalo de nuevo.",
     createConflictExisting:
-        "No se pudo registrar: esa persona ya tiene una deuda por este gasto, el gasto no tiene margen para este monto o se alcanzó el límite de deudas abiertas.",
+        "No se pudo registrar: esa persona ya tiene una deuda por este gasto o el gasto no tiene margen para este monto.",
     expenseGone: "Ese gasto ya no existe o no está disponible.",
     ...DEBT_DISCARD_TEXTS,
     householdGone: "Este hogar ya no existe o ya no tienes acceso.",

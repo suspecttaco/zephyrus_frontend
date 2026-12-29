@@ -32,6 +32,7 @@ import { CategoryDialogService } from "./category-dialog.component";
 import type { Category } from "./category-model";
 import { CategoryMutations } from "./category-mutations.service";
 import { CATEGORY_LIMITS, CATEGORY_TEXTS } from "./category-texts";
+import { describeApiError } from "@app/core/api";
 
 export const CATEGORIES_FRAGMENT = "categorias";
 
@@ -374,6 +375,9 @@ export class GroupCategoriesComponent {
                     this.state.refreshSilently();
                     this.catalog.reload();
                     this.toasts.show({ variant: "warning", message: this.texts.gone });
+                    return;
+                case "limited":
+                    this.toasts.show({ variant: "error", message: describeApiError(outcome.error) });
                     return;
                 case "forbidden":
                     this.toasts.show({ variant: "error", message: this.texts.noPermission });

@@ -1,7 +1,8 @@
-import { ApiError, groupFieldErrors } from "@app/core/api";
+import { ApiError, groupFieldErrors, isLimitRejection, type LimitedFailure } from "@app/core/api";
 import { firstValueFrom, type Observable } from "rxjs";
 
 export type ShoppingFailure =
+    | LimitedFailure
     | { kind: "invalid"; fields: Map<string, string[]>; error: ApiError }
     | { kind: "forbidden" }
     | { kind: "notFound" }
@@ -14,6 +15,9 @@ export type ShoppingOutcome<T> = { kind: "ok"; value: T } | ShoppingFailure;
 export function classify(error: unknown): ShoppingFailure {
     if (!(error instanceof ApiError)) {
         return { kind: "unknown", error };
+    }
+    if (isLimitRejection(error)) {
+        return { kind: "limited", error };
     }
     switch (error.status) {
         case 400:

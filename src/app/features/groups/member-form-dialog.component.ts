@@ -11,7 +11,7 @@ import {
 } from "@angular/core";
 import { DIALOG_DATA } from "@angular/cdk/dialog";
 import { form, FormField, submit, validate, type FieldTree } from "@angular/forms/signals";
-import { ApiError, describeApiError, ERROR_MESSAGES } from "@app/core/api";
+import { ApiError, describeApiError, ERROR_MESSAGES, limitRejection } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import {
     canManage,
@@ -43,6 +43,8 @@ import { firstValueFrom } from "rxjs";
 import { GroupMutations } from "./groups-mutations.service";
 import { GROUP_MESSAGES, GROUP_TEXTS } from "./groups-texts";
 import { UserPickerComponent } from "./user-picker.component";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 const ROLE_ORDER: readonly GroupRole[] = ["MEMBER", "GROUP_ADMIN", "READER"];
 const ROLE_OPTIONS: SelectOption[] = ROLE_ORDER.map((role) => ({ value: role, label: GROUP_ROLE_LABELS[role] }));
@@ -82,6 +84,7 @@ function notAddableText(error: ApiError): string {
         SkeletonComponent,
         TextFieldComponent,
         UserPickerComponent,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -153,6 +156,7 @@ function notAddableText(error: ApiError): string {
                         (input)="onEmailTyped()"
                     />
                     <zx-select-field [label]="texts.role" [options]="roleOptions" [formField]="memberForm.role" />
+                    <zx-limit-notice [usage]="limit" />
                 </form>
             }
             @if (group() !== null && !forbidden() && !missing()) {
@@ -164,9 +168,10 @@ function notAddableText(error: ApiError): string {
                         zxButton
                         type="submit"
                         [attr.form]="formId"
-                        [blocked]="blocked()"
+                        [blocked]="blocked() || limit.full()"
                         [loading]="memberForm().submitting()"
                         [loadingLabel]="texts.adding"
+                        [attr.aria-describedby]="limit.blockedBy()"
                     >
                         {{ texts.add }}
                     </button>
@@ -219,6 +224,12 @@ export class MemberFormDialogComponent {
     });
     protected readonly blocked = computed(() => this.wait.active() && this.model().personId === "");
 
+    protected readonly limit = limitUsage({
+        resources: ["household_members"],
+        groupId: () => this.groupId,
+        writes: true,
+    });
+
     constructor() {
         if (!this.missing()) {
             this.load();
@@ -247,6 +258,9 @@ export class MemberFormDialogComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
+        if (this.limit.full()) {
+            return;
+        }
         if (this.finished || this.blocked()) {
             return;
         }
@@ -338,6 +352,9 @@ export class MemberFormDialogComponent {
                 return undefined;
             case "conflict":
                 return this.targetError(byList, GROUP_TEXTS.alreadyMember);
+            case "limited":
+                this.formError.set(limitRejection(outcome.error, { otherPerson: true }));
+                return undefined;
             case "forbidden":
                 this.forbidden.set(true);
                 return undefined;

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { ActiveGroup } from "@app/core/groups";
 import {
     buttonClasses,
@@ -25,6 +25,8 @@ import {
 import { DebtsSkeletonComponent } from "./debts-skeleton.component";
 import { DebtsState } from "./debts-state.service";
 import { DEBT_TEXTS } from "./debts-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const MAX_STAGGER = 8;
 
@@ -38,7 +40,7 @@ const MAX_STAGGER = 8;
         EmptyStateComponent,
         ErrorStateComponent,
         MovementsPagerComponent,
-        RouterLink,
+        CreateLinkComponent,
     ],
     host: { class: "block min-w-0" },
     template: `
@@ -75,12 +77,11 @@ const MAX_STAGGER = 8;
                             [message]="texts.emptyListMessage"
                         >
                             @if (ctx().canWrite) {
-                                <a
-                                    [class]="primaryClasses"
-                                    [routerLink]="debtLink"
-                                    [relativeTo]="null"
-                                    queryParamsHandling="preserve"
-                                    >{{ texts.registerDebt }}</a
+                                <zx-create-link
+                                    [link]="debtLink"
+                                    [linkClass]="primaryClasses"
+                                    [blockedBy]="debtsLimit.blockedBy()"
+                                    >{{ texts.registerDebt }}</zx-create-link
                                 >
                             }
                         </zx-empty-state>
@@ -130,6 +131,13 @@ export class DebtsListComponent {
     protected readonly filtered = computed(
         () => this.params().state !== "todas" || this.params().participation !== "todas",
     );
+
+    protected readonly debtsLimit = limitUsage({
+        noticeId: "limit-notice-household-debts",
+        resources: ["household_debts"],
+        groupId: () => this.active.activeId(),
+        enabled: () => this.ctx().canWrite,
+    });
 
     constructor() {
         effect(() => {

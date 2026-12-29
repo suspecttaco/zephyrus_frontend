@@ -64,7 +64,9 @@ describe("DEBT_TEXTS", () => {
         expect(DEBT_TEXTS.unknownResult).toBe(
             "No pudimos confirmar si se registró. Puedes volver a intentarlo: si ya se había registrado, no se duplicará.",
         );
-        expect(DEBT_TEXTS.createConflictNew).toBe("Se alcanzó el límite de deudas abiertas del hogar o del acreedor.");
+        expect(DEBT_TEXTS.createConflictNew).toBe(
+            "No se pudo registrar la deuda: los datos cambiaron. Actualiza e inténtalo de nuevo.",
+        );
         expect(DEBT_TEXTS.staleConflict("Cobrada")).toBe("Otra persona ya cambió esta deuda a Cobrada.");
     });
 

@@ -30,6 +30,8 @@ import { GroupMutations } from "./groups-mutations.service";
 import { GroupsSkeletonComponent } from "./groups-skeleton.component";
 import { GROUP_TEXTS } from "./groups-texts";
 import { MemberListComponent } from "./member-list.component";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 const BACK_LINK =
     "inline-flex min-h-11 items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant transition duration-state-change hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -49,6 +51,7 @@ function isMissing(error: unknown): boolean {
         GroupsSkeletonComponent,
         MemberListComponent,
         RouterLink,
+        LimitNoticeComponent,
     ],
     // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo que incluye ese relleno.
     host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
@@ -74,6 +77,7 @@ function isMissing(error: unknown): boolean {
                 <zx-error-state [error]="groupError()" (retry)="load()" />
             } @else if (group(); as data) {
                 <zx-group-header-card
+                    [addBlockedBy]="membersLimit.blockedBy()"
                     [group]="data"
                     [memberCount]="members()?.length ?? null"
                     [isActive]="isActive()"
@@ -84,6 +88,7 @@ function isMissing(error: unknown): boolean {
                     (remove)="confirmRemove()"
                     (leaveGroup)="confirmLeave()"
                 />
+                <zx-limit-notice [usage]="membersLimit" />
 
                 <section
                     aria-labelledby="group-members"
@@ -153,6 +158,12 @@ export class GroupDetailPageComponent {
     protected readonly leave = computed(() => canLeave(this.members() ?? [], this.myId()));
     protected readonly isActive = computed(() => this.active.activeId() === this.groupId);
 
+    protected readonly membersLimit = limitUsage({
+        resources: ["household_members"],
+        groupId: () => this.groupId,
+        enabled: () => this.manage(),
+    });
+
     constructor() {
         effect((onCleanup) => {
             const data = this.group();
@@ -169,6 +180,7 @@ export class GroupDetailPageComponent {
                                       label: GROUP_TEXTS.memberAction,
                                       icon: "person_add",
                                       link: modalLink("grupo", data.id, "miembros", "nuevo"),
+                                      blockedBy: this.membersLimit.blockedBy() ?? undefined,
                                   },
                               }
                             : {}),
@@ -248,6 +260,7 @@ export class GroupDetailPageComponent {
             case "conflict":
                 this.toasts.show({ variant: "error", message: GROUP_TEXTS.deleteBlocked });
                 return;
+            case "limited":
             case "error":
                 this.toasts.show({ variant: "error", message: describeApiError(outcome.error) });
                 return;
@@ -285,6 +298,7 @@ export class GroupDetailPageComponent {
                 this.toasts.show({ variant: "error", message: GROUP_TEXTS.leaveBlocked });
                 void this.loadMembers();
                 return;
+            case "limited":
             case "error":
                 this.toasts.show({ variant: "error", message: describeApiError(outcome.error) });
                 return;

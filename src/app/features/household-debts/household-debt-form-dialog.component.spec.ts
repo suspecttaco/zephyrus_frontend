@@ -240,7 +240,7 @@ describe("diálogo: gasto nuevo (R5)", () => {
 
     it.each([
         [403, "forbidden", "Tu rol en este hogar no permite registrar esta deuda."],
-        [409, "conflict", "Se alcanzó el límite de deudas abiertas del hogar o del acreedor."],
+        [409, "conflict", "No se pudo registrar la deuda: los datos cambiaron. Actualiza e inténtalo de nuevo."],
         [
             422,
             "unprocessable_entity",

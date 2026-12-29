@@ -370,3 +370,17 @@ describe("BudgetFormDialogComponent: administrador del sistema", () => {
         expect(env.el.querySelector("zx-error-state")).not.toBeNull();
     });
 });
+
+describe("registro de presupuesto: tope (F66)", () => {
+    it("el tope no se presenta como cruce de periodos y conserva lo escrito", async () => {
+        const env = await openForm();
+        fillValid(env);
+        await submit(env);
+        const { body, init } = failure(409, "limit_reached");
+        must(posts(env)[0]).flush(body, init);
+        await settle(env.fixture);
+        expect(text(env.el)).toContain("Llegaste a un límite de la aplicación.");
+        expect(text(env.el)).not.toContain("se cruza con ese periodo");
+        expect(selectOf(env.el).value).toBe(ALIMENTOS_ID);
+    });
+});

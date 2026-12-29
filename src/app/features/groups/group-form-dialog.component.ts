@@ -29,6 +29,8 @@ import {
     type GroupFormValue,
 } from "./groups-model";
 import { GROUP_MESSAGES, GROUP_TEXTS } from "./groups-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 function focusFirstInvalid(root: FieldTree<unknown>): void {
     root().errorSummary().at(0)?.fieldTree().focusBoundControl();
@@ -46,6 +48,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
         SkeletonComponent,
         TextareaFieldComponent,
         TextFieldComponent,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -105,6 +108,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         [maxlength]="1000"
                         [formField]="groupForm.description"
                     />
+                    <zx-limit-notice [usage]="limit" />
                 </form>
             }
             @if (ready() && !forbidden() && !missing()) {
@@ -118,6 +122,8 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         [attr.form]="formId"
                         [loading]="groupForm().submitting()"
                         [loadingLabel]="isEdit ? texts.saving : texts.creating"
+                        [blocked]="limit.full()"
+                        [attr.aria-describedby]="limit.blockedBy()"
                     >
                         {{ isEdit ? texts.save : texts.create }}
                     </button>
@@ -171,6 +177,12 @@ export class GroupFormDialogComponent {
         return original ? buildUpdateBody(original, this.model()) !== null : !isPristine(this.model());
     });
 
+    protected readonly limit = limitUsage({
+        resources: ["households"],
+        enabled: () => !this.isEdit,
+        writes: true,
+    });
+
     constructor() {
         if (this.isEdit && !this.missing()) {
             this.load();
@@ -187,6 +199,9 @@ export class GroupFormDialogComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
+        if (this.limit.full()) {
+            return;
+        }
         if (this.finished) {
             return;
         }
@@ -281,6 +296,7 @@ export class GroupFormDialogComponent {
             case "not_found":
                 this.missing.set(true);
                 return undefined;
+            case "limited":
             case "error":
                 this.formError.set(describeApiError(outcome.error));
                 return undefined;

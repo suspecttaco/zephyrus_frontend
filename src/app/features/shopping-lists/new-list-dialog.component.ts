@@ -8,6 +8,8 @@ import { AlertComponent, ButtonComponent, TextFieldComponent, ToastService } fro
 import { validateListName } from "./shopping-model";
 import { ShoppingMutations } from "./shopping-mutations.service";
 import { SHOPPING_MESSAGES, SHOPPING_TEXTS } from "./shopping-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 export interface NewListDialogData {
     groupId: string;
@@ -21,7 +23,7 @@ const TITLE_ID = "zx-new-list-dialog-title";
 @Component({
     selector: "zx-new-list-dialog",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AlertComponent, ButtonComponent, TextFieldComponent],
+    imports: [AlertComponent, ButtonComponent, TextFieldComponent, LimitNoticeComponent],
     host: {
         class: "block w-[calc(100vw-2rem)] max-w-md bg-surface border border-outline-variant rounded p-gutter-lg shadow-lg",
         "[class.zx-surface-in]": "!closing()",
@@ -60,6 +62,7 @@ const TITLE_ID = "zx-new-list-dialog-title";
                     </div>
                 }
             </div>
+            <zx-limit-notice [usage]="limit" />
             <div class="flex flex-col-reverse gap-gutter-sm sm:flex-row sm:justify-end">
                 <button
                     zxButton
@@ -76,6 +79,8 @@ const TITLE_ID = "zx-new-list-dialog-title";
                     data-testid="new-list-submit"
                     [loading]="sending()"
                     [loadingLabel]="shopping.working"
+                    [blocked]="limit.full()"
+                    [attr.aria-describedby]="limit.blockedBy()"
                 >
                     {{ texts.submit }}
                 </button>
@@ -112,6 +117,12 @@ export class NewListDialogComponent {
         return message === null ? [] : [{ kind: "name", message }];
     };
 
+    protected readonly limit = limitUsage({
+        resources: ["shopping_lists"],
+        groupId: () => this.data.groupId,
+        writes: true,
+    });
+
     constructor() {
         this.ref.backdropClick.subscribe(() => {
             void this.finish("closed");
@@ -124,6 +135,9 @@ export class NewListDialogComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
+        if (this.limit.full()) {
+            return;
+        }
         if (this.sending()) {
             return;
         }
@@ -154,6 +168,9 @@ export class NewListDialogComponent {
                     }
                     return;
                 }
+                case "limited":
+                    this.formError.set(describeApiError(outcome.error));
+                    return;
                 case "forbidden":
                     this.formError.set(this.errors2.createListForbidden);
                     if (this.active.activeId() === this.data.groupId) {

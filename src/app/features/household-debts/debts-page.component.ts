@@ -18,6 +18,9 @@ import { DebtsSkeletonComponent } from "./debts-skeleton.component";
 import { DebtsState } from "./debts-state.service";
 import { DebtsSummaryComponent } from "./debts-summary.component";
 import { DEBT_TEXTS } from "./debts-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const PILL =
     "inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full font-label text-label-lg transition duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -36,6 +39,8 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
         EmptyStateComponent,
         ErrorStateComponent,
         RouterLink,
+        LimitNoticeComponent,
+        CreateLinkComponent,
     ],
     providers: [DebtsState],
     // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo que incluye ese relleno.
@@ -88,16 +93,15 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
                                 <span>{{ texts.refresh }}</span>
                             </button>
                             @if (ctx().canWrite) {
-                                <a
-                                    [class]="primaryClasses"
-                                    [routerLink]="debtLink"
-                                    [relativeTo]="null"
-                                    queryParamsHandling="preserve"
-                                    data-testid="register-debt"
+                                <zx-create-link
+                                    [link]="debtLink"
+                                    [linkClass]="primaryClasses"
+                                    [blockedBy]="debtsLimit.blockedBy()"
+                                    testId="register-debt"
                                 >
                                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                                     <span>{{ texts.registerDebt }}</span>
-                                </a>
+                                </zx-create-link>
                             }
                         </div>
                     }
@@ -125,6 +129,7 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
                             </div>
                         }
                     </div>
+                    <zx-limit-notice [usage]="debtsLimit" />
                     <zx-debts-summary [state]="state.summary.state()" (retry)="state.reload('summary')" />
                     <zx-debts-list [ctx]="ctx()" />
                     <div class="grid empty:hidden">
@@ -175,6 +180,13 @@ export class DebtsPageComponent {
     protected readonly kicker = computed(() => {
         const name = this.active.active()?.name;
         return name === undefined ? this.texts.kickerFallback : this.texts.kicker(name);
+    });
+
+    protected readonly debtsLimit = limitUsage({
+        noticeId: "limit-notice-household-debts",
+        resources: ["household_debts"],
+        groupId: () => this.active.activeId(),
+        enabled: () => this.ctx().canWrite,
     });
 
     constructor() {

@@ -375,3 +375,25 @@ describe("MemberFormDialogComponent", () => {
         });
     });
 });
+
+describe("MemberFormDialogComponent: topes (F66)", () => {
+    const limit = (resource: string) =>
+        failure(409, "limit_reached", [{ field: "limit", message: "x", resource, limit: 10 }] as never);
+
+    it("el tope de hogares habla de la persona añadida y no marca el correo como miembro", async () => {
+        const v = await setup();
+        await reply(v, limit("households"));
+        expect(panel(v.el)).toContain("Esa persona ya pertenece a 10 hogares, el máximo.");
+        expect(v.errors(FIELD)).toEqual([]);
+        expect(v.field(FIELD).value).toBe(EMAIL);
+    });
+
+    it("el cupo agotado no arranca la cuenta atrás de altas y deja enviar", async () => {
+        const v = await setup();
+        await reply(v, failure(429, "write_quota_exceeded"), { "Retry-After": "90" });
+        expect(panel(v.el)).toContain("Vuelve a intentarlo en 01:30.");
+        expect(panel(v.el)).not.toContain("altas por correo");
+        expect(submitButton(v.el).getAttribute("aria-disabled")).toBeNull();
+        expect(v.field(FIELD).value).toBe(EMAIL);
+    });
+});

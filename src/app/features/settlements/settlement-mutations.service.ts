@@ -1,5 +1,5 @@
 import { Injectable, inject } from "@angular/core";
-import { ApiError } from "@app/core/api";
+import { ApiError, isLimitRejection, type LimitedFailure } from "@app/core/api";
 import {
     SettlementsApi,
     type Settlement,
@@ -10,6 +10,7 @@ import {
 import { firstValueFrom, type Observable } from "rxjs";
 
 export type SettlementFailure =
+    | LimitedFailure
     | { kind: "invalid"; error: ApiError }
     | { kind: "forbidden" }
     | { kind: "gone" }
@@ -26,6 +27,9 @@ export type RemoveOutcome = { kind: "done" } | SettlementFailure;
 function classify(error: unknown): SettlementFailure {
     if (!(error instanceof ApiError)) {
         return { kind: "unknown", error };
+    }
+    if (isLimitRejection(error)) {
+        return { kind: "limited", error };
     }
     switch (error.status) {
         case 400:

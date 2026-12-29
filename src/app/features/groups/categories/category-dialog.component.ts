@@ -147,6 +147,7 @@ export class CategoryDialogComponent {
             case "validation":
                 this.bind(outcome.error);
                 return;
+            case "limited":
             case "throttled":
                 this.formError.set(describeApiError(outcome.error));
                 return;

@@ -455,6 +455,7 @@ export class SettlementDetailPageComponent {
             case "conflict":
                 await this.explain(action, before);
                 return;
+            case "limited":
             case "invalid":
             case "throttled":
                 this.notice.set({ variant: "error", text: describeApiError(outcome.error) });

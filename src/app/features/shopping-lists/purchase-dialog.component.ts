@@ -154,6 +154,9 @@ export class PurchaseDialogComponent {
                     }
                     return;
                 }
+                case "limited":
+                    this.formError.set(describeApiError(outcome.error));
+                    return;
                 case "forbidden":
                     this.formError.set(SHOPPING_TEXTS.errors.buyForbidden);
                     return;

@@ -58,6 +58,8 @@ import { parseCategoriaParam, serializeBudgetListParams } from "./reports-params
 import type { WriteOutcome } from "@app/core/api/write-outcome";
 import { REPORTS_MESSAGES, REPORTS_TEXTS } from "./reports-texts";
 import { BUDGET_MONTHS_FORWARD, currentMonth, MONTHS_BACK, shiftMonth } from "./reports-time";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 type FieldKey = "category" | "amount" | "period";
 
@@ -85,6 +87,7 @@ type DialogState = "active-error" | "no-house" | "blocked" | "roster-error" | "l
         SegmentedControlComponent,
         SelectFieldComponent,
         SkeletonComponent,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -238,6 +241,7 @@ type DialogState = "active-error" | "no-house" | "blocked" | "roster-error" | "l
                                 </div>
                             }
                         </div>
+                        <zx-limit-notice [usage]="limit" />
                     </form>
                 }
             }
@@ -254,6 +258,8 @@ type DialogState = "active-error" | "no-house" | "blocked" | "roster-error" | "l
                         [attr.form]="formId"
                         [loading]="sending()"
                         [loadingLabel]="reports.working"
+                        [blocked]="limit.full()"
+                        [attr.aria-describedby]="limit.blockedBy()"
                     >
                         {{ texts.submit }}
                     </button>
@@ -347,6 +353,12 @@ export class BudgetFormDialogComponent {
     // Se declara tras el borrador para que la firma inicial sea la del formulario sin tocar.
     private initial = this.signature();
 
+    protected readonly limit = limitUsage({
+        resources: ["budgets"],
+        groupId: () => this.active.activeId(),
+        writes: true,
+    });
+
     constructor() {
         this.categories.load();
         effect(() => {
@@ -421,6 +433,9 @@ export class BudgetFormDialogComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
+        if (this.limit.full()) {
+            return;
+        }
         if (this.sending()) {
             return;
         }
@@ -484,6 +499,7 @@ export class BudgetFormDialogComponent {
             case "unprocessable":
                 this.formError.set(this.texts.unprocessable);
                 return;
+            case "limited":
             case "throttled":
                 this.formError.set(describeApiError(outcome.error));
                 return;

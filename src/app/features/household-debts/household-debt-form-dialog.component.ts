@@ -77,6 +77,8 @@ import { parseFormParams } from "./debts-params";
 import { DEBT_MESSAGES, DEBT_TEXTS } from "./debts-texts";
 import { ExpensePickerComponent } from "./expense-picker.component";
 import { personOf } from "./people";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 const CONCEPT_LIMIT = 200;
 const NOTES_LIMIT = 500;
@@ -124,6 +126,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
         SelectFieldComponent,
         SkeletonComponent,
         TextFieldComponent,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -360,6 +363,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                                 [formField]="debtForm.notes"
                             />
                         </div>
+                        <zx-limit-notice [usage]="limit" />
                     </form>
                 }
             }
@@ -380,7 +384,8 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         [attr.form]="formId"
                         [loading]="debtForm().submitting()"
                         [loadingLabel]="texts.submitting"
-                        [blocked]="origin() === 'existing' && expense() !== null && !usable()"
+                        [blocked]="(origin() === 'existing' && expense() !== null && !usable()) || limit.full()"
+                        [attr.aria-describedby]="limit.blockedBy()"
                     >
                         {{ texts.submit }}
                     </button>
@@ -581,6 +586,12 @@ export class HouseholdDebtFormDialogComponent {
         );
     });
 
+    protected readonly limit = limitUsage({
+        resources: ["household_debts"],
+        groupId: () => this.groupId(),
+        writes: true,
+    });
+
     constructor() {
         inject(DestroyRef).onDestroy(() => {
             this.mutations.forget(this.scope);
@@ -685,6 +696,9 @@ export class HouseholdDebtFormDialogComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
+        if (this.limit.full()) {
+            return;
+        }
         if (this.sending || this.finished) {
             return;
         }
@@ -878,6 +892,7 @@ export class HouseholdDebtFormDialogComponent {
                 this.formError.set(DEBT_TEXTS.createUnprocessable);
                 void this.refreshMembers(body.groupId);
                 return undefined;
+            case "limited":
             case "throttled":
                 this.formError.set(describeApiError(outcome.error));
                 return undefined;

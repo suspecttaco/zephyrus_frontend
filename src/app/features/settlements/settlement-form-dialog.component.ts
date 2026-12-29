@@ -585,6 +585,7 @@ export class SettlementFormDialogComponent {
                 this.formError.set(this.texts.unprocessable);
                 this.refreshRole(body.groupId);
                 return undefined;
+            case "limited":
             case "throttled":
                 this.formError.set(describeApiError(outcome.error));
                 return undefined;

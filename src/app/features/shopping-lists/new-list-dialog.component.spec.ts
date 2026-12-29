@@ -1,6 +1,8 @@
+import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { ActiveGroup } from "@app/core/groups";
 import { group, GROUP_ID, OTHER_GROUP_ID } from "@app/core/groups/group-fixtures";
+import { LimitsService } from "@app/core/limits/limits.service";
 import { LIST_ID, listPage, shoppingList, threeLists } from "./shopping-fixtures";
 import {
     answer,
@@ -185,5 +187,33 @@ describe("NewListDialog: alta de lista (R7)", () => {
     it("el botón no aparece con lector", async () => {
         const env = await open("/listas", LIST_TABLE(listPage(threeLists())), { role: "READER" });
         expect(byTestId(env.el, "new-list")).toBeNull();
+    });
+});
+
+describe("NewListDialog: tope (F66)", () => {
+    it("si el hogar se llena con el diálogo abierto, el envío queda inactivo con su motivo y no envía", async () => {
+        const version = signal(0);
+        let used = 99;
+        TestBed.overrideProvider(LimitsService, {
+            useValue: {
+                version,
+                mine: () => Promise.resolve({ writes: null, resources: [] }),
+                household: () => Promise.resolve({ resources: [{ resource: "shopping_lists", used, limit: 100 }] }),
+            },
+        });
+        const env = await open("/listas", LIST_TABLE(listPage(threeLists())));
+        const dialog = await openDialog(env);
+        const button = must(byTestId(dialog, "new-list-submit"));
+        expect(button.getAttribute("aria-disabled")).toBeNull();
+        used = 100;
+        version.set(1);
+        await settle(env.fixture);
+        expect(button.getAttribute("aria-disabled")).toBe("true");
+        const reason = document.getElementById(button.getAttribute("aria-describedby") ?? "-");
+        expect(text(reason)).toContain("El hogar llegó al máximo de 100 listas abiertas.");
+        fillIn(dialog, "Nombre", "Despensa", env.fixture);
+        button.click();
+        await settle(env.fixture);
+        expect(posts(env)).toHaveLength(0);
     });
 });
