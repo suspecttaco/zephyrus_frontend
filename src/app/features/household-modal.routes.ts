@@ -8,6 +8,11 @@ export const householdModalRoutes: Routes = [
         loadChildren: () => import("./groups/group-modal.routes"),
     },
     {
+        path: "unirme",
+        outlet: "modal",
+        loadChildren: () => import("./invitations/join-modal.routes"),
+    },
+    {
         path: "gasto-grupo",
         outlet: "modal",
         loadChildren: () => import("./group-expenses/expense-modal.routes"),

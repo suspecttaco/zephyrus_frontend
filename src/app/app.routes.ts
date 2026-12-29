@@ -23,6 +23,13 @@ export const routes: Routes = [
         canActivate: [anonymousGuard],
         loadChildren: () => import("@app/features/auth/access.routes"),
     },
+    // Sin guarda: se abre con y sin sesión, y `authGuard` copiaría el fragmento con el código a `retorno`.
+    {
+        path: "invitacion",
+        title: "Invitación · Zaldeo",
+        loadComponent: () =>
+            import("@app/features/invitations/invitation-page.component").then((m) => m.InvitationPageComponent),
+    },
     { path: "personas", redirectTo: legacyContactsRedirect },
     {
         path: "verificar-correo",

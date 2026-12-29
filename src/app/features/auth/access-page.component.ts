@@ -13,7 +13,7 @@ import {
     type ElementRef,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, Router } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { GoogleProviders } from "@app/core/auth/google-providers";
 import { ServerWake } from "@app/core/connection";
 import { AlertComponent, injectIsPhone, leavePane, TAB_LIST, tabClass } from "@app/shared";
@@ -47,6 +47,7 @@ const QUERY: Record<AccessMode, string | null> = { login: null, register: "regis
         PublicHeaderComponent,
         RecoverFormComponent,
         RegisterFormComponent,
+        RouterLink,
     ],
     encapsulation: ViewEncapsulation.None,
     // Medidas propias de esta vista perezosa: en la hoja global engordarían el arranque.
@@ -116,6 +117,11 @@ const QUERY: Record<AccessMode, string | null> = { login: null, register: "regis
                             <div class="sr-only" aria-live="polite" data-testid="access-announcement">
                                 {{ announcement() }}
                             </div>
+                            @if (invited()) {
+                                <zx-alert class="zx-content-in" variant="info" icon="mail">{{
+                                    invitationNotice
+                                }}</zx-alert>
+                            }
                             @if (notice(); as notice) {
                                 <zx-alert class="zx-content-in" [variant]="notice.variant" [icon]="notice.icon">{{
                                     notice.text
@@ -188,6 +194,13 @@ const QUERY: Record<AccessMode, string | null> = { login: null, register: "regis
                                 }
                             </div>
                         </section>
+                        <p class="mt-gutter-sm flex justify-center">
+                            <a
+                                class="inline-flex min-h-11 items-center rounded px-gutter-sm font-label text-label-lg text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                routerLink="/invitacion"
+                                >{{ invitationLinkText }}</a
+                            >
+                        </p>
                     </div>
                 </section>
             </main>
@@ -251,6 +264,9 @@ export class AccessPageComponent {
         }
     });
     protected readonly returnTo = computed(() => this.params().get("retorno"));
+    protected readonly invited = computed(() => this.returnTo() === "/invitacion");
+    protected readonly invitationNotice = AUTH_TEXTS.invitationWaiting;
+    protected readonly invitationLinkText = AUTH_TEXTS.haveInvitationCode;
 
     constructor() {
         // El servidor empieza a despertar mientras se escriben las credenciales; si falla no se avisa.

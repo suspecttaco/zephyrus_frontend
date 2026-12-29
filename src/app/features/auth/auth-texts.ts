@@ -3,6 +3,8 @@ import type { ValidationMessageSet } from "@app/core/api";
 
 export const AUTH_TEXTS = {
     expired: "Tu sesión expiró. Inicia sesión de nuevo.",
+    invitationWaiting: "Al entrar verás tu invitación.",
+    haveInvitationCode: "Tengo un código de invitación",
     ended: "Tu sesión ya no es válida: pudo cerrarse por inactividad o desde otro dispositivo. Inicia sesión de nuevo.",
     remember: "Mantener sesión iniciada en este equipo",
     rememberHint: "Déjala sin marcar si el equipo es de uso compartido.",
