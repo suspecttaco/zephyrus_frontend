@@ -26,7 +26,7 @@ export const EXPENSE_TEXTS = {
     readOnlyNotice: "Tu rol en este hogar es de solo lectura: no puedes registrar gastos.",
 
     noHouseTitle: "Todavía no tienes un hogar",
-    noHouseMessage: "Crea un grupo o pide que te agreguen a uno para registrar gastos compartidos.",
+    noHouseMessage: "Crea un grupo o únete con un código de invitación para registrar gastos compartidos.",
     goToGroup: "Ir a Grupo familiar",
     emptyTitle: (label: string) => `No hay gastos en ${label}`,
     emptyAllTitle: "Todavía no hay gastos",

@@ -21,7 +21,7 @@ export const BALANCE_TEXTS = {
     tabMain: "Balances y plan",
     tabMyShare: "Mi parte",
     noHouseTitle: "Todavía no tienes un hogar",
-    noHouseMessage: "Crea un grupo o pide que te agreguen a uno para ver balances compartidos.",
+    noHouseMessage: "Crea un grupo o únete con un código de invitación para ver balances compartidos.",
     goToGroup: "Ir a Grupo familiar",
     you: "Tú",
     youTag: "(tú)",

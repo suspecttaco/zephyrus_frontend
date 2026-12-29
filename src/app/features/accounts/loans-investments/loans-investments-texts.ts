@@ -52,7 +52,7 @@ export const LI_TEXTS = {
         readOnlyNote:
             "Tu rol en este hogar es de solo lectura: puedes consultar, no registrar ni cambiar préstamos ni inversiones.",
         noHouseTitle: "Todavía no tienes un hogar",
-        noHouseMessage: "Crea un grupo o pide que te agreguen a uno para registrar préstamos e inversiones.",
+        noHouseMessage: "Crea un grupo o únete con un código de invitación para registrar préstamos e inversiones.",
         goToGroup: "Ir a Grupo familiar",
         rosterError: "No pudimos comprobar tu rol en este hogar.",
     },

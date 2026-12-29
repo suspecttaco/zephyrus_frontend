@@ -28,7 +28,7 @@ export const DEBT_TEXTS = {
     refresh: "Actualizar",
     registerDebt: "Registrar deuda",
     noHouseTitle: "Todavía no tienes un hogar",
-    noHouseMessage: "Crea un grupo o pide que te agreguen a uno para registrar deudas.",
+    noHouseMessage: "Crea un grupo o únete con un código de invitación para registrar deudas.",
     goToGroup: "Ir a Grupo familiar",
     readOnlyNote: "Tu rol en este hogar es de solo lectura: puedes consultar, no registrar ni cambiar deudas.",
     readOnlyForm: "Tu rol en este hogar es de solo lectura: no puedes registrar deudas.",

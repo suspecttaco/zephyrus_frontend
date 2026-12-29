@@ -43,7 +43,7 @@ export const SETTLEMENT_TEXTS = {
     backToHome: "Volver a hogar",
     refresh: "Actualizar",
     noHouseTitle: "Todavía no tienes un hogar",
-    noHouseMessage: "Crea un grupo o pide que te agreguen a uno para registrar pagos entre personas.",
+    noHouseMessage: "Crea un grupo o únete con un código de invitación para registrar pagos entre personas.",
     goToGroup: "Ir a Grupo familiar",
     readOnlyNote: "Tu rol en este hogar es de solo lectura: puedes consultar, no registrar pagos.",
     ...SETTLEMENT_DISCARD_TEXTS,

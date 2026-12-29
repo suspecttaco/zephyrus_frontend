@@ -30,7 +30,7 @@ export const SHOPPING_TEXTS = {
     cancel: "Cancelar",
     working: "Procesando…",
     noHouseTitle: "Aún no perteneces a ningún hogar",
-    noHouseMessage: "Crea un hogar o pide que te agreguen a uno para ver sus listas.",
+    noHouseMessage: "Crea un hogar o únete con un código de invitación para ver sus listas.",
     goToGroup: "Crear un hogar",
     unknownState: "Estado desconocido",
 

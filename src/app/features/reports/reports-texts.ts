@@ -34,7 +34,7 @@ export const REPORTS_TEXTS = {
         registerBudget: "Nuevo presupuesto",
         readOnlyNote: "Tu rol en este hogar es de solo lectura.",
         noHouseTitle: "Todavía no tienes un hogar",
-        noHouseMessage: "Crea un grupo o pide que te agreguen a uno para ver presupuestos y reportes del hogar.",
+        noHouseMessage: "Crea un grupo o únete con un código de invitación para ver presupuestos y reportes del hogar.",
         goToGroup: "Ir a Grupo familiar",
         rosterError: "No pudimos comprobar tu rol en este hogar.",
     },

@@ -29,7 +29,7 @@ export const ACTIVITY_TEXTS = {
     emptyFilteredMessage: "Prueba con otro tipo o periodo.",
     clearFilters: "Quitar filtros",
     noHouseTitle: "Todavía no tienes un hogar",
-    noHouseMessage: "Crea un grupo o pide que te agreguen a uno para ver su actividad.",
+    noHouseMessage: "Crea un grupo o únete con un código de invitación para ver su actividad.",
     goToGroup: "Ir a Grupo familiar",
     detail: (phrase: string) => `Ver detalle: ${phrase}`,
     fallbackPhrase: (who: string) => `${who} realizó un cambio en el hogar.`,
