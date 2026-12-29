@@ -10,8 +10,10 @@ import { PreferencesApi } from "./preferences-api";
 import {
     FACTORY_PREFERENCES,
     normalizePreferences,
+    REMINDER_KEYS,
     type ConfirmedPreferences,
     type PreferencesChange,
+    type ReminderChange,
     type ThemePreference,
 } from "./preferences.model";
 
@@ -87,6 +89,10 @@ export class PreferencesService {
     // `timeZone: null` reinicia la zona al defecto del servidor.
     saveFormat(changes: { currency?: string; locale?: string; timeZone?: string | null }): Promise<SaveResult> {
         return this.request(changes, false);
+    }
+
+    saveReminder(change: ReminderChange): Promise<SaveResult> {
+        return this.request(change, false);
     }
 
     setDark(dark: boolean): void {
@@ -240,7 +246,7 @@ export class PreferencesService {
     private diff(change: PreferencesChange): PreferencesChange {
         const confirmed = this.confirmedState();
         const body: PreferencesChange = {};
-        for (const key of ["currency", "locale", "timeZone", "theme"] as const) {
+        for (const key of ["currency", "locale", "timeZone", "theme", ...REMINDER_KEYS] as const) {
             const value = change[key];
             if (value === undefined) {
                 continue;

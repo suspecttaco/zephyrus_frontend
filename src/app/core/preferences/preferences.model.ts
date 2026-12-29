@@ -9,7 +9,40 @@ export interface FormatPreferences {
     timeZone: string;
 }
 
-export interface Preferences extends FormatPreferences {
+export interface ReminderSettings {
+    reminderLeadDays: number;
+    cardCutOffReminders: boolean;
+    cardPaymentReminders: boolean;
+    installmentChargeReminders: boolean;
+    recurringPaymentReminders: boolean;
+    debtReminders: boolean;
+}
+
+export const REMINDER_SWITCH_KEYS = [
+    "cardCutOffReminders",
+    "cardPaymentReminders",
+    "installmentChargeReminders",
+    "recurringPaymentReminders",
+    "debtReminders",
+] as const satisfies readonly (keyof ReminderSettings)[];
+
+export const REMINDER_KEYS = ["reminderLeadDays", ...REMINDER_SWITCH_KEYS] as const;
+
+export type ReminderSwitchKey = (typeof REMINDER_SWITCH_KEYS)[number];
+export type ReminderChange = Partial<ReminderSettings>;
+
+export const MAX_REMINDER_LEAD_DAYS = 30;
+
+export const DEFAULT_REMINDERS: ReminderSettings = {
+    reminderLeadDays: 3,
+    cardCutOffReminders: true,
+    cardPaymentReminders: true,
+    installmentChargeReminders: true,
+    recurringPaymentReminders: true,
+    debtReminders: true,
+};
+
+export interface Preferences extends FormatPreferences, ReminderSettings {
     theme: ThemePreference;
     palette: Palette;
 }
@@ -18,7 +51,7 @@ export interface ConfirmedPreferences extends Preferences {
     updatedAt: string | null;
 }
 
-export interface PreferencesChange {
+export interface PreferencesChange extends ReminderChange {
     currency?: string | null;
     locale?: string | null;
     theme?: ThemePreference | null;
@@ -32,6 +65,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
     timeZone: DEFAULT_TIME_ZONE,
     theme: "LIGHT",
     palette: "bosque",
+    ...DEFAULT_REMINDERS,
 };
 
 export const FACTORY_PREFERENCES: ConfirmedPreferences = { ...DEFAULT_PREFERENCES, updatedAt: null };
@@ -81,6 +115,23 @@ export function isTheme(value: unknown): value is ThemePreference {
     return value === "LIGHT" || value === "DARK" || value === "SYSTEM";
 }
 
+function leadDaysOf(value: unknown): number {
+    return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= MAX_REMINDER_LEAD_DAYS
+        ? value
+        : DEFAULT_REMINDERS.reminderLeadDays;
+}
+
+function remindersOf(source: Record<string, unknown>): ReminderSettings {
+    const reminders = { ...DEFAULT_REMINDERS, reminderLeadDays: leadDaysOf(source["reminderLeadDays"]) };
+    for (const key of REMINDER_SWITCH_KEYS) {
+        const value = source[key];
+        if (typeof value === "boolean") {
+            reminders[key] = value;
+        }
+    }
+    return reminders;
+}
+
 // Cada clave se valida sola: una moneda desconocida no descarta un tema válido.
 export function normalizePreferences(raw: unknown): ConfirmedPreferences {
     const source = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
@@ -92,6 +143,7 @@ export function normalizePreferences(raw: unknown): ConfirmedPreferences {
         timeZone: isTimeZoneCode(source["timeZone"]) ? source["timeZone"] : DEFAULT_PREFERENCES.timeZone,
         theme: isTheme(source["theme"]) ? source["theme"] : DEFAULT_PREFERENCES.theme,
         palette: PALETTES.includes(palette) ? palette : DEFAULT_PREFERENCES.palette,
+        ...remindersOf(source),
         updatedAt: typeof updatedAt === "string" ? updatedAt : null,
     };
 }

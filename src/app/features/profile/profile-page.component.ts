@@ -18,6 +18,8 @@ import { GoogleSectionComponent } from "./google-section.component";
 import { PreferencesSectionComponent } from "./preferences-section.component";
 import { ProfileFormComponent } from "./profile-form.component";
 import { ProfileSectionComponent } from "./profile-section.component";
+import { RemindersSectionComponent } from "./reminders-section.component";
+import { REMINDER_TEXTS } from "./reminders-texts";
 import { PROFILE_TEXTS } from "./profile-texts";
 
 @Component({
@@ -33,6 +35,7 @@ import { PROFILE_TEXTS } from "./profile-texts";
         PreferencesSectionComponent,
         ProfileFormComponent,
         ProfileSectionComponent,
+        RemindersSectionComponent,
         RouterLink,
         SkeletonComponent,
     ],
@@ -87,6 +90,10 @@ import { PROFILE_TEXTS } from "./profile-texts";
 
             <zx-profile-section [title]="texts.preferences">
                 <zx-preferences-section />
+            </zx-profile-section>
+
+            <zx-profile-section [title]="reminders.title" [description]="reminders.note">
+                <zx-reminders-section />
             </zx-profile-section>
 
             <zx-profile-section [title]="account.security" [tight]="true">
@@ -155,6 +162,7 @@ export class ProfilePageComponent {
         this.methods()?.hasPassword === false ? ACCOUNT_TEXTS.createTitle : ACCOUNT_TEXTS.changeTitle,
     );
     protected readonly texts = PROFILE_TEXTS;
+    protected readonly reminders = REMINDER_TEXTS;
     protected readonly account = ACCOUNT_TEXTS;
     protected readonly passwordLink = modalLink("contrasena");
     protected readonly danger = `${buttonClasses("destructive")} w-full sm:w-auto`;

@@ -20,12 +20,19 @@ export {
 } from "./preferences.service";
 export {
     DEFAULT_PREFERENCES,
+    DEFAULT_REMINDERS,
     FACTORY_PREFERENCES,
+    MAX_REMINDER_LEAD_DAYS,
+    REMINDER_KEYS,
+    REMINDER_SWITCH_KEYS,
     normalizePreferences,
     type ConfirmedPreferences,
     type FormatPreferences,
     type Preferences,
     type PreferencesChange,
+    type ReminderChange,
+    type ReminderSettings,
+    type ReminderSwitchKey,
     type ThemePreference,
 } from "./preferences.model";
 export {
