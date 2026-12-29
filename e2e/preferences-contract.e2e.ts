@@ -32,6 +32,12 @@ test.describe("contrato de preferencias (sin interfaz)", () => {
             locale: "es-MX",
             timeZone: "America/Mexico_City",
             palette: "BOSQUE",
+            reminderLeadDays: 3,
+            cardCutOffReminders: true,
+            cardPaymentReminders: true,
+            installmentChargeReminders: true,
+            recurringPaymentReminders: true,
+            debtReminders: true,
             updatedAt: null,
         });
     });
@@ -48,6 +54,19 @@ test.describe("contrato de preferencias (sin interfaz)", () => {
         expect(invalid.status).toBe(400);
         const details = (invalid.body as { error: { details: { field: string }[] } }).error.details;
         expect(details.map((detail) => detail.field)).toEqual(["palette"]);
+    });
+
+    test("los recordatorios se guardan por clave, null vuelve al defecto y la antelación va de 0 a 30", async ({
+        request,
+    }) => {
+        const api = await preferencesApi(request, await registerViaApi(request, newUser()));
+        const saved = await api.raw("PATCH", { reminderLeadDays: 0, debtReminders: false });
+        expect(saved.body).toMatchObject({ reminderLeadDays: 0, debtReminders: false, cardCutOffReminders: true });
+        const reset = await api.raw("PATCH", { reminderLeadDays: null, debtReminders: null });
+        expect(reset.body).toMatchObject({ reminderLeadDays: 3, debtReminders: true });
+        for (const reminderLeadDays of [-1, 31]) {
+            expect((await api.raw("PATCH", { reminderLeadDays })).status).toBe(400);
+        }
     });
 
     test("el PATCH es parcial y null reinicia esa clave", async ({ request }) => {

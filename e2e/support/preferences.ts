@@ -7,6 +7,9 @@ export interface PreferencesBody {
     theme?: string | null;
     palette?: string | null;
     timeZone?: string | null;
+    reminderLeadDays?: number | null;
+    cardCutOffReminders?: boolean | null;
+    debtReminders?: boolean | null;
 }
 
 export interface PreferencesView {
@@ -16,6 +19,9 @@ export interface PreferencesView {
     theme: string;
     palette: string;
     timeZone: string;
+    reminderLeadDays: number;
+    cardCutOffReminders: boolean;
+    debtReminders: boolean;
     updatedAt: string | null;
 }
 

@@ -1521,3 +1521,90 @@ test.describe("accesibilidad, tema y movimiento", () => {
         ).toBe("none");
     });
 });
+
+test.describe("deudas: vencimiento", () => {
+    const line = (page: Page) => page.getByTestId("due-date");
+    const edit = (page: Page) => page.getByTestId("due-date-edit");
+    const panel = (page: Page) => page.getByTestId("due-date-panel");
+
+    async function withDebt(page: Page, request: Request) {
+        const seeded = await start(page, request);
+        const sofia = await seeded.people.createPerson("Sofía Ramírez");
+        const debt = await seeded.people.createDebt({
+            contactId: sofia.id,
+            concept: "Cena",
+            amountInCents: 1_000,
+            source: { type: "NEW_EXPENSE", accountId: seeded.nomina.id, spentInCents: 1_000, description: "Cena" },
+        });
+        return { ...seeded, debt };
+    }
+
+    test("alta con fecha, cambio y quitar; una fecha pasada no se envía", async ({ page, request }) => {
+        const { user, people } = await start(page, request);
+        const sofia = await people.createPerson("Sofía Ramírez");
+        await open(page, user, "/contactos/deudas/nueva");
+        await fillDebt(page, sofia.name, "Cena con fecha", "50");
+        await account(page, /Nómina/).click();
+        const due = dlg(page).getByLabel("Vence (opcional)");
+        await expect(due).toHaveValue("");
+        await expect(due).toHaveAttribute("min", civilToday());
+        await due.fill(civilToday(-1));
+        await submit(page).click();
+        await expect(dlg(page)).toContainText("La fecha debe ser hoy o posterior.");
+        expect((await people.listDebts()).total).toBe(0);
+        await due.fill(civilToday(10));
+        await submit(page).click();
+        await expect(toast(page, "Deuda registrada.")).toBeVisible();
+        await openFirstDebt(page);
+        await expect(line(page)).toContainText("Vence el");
+
+        await edit(page).click();
+        const field = panel(page).getByLabel("Fecha de vencimiento");
+        await expect(field).toBeFocused();
+        await expect(field).toHaveValue(civilToday(10));
+        await expect(panel(page).getByTestId("due-date-save")).toHaveAttribute("aria-disabled", "true");
+        await field.fill(civilToday(20));
+        await expectTouchTarget(panel(page).getByTestId("due-date-save"));
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await panel(page).getByTestId("due-date-save").click();
+        await expect(toast(page, "Fecha guardada.")).toBeVisible();
+        await expect(panel(page)).toHaveCount(0);
+        await expect(edit(page)).toBeFocused();
+
+        await edit(page).click();
+        await panel(page).getByTestId("due-date-remove").click();
+        await expect(toast(page, "Fecha quitada.")).toBeVisible();
+        await expect(line(page)).toHaveText("Sin fecha de vencimiento");
+        await page.reload();
+        await expect(line(page)).toHaveText("Sin fecha de vencimiento");
+    });
+
+    test("una vencida se distingue en el detalle y en la fila, y arranca el campo vacío", async ({ page, request }) => {
+        const { user, debt } = await withDebt(page, request);
+        await page.route(/\/api\/v1\/deudas-personales(\/[0-9a-f-]{36})?(\?.*)?$/, async (route) => {
+            const response = await route.fetch();
+            const body = (await response.json()) as { dueDate?: string; data?: { dueDate?: string }[] };
+            for (const item of body.data ?? [body]) {
+                item.dueDate = civilToday(-3);
+            }
+            await route.fulfill({ response, json: body });
+        });
+        await open(page, user, "/contactos/deudas");
+        await expect(debtRows(page).first()).toContainText("Venció el");
+        await expect(debtRows(page).first().getByTestId("overdue-badge")).toContainText("Vencida");
+        await debtRows(page).first().click();
+        await expect(page).toHaveURL(new RegExp(`/contactos/deudas/${debt.id}$`));
+        await expect(line(page)).toContainText("Venció el");
+        await expect(page.getByTestId("overdue-badge")).toBeVisible();
+        await edit(page).click();
+        await expect(panel(page).getByLabel("Fecha de vencimiento")).toHaveValue("");
+    });
+
+    test("un lector ve la fecha sin botón para cambiarla", async ({ page, request }) => {
+        const { user, debt } = await withDebt(page, request);
+        await asReader(page);
+        await open(page, user, `/contactos/deudas/${debt.id}`);
+        await expect(line(page)).toHaveText("Sin fecha de vencimiento");
+        await expect(edit(page)).toHaveCount(0);
+    });
+});

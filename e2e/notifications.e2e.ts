@@ -368,3 +368,95 @@ test("sin sesión, /notificaciones y /actividad llevan a /acceso", async ({ page
     await page.goto("/actividad");
     await expect(page).toHaveURL(/\/acceso/);
 });
+
+test.describe("bandeja: recordatorios de pago", () => {
+    const ACCOUNT = "77777777-7777-4777-8777-777777777701";
+    const RECURRING = "88888888-8888-4888-8888-888888888801";
+    const HOUSEHOLD = "44444444-4444-4444-8444-444444444401";
+    const PERSONAL = "33333333-3333-4333-8333-333333333301";
+    const CASES = [
+        {
+            type: "CARD_PAYMENT_REMINDER",
+            title: "Fecha límite de tarjeta",
+            icon: "event_upcoming",
+            ids: { accountId: ACCOUNT },
+            url: `/cuentas/${ACCOUNT}`,
+        },
+        {
+            type: "INSTALLMENT_CHARGE_REMINDER",
+            title: "Mensualidades por cargar",
+            icon: "calendar_month",
+            ids: { accountId: ACCOUNT },
+            url: `/cuentas/${ACCOUNT}`,
+        },
+        {
+            type: "RECURRING_PAYMENT_REMINDER",
+            title: "Pago recurrente próximo",
+            icon: "event_repeat",
+            ids: { recurringPaymentId: RECURRING },
+            url: `/pagos-recurrentes/${RECURRING}`,
+        },
+        {
+            type: "DEBT_PAYMENT_REMINDER",
+            title: "Deuda por pagar",
+            icon: "event_busy",
+            ids: { householdDebtId: HOUSEHOLD },
+            url: `/deudas/${HOUSEHOLD}`,
+        },
+        {
+            type: "DEBT_COLLECTION_REMINDER",
+            title: "Deuda por cobrar",
+            icon: "request_quote",
+            ids: { personalDebtId: PERSONAL },
+            url: `/contactos/deudas/${PERSONAL}`,
+        },
+    ];
+
+    for (const item of CASES) {
+        test(`${item.type}: título, icono, mensaje del servidor y destino`, async ({ page, request }) => {
+            const s = await scenario(page, request);
+            await signIn(page, s.ana);
+            await useRealUnreadCount(page);
+            await page.route(/\/api\/v1\/notificaciones\?/, async (route) => {
+                await route.fulfill({
+                    json: {
+                        data: [
+                            {
+                                id: "99999999-9999-4999-8999-999999999907",
+                                type: item.type,
+                                message: `Aviso de prueba de ${item.title}.`,
+                                settlementId: null,
+                                groupId: null,
+                                actorUserId: null,
+                                accountId: null,
+                                cutOffDate: null,
+                                dueDate: "2026-12-18",
+                                householdDebtId: null,
+                                recurringPaymentId: null,
+                                personalDebtId: null,
+                                amountInCents: null,
+                                read: true,
+                                readAt: "2026-12-15T20:30:00.000Z",
+                                createdAt: "2026-12-15T20:20:00.000Z",
+                                ...item.ids,
+                            },
+                        ],
+                        page: 1,
+                        limit: 20,
+                        total: 1,
+                        totalPages: 1,
+                    },
+                });
+            });
+            await page.goto("/notificaciones");
+            const row = items(page).first();
+            await expect(row).toContainText(item.title);
+            await expect(row).toContainText(`Aviso de prueba de ${item.title}.`);
+            await expect(row.locator(".material-symbols-outlined").first()).toHaveText(item.icon);
+            expect(await overflow(page)).toBeLessThanOrEqual(0);
+            await page.getByTestId("notification-link").first().click();
+            await expect(page).toHaveURL((url) => url.pathname === item.url && url.search === "");
+            await expect(page.getByRole("dialog", { name: "Notificaciones" })).toHaveCount(0);
+        });
+    }
+});

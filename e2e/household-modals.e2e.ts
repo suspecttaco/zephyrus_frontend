@@ -964,12 +964,12 @@ test.describe("modales del hogar: medidas", () => {
 // Medida x 1,05, nunca por encima del tope del marco (92 % en móvil; 100dvh - 2rem en escritorio).
 const CAPS_G: Partial<Record<string, Partial<Record<number, number>>>> = {
     liquidacion: { 412: 654, 768: 597, 1280: 597 },
-    "deuda-hogar": { 412: 842, 768: 767, 1280: 767 },
+    "deuda-hogar": { 412: 842, 768: 832, 1280: 768 },
     "contacto-nuevo": { 412: 462, 768: 410, 1280: 410 },
     "contacto-editar": { 412: 487, 768: 450, 1280: 450 },
-    "deuda-personal-gasto": { 412: 842, 768: 859, 1280: 768 },
-    "deuda-personal-prestamo": { 412: 842, 768: 817, 1280: 768 },
-    "deuda-personal-movimiento": { 412: 842, 768: 830, 1280: 768 },
+    "deuda-personal-gasto": { 412: 842, 768: 883, 1280: 768 },
+    "deuda-personal-prestamo": { 412: 842, 768: 883, 1280: 768 },
+    "deuda-personal-movimiento": { 412: 842, 768: 883, 1280: 768 },
 };
 
 test.describe("modales del hogar (ronda G): medidas", () => {

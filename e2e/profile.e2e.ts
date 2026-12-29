@@ -22,7 +22,7 @@ test.describe("perfil", () => {
         await expect(page.getByLabel("Nombre completo")).toHaveValue(user.name);
         await expect(page.getByLabel("Correo electrónico")).toHaveValue(user.email);
         await expect(page.getByRole("button", { name: "Guardar cambios" })).toHaveAttribute("aria-disabled", "true");
-        for (const section of ["Datos personales", "Preferencias", "Sesión"]) {
+        for (const section of ["Datos personales", "Preferencias", "Recordatorios", "Sesión"]) {
             await expect(page.getByRole("heading", { name: section, level: 2 })).toBeVisible();
         }
         const overflow = await page.evaluate(

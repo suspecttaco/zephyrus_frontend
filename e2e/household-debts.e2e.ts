@@ -11,6 +11,8 @@ import {
     seed25Debts,
     transitionDebtViaApi,
 } from "./support/household-debts";
+import { civilToday } from "./support/accounts";
+import { asReader } from "./support/people";
 import type { TestUser } from "./support/users";
 
 const toast = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
@@ -436,5 +438,62 @@ test.describe("accesibilidad y tema", () => {
             minimum: chip,
         });
         expect(await overflow(page)).toBeLessThanOrEqual(0);
+    });
+});
+
+test.describe("vencimiento", () => {
+    const line = (page: Page) => page.getByTestId("due-date");
+    const edit = (page: Page) => page.getByTestId("due-date-edit");
+    const panel = (page: Page) => page.getByTestId("due-date-panel");
+
+    test("alta con fecha, el deudor solo la ve y el acreedor la cambia y la quita", async ({ page, request }) => {
+        const s = await scenario(page, request);
+        await open(page, s.luis, "/deudas/nueva");
+        const form = page.getByRole("dialog", { name: "Registrar deuda" });
+        await form.getByLabel("¿Quién debe?").selectOption(s.mariana.id);
+        await form.getByLabel("Concepto").fill("Con vencimiento");
+        await form.getByLabel("Monto de la deuda").fill("10.00");
+        await form.getByLabel("Monto del gasto").fill("10.00");
+        await form.getByLabel("Categoría").selectOption(s.categories["Alimentos"] ?? "");
+        const due = form.getByLabel("Vence (opcional)");
+        await expect(due).toHaveAttribute("min", civilToday());
+        await due.fill(civilToday(-1));
+        await form.getByRole("button", { name: "Registrar deuda" }).click();
+        await expect(form).toContainText("La fecha debe ser hoy o posterior.");
+        await due.fill(civilToday(10));
+        await form.getByRole("button", { name: "Registrar deuda" }).click();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        const { data } = await listDebtsViaApi(request, s.luis, s.group.id);
+        const id = data.find((item) => item.amountInCents === 1000)?.id ?? "";
+        await expect(rows(page).filter({ hasText: "Con vencimiento" })).toContainText("Vence el");
+
+        await page.goto(`/deudas/${id}`);
+        await expect(line(page)).toContainText("Vence el");
+        await edit(page).click();
+        await panel(page).getByLabel("Fecha de vencimiento").fill(civilToday(20));
+        await panel(page).getByTestId("due-date-save").click();
+        await expect(toast(page, "Fecha guardada.")).toBeVisible();
+        await expect(panel(page)).toHaveCount(0);
+        await expect(edit(page)).toBeFocused();
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        await edit(page).click();
+        await panel(page).getByTestId("due-date-remove").click();
+        await expect(toast(page, "Fecha quitada.")).toBeVisible();
+        await expect(line(page)).toHaveText("Sin fecha de vencimiento");
+    });
+
+    test("el deudor y un lector del hogar no tienen botón", async ({ page, request, browser }) => {
+        const s = await scenario(page, request);
+        const id = await seedDebt(s);
+        await open(page, s.mariana, `/deudas/${id}`);
+        await expect(line(page)).toHaveText("Sin fecha de vencimiento");
+        await expect(edit(page)).toHaveCount(0);
+        const context = await browser.newContext();
+        const reader = await context.newPage();
+        await asReader(reader);
+        await open(reader, s.ana, `/deudas/${id}`);
+        await expect(line(reader)).toHaveText("Sin fecha de vencimiento");
+        await expect(edit(reader)).toHaveCount(0);
+        await context.close();
     });
 });

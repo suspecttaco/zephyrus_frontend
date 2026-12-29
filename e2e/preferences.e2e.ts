@@ -13,6 +13,7 @@ import {
     setPreferencesViaApi,
     watchPreferences,
 } from "./support/preferences";
+import { asReader } from "./support/people";
 import { newUser, registerViaApi, type TestUser } from "./support/users";
 
 type Request = Parameters<typeof registerViaApi>[0];
@@ -479,5 +480,95 @@ test.describe("preferencias: presentación", () => {
         await expect(page.locator("zx-money-field span[aria-hidden='true']")).toHaveText("CHF");
         await expect(page.locator("zx-money-field .sr-only")).toHaveText("CHF");
         await expect(page.getByLabel("Monto")).toHaveClass(/pl-12/);
+    });
+});
+
+test.describe("preferencias: recordatorios", () => {
+    const lead = (page: Page) => page.getByLabel("Avisarme con anticipación");
+    const reminder = (page: Page, name: string) => page.getByRole("switch", { name, exact: true });
+    const NAMES = ["Corte de tarjeta", "Fecha límite de pago", "Mensualidades", "Pagos recurrentes", "Deudas"];
+
+    test("cada cambio envía solo su clave, persiste al recargar y no ensucia el formulario", async ({
+        page,
+        request,
+    }) => {
+        const user = await start(page, request);
+        await toProfile(page, user);
+        await expect(page.getByRole("heading", { name: "Recordatorios", level: 2 })).toBeVisible();
+        await expect(page.getByRole("main")).toContainText("no enviamos correos ni avisos al teléfono");
+        await expect(lead(page)).toHaveValue("3");
+        await expect(lead(page).locator("option")).toHaveCount(31);
+        for (const name of NAMES) {
+            await expect(reminder(page, name)).toHaveAttribute("aria-checked", "true");
+        }
+        const bodies: unknown[] = [];
+        await holdPatch(page, async (route) => {
+            bodies.push(route.request().postDataJSON());
+            await route.fallback();
+        });
+        await reminder(page, "Deudas").click();
+        await expect.poll(async () => (await getPreferencesViaApi(request, user)).debtReminders).toBe(false);
+        await lead(page).selectOption({ label: "El mismo día" });
+        await expect.poll(async () => (await getPreferencesViaApi(request, user)).reminderLeadDays).toBe(0);
+        expect(bodies).toHaveLength(2);
+        expect(bodies[0]).toMatchObject({ debtReminders: false });
+        expect(bodies[0]).not.toHaveProperty("reminderLeadDays");
+        expect(bodies[1]).toEqual({ reminderLeadDays: 0 });
+        await expect(save(page)).toHaveAttribute("aria-disabled", "true");
+        await page.reload();
+        await expect(lead(page)).toHaveValue("0");
+        await expect(reminder(page, "Deudas")).toHaveAttribute("aria-checked", "false");
+        await expect(reminder(page, "Pagos recurrentes")).toHaveAttribute("aria-checked", "true");
+    });
+
+    test("un 500 devuelve el interruptor a lo confirmado y avisa", async ({ page, request }) => {
+        const user = await start(page, request);
+        await toProfile(page, user);
+        await holdPatch(page, async (route) => {
+            await route.fulfill({ status: 500, json: { error: { code: "internal_server_error", message: "x" } } });
+        });
+        await reminder(page, "Mensualidades").click();
+        await expect(
+            page.getByRole("alert").filter({ hasText: "No pudimos guardar tus recordatorios." }),
+        ).toBeVisible();
+        await expect(reminder(page, "Mensualidades")).toHaveAttribute("aria-checked", "true");
+    });
+
+    test("si las preferencias no cargan, los controles quedan deshabilitados hasta reintentar", async ({
+        page,
+        request,
+    }) => {
+        const user = await start(page, request);
+        let fail = true;
+        await page.route(PREFERENCES, async (route) => {
+            if (fail) {
+                await route.fulfill({ status: 500, json: { error: { code: "internal_server_error", message: "x" } } });
+                return;
+            }
+            await route.fallback();
+        });
+        await signIn(page, user);
+        await goToProfile(page);
+        const problem = page.getByTestId("reminders-load-error");
+        await expect(problem).toContainText("No pudimos cargar tus recordatorios.");
+        await expect(lead(page)).toBeDisabled();
+        await expect(reminder(page, "Deudas")).toBeDisabled();
+        fail = false;
+        await problem.getByRole("button", { name: "Reintentar" }).click();
+        await expect(lead(page)).toBeEnabled();
+        await expect(reminder(page, "Deudas")).toHaveAttribute("aria-checked", "true");
+    });
+
+    test("la cuenta Lectora también los cambia y los controles miden 44 px sin desborde", async ({ page, request }) => {
+        const user = await start(page, request);
+        await asReader(page);
+        await toProfile(page, user);
+        await reminder(page, "Corte de tarjeta").click();
+        await expect.poll(async () => (await getPreferencesViaApi(request, user)).cardCutOffReminders).toBe(false);
+        for (const name of NAMES) {
+            await expectTouchTarget(reminder(page, name));
+        }
+        await expectTouchTarget(lead(page));
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 });
