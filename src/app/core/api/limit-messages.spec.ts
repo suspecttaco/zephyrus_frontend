@@ -14,13 +14,18 @@ const quota = (retry: number | null) => new ApiError(429, "write_quota_exceeded"
 describe("textos de tope", () => {
     it.each<[LimitedResource, number, string]>([
         ["accounts", 30, "Llegaste al máximo de 30 cuentas. Elimina una sin uso para crear otra."],
-        ["households", 10, "Ya perteneces a 10 hogares, el máximo. Sal de uno para crear otro."],
+        ["households", 10, "Ya perteneces a 10 hogares, el máximo. Sal de uno para crear o unirte a otro."],
         [
             "installment_purchases",
             100,
             "Llegaste al máximo de 100 compras a plazos activas. Se libera al terminar o cancelar una.",
         ],
         ["household_members", 20, "El hogar llegó al máximo de 20 miembros."],
+        [
+            "household_invitations",
+            10,
+            "El hogar llegó al máximo de 10 invitaciones pendientes. Revoca alguna para crear otra.",
+        ],
         [
             "budgets",
             100,
@@ -54,15 +59,6 @@ describe("textos de tope", () => {
         const general = "Llegaste a un límite de la aplicación.";
         expect(describeApiError(reached())).toBe(general);
         expect(describeApiError(new ApiError(409, "limit_reached", "server text"))).toBe(general);
-    });
-
-    it("el tope de hogares de otra persona no se presenta como propio", () => {
-        expect(limitRejection(reached("households", 10), { otherPerson: true })).toBe(
-            "Esa persona ya pertenece a 10 hogares, el máximo.",
-        );
-        expect(limitRejection(reached("household_members", 20), { otherPerson: true })).toBe(
-            "El hogar llegó al máximo de 20 miembros.",
-        );
     });
 
     it.each([

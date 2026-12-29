@@ -17,7 +17,7 @@ const EXPECTED: Record<ApiErrorCode, string> = {
     too_many_requests: "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
     insufficient_funds: "El saldo de la cuenta no alcanza para esta operación.",
     credit_limit_exceeded: "La operación supera el crédito disponible de la tarjeta.",
-    member_not_addable: "No se puede agregar a esta persona.",
+    invitation_not_available: "Esta invitación no está disponible. Pide una nueva.",
     limit_reached: "Llegaste a un límite de la aplicación.",
     write_quota_exceeded: "Llegaste al máximo de cambios de hoy y no se guardó nada. Vuelve a intentarlo más tarde.",
     network_error: "No hay conexión con el servidor. Revisa tu red.",

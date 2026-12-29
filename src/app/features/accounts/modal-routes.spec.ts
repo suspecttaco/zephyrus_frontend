@@ -63,6 +63,7 @@ describe("rutas auxiliares de los modales", () => {
         const source = readFileSync(HOUSEHOLD_EAGER, "utf8");
         expect([...source.matchAll(/loadChildren: \(\) => import\("([^"]+)"\)/g)].map((match) => match[1])).toEqual([
             "./groups/group-modal.routes",
+            "./invitations/join-modal.routes",
             "./group-expenses/expense-modal.routes",
             "./settlements/settlement-modal.routes",
             "./household-debts/debt-modal.routes",

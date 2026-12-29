@@ -78,17 +78,13 @@ describe("GroupMutations", () => {
         ["leave", 404, "gone"],
         ["leave", 409, "conflict"],
         ["leave", 403, "forbidden"],
-        ["add", 403, "forbidden"],
-        ["add", 404, "not_found"],
-        ["add", 409, "conflict"],
-        ["add", 422, "unprocessable"],
         ["role", 404, "gone"],
         ["role", 409, "conflict"],
         ["role", 403, "forbidden"],
         ["kick", 404, "gone"],
         ["kick", 409, "conflict"],
         ["kick", 403, "forbidden"],
-        ["add", 500, "error"],
+        ["role", 500, "error"],
         ["remove", 429, "error"],
     ] as const)("%s con %i produce %s", async (operation, status, kind) => {
         const { http, mutations } = await setup();
@@ -96,7 +92,6 @@ describe("GroupMutations", () => {
             update: () => mutations.update(GROUP_ID, { name: "Nuevo" }),
             remove: () => mutations.remove(GROUP_ID),
             leave: () => mutations.leave(GROUP_ID, ANA_ID),
-            add: () => mutations.addMember(GROUP_ID, { userId: LUIS_ID }, "MEMBER"),
             role: () => mutations.setRole(GROUP_ID, LUIS_ID, "READER"),
             kick: () => mutations.removeMember(GROUP_ID, LUIS_ID),
         };
@@ -132,15 +127,6 @@ describe("GroupMutations", () => {
         expect(http.match((r) => r.method === "PATCH")).toHaveLength(2);
     });
 
-    it("un 422 del alta conserva el error del servidor", async () => {
-        const { http, mutations } = await setup();
-        const pending = mutations.addMember(GROUP_ID, { email: "x@example.com" }, "MEMBER");
-        const { body, init } = fail(422);
-        http.expectOne(`${BASE}/${GROUP_ID}/miembros`).flush(body, init);
-        const outcome = await pending;
-        expect(outcome.kind === "unprocessable" ? outcome.error.status : null).toBe(422);
-    });
-
     it("remove y leave sacan el grupo de ActiveGroup e invalidan su resumen", async () => {
         const { http, active, mutations } = await setup([group(), group({ id: "otro", name: "Zeta" })]);
         const pending = mutations.remove(GROUP_ID);
@@ -162,17 +148,17 @@ describe("GroupMutations", () => {
         expect(active.active()?.name).toBe("Hogar");
     });
 
-    it("agregar, cambiar rol y quitar invalidan el resumen de miembros del grupo", async () => {
+    it("cambiar rol y quitar invalidan el resumen de miembros del grupo", async () => {
         const { http, directory, mutations } = await setup();
         directory.requestRosters([GROUP_ID]);
         http.expectOne(`${BASE}/${GROUP_ID}/miembros`).flush({ data: [member(ANA_ID, "GROUP_ADMIN")] });
         await Promise.resolve();
         await Promise.resolve();
         expect(directory.rosterOf(GROUP_ID)?.status).toBe("ready");
-        const pending = mutations.addMember(GROUP_ID, { userId: LUIS_ID }, "MEMBER");
-        http.expectOne(`${BASE}/${GROUP_ID}/miembros`).flush(member(LUIS_ID, "MEMBER"), {
-            status: 201,
-            statusText: "Created",
+        const pending = mutations.removeMember(GROUP_ID, LUIS_ID);
+        http.expectOne(`${BASE}/${GROUP_ID}/miembros/${LUIS_ID}`).flush(null, {
+            status: 204,
+            statusText: "No Content",
         });
         await pending;
         expect(directory.rosterOf(GROUP_ID)).toBeUndefined();

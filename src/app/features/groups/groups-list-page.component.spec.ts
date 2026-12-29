@@ -306,15 +306,19 @@ describe("GroupsListPageComponent: tarjetas", () => {
         expect(env.el.textContent).not.toContain("administrador del sistema");
     });
 
-    it("tras member-saved vuelve a pedir la lista y muestra el conteo nuevo", async () => {
-        const env = await setup();
-        await load(env, [FAMILIA]);
-        TestBed.inject(ModalOutcome).emit({ type: "member-saved", id: GROUP_ID });
-        TestBed.tick();
-        await settle(env.fixture);
-        await load(env, [group({ memberCount: 4 })]);
-        expect(spacedText(query(env.el, "zx-group-card p.tabular-nums"))).toContain("· 4 miembros");
-    });
+    it.each<GlobalRole>(["MEMBER", "READER"])(
+        "%s ve «Unirme con un código» en la apertura y en el vacío",
+        async (role) => {
+            const env = await setup(role);
+            await load(env, []);
+            for (const id of ["join-group", "join-group-empty"]) {
+                const link = query(env.el, `[data-testid='${id}']`);
+                expect(spacedText(link)).toBe("Unirme con un código");
+                expect(link.getAttribute("href")).toBe("/grupo(modal:unirme)");
+                expect(link.classList.contains("min-h-11"), id).toBe(true);
+            }
+        },
+    );
 });
 
 describe("GroupsListPageComponent: vacío y errores", () => {
@@ -370,8 +374,10 @@ describe("GroupsListPageComponent: vacío y errores", () => {
         const env = await setup("READER");
         await load(env, []);
         const empty = query(env.el, "[data-testid='groups-empty']");
-        expect(empty.textContent).toContain("Cuando alguien te agregue a un grupo, aparecerá aquí.");
-        expect(empty.querySelector("a")).toBeNull();
+        expect(empty.textContent).toContain("Cuando tengas un código de invitación, úsalo en «Unirme con un código».");
+        expect([...empty.querySelectorAll("a")].map((link) => link.getAttribute("data-testid"))).toEqual([
+            "join-group-empty",
+        ]);
     });
 
     it("con error 500 muestra el estado de error y «Reintentar» repite la consulta", async () => {

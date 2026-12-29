@@ -121,6 +121,15 @@ describe("GoogleReturnPageComponent", () => {
         expect(navigate).toHaveBeenCalledWith(["/acceso"], replaced({ modo, retorno: "/cuentas", aviso }));
     });
 
+    it("cuenta_existente con una invitación pendiente conserva el retorno a /invitacion", async () => {
+        const flow = { remember: true, retorno: "/invitacion", modo: "register" as const };
+        const { navigate } = await setup({ error: "cuenta_existente" }, { flow });
+        expect(navigate).toHaveBeenCalledWith(
+            ["/acceso"],
+            replaced({ modo: null, retorno: "/invitacion", aviso: "google-cuenta_existente" }),
+        );
+    });
+
     it("error con sesión abierta lleva al perfil como sesión no válida", async () => {
         const { navigate } = await setup({ error: "cancelado" }, { authenticated: true });
         expect(navigate).toHaveBeenCalledWith(["/perfil"], replaced({ google: "sesion_no_valida" }));

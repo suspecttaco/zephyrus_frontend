@@ -43,7 +43,7 @@ const has = (element: Element, names: string[]) => names.every((name) => element
 const buttons = (card: HTMLElement) =>
     [...card.querySelectorAll("a[data-testid], button[data-testid]")]
         .filter((item) =>
-            ["edit-group", "add-member", "remove-group", "leave-group"].includes(
+            ["edit-group", "invite-member", "remove-group", "leave-group"].includes(
                 item.getAttribute("data-testid") ?? "",
             ),
         )
@@ -85,7 +85,7 @@ describe("GroupHeaderCardComponent: escritorio", () => {
 
     it("las tres acciones del administrador, en orden, con los estilos del mockup y 44 px", () => {
         const { card } = setup();
-        expect(buttons(card)).toEqual(["Editar", "Agregar miembro", "Eliminar grupo"]);
+        expect(buttons(card)).toEqual(["Editar", "Invitar", "Eliminar grupo"]);
         const edit = query(card, "[data-testid='edit-group']");
         expect(edit.getAttribute("href")).toBe(`/(modal:grupo/${GROUP_ID}/editar)`);
         expect(
@@ -100,8 +100,8 @@ describe("GroupHeaderCardComponent: escritorio", () => {
             ]),
         ).toBe(true);
         expect(edit.textContent).toContain("edit");
-        const add = query(card, "[data-testid='add-member']");
-        expect(add.getAttribute("href")).toBe(`/(modal:grupo/${GROUP_ID}/miembros/nuevo)`);
+        const add = query(card, "[data-testid='invite-member']");
+        expect(add.getAttribute("href")).toBe(`/(modal:grupo/${GROUP_ID}/invitar)`);
         expect(has(add, ["bg-primary", "text-on-primary", "rounded-full", "min-h-11"])).toBe(true);
         expect(add.textContent).toContain("person_add");
         const remove = query(card, "[data-testid='remove-group']");
@@ -230,8 +230,8 @@ describe("GroupHeaderCardComponent: móvil", () => {
 
     it("las acciones van en una fila de 44 px y la nota lleva border-t pt-sm", () => {
         const { card } = setup({ phone: true });
-        expect(buttons(card)).toEqual(["Editar", "Agregar miembro", "Eliminar grupo"]);
-        for (const item of card.querySelectorAll("[data-testid='edit-group'], [data-testid='add-member']")) {
+        expect(buttons(card)).toEqual(["Editar", "Invitar", "Eliminar grupo"]);
+        for (const item of card.querySelectorAll("[data-testid='edit-group'], [data-testid='invite-member']")) {
             expect(item.classList.contains("min-h-11")).toBe(true);
         }
         const note = query(card, "[data-testid='last-admin-help']");

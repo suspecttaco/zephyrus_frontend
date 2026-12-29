@@ -810,45 +810,63 @@ describe("app.routes", () => {
     });
 
     describe("grupo", () => {
-        it("existe antes de ** con carga diferida y trae las cinco rutas en orden con sus títulos y guardas", async () => {
+        it("existe antes de ** con carga diferida y trae las seis rutas en orden con sus títulos y guardas", async () => {
             const children = routes.find((route) => route.path === "")?.children ?? [];
             const index = children.findIndex((route) => route.path === "grupo" && route.outlet === undefined);
             expect(index).toBeGreaterThan(-1);
             expect(index).toBeLessThan(children.findIndex((route) => route.path === "**"));
             expect(children[index]?.loadChildren).toBeTypeOf("function");
             const module = (await (children[index]?.loadChildren as () => Promise<{ default: Routes }>)()).default;
-            expect(module.map((route) => route.path)).toEqual(["", "nuevo", ":id", ":id/editar", ":id/miembros/nuevo"]);
+            expect(module.map((route) => route.path)).toEqual([
+                "",
+                "nuevo",
+                ":id",
+                ":id/editar",
+                ":id/invitar",
+                ":id/miembros/nuevo",
+            ]);
             expect(module.map((route) => route.title)).toEqual([
                 "Grupo familiar · Zaldeo",
                 undefined,
                 "Detalle del grupo · Zaldeo",
                 undefined,
                 undefined,
+                undefined,
             ]);
             for (const route of module.filter((item) =>
-                ["nuevo", ":id/editar", ":id/miembros/nuevo"].includes(item.path ?? ""),
+                ["nuevo", ":id/editar", ":id/invitar", ":id/miembros/nuevo"].includes(item.path ?? ""),
             )) {
                 expect(route.component).toBeUndefined();
                 expect(route.canActivate).toHaveLength(1);
             }
         });
 
-        it("las rutas auxiliares de grupo y miembro cuelgan de un prefijo diferido de la salida «modal» con la guarda de salida y el tamaño xl", async () => {
+        it("las rutas auxiliares de grupo e invitación cuelgan de un prefijo diferido de la salida «modal» con la guarda de salida", async () => {
             const prefix = (routes.find((route) => route.path === "")?.children ?? []).find(
                 (route) => route.outlet === "modal" && route.path === "grupo",
             );
             expect(prefix?.loadChildren).toBeTypeOf("function");
             expect(prefix?.component).toBeUndefined();
             const children = (await (prefix?.loadChildren as () => Promise<{ default: Routes }>)()).default;
-            expect(children.map((route) => route.path)).toEqual(["nuevo", ":id/editar", ":id/miembros/nuevo"]);
+            expect(children.map((route) => route.path)).toEqual([
+                "nuevo",
+                ":id/editar",
+                ":id/invitar",
+                ":id/miembros/nuevo",
+            ]);
+            expect(children[3]?.redirectTo).toBe(":id/invitar");
             expect(children[0]?.canActivate).toEqual([groupCreateGuard]);
             expect(children[1]?.canActivate).toBeUndefined();
             expect(children[2]?.canActivate).toBeUndefined();
-            for (const route of children) {
+            for (const route of children.slice(0, 3)) {
                 expect(route.canDeactivate).toEqual([modalLeaveGuard]);
                 expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(ModalRouteHostComponent);
-                expect(route.data?.["modal"]).toMatchObject({ size: "xl" });
             }
+            expect(children.slice(0, 3).map((route) => (route.data?.["modal"] as { size: string }).size)).toEqual([
+                "xl",
+                "xl",
+                "lg",
+            ]);
         });
 
         it("el enlace anterior /grupo/nuevo abre el alta como modal sobre la lista", async () => {
@@ -865,19 +883,37 @@ describe("app.routes", () => {
             });
         });
 
-        it("los enlaces anteriores /grupo/:id/editar y /grupo/:id/miembros/nuevo abren el modal sobre el detalle", async () => {
+        it("los enlaces /grupo/:id/editar, /grupo/:id/invitar y el anterior /grupo/:id/miembros/nuevo abren el modal sobre el detalle", async () => {
             const router = setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/grupo/abc/editar?x=1", ShellComponent);
             expect(router.url).toBe("/grupo/abc(modal:grupo/abc/editar)?x=1");
             expect(dom(harness).querySelector("zx-group-detail-page")).not.toBeNull();
             await harness.navigateByUrl("/grupo/abc/miembros/nuevo", ShellComponent);
-            expect(router.url).toBe("/grupo/abc(modal:grupo/abc/miembros/nuevo)");
+            expect(router.url).toBe("/grupo/abc(modal:grupo/abc/invitar)");
             expect(dom(harness).querySelector("zx-group-detail-page")).not.toBeNull();
             await vi.waitFor(async () => {
                 await settleModal();
-                expect(document.querySelector("zx-member-form-dialog")).not.toBeNull();
+                expect(document.querySelector("zx-invite-dialog")).not.toBeNull();
             });
+        });
+
+        it("/invitacion no tiene guarda, cuelga fuera del shell y lleva su título", () => {
+            const route = routes.find((item) => item.path === "invitacion");
+            expect(route?.title).toBe("Invitación · Zaldeo");
+            expect(route?.canActivate).toBeUndefined();
+            expect(routes.findIndex((item) => item.path === "invitacion")).toBeLessThan(
+                routes.findIndex((item) => item.path === ""),
+            );
+        });
+
+        it("el prefijo «unirme» de la salida «modal» es diferido y abre el modal de unirse", async () => {
+            const prefix = (routes.find((route) => route.path === "")?.children ?? []).find(
+                (route) => route.outlet === "modal" && route.path === "unirme",
+            );
+            const children = (await (prefix?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            const modal = children[0]?.data?.["modal"] as { load: () => Promise<{ name: string }> };
+            expect((await modal.load()).name).toContain("JoinDialogComponent");
         });
 
         it("sin origen (enlace directo) el modal de grupo abre sobre Inicio", async () => {
@@ -894,7 +930,7 @@ describe("app.routes", () => {
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
             expect(navEntry(harness, "/grupo")?.textContent).toContain("Hogar");
-            await harness.navigateByUrl("/grupo/abc/miembros/nuevo", ShellComponent);
+            await harness.navigateByUrl("/grupo/abc/invitar", ShellComponent);
             expect(dom(harness).querySelector("zx-shell main#contenido zx-group-detail-page")).not.toBeNull();
             expect(document.title).toBe("Detalle del grupo · Zaldeo");
             expect(navEntry(harness, "/grupo")?.getAttribute("aria-current")).toBe("page");

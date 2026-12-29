@@ -3,7 +3,7 @@ import { expandBackendMessages } from "@app/core/api/validation-messages.fixture
 import { GROUP_MESSAGES, GROUP_TEXTS } from "./groups-texts";
 
 const ENGLISH = /\b(Must|Required|Invalid|Unknown|Cannot|The|Each|from|characters|items|value)\b/;
-const FIELDS = ["name", "description", "email", "role"];
+const FIELDS = ["name", "description"];
 
 function flatten(value: unknown): string[] {
     if (typeof value === "string") {
@@ -33,9 +33,6 @@ describe("GROUP_MESSAGES", () => {
         ["name", "Must be at least 1 characters.", "Escribe el nombre del grupo."],
         ["name", "Must be at most 200 characters.", "El nombre admite hasta 200 caracteres."],
         ["description", "Must be at most 1000 characters.", "La descripción admite hasta 1000 caracteres."],
-        ["email", "Invalid format.", "Escribe un correo válido."],
-        ["email", "Required.", "Escribe un correo válido."],
-        ["role", "Invalid value.", "Elige un rol de la lista."],
     ])("%s: %j -> %j", (field, message, expected) => {
         expect(translateValidationMessage(field, message, GROUP_MESSAGES)).toBe(expected);
     });
@@ -88,7 +85,7 @@ describe("GROUP_TEXTS", () => {
             settlements: "Liquidaciones",
         });
         expect(GROUP_TEXTS.sectionsLabel).toBe("Secciones del grupo");
-        expect(GROUP_TEXTS.memberAction).toBe("Miembro");
+        expect(GROUP_TEXTS.invite).toBe("Invitar");
         expect(GROUP_TEXTS.emptyTitle).toBe("Todavía no perteneces a ningún grupo");
         expect(GROUP_TEXTS.emptyMessage).toBe(
             "Crea tu primer grupo para compartir gastos con tu familia o con quienes vives.",

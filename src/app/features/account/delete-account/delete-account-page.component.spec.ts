@@ -576,7 +576,12 @@ describe("DeleteAccountFormComponent: al terminar", () => {
         const context = await ready();
         const id = VERIFIED.id;
         const local = ["zx.refresh-hint", "zx.prefs", "zx.tz-prompt", `zx.household.${id}`];
-        const session = ["zx.session", `zx.email-cooldown.reset.${id}`, `zx.email-cooldown.code-password.${id}`];
+        const session = [
+            "zx.session",
+            "zx.invitation",
+            `zx.email-cooldown.reset.${id}`,
+            `zx.email-cooldown.code-password.${id}`,
+        ];
         local.forEach((key) => {
             localStorage.setItem(key, "x");
         });
@@ -591,7 +596,7 @@ describe("DeleteAccountFormComponent: al terminar", () => {
         expect(context.auth.closeDeletedAccount).toHaveBeenCalledTimes(1);
         expect(context.auth.logout).not.toHaveBeenCalled();
         expect(local.map((key) => localStorage.getItem(key))).toEqual([null, null, null, null]);
-        expect(session.map((key) => sessionStorage.getItem(key))).toEqual([null, null, null]);
+        expect(session.map((key) => sessionStorage.getItem(key))).toEqual([null, null, null, null]);
         expect(localStorage.getItem("zx.theme")).toBe("dark");
         expect(localStorage.getItem("zx.household.otra-persona")).toBe("x");
         expect(sessionStorage.getItem("zx.email-cooldown.reset.otra-persona")).toBe("x");

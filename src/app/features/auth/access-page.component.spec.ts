@@ -39,6 +39,19 @@ async function setup(url: string, phone = false, google = fakeGoogle()) {
 }
 
 describe("AccessPageComponent", () => {
+    it.each([false, true])("ofrece «Tengo un código de invitación» hacia /invitacion (móvil: %s)", async (phone) => {
+        const { el } = await setup("/acceso", phone);
+        const link = [...el.querySelectorAll("a")].find((item) => item.textContent.trim().startsWith("Tengo un"));
+        expect(link?.textContent.trim()).toBe("Tengo un código de invitación");
+        expect(link?.getAttribute("href")).toBe("/invitacion");
+        expect(el.textContent).not.toContain("Al entrar verás tu invitación.");
+    });
+
+    it("con retorno=/invitacion avisa de que al entrar verá su invitación", async () => {
+        const { el } = await setup("/acceso?retorno=%2Finvitacion");
+        expect(el.textContent).toContain("Al entrar verás tu invitación.");
+    });
+
     it("al abrir despierta el servidor una sola vez, sin avisar si falla", async () => {
         ensureAwake.mockClear();
         const { el, tabs, harness } = await setup("/acceso");

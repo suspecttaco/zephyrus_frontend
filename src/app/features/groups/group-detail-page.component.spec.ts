@@ -146,16 +146,16 @@ describe("GroupDetailPageComponent: lectura", () => {
         env.http.expectOne(MEMBERS_URL);
     });
 
-    it("la cabecera del shell en móvil lleva el nombre, el regreso a grupos y «Miembro» para quien gestiona", async () => {
+    it("la cabecera del shell en móvil lleva el nombre, el regreso a grupos e «Invitar» para quien gestiona", async () => {
         await open();
         const context = TestBed.inject(HeaderContext).value();
         expect(context?.title).toBe("Familia Gómez");
         expect(context?.backLink).toBe("/grupo");
         expect(context?.backLabel).toBe("Volver a grupos");
         expect(context?.action).toEqual({
-            label: "Miembro",
+            label: "Invitar",
             icon: "person_add",
-            link: [{ outlets: { modal: ["grupo", GROUP_ID, "miembros", "nuevo"] } }],
+            link: [{ outlets: { modal: ["grupo", GROUP_ID, "invitar"] } }],
         });
     });
 
@@ -282,7 +282,7 @@ describe("GroupDetailPageComponent: lectura", () => {
             expect(rowNames(env)).toHaveLength(2);
             expect(buttonByText(env.el, "Eliminar grupo")).toBeUndefined();
             expect(buttonByText(env.el, "Editar")).toBeUndefined();
-            expect(env.el.querySelector("a[href*='miembros/nuevo']")).toBeNull();
+            expect(env.el.querySelector("a[href*='/invitar']")).toBeNull();
             expect(env.el.querySelectorAll("zx-member-row select")).toHaveLength(0);
             expect(env.el.querySelectorAll("zx-member-row button")).toHaveLength(0);
             // El rol Lector del hogar no impide salir; solo lo haría una cuenta Lectora.
@@ -307,9 +307,9 @@ describe("GroupDetailPageComponent: autorización", () => {
         expect(query(env.el, `a[href='/grupo/${GROUP_ID}(modal:grupo/${GROUP_ID}/editar)']`).textContent).toContain(
             "Editar",
         );
-        expect(
-            query(env.el, `a[href='/grupo/${GROUP_ID}(modal:grupo/${GROUP_ID}/miembros/nuevo)']`).textContent,
-        ).toContain("Agregar miembro");
+        expect(query(env.el, `a[href='/grupo/${GROUP_ID}(modal:grupo/${GROUP_ID}/invitar)']`).textContent).toContain(
+            "Invitar",
+        );
         expect(buttonByText(env.el, "Eliminar grupo")).toBeDefined();
         expect(env.el.querySelectorAll("zx-member-row select")).toHaveLength(3);
         expect([...env.el.querySelectorAll("zx-member-row button")].map((b) => b.getAttribute("aria-label"))).toEqual([
@@ -324,7 +324,7 @@ describe("GroupDetailPageComponent: autorización", () => {
     ] as const)("un %s del grupo no ve ninguna acción de escritura pero sí «Abandonar grupo»", async (_role, me) => {
         const env = await open({ me });
         expect(env.el.querySelector(`a[href*='/editar)']`)).toBeNull();
-        expect(env.el.querySelector(`a[href*='/miembros/nuevo)']`)).toBeNull();
+        expect(env.el.querySelector(`a[href*='/invitar)']`)).toBeNull();
         expect(buttonByText(env.el, "Eliminar grupo")).toBeUndefined();
         expect(env.el.querySelector("zx-member-row select")).toBeNull();
         expect(env.el.querySelector("zx-member-row button")).toBeNull();
@@ -823,24 +823,45 @@ describe("GroupDetailPageComponent: refresco por el modal", () => {
         expect(query(env.el, "[data-testid='group-header'] h1").textContent.trim()).toBe("Hogar renombrado");
     });
 
-    it("member-saved recarga solo los miembros y muestra el conteo nuevo", async () => {
+    it("invitation-saved recarga solo las invitaciones pendientes", async () => {
         const env = await open();
-        TestBed.inject(ModalOutcome).emit({ type: "member-saved", id: GROUP_ID });
+        const url = `${GROUPS_URL}/${GROUP_ID}/invitaciones`;
+        env.http.expectOne(url).flush({ data: [] });
+        TestBed.inject(ModalOutcome).emit({ type: "invitation-saved", id: GROUP_ID });
         await settle(env.fixture);
+        env.http.expectOne(url).flush({ data: [] });
+        env.http.expectNone(MEMBERS_URL);
         env.http.expectNone(`${GROUPS_URL}/${GROUP_ID}`);
-        env.http
-            .expectOne(MEMBERS_URL)
-            .flush({ data: [...trio(), member("ffffffff-ffff-4fff-8fff-ffffffff0001", "MEMBER")] });
-        await settle(env.fixture);
-        expect(query(env.el, "[data-testid='member-count']").textContent.trim()).toBe("4 miembros");
     });
 
     it("un evento de otro grupo no recarga nada", async () => {
         const env = await open();
-        TestBed.inject(ModalOutcome).emit({ type: "member-saved", id: OTHER_GROUP_ID });
+        env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}/invitaciones`);
+        TestBed.inject(ModalOutcome).emit({ type: "invitation-saved", id: OTHER_GROUP_ID });
+        TestBed.inject(ModalOutcome).emit({ type: "group-saved", id: OTHER_GROUP_ID });
         await settle(env.fixture);
+        env.http.expectNone(`${GROUPS_URL}/${GROUP_ID}/invitaciones`);
         env.http.expectNone(MEMBERS_URL);
         env.http.expectNone(`${GROUPS_URL}/${GROUP_ID}`);
+    });
+
+    it.each([
+        ["MEMBER", LUIS_ID],
+        ["READER", REA_ID],
+    ] as const)("quien no gestiona (%s) no ve «Invitar» ni consulta invitaciones", async (role, me) => {
+        const env = await open({ role, me });
+        expect(env.el.querySelector("[data-testid='invite-member']")).toBeNull();
+        expect(env.el.querySelector("zx-pending-invitations")).toBeNull();
+        env.http.expectNone(`${GROUPS_URL}/${GROUP_ID}/invitaciones`);
+    });
+
+    it("la cuenta Lectora abandona el grupo y recibe «Saliste del grupo.»", async () => {
+        const env = await open({ role: "READER", me: REA_ID });
+        buttonByText(env.el, "Abandonar grupo")?.click();
+        await settle(env.fixture);
+        env.http.expectOne(`${MEMBERS_URL}/${REA_ID}`).flush(null, noContent);
+        await settle(env.fixture);
+        expect(toasts()).toContain("Saliste del grupo.");
     });
 });
 
@@ -869,7 +890,10 @@ describe("GroupDetailPageComponent: sección de categorías", () => {
         async (role) => {
             const env = await open({ role });
             const members = query(env.el, "section[aria-labelledby='group-members']");
-            expect(members.nextElementSibling).toBe(section(env));
+            const invitations = env.el.querySelector("zx-pending-invitations");
+            // Quien gestiona tiene las invitaciones pendientes entre los miembros y las categorías.
+            expect(members.nextElementSibling).toBe(invitations ?? section(env));
+            expect((invitations ?? members).nextElementSibling).toBe(section(env));
             expect(env.el.textContent).not.toContain("Ver categorías");
             expect(scrolls).toEqual([]);
         },

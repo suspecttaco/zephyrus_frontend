@@ -128,16 +128,11 @@ describe("toApiError", () => {
         expect(error.details[0]?.reason).toBe(reason);
     });
 
-    it.each(["user_not_found", "email_not_verified"])(
-        "conserva el código member_not_addable y la reason %s",
-        (reason) => {
-            const error = toApiError(
-                httpError(422, backendBody("member_not_addable", [{ field: "email", reason, message: "m" }])),
-            );
-            expect(error.code).toBe("member_not_addable");
-            expect(error.details[0]?.reason).toBe(reason);
-        },
-    );
+    it("conserva el código invitation_not_available", () => {
+        const error = toApiError(httpError(404, backendBody("invitation_not_available")));
+        expect(error.code).toBe("invitation_not_available");
+        expect(error.status).toBe(404);
+    });
 
     it.each([["desconocida"], [7], [null], [{}], [""]])("omite la reason %j sin perder el detalle", (reason) => {
         const error = toApiError(

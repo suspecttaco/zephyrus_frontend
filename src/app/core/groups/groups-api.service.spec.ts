@@ -48,14 +48,10 @@ describe("GroupsApi", () => {
         expect(req.request.body).toEqual({ description: null });
     });
 
-    it("members, addMember, setRole y removeMember usan las rutas de miembros", () => {
+    it("members, setRole y removeMember usan las rutas de miembros", () => {
         const { api, http } = setup();
         api.members(GROUP_ID).subscribe();
         expect(http.expectOne(`/api/v1/grupohogares/${GROUP_ID}/miembros`).request.method).toBe("GET");
-        api.addMember(GROUP_ID, { userId: LUIS_ID, role: "MEMBER" }).subscribe();
-        const add = http.expectOne(`/api/v1/grupohogares/${GROUP_ID}/miembros`);
-        expect(add.request.method).toBe("POST");
-        expect(add.request.body).toEqual({ userId: LUIS_ID, role: "MEMBER" });
         api.setRole(GROUP_ID, LUIS_ID, "READER").subscribe();
         const role = http.expectOne(`/api/v1/grupohogares/${GROUP_ID}/miembros/${LUIS_ID}`);
         expect(role.request.method).toBe("PATCH");
@@ -63,13 +59,6 @@ describe("GroupsApi", () => {
         api.removeMember(GROUP_ID, LUIS_ID).subscribe();
         const kick = http.expectOne(`/api/v1/grupohogares/${GROUP_ID}/miembros/${LUIS_ID}`);
         expect(kick.request.method).toBe("DELETE");
-    });
-
-    it("addMember por correo envía { email, role } y aprende el nombre de la respuesta", () => {
-        const { api, http } = setup();
-        api.addMember(GROUP_ID, { email: "luis@example.com", role: "MEMBER" }).subscribe();
-        const add = http.expectOne(`/api/v1/grupohogares/${GROUP_ID}/miembros`);
-        expect(add.request.body).toEqual({ email: "luis@example.com", role: "MEMBER" });
     });
 
     it("users pide GET /usuarios con límite 100 ordenado por nombre", () => {

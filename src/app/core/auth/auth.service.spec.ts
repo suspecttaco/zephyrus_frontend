@@ -953,6 +953,45 @@ describe("AuthService", () => {
         });
     });
 
+    describe("código de invitación guardado", () => {
+        const KEY = "zx.invitation";
+        const save = () => {
+            sessionStorage.setItem(KEY, JSON.stringify({ code: "ABCD", savedAt: Date.now() }));
+        };
+
+        it("cerrar sesión lo borra", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            save();
+            void ctx.service.logout();
+            expect(sessionStorage.getItem(KEY)).toBeNull();
+        });
+
+        it("cerrar sesión desde otra pestaña lo borra", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            save();
+            ctx.channel.handler?.();
+            expect(sessionStorage.getItem(KEY)).toBeNull();
+        });
+
+        it("eliminar la cuenta lo borra", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            save();
+            await ctx.service.closeDeletedAccount(() => Promise.resolve());
+            expect(sessionStorage.getItem(KEY)).toBeNull();
+        });
+
+        it("expirar la sesión lo conserva", async () => {
+            const ctx = setup();
+            await loggedIn(ctx);
+            save();
+            ctx.service.expire();
+            expect(sessionStorage.getItem(KEY)).not.toBeNull();
+        });
+    });
+
     describe("logout", () => {
         it("limpia y navega de inmediato, avisa a otras pestañas y envía /logout con el token capturado y /revoke sin Authorization", async () => {
             const ctx = setup();

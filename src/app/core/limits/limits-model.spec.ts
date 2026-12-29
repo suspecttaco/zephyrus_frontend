@@ -1,4 +1,4 @@
-import { closestUsage, resourceNotice, writesNotice, type ResourceUsage } from "./limits-model";
+import { closestUsage, isHouseholdResource, resourceNotice, writesNotice, type ResourceUsage } from "./limits-model";
 
 const accounts = (used: number, limit = 100): ResourceUsage => ({ resource: "accounts", used, limit });
 
@@ -40,5 +40,14 @@ describe("avisos de uso", () => {
         [500, 0, { tone: "error", text: "Llegaste al máximo de cambios de hoy. Podrás guardar más tarde." }],
     ])("cupo con %i cambios y %i s", (used, resetInSeconds, expected) => {
         expect(writesNotice({ used, limit: 500, resetInSeconds })).toEqual(expected);
+    });
+});
+
+describe("invitaciones pendientes", () => {
+    it("son un recurso del hogar", () => {
+        expect(isHouseholdResource("household_invitations")).toBe(true);
+        expect(resourceNotice({ resource: "household_invitations", used: 9, limit: 10 })?.text).toBe(
+            "9 de 10 invitaciones pendientes. Queda 1.",
+        );
     });
 });
