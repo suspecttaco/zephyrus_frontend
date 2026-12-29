@@ -1,5 +1,4 @@
 import type { components } from "@app/core/api";
-import { formatCountdown } from "@app/shared/countdown/countdown";
 import { formatDate, type DateContext } from "@app/shared/format/date";
 import { formatTime } from "@app/shared/format/time";
 
@@ -63,18 +62,6 @@ export function isOpen(request: Pick<SupportRequest, "kind" | "status">): boolea
         request.kind === "email_change" &&
         (request.status === "AWAITING_CONFIRMATION" || request.status === "SCHEDULED")
     );
-}
-
-const HOUR_SECONDS = 3600;
-const DAY_SECONDS = 24 * HOUR_SECONDS;
-
-export function waitLabel(seconds: number): string {
-    if (seconds < HOUR_SECONDS) {
-        return formatCountdown(seconds);
-    }
-    return seconds < 2 * DAY_SECONDS
-        ? `${String(Math.ceil(seconds / HOUR_SECONDS))} h`
-        : `${String(Math.ceil(seconds / DAY_SECONDS))} días`;
 }
 
 export function formatStamp(value: string, context: DateContext): string {

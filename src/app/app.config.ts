@@ -9,14 +9,14 @@ import {
 } from "@angular/core";
 import { provideRouter, withInMemoryScrolling, withRouterConfig } from "@angular/router";
 import { routes } from "@app/app.routes";
-import { errorInterceptor, GlobalErrorHandler } from "@app/core/api";
+import { dataChangesInterceptor, errorInterceptor, GlobalErrorHandler } from "@app/core/api";
 import { AuthService, authInterceptor, SESSION_LIFECYCLE } from "@app/core/auth";
 import { IdlePing, connectionInterceptor } from "@app/core/connection";
 import { ScrollRestoration } from "@app/core/scroll/scroll-restoration";
 import { PreferencesLifecycle } from "@app/core/preferences";
 import { ThemeService } from "@app/core/theme";
 
-export const API_INTERCEPTORS = [authInterceptor, connectionInterceptor, errorInterceptor];
+export const API_INTERCEPTORS = [authInterceptor, connectionInterceptor, dataChangesInterceptor, errorInterceptor];
 
 export const appConfig: ApplicationConfig = {
     providers: [

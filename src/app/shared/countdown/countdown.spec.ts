@@ -1,6 +1,6 @@
 import { DestroyRef } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { Countdown, formatCountdown } from "./countdown";
+import { Countdown, formatCountdown, waitLabel } from "./countdown";
 
 function setup() {
     vi.useFakeTimers();
@@ -87,5 +87,20 @@ describe("Countdown", () => {
         expect(formatCountdown(59)).toBe("00:59");
         expect(formatCountdown(900)).toBe("15:00");
         expect(formatCountdown(3725)).toBe("62:05");
+    });
+});
+
+describe("waitLabel", () => {
+    it.each([
+        [59, "00:59"],
+        [600, "10:00"],
+        [3599, "59:59"],
+        [3600, "1 h"],
+        [86_400, "24 h"],
+        [172_799, "48 h"],
+        [172_800, "2 días"],
+        [2_592_000, "30 días"],
+    ])("una espera de %i s se anuncia como %s", (seconds, label) => {
+        expect(waitLabel(seconds)).toBe(label);
     });
 });

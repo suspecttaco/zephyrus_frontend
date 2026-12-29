@@ -1,7 +1,9 @@
 import { firstValueFrom, type Observable } from "rxjs";
 import { ApiError } from "./api-error";
+import { isLimitRejection, type LimitedFailure } from "./limit-messages";
 
 export type WriteFailure =
+    | LimitedFailure
     | { kind: "forbidden" }
     | { kind: "missing" }
     | { kind: "conflict" }
@@ -18,6 +20,9 @@ export type WriteOutcome<T> = { kind: "ok"; value: T } | WriteFailure;
 export function classify(error: unknown): WriteFailure {
     if (!(error instanceof ApiError)) {
         return { kind: "unknown", error };
+    }
+    if (isLimitRejection(error)) {
+        return { kind: "limited", error };
     }
     switch (error.status) {
         case 400:

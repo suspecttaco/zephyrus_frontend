@@ -1,8 +1,9 @@
 import { HttpErrorResponse, type HttpInterceptorFn } from "@angular/common/http";
 import { catchError, from, switchMap, throwError, type Observable } from "rxjs";
 import { isAccountRejectionReason } from "./account-rejection";
-import { ApiError, isBackendErrorCode, type ApiErrorDetail } from "./api-error";
+import { ApiError, isBackendErrorCode, type ApiErrorDetail, type LimitRejectionReason } from "./api-error";
 import { isExpenseRejectionReason } from "./expense-rejection";
+import { isLimitedResource } from "./limit-messages";
 
 export function toApiError(error: unknown): ApiError {
     if (error instanceof ApiError) {
@@ -88,11 +89,13 @@ function parseDetails(details: unknown): ApiErrorDetail[] {
         if (typeof item !== "object" || item === null) {
             return [];
         }
-        const { field, message, availableInCents, reason } = item as {
+        const { field, message, availableInCents, reason, resource, limit } = item as {
             field?: unknown;
             message?: unknown;
             availableInCents?: unknown;
             reason?: unknown;
+            resource?: unknown;
+            limit?: unknown;
         };
         if (typeof field !== "string" || typeof message !== "string") {
             return [];
@@ -102,10 +105,20 @@ function parseDetails(details: unknown): ApiErrorDetail[] {
                 field,
                 message,
                 ...(isAmountInCents(availableInCents) ? { availableInCents } : {}),
-                ...(isExpenseRejectionReason(reason) || isAccountRejectionReason(reason) ? { reason } : {}),
+                ...(isExpenseRejectionReason(reason) ||
+                isAccountRejectionReason(reason) ||
+                isLimitRejectionReason(reason)
+                    ? { reason }
+                    : {}),
+                ...(isLimitedResource(resource) ? { resource } : {}),
+                ...(isAmountInCents(limit) && limit > 0 ? { limit } : {}),
             },
         ];
     });
+}
+
+function isLimitRejectionReason(value: unknown): value is LimitRejectionReason {
+    return value === "limit_reached" || value === "write_quota_exceeded";
 }
 
 function isAmountInCents(value: unknown): value is number {

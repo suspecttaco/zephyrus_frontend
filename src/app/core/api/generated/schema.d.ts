@@ -1339,6 +1339,46 @@ export interface paths {
         patch: operations["updateFeedbackStatus"];
         trace?: never;
     };
+    "/limites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar el uso y los topes propios
+         * @description Cualquier rol. `writes` es el cupo de escrituras de las últimas 24 horas (`null` si está desactivado); `resources` lleva los recursos de ámbito usuario. La consulta no consume cupo. Topes: `accounts` 30, `households` 10, `installment_purchases` 100, `household_members` 20, `budgets` 100, `shopping_lists` 100, `shopping_list_items` 200, `loans` 100, `investments` 50, `contacts_active` 200, `contacts_total` 1000, `recurring_payments` 100, `personal_debts` 500, `household_debts` 200, `household_debts_per_creditor` 100, `personal_debt_collections` 200, `household_debt_collections` 100. Al rebasar un tope, el alta responde 409 `limit_reached` con `resource` y `limit` en `details`; al agotar el cupo, cualquier POST, PUT, PATCH o DELETE (salvo `/auth/*`, el borrado de usuarios, las vistas previas de compras a plazos y el marcado de notificaciones leídas) responde 429 `write_quota_exceeded` con `Retry-After`.
+         */
+        get: operations["getUserLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grupos/{id}/limites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar el uso y los topes de un hogar
+         * @description Cualquier miembro del hogar, con los mismos permisos y errores que leerlo. La consulta no consume cupo.
+         */
+        get: operations["getHouseholdLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/soporte/usuarios/{id}": {
         parameters: {
             query?: never;
@@ -3464,6 +3504,27 @@ export interface components {
         UpdateFeedbackStatusRequest: {
             /** @enum {string} */
             status: "NEW" | "READ" | "RESOLVED";
+        };
+        UserLimits: {
+            writes: {
+                used: number;
+                limit: number;
+                resetInSeconds: number;
+            } | null;
+            resources: {
+                /** @enum {string} */
+                resource: "accounts" | "households" | "installment_purchases" | "household_members" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections";
+                used: number;
+                limit: number;
+            }[];
+        };
+        HouseholdLimits: {
+            resources: {
+                /** @enum {string} */
+                resource: "accounts" | "households" | "installment_purchases" | "household_members" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections";
+                used: number;
+                limit: number;
+            }[];
         };
         SupportRequest: {
             /** Format: uuid */
@@ -5873,7 +5934,7 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "unprocessable_entity" | "internal_server_error" | "service_unavailable" | "gateway_timeout" | "too_many_requests" | "insufficient_funds" | "credit_limit_exceeded" | "member_not_addable";
+                code: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "unprocessable_entity" | "internal_server_error" | "service_unavailable" | "gateway_timeout" | "too_many_requests" | "insufficient_funds" | "credit_limit_exceeded" | "member_not_addable" | "limit_reached" | "write_quota_exceeded";
                 message: string;
                 details?: {
                     field: string;
@@ -5882,10 +5943,17 @@ export interface components {
                     /** Format: uuid */
                     groupId?: string;
                     /**
+                     * @description Recurso cuyo tope se rebasó (409 limit_reached).
+                     * @enum {string}
+                     */
+                    resource?: "accounts" | "households" | "installment_purchases" | "household_members" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections";
+                    /** @description Tope del 409 limit_reached o del 429 write_quota_exceeded. */
+                    limit?: number;
+                    /**
                      * @description Causa del 422 en las escrituras de gastos, en los flujos de la cuenta y en el alta de miembros por correo (member_not_addable); en el 409 del borrado de cuenta, qué lo impide.
                      * @enum {string}
                      */
-                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "password_required_to_unlink" | "mail_disabled" | "email_unchanged" | "user_not_found" | "email_not_verified" | "last_system_admin" | "last_group_admin";
+                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "password_required_to_unlink" | "mail_disabled" | "email_unchanged" | "user_not_found" | "email_not_verified" | "last_system_admin" | "last_group_admin" | "limit_reached" | "write_quota_exceeded";
                 }[];
             };
         };
@@ -9668,6 +9736,64 @@ export interface operations {
             405: components["responses"]["MethodNotAllowed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getUserLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uso actual */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: el uso cambia con cada alta. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserLimits"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getHouseholdLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uso actual */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: el uso cambia con cada alta. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdLimits"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
             default: components["responses"]["UnexpectedError"];
         };
     };

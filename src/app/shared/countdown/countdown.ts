@@ -12,6 +12,18 @@ export function formatCountdown(seconds: number): string {
     return `${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
 }
 
+const HOUR_SECONDS = 3600;
+const DAY_SECONDS = 24 * HOUR_SECONDS;
+
+export function waitLabel(seconds: number): string {
+    if (seconds < HOUR_SECONDS) {
+        return formatCountdown(seconds);
+    }
+    return seconds < 2 * DAY_SECONDS
+        ? `${String(Math.ceil(seconds / HOUR_SECONDS))} h`
+        : `${String(Math.ceil(seconds / DAY_SECONDS))} días`;
+}
+
 export class Countdown {
     private readonly secondsLeft = signal(0);
     private readonly announcementState = signal("");

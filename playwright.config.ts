@@ -76,6 +76,10 @@ export default defineConfig({
                 // La suite da de alta cientos de cuentas desde la misma IP y cada alta manda un correo.
                 ACCOUNT_EMAIL_RATE_LIMIT_IP_MAX: "100000",
                 MAIL_DAILY_CAP: "100000",
+                // Frenos de producto que la suite entera, desde una IP, agotaría.
+                USER_WRITE_QUOTA_PER_DAY: "0",
+                REGISTER_RATE_LIMIT_IP_HOUR: "0",
+                REGISTER_RATE_LIMIT_IP_DAY: "0",
                 ...googleClient,
                 GOOGLE_AUTH_ISSUER_URL: googleIssuer,
                 GOOGLE_AUTH_RATE_LIMIT_IP_MAX: "100000",

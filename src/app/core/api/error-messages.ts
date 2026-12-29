@@ -1,4 +1,5 @@
 import { ApiError, type ApiErrorCode } from "./api-error";
+import { limitRejection } from "./limit-messages";
 
 export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
     invalid_request: "Revisa los datos e inténtalo de nuevo.",
@@ -17,6 +18,8 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
     insufficient_funds: "El saldo de la cuenta no alcanza para esta operación.",
     credit_limit_exceeded: "La operación supera el crédito disponible de la tarjeta.",
     member_not_addable: "No se puede agregar a esta persona.",
+    limit_reached: "Llegaste a un límite de la aplicación.",
+    write_quota_exceeded: "Llegaste al máximo de cambios de hoy y no se guardó nada. Vuelve a intentarlo más tarde.",
     network_error: "No hay conexión con el servidor. Revisa tu red.",
     unexpected_error: "Ocurrió un error inesperado.",
 };
@@ -24,6 +27,10 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
 export function describeApiError(error: unknown): string {
     if (!(error instanceof ApiError)) {
         return ERROR_MESSAGES.unexpected_error;
+    }
+    const limited = limitRejection(error);
+    if (limited !== null) {
+        return limited;
     }
     if (error.code === "too_many_requests" && error.retryAfterSeconds !== null) {
         const unit = error.retryAfterSeconds === 1 ? "segundo" : "segundos";

@@ -5,11 +5,19 @@ import type { components } from "./generated/schema";
 export type BackendErrorCode = components["schemas"]["Error"]["error"]["code"];
 export type ApiErrorCode = BackendErrorCode | "network_error" | "unexpected_error";
 
+export type LimitedResource = NonNullable<
+    NonNullable<components["schemas"]["Error"]["error"]["details"]>[number]["resource"]
+>;
+
+export type LimitRejectionReason = "limit_reached" | "write_quota_exceeded";
+
 export interface ApiErrorDetail {
     readonly field: string;
     readonly message: string;
     readonly availableInCents?: number;
-    readonly reason?: ExpenseRejectionReason | AccountRejectionReason;
+    readonly reason?: ExpenseRejectionReason | AccountRejectionReason | LimitRejectionReason;
+    readonly resource?: LimitedResource;
+    readonly limit?: number;
 }
 
 export const BACKEND_ERROR_CODES = {
@@ -29,6 +37,8 @@ export const BACKEND_ERROR_CODES = {
     insufficient_funds: true,
     credit_limit_exceeded: true,
     member_not_addable: true,
+    limit_reached: true,
+    write_quota_exceeded: true,
 } as const satisfies Record<BackendErrorCode, true>;
 
 export function isBackendErrorCode(value: unknown): value is BackendErrorCode {

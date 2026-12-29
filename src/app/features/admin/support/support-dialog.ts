@@ -1,8 +1,8 @@
 import { computed, signal, type DestroyRef } from "@angular/core";
-import { waitLabel, type SupportRequest } from "@app/core/account-support/support-model";
+import type { SupportRequest } from "@app/core/account-support/support-model";
 import { toApiError, type ApiError } from "@app/core/api";
 import type { WriteFailure } from "@app/core/api/write-outcome";
-import { Countdown } from "@app/shared/countdown/countdown";
+import { Countdown, waitLabel } from "@app/shared/countdown/countdown";
 import { ADMIN_TEXTS } from "../admin-texts";
 
 export type SupportDialogResult =
