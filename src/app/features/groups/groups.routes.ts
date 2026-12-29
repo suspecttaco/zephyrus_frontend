@@ -24,16 +24,16 @@ const routes: Routes = [
         ],
         children: [],
     },
-    {
-        path: ":id/miembros/nuevo",
+    ...[":id/invitar", ":id/miembros/nuevo"].map((path) => ({
+        path,
         canActivate: [
             redirectToModal((route) => ({
                 primary: `/grupo/${idOf(route)}`,
-                modal: `grupo/${idOf(route)}/miembros/nuevo`,
+                modal: `grupo/${idOf(route)}/invitar`,
             })),
         ],
         children: [],
-    },
+    })),
 ];
 
 export default routes;

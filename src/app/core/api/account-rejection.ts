@@ -8,7 +8,6 @@ export const ACCOUNT_REJECTION_REASONS = [
     "current_password_incorrect",
     "code_required",
     "code_invalid_or_expired",
-    "user_not_found",
     "email_not_verified",
     "email_code_unavailable",
     "password_required_to_unlink",

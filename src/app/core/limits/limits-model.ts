@@ -20,6 +20,7 @@ export interface LimitNotice {
 
 const HOUSEHOLD_RESOURCES: readonly LimitedResource[] = [
     "household_members",
+    "household_invitations",
     "budgets",
     "shopping_lists",
     "loans",
@@ -36,6 +37,7 @@ const NAMES: Partial<Record<LimitedResource, string>> = {
     households: "hogares",
     installment_purchases: "compras a plazos activas",
     household_members: "miembros en este hogar",
+    household_invitations: "invitaciones pendientes",
     budgets: "presupuestos vigentes o futuros",
     shopping_lists: "listas abiertas",
     loans: "préstamos sin liquidar",

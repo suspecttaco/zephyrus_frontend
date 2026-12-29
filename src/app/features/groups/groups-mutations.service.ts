@@ -8,7 +8,6 @@ import {
     type GroupBody,
     type GroupRole,
     type Member,
-    type NewMember,
 } from "@app/core/groups";
 import { firstValueFrom } from "rxjs";
 
@@ -76,15 +75,6 @@ export class GroupMutations {
         return this.once(`leave:${id}`, { 403: "forbidden", 404: "gone", 409: "conflict" }, async () => {
             await firstValueFrom(this.api.removeMember(id, myId));
             this.forget(id);
-        });
-    }
-
-    addMember(id: string, target: NewMember, role: GroupRole): Promise<GroupOutcome<Member>> {
-        const errors: Table = { 403: "forbidden", 404: "not_found", 409: "conflict", 422: "unprocessable" };
-        return this.once(`add:${id}`, errors, async () => {
-            const member = await firstValueFrom(this.api.addMember(id, { ...target, role }));
-            this.directory.invalidateRoster(id);
-            return member;
         });
     }
 

@@ -4,8 +4,6 @@ import { ApiClient } from "../api";
 import type { GroupRole, Member } from "./group-model";
 import { MemberIdentities } from "./member-identities.service";
 
-export type NewMember = { userId: string } | { email: string };
-
 export interface GroupBody {
     name: string;
     description?: string | null;
@@ -42,13 +40,6 @@ export class GroupsApi {
         return this.learning(
             this.api.get("/grupohogares/{id}/miembros", { params: { path: { id } } }),
             (page) => page.data,
-        );
-    }
-
-    addMember(id: string, body: NewMember & { role: GroupRole }) {
-        return this.learning(
-            this.api.post("/grupohogares/{id}/miembros", { params: { path: { id } }, body }),
-            (member) => [member],
         );
     }
 

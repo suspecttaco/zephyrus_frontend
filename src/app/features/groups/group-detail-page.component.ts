@@ -30,6 +30,7 @@ import { GroupMutations } from "./groups-mutations.service";
 import { GroupsSkeletonComponent } from "./groups-skeleton.component";
 import { GROUP_TEXTS } from "./groups-texts";
 import { MemberListComponent } from "./member-list.component";
+import { PendingInvitationsComponent } from "./pending-invitations.component";
 import { limitUsage } from "@app/core/limits/limit-usage";
 import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
@@ -50,6 +51,7 @@ function isMissing(error: unknown): boolean {
         GroupHeaderCardComponent,
         GroupsSkeletonComponent,
         MemberListComponent,
+        PendingInvitationsComponent,
         RouterLink,
         LimitNoticeComponent,
     ],
@@ -77,7 +79,7 @@ function isMissing(error: unknown): boolean {
                 <zx-error-state [error]="groupError()" (retry)="load()" />
             } @else if (group(); as data) {
                 <zx-group-header-card
-                    [addBlockedBy]="membersLimit.blockedBy()"
+                    [inviteBlockedBy]="membersLimit.blockedBy()"
                     [group]="data"
                     [memberCount]="members()?.length ?? null"
                     [isActive]="isActive()"
@@ -119,6 +121,10 @@ function isMissing(error: unknown): boolean {
                         <zx-groups-skeleton kind="members" />
                     }
                 </section>
+
+                @if (manage()) {
+                    <zx-pending-invitations [groupId]="data.id" />
+                }
 
                 <zx-group-categories [contentAboveSettled]="members() !== null || membersFailed()" />
             } @else {
@@ -167,19 +173,19 @@ export class GroupDetailPageComponent {
     constructor() {
         effect((onCleanup) => {
             const data = this.group();
-            const canAdd = this.manage();
+            const canInvite = this.manage();
             if (data !== null) {
                 onCleanup(
                     this.headerContext.connect({
                         title: data.name,
                         backLabel: GROUP_TEXTS.backToList,
                         backLink: "/grupo",
-                        ...(canAdd
+                        ...(canInvite
                             ? {
                                   action: {
-                                      label: GROUP_TEXTS.memberAction,
+                                      label: GROUP_TEXTS.invite,
                                       icon: "person_add",
-                                      link: modalLink("grupo", data.id, "miembros", "nuevo"),
+                                      link: modalLink("grupo", data.id, "invitar"),
                                       blockedBy: this.membersLimit.blockedBy() ?? undefined,
                                   },
                               }
@@ -188,13 +194,11 @@ export class GroupDetailPageComponent {
                 );
             }
         });
-        onModalOutcome(["group-saved", "member-saved"], (event) => {
+        onModalOutcome(["group-saved"], (event) => {
             if (event.id !== this.groupId || this.gone()) {
                 return;
             }
-            if (event.type === "group-saved") {
-                void this.loadGroup();
-            }
+            void this.loadGroup();
             void this.loadMembers();
         });
         if (!this.gone()) {

@@ -525,11 +525,91 @@ export interface paths {
         /** Listar los miembros de un hogar */
         get: operations["listMembers"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grupohogares/{id}/invitaciones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /**
-         * Agregar un miembro al hogar por userId o por correo (exactamente uno)
-         * @description El cuerpo lleva exactamente uno de `userId` o `email` (con `role` opcional). Por `email` la cuenta debe existir y tener el correo confirmado; si no, 422 `member_not_addable` con `reason` `user_not_found` o `email_not_verified`. Las altas por correo se limitan a 20 por hora por persona y 60 por IP: al exceder, 429 `too_many_requests` con `Retry-After`.
+         * Listar las invitaciones vigentes de un hogar
+         * @description Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora); los demás reciben los mismos 403 y 404 que al gestionar miembros. De la más nueva a la más antigua y sin código.
          */
-        post: operations["addMember"];
+        get: operations["listInvitations"];
+        put?: never;
+        /**
+         * Crear una invitación de un solo uso al hogar
+         * @description Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora); los demás reciben los mismos 403 y 404 que al gestionar miembros. `role` es `MEMBER` (por defecto) o `READER`. El código solo aparece en esta respuesta (se guarda su hash); vence a los 7 días y sirve para una persona. Con 10 invitaciones vigentes (`household_invitations`) o 20 miembros (`household_members`) responde 409 `limit_reached`.
+         */
+        post: operations["createInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grupohogares/{id}/invitaciones/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revocar una invitación
+         * @description Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora); los demás reciben los mismos 403 y 404 que al gestionar miembros. Responde 204 también si ya estaba revocada, usada o vencida; 404 si no es de este hogar.
+         */
+        delete: operations["revokeInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitaciones/consultar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Consultar una invitación antes de aceptarla
+         * @description Cualquier rol; no cambia nada ni consume el cupo diario de escritura. El código se envía en el cuerpo y se lee sin distinguir mayúsculas, ignorando espacios y guiones y leyendo `O` como `0` e `I`/`L` como `1`. Un código mal formado, inexistente, vencido, revocado, usado, de un hogar eliminado o creado por quien ya no administra el hogar responde el mismo 404 `invitation_not_available`. Consultar y aceptar suman en un mismo freno por usuario y por IP (`/64` en IPv6), con topes por hora configurables en el servidor; al exceder, 429 `too_many_requests` con `Retry-After`.
+         */
+        post: operations["previewInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitaciones/aceptar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aceptar una invitación y entrar al hogar
+         * @description Cualquier rol, incluida la cuenta Lectora, que dentro del hogar solo podrá leer. Es la única forma de entrar a un hogar. Quien ya la usó y sigue siendo miembro recibe 200; quien ya es miembro y envía un código vigente, 409 `conflict` sin consumirlo; con la persona en 10 hogares (`households`) o el hogar con 20 miembros (`household_members`), 409 `limit_reached` sin consumirlo. El código se envía en el cuerpo y se lee sin distinguir mayúsculas, ignorando espacios y guiones y leyendo `O` como `0` e `I`/`L` como `1`. Un código mal formado, inexistente, vencido, revocado, usado, de un hogar eliminado o creado por quien ya no administra el hogar responde el mismo 404 `invitation_not_available`. Consultar y aceptar suman en un mismo freno por usuario y por IP (`/64` en IPv6), con topes por hora configurables en el servidor; al exceder, 429 `too_many_requests` con `Retry-After`.
+         */
+        post: operations["acceptInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -548,7 +628,7 @@ export interface paths {
         post?: never;
         /**
          * Quitar a un miembro del hogar o abandonarlo
-         * @description Responde 409 sin cambiar nada si retira al único `GROUP_ADMIN` o al único administrador efectivo del hogar, o si el miembro tiene dependencias en él. Un administrador del hogar es efectivo si es `GROUP_ADMIN`, su cuenta no está eliminada y su rol global no es `READER`.
+         * @description Cualquier miembro, también la cuenta Lectora, puede salir de un hogar; quitar a otro exige administrarlo (403). Salir no borra nada de lo registrado y volver requiere otra invitación. Responde 409 sin cambiar nada si retira al único `GROUP_ADMIN` o al único administrador efectivo del hogar, o si el miembro tiene dependencias en él. Un administrador del hogar es efectivo si es `GROUP_ADMIN`, su cuenta no está eliminada y su rol global no es `READER`.
          */
         delete: operations["removeMember"];
         options?: never;
@@ -1348,7 +1428,7 @@ export interface paths {
         };
         /**
          * Consultar el uso y los topes propios
-         * @description Cualquier rol. `writes` es el cupo de escrituras de las últimas 24 horas (`null` si está desactivado); `resources` lleva los recursos de ámbito usuario. La consulta no consume cupo. Topes: `accounts` 30, `households` 10, `installment_purchases` 100, `household_members` 20, `budgets` 100, `shopping_lists` 100, `shopping_list_items` 200, `loans` 100, `investments` 50, `contacts_active` 200, `contacts_total` 1000, `recurring_payments` 100, `personal_debts` 500, `household_debts` 200, `household_debts_per_creditor` 100, `personal_debt_collections` 200, `household_debt_collections` 100. Al rebasar un tope, el alta responde 409 `limit_reached` con `resource` y `limit` en `details`; al agotar el cupo, cualquier POST, PUT, PATCH o DELETE (salvo `/auth/*`, el borrado de usuarios, las vistas previas de compras a plazos y el marcado de notificaciones leídas) responde 429 `write_quota_exceeded` con `Retry-After`.
+         * @description Cualquier rol. `writes` es el cupo de escrituras de las últimas 24 horas (`null` si está desactivado); `resources` lleva los recursos de ámbito usuario. La consulta no consume cupo. Topes: `accounts` 30, `households` 10, `installment_purchases` 100, `household_members` 20, `household_invitations` 10, `budgets` 100, `shopping_lists` 100, `shopping_list_items` 200, `loans` 100, `investments` 50, `contacts_active` 200, `contacts_total` 1000, `recurring_payments` 100, `personal_debts` 500, `household_debts` 200, `household_debts_per_creditor` 100, `personal_debt_collections` 200, `household_debt_collections` 100. Al rebasar un tope, el alta responde 409 `limit_reached` con `resource` y `limit` en `details`; al agotar el cupo, cualquier POST, PUT, PATCH o DELETE (salvo `/auth/*`, el borrado de usuarios, las vistas previas de compras a plazos y el marcado de notificaciones leídas) responde 429 `write_quota_exceeded` con `Retry-After`.
          */
         get: operations["getUserLimits"];
         put?: never;
@@ -3513,7 +3593,7 @@ export interface components {
             } | null;
             resources: {
                 /** @enum {string} */
-                resource: "accounts" | "households" | "installment_purchases" | "household_members" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections";
+                resource: "accounts" | "households" | "installment_purchases" | "household_members" | "household_invitations" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections";
                 used: number;
                 limit: number;
             }[];
@@ -3521,10 +3601,52 @@ export interface components {
         HouseholdLimits: {
             resources: {
                 /** @enum {string} */
-                resource: "accounts" | "households" | "installment_purchases" | "household_members" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections";
+                resource: "accounts" | "households" | "installment_purchases" | "household_members" | "household_invitations" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections";
                 used: number;
                 limit: number;
             }[];
+        };
+        NewInvitation: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            role: "MEMBER" | "READER";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @example 7KQ4-M2XD-9RTA */
+            code: string;
+        };
+        InvitationList: {
+            data: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                role: "MEMBER" | "READER";
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                expiresAt: string;
+                createdBy: {
+                    /** Format: uuid */
+                    userId: string;
+                    name: string;
+                };
+            }[];
+        };
+        InvitationPreview: {
+            household: {
+                name: string;
+            };
+            invitedBy: {
+                name: string;
+            };
+            /** @enum {string} */
+            role: "MEMBER" | "READER";
+            /** Format: date-time */
+            expiresAt: string;
+            alreadyMember: boolean;
         };
         SupportRequest: {
             /** Format: uuid */
@@ -5934,7 +6056,7 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "unprocessable_entity" | "internal_server_error" | "service_unavailable" | "gateway_timeout" | "too_many_requests" | "insufficient_funds" | "credit_limit_exceeded" | "member_not_addable" | "limit_reached" | "write_quota_exceeded";
+                code: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "payload_too_large" | "unsupported_media_type" | "unprocessable_entity" | "internal_server_error" | "service_unavailable" | "gateway_timeout" | "too_many_requests" | "insufficient_funds" | "credit_limit_exceeded" | "invitation_not_available" | "limit_reached" | "write_quota_exceeded";
                 message: string;
                 details?: {
                     field: string;
@@ -5946,14 +6068,14 @@ export interface components {
                      * @description Recurso cuyo tope se rebasó (409 limit_reached).
                      * @enum {string}
                      */
-                    resource?: "accounts" | "households" | "installment_purchases" | "household_members" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections";
+                    resource?: "accounts" | "households" | "installment_purchases" | "household_members" | "household_invitations" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections";
                     /** @description Tope del 409 limit_reached o del 429 write_quota_exceeded. */
                     limit?: number;
                     /**
-                     * @description Causa del 422 en las escrituras de gastos, en los flujos de la cuenta y en el alta de miembros por correo (member_not_addable); en el 409 del borrado de cuenta, qué lo impide.
+                     * @description Causa del 422 en las escrituras de gastos y en los flujos de la cuenta; en el 409 del borrado de cuenta, qué lo impide.
                      * @enum {string}
                      */
-                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "password_required_to_unlink" | "mail_disabled" | "email_unchanged" | "user_not_found" | "email_not_verified" | "last_system_admin" | "last_group_admin" | "limit_reached" | "write_quota_exceeded";
+                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "password_required_to_unlink" | "mail_disabled" | "email_unchanged" | "last_system_admin" | "last_group_admin" | "limit_reached" | "write_quota_exceeded";
                 }[];
             };
         };
@@ -6052,7 +6174,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Demasiados intentos fallidos de inicio de sesión o de renovación, demasiadas solicitudes de correo o de altas de miembros por correo, o demasiados comentarios enviados */
+        /** @description Demasiados intentos fallidos de inicio de sesión o de renovación, demasiadas solicitudes de correo, demasiados intentos con invitaciones, demasiados comentarios enviados o el cupo diario de escrituras agotado */
         TooManyRequests: {
             headers: {
                 /** @description Segundos hasta poder reintentar */
@@ -7316,7 +7438,38 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
-    addMember: {
+    listInvitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitaciones */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: la respuesta lleva datos de invitaciones. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createInvitation: {
         parameters: {
             query?: never;
             header?: never;
@@ -7328,40 +7481,137 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** Format: uuid */
-                    userId: string;
                     /** @enum {string} */
-                    role?: "GROUP_ADMIN" | "MEMBER" | "READER";
-                } | {
-                    /**
-                     * Format: email
-                     * @example ana@example.com
-                     */
-                    email: string;
-                    /** @enum {string} */
-                    role?: "GROUP_ADMIN" | "MEMBER" | "READER";
+                    role?: "MEMBER" | "READER";
                 };
             };
         };
         responses: {
-            /** @description Miembro agregado */
+            /** @description Invitación creada */
             201: {
                 headers: {
+                    /** @description Siempre no-store: la respuesta lleva datos de invitaciones. */
+                    "Cache-Control"?: "no-store";
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Member"];
+                    "application/json": components["schemas"]["NewInvitation"];
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             405: components["responses"]["MethodNotAllowed"];
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
-            422: components["responses"]["UnprocessableEntity"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    revokeInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitación revocada */
+            204: {
+                headers: {
+                    /** @description Siempre no-store: la respuesta lleva datos de invitaciones. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    previewInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Hogar, quién invita y rol */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: la respuesta lleva datos de invitaciones. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationPreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    acceptInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Hogar al que se entró */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: la respuesta lleva datos de invitaciones. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };

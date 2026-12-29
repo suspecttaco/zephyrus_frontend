@@ -36,6 +36,7 @@ const PAGE_SIZE = 20;
 const MAX_STAGGER = 8;
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const NEW_GROUP = `inline-flex min-h-11 shrink-0 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full bg-primary font-label text-label-lg text-on-primary transition duration-state-change hover:opacity-95 ${FOCUS}`;
+const JOIN = `inline-flex min-h-11 shrink-0 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-lg text-on-surface transition duration-state-change hover:bg-surface-container ${FOCUS}`;
 const CHIP = `inline-flex min-h-11 shrink-0 items-center gap-gutter-xs whitespace-nowrap rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-md text-on-surface ${FOCUS}`;
 
 interface GroupsData {
@@ -91,19 +92,29 @@ interface GroupsData {
                         {{ texts.listSubtitle }}
                     </p>
                 </div>
-                @if (canWrite()) {
-                    <zx-create-link
-                        [link]="newLink"
-                        [linkClass]="
-                            newClasses + ' max-md:hidden md:self-center ' + (empty() ? 'px-gutter-lg' : 'px-gutter-md')
-                        "
-                        [blockedBy]="householdsLimit.blockedBy()"
-                        testId="new-group"
+                <div class="flex flex-col gap-gutter-sm md:flex-row md:items-center md:self-center">
+                    <a
+                        [class]="joinClasses"
+                        [routerLink]="joinLink"
+                        [relativeTo]="null"
+                        queryParamsHandling="preserve"
+                        data-testid="join-group"
                     >
-                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-                        <span>{{ texts.newGroup }}</span>
-                    </zx-create-link>
-                }
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">group_add</span>
+                        <span>{{ texts.joinWithCode }}</span>
+                    </a>
+                    @if (canWrite()) {
+                        <zx-create-link
+                            [link]="newLink"
+                            [linkClass]="newClasses + ' max-md:hidden ' + (empty() ? 'px-gutter-lg' : 'px-gutter-md')"
+                            [blockedBy]="householdsLimit.blockedBy()"
+                            testId="new-group"
+                        >
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                            <span>{{ texts.newGroup }}</span>
+                        </zx-create-link>
+                    }
+                </div>
             </section>
 
             <zx-limit-notice [usage]="householdsLimit" />
@@ -172,6 +183,18 @@ interface GroupsData {
                                         <span>{{ texts.newGroup }}</span>
                                     </zx-create-link>
                                 }
+                                <a
+                                    [class]="joinClasses + ' max-md:w-full'"
+                                    [routerLink]="joinLink"
+                                    [relativeTo]="null"
+                                    queryParamsHandling="preserve"
+                                    data-testid="join-group-empty"
+                                >
+                                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
+                                        >group_add</span
+                                    >
+                                    <span>{{ texts.joinWithCode }}</span>
+                                </a>
                             </div>
                         </div>
                     } @else {
@@ -227,6 +250,8 @@ export class GroupsListPageComponent {
     protected readonly texts = GROUP_TEXTS;
     protected readonly newClasses = NEW_GROUP;
     protected readonly newLink = modalLink("grupo", "nuevo");
+    protected readonly joinClasses = JOIN;
+    protected readonly joinLink = modalLink("unirme");
     protected readonly chipClasses = CHIP;
     protected readonly data = signal<GroupsData | null>(null);
     protected readonly error = signal<unknown>(null);
@@ -258,7 +283,7 @@ export class GroupsListPageComponent {
                 }),
             );
         });
-        onModalOutcome(["group-saved", "member-saved"], () => {
+        onModalOutcome(["group-saved"], () => {
             void this.fetch(this.requestedPage(), true);
         });
         effect(() => {

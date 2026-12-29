@@ -43,13 +43,13 @@ const DANGER = `${ACTION} border border-outline-variant bg-surface text-error ho
                     <span>{{ texts.edit }}</span>
                 </a>
                 <zx-create-link
-                    [link]="addMemberLink()"
+                    [link]="inviteLink()"
                     [linkClass]="primary"
-                    [blockedBy]="addBlockedBy()"
-                    testId="add-member"
+                    [blockedBy]="inviteBlockedBy()"
+                    testId="invite-member"
                 >
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
-                    <span>{{ texts.addMember }}</span>
+                    <span>{{ texts.invite }}</span>
                 </zx-create-link>
                 <button
                     type="button"
@@ -197,7 +197,7 @@ export class GroupHeaderCardComponent {
     readonly isActive = input(false);
     readonly myRole = input<GroupRole | null>(null);
     readonly manage = input(false);
-    readonly addBlockedBy = input<string | null>(null);
+    readonly inviteBlockedBy = input<string | null>(null);
     readonly leave = input<LeaveVerdict>({ allowed: false });
     readonly busy = input(false);
     readonly remove = output();
@@ -209,7 +209,7 @@ export class GroupHeaderCardComponent {
     protected readonly primary = PRIMARY;
     protected readonly danger = DANGER;
     protected readonly editLink = computed(() => modalLink("grupo", this.group().id, "editar"));
-    protected readonly addMemberLink = computed(() => modalLink("grupo", this.group().id, "miembros", "nuevo"));
+    protected readonly inviteLink = computed(() => modalLink("grupo", this.group().id, "invitar"));
     protected readonly hasActions = computed(() => this.manage() || this.leave().allowed);
     protected readonly model = computed(() =>
         headerCardModel({ memberCount: this.memberCount(), isActive: this.isActive(), myRole: this.myRole() }),

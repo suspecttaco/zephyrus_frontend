@@ -13,13 +13,17 @@ const LIMIT_TEXTS: Record<LimitedResource, LimitText> = {
     },
     households: {
         full: (n) => `Ya perteneces a ${String(n)} hogares, el máximo.`,
-        hint: "Sal de uno para crear otro.",
+        hint: "Sal de uno para crear o unirte a otro.",
     },
     installment_purchases: {
         full: (n) => `Llegaste al máximo de ${String(n)} compras a plazos activas.`,
         hint: "Se libera al terminar o cancelar una.",
     },
     household_members: { full: (n) => `El hogar llegó al máximo de ${String(n)} miembros.` },
+    household_invitations: {
+        full: (n) => `El hogar llegó al máximo de ${String(n)} invitaciones pendientes.`,
+        hint: "Revoca alguna para crear otra.",
+    },
     budgets: {
         full: (n) => `El hogar llegó al máximo de ${String(n)} presupuestos vigentes o futuros.`,
         hint: "Se libera cuando termina su periodo.",
@@ -84,8 +88,7 @@ export interface LimitedFailure {
     error: ApiError;
 }
 
-// «otherPerson»: el tope de hogares es de la persona que se añade, no de quien la añade.
-export function limitRejection(error: unknown, options: { otherPerson?: boolean } = {}): string | null {
+export function limitRejection(error: unknown): string | null {
     if (!(error instanceof ApiError) || !isLimitRejection(error)) {
         return null;
     }
@@ -98,9 +101,6 @@ export function limitRejection(error: unknown, options: { otherPerson?: boolean 
     const detail = error.details.find((item) => item.resource !== undefined && item.limit !== undefined);
     if (detail?.resource === undefined || detail.limit === undefined) {
         return UNKNOWN_LIMIT;
-    }
-    if (options.otherPerson === true && detail.resource === "households") {
-        return `Esa persona ya pertenece a ${String(detail.limit)} hogares, el máximo.`;
     }
     return limitText(detail.resource, detail.limit);
 }
