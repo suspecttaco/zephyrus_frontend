@@ -198,7 +198,7 @@ test.describe("pagos recurrentes: lista y alta", () => {
         await expect(field(page, "Día de pago")).toHaveValue("30");
     });
 
-    test("con 100 pagos la alta sigue enlazada, sin leyenda, y la API rechaza el 101", async ({ page, request }) => {
+    test("con 100 pagos la alta queda bloqueada con su motivo y la API rechaza el 101", async ({ page, request }) => {
         const { user, api, visa } = await setup(page, request);
         for (let index = 0; index < 100; index++) {
             await api.createRecurring({
@@ -217,9 +217,10 @@ test.describe("pagos recurrentes: lista y alta", () => {
             processingDays: 0,
         });
         expect(extra.status).toBe(409);
-        expect(extra.body.error?.code).toBe("conflict");
+        expect(extra.body.error?.code).toBe("limit_reached");
         await open(page, user, "/pagos-recurrentes");
-        await expect(page.getByTestId("new-payment")).toHaveAttribute("href", NEW_URL);
+        await expect(page.getByTestId("limit-notice")).toContainText("Llegaste al máximo de 100 pagos recurrentes.");
+        await expect(page.getByTestId("new-payment")).toHaveAttribute("aria-disabled", "true");
         await expect(page.getByTestId("payment-count")).toHaveText("100 pagos recurrentes");
         await expect(cards(page)).toHaveCount(20);
         await expect(page.getByTestId("recurring-pager")).toBeVisible();

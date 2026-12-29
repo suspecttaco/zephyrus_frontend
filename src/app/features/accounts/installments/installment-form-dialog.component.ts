@@ -15,7 +15,7 @@ import {
 } from "@angular/core";
 import { form, FormField, submit, validate, type FieldTree } from "@angular/forms/signals";
 import { RouterLink } from "@angular/router";
-import { ApiError, availableInCentsOf, describeApiError } from "@app/core/api";
+import { ApiError, availableInCentsOf, describeApiError, isLimitRejection } from "@app/core/api";
 import {
     AlertComponent,
     bindServerErrors,
@@ -61,6 +61,8 @@ import {
 import { InstallmentsApi } from "./installments-api.service";
 import { INSTALLMENT_MESSAGES, INSTALLMENT_TEXTS } from "./installments-texts";
 import { PostingWarningComponent } from "./posting-warning.component";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 const DESCRIPTION_MAX = 1000;
 
@@ -91,6 +93,7 @@ const PILL =
         PostingWarningComponent,
         RouterLink,
         ValueFlashDirective,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -331,6 +334,7 @@ const PILL =
                             </div>
                         }
                     </div>
+                    <zx-limit-notice [usage]="limit" />
                 </form>
             }
             @if (accounts() !== null && cards().length > 0 && loadError() === null) {
@@ -345,6 +349,8 @@ const PILL =
                         [attr.form]="formId"
                         [loading]="purchaseForm().submitting()"
                         [loadingLabel]="texts.submitting"
+                        [blocked]="limit.full()"
+                        [attr.aria-describedby]="limit.blockedBy()"
                     >
                         {{ pendingWarning() ? texts.submitAnyway : texts.submit }}
                     </button>
@@ -484,6 +490,11 @@ export class InstallmentFormDialogComponent {
         () => this.initial !== null && JSON.stringify(this.model()) !== JSON.stringify(this.initial),
     );
 
+    protected readonly limit = limitUsage({
+        resources: ["installment_purchases"],
+        writes: true,
+    });
+
     constructor() {
         void this.load();
     }
@@ -607,6 +618,9 @@ export class InstallmentFormDialogComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
+        if (this.limit.full()) {
+            return;
+        }
         this.formError.set(null);
         const succeeded = await submit(this.purchaseForm, {
             action: async () => this.send(),
@@ -722,7 +736,7 @@ export class InstallmentFormDialogComponent {
     }
 
     private handleError(error: unknown, value: InstallmentFormValue) {
-        if (!(error instanceof ApiError)) {
+        if (!(error instanceof ApiError) || isLimitRejection(error)) {
             this.formError.set(describeApiError(error));
             return undefined;
         }

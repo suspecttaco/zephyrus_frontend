@@ -7,13 +7,23 @@ import type { DashboardAccounts, DashboardCard } from "./dashboard-model";
 import { BLOCK, BLOCK_TITLE, PILL_ROW_FILLED, TEXT_LINK } from "./dashboard-styles";
 import { creditPercentOf } from "./hero-model";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 type AccountItem = DashboardAccounts["items"][number];
 
 @Component({
     selector: "zx-dashboard-accounts",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DashboardCreditCardRowComponent, EmptyStateComponent, MoneyPipe, RouterLink],
+    imports: [
+        DashboardCreditCardRowComponent,
+        EmptyStateComponent,
+        MoneyPipe,
+        RouterLink,
+        LimitNoticeComponent,
+        CreateLinkComponent,
+    ],
     host: { class: "block" },
     template: `
         <section [class]="block" aria-labelledby="dash-accounts-title">
@@ -22,18 +32,18 @@ type AccountItem = DashboardAccounts["items"][number];
                 <a [class]="link" routerLink="/cuentas" data-testid="manage-accounts">{{ texts.manage }}</a>
             </div>
             @if (accounts().items.length === 0) {
+                <zx-limit-notice [usage]="accountsLimit" />
                 <zx-empty-state
                     icon="account_balance_wallet"
                     [title]="texts.noAccountsTitle"
                     [message]="texts.noAccountsMessage"
                 >
                     @if (canWrite()) {
-                        <a
-                            [class]="primaryClasses"
-                            [routerLink]="newAccountLink"
-                            [relativeTo]="null"
-                            queryParamsHandling="preserve"
-                            >{{ texts.createAccount }}</a
+                        <zx-create-link
+                            [link]="newAccountLink"
+                            [linkClass]="primaryClasses"
+                            [blockedBy]="accountsLimit.blockedBy()"
+                            >{{ texts.createAccount }}</zx-create-link
                         >
                     }
                 </zx-empty-state>
@@ -155,4 +165,8 @@ export class DashboardAccountsComponent {
     protected stagger(index: number): number {
         return Math.min(index, 6);
     }
+    protected readonly accountsLimit = limitUsage({
+        resources: ["accounts"],
+        enabled: () => this.canWrite() && this.accounts().items.length === 0,
+    });
 }

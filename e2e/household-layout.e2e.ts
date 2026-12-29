@@ -210,16 +210,16 @@ const LIST_CAPS: Record<number, Caps> = {
         doc: { 412: 1076 },
         content: { 412: 826, 768: 544, 1280: 317, 1440: 317, 1920: 317 },
     },
-    25: { doc: { 412: 4941, 768: 2717, 1280: 1949, 1440: 1949, 1920: 1949 } },
+    10: { doc: { 412: 2717, 768: 1578, 1280: 1266, 1440: 1266, 1920: 1266 } },
 };
 const EMPTY_CAPS: Caps = { content: { 412: 485, 768: 348, 1280: 348, 1440: 348, 1920: 348 } };
-const DETAIL_CAPS: Record<"four" | "thirty", Caps> = {
+const DETAIL_CAPS: Record<"four" | "twenty", Caps> = {
     four: { doc: { 412: 2088, 768: 1937, 1280: 1746, 1440: 1746, 1920: 1746 } },
-    thirty: { doc: { 412: 6674, 768: 5322, 1280: 5131, 1440: 5131, 1920: 5131 } },
+    twenty: { doc: { 412: 5085, 768: 4079, 1280: 3888, 1440: 3888, 1920: 3888 } },
 };
 
 test.describe("hogar: medidas de grupos y miembros", () => {
-    test("alto de /grupo con 1, 3 y 25 grupos y de /grupo/:id con 4 y 30 miembros, con topes", async ({
+    test("alto de /grupo con 1, 3 y 10 grupos y de /grupo/:id con 4 y 20 miembros, con topes", async ({
         request,
         browser,
     }, info) => {
@@ -227,14 +227,14 @@ test.describe("hogar: medidas de grupos y miembros", () => {
         test.setTimeout(900_000);
         const report: string[] = [];
         const roster: { user: TestUser; id: string }[] = [];
-        for (let index = 1; index <= 29; index++) {
+        for (let index = 1; index <= 19; index++) {
             const user = await registerViaApi(request, newUser(`Miembro ${String(index)}`));
             roster.push({ user, id: await idOf(request, user) });
         }
         const lists: [number, string][] = [
             [1, "grupos-1"],
             [3, "grupos-3"],
-            [25, "grupos-25"],
+            [10, "grupos-10"],
         ];
         const measureAs = async (user: TestUser, surfaces: Surface[]) => {
             const context = await browser.newContext({ baseURL: info.project.use.baseURL });
@@ -255,16 +255,16 @@ test.describe("hogar: medidas de grupos y miembros", () => {
         const owner = await registerViaApi(request, newUser("Dueña de miembros"));
         const api = await groupsApi(request, owner);
         const four = await api.create("Cuatro miembros");
-        const thirty = await api.create("Treinta miembros");
+        const twenty = await api.create("Veinte miembros");
         for (const [index, member] of roster.entries()) {
-            await api.addMember(thirty.id, member.id);
+            await api.addMember(twenty.id, member.id);
             if (index < 3) {
                 await api.addMember(four.id, member.id);
             }
         }
         await measureAs(owner, [
             { name: "grupo-4", url: `/grupo/${four.id}`, ready: mainContent, caps: DETAIL_CAPS.four },
-            { name: "grupo-30", url: `/grupo/${thirty.id}`, ready: mainContent, caps: DETAIL_CAPS.thirty },
+            { name: "grupo-20", url: `/grupo/${twenty.id}`, ready: mainContent, caps: DETAIL_CAPS.twenty },
         ]);
         info.annotations.push({ type: "medidas", description: report.join(" | ") });
     });

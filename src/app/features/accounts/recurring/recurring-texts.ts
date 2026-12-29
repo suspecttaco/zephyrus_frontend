@@ -182,7 +182,6 @@ export const RECURRING_TEXTS = {
     saved: "Cambios guardados",
     created: "Pago recurrente creado",
     gone: "Esa cuenta o este pago ya no está disponible.",
-    limitConflict: "Llegaste al máximo de 100 pagos recurrentes. Da de baja alguno para crear otro.",
     reviewData: "Revisa los datos marcados e inténtalo de nuevo.",
     cancel: "Cancelar",
 

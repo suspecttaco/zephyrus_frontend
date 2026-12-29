@@ -59,6 +59,8 @@ import {
 } from "./loans-investments-model";
 import { LI_MESSAGES, LI_TEXTS } from "./loans-investments-texts";
 import { personOf } from "./person";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 type FieldKey = "lender" | "borrower" | "amount" | "description";
 
@@ -84,6 +86,7 @@ type DialogState = "active-error" | "no-house" | "blocked" | "load-error" | "loa
         SelectFieldComponent,
         SkeletonComponent,
         TextFieldComponent,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -206,6 +209,7 @@ type DialogState = "active-error" | "no-house" | "blocked" | "load-error" | "loa
                                 </div>
                             }
                         </div>
+                        <zx-limit-notice [usage]="limit" />
                     </form>
                 }
             }
@@ -221,7 +225,8 @@ type DialogState = "active-error" | "no-house" | "blocked" | "load-error" | "loa
                         [attr.form]="formId"
                         [loading]="sending()"
                         [loadingLabel]="shared.working"
-                        [blocked]="singleMember()"
+                        [blocked]="singleMember() || limit.full()"
+                        [attr.aria-describedby]="limit.blockedBy()"
                     >
                         {{ texts.submit }}
                     </button>
@@ -313,6 +318,12 @@ export class LoanFormDialogComponent {
     protected readonly lenderOptions = computed<SelectOption[]>(() => this.optionsFor(this.borrowerId()));
     protected readonly borrowerOptions = computed<SelectOption[]>(() => this.optionsFor(this.lenderId()));
 
+    protected readonly limit = limitUsage({
+        resources: ["loans"],
+        groupId: () => this.active.activeId(),
+        writes: true,
+    });
+
     constructor() {
         effect(() => {
             const status = this.active.status();
@@ -386,6 +397,9 @@ export class LoanFormDialogComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
+        if (this.limit.full()) {
+            return;
+        }
         if (this.sending()) {
             return;
         }
@@ -536,6 +550,7 @@ export class LoanFormDialogComponent {
                 this.formError.set(this.texts.unprocessable);
                 void this.refreshMembers(body.groupId);
                 return;
+            case "limited":
             case "throttled":
                 this.formError.set(describeApiError(outcome.error));
                 return;

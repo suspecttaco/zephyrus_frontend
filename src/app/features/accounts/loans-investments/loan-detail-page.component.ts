@@ -522,6 +522,7 @@ export class LoanDetailPageComponent {
                 this.state.reloadPayments(1);
                 return;
             }
+            case "limited":
             case "validation":
             case "throttled":
                 this.notice.set({ variant: "error", text: describeApiError(outcome.error), review: false });

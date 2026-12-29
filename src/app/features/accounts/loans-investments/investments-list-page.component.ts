@@ -25,6 +25,9 @@ import {
     serializeInvestmentListParams,
 } from "./loans-investments-params";
 import { LI_TEXTS } from "./loans-investments-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const MAX_STAGGER = 8;
 
@@ -45,6 +48,8 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
         RouterLink,
         SectionTabsComponent,
         SkeletonComponent,
+        LimitNoticeComponent,
+        CreateLinkComponent,
     ],
     // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo que incluye ese relleno.
     host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
@@ -100,16 +105,15 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
                                 <span>{{ refreshLabel }}</span>
                             </button>
                             @if (ctx().manager) {
-                                <a
-                                    [class]="primaryClasses"
-                                    [routerLink]="investmentLink"
-                                    [relativeTo]="null"
-                                    queryParamsHandling="preserve"
-                                    data-testid="register"
+                                <zx-create-link
+                                    [link]="investmentLink"
+                                    [linkClass]="primaryClasses"
+                                    [blockedBy]="investmentsLimit.blockedBy()"
+                                    testId="register"
                                 >
                                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                                     <span>{{ frame.registerInvestment }}</span>
-                                </a>
+                                </zx-create-link>
                             }
                         </div>
                     }
@@ -146,6 +150,7 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
                         data-testid="roster-error"
                     />
                 }
+                <zx-limit-notice [usage]="investmentsLimit" />
                 <section
                     class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
                     aria-labelledby="investments-list-heading"
@@ -173,13 +178,12 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
                                 [message]="texts.emptyListMessage"
                             >
                                 @if (ctx().manager) {
-                                    <a
-                                        [class]="primaryButton"
-                                        [routerLink]="investmentLink"
-                                        [relativeTo]="null"
-                                        queryParamsHandling="preserve"
-                                        data-testid="empty-register"
-                                        >{{ frame.registerInvestment }}</a
+                                    <zx-create-link
+                                        [link]="investmentLink"
+                                        [linkClass]="primaryButton"
+                                        [blockedBy]="investmentsLimit.blockedBy()"
+                                        testId="empty-register"
+                                        >{{ frame.registerInvestment }}</zx-create-link
                                     >
                                 } @else if (roleReady()) {
                                     <p class="m-0 text-body-md text-on-surface-variant" data-testid="only-admin">
@@ -261,6 +265,12 @@ export class InvestmentsListPageComponent {
     protected readonly params = computed(() => parseInvestmentListParams(this.query()));
     protected readonly ctx = computed(() => contextFor(this.auth, this.directory, this.active.activeId()));
     protected readonly roleReady = computed(() => this.roleState() === "ready");
+
+    protected readonly investmentsLimit = limitUsage({
+        resources: ["investments"],
+        groupId: () => this.active.activeId(),
+        enabled: () => this.ctx().manager,
+    });
 
     constructor() {
         effect(() => {

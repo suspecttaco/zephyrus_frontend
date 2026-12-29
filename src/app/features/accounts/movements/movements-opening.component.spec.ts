@@ -79,7 +79,7 @@ describe("MovementsOpeningComponent", () => {
         expect(link.getAttribute("href")).toContain("modal:compras");
         const row = link.closest("div") as HTMLElement;
         expect(row.classList.contains("max-md:hidden")).toBe(false);
-        expect(row.className).toContain("[&>a]:max-md:w-full");
+        expect(link.className).toContain("max-md:w-full");
     });
 
     it("un lector no ve acciones", () => {

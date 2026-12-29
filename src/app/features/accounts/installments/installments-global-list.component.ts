@@ -43,6 +43,9 @@ import type { InstallmentPurchase, InstallmentListPage } from "./installment-mod
 import { InstallmentsApi } from "./installments-api.service";
 import type { InstallmentsSummaryView } from "./installments-summary";
 import { INSTALLMENT_TEXTS } from "./installments-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const MAX_STAGGER = 6;
 
@@ -58,7 +61,15 @@ const CHIP =
 @Component({
     selector: "zx-installments-global-list",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [EmptyStateComponent, ErrorStateComponent, InstallmentCardComponent, MovementsPagerComponent, RouterLink],
+    imports: [
+        EmptyStateComponent,
+        ErrorStateComponent,
+        InstallmentCardComponent,
+        MovementsPagerComponent,
+        RouterLink,
+        LimitNoticeComponent,
+        CreateLinkComponent,
+    ],
     host: { class: "block" },
     template: `
         <section class="flex flex-col gap-gutter-md" aria-labelledby="installments-all-title">
@@ -101,6 +112,8 @@ const CHIP =
                 </div>
             </div>
 
+            <zx-limit-notice [usage]="purchasesLimit" />
+
             <div
                 class="flex flex-col gap-gutter-md"
                 role="region"
@@ -124,14 +137,13 @@ const CHIP =
                         } @else {
                             <zx-empty-state icon="credit_card" [title]="emptyTitle()" [message]="emptyMessage()">
                                 @if (canWrite() && params().status === "activas") {
-                                    <a
-                                        [class]="primaryClasses"
-                                        [routerLink]="purchaseLink"
-                                        [relativeTo]="null"
-                                        queryParamsHandling="preserve"
+                                    <zx-create-link
+                                        [link]="purchaseLink"
+                                        [linkClass]="primaryClasses"
+                                        [blockedBy]="purchasesLimit.blockedBy()"
                                     >
                                         {{ texts.newPurchase }}
-                                    </a>
+                                    </zx-create-link>
                                 }
                             </zx-empty-state>
                         }
@@ -272,6 +284,12 @@ export class InstallmentsGlobalListComponent {
             : status === "terminadas"
               ? INSTALLMENT_TEXTS.emptyFinishedMessage
               : INSTALLMENT_TEXTS.emptyAllMessage;
+    });
+
+    protected readonly purchasesLimit = limitUsage({
+        noticeId: "limit-notice-purchases",
+        resources: ["installment_purchases"],
+        enabled: () => this.canWrite(),
     });
 
     constructor() {

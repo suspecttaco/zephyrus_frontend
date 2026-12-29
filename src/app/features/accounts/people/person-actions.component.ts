@@ -245,6 +245,7 @@ export class PersonActionsComponent {
             case "conflict":
                 await this.explain(operation);
                 return;
+            case "limited":
             case "invalid":
             case "throttled":
                 this.notice.set(describeApiError(outcome.error));

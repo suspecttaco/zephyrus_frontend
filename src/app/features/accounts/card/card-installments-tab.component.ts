@@ -35,6 +35,9 @@ import { INSTALLMENT_TEXTS } from "../installments/installments-texts";
 import { CardInstallmentItemComponent } from "./card-installment-item.component";
 import { CardListSkeletonComponent } from "./card-list-skeleton.component";
 import { CARD_TEXTS } from "./card-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const MAX_STAGGER = 6;
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -58,6 +61,8 @@ const FILTER_LABELS: Record<StatusFilter, string> = {
         ErrorStateComponent,
         MovementsPagerComponent,
         RouterLink,
+        LimitNoticeComponent,
+        CreateLinkComponent,
     ],
     host: { class: "block" },
     template: `
@@ -93,34 +98,38 @@ const FILTER_LABELS: Record<StatusFilter, string> = {
                         <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                     </a>
                     @if (canWrite()) {
-                        <a
-                            class="inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full bg-primary px-gutter-md font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95"
-                            [class]="focus"
-                            [routerLink]="newPurchaseLink()"
-                            [relativeTo]="null"
-                            queryParamsHandling="preserve"
-                            data-testid="new-purchase"
+                        <zx-create-link
+                            [link]="newPurchaseLink()"
+                            [linkClass]="
+                                focus +
+                                ' inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full bg-primary px-gutter-md font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95'
+                            "
+                            [blockedBy]="purchasesLimit.blockedBy()"
+                            testId="new-purchase"
                         >
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                             <span>{{ texts.newPurchase }}</span>
-                        </a>
+                        </zx-create-link>
                     }
                 </div>
             </div>
 
             @if (canWrite()) {
-                <a
-                    class="inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full bg-primary px-gutter-md font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 md:hidden"
-                    [class]="focus"
-                    [routerLink]="newPurchaseLink()"
-                    [relativeTo]="null"
-                    queryParamsHandling="preserve"
-                    data-testid="new-purchase-compact"
+                <zx-create-link
+                    [link]="newPurchaseLink()"
+                    [linkClass]="
+                        focus +
+                        ' inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full bg-primary px-gutter-md font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 md:hidden'
+                    "
+                    [blockedBy]="purchasesLimit.blockedBy()"
+                    testId="new-purchase-compact"
                 >
                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                     <span>{{ texts.newPurchase }}</span>
-                </a>
+                </zx-create-link>
             }
+            <zx-limit-notice [usage]="purchasesLimit" />
+
             <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
                 <div
                     class="flex items-center gap-gutter-xs"
@@ -157,14 +166,13 @@ const FILTER_LABELS: Record<StatusFilter, string> = {
                     @if (data.data.length === 0) {
                         <zx-empty-state icon="credit_card" [title]="emptyTitle()" [message]="emptyMessage()">
                             @if (canWrite() && params().status === "activas") {
-                                <a
-                                    [class]="primaryClasses"
-                                    [routerLink]="newPurchaseLink()"
-                                    [relativeTo]="null"
-                                    queryParamsHandling="preserve"
+                                <zx-create-link
+                                    [link]="newPurchaseLink()"
+                                    [linkClass]="primaryClasses"
+                                    [blockedBy]="purchasesLimit.blockedBy()"
                                 >
                                     {{ texts.newPurchase }}
-                                </a>
+                                </zx-create-link>
                             }
                         </zx-empty-state>
                     } @else {
@@ -280,6 +288,11 @@ export class CardInstallmentsTabComponent {
             : status === "terminadas"
               ? INSTALLMENT_TEXTS.emptyFinishedMessage
               : INSTALLMENT_TEXTS.emptyAllMessage;
+    });
+
+    protected readonly purchasesLimit = limitUsage({
+        resources: ["installment_purchases"],
+        enabled: () => this.canWrite(),
     });
 
     constructor() {

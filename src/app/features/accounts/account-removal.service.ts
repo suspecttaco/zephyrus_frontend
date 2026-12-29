@@ -1,5 +1,5 @@
 import { Injectable, inject } from "@angular/core";
-import { ApiError, describeApiError } from "@app/core/api";
+import { ApiError, describeApiError, isLimitRejection } from "@app/core/api";
 import { ConfirmDialogService, ModalOutcome, ToastService } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { AccountsApi } from "./accounts-api.service";
@@ -37,7 +37,7 @@ export class AccountRemoval {
                 return "gone";
             }
             const message =
-                error instanceof ApiError && error.status === 409
+                error instanceof ApiError && error.status === 409 && !isLimitRejection(error)
                     ? ACCOUNT_TEXTS.deleteBlocked(account.name)
                     : describeApiError(error);
             this.toasts.show({ variant: "error", message });

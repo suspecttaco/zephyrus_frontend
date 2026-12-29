@@ -57,6 +57,9 @@ import {
 } from "./recurring-params";
 import { RecurringSkeletonComponent } from "./recurring-skeleton.component";
 import { RECURRING_TEXTS } from "./recurring-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const SORT_QUERY: Record<RecurringParams["sort"], Pick<ListQuery, "sortBy" | "order">> = {
     nombre: { sortBy: "name", order: "asc" },
@@ -88,6 +91,8 @@ const NEW_PAYMENT = `inline-flex min-h-11 shrink-0 items-center justify-center g
         RecurringFiltersComponent,
         RecurringSkeletonComponent,
         RouterLink,
+        LimitNoticeComponent,
+        CreateLinkComponent,
     ],
     // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el max-w-6xl que incluye ese relleno.
     host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
@@ -125,21 +130,21 @@ const NEW_PAYMENT = `inline-flex min-h-11 shrink-0 items-center justify-center g
                         </p>
                     </div>
                     @if (canWrite()) {
-                        <a
-                            [class]="newPaymentClass"
-                            class="max-md:hidden"
-                            [routerLink]="newLink"
-                            [relativeTo]="null"
-                            queryParamsHandling="preserve"
-                            data-testid="new-payment"
+                        <zx-create-link
+                            [link]="newLink"
+                            [linkClass]="newPaymentClass + ' max-md:hidden'"
+                            [blockedBy]="paymentsLimit.blockedBy()"
+                            testId="new-payment"
                         >
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                             <span>{{ texts.newPayment }}</span>
-                        </a>
+                        </zx-create-link>
                     }
                 </div>
                 <zx-payments-tabs active="recurrentes" />
             </section>
+
+            <zx-limit-notice [usage]="paymentsLimit" />
 
             <div
                 id="payments-panel"
@@ -227,13 +232,12 @@ const NEW_PAYMENT = `inline-flex min-h-11 shrink-0 items-center justify-center g
                                         [message]="canWrite() ? texts.emptyMessage : texts.emptyReaderMessage"
                                     >
                                         @if (canWrite()) {
-                                            <a
-                                                [class]="newPaymentClass"
-                                                [routerLink]="newLink"
-                                                [relativeTo]="null"
-                                                queryParamsHandling="preserve"
-                                                data-testid="new-payment-empty"
-                                                >{{ texts.newPayment }}</a
+                                            <zx-create-link
+                                                [link]="newLink"
+                                                [linkClass]="newPaymentClass"
+                                                [blockedBy]="paymentsLimit.blockedBy()"
+                                                testId="new-payment-empty"
+                                                >{{ texts.newPayment }}</zx-create-link
                                             >
                                         }
                                     </zx-empty-state>
@@ -340,6 +344,11 @@ export class RecurringListPageComponent {
         return JSON.stringify([view === "pagos", page, frequency, accountId, category, sort]);
     });
 
+    protected readonly paymentsLimit = limitUsage({
+        resources: ["recurring_payments"],
+        enabled: () => this.canWrite(),
+    });
+
     constructor() {
         effect((onCleanup) => {
             const canWrite = this.canWrite();
@@ -354,6 +363,7 @@ export class RecurringListPageComponent {
                                   label: RECURRING_TEXTS.newPaymentShort,
                                   icon: "add",
                                   link: this.newLink,
+                                  blockedBy: this.paymentsLimit.blockedBy() ?? undefined,
                               },
                           }
                         : {}),

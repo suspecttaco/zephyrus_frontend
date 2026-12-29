@@ -71,6 +71,8 @@ import { PeopleMutations, type DebtOutcome } from "./people-mutations.service";
 import { parseFormParams } from "./people-params";
 import { PEOPLE_MESSAGES, PEOPLE_TEXTS } from "./people-texts";
 import { PurchaseSourcePickerComponent } from "./purchase-source-picker.component";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 interface FormModel {
     contactId: string;
@@ -130,6 +132,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
         SelectFieldComponent,
         SkeletonComponent,
         TextFieldComponent,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -406,6 +409,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                                 </div>
                             }
                         }
+                        <zx-limit-notice [usage]="limit" />
                     </form>
                 }
             }
@@ -426,7 +430,8 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         [attr.form]="formId"
                         [loading]="debtForm().submitting()"
                         [loadingLabel]="texts.submitting"
-                        [blocked]="!hasCollectionAccount()"
+                        [blocked]="!hasCollectionAccount() || limit.full()"
+                        [attr.aria-describedby]="limit.blockedBy()"
                     >
                         {{ texts.submit }}
                     </button>
@@ -534,6 +539,11 @@ export class PersonalDebtFormDialogComponent {
         validate(path.date, () => this.issue("date"));
     });
 
+    protected readonly limit = limitUsage({
+        resources: ["personal_debts"],
+        writes: true,
+    });
+
     constructor() {
         inject(DestroyRef).onDestroy(() => {
             this.mutations.forget(this.scope);
@@ -632,6 +642,9 @@ export class PersonalDebtFormDialogComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
+        if (this.limit.full()) {
+            return;
+        }
         if (this.sending || this.finished) {
             return;
         }
@@ -801,6 +814,7 @@ export class PersonalDebtFormDialogComponent {
                 this.formError.set(UNPROCESSABLE[type]);
                 void this.refreshLists();
                 return undefined;
+            case "limited":
             case "throttled":
                 this.formError.set(describeApiError(outcome.error));
                 return undefined;

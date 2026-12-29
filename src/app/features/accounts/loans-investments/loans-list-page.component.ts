@@ -31,6 +31,9 @@ import {
     type LoanParticipationParam,
     type LoanStateParam,
 } from "./loans-investments-params";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const MAX_STAGGER = 8;
 
@@ -52,6 +55,8 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
         RouterLink,
         SectionTabsComponent,
         SkeletonComponent,
+        LimitNoticeComponent,
+        CreateLinkComponent,
     ],
     // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo que incluye ese relleno.
     host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
@@ -107,16 +112,15 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
                                 <span>{{ refreshLabel }}</span>
                             </button>
                             @if (ctx().canWrite) {
-                                <a
-                                    [class]="primaryClasses"
-                                    [routerLink]="loanLink"
-                                    [relativeTo]="null"
-                                    queryParamsHandling="preserve"
-                                    data-testid="register"
+                                <zx-create-link
+                                    [link]="loanLink"
+                                    [linkClass]="primaryClasses"
+                                    [blockedBy]="loansLimit.blockedBy()"
+                                    testId="register"
                                 >
                                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                                     <span>{{ frame.registerLoan }}</span>
-                                </a>
+                                </zx-create-link>
                             }
                         </div>
                     }
@@ -153,6 +157,7 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
                         data-testid="roster-error"
                     />
                 }
+                <zx-limit-notice [usage]="loansLimit" />
                 <section
                     class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
                     aria-labelledby="loans-list-heading"
@@ -207,12 +212,11 @@ const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-9
                                     [message]="texts.emptyListMessage"
                                 >
                                     @if (ctx().canWrite) {
-                                        <a
-                                            [class]="primaryButton"
-                                            [routerLink]="loanLink"
-                                            [relativeTo]="null"
-                                            queryParamsHandling="preserve"
-                                            >{{ frame.registerLoan }}</a
+                                        <zx-create-link
+                                            [link]="loanLink"
+                                            [linkClass]="primaryButton"
+                                            [blockedBy]="loansLimit.blockedBy()"
+                                            >{{ frame.registerLoan }}</zx-create-link
                                         >
                                     }
                                 </zx-empty-state>
@@ -303,6 +307,12 @@ export class LoansListPageComponent {
     protected readonly filtered = computed(
         () => this.params().state !== "activos" || this.params().participation !== "todos",
     );
+
+    protected readonly loansLimit = limitUsage({
+        resources: ["loans"],
+        groupId: () => this.active.activeId(),
+        enabled: () => this.ctx().canWrite,
+    });
 
     constructor() {
         effect(() => {

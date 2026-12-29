@@ -53,6 +53,9 @@ import {
 } from "./people-params";
 import { PEOPLE_TEXTS } from "./people-texts";
 import { ARCHIVE_REASON_ID, PersonActionsComponent, type PersonActed } from "./person-actions.component";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const BACK_LINK =
     "inline-flex min-h-10 w-fit items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant transition duration-state-change hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -90,6 +93,8 @@ const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").t
         RouterLink,
         SkeletonComponent,
         ValueFlashDirective,
+        LimitNoticeComponent,
+        CreateLinkComponent,
     ],
     // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo (`max-w-6xl`) que incluye ese relleno.
     host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
@@ -152,18 +157,17 @@ const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").t
                                 [attr.aria-label]="texts.actions"
                             >
                                 @if (!contact.archived) {
-                                    <a
-                                        [class]="primaryClasses"
-                                        [routerLink]="debtLink(contact.id)"
-                                        [relativeTo]="null"
-                                        queryParamsHandling="preserve"
-                                        data-testid="register-debt"
+                                    <zx-create-link
+                                        [link]="debtLink(contact.id)"
+                                        [linkClass]="primaryClasses"
+                                        [blockedBy]="debtsLimit.blockedBy()"
+                                        testId="register-debt"
                                     >
                                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
                                             >add</span
                                         >
                                         <span>{{ registerLabel }}</span>
-                                    </a>
+                                    </zx-create-link>
                                     <a
                                         [class]="outlineClasses"
                                         [routerLink]="editLink(contact.id)"
@@ -182,6 +186,9 @@ const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").t
                             </div>
                         }
                     </div>
+                    @if (!contact.archived) {
+                        <zx-limit-notice [usage]="debtsLimit" />
+                    }
                     @if (canWrite() && !contact.archived && (blockedCount() > 0 || history())) {
                         <div class="flex flex-col gap-1 border-t border-outline-variant pt-gutter-sm">
                             @if (blockedCount() > 0) {
@@ -448,6 +455,11 @@ export class PersonDetailPageComponent {
     protected readonly totalDebts = computed(() => {
         const state = this.params().state === "todas" ? this.debts.state() : this.allDebts.state();
         return state.status === "ready" ? (state.data?.total ?? null) : null;
+    });
+
+    protected readonly debtsLimit = limitUsage({
+        resources: ["personal_debts"],
+        enabled: () => this.canWrite(),
     });
 
     constructor() {

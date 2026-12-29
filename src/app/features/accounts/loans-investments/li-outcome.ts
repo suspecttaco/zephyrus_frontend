@@ -1,7 +1,8 @@
-import { ApiError, isFundsErrorCode } from "@app/core/api";
+import { ApiError, isFundsErrorCode, isLimitRejection, type LimitedFailure } from "@app/core/api";
 import { firstValueFrom, type Observable } from "rxjs";
 
 export type LiFailure =
+    | LimitedFailure
     | { kind: "funds"; error: ApiError }
     | { kind: "forbidden" }
     | { kind: "conflict" }
@@ -16,6 +17,9 @@ export type LiOutcome<T> = { kind: "ok"; value: T } | LiFailure;
 export function classify(error: unknown): LiFailure {
     if (!(error instanceof ApiError)) {
         return { kind: "unknown", error };
+    }
+    if (isLimitRejection(error)) {
+        return { kind: "limited", error };
     }
     if (isFundsErrorCode(error.code)) {
         return { kind: "funds", error };

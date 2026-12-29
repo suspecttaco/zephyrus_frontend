@@ -63,6 +63,8 @@ import {
 } from "./recurring-model";
 import { isPaymentId } from "./recurring-params";
 import { RECURRING_MESSAGES, RECURRING_TEXTS } from "./recurring-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 const FREQUENCY_OPTIONS: SegmentedOption[] = FREQUENCIES.map((value) => ({
     value,
@@ -110,6 +112,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
         SegmentedControlComponent,
         SelectFieldComponent,
         TextFieldComponent,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -247,6 +250,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         [incrementLabel]="texts.processingUp"
                         [formField]="paymentForm.processingDays"
                     />
+                    <zx-limit-notice [usage]="limit" />
                 </form>
             }
             @if (showForm()) {
@@ -261,6 +265,8 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         [attr.form]="formId"
                         [loading]="paymentForm().submitting()"
                         [loadingLabel]="texts.saving"
+                        [blocked]="limit.full()"
+                        [attr.aria-describedby]="limit.blockedBy()"
                     >
                         {{ editing ? texts.saveChanges : texts.create }}
                     </button>
@@ -356,6 +362,12 @@ export class RecurringFormDialogComponent {
     // El primer pintado no anima: solo los cambios de frecuencia posteriores.
     protected readonly panelClass = computed(() => paneClass(this.animate() ? "forward" : null));
 
+    protected readonly limit = limitUsage({
+        resources: ["recurring_payments"],
+        enabled: () => !this.editing,
+        writes: true,
+    });
+
     constructor() {
         effect(() => {
             const value = this.model();
@@ -438,6 +450,9 @@ export class RecurringFormDialogComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
+        if (this.limit.full()) {
+            return;
+        }
         this.formError.set(null);
         const succeeded = await submit(this.paymentForm, {
             action: async () => this.send(),
@@ -496,10 +511,6 @@ export class RecurringFormDialogComponent {
         if (error.status === 404) {
             this.formError.set(RECURRING_TEXTS.gone);
             void this.refreshAccounts();
-            return undefined;
-        }
-        if (error.status === 409 && error.code === "conflict" && !this.editing) {
-            this.formError.set(RECURRING_TEXTS.limitConflict);
             return undefined;
         }
         if (error.status === 400 && error.details.length > 0) {

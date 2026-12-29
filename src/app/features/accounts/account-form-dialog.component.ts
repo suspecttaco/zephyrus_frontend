@@ -12,7 +12,7 @@ import {
 } from "@angular/core";
 import { DIALOG_DATA } from "@angular/cdk/dialog";
 import { disabled, form, FormField, submit, validate, type FieldTree } from "@angular/forms/signals";
-import { ApiError, describeApiError } from "@app/core/api";
+import { ApiError, describeApiError, isLimitRejection } from "@app/core/api";
 import {
     AlertComponent,
     bindServerErrors,
@@ -52,6 +52,8 @@ import {
 } from "./account-model";
 import { AccountsApi } from "./accounts-api.service";
 import { ACCOUNT_MESSAGES, ACCOUNT_TEXTS } from "./accounts-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 const TYPE_OPTIONS: SegmentedOption[] = (["DEBIT", "CREDIT", "CASH"] as const).map((value) => ({
     value,
@@ -79,6 +81,7 @@ function presetType(value: string | null): AccountType {
         SegmentedControlComponent,
         SkeletonComponent,
         TextFieldComponent,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -165,6 +168,7 @@ function presetType(value: string | null): AccountType {
                             </div>
                         }
                     </div>
+                    <zx-limit-notice [usage]="limit" />
                 </form>
             }
             @if (ready()) {
@@ -176,9 +180,10 @@ function presetType(value: string | null): AccountType {
                         zxButton
                         type="submit"
                         [attr.form]="formId"
-                        [blocked]="isEdit && !dirty()"
+                        [blocked]="(isEdit && !dirty()) || limit.full()"
                         [loading]="accountForm().submitting()"
                         [loadingLabel]="isEdit ? texts.saving : texts.creating"
+                        [attr.aria-describedby]="limit.blockedBy()"
                     >
                         {{ isEdit ? texts.save : texts.create }}
                     </button>
@@ -258,6 +263,12 @@ export class AccountFormDialogComponent {
         return JSON.stringify(this.model()) !== JSON.stringify(this.initial);
     });
 
+    protected readonly limit = limitUsage({
+        resources: ["accounts"],
+        enabled: () => !this.isEdit,
+        writes: true,
+    });
+
     constructor() {
         let seen = false;
         effect(() => {
@@ -303,6 +314,9 @@ export class AccountFormDialogComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
+        if (this.limit.full()) {
+            return;
+        }
         if (this.isEdit && !this.dirty()) {
             return;
         }
@@ -338,7 +352,7 @@ export class AccountFormDialogComponent {
     }
 
     private handleError(error: unknown, body: object, original: Account | null) {
-        if (!(error instanceof ApiError)) {
+        if (!(error instanceof ApiError) || isLimitRejection(error)) {
             this.formError.set(describeApiError(error));
             return undefined;
         }

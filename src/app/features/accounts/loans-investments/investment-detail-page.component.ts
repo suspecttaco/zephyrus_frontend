@@ -665,6 +665,7 @@ export class InvestmentDetailPageComponent {
                     this.directory.requestRosters([groupId]);
                 }
                 return;
+            case "limited":
             case "validation":
             case "throttled":
                 this.notice.set({ variant: "error", text: describeApiError(outcome.error), review: false });

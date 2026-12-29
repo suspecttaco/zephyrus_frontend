@@ -1,4 +1,5 @@
 import { provideHttpClient, withInterceptors, type HttpInterceptorFn } from "@angular/common/http";
+import { silenceLimits } from "../../../testing/limits-stub";
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
 import { signal, type Type } from "@angular/core";
 import { DIALOG_DATA } from "@angular/cdk/dialog";
@@ -346,6 +347,7 @@ export const toastMessages = () =>
 export function resetBody(): void {
     document.body.replaceChildren();
     TestBed.resetTestingModule();
+    silenceLimits();
 }
 
 export function pick(env: Mounted, name: string): void {

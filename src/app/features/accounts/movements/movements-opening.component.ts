@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { modalLink } from "@app/shared";
 import { MOVEMENT_TEXTS } from "./movements-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const PRIMARY =
     "inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full bg-primary px-gutter-md py-gutter-sm font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
@@ -11,7 +13,7 @@ const SECONDARY =
 @Component({
     selector: "zx-movements-opening",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [RouterLink],
+    imports: [RouterLink, CreateLinkComponent],
     host: { class: "block" },
     template: `
         <section
@@ -60,19 +62,16 @@ const SECONDARY =
                             </a>
                         </div>
                     } @else {
-                        <div
-                            class="flex shrink-0 flex-wrap items-center gap-gutter-sm [&>a]:max-md:w-full [&>a]:max-md:justify-center"
-                        >
-                            <a
-                                [class]="primary"
-                                [routerLink]="purchaseLink"
-                                [relativeTo]="null"
-                                queryParamsHandling="preserve"
-                                data-testid="new-purchase"
+                        <div class="flex shrink-0 flex-wrap items-center gap-gutter-sm">
+                            <zx-create-link
+                                [link]="purchaseLink"
+                                [linkClass]="primary + ' max-md:w-full max-md:justify-center'"
+                                [blockedBy]="purchasesLimit.blockedBy()"
+                                testId="new-purchase"
                             >
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                                 {{ texts.newInstallmentPurchase }}
-                            </a>
+                            </zx-create-link>
                         </div>
                     }
                 }
@@ -92,4 +91,9 @@ export class MovementsOpeningComponent {
     protected readonly registerLink = modalLink("movimiento", "nuevo");
     protected readonly transferLink = modalLink("movimiento", "nuevo", { tipo: "TRANSFERENCIA" });
     protected readonly purchaseLink = modalLink("compras", "nueva");
+    protected readonly purchasesLimit = limitUsage({
+        noticeId: "limit-notice-purchases",
+        resources: ["installment_purchases"],
+        enabled: () => this.canWrite() && this.tab() === "plazos",
+    });
 }

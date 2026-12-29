@@ -487,6 +487,7 @@ export class DebtDetailPageComponent {
             case "conflict":
                 await this.explain("collect", before, request.amountInCents);
                 return;
+            case "limited":
             case "invalid":
             case "throttled":
                 this.notice.set({ variant: "error", text: describeApiError(outcome.error) });
@@ -519,6 +520,7 @@ export class DebtDetailPageComponent {
             case "conflict":
                 await this.explain("cancel", before);
                 return;
+            case "limited":
             case "invalid":
             case "throttled":
                 this.notice.set({ variant: "error", text: describeApiError(outcome.error) });

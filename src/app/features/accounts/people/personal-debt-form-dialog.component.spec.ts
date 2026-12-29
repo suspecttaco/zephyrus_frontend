@@ -442,12 +442,12 @@ describe("diálogo de deuda personal: errores e idempotencia", () => {
         expect(valueOf(env, "Contacto")).toBe("");
     });
 
-    it("el 409 de un gasto nuevo menciona el límite de deudas abiertas", async () => {
+    it("el 409 de un gasto nuevo no se presenta como tope", async () => {
         const env = await open("", {}, sources);
         fillExpense(env);
         byId(env, "submit")?.click();
         await serve(env, creating({ fail: 409, code: "conflict" }));
-        expect(text(byId(env, "form-error-panel"))).toContain("límite de 500 deudas abiertas");
+        expect(text(byId(env, "form-error-panel"))).toContain("los datos cambiaron");
     });
 
     it("un 422 del gasto nuevo explica los dos motivos", async () => {
@@ -527,5 +527,19 @@ describe("diálogo de deuda personal: errores e idempotencia", () => {
     it("elegir la persona de la URL la deja seleccionada", async () => {
         const env = await open(`persona=${LUIS_ID}`, {}, sources);
         expect(valueOf(env, "Contacto")).toBe(LUIS_ID);
+    });
+});
+
+describe("diálogo de deuda personal: topes (F66)", () => {
+    it("el tope no quita el contacto elegido ni se toma por resultado desconocido", async () => {
+        const env = await open("", {}, sources);
+        fillExpense(env);
+        const chosen = valueOf(env, "Contacto");
+        byId(env, "submit")?.click();
+        const seen = await serve(env, creating({ fail: 409, code: "limit_reached" }));
+        expect(text(byId(env, "form-error-panel"))).toContain("Llegaste a un límite de la aplicación.");
+        expect(valueOf(env, "Contacto")).toBe(chosen);
+        expect(seen.filter((item) => item.method === "GET" && item.path === "/contactos")).toHaveLength(0);
+        expect(env.complete).not.toHaveBeenCalled();
     });
 });

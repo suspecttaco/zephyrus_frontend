@@ -280,6 +280,22 @@ describe("acciones de contacto", () => {
         expect(text(byId(env, "person-notice"))).toContain("tiene 1 deuda abierta");
     });
 
+    it("un tope al restaurar lo explica y no habla de un nombre repetido", async () => {
+        const env = await open(`/contactos/${ARCHIVED_ID}`, {}, (request) =>
+            request.request.url.endsWith("/deudas-personales") ? { body: debtPage([]) } : undefined,
+        );
+        byId(env, "restore-person")?.click();
+        await serve(env, (request) =>
+            request.request.url.endsWith("/restaurar")
+                ? { fail: 409, code: "limit_reached" }
+                : request.request.url.endsWith("/deudas-personales")
+                  ? { body: debtPage([]) }
+                  : undefined,
+        );
+        expect(text(byId(env, "person-notice"))).toContain("Llegaste a un límite de la aplicación.");
+        expect(text(env.el)).not.toContain("con ese nombre o correo");
+    });
+
     it("una persona sin historial se elimina con diálogo destructivo y vuelve a la lista", async () => {
         const env = await open(`/contactos/${ANA_ID}`, {}, (request) =>
             request.request.url.endsWith("/deudas-personales") ? { body: debtPage([]) } : undefined,

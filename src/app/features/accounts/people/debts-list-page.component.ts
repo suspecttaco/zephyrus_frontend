@@ -11,7 +11,7 @@ import {
     type AnimationCallbackEvent,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import {
@@ -38,6 +38,8 @@ import {
     type DebtStateParam,
 } from "./people-params";
 import { PEOPLE_TEXTS } from "./people-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const MAX_STAGGER = 8;
 const CHIP =
@@ -56,7 +58,7 @@ const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface-vari
         ErrorStateComponent,
         MovementsPagerComponent,
         PeopleDebtsSkeletonComponent,
-        RouterLink,
+        CreateLinkComponent,
     ],
     host: { class: "block min-w-0" },
     template: `
@@ -165,13 +167,12 @@ const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface-vari
                     } @else {
                         <zx-empty-state icon="request_quote" [title]="texts.emptyTitle" [message]="texts.emptyMessage">
                             @if (canWrite()) {
-                                <a
-                                    [class]="primaryClasses"
-                                    [routerLink]="debtLink"
-                                    [relativeTo]="null"
-                                    queryParamsHandling="preserve"
-                                    data-testid="empty-register-debt"
-                                    >{{ registerLabel }}</a
+                                <zx-create-link
+                                    [link]="debtLink"
+                                    [linkClass]="primaryClasses"
+                                    [blockedBy]="debtsLimit.blockedBy()"
+                                    testId="empty-register-debt"
+                                    >{{ registerLabel }}</zx-create-link
                                 >
                             }
                         </zx-empty-state>
@@ -251,6 +252,12 @@ export class DebtsListPageComponent {
         { value: "", label: PEOPLE_TEXTS.debts.allPeople },
         ...(this.state.people.state().data ?? []).map((person) => ({ value: person.id, label: person.name })),
     ]);
+
+    protected readonly debtsLimit = limitUsage({
+        noticeId: "limit-notice-personal-debts",
+        resources: ["personal_debts"],
+        enabled: () => this.canWrite(),
+    });
 
     constructor() {
         effect(() => {

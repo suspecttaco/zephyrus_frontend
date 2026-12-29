@@ -219,3 +219,18 @@ describe("edición de contacto", () => {
         expect(allById(env, "submit")).toHaveLength(1);
     });
 });
+
+describe("alta de contacto: topes (F66)", () => {
+    it("el tope no se presenta como «ya tienes un contacto» y conserva lo escrito", async () => {
+        const env = await open();
+        fill(env, "Nombre", "Luis");
+        submit(env);
+        await serve(env, (request) =>
+            request.request.method === "POST" ? { fail: 409, code: "limit_reached" } : undefined,
+        );
+        expect(text(byId(env, "form-error-panel"))).toContain("Llegaste a un límite de la aplicación.");
+        expect(text(env.el)).not.toContain("Ya tienes un contacto");
+        expect(valueOf(env, "Nombre")).toBe("Luis");
+        expect(env.complete).not.toHaveBeenCalled();
+    });
+});

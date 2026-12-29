@@ -11,7 +11,7 @@ import {
     viewChildren,
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import {
     buttonClasses,
@@ -27,6 +27,8 @@ import { PeopleListState } from "./people-list-state.service";
 import { clampPage, cleanSearch, parseListParams, serializeListParams, type ListParams } from "./people-params";
 import { PEOPLE_TEXTS } from "./people-texts";
 import { PersonRowComponent, type SummaryStatus } from "./person-row.component";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const MAX_STAGGER = 8;
 const SEARCH_DELAY_MS = 300;
@@ -46,7 +48,7 @@ const SEARCH =
         MovementsPagerComponent,
         PeopleDebtsSkeletonComponent,
         PersonRowComponent,
-        RouterLink,
+        CreateLinkComponent,
     ],
     host: { class: "block min-w-0" },
     template: `
@@ -128,13 +130,12 @@ const SEARCH =
                     } @else {
                         <zx-empty-state icon="group" [title]="texts.emptyTitle" [message]="texts.emptyMessage">
                             @if (canWrite()) {
-                                <a
-                                    [class]="primaryClasses"
-                                    [routerLink]="contactLink"
-                                    [relativeTo]="null"
-                                    queryParamsHandling="preserve"
-                                    data-testid="empty-add-person"
-                                    >{{ addLabel }}</a
+                                <zx-create-link
+                                    [link]="contactLink"
+                                    [linkClass]="primaryClasses"
+                                    [blockedBy]="contactsLimit.blockedBy()"
+                                    testId="empty-add-person"
+                                    >{{ addLabel }}</zx-create-link
                                 >
                             }
                         </zx-empty-state>
@@ -208,6 +209,12 @@ export class PeopleListPageComponent {
     });
 
     private seenRefreshes = this.overview.refreshes();
+
+    protected readonly contactsLimit = limitUsage({
+        noticeId: "limit-notice-contacts",
+        resources: ["contacts_total", "contacts_active"],
+        enabled: () => this.canWrite(),
+    });
 
     constructor() {
         inject(DestroyRef).onDestroy(() => {

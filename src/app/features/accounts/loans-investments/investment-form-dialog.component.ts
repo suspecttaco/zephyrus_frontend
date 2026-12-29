@@ -39,6 +39,8 @@ import { InvestmentMutations } from "./investments-mutations.service";
 import type { LiOutcome } from "./li-outcome";
 import { buildInvestmentBody, validateInvestmentForm, type Investment } from "./loans-investments-model";
 import { LI_MESSAGES, LI_TEXTS } from "./loans-investments-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 type FieldKey = "name" | "rate";
 
@@ -58,6 +60,7 @@ type DialogState = "active-error" | "no-house" | "blocked" | "roster-error" | "l
         RouterLink,
         SkeletonComponent,
         TextFieldComponent,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -153,6 +156,7 @@ type DialogState = "active-error" | "no-house" | "blocked" | "roster-error" | "l
                                 </div>
                             }
                         </div>
+                        <zx-limit-notice [usage]="limit" />
                     </form>
                 }
             }
@@ -169,6 +173,8 @@ type DialogState = "active-error" | "no-house" | "blocked" | "roster-error" | "l
                         [attr.form]="formId"
                         [loading]="sending()"
                         [loadingLabel]="shared.working"
+                        [blocked]="limit.full()"
+                        [attr.aria-describedby]="limit.blockedBy()"
                     >
                         {{ texts.submit }}
                     </button>
@@ -233,6 +239,12 @@ export class InvestmentFormDialogComponent {
     });
     private readonly errors = computed(() => (this.attempted() ? validateInvestmentForm(this.draft()) : {}));
 
+    protected readonly limit = limitUsage({
+        resources: ["investments"],
+        groupId: () => this.active.activeId(),
+        writes: true,
+    });
+
     constructor() {
         effect(() => {
             const id = this.active.activeId();
@@ -292,6 +304,9 @@ export class InvestmentFormDialogComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
+        if (this.limit.full()) {
+            return;
+        }
         if (this.sending()) {
             return;
         }
@@ -341,6 +356,7 @@ export class InvestmentFormDialogComponent {
             case "forbidden":
                 this.formError.set(this.texts.forbidden);
                 return;
+            case "limited":
             case "throttled":
                 this.formError.set(describeApiError(outcome.error));
                 return;

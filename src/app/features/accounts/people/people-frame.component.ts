@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { NavigationEnd, Router, RouterLink, RouterOutlet, type Params } from "@angular/router";
+import { NavigationEnd, Router, RouterOutlet, type Params } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { AlertComponent, SectionTabsComponent, type SectionTab, modalLink } from "@app/shared";
 import { filter, map } from "rxjs";
@@ -8,6 +8,9 @@ import { canWritePeople } from "./people-model";
 import { PeopleOverview } from "./people-overview.service";
 import { PeopleSummaryComponent } from "./people-summary.component";
 import { PEOPLE_TEXTS } from "./people-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 type Tab = "people" | "debts";
 
@@ -25,7 +28,14 @@ function tabOf(url: string): Tab {
 @Component({
     selector: "zx-people-frame",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AlertComponent, PeopleSummaryComponent, RouterLink, RouterOutlet, SectionTabsComponent],
+    imports: [
+        AlertComponent,
+        PeopleSummaryComponent,
+        RouterOutlet,
+        SectionTabsComponent,
+        LimitNoticeComponent,
+        CreateLinkComponent,
+    ],
     // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el ancho máximo que incluye ese relleno.
     host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
     template: `
@@ -67,28 +77,26 @@ function tabOf(url: string): Tab {
                             <span>{{ texts.refresh }}</span>
                         </button>
                         @if (canWrite() && tab() === "people") {
-                            <a
-                                [class]="primaryClasses"
-                                [routerLink]="contactLink"
-                                [relativeTo]="null"
-                                queryParamsHandling="preserve"
-                                data-testid="add-person"
+                            <zx-create-link
+                                [link]="contactLink"
+                                [linkClass]="primaryClasses"
+                                [blockedBy]="contactsLimit.blockedBy()"
+                                testId="add-person"
                             >
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
                                 <span>{{ texts.addPerson }}</span>
-                            </a>
+                            </zx-create-link>
                         }
                         @if (canWrite() && tab() === "debts") {
-                            <a
-                                [class]="primaryClasses"
-                                [routerLink]="debtLink"
-                                [relativeTo]="null"
-                                queryParamsHandling="preserve"
-                                data-testid="register-debt"
+                            <zx-create-link
+                                [link]="debtLink"
+                                [linkClass]="primaryClasses"
+                                [blockedBy]="debtsLimit.blockedBy()"
+                                testId="register-debt"
                             >
                                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                                 <span>{{ texts.registerDebt }}</span>
-                            </a>
+                            </zx-create-link>
                         }
                     </div>
                 </div>
@@ -119,6 +127,12 @@ function tabOf(url: string): Tab {
                     </div>
                 }
             </div>
+
+            @if (tab() === "people") {
+                <zx-limit-notice [usage]="contactsLimit" />
+            } @else {
+                <zx-limit-notice [usage]="debtsLimit" />
+            }
 
             <zx-people-summary [state]="overview.summary.state()" (retry)="overview.load()" />
             <div role="tabpanel" [id]="panelId" tabindex="-1" [attr.aria-labelledby]="tabPrefix + '-' + tab()">
@@ -160,6 +174,17 @@ export class PeopleFrameComponent {
     protected readonly busy = computed(() => this.overview.summary.loading());
     protected readonly title = computed(() => (this.tab() === "people" ? PEOPLE_TEXTS.title : PEOPLE_TEXTS.debtsTitle));
     protected readonly help = computed(() => (this.tab() === "people" ? PEOPLE_TEXTS.help : PEOPLE_TEXTS.debtsHelp));
+
+    protected readonly contactsLimit = limitUsage({
+        noticeId: "limit-notice-contacts",
+        resources: ["contacts_total", "contacts_active"],
+        enabled: () => this.canWrite() && this.tab() === "people",
+    });
+    protected readonly debtsLimit = limitUsage({
+        noticeId: "limit-notice-personal-debts",
+        resources: ["personal_debts"],
+        enabled: () => this.canWrite() && this.tab() === "debts",
+    });
 
     constructor() {
         this.overview.load();

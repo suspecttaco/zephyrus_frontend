@@ -1,5 +1,11 @@
 import { Injectable, inject, signal } from "@angular/core";
-import { ApiError, describeApiError, groupFieldErrors, translateValidationMessage } from "@app/core/api";
+import {
+    ApiError,
+    describeApiError,
+    groupFieldErrors,
+    translateValidationMessage,
+    isLimitRejection,
+} from "@app/core/api";
 import { ConfirmDialogService, formatMoney, ToastService } from "@app/shared";
 import { firstValueFrom, type Observable } from "rxjs";
 import {
@@ -130,7 +136,7 @@ export class InstallmentActions {
         if (error instanceof ApiError && error.status === 400 && groupFieldErrors(error).has("postedDate")) {
             return { kind: "invalid" };
         }
-        if (error instanceof ApiError && error.status === 409) {
+        if (error instanceof ApiError && error.status === 409 && !isLimitRejection(error)) {
             const reason = groupFieldErrors(error).get("installmentPurchase")?.[0] ?? "";
             const message = RESCHEDULE_CONFLICTS[reason] ?? describeApiError(error);
             const current = await this.reload(id);
@@ -168,7 +174,7 @@ export class InstallmentActions {
             this.toasts.show({ variant: "warning", message: INSTALLMENT_TEXTS.purchaseGone });
             return { kind: "gone" };
         }
-        if (error instanceof ApiError && error.status === 409) {
+        if (error instanceof ApiError && error.status === 409 && !isLimitRejection(error)) {
             const current = await this.reload(id);
             if (current === "gone") {
                 this.toasts.show({ variant: "warning", message: INSTALLMENT_TEXTS.purchaseGone });
@@ -189,7 +195,7 @@ export class InstallmentActions {
             this.toasts.show({ variant: "warning", message: INSTALLMENT_TEXTS.purchaseGone });
             return { kind: "gone" };
         }
-        if (error instanceof ApiError && error.status === 409) {
+        if (error instanceof ApiError && error.status === 409 && !isLimitRejection(error)) {
             const current = await this.reload(id);
             if (current === "gone") {
                 this.toasts.show({ variant: "warning", message: INSTALLMENT_TEXTS.purchaseGone });

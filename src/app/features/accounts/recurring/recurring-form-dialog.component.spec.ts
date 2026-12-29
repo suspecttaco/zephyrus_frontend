@@ -320,11 +320,13 @@ describe("RecurringFormDialogComponent: nuevo pago recurrente", () => {
         expect(v.http.match(`${API}/pagos-recurrentes`)).toHaveLength(1);
     });
 
-    it("409 conflict al crear explica el tope de 100 y no pierde lo escrito", async () => {
+    it("el 409 limit_reached al crear explica el tope y no pierde lo escrito", async () => {
         const v = await open();
         await v.fill();
         await v.send();
-        await v.fail(409, "conflict");
+        await v.fail(409, "limit_reached", [
+            { field: "limit", message: "m", reason: "limit_reached", resource: "recurring_payments", limit: 100 },
+        ]);
         expect(v.formError()).toContain(
             "Llegaste al máximo de 100 pagos recurrentes. Da de baja alguno para crear otro.",
         );

@@ -1,5 +1,5 @@
 import { Injectable, inject } from "@angular/core";
-import { ApiError, availableInCentsOf, isFundsErrorCode } from "@app/core/api";
+import { ApiError, availableInCentsOf, isFundsErrorCode, isLimitRejection, type LimitedFailure } from "@app/core/api";
 import { IntentKeys } from "@app/core/idempotency";
 import { firstValueFrom, type Observable } from "rxjs";
 import { PeopleApi } from "./people-api.service";
@@ -14,6 +14,7 @@ import type {
 } from "./people-model";
 
 export type PeopleFailure =
+    | LimitedFailure
     | { kind: "invalid"; error: ApiError }
     | { kind: "forbidden" }
     | { kind: "gone" }
@@ -32,6 +33,9 @@ export type CollectOutcome =
 export function classifyFailure(error: unknown): PeopleFailure {
     if (!(error instanceof ApiError)) {
         return { kind: "unknown", error };
+    }
+    if (isLimitRejection(error)) {
+        return { kind: "limited", error };
     }
     switch (error.status) {
         case 400:

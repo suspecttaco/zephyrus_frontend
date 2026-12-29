@@ -45,11 +45,15 @@ describe("PEOPLE_TEXTS: personas y conflictos", () => {
     it("incluye las frases fijas de cada 409 y 422", () => {
         expect(PEOPLE_TEXTS.person.conflictCreate).toContain("nombre o correo");
         expect(PEOPLE_TEXTS.person.conflictEdit).toBe("Este contacto cambió: recárgalo e inténtalo de nuevo.");
-        expect(PEOPLE_TEXTS.actions.restoreConflict).toContain("límite de 200 contactos activos");
+        expect(PEOPLE_TEXTS.actions.restoreConflict).toBe(
+            "No se pudo restaurar: ya hay un contacto activo con ese nombre o correo.",
+        );
         expect(PEOPLE_TEXTS.actions.deleteConflict).toBe(
             "Este contacto tiene deudas registradas y no se puede eliminar: archívalo.",
         );
-        expect(PEOPLE_TEXTS.form.conflictNewOrLoan).toBe("Se alcanzó el límite de 500 deudas abiertas.");
+        expect(PEOPLE_TEXTS.form.conflictNewOrLoan).toBe(
+            "No se pudo registrar la deuda: los datos cambiaron. Actualiza e inténtalo de nuevo.",
+        );
         expect(PEOPLE_TEXTS.form.unprocessableMovement).toContain("no sea un préstamo ni una compra a meses");
         expect(PEOPLE_TEXTS.collect.unprocessable).toBe("El cobro debe entrar a una cuenta de débito o de efectivo.");
         expect(PEOPLE_TEXTS.debt.cancelChanged("Cobrada")).toBe("Esta deuda ya cambió a Cobrada.");

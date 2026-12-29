@@ -1,4 +1,11 @@
-import { ApiError, availableInCentsOf, describeApiError, isFundsErrorCode, type components } from "@app/core/api";
+import {
+    ApiError,
+    availableInCentsOf,
+    describeApiError,
+    isFundsErrorCode,
+    type components,
+    isLimitRejection,
+} from "@app/core/api";
 import { centsToInput, civilNoonIso, formatMoney, parseMoney, todayCivil } from "@app/shared";
 import { postedRangeError } from "../recurring/recurring-model";
 import { MOVEMENT_TEXTS } from "./movements-texts";
@@ -296,7 +303,12 @@ export function movementDeletePolicy(movement: PolicyInput): MovementDeletePolic
 }
 
 export function movementConflictMessage(error: unknown, action: "edit" | "delete"): string | null {
-    if (!(error instanceof ApiError) || error.status !== 409 || isFundsErrorCode(error.code)) {
+    if (
+        !(error instanceof ApiError) ||
+        error.status !== 409 ||
+        isFundsErrorCode(error.code) ||
+        isLimitRejection(error)
+    ) {
         return null;
     }
     return action === "edit" ? MOVEMENT_TEXTS.conflictEdit : MOVEMENT_TEXTS.conflictDelete;

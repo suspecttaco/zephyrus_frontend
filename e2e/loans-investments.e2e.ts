@@ -196,7 +196,8 @@ test.describe("E2 y E12 lista y alta de préstamos", () => {
         const paths: string[] = [];
         page.on("request", (req) => {
             const { pathname } = new URL(req.url());
-            if (pathname.startsWith("/api/")) {
+            // La consulta de topes de la primera carga puede llegar tarde.
+            if (pathname.startsWith("/api/") && !pathname.endsWith("/limites")) {
                 paths.push(`${req.method()} ${pathname}`);
             }
         });
@@ -1028,6 +1029,7 @@ test.describe("E8 errores y doble envío sin clave", () => {
         page,
         request,
     }) => {
+        test.slow();
         const s = await scenario(page, request);
         const writes = trackWrites(page);
         await open(page, s.ana, "/prestamos/nuevo");

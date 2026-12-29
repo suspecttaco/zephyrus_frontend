@@ -7,6 +7,7 @@ import { convertToParamMap, provideRouter } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { ModalSession, ToastService } from "@app/shared";
+import { LimitsService } from "@app/core/limits/limits.service";
 import { query, queryButton, queryInput } from "@app/testing/dom";
 import { account, creditAccount, ID } from "./account-fixtures";
 import type { Account } from "./account-model";
@@ -566,5 +567,42 @@ describe("AccountFormDialogComponent: edición", () => {
         expect(el.querySelector("zx-skeleton")).not.toBeNull();
         expect(el.querySelector("form")).toBeNull();
         env.http.expectOne(`/api/v1/cuentas/${ID}`);
+    });
+});
+
+describe("diálogo de cuenta: tope y cupo (F66)", () => {
+    const limits = (used: number, writes: object | null = null) => {
+        TestBed.overrideProvider(LimitsService, {
+            useValue: {
+                version: signal(0).asReadonly(),
+                mine: () => Promise.resolve({ writes, resources: [{ resource: "accounts", used, limit: 100 }] }),
+            },
+        });
+    };
+
+    it("al tope avisa, deja el envío inactivo con su motivo y no envía", async () => {
+        limits(100);
+        const env = await openCreate();
+        const button = env.submitButton();
+        expect(button.getAttribute("aria-disabled")).toBe("true");
+        const reason = env.el.querySelector(`#${button.getAttribute("aria-describedby") ?? "-"}`);
+        expect(reason?.textContent).toContain("Llegaste al máximo de 100 cuentas.");
+        env.type("Nombre de la cuenta", "Nómina");
+        await env.submit();
+        env.http.expectNone("/api/v1/cuentas");
+    });
+
+    it("con el cupo del día agotado lo avisa sin bloquear", async () => {
+        limits(1, { used: 500, limit: 500, resetInSeconds: 90 });
+        const env = await openCreate();
+        expect(env.el.querySelector("[data-testid='write-quota-notice']")?.textContent).toContain("01:30");
+        expect(env.submitButton().getAttribute("aria-disabled")).toBeNull();
+    });
+
+    it("al editar no se bloquea ni se avisa del tope ni del cupo", async () => {
+        limits(100, { used: 500, limit: 500, resetInSeconds: 90 });
+        const env = await openEdit(account());
+        expect(env.el.querySelector("[data-testid='limit-notice']")).toBeNull();
+        expect(env.el.querySelector("[data-testid='write-quota-notice']")).toBeNull();
     });
 });

@@ -41,6 +41,8 @@ import {
 import { PeopleMutations, type ContactOutcome } from "./people-mutations.service";
 import { PEOPLE_MESSAGES, PEOPLE_TEXTS } from "./people-texts";
 import { PersonActionsComponent } from "./person-actions.component";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 type DialogState = "missing" | "load-error" | "loading" | "archived" | "form";
 
@@ -56,6 +58,7 @@ type DialogState = "missing" | "load-error" | "loading" | "archived" | "form";
         PersonActionsComponent,
         SkeletonComponent,
         TextFieldComponent,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -151,6 +154,7 @@ type DialogState = "missing" | "load-error" | "loading" | "archived" | "form";
                                 </div>
                             }
                         </div>
+                        <zx-limit-notice [usage]="limit" />
                     </form>
                 }
             }
@@ -171,7 +175,8 @@ type DialogState = "missing" | "load-error" | "loading" | "archived" | "form";
                         [attr.form]="formId"
                         [loading]="personForm().submitting()"
                         [loadingLabel]="texts.saving"
-                        [blocked]="editing && !changed()"
+                        [blocked]="(editing && !changed()) || limit.full()"
+                        [attr.aria-describedby]="limit.blockedBy()"
                     >
                         {{ texts.save }}
                     </button>
@@ -240,6 +245,12 @@ export class ContactFormDialogComponent {
         });
     });
 
+    protected readonly limit = limitUsage({
+        resources: ["contacts_total", "contacts_active"],
+        enabled: () => !this.editing,
+        writes: true,
+    });
+
     constructor() {
         if (this.editing && !this.notFound()) {
             this.load();
@@ -306,6 +317,9 @@ export class ContactFormDialogComponent {
 
     protected async onSubmit(event: Event): Promise<void> {
         event.preventDefault();
+        if (this.limit.full()) {
+            return;
+        }
         if (this.sending || this.finished) {
             return;
         }
@@ -370,6 +384,7 @@ export class ContactFormDialogComponent {
                     this.load();
                 }
                 return undefined;
+            case "limited":
             case "throttled":
                 this.formError.set(describeApiError(outcome.error));
                 return undefined;

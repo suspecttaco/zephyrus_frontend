@@ -10,7 +10,6 @@ import {
     signal,
     viewChild,
 } from "@angular/core";
-import { RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { AlertComponent, buttonClasses, ErrorStateComponent, leaveItem, modalLink, onModalOutcome } from "@app/shared";
 import { firstValueFrom } from "rxjs";
@@ -33,6 +32,9 @@ import { AccountsSkeletonComponent } from "./accounts-skeleton.component";
 import { ACCOUNT_TEXTS } from "./accounts-texts";
 import { CutoffsApi } from "./cutoffs/cutoffs-api.service";
 import type { CardCutoff } from "./cutoffs/cutoff-model";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const MAX_STAGGER = 8;
 
@@ -45,8 +47,9 @@ const MAX_STAGGER = 8;
         AccountSummaryStripComponent,
         AlertComponent,
         ErrorStateComponent,
-        RouterLink,
         AccountsSkeletonComponent,
+        LimitNoticeComponent,
+        CreateLinkComponent,
     ],
     // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el max-w-6xl que incluye ese relleno.
     host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
@@ -74,16 +77,15 @@ const MAX_STAGGER = 8;
                         <p class="m-0 text-body-md text-on-surface-variant text-pretty">{{ texts.listSubtitle }}</p>
                     </div>
                     @if (canWrite()) {
-                        <a
-                            [class]="newClasses"
-                            [routerLink]="newLink"
-                            [relativeTo]="null"
-                            queryParamsHandling="preserve"
-                            data-testid="new-account"
+                        <zx-create-link
+                            [link]="newLink"
+                            [linkClass]="newClasses"
+                            [blockedBy]="accountsLimit.blockedBy()"
+                            testId="new-account"
                         >
                             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                             {{ texts.newAccount }}
-                        </a>
+                        </zx-create-link>
                     }
                 </div>
                 @if (accounts(); as list) {
@@ -102,6 +104,8 @@ const MAX_STAGGER = 8;
                     </div>
                 }
             </section>
+
+            <zx-limit-notice [usage]="accountsLimit" />
 
             <section aria-labelledby="accounts-list-heading" class="flex flex-col gap-gutter-lg">
                 <p #heading id="accounts-list-heading" tabindex="-1" class="sr-only focus:outline-none">
@@ -134,15 +138,14 @@ const MAX_STAGGER = 8;
                                 </p>
                             </div>
                             @if (canWrite()) {
-                                <a
-                                    [class]="newClasses"
-                                    [routerLink]="newLink"
-                                    [relativeTo]="null"
-                                    queryParamsHandling="preserve"
+                                <zx-create-link
+                                    [link]="newLink"
+                                    [linkClass]="newClasses"
+                                    [blockedBy]="accountsLimit.blockedBy()"
                                 >
                                     <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                                     {{ texts.newAccount }}
-                                </a>
+                                </zx-create-link>
                             }
                         </section>
                     } @else {
@@ -193,13 +196,12 @@ const MAX_STAGGER = 8;
                                                 ><span class="md:hidden">{{ texts.addCashPromptShort }}</span
                                                 ><span class="max-md:hidden">{{ texts.addCashPrompt }}</span></span
                                             >
-                                            <a
-                                                class="inline-flex min-h-11 items-center rounded font-label text-label-lg text-primary underline whitespace-nowrap md:text-label-md md:no-underline md:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                                [routerLink]="cashLink"
-                                                [relativeTo]="null"
-                                                queryParamsHandling="preserve"
-                                                data-testid="add-cash"
-                                                >{{ texts.addCash }}</a
+                                            <zx-create-link
+                                                [link]="cashLink"
+                                                linkClass="inline-flex min-h-11 items-center rounded font-label text-label-lg text-primary underline whitespace-nowrap md:text-label-md md:no-underline md:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                                [blockedBy]="accountsLimit.blockedBy()"
+                                                testId="add-cash"
+                                                >{{ texts.addCash }}</zx-create-link
                                             >
                                         </div>
                                     }
@@ -277,6 +279,11 @@ export class AccountsPageComponent {
     });
 
     private attempt = 0;
+
+    protected readonly accountsLimit = limitUsage({
+        resources: ["accounts"],
+        enabled: () => this.canWrite(),
+    });
 
     constructor() {
         void this.load();

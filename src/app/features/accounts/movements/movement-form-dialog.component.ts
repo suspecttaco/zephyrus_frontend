@@ -13,7 +13,7 @@ import {
 } from "@angular/core";
 import { disabled, form, FormField, submit, validate, type FieldTree } from "@angular/forms/signals";
 import { Router, RouterLink } from "@angular/router";
-import { ApiError, describeApiError, translateValidationMessage } from "@app/core/api";
+import { ApiError, describeApiError, translateValidationMessage, isLimitRejection } from "@app/core/api";
 import {
     AlertComponent,
     bindServerErrors,
@@ -65,6 +65,8 @@ import {
 } from "./movement-model";
 import { MovementsApi } from "./movements-api.service";
 import { MOVEMENT_MESSAGES, MOVEMENT_TEXTS } from "./movements-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
 
 const DESCRIPTION_MAX = 1000;
 const FREE_EDIT = movementEditPolicy({
@@ -102,6 +104,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
         SegmentedControlComponent,
         SelectFieldComponent,
         TextFieldComponent,
+        LimitNoticeComponent,
     ],
     host: { class: "block" },
     template: `
@@ -241,6 +244,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                             </div>
                         }
                     </div>
+                    <zx-limit-notice [usage]="limit" />
                 </form>
             }
             @if (showForm()) {
@@ -418,6 +422,11 @@ export class MovementFormDialogComponent {
     // Aparte del resto: elegir otra cuenta no debe volver a animar los paneles que ya estaban.
     private readonly animatePosted = signal(false);
     protected readonly postedPanelClass = computed(() => paneClass(this.animatePosted() ? "forward" : null));
+
+    protected readonly limit = limitUsage({
+        enabled: () => !this.editing,
+        writes: true,
+    });
 
     constructor() {
         let seenType = false;
@@ -608,7 +617,7 @@ export class MovementFormDialogComponent {
     }
 
     private handleError(error: unknown, value: MovementFormValue) {
-        if (!(error instanceof ApiError)) {
+        if (!(error instanceof ApiError) || isLimitRejection(error)) {
             this.formError.set(describeApiError(error));
             return undefined;
         }

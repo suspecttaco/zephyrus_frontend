@@ -53,6 +53,9 @@ import { InstallmentsApi } from "../installments/installments-api.service";
 import { toSummaryView, type InstallmentsSummaryView } from "../installments/installments-summary";
 import { MovementsApi } from "./movements-api.service";
 import { MOVEMENT_TEXTS } from "./movements-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 const MAX_STAGGER = 6;
 const QUERY_FIELDS = ["q"];
@@ -74,6 +77,8 @@ const QUERY_FIELDS = ["q"];
         MovementsSummaryComponent,
         MovementsTabsComponent,
         RouterLink,
+        LimitNoticeComponent,
+        CreateLinkComponent,
     ],
     // El shell reserva 16/32 px a cada lado; el mockup, 24: el margen del host lo iguala y el contenedor interno calca el max-w-6xl que incluye ese relleno.
     host: { class: "block md:mx-2 lg:-mx-2 md:pt-gutter-md lg:pt-0" },
@@ -119,14 +124,14 @@ const QUERY_FIELDS = ["q"];
                                 {{ texts.noAccountsMessage }}
                             </p>
                         </div>
+                        <zx-limit-notice [usage]="accountsLimit" />
                         @if (canWrite()) {
-                            <a
-                                class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-gutter-lg font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                                [routerLink]="newAccountLink"
-                                [relativeTo]="null"
-                                queryParamsHandling="preserve"
-                                data-testid="create-account"
-                                >{{ texts.createAccount }}</a
+                            <zx-create-link
+                                [link]="newAccountLink"
+                                linkClass="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-gutter-lg font-label text-label-lg text-on-primary transition-opacity duration-state-change hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                                [blockedBy]="accountsLimit.blockedBy()"
+                                testId="create-account"
+                                >{{ texts.createAccount }}</zx-create-link
                             >
                         }
                     </div>
@@ -406,6 +411,11 @@ export class AllMovementsPageComponent {
     );
     protected readonly tiles = [0, 1, 2, 3];
     protected readonly newAccountLink = modalLink("cuenta", "nueva");
+
+    protected readonly accountsLimit = limitUsage({
+        resources: ["accounts"],
+        enabled: () => this.canWrite() && this.accounts()?.length === 0,
+    });
 
     constructor() {
         effect(() => {

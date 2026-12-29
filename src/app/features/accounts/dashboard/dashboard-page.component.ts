@@ -39,6 +39,9 @@ import { DashboardStateCardComponent } from "./dashboard-state-card.component";
 import { DashboardStore } from "./dashboard-store.service";
 import { PILL_STATE_FILLED, PILL_STATE_OUTLINED } from "./dashboard-styles";
 import { DASHBOARD_TEXTS } from "./dashboard-texts";
+import { limitUsage } from "@app/core/limits/limit-usage";
+import { LimitNoticeComponent } from "@app/shared/limit-notice/limit-notice.component";
+import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.component";
 
 @Component({
     selector: "zx-dashboard-page",
@@ -57,6 +60,8 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
         PageHeaderComponent,
         RouterLink,
         VerifyBannerComponent,
+        LimitNoticeComponent,
+        CreateLinkComponent,
     ],
     providers: [DashboardStore],
     host: { class: "mx-auto flex w-full max-w-6xl flex-col gap-gutter-lg md:gap-7" },
@@ -72,6 +77,7 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
             }
             @if (isEmpty()) {
                 <ng-container [ngTemplateOutlet]="header" />
+                <zx-limit-notice [usage]="accountsLimit" />
                 <zx-dashboard-state-card
                     icon="account_balance_wallet"
                     headingId="dash-empty-title"
@@ -79,12 +85,11 @@ import { DASHBOARD_TEXTS } from "./dashboard-texts";
                     [message]="canWrite() ? texts.welcomeMessage : texts.welcomeReaderMessage"
                 >
                     @if (canWrite()) {
-                        <a
-                            [class]="primaryClasses"
-                            [routerLink]="newAccountLink"
-                            [relativeTo]="null"
-                            queryParamsHandling="preserve"
-                            >{{ texts.createAccount }}</a
+                        <zx-create-link
+                            [link]="newAccountLink"
+                            [linkClass]="primaryClasses"
+                            [blockedBy]="accountsLimit.blockedBy()"
+                            >{{ texts.createAccount }}</zx-create-link
                         >
                     }
                 </zx-dashboard-state-card>
@@ -248,6 +253,11 @@ export class DashboardPageComponent {
             (error instanceof ApiError ? ERROR_STATE_TEXTS[error.code] : undefined) ?? ERROR_STATE_TEXTS.default;
         return { icon: preset.icon, title: preset.title, message: describeApiError(error) };
     });
+    protected readonly accountsLimit = limitUsage({
+        resources: ["accounts"],
+        enabled: () => this.canWrite() && this.isEmpty(),
+    });
+
     constructor() {
         const disconnect = inject(HeaderRefresh).connect({
             run: () => {

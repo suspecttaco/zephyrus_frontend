@@ -522,6 +522,16 @@ describe("InstallmentFormDialogComponent: errores del servidor", () => {
         none.http.expectOne(ACCOUNTS_URL).flush([ORO]);
     });
 
+    it("un 409 limit_reached explica el tope sin volver a pedir las tarjetas ni marcar el monto", async () => {
+        const view = await rejected(409, "limit_reached", [
+            { field: "limit", message: "x", resource: "installment_purchases", limit: 100 },
+        ] as never);
+        expect(view.formError()).toContain("Llegaste al máximo de 100 compras a plazos activas.");
+        expect(view.control("Monto total").getAttribute("aria-invalid")).toBeNull();
+        expect(view.control("Descripción").value).toBe("Refrigerador");
+        view.http.expectNone(ACCOUNTS_URL);
+    });
+
     it("un 409 conflict es genérico y deja «Monto total» sin error; igual vuelve a pedir las tarjetas", async () => {
         const view = await rejected(409, "conflict");
         expect(view.formError()).toBe("La acción choca con el estado actual. Actualiza e inténtalo de nuevo.");

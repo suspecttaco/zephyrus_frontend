@@ -109,7 +109,7 @@ export const PEOPLE_TEXTS = {
         emailInvalid: "Escribe un correo electrónico válido.",
         emailTooLong: `El correo admite hasta ${String(EMAIL_LIMIT)} caracteres.`,
         conflictCreate:
-            "Ya tienes un contacto con ese nombre o correo (el correo también cuenta entre los archivados), o llegaste al límite de contactos.",
+            "Ya tienes un contacto con ese nombre o correo (el correo también cuenta entre los archivados).",
         conflictEdit: "Este contacto cambió: recárgalo e inténtalo de nuevo.",
         unknownResult: UNKNOWN_SAVE,
         gone: "Este contacto ya no está disponible.",
@@ -160,8 +160,7 @@ export const PEOPLE_TEXTS = {
         alreadyArchived: "El contacto ya estaba archivado.",
         restore: "Restaurar",
         restored: (name: string) => `${name} volvió a tus contactos activos.`,
-        restoreConflict:
-            "No se pudo restaurar: ya hay un contacto activo con ese nombre o correo, o llegaste al límite de 200 contactos activos.",
+        restoreConflict: "No se pudo restaurar: ya hay un contacto activo con ese nombre o correo.",
         delete: "Eliminar",
         deleteTitle: (name: string) => `¿Eliminar a ${name}?`,
         deleteMessage: "No se puede deshacer.",
@@ -310,11 +309,10 @@ export const PEOPLE_TEXTS = {
         ...PERSONAL_DEBT_DISCARD_TEXTS,
         gone: "Alguno de los datos elegidos ya no existe. Vuelve a elegirlos.",
         archivedPerson: "Ese contacto está archivado: restáuralo para registrarle deudas.",
-        conflictNewOrLoan: "Se alcanzó el límite de 500 deudas abiertas.",
-        conflictMovement:
-            "No se pudo registrar: el monto supera lo que queda libre del movimiento, o llegaste al límite de deudas abiertas.",
+        conflictNewOrLoan: "No se pudo registrar la deuda: los datos cambiaron. Actualiza e inténtalo de nuevo.",
+        conflictMovement: "No se pudo registrar: el monto supera lo que queda libre del movimiento.",
         conflictPurchase:
-            "No se pudo registrar: ese contacto ya tiene una deuda por esta compra, la compra ya no está activa, el monto supera el total de la compra o llegaste al límite de deudas abiertas.",
+            "No se pudo registrar: ese contacto ya tiene una deuda por esta compra, la compra ya no está activa o el monto supera el total de la compra.",
         unprocessableNewExpense:
             "Revisa los datos: la deuda supera el gasto o no tienes una cuenta de débito o efectivo donde cobrar.",
         unprocessableMovement:
