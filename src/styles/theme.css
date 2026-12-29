@@ -332,7 +332,23 @@
     }
 }
 
+.zx-limit-blocked {
+    cursor: not-allowed;
+    opacity: 0.6;
+    animation: zx-limit-dim var(--zx-duration-base) var(--zx-ease-standard);
+}
+
+@keyframes zx-limit-dim {
+    from {
+        opacity: 1;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .zx-limit-blocked {
+        animation: none;
+    }
+
     :root {
         --zx-duration-base: 100ms;
         --zx-duration-slow: 100ms;

@@ -107,6 +107,21 @@ const ACTION =
                                         action.icon
                                     }}</span>
                                 </button>
+                            } @else if (action.blockedBy; as reason) {
+                                <button
+                                    type="button"
+                                    [class]="actionClasses + ' zx-limit-blocked'"
+                                    aria-disabled="true"
+                                    [attr.aria-describedby]="reason"
+                                    data-testid="header-action"
+                                >
+                                    @if (action.icon; as icon) {
+                                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{
+                                            icon
+                                        }}</span>
+                                    }
+                                    <span>{{ action.label }}</span>
+                                </button>
                             } @else {
                                 <a
                                     [class]="actionClasses"

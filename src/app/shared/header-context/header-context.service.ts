@@ -7,6 +7,8 @@ export interface HeaderAction {
     queryParams?: Readonly<Record<string, string>>;
     // Con `run` la acción es un botón redondo solo con el icono (el texto queda como nombre accesible), como el «Actualizar» de las vistas de balances.
     run?: () => void;
+    // Id del aviso que explica por qué el alta está bloqueada; con él la acción deja de navegar.
+    blockedBy?: string;
 }
 
 export interface HeaderContextValue {

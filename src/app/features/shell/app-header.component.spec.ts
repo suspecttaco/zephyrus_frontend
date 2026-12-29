@@ -288,3 +288,19 @@ describe("AppHeaderComponent", () => {
         });
     });
 });
+
+describe("cabecera: acción bloqueada por tope (F66)", () => {
+    const action = { label: "Nuevo hogar", icon: "add", link: ["/grupo"] };
+    const detail = { title: "Grupo", backLabel: "Volver", backLink: "/" };
+
+    it("queda como botón enfocable que señala el motivo en vez de enlace", () => {
+        const { fixture, root } = setup();
+        TestBed.inject(HeaderContext).connect({ ...detail, action: { ...action, blockedBy: "motivo" } });
+        fixture.detectChanges();
+        const control = query(root, "[data-testid='header-action']");
+        expect(control.tagName).toBe("BUTTON");
+        expect(control.getAttribute("aria-disabled")).toBe("true");
+        expect(control.getAttribute("aria-describedby")).toBe("motivo");
+        expect(control.hasAttribute("disabled")).toBe(false);
+    });
+});
