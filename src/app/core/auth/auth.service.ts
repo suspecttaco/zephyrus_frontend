@@ -3,6 +3,7 @@ import { DestroyRef, Injectable, Injector, computed, inject, signal } from "@ang
 import { Router } from "@angular/router";
 import { ApiClient, ApiError, type components } from "@app/core/api";
 import { ConnectionMonitor, ServerWake } from "@app/core/connection";
+import { PendingCode } from "@app/core/invitations/pending-code";
 import { firstValueFrom, timeout } from "rxjs";
 import { AuthChannel } from "./auth-channel";
 import { safeReturnUrl } from "./return-url";
@@ -39,6 +40,7 @@ export class AuthService {
     private readonly hint = inject(SessionHint);
     private readonly channel = inject(AuthChannel);
     private readonly document = inject(DOCUMENT);
+    private readonly pendingCode = inject(PendingCode);
 
     private readonly session = signal<StoredSession | null>(null);
     private readonly statusState = signal<AuthStatus>("anonymous");
@@ -81,6 +83,7 @@ export class AuthService {
         });
         this.channel.onLogout(() => {
             if (this.statusState() !== "anonymous") {
+                this.pendingCode.clear();
                 this.dropSession();
                 this.finishRestore();
                 void this.router.navigate(ACCESS);
@@ -157,6 +160,7 @@ export class AuthService {
         if (token === null && this.hint.read() === null) {
             return;
         }
+        this.pendingCode.clear();
         this.dropSession();
         const epoch = this.epoch;
         this.channel.postLogout();
@@ -206,6 +210,7 @@ export class AuthService {
     closeDeletedAccount(send: () => Promise<void>): Promise<void> {
         return this.hold(async () => {
             await send();
+            this.pendingCode.clear();
             this.dropSession();
             this.channel.postLogout();
         });

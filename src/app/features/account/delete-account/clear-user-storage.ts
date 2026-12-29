@@ -1,5 +1,6 @@
 import { HINT_KEY } from "@app/core/auth";
 import { SESSION_STORAGE_KEY } from "@app/core/auth/session-store";
+import { INVITATION_STORAGE_KEY } from "@app/core/invitations/pending-code";
 import { PREFERENCES_KEY, TIME_ZONE_PROMPT_KEY } from "@app/core/preferences";
 
 const HOUSEHOLD_PREFIX = "zx.household.";
@@ -16,6 +17,7 @@ export function clearUserStorage(view: Window | null, userId: string | null): vo
         () => view?.sessionStorage,
         (storage) => [
             SESSION_STORAGE_KEY,
+            INVITATION_STORAGE_KEY,
             ...Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? "").filter(
                 (key) => userId !== null && key.startsWith(COOLDOWN_PREFIX) && key.endsWith(`.${userId}`),
             ),
