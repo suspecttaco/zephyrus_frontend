@@ -11,7 +11,7 @@ import {
     untracked,
 } from "@angular/core";
 import { form, FormField, required, requiredError, submit, validate, type FieldTree } from "@angular/forms/signals";
-import { ApiClient, ApiError, describeApiError } from "@app/core/api";
+import { ApiClient, ApiError, describeApiError, isLimitRejection } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { AuthMethodsStore } from "@app/core/auth/auth-methods";
 import { accountRejectionOf } from "@app/shared/account/account-rejection-of";
@@ -331,7 +331,7 @@ export class ProfileFormComponent {
     }
 
     private handleError(error: unknown, sentProof: boolean) {
-        if (!(error instanceof ApiError)) {
+        if (!(error instanceof ApiError) || isLimitRejection(error)) {
             this.formError.set(describeApiError(error));
             return undefined;
         }

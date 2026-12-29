@@ -124,6 +124,10 @@ export class RegisterFormComponent {
             this.formError.set(describeApiError(error));
             return undefined;
         }
+        if (error.status === 429 && error.code === "too_many_requests") {
+            this.formError.set(AUTH_TEXTS.registerThrottled(error.retryAfterSeconds));
+            return undefined;
+        }
         if (error.status === 409) {
             return [{ kind: "server", fieldTree: this.registerForm.email, message: AUTH_TEXTS.emailTaken }];
         }

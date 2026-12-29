@@ -1,3 +1,4 @@
+import { waitLabel } from "@app/shared/countdown/countdown";
 import type { ValidationMessageSet } from "@app/core/api";
 
 export const AUTH_TEXTS = {
@@ -8,6 +9,10 @@ export const AUTH_TEXTS = {
     loginFailed: "El correo o la contraseña no son correctos.",
     loginFailedGoogle: "Si te registraste con Google, usa «Continuar con Google».",
     emailTaken: "Ya existe una cuenta con este correo. Inicia sesión o usa otro.",
+    registerThrottled: (seconds: number | null) =>
+        `Se crearon demasiadas cuentas desde tu conexión. ${
+            seconds === null ? "Vuelve a intentarlo más tarde." : `Podrás registrarte en ${waitLabel(seconds)}.`
+        }`,
     lockout: "Demasiados intentos, espera un momento antes de volver a intentar.",
     passwordHint:
         "Mínimo 8 caracteres, con al menos una letra y un número. Toda cuenta nueva inicia con rol global de Miembro.",

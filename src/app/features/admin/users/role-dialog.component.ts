@@ -189,6 +189,9 @@ export class RoleDialogComponent {
                 case "forbidden":
                     this.formError.set(this.texts.noPermission);
                     return;
+                case "limited":
+                    this.formError.set(describeApiError(outcome.error));
+                    return;
                 case "failed":
                     this.retrying.set(true);
                     this.formError.set(describeApiError(outcome.error));

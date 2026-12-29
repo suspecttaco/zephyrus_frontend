@@ -261,3 +261,20 @@ describe("RegisterFormComponent: Google", () => {
         expect(register).not.toHaveBeenCalled();
     });
 });
+
+describe("RegisterFormComponent: freno de altas (F66)", () => {
+    it.each([
+        [5400, "Podrás registrarte en 2 h."],
+        [null, "Vuelve a intentarlo más tarde."],
+    ])("con espera %s conserva lo escrito, sin hablar de inicios de sesión ni bloquear", async (retry, tail) => {
+        const ctx = setup();
+        ctx.register.mockRejectedValue(new ApiError(429, "too_many_requests", "x", [], null, retry));
+        fill(ctx);
+        await ctx.submit();
+        const message = ctx.alerts()[0]?.textContent ?? "";
+        expect(message).toContain(`Se crearon demasiadas cuentas desde tu conexión. ${tail}`);
+        expect(message).not.toContain("intentos");
+        expect(ctx.inputs().email.value).toBe("ana@example.com");
+        expect(ctx.button().getAttribute("aria-disabled")).toBeNull();
+    });
+});

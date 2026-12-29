@@ -47,6 +47,7 @@ export class RoleMutations {
                 }
                 break;
             case "invalid":
+            case "limited":
                 break;
         }
         return outcome;

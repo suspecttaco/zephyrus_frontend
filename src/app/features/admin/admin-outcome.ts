@@ -1,7 +1,8 @@
-import { ApiError } from "@app/core/api";
+import { ApiError, isLimitRejection, type LimitedFailure } from "@app/core/api";
 import { firstValueFrom, type Observable } from "rxjs";
 
 export type AdminFailure =
+    | LimitedFailure
     | { kind: "forbidden" }
     | { kind: "notFound" }
     | { kind: "conflict" }
@@ -14,6 +15,9 @@ export type AdminOutcome<T> = { kind: "ok"; value: T } | AdminFailure;
 export function classify(error: unknown): AdminFailure {
     if (!(error instanceof ApiError)) {
         return { kind: "failed", error, unknownResult: true };
+    }
+    if (isLimitRejection(error)) {
+        return { kind: "limited", error };
     }
     switch (error.status) {
         case 400:

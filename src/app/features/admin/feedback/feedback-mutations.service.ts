@@ -52,6 +52,7 @@ export class FeedbackMutations {
                     this.refresh();
                 }
                 break;
+            case "limited":
             case "invalid":
                 this.toast.show({ variant: "error", message: describeApiError(outcome.error) });
                 break;

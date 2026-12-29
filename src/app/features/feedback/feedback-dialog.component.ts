@@ -3,7 +3,7 @@ import { DOCUMENT } from "@angular/common";
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from "@angular/core";
 import { form, FormField, submit, validate } from "@angular/forms/signals";
 import { Router } from "@angular/router";
-import { describeApiError, toApiError, type ApiError } from "@app/core/api";
+import { describeApiError, toApiError, type ApiError, isLimitRejection } from "@app/core/api";
 import { APP_VERSION } from "@app/core/app-version";
 import {
     FEEDBACK_TYPE_LABELS,
@@ -182,7 +182,7 @@ export class FeedbackDialogComponent {
     }
 
     private handle(error: ApiError) {
-        if (error.status === 429) {
+        if (error.status === 429 && !isLimitRejection(error)) {
             this.wait.start(error.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS);
             return undefined;
         }

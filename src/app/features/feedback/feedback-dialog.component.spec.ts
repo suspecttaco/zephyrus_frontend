@@ -286,3 +286,16 @@ describe("descarte y ruta (R2, R13)", () => {
         });
     });
 });
+
+describe("FeedbackDialogComponent: cupo (F66)", () => {
+    it("no se confunde con el límite de envíos ni bloquea", async () => {
+        const env = setup();
+        env.write("Algo falló");
+        await env.submit();
+        await env.fail(429, "write_quota_exceeded", [], { "Retry-After": "90" });
+        expect(env.text()).toContain("Vuelve a intentarlo en 01:30.");
+        expect(env.el.querySelector("[data-testid=retry-clock]")).toBeNull();
+        expect(env.button().getAttribute("aria-disabled")).toBeNull();
+        expect(env.textarea().value).toBe("Algo falló");
+    });
+});
