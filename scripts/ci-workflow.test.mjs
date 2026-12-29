@@ -71,6 +71,10 @@ describe("ci.yml", () => {
         assert.doesNotMatch(jobs()["e2e"], /GOOGLE_/);
     });
 
+    test("e2e desactiva el freno de invitaciones: la suite entera sale de una sola IP", () => {
+        assert.match(playwright, /INVITATION_RATE_LIMIT_USER_HOUR: "0",\n\s+INVITATION_RATE_LIMIT_IP_HOUR: "0",/);
+    });
+
     test("no usa pgrep ni pkill", () => {
         assert.doesNotMatch(code, /pgrep|pkill/);
     });

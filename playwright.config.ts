@@ -80,6 +80,8 @@ export default defineConfig({
                 USER_WRITE_QUOTA_PER_DAY: "0",
                 REGISTER_RATE_LIMIT_IP_HOUR: "0",
                 REGISTER_RATE_LIMIT_IP_DAY: "0",
+                INVITATION_RATE_LIMIT_USER_HOUR: "0",
+                INVITATION_RATE_LIMIT_IP_HOUR: "0",
                 ...googleClient,
                 GOOGLE_AUTH_ISSUER_URL: googleIssuer,
                 GOOGLE_AUTH_RATE_LIMIT_IP_MAX: "100000",
