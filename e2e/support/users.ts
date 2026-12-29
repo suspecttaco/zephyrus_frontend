@@ -36,7 +36,6 @@ export async function loginViaApi(request: APIRequestContext, user: TestUser): P
     return ((await response.json()) as { accessToken: string }).accessToken;
 }
 
-// El alta de miembros por correo exige la cuenta confirmada.
 export async function confirmEmail(request: APIRequestContext, user: TestUser): Promise<void> {
     const link = await mailedLink(user.email, VERIFY_SUBJECT);
     const token = link.slice(link.indexOf("#token=") + "#token=".length);

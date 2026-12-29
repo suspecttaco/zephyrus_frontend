@@ -35,8 +35,8 @@ async function home(request: Request, page: Page, reaRole: GroupRole = "MEMBER")
     const rea = await register(request, "Rea Díaz");
     const api = await groupsApi(request, ana);
     const group = await api.create("Familia Gómez");
-    await api.addMember(group.id, luis.id, "MEMBER");
-    await api.addMember(group.id, rea.id, reaRole);
+    await api.addMember(group.id, luis, "MEMBER");
+    await api.addMember(group.id, rea, reaRole);
     const categories = await categoryIds(request, ana);
     await mockUnreadCount(page, 0);
     return { ana, luis, rea, api, group, categories, ana_api: await expensesApi(request, ana) };
@@ -441,7 +441,7 @@ test.describe("gastos del grupo: aspecto y movimiento", () => {
             const luis = await register(request, "Luis Pérez");
             const api = await groupsApi(request, ana);
             const group = await api.create("H".repeat(120));
-            await api.addMember(group.id, luis.id);
+            await api.addMember(group.id, luis);
             const categories = await categoryIds(request, ana);
             const expenses = await expensesApi(request, ana);
             await expenses.create({
@@ -524,7 +524,7 @@ test.describe("gastos del grupo: aspecto y movimiento", () => {
                 const luis = await register(request, "L".repeat(60));
                 const api = await groupsApi(request, ana);
                 const group = await api.create("H".repeat(120));
-                await api.addMember(group.id, luis.id);
+                await api.addMember(group.id, luis);
                 const categories = await categoryIds(request, ana);
                 const expenses = await expensesApi(request, luis);
                 await expenses.create({
@@ -729,8 +729,8 @@ async function contractHome(request: Request) {
     const outsider = await register(request, "Fuera Soto");
     const api = await groupsApi(request, ana);
     const group = await api.create("Familia Gómez");
-    await api.addMember(group.id, luis.id, "MEMBER");
-    await api.addMember(group.id, rea.id, "MEMBER");
+    await api.addMember(group.id, luis, "MEMBER");
+    await api.addMember(group.id, rea, "MEMBER");
     const categories = await categoryIds(request, ana);
     const ana_api = await expensesApi(request, ana);
     const body = (patch: object = {}) => ({

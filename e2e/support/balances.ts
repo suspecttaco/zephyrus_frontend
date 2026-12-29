@@ -39,9 +39,9 @@ export async function seedBalancesScenario(
     const rea = await register(request, "Rea Díaz");
     const groups = await groupsApi(request, ana);
     const group = await groups.create(options.groupName ?? "Familia Gómez");
-    await groups.addMember(group.id, luis.id, "MEMBER");
-    await groups.addMember(group.id, mariana.id, "MEMBER");
-    await groups.addMember(group.id, rea.id, options.reaRole ?? "READER");
+    await groups.addMember(group.id, luis, "MEMBER");
+    await groups.addMember(group.id, mariana, "MEMBER");
+    await groups.addMember(group.id, rea, options.reaRole ?? "READER");
     const categories = await categoryIds(request, ana);
     const expenses = {
         ana: await expensesApi(request, ana),

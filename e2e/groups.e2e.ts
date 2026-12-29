@@ -5,7 +5,7 @@ import { actAsSystemAdmin } from "./support/admin";
 import { contrast } from "./support/contrast";
 import { controlMin, expectTouchTarget } from "./support/geometry";
 import { groupsApi, idOf } from "./support/groups";
-import { confirmEmail, newUser, registerViaApi, uniqueEmail, type TestUser } from "./support/users";
+import { newUser, registerViaApi, type TestUser } from "./support/users";
 
 type Request = Parameters<typeof registerViaApi>[0];
 
@@ -33,10 +33,6 @@ const toast = (page: Page, text: string | RegExp) => page.getByRole("status").fi
 const selectors = (page: Page) => page.getByRole("combobox", { name: "Hogar activo:" });
 const dialog = (page: Page) => page.getByRole("alertdialog");
 const modal = (page: Page, name: string) => page.getByRole("dialog", { name });
-const addByEmail = async (page: Page, email: string) => {
-    await page.getByLabel("Correo").fill(email);
-    await page.getByRole("button", { name: "Agregar", exact: true }).click();
-};
 
 async function useTheme(page: Page, dark: boolean) {
     await page.addInitScript(
@@ -156,23 +152,12 @@ test.describe("grupo familiar: edición y baja", () => {
 });
 
 test.describe("grupo familiar: miembros", () => {
-    test("agregar a Luis por su correo, cambiar su rol y quitarlo", async ({ page, request }) => {
+    test("con Luis dentro: cambiar su rol y quitarlo", async ({ page, request }) => {
         const { ana, api } = await start(page, request);
         const luis = await register(request, "Luis Pérez");
-        await confirmEmail(request, luis);
         const group = await api.create("Familia Gómez");
-        await open(page, ana, "/grupo");
-        await expect(page.getByRole("article", { name: "Familia Gómez" })).toContainText("· 1 miembro");
-
-        await page.goto(`/grupo/${group.id}`);
-        await page.getByRole("link", { name: "Agregar miembro" }).click();
-        await expect(modal(page, "Agregar miembro")).toBeVisible();
-        await expect(page.getByLabel("Correo")).toBeFocused();
-        await expect(page.getByLabel("Rol", { exact: true })).toHaveValue("MEMBER");
-        await addByEmail(page, luis.email);
-        await expect(toast(page, "Luis Pérez se agregó al grupo.")).toBeVisible();
-        await expect(page.getByRole("dialog")).toHaveCount(0);
-        await expect(page).toHaveURL(`/grupo/${group.id}`);
+        await api.addMember(group.id, luis);
+        await open(page, ana, `/grupo/${group.id}`);
         await expect(page.getByText("2 miembros", { exact: true })).toBeVisible();
         const row = page.getByRole("article", { name: "Luis Pérez" });
         await expect(row).toContainText(luis.email);
@@ -196,97 +181,12 @@ test.describe("grupo familiar: miembros", () => {
         const { ana, api } = await start(page, request);
         const luis = await register(request, "Luis Pérez");
         const group = await api.create("Familia Gómez");
-        await api.addMember(group.id, luis.id);
+        await api.addMember(group.id, luis);
         await open(page, ana, `/grupo/${group.id}`);
         await page.getByRole("button", { name: "Quitar a Luis Pérez" }).click();
         await dialog(page).getByRole("button", { name: "Quitar", exact: true }).click();
         await expect(page.getByRole("article", { name: "Luis Pérez" })).toHaveCount(0);
         await expect(page.locator(".zx-item-out")).toHaveCount(0);
-    });
-
-    test("las dos causas del 422 y el 409 se explican en el campo; también por API", async ({ page, request }) => {
-        const { ana, api } = await start(page, request);
-        const luis = await register(request, "Luis Pérez");
-        await confirmEmail(request, luis);
-        const pending = await register(request, "Sin Confirmar");
-        const group = await api.create("Familia Gómez");
-        await api.addMember(group.id, luis.id);
-        expect((await api.tryAddMember(group.id, { userId: luis.id })).status).toBe(409);
-        expect((await api.tryAddMember(group.id, { userId: randomUUID() })).status).toBe(422);
-
-        await open(page, ana, `/grupo/${group.id}/miembros/nuevo`);
-        await addByEmail(page, uniqueEmail());
-        await expect(page.getByText("Este usuario no existe")).toBeVisible();
-        await addByEmail(page, pending.email);
-        await expect(page.getByText("Este usuario aún no ha confirmado su correo")).toBeVisible();
-        await expect(page.getByLabel("Correo")).toHaveValue(pending.email);
-        await addByEmail(page, luis.email);
-        await expect(page.getByText("Esa persona ya pertenece al grupo.")).toBeVisible();
-        await addByEmail(page, "abc");
-        await expect(page.getByText("Escribe un correo válido.")).toBeVisible();
-    });
-
-    test("un 429 muestra la cuenta atrás y bloquea «Agregar»", async ({ page, request }) => {
-        const { ana, api } = await start(page, request);
-        const group = await api.create("Familia Gómez");
-        await open(page, ana, `/grupo/${group.id}/miembros/nuevo`);
-        // Respuesta simulada: el cupo real es por IP y lo comparten todos los procesos de la suite.
-        await page.route(`**/api/v1/grupohogares/${group.id}/miembros`, async (route) => {
-            if (route.request().method() !== "POST") {
-                await route.fallback();
-                return;
-            }
-            await route.fulfill({
-                status: 429,
-                headers: { "Retry-After": "90" },
-                json: { error: { code: "too_many_requests", message: "Too many requests." } },
-            });
-        });
-        await addByEmail(page, "nadie@example.com");
-        await expect(page.getByTestId("form-error-panel")).toContainText(
-            /Hiciste demasiadas altas por correo\. Vuelve a intentarlo en\s*01:(30|2\d)\./,
-        );
-        await expect(page.getByRole("button", { name: "Agregar", exact: true })).toHaveAttribute(
-            "aria-disabled",
-            "true",
-        );
-    });
-
-    test("el administrador del sistema puede elegir de la lista y se envía el identificador", async ({
-        page,
-        request,
-    }) => {
-        const { ana, api } = await start(page, request);
-        const rea = await register(request, "Rea Díaz");
-        const group = await api.create("Familia Gómez");
-        await actAsSystemAdmin(page);
-        await page.route("**/api/v1/usuarios?*", (route) =>
-            route.fulfill({
-                json: {
-                    data: [
-                        {
-                            id: rea.id,
-                            name: rea.name,
-                            email: rea.email,
-                            role: "MEMBER",
-                            createdAt: "2026-12-01T00:00:00.000Z",
-                            emailVerified: false,
-                        },
-                    ],
-                    page: 1,
-                    limit: 100,
-                    total: 1,
-                    totalPages: 1,
-                },
-            }),
-        );
-        await open(page, ana, `/grupo/${group.id}/miembros/nuevo`);
-        await page.getByLabel("Persona", { exact: true }).selectOption(rea.id);
-        const sent = page.waitForRequest((req) => req.method() === "POST" && req.url().endsWith("/miembros"));
-        await page.getByRole("button", { name: "Agregar", exact: true }).click();
-        expect((await sent).postDataJSON()).toEqual({ userId: rea.id, role: "MEMBER" });
-        await expect(toast(page, "Rea Díaz se agregó al grupo.")).toBeVisible();
-        await expect(page.getByRole("article", { name: "Rea Díaz" })).toContainText(rea.email);
     });
 
     test("un lector ve nombres y correos, y un nombre y correo largos no desbordan", async ({ page, request }) => {
@@ -297,8 +197,8 @@ test.describe("grupo familiar: miembros", () => {
         });
         const reader = await register(request, "Luis Pérez");
         const group = await api.create("Familia Gómez");
-        await api.addMember(group.id, await idOf(request, long));
-        await api.addMember(group.id, reader.id, "READER");
+        await api.addMember(group.id, long);
+        await api.addMember(group.id, reader, "READER");
         await open(page, reader, `/grupo/${group.id}`);
         await expect(page.getByRole("article", { name: "Ana Gómez" })).toContainText(ana.email);
         await expect(page.getByRole("article", { name: long.name })).toContainText(long.email);
@@ -313,7 +213,7 @@ test.describe("grupo familiar: miembros", () => {
         const { ana, api } = await start(page, request);
         const luis = await register(request, "Luis Pérez");
         const group = await api.create("Familia Gómez");
-        await api.addMember(group.id, luis.id);
+        await api.addMember(group.id, luis);
         await open(page, ana, `/grupo/${group.id}`);
         await expect(page.getByRole("button", { name: "Abandonar grupo" })).toHaveCount(0);
         await expect(
@@ -330,7 +230,7 @@ test.describe("grupo familiar: miembros", () => {
         const { api } = await start(page, request);
         const luis = await register(request, "Luis Pérez");
         const group = await api.create("Familia Gómez");
-        await api.addMember(group.id, luis.id);
+        await api.addMember(group.id, luis);
         await open(page, luis, `/grupo/${group.id}`);
         await expect(page.getByRole("button", { name: /^Quitar/ })).toHaveCount(0);
         await page.getByRole("button", { name: "Abandonar grupo" }).click();
@@ -351,11 +251,11 @@ test.describe("grupo familiar: lector y autorización", () => {
         const { api } = await start(page, request);
         const luis = await register(request, "Luis Pérez");
         const group = await api.create("Familia Gómez");
-        await api.addMember(group.id, luis.id, "READER");
+        await api.addMember(group.id, luis, "READER");
         await open(page, luis, `/grupo/${group.id}`);
         await expect(page.getByRole("heading", { name: "Familia Gómez", level: 1 })).toBeVisible();
         await expect(page.getByRole("article")).toHaveCount(2);
-        for (const name of ["Editar", "Agregar miembro", "Eliminar grupo"]) {
+        for (const name of ["Editar", "Invitar", "Eliminar grupo"]) {
             await expect(page.getByRole("link", { name })).toHaveCount(0);
             await expect(page.getByRole("button", { name })).toHaveCount(0);
         }
@@ -376,7 +276,7 @@ test.describe("grupo familiar: lector y autorización", () => {
         const luisApi = await groupsApi(request, luis);
         const patch = await luisApi.tryUpdate(group.id, { name: "Otro" });
         expect(patch.status).toBe(403);
-        expect((await luisApi.tryAddMember(group.id, { userId: randomUUID() })).status).toBe(403);
+        expect((await luisApi.tryInvite(group.id, {})).status).toBe(403);
     });
 
     test("un grupo ajeno, inexistente o con id mal formado muestra el mismo estado", async ({ page, request }) => {
@@ -398,12 +298,12 @@ test.describe("administrador del sistema en los hogares", () => {
         const { ana, api } = await start(page, request);
         const luis = await register(request, "Luis Pérez");
         const group = await api.create("Familia Gómez");
-        await api.addMember(group.id, luis.id);
+        await api.addMember(group.id, luis);
         await actAsSystemAdmin(page);
         await open(page, luis, `/grupo/${group.id}`);
         await expect(page.getByRole("article", { name: "Ana Gómez" })).toContainText(ana.email);
         await expect(page.getByRole("article", { name: "Ana Gómez" })).toContainText("Administrador del hogar");
-        for (const name of ["Editar", "Agregar miembro", "Eliminar grupo"]) {
+        for (const name of ["Editar", "Invitar", "Eliminar grupo"]) {
             await expect(page.getByRole("link", { name })).toHaveCount(0);
             await expect(page.getByRole("button", { name })).toHaveCount(0);
         }
@@ -437,7 +337,7 @@ test.describe("administrador del sistema en los hogares", () => {
         const { ana, api } = await start(page, request);
         const luis = await register(request, "Luis Pérez");
         const group = await api.create("Familia Gómez");
-        await api.addMember(group.id, luis.id);
+        await api.addMember(group.id, luis);
         await actAsSystemAdmin(page);
         await signIn(page, ana);
         const oneLine = async (name: Locator) => {
@@ -474,8 +374,8 @@ test.describe("administrador del sistema en los hogares", () => {
             await expectTouchTarget(select, { axis: "height" });
             expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-            await page.goto(`/grupo/${group.id}/miembros/nuevo`);
-            await expect(page.getByLabel("Rol", { exact: true })).toContainText("Administrador del hogar");
+            await page.goto(`/grupo/${group.id}/invitar`);
+            await expect(page.getByRole("radio", { name: /^Miembro/ })).toBeChecked();
             expect(await overflow(page)).toBeLessThanOrEqual(0);
         }
         const menu = page.getByRole("button", { name: `Menú de cuenta de ${ana.name}` });
@@ -593,7 +493,7 @@ test.describe("grupo familiar: móvil y escritorio", () => {
         await expect(page.getByRole("heading", { name: "Grupo familiar", level: 1 })).toBeVisible();
     });
 
-    test("el detalle en móvil trae «Miembro» en la barra del shell y los enlaces de sección bajo la tarjeta", async ({
+    test("el detalle en móvil trae «Invitar» en la barra del shell y los enlaces de sección bajo la tarjeta", async ({
         page,
         request,
     }) => {
@@ -602,10 +502,10 @@ test.describe("grupo familiar: móvil y escritorio", () => {
         const group = await api.create("Alfa");
         await open(page, ana, `/grupo/${group.id}`);
         await expect(page.getByTestId("header-context-title")).toHaveText("Alfa");
-        await expect(page.getByTestId("header-action")).toHaveText(/Miembro/);
+        await expect(page.getByTestId("header-action")).toHaveText(/Invitar/);
         await page.getByTestId("header-action").click();
-        await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/miembros/nuevo)`);
-        await expect(modal(page, "Agregar miembro")).toBeVisible();
+        await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/invitar)`);
+        await expect(modal(page, "Invitar al hogar")).toBeVisible();
         await page.goBack();
         await expect(page.getByRole("dialog")).toHaveCount(0);
         const card = page.getByTestId("group-header");
@@ -627,7 +527,7 @@ test.describe("grupo familiar: aspecto", () => {
             const luis = await register(request, "Luis Pérez");
             const long = "N".repeat(200);
             const group = await api.create(long, "Gastos de la casa");
-            await api.addMember(group.id, luis.id, "READER");
+            await api.addMember(group.id, luis, "READER");
             await useTheme(page, dark);
             await open(page, ana, "/grupo");
             const card = page.getByRole("article").first();
@@ -654,7 +554,7 @@ test.describe("grupo familiar: aspecto", () => {
             expect(await overflow(page)).toBeLessThanOrEqual(0);
             for (const control of [
                 page.getByRole("link", { name: "Editar" }),
-                page.getByRole("link", { name: "Agregar miembro" }),
+                page.getByTestId("invite-member"),
                 page.getByRole("button", { name: "Eliminar grupo" }),
                 page.getByRole("button", { name: "Quitar a Luis Pérez" }),
                 page.getByRole("combobox", { name: "Rol de Luis Pérez" }),
@@ -671,7 +571,7 @@ test.describe("grupo familiar: aspecto", () => {
                 .evaluate((el) => getComputedStyle(el).color);
             expect(contrast(rowName, rowSurface)).toBeGreaterThanOrEqual(4.5);
 
-            for (const url of ["/grupo/nuevo", `/grupo/${group.id}/editar`, `/grupo/${group.id}/miembros/nuevo`]) {
+            for (const url of ["/grupo/nuevo", `/grupo/${group.id}/editar`, `/grupo/${group.id}/invitar`]) {
                 await page.goto(url);
                 await expect(page.getByRole("dialog")).toBeVisible();
                 expect(await overflow(page)).toBeLessThanOrEqual(0);

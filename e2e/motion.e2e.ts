@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { goHome, goToProfile, mockUnreadCount, openLogin, signIn } from "./support/access";
+import { groupsApi } from "./support/groups";
 import { registerViaApi } from "./support/users";
 
 async function loggedIn(page: Page, request: Parameters<typeof registerViaApi>[0]) {
@@ -35,6 +36,47 @@ test.describe("movimiento", () => {
         const transform = await page.locator("main > div").evaluate((el) => getComputedStyle(el).transform);
         expect(transform).toBe("none");
     });
+
+    for (const reduced of [false, true]) {
+        test(`los estados de la invitación ${reduced ? "solo se funden" : "entran animados"} en la página y en la lista`, async ({
+            page,
+            request,
+        }) => {
+            if (reduced) {
+                await page.emulateMedia({ reducedMotion: "reduce" });
+            }
+            const user = await loggedIn(page, request);
+            const api = await groupsApi(request, user);
+            const group = await api.create("Familia Gómez");
+            const animation = (locator: Locator) => locator.evaluate((el) => getComputedStyle(el).animationName);
+            const rowAnimation = reduced ? "zx-fade-in" : "zx-toast-in";
+            await page.goto("/invitacion");
+            const state = page.locator("[data-state='entry']");
+            await expect(state).toBeVisible();
+            expect(await animation(state)).toBe("zx-fade-in");
+            await api.invite(group.id);
+            await page.goto(`/grupo/${group.id}`);
+            const row = page.getByRole("list", { name: "Invitaciones pendientes" }).getByRole("listitem");
+            await expect(row).toBeVisible();
+            expect(await animation(row)).toBe(rowAnimation);
+            await page.evaluate(() => {
+                const names: string[] = [];
+                (window as unknown as { __out: string[] }).__out = names;
+                document.addEventListener("animationstart", (event) => {
+                    if ((event.target as HTMLElement).matches("li.zx-item-out")) {
+                        names.push(event.animationName);
+                    }
+                });
+            });
+            await row.getByRole("button", { name: /^Revocar/ }).click();
+            await page.getByRole("alertdialog").getByRole("button", { name: "Revocar" }).click();
+            // Por selector y no por rol: con el diálogo abierto la fila ya está oculta a los roles.
+            await expect
+                .poll(() => page.evaluate(() => (window as unknown as { __out: string[] }).__out))
+                .toEqual([reduced ? "zx-fade-out" : "zx-surface-out"]);
+            await expect(page.locator("zx-pending-invitations li")).toHaveCount(0);
+        });
+    }
 
     test("el campo con error vibra una vez y el mensaje aparece con fundido", async ({ page }) => {
         await openLogin(page);

@@ -29,7 +29,6 @@ import {
     type LoansScenario,
 } from "./support/loans";
 import { newUser, registerViaApi, type TestUser } from "./support/users";
-import { idOf } from "./support/groups";
 
 const toast = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
 const overflow = (page: Page) =>
@@ -930,8 +929,7 @@ test.describe("E6 aportes", () => {
         );
         await expect(page.locator("body")).not.toContainText("Nómina Luis");
         const bare = await registerViaApi(request, newUser("Sin Cuentas"));
-        const bareId = await idOf(request, bare);
-        await s.groups.addMember(s.group.id, bareId, "MEMBER");
+        await s.groups.addMember(s.group.id, bare, "MEMBER");
         await page.context().clearCookies();
         await page.evaluate(() => {
             sessionStorage.clear();
@@ -1639,7 +1637,7 @@ test.describe("cierre de la tabla R → aserción", () => {
         const s = await scenario(page, request);
         await anaLoan(s, 10_000, "Del hogar A");
         const other = await s.groups.create("Casa B");
-        await s.groups.addMember(other.id, s.luis.id, "MEMBER");
+        await s.groups.addMember(other.id, s.luis, "MEMBER");
         const second = await createLoanViaApi(request, s.ana, {
             groupId: other.id,
             lenderId: s.ana.id,

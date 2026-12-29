@@ -1,3 +1,4 @@
+import { groupsApi } from "./groups";
 import type { APIRequestContext } from "@playwright/test";
 import { loginViaApi, type TestUser } from "./users";
 
@@ -27,16 +28,9 @@ export async function householdDebt(
     const headers = { Authorization: `Bearer ${await loginViaApi(request, creditor)}` };
     const creditorId = await userId(request, creditor);
     const debtorId = await userId(request, debtor);
-    const group = await json<{ id: string }>(
-        await request.post("/api/v1/grupohogares", { headers, data: { name: "Casa" } }),
-        201,
-        "el hogar",
-    );
-    await json(
-        await request.post(`/api/v1/grupohogares/${group.id}/miembros`, { headers, data: { userId: debtorId } }),
-        201,
-        "el miembro",
-    );
+    const groups = await groupsApi(request, creditor);
+    const group = await groups.create("Casa");
+    await groups.addMember(group.id, debtor);
     const categories = await json<{ data: { id: string }[] }>(
         await request.get("/api/v1/categoriagastos", { headers }),
         200,

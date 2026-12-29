@@ -24,6 +24,7 @@ const ROUTES = [
     "/perfil",
     "/perfil/eliminar-cuenta",
     "/administracion",
+    "/invitacion",
     "/no-existe",
 ];
 

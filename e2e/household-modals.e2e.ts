@@ -6,7 +6,7 @@ import { categoryIds, expensesApi, mexicoToday, noonMexico } from "./support/exp
 import { expectTouchTarget } from "./support/geometry";
 import { groupsApi, idOf } from "./support/groups";
 import { peopleApi } from "./support/people";
-import { newUser, registerViaApi, type TestUser, confirmEmail } from "./support/users";
+import { newUser, registerViaApi, type TestUser } from "./support/users";
 
 type Request = Parameters<typeof registerViaApi>[0];
 type Person = TestUser & { id: string };
@@ -21,7 +21,7 @@ async function home(request: Request, page: Page) {
     const luis = await register(request, "Luis Pérez");
     const api = await groupsApi(request, ana);
     const group = await api.create("Familia Gómez");
-    await api.addMember(group.id, luis.id, "MEMBER");
+    await api.addMember(group.id, luis, "MEMBER");
     const categories = await categoryIds(request, ana);
     await mockUnreadCount(page, 0);
     return { ana, luis, api, group, categories, expenses: await expensesApi(request, ana) };
@@ -143,26 +143,24 @@ test.describe("grupo y miembros como modales", () => {
         await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/editar)`);
         await expect(modal(page, "Editar grupo")).toBeVisible();
         await page.goto(`/grupo/${group.id}/miembros/nuevo`);
-        await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/miembros/nuevo)`);
-        await expect(modal(page, "Agregar miembro")).toBeVisible();
+        await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/invitar)`);
+        await expect(modal(page, "Invitar al hogar")).toBeVisible();
     });
 
-    test("agregar un miembro desde el detalle: el modal se cierra y la lista de miembros se actualiza por detrás", async ({
+    test("invitar desde el detalle: el resultado queda en el modal y la lista de pendientes se actualiza por detrás", async ({
         page,
         request,
     }) => {
         const { ana, group } = await home(request, page);
-        const rea = await register(request, "Rea Díaz");
-        await confirmEmail(request, rea);
         await open(page, ana, `/grupo/${group.id}`);
-        await expect(page.getByText("2 miembros", { exact: true })).toBeVisible();
-        await page.getByRole("link", { name: "Agregar miembro" }).click();
-        await expect(modal(page, "Agregar miembro")).toBeVisible();
-        await page.getByLabel("Correo").fill(rea.email);
-        await page.getByRole("button", { name: "Agregar", exact: true }).click();
-        await expect(toast(page, "Rea Díaz se agregó al grupo.")).toBeVisible();
+        await expect(page.getByText("No hay invitaciones pendientes.")).toBeVisible();
+        await page.getByTestId("invite-member").click();
+        await page.getByRole("button", { name: "Crear invitación" }).click();
+        const invite = modal(page, "Invitar al hogar");
+        await expect(invite.getByRole("heading", { name: "Invitación lista" })).toBeVisible();
+        await invite.getByRole("button", { name: "Listo" }).click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
-        await expect(page.getByText("3 miembros", { exact: true })).toBeVisible();
+        await expect(page.getByRole("list", { name: "Invitaciones pendientes" }).getByRole("listitem")).toHaveCount(1);
         await expect(page).toHaveURL(`/grupo/${group.id}`);
     });
 
@@ -208,15 +206,15 @@ test.describe("grupo y miembros como modales", () => {
     }) => {
         const { group, api } = await home(request, page);
         const rea = await register(request, "Rea Díaz");
-        await api.addMember(group.id, rea.id, "READER");
+        await api.addMember(group.id, rea, "READER");
         await open(page, rea, `/grupo/${group.id}/editar`);
         const edit = modal(page, "Editar grupo");
         await expect(edit).toContainText("No puedes editar este grupo");
         await expect(edit.getByLabel("Nombre")).toHaveCount(0);
         await page.goto(`/grupo/${group.id}/miembros/nuevo`);
-        const add = modal(page, "Agregar miembro");
-        await expect(add).toContainText("No puedes agregar miembros");
-        await expect(add.getByLabel("Correo")).toHaveCount(0);
+        const add = modal(page, "Invitar al hogar");
+        await expect(add).toContainText("Solo el administrador del hogar puede invitar.");
+        await expect(add.getByRole("button", { name: "Crear invitación" })).toHaveCount(0);
     });
 
     for (const dark of [false, true]) {
@@ -387,7 +385,7 @@ test.describe("gasto compartido como modal", () => {
             const luis = await register(request, "L".repeat(60));
             const api = await groupsApi(request, ana);
             const group = await api.create("H".repeat(120));
-            await api.addMember(group.id, luis.id);
+            await api.addMember(group.id, luis);
             await mockUnreadCount(page, 0);
             await useTheme(page, dark);
             await open(page, ana, "/gastos-grupo(modal:gasto-grupo/nuevo)");
@@ -409,7 +407,7 @@ test.describe("gasto compartido como modal", () => {
     }) => {
         const { group, api } = await home(request, page);
         const rea = await register(request, "Rea Díaz");
-        await api.addMember(group.id, rea.id, "READER");
+        await api.addMember(group.id, rea, "READER");
         await open(page, rea, "/gastos-grupo(modal:gasto-grupo/nuevo)");
         await expect(page).toHaveURL("/gastos-grupo(modal:gasto-grupo/nuevo)");
         const blocked = modal(page, "Registrar gasto compartido");
@@ -913,7 +911,7 @@ test.describe("modales del hogar: medidas", () => {
     const CAPS: Partial<Record<string, Partial<Record<number, number>>>> = {
         "grupo-nuevo": { 412: 522, 768: 465, 1280: 465 },
         "grupo-editar": { 412: 522, 768: 465, 1280: 465 },
-        "miembro-nuevo": { 412: 447, 768: 410, 1280: 410 },
+        "invitacion-nueva": { 412: 445, 768: 387, 1280: 387 },
         "gasto-iguales": { 412: 842, 768: 732, 1280: 732 },
         "gasto-personalizada": { 412: 842, 768: 778, 1280: 768 },
         "gasto-editar": { 412: 842, 768: 753, 1280: 753 },
@@ -923,7 +921,7 @@ test.describe("modales del hogar: medidas", () => {
         test.setTimeout(240_000);
         const { ana, luis, group, categories, expenses, api } = await home(request, page);
         const rea = await register(request, "Rea Díaz");
-        await api.addMember(group.id, rea.id, "MEMBER");
+        await api.addMember(group.id, rea, "MEMBER");
         const expense = await expenses.create({
             groupId: group.id,
             categoryId: categories["Alimentos"] ?? "",
@@ -935,7 +933,7 @@ test.describe("modales del hogar: medidas", () => {
         const urls = [
             ["grupo-nuevo", "/grupo(modal:grupo/nuevo)"],
             ["grupo-editar", `/grupo/${group.id}(modal:grupo/${group.id}/editar)`],
-            ["miembro-nuevo", `/grupo/${group.id}(modal:grupo/${group.id}/miembros/nuevo)`],
+            ["invitacion-nueva", `/grupo/${group.id}(modal:grupo/${group.id}/invitar)`],
             ["gasto-iguales", "/gastos-grupo(modal:gasto-grupo/nuevo)"],
             ["gasto-personalizada", "/gastos-grupo(modal:gasto-grupo/nuevo)"],
             ["gasto-editar", `/gastos-grupo/${expense.id}(modal:gasto-grupo/${expense.id}/editar)`],

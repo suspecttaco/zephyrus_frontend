@@ -132,7 +132,7 @@ test.describe("marca Zaldeo", () => {
     });
 
     for (const [path, title, updated] of [
-        ["/privacidad.html", "Política de privacidad · Zaldeo", "28"],
+        ["/privacidad.html", "Política de privacidad · Zaldeo", "29"],
         ["/terminos.html", "Condiciones del servicio · Zaldeo", "26"],
     ] as const) {
         test(`${path} lleva la marca y la fecha de la última actualización`, async ({ page }) => {

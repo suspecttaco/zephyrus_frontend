@@ -131,7 +131,7 @@ test.describe("aviso y bloqueo por tope", () => {
         await signIn(page, s.ana);
         await page.goto(`/grupo/${s.group.id}`);
         await expect(notice(page)).toContainText("El hogar llegó al máximo de 20 miembros.");
-        await expect(page.locator('a[href*="miembros/nuevo"]')).toHaveCount(0);
+        await expect(page.locator('a[href*="/invitar"]')).toHaveCount(0);
         for (const width of WIDTHS) {
             await page.setViewportSize({ width, height: 900 });
             expect(await overflow(page)).toBeLessThanOrEqual(0);
@@ -149,7 +149,7 @@ test.describe("aviso y bloqueo por tope", () => {
         );
         await page.goto(`/grupo/${s.group.id}`);
         expect((await household).status()).toBe(200);
-        await expect(page.locator('a[href*="miembros/nuevo"]').first()).toBeAttached();
+        await expect(page.locator('a[href*="/invitar"]').first()).toBeAttached();
         await expect(notice(page)).toHaveCount(0);
     });
 
@@ -248,6 +248,7 @@ const USER_RESOURCES = [
 ];
 const HOUSEHOLD_RESOURCES = [
     "household_members",
+    "household_invitations",
     "budgets",
     "shopping_lists",
     "loans",
@@ -302,7 +303,7 @@ const VIEWS: View[] = [
     { name: "Inicio sin cuentas", url: () => "/", link: "cuenta/nueva", empty: true },
     { name: "Movimientos sin cuentas", url: () => "/movimientos", link: "cuenta/nueva", empty: true },
     { name: "Grupo", url: () => "/grupo", link: "grupo/nuevo" },
-    { name: "detalle de grupo", url: ({ groupId }) => `/grupo/${groupId}`, link: "miembros/nuevo" },
+    { name: "detalle de grupo", url: ({ groupId }) => `/grupo/${groupId}`, link: "/invitar" },
     { name: "Compras a plazos", url: () => "/movimientos?vista=plazos", link: "compras/nueva" },
     { name: "detalle de tarjeta", url: ({ cardId }) => `/cuentas/${cardId}?vista=plazos`, link: "nueva-compra" },
     { name: "Contactos", url: () => "/contactos", link: "contacto/nuevo" },

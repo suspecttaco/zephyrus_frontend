@@ -205,16 +205,16 @@ test.describe("hogar: línea base de geometría", () => {
 
 // Topes = medida + 5 %. Documento donde crece sobre el viewport; contenido donde el documento mide solo 900 px.
 const LIST_CAPS: Record<number, Caps> = {
-    1: { content: { 412: 378, 768: 317, 1280: 317, 1440: 317, 1920: 317 } },
+    1: { content: { 412: 441, 768: 338, 1280: 317, 1440: 317, 1920: 317 } },
     3: {
-        doc: { 412: 1076 },
-        content: { 412: 826, 768: 544, 1280: 317, 1440: 317, 1920: 317 },
+        doc: { 412: 1139 },
+        content: { 412: 889, 768: 544, 1280: 317, 1440: 317, 1920: 317 },
     },
     10: { doc: { 412: 2717, 768: 1578, 1280: 1266, 1440: 1266, 1920: 1266 } },
 };
-const EMPTY_CAPS: Caps = { content: { 412: 485, 768: 348, 1280: 348, 1440: 348, 1920: 348 } };
+const EMPTY_CAPS: Caps = { content: { 412: 611, 768: 411, 1280: 411, 1440: 411, 1920: 411 } };
 const DETAIL_CAPS: Record<"four" | "twenty", Caps> = {
-    four: { doc: { 412: 2088, 768: 1937, 1280: 1746, 1440: 1746, 1920: 1746 } },
+    four: { doc: { 412: 2195, 768: 1985, 1280: 1838, 1440: 1838, 1920: 1838 } },
     twenty: { doc: { 412: 5085, 768: 4079, 1280: 3888, 1440: 3888, 1920: 3888 } },
 };
 
@@ -257,9 +257,9 @@ test.describe("hogar: medidas de grupos y miembros", () => {
         const four = await api.create("Cuatro miembros");
         const twenty = await api.create("Veinte miembros");
         for (const [index, member] of roster.entries()) {
-            await api.addMember(twenty.id, member.id);
+            await api.addMember(twenty.id, member.user);
             if (index < 3) {
-                await api.addMember(four.id, member.id);
+                await api.addMember(four.id, member.user);
             }
         }
         await measureAs(owner, [

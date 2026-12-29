@@ -290,7 +290,7 @@ test.describe("actividad", () => {
         // La frase solo pinta el nombre de quien actuó, y sin administración global solo se conoce el propio.
         const longName = "N".repeat(100);
         const long = await register(request, longName);
-        await s.groups.addMember(s.group.id, long.id, "MEMBER");
+        await s.groups.addMember(s.group.id, long, "MEMBER");
         await (await shoppingApi(request, long)).createList(s.group.id, "Despensa");
         await open(page, long, "/actividad");
         await expect(page.getByTestId("activity-event").filter({ hasText: longName }).first()).toBeVisible();

@@ -142,7 +142,7 @@ test.describe("eliminar la cuenta propia", () => {
         const api = await groupsApi(request, leaving);
         const group = await api.create("Casa compartida");
         const stayingId = await idOf(request, staying);
-        await api.addMember(group.id, stayingId);
+        await api.addMember(group.id, staying);
         const categories = await categoryIds(request, leaving);
         const expenses = await expensesApi(request, leaving);
         const expense = await expenses.create({
