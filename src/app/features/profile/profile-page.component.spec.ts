@@ -8,6 +8,7 @@ import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
 import { THEME_STORAGE } from "@app/core/theme";
 import { NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { ProfilePageComponent } from "./profile-page.component";
+import { REMINDER_TEXTS } from "./reminders-texts";
 import { queryButton, queryInput } from "@app/testing/dom";
 import { fakeAuthMethods, WITHOUT_PASSWORD } from "@app/testing/auth-methods";
 import { fakeGoogle } from "@app/testing/google";
@@ -92,12 +93,13 @@ describe("ProfilePageComponent", () => {
         expect(el.querySelector("h1")?.classList.contains("max-sm:sr-only")).toBe(true);
     });
 
-    it("estructura por secciones: h2 de Datos personales, Preferencias, Seguridad, Cuentas vinculadas y Sesión sobre tarjetas", () => {
+    it("estructura por secciones: h2 de Datos personales, Preferencias, Recordatorios, Seguridad, Cuentas vinculadas y Sesión sobre tarjetas", () => {
         const { el } = setup();
         const sections = [...el.querySelectorAll("zx-profile-section section")];
         expect(sections.map((s) => s.querySelector("h2")?.textContent.trim())).toEqual([
             "Datos personales",
             "Preferencias",
+            "Recordatorios",
             "Seguridad",
             "Cuentas vinculadas",
             "Sesión",
@@ -158,7 +160,8 @@ describe("ProfilePageComponent", () => {
 
     it("no muestra datos que /auth/me no entrega ni campos de contraseña en la página", () => {
         const { el } = setup();
-        expect(el.textContent).not.toMatch(/teléfono|dirección/i);
+        // La nota de recordatorios menciona los avisos «al teléfono»; no es un dato de la persona.
+        expect(el.textContent.replace(REMINDER_TEXTS.note, "")).not.toMatch(/teléfono|dirección/i);
         expect(el.querySelector("input[type='password']")).toBeNull();
     });
 
@@ -298,5 +301,18 @@ describe("ProfilePageComponent: acceso de la cuenta", () => {
         security(el)?.querySelector<HTMLButtonElement>("zx-error-state button")?.click();
         expect(methods.load).toHaveBeenCalledTimes(1);
         expect(el.querySelector("zx-profile-form form")).not.toBeNull();
+    });
+});
+
+describe("ProfilePageComponent: recordatorios (F68 R8)", () => {
+    it("va tras «Preferencias» con la nota de que los avisos se quedan en la app", () => {
+        const { el } = setup();
+        const section = [...el.querySelectorAll("zx-profile-section")].find(
+            (item) => item.querySelector("h2")?.textContent.trim() === "Recordatorios",
+        );
+        expect(section?.textContent).toContain(
+            "Los avisos llegan a tus notificaciones dentro de la app; no enviamos correos ni avisos al teléfono. Pueden tardar hasta una hora.",
+        );
+        expect(section?.querySelector("zx-reminders-section")).not.toBeNull();
     });
 });

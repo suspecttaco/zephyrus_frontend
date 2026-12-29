@@ -451,3 +451,131 @@ describe("detalle de deuda: anular", () => {
         expect(toastMessages()).toContain("Esta deuda ya no está disponible.");
     });
 });
+
+describe("detalle de deuda: vencimiento (F68 R17-R23)", () => {
+    const URL_PATH = `/contactos/deudas/${DEBT_ACTIVE}`;
+    const due = (dueDate: string | null) => ({ debts: [debt({ dueDate })] });
+    const patches = (seen: Logged[]) => seen.filter((item) => item.method === "PATCH");
+
+    const patching =
+        (reply: ReturnType<Router_>): Router_ =>
+        (request) =>
+            request.request.method === "PATCH" ? reply : undefined;
+
+    async function choose(env: Awaited<ReturnType<typeof open>>, value: string) {
+        byId(env, "due-date-edit")?.click();
+        await serve(env);
+        const input = env.el.querySelector<HTMLInputElement>("[data-testid='due-date-panel'] input");
+        if (input === null) {
+            throw new Error("Sin campo de fecha");
+        }
+        input.value = value;
+        input.dispatchEvent(new Event("input"));
+        await serve(env);
+    }
+
+    it("abierta: línea de fecha, «Vencida» y el botón según haya fecha", async () => {
+        const empty = await open(URL_PATH, {}, undefined, due(null));
+        expect(text(byId(empty, "due-date"))).toBe("Sin fecha de vencimiento");
+        expect(text(byId(empty, "due-date-edit"))).toContain("Poner fecha");
+        resetBody();
+        const late = await open(URL_PATH, {}, undefined, due("2026-12-01"));
+        expect(text(byId(late, "due-date"))).toBe("Venció el 1 dic 2026");
+        expect(text(byId(late, "overdue-badge"))).toContain("Vencida");
+        expect(text(byId(late, "due-date-edit"))).toContain("Cambiar fecha");
+    });
+
+    it("saldada sin fecha no muestra nada y con fecha solo la enseña", async () => {
+        const none = await open(`/contactos/deudas/${DEBT_SETTLED}`);
+        expect(byId(none, "due-date")).toBeNull();
+        expect(byId(none, "due-date-edit")).toBeNull();
+        resetBody();
+        const dated = await open(`/contactos/deudas/${DEBT_SETTLED}`, {}, undefined, {
+            debts: [settledDebt({ dueDate: "2026-12-01" })],
+        });
+        expect(text(byId(dated, "due-date"))).toBe("Vencimiento: 1 dic 2026");
+        expect(byId(dated, "overdue-badge")).toBeNull();
+        expect(byId(dated, "due-date-edit")).toBeNull();
+    });
+
+    it("la cuenta Lectora solo la ve", async () => {
+        const env = await open(URL_PATH, { role: "READER" }, undefined, due("2026-12-20"));
+        expect(text(byId(env, "due-date"))).toBe("Vence el 20 dic 2026");
+        expect(byId(env, "due-date-edit")).toBeNull();
+    });
+
+    it("guardar y quitar envían la fecha, avisan y actualizan sin recargar el detalle", async () => {
+        const env = await open(URL_PATH, {}, undefined, due(null));
+        await choose(env, "2026-12-20");
+        byId(env, "due-date-save")?.click();
+        const saved = await serve(env, patching({ body: debt({ dueDate: "2026-12-20" }) }));
+        expect(saved.map((item) => `${item.method} ${item.path}`)).toEqual([
+            `PATCH /deudas-personales/${DEBT_ACTIVE}/vencimiento`,
+        ]);
+        expect(saved[0]?.body).toEqual({ dueDate: "2026-12-20" });
+        expect(toastMessages()).toContain("Fecha guardada.");
+        expect(text(byId(env, "due-date"))).toBe("Vence el 20 dic 2026");
+        expect(byId(env, "due-date-edit")?.getAttribute("aria-expanded")).toBe("false");
+        byId(env, "due-date-edit")?.click();
+        await serve(env);
+        byId(env, "due-date-remove")?.click();
+        const removed = await serve(env, patching({ body: debt({ dueDate: null }) }));
+        expect(removed[0]?.body).toEqual({ dueDate: null });
+        expect(toastMessages()).toContain("Fecha quitada.");
+        expect(text(byId(env, "due-date"))).toBe("Sin fecha de vencimiento");
+    });
+
+    it("un doble clic envía una sola vez", async () => {
+        const env = await open(URL_PATH, {}, undefined, due(null));
+        await choose(env, "2026-12-20");
+        byId(env, "due-date-save")?.click();
+        byId(env, "due-date-save")?.click();
+        const seen = await serve(env, patching("hold"));
+        expect(patches(seen)).toHaveLength(1);
+    });
+
+    it("el 400 en dueDate se muestra en el campo", async () => {
+        const env = await open(URL_PATH, {}, undefined, due(null));
+        await choose(env, "2026-12-20");
+        byId(env, "due-date-save")?.click();
+        await serve(
+            env,
+            patching({
+                fail: 400,
+                code: "invalid_request",
+                details: [{ field: "dueDate", message: "dueDate must be today or later" }],
+            }),
+        );
+        expect(text(byId(env, "due-date-panel"))).toContain("La fecha debe ser hoy o posterior.");
+        expect(text(env.el)).not.toContain("today or later");
+    });
+
+    it.each([
+        [403, "forbidden", "Tu rol no permite esta acción.", 1],
+        [409, "conflict", "Esta deuda ya no admite cambios de fecha.", 1],
+        [429, "too_many_requests", "", 0],
+        [500, "internal_server_error", "No sabemos si se guardó. Actualizamos la deuda para que lo revises.", 1],
+    ])("el %i avisa, recarga si toca y no reintenta", async (status, code, message, reloads) => {
+        const env = await open(URL_PATH, {}, undefined, due(null));
+        await choose(env, "2026-12-20");
+        byId(env, "due-date-save")?.click();
+        const seen = await serve(env, patching({ fail: status, code }), due(null));
+        expect(patches(seen)).toHaveLength(1);
+        expect(seen.filter((item) => item.method === "GET" && item.path.endsWith(DEBT_ACTIVE))).toHaveLength(reloads);
+        const notice = text(byId(env, "notice"));
+        if (message === "") {
+            expect(notice).not.toBe("");
+        } else {
+            expect(notice).toBe(message);
+        }
+    });
+
+    it("el 404 avisa y vuelve a la lista", async () => {
+        const env = await open(URL_PATH, {}, undefined, due(null));
+        await choose(env, "2026-12-20");
+        byId(env, "due-date-save")?.click();
+        await serve(env, patching({ fail: 404, code: "not_found" }));
+        expect(toastMessages()).toContain("Esta deuda ya no está disponible.");
+        expect(env.router.url).toBe("/contactos/deudas");
+    });
+});

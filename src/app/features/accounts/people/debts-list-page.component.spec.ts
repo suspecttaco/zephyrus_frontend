@@ -1,7 +1,17 @@
 import { query } from "@app/testing/dom";
 import { formatMoney } from "@app/shared";
 import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
-import { debtPage, DEBIT_ID, DEBT_ACTIVE, oneOfEachDebt, SOFIA_ID, settledDebt } from "./people-fixtures";
+import {
+    creditorCancelled,
+    debt,
+    debtPage,
+    DEBIT_ID,
+    DEBT_ACTIVE,
+    oneOfEachDebt,
+    partialDebt,
+    SOFIA_ID,
+    settledDebt,
+} from "./people-fixtures";
 import {
     allById,
     button,
@@ -262,5 +272,28 @@ describe("lista de deudas por cobrar", () => {
         expect(env.router.url).not.toContain("estado=cobradas");
         expect(chip("activas").getAttribute("aria-pressed")).toBe("true");
         env.el.remove();
+    });
+});
+
+describe("filas: vencimiento (F68 R19)", () => {
+    it("las abiertas con fecha la muestran y marcan las vencidas; las cerradas y sin fecha no", async () => {
+        const env = await open("/contactos/deudas", {}, undefined, {
+            debts: [
+                debt({ dueDate: "2026-12-20" }),
+                partialDebt({ dueDate: "2026-12-01" }),
+                settledDebt({ dueDate: "2026-12-01" }),
+                creditorCancelled(),
+            ],
+        });
+        const rows = allById(env, "debt-link").map((row) => ({
+            line: text(row.querySelector("[data-testid='due-date']")),
+            badge: row.querySelector("[data-testid='overdue-badge']") !== null,
+        }));
+        expect(rows).toEqual([
+            { line: "Vence el 20 dic 2026", badge: false },
+            { line: "Venció el 1 dic 2026", badge: true },
+            { line: "", badge: false },
+            { line: "", badge: false },
+        ]);
     });
 });

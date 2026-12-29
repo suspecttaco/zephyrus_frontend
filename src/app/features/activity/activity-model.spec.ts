@@ -40,14 +40,15 @@ const EXPECTED_TYPES: GroupEventType[] = [
     "household_debt.disputed",
     "household_debt.dispute_withdrawn",
     "household_debt.dispute_resolved",
+    "household_debt.due_date_changed",
 ];
 
 const withMoney = { amountInCents: 59_900 };
 
 describe("EVENT_PHRASES", () => {
-    it("cubre exactamente los 27 tipos de evento con hogar del enum generado", () => {
+    it("cubre exactamente los 28 tipos de evento con hogar del enum generado", () => {
         expect([...GROUP_EVENT_TYPES].sort()).toEqual([...EXPECTED_TYPES].sort());
-        expect(GROUP_EVENT_TYPES).toHaveLength(27);
+        expect(GROUP_EVENT_TYPES).toHaveLength(28);
         for (const type of EXPECTED_TYPES) {
             expect(EVENT_PHRASES[type]).toBeTypeOf("function");
         }
@@ -87,6 +88,7 @@ describe("EVENT_PHRASES", () => {
         ["household_debt.disputed", {}, "Luis disputó una deuda del hogar."],
         ["household_debt.dispute_withdrawn", {}, "Luis retiró la disputa de una deuda del hogar."],
         ["household_debt.dispute_resolved", {}, "Luis resolvió la disputa de una deuda del hogar."],
+        ["household_debt.due_date_changed", {}, "Luis cambió el vencimiento de una deuda del hogar."],
     ] as const)("%s %j → «%s»", (type, payload, expected) => {
         expect(describeEvent(event({ type, payload }), nameOf)).toBe(expected);
     });

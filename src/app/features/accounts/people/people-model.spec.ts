@@ -54,6 +54,7 @@ import {
     type CancelReason,
 } from "./people-model";
 
+const TODAY = "2026-12-15";
 const STATUSES: DebtStatus[] = ["ACTIVE", "SETTLED", "CANCELLED"];
 const REASONS: CancelReason[] = ["CREDITOR", "PURCHASE_CANCELLED"];
 
@@ -68,6 +69,7 @@ function draft(patch: Partial<DebtDraft> = {}): DebtDraft {
         description: " Cena en el centro ",
         category: "",
         date: "2026-12-15",
+        dueDate: "",
         movementId: "",
         purchaseId: "",
         ...patch,
@@ -352,11 +354,11 @@ describe("buildCreateBody", () => {
 
 describe("validateDebtForm", () => {
     it("una captura completa no tiene errores", () => {
-        expect(validateDebtForm(draft())).toEqual({});
+        expect(validateDebtForm(draft(), TODAY)).toEqual({});
     });
 
     it("la deuda mayor al gasto es un error del gasto", () => {
-        expect(validateDebtForm(draft({ amount: "500.00", spent: "485.00" })).spent).toBe(
+        expect(validateDebtForm(draft({ amount: "500.00", spent: "485.00" }), TODAY).spent).toBe(
             "La deuda no puede superar el monto del gasto.",
         );
     });
@@ -364,27 +366,31 @@ describe("validateDebtForm", () => {
     it("longitudes, monto cero y obligatorios", () => {
         const errors = validateDebtForm(
             draft({ contactId: "", concept: "x".repeat(201), amount: "0", description: "", accountId: "" }),
+            TODAY,
         );
         expect(errors.contactId).toBe("Elige al contacto.");
         expect(errors.concept).toBe("El concepto admite hasta 200 caracteres.");
         expect(errors.amount).toBe("Escribe un monto mayor a cero.");
         expect(errors.description).toBe("Escribe la descripción del gasto.");
         expect(errors.accountId).toBe("Elige la cuenta.");
-        expect(validateDebtForm(draft({ concept: "  " })).concept).toBe("Escribe el concepto de la deuda.");
-        expect(validateDebtForm(draft({ description: "d".repeat(1001) })).description).toBe(
+        expect(validateDebtForm(draft({ concept: "  " }), TODAY).concept).toBe("Escribe el concepto de la deuda.");
+        expect(validateDebtForm(draft({ description: "d".repeat(1001) }), TODAY).description).toBe(
             "La descripción admite hasta 1000 caracteres.",
         );
     });
 
     it("movimiento y compra exigen su origen y no piden campos del gasto", () => {
-        expect(validateDebtForm(draft({ origin: "movimiento" })).movementId).toBe(
+        expect(validateDebtForm(draft({ origin: "movimiento" }), TODAY).movementId).toBe(
             "Elige el movimiento al que se liga la deuda.",
         );
-        expect(validateDebtForm(draft({ origin: "compra" })).purchaseId).toBe(
+        expect(validateDebtForm(draft({ origin: "compra" }), TODAY).purchaseId).toBe(
             "Elige la compra a la que se liga la deuda.",
         );
         expect(
-            validateDebtForm(draft({ origin: "movimiento", movementId: MOVEMENT_ID, spent: "", description: "" })),
+            validateDebtForm(
+                draft({ origin: "movimiento", movementId: MOVEMENT_ID, spent: "", description: "" }),
+                TODAY,
+            ),
         ).toEqual({});
     });
 });
@@ -428,5 +434,28 @@ describe("personas: formulario y parche", () => {
 describe("resumen vacío", () => {
     it("emptySummary no tiene personas", () => {
         expect(summaryEntry(emptySummary(), ANA_ID)).toBeNull();
+    });
+});
+
+describe("vencimiento en el alta (F68 R14, R15)", () => {
+    it("vacío no viaja y con fecha viaja tal cual", () => {
+        expect(buildCreateBody(draft(), TODAY, undefined)).not.toHaveProperty("dueDate");
+        expect(buildCreateBody(draft({ dueDate: "2027-01-10" }), TODAY, undefined)).toMatchObject({
+            dueDate: "2027-01-10",
+        });
+    });
+
+    it.each(["gasto", "movimiento", "compra", "prestamo"] as const)("el origen %s admite vencimiento", (origin) => {
+        const value = draft({ origin, dueDate: TODAY, movementId: MOVEMENT_ID, purchaseId: MOVEMENT_ID });
+        expect(validateDebtForm(value, TODAY).dueDate).toBeUndefined();
+        expect(buildCreateBody(value, TODAY, undefined)).toMatchObject({ dueDate: TODAY });
+    });
+
+    it("una fecha pasada se rechaza y una que no es de calendario también", () => {
+        expect(validateDebtForm(draft({ dueDate: "2026-12-14" }), TODAY).dueDate).toBe(
+            "La fecha debe ser hoy o posterior.",
+        );
+        expect(validateDebtForm(draft({ dueDate: "2026-02-31" }), TODAY).dueDate).toBe("Elige una fecha válida.");
+        expect(validateDebtForm(draft({ dueDate: "" }), TODAY).dueDate).toBeUndefined();
     });
 });

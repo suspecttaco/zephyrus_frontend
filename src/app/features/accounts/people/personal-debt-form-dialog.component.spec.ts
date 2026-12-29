@@ -543,3 +543,74 @@ describe("diálogo de deuda personal: topes (F66)", () => {
         expect(env.complete).not.toHaveBeenCalled();
     });
 });
+
+describe("diálogo de deuda personal: vencimiento (F68 R14-R16)", () => {
+    const dueInput = (env: Awaited<ReturnType<typeof open>>) =>
+        env.el.querySelector<HTMLInputElement>("[data-testid='due-date-field'] input");
+
+    it("es opcional, nace vacío con mínimo hoy y su ayuda, y con fecha viaja tal cual", async () => {
+        const env = await open("", {}, sources);
+        expect(dueInput(env)?.value).toBe("");
+        expect(dueInput(env)?.min).toBe("2026-12-15");
+        expect(text(byId(env, "due-date-field"))).toContain("Vence (opcional)");
+        expect(text(byId(env, "due-date-field"))).toContain(
+            "Te avisaremos antes de esa fecha. Tu contacto no recibe nada.",
+        );
+        fillExpense(env);
+        fill(env, "Vence (opcional)", "2027-01-10");
+        byId(env, "submit")?.click();
+        const seen = await serve(env, creating());
+        expect(posts(seen)[0]?.body).toMatchObject({ dueDate: "2027-01-10" });
+    });
+
+    it("cuenta como cambio para la confirmación de descarte", async () => {
+        const env = await open("", {}, sources, { accounts: accounts().slice(0, 1) });
+        expect(env.instance.hasUnsavedChanges()).toBe(false);
+        fill(env, "Vence (opcional)", "2027-01-10");
+        expect(env.instance.hasUnsavedChanges()).toBe(true);
+    });
+
+    it("una fecha pasada se rechaza en el campo sin enviar ni perder lo escrito", async () => {
+        const env = await open("", {}, sources);
+        fillExpense(env);
+        fill(env, "Vence (opcional)", "2026-12-14");
+        byId(env, "submit")?.click();
+        const seen = await serve(env, creating());
+        expect(posts(seen)).toHaveLength(0);
+        expect(text(byId(env, "due-date-field"))).toContain("La fecha debe ser hoy o posterior.");
+        expect(valueOf(env, "Concepto")).toBe("Cena de cumpleaños");
+    });
+
+    it("el 400 del servidor en dueDate se muestra en el campo y en español", async () => {
+        const env = await open("", {}, sources);
+        fillExpense(env);
+        fill(env, "Vence (opcional)", "2027-01-10");
+        byId(env, "submit")?.click();
+        await serve(
+            env,
+            creating({
+                fail: 400,
+                code: "invalid_request",
+                details: [{ field: "dueDate", message: "dueDate must be today or later" }],
+            }),
+        );
+        expect(text(byId(env, "due-date-field"))).toContain("La fecha debe ser hoy o posterior.");
+        expect(text(env.el)).not.toContain("today or later");
+        expect(valueOf(env, "Vence (opcional)")).toBe("2027-01-10");
+    });
+
+    it("cambiar la fecha usa otra clave y un resultado desconocido repite la misma", async () => {
+        const env = await open("", {}, sources);
+        fillExpense(env);
+        fill(env, "Vence (opcional)", "2027-01-10");
+        byId(env, "submit")?.click();
+        const first = await serve(env, creating({ fail: 500 }));
+        byId(env, "submit")?.click();
+        const second = await serve(env, creating({ fail: 500 }));
+        expect(posts(second)[0]?.key).toBe(posts(first)[0]?.key);
+        fill(env, "Vence (opcional)", "2027-01-11");
+        byId(env, "submit")?.click();
+        const third = await serve(env, creating());
+        expect(posts(third)[0]?.key).not.toBe(posts(first)[0]?.key);
+    });
+});

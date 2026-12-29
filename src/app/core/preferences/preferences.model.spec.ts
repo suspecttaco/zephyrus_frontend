@@ -1,5 +1,6 @@
 import {
     DEFAULT_PREFERENCES,
+    DEFAULT_REMINDERS,
     isCurrencyCode,
     isLocaleCode,
     isTheme,
@@ -24,6 +25,7 @@ describe("normalizePreferences", () => {
             theme: "DARK",
             palette: "bosque",
             timeZone: "America/Mazatlan",
+            ...DEFAULT_REMINDERS,
             updatedAt: "2026-12-15T18:00:00.000Z",
         });
     });
@@ -121,5 +123,36 @@ describe("normalizePreferences: paleta (F61 R15)", () => {
 
     it.each([undefined, null, "", "BBVA", 3])("%j cae en la base sin descartar el resto", (palette) => {
         expect(normalizePreferences({ ...VALID, palette })).toMatchObject({ palette: "bosque", currency: "USD" });
+    });
+});
+
+describe("recordatorios (F68 R8-R10)", () => {
+    const KEYS = {
+        reminderLeadDays: 3,
+        cardCutOffReminders: true,
+        cardPaymentReminders: true,
+        installmentChargeReminders: true,
+        recurringPaymentReminders: true,
+        debtReminders: true,
+    };
+
+    it("sin las claves usa los valores de fábrica", () => {
+        expect(normalizePreferences({})).toMatchObject(KEYS);
+    });
+
+    it("conserva lo que manda el servidor, incluidos 0, 30 y los apagados", () => {
+        expect(normalizePreferences({ reminderLeadDays: 0, debtReminders: false })).toMatchObject({
+            reminderLeadDays: 0,
+            debtReminders: false,
+            cardCutOffReminders: true,
+        });
+        expect(normalizePreferences({ reminderLeadDays: 30 }).reminderLeadDays).toBe(30);
+    });
+
+    it.each([-1, 31, 2.5, "7", null])("la antelación %j no válida cae en 3 sin descartar el resto", (value) => {
+        expect(normalizePreferences({ reminderLeadDays: value, cardPaymentReminders: false })).toMatchObject({
+            reminderLeadDays: 3,
+            cardPaymentReminders: false,
+        });
     });
 });

@@ -567,3 +567,31 @@ describe("enlace desde el tablero: ?hogar= (R13)", () => {
         env.http.match(() => true);
     });
 });
+
+describe("filas: vencimiento (F68 R19)", () => {
+    it("abiertas con fecha la muestran y marcan las vencidas; las cerradas no", async () => {
+        const env = await openList(
+            {},
+            {
+                list: {
+                    body: debtPage([
+                        debtIn("ACTIVE", { dueDate: "2026-12-20" }),
+                        debtIn("DISPUTED", { dueDate: "2026-12-01" }),
+                        debtIn("SETTLED", { dueDate: "2026-12-01" }),
+                        debtIn("CANCELLED"),
+                    ]),
+                },
+            },
+        );
+        const rows = [...env.el.querySelectorAll("[data-testid='debt-link']")].map((row) => ({
+            line: text(row.querySelector("[data-testid='due-date']")),
+            badge: row.querySelector("[data-testid='overdue-badge']") !== null,
+        }));
+        expect(rows).toEqual([
+            { line: "Vence el 20 dic 2026", badge: false },
+            { line: "Venció el 1 dic 2026", badge: true },
+            { line: "", badge: false },
+            { line: "", badge: false },
+        ]);
+    });
+});

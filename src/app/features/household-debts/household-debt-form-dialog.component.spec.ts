@@ -504,3 +504,52 @@ describe("diálogo: homónimos", () => {
         ]);
     });
 });
+
+describe("diálogo: vencimiento (F68 R14-R16)", () => {
+    const dueInput = (env: Pick<Env, "el">) =>
+        query(env.el, "[data-testid='due-date-field'] input") as HTMLInputElement;
+
+    it("es opcional con mínimo hoy y su ayuda; vacío no viaja y con fecha viaja tal cual", async () => {
+        const env = await openForm(luis);
+        await fillNew(env);
+        expect(dueInput(env).value).toBe("");
+        expect(dueInput(env).min).toBe("2026-12-15");
+        expect(text(query(env.el, "[data-testid='due-date-field']"))).toContain(
+            "Les avisaremos a ambos antes de esa fecha, según sus recordatorios.",
+        );
+        fill(env, "Vence (opcional)", "2027-01-10");
+        await submit(env);
+        const request = env.http.expectOne((r) => r.method === "POST" && r.url === DEBTS_URL);
+        expect((request.request.body as { dueDate?: string }).dueDate).toBe("2027-01-10");
+    });
+
+    it("una fecha pasada no envía y el 400 del servidor cae en el campo", async () => {
+        const env = await openForm(luis);
+        await fillNew(env);
+        fill(env, "Vence (opcional)", "2026-12-14");
+        await submit(env);
+        env.http.expectNone((r) => r.method === "POST");
+        expect(text(query(env.el, "[data-testid='due-date-field']"))).toContain("La fecha debe ser hoy o posterior.");
+        fill(env, "Vence (opcional)", "2027-01-10");
+        await submit(env);
+        const { body, init } = failure(400, "invalid_request", [
+            { field: "dueDate", message: "dueDate must be today or later" },
+        ]);
+        env.http.expectOne((r) => r.method === "POST").flush(body, init);
+        await settle(env.fixture);
+        expect(text(query(env.el, "[data-testid='due-date-field']"))).toContain("La fecha debe ser hoy o posterior.");
+        expect(env.el.textContent).not.toContain("today or later");
+        expect(valueOf(env, "Concepto")).toBe("Súper de la semana");
+    });
+
+    it("un gasto existente también admite vencimiento y cuenta como cambio", async () => {
+        const env = await openForm(luis);
+        const dialog = env.fixture.componentInstance as { hasUnsavedChanges(): boolean };
+        expect(dialog.hasUnsavedChanges()).toBe(false);
+        fill(env, "Vence (opcional)", "2027-01-10");
+        expect(dialog.hasUnsavedChanges()).toBe(true);
+        origin(env, "Gasto existente").click();
+        await settle(env.fixture);
+        expect(dueInput(env).value).toBe("2027-01-10");
+    });
+});

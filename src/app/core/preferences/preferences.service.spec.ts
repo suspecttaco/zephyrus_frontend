@@ -14,6 +14,7 @@ import {
     PreferencesService,
     THEME_SAVE_ERROR,
 } from "./preferences.service";
+import { DEFAULT_REMINDERS } from "./preferences.model";
 
 const USER: SessionUser = {
     id: "0b6f6d52-7d9c-4a45-8b7b-2d1d5b3e8c11",
@@ -156,6 +157,7 @@ describe("PreferencesService: carga (R1)", () => {
             theme: "LIGHT",
             palette: "bosque",
             timeZone: "America/Mexico_City",
+            ...DEFAULT_REMINDERS,
             updatedAt: SAVED_AT,
         });
         expect(JSON.parse(env.prefsStorage.data.get(PREFERENCES_KEY) ?? "")).toEqual({
@@ -563,6 +565,7 @@ describe("PreferencesService: restablecer (R8)", () => {
             theme: "LIGHT",
             palette: "bosque",
             timeZone: "America/Mexico_City",
+            ...DEFAULT_REMINDERS,
             updatedAt: "2026-12-16T00:00:00.000Z",
         });
     });
@@ -1041,5 +1044,59 @@ describe("PreferencesService: lo confirmado en otra pestaña (F61 R14, R15)", ()
         expect(request.request.body).toEqual({ palette: "BOSQUE" });
         request.flush(body({ updatedAt: SAVED_AT }));
         await tick();
+    });
+});
+
+describe("PreferencesService: recordatorios (F68 R11)", () => {
+    const saved = body({ updatedAt: SAVED_AT });
+
+    it("envía solo la clave cambiada y adopta la respuesta, sin guardarla en la caché local", async () => {
+        const env = setup();
+        await loaded(env, saved);
+        const result = env.service.saveReminder({ debtReminders: false });
+        const request = expectPatch(env);
+        expect(request.request.body).toEqual({ debtReminders: false });
+        request.flush({ ...saved, debtReminders: false });
+        expect(await result).toEqual({ ok: true });
+        expect(env.service.confirmed().debtReminders).toBe(false);
+        expect(env.prefsStorage.getItem(PREFERENCES_KEY)).not.toContain("debtReminders");
+    });
+
+    it("cambios seguidos se fusionan en la cola y el valor repetido no se envía", async () => {
+        const env = setup();
+        await loaded(env, saved);
+        void env.service.saveReminder({ reminderLeadDays: 7 });
+        const first = expectPatch(env);
+        void env.service.saveReminder({ cardCutOffReminders: false });
+        const last = env.service.saveReminder({ recurringPaymentReminders: false });
+        first.flush({ ...saved, reminderLeadDays: 7 });
+        await tick();
+        const second = expectPatch(env);
+        expect(second.request.body).toEqual({ cardCutOffReminders: false, recurringPaymentReminders: false });
+        second.flush({ ...saved, reminderLeadDays: 7 });
+        await last;
+        expect(await env.service.saveReminder({ reminderLeadDays: 7 })).toEqual({ ok: true });
+        expect(patches(env)).toHaveLength(0);
+    });
+
+    it("si falla conserva lo confirmado y no toca el tema", async () => {
+        const env = setup();
+        await loaded(env, saved);
+        const result = env.service.saveReminder({ debtReminders: false });
+        fail(expectPatch(env), 500);
+        expect((await result).ok).toBe(false);
+        expect(env.service.confirmed().debtReminders).toBe(true);
+    });
+
+    it("«Restablecer» no toca los recordatorios", async () => {
+        const env = setup();
+        await loaded(env, body({ updatedAt: SAVED_AT, currency: "USD", debtReminders: false }));
+        void env.service.reset();
+        expect(Object.keys(expectPatch(env).request.body as object).sort()).toEqual([
+            "currency",
+            "locale",
+            "palette",
+            "theme",
+        ]);
     });
 });
