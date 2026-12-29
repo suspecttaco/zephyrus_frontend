@@ -39,6 +39,26 @@ export const NOTIFICATION_TYPE_META: Record<NotificationType, NotificationMeta> 
     HOUSEHOLD_DEBT_DISPUTE_RESOLVED: { title: "Disputa resuelta", icon: "gavel", tone: "neutral", toast: "info" },
     HOUSEHOLD_DEBT_CANCELLED: { title: "Deuda anulada", icon: "cancel", tone: "neutral", toast: "info" },
     HOUSEHOLD_DEBT_SETTLED: { title: "Deuda saldada", icon: "check_circle", tone: "success", toast: "info" },
+    CARD_PAYMENT_REMINDER: {
+        title: "Fecha límite de tarjeta",
+        icon: "event_upcoming",
+        tone: "warning",
+        toast: "warning",
+    },
+    INSTALLMENT_CHARGE_REMINDER: {
+        title: "Mensualidades por cargar",
+        icon: "calendar_month",
+        tone: "info",
+        toast: "info",
+    },
+    RECURRING_PAYMENT_REMINDER: {
+        title: "Pago recurrente próximo",
+        icon: "event_repeat",
+        tone: "info",
+        toast: "info",
+    },
+    DEBT_PAYMENT_REMINDER: { title: "Deuda por pagar", icon: "event_busy", tone: "warning", toast: "warning" },
+    DEBT_COLLECTION_REMINDER: { title: "Deuda por cobrar", icon: "request_quote", tone: "info", toast: "info" },
 };
 
 export const NOTIFICATION_TYPES = Object.keys(NOTIFICATION_TYPE_META) as NotificationType[];
@@ -66,7 +86,8 @@ export interface NotificationTarget {
 }
 
 export function notificationTarget(notification: AppNotification): NotificationTarget | null {
-    const { type, settlementId, householdDebtId, accountId, cutOffDate } = notification;
+    const { type, settlementId, householdDebtId, accountId, cutOffDate, recurringPaymentId, personalDebtId } =
+        notification;
     if (type.startsWith("SETTLEMENT_")) {
         return settlementId === null ? null : { path: ["/liquidaciones", settlementId] };
     }
@@ -76,7 +97,21 @@ export function notificationTarget(notification: AppNotification): NotificationT
     if (type === "CARD_CUTOFF_REMINDER" && accountId !== null && cutOffDate !== null) {
         return { path: ["/cuentas", accountId], query: { corte: cutOffDate } };
     }
-    return null;
+    switch (type) {
+        case "CARD_PAYMENT_REMINDER":
+        case "INSTALLMENT_CHARGE_REMINDER":
+            return accountId === null ? null : { path: ["/cuentas", accountId] };
+        case "RECURRING_PAYMENT_REMINDER":
+            return recurringPaymentId === null ? null : { path: ["/pagos-recurrentes", recurringPaymentId] };
+        case "DEBT_PAYMENT_REMINDER":
+        case "DEBT_COLLECTION_REMINDER":
+            if (personalDebtId !== null) {
+                return { path: ["/contactos/deudas", personalDebtId] };
+            }
+            return householdDebtId === null ? null : { path: ["/deudas", householdDebtId] };
+        default:
+            return null;
+    }
 }
 
 export function stampOf(createdAt: string, now: Date, timeZone: string | undefined): string {

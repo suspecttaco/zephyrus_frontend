@@ -4,6 +4,8 @@ import type { AppNotification, NotificationPage, NotificationType } from "./noti
 export const SETTLEMENT_ID = "66666666-6666-4666-8666-666666666601";
 export const DEBT_ID = "44444444-4444-4444-8444-444444444401";
 export const CARD_ID = "77777777-7777-4777-8777-777777777701";
+export const RECURRING_ID = "88888888-8888-4888-8888-888888888801";
+export const PERSONAL_DEBT_ID = "33333333-3333-4333-8333-333333333301";
 
 const MESSAGES: Record<NotificationType, string> = {
     SETTLEMENT_CREATED: "Luis te creó una liquidación por $300.00.",
@@ -20,6 +22,11 @@ const MESSAGES: Record<NotificationType, string> = {
     HOUSEHOLD_DEBT_DISPUTE_RESOLVED: "Se resolvió la disputa de una deuda.",
     HOUSEHOLD_DEBT_CANCELLED: "Luis anuló una deuda del hogar.",
     HOUSEHOLD_DEBT_SETTLED: "Una deuda del hogar quedó saldada.",
+    CARD_PAYMENT_REMINDER: "Tu tarjeta vence en 3 días.",
+    INSTALLMENT_CHARGE_REMINDER: "Mañana se carga una mensualidad de $100.00.",
+    RECURRING_PAYMENT_REMINDER: "Tu renta se cobra en 2 días.",
+    DEBT_PAYMENT_REMINDER: "Tienes una deuda del hogar que vence mañana.",
+    DEBT_COLLECTION_REMINDER: "Luis te debe $300.00 y vence mañana.",
 };
 
 export const NOTIFICATION_TYPE_LIST = Object.keys(MESSAGES) as NotificationType[];
@@ -27,17 +34,23 @@ export const NOTIFICATION_TYPE_LIST = Object.keys(MESSAGES) as NotificationType[
 export function notification(type: NotificationType, patch: Partial<AppNotification> = {}): AppNotification {
     const settlement = type.startsWith("SETTLEMENT_");
     const debt = type.startsWith("HOUSEHOLD_DEBT_");
+    const card = ["CARD_CUTOFF_REMINDER", "CARD_PAYMENT_REMINDER", "INSTALLMENT_CHARGE_REMINDER"].includes(type);
+    const recurring = type === "RECURRING_PAYMENT_REMINDER";
+    const ownReminder = card || recurring || type === "DEBT_COLLECTION_REMINDER";
     const index = NOTIFICATION_TYPE_LIST.indexOf(type);
     return {
         id: `99999999-9999-4999-8999-9999999999${String(index).padStart(2, "0")}`,
         type,
         message: MESSAGES[type],
         settlementId: settlement ? SETTLEMENT_ID : null,
-        groupId: type === "CARD_CUTOFF_REMINDER" ? null : GROUP_ID,
-        actorUserId: type === "CARD_CUTOFF_REMINDER" ? null : LUIS_ID,
-        accountId: type === "CARD_CUTOFF_REMINDER" ? CARD_ID : null,
+        groupId: ownReminder ? null : GROUP_ID,
+        actorUserId: ownReminder || type === "DEBT_PAYMENT_REMINDER" ? null : LUIS_ID,
+        accountId: card ? CARD_ID : null,
         cutOffDate: type === "CARD_CUTOFF_REMINDER" ? "2026-12-20" : null,
-        householdDebtId: debt ? DEBT_ID : null,
+        dueDate: type.endsWith("_REMINDER") && type !== "CARD_CUTOFF_REMINDER" ? "2026-12-18" : null,
+        householdDebtId: debt || type === "DEBT_PAYMENT_REMINDER" ? DEBT_ID : null,
+        recurringPaymentId: recurring ? RECURRING_ID : null,
+        personalDebtId: type === "DEBT_COLLECTION_REMINDER" ? PERSONAL_DEBT_ID : null,
         amountInCents: 30_000,
         read: false,
         readAt: null,

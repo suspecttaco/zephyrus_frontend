@@ -1712,7 +1712,7 @@ export interface paths {
         };
         /**
          * Leer las preferencias del usuario autenticado
-         * @description `currency`, `theme`, `locale` y `palette` son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. La excepción es `timeZone`, que fija el calendario de negocio del usuario. Devuelve las preferencias efectivas (las guardadas sobre los valores por defecto `MXN`, `LIGHT`, `es-MX`, `America/Mexico_City`, `BOSQUE`); `updatedAt` es `null` si nunca se modificaron. Cualquier rol lee las propias. Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador del sistema.
+         * @description `currency`, `theme`, `locale` y `palette` son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. La excepción es `timeZone`, que fija el calendario de negocio del usuario. Devuelve las preferencias efectivas (las guardadas sobre los valores por defecto `MXN`, `LIGHT`, `es-MX`, `America/Mexico_City`, `BOSQUE`, 3 días de antelación y recordatorios activos); `updatedAt` es `null` si nunca se modificaron. Cualquier rol lee las propias. Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador del sistema.
          */
         get: operations["getUserPreferences"];
         put?: never;
@@ -1722,7 +1722,7 @@ export interface paths {
         head?: never;
         /**
          * Actualizar parcialmente las preferencias del usuario autenticado
-         * @description `currency`, `theme`, `locale` y `palette` son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. La excepción es `timeZone`, que fija el calendario de negocio del usuario. Fusiona solo las claves enviadas; `null` reinicia esa preferencia a su valor por defecto y una clave ausente no se toca. Se exige al menos una clave; las desconocidas y los valores fuera del catálogo responden 400. Un cambio sin efecto responde 200 sin modificar `updatedAt`. `currency`: Solo de presentación: no convierte montos ni cambia la contabilidad; el cliente usa el código para formatear los mismos centavos (`amountInCents / 100`). `locale`: Solo de presentación: etiqueta BCP 47 para formatear fechas, números e importes con `Intl`. No traduce contenido ni errores del servidor. `palette`: Solo de presentación: paleta de colores de la interfaz (`BOSQUE` por defecto). No cambia montos ni cálculos. Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador del sistema.
+         * @description `currency`, `theme`, `locale` y `palette` son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. La excepción es `timeZone`, que fija el calendario de negocio del usuario. Fusiona solo las claves enviadas; `null` reinicia esa preferencia a su valor por defecto y una clave ausente no se toca. Se exige al menos una clave; las desconocidas y los valores fuera del catálogo responden 400. Un cambio sin efecto responde 200 sin modificar `updatedAt`. `currency`: Solo de presentación: no convierte montos ni cambia la contabilidad; el cliente usa el código para formatear los mismos centavos (`amountInCents / 100`). `locale`: Solo de presentación: etiqueta BCP 47 para formatear fechas, números e importes con `Intl`. No traduce contenido ni errores del servidor. `palette`: Solo de presentación: paleta de colores de la interfaz (`BOSQUE` por defecto). No cambia montos ni cálculos. Las claves `reminderLeadDays`, `cardCutOffReminders`, `cardPaymentReminders`, `installmentChargeReminders`, `recurringPaymentReminders` y `debtReminders` configuran los recordatorios; los interruptores están activos por defecto. Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador del sistema.
          */
         patch: operations["updateUserPreferences"];
         trace?: never;
@@ -1802,7 +1802,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar una deuda de un contacto: desde un gasto, una compra a plazos o un préstamo de efectivo
-         * @description `source.type`: MOVEMENT (gasto propio existente; varias deudas por movimiento, una por contacto, hasta el monto del gasto), NEW_EXPENSE (crea el gasto y la deuda en una sola transacción; el monto de la deuda no supera `spentInCents`), INSTALLMENT_PURCHASE (parte del contacto de una compra a plazos activa, repartida en cuotas) y CASH_LOAN (préstamo de efectivo: sale de una cuenta DEBIT o CASH propia como movimiento sin categoría que no cuenta como gasto). El acreedor necesita al menos una cuenta DEBIT o CASH (422 si no; un préstamo desde una tarjeta CREDIT también responde 422). El saldo insuficiente responde 409 `insufficient_funds` (con `details[0].availableInCents`); contacto archivado, exceso sobre el movimiento o la compra, y superar 500 deudas abiertas responden 409. La repetición idempotente responde 200. Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.
+         * @description `source.type`: MOVEMENT (gasto propio existente; varias deudas por movimiento, una por contacto, hasta el monto del gasto), NEW_EXPENSE (crea el gasto y la deuda en una sola transacción; el monto de la deuda no supera `spentInCents`), INSTALLMENT_PURCHASE (parte del contacto de una compra a plazos activa, repartida en cuotas) y CASH_LOAN (préstamo de efectivo: sale de una cuenta DEBIT o CASH propia como movimiento sin categoría que no cuenta como gasto). El acreedor necesita al menos una cuenta DEBIT o CASH (422 si no; un préstamo desde una tarjeta CREDIT también responde 422). El saldo insuficiente responde 409 `insufficient_funds` (con `details[0].availableInCents`); contacto archivado, exceso sobre el movimiento o la compra, y superar 500 deudas abiertas responden 409. `dueDate` es opcional y no puede ser anterior a hoy en la zona de quien registra (400); la repetición idempotente no se rechaza por fecha pasada. La repetición idempotente responde 200. Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.
          */
         post: operations["createPersonalDebt"];
         delete?: never;
@@ -1895,6 +1895,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/deudas-personales/{id}/vencimiento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Fijar, cambiar o quitar la fecha de vencimiento (solo el acreedor)
+         * @description `dueDate` (`YYYY-MM-DD`, hoy o posterior en tu zona) o `null` para quitarla. Alimenta los recordatorios de deudas. Una deuda saldada o anulada responde 409. Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.
+         */
+        patch: operations["setPersonalDebtDueDate"];
+        trace?: never;
+    };
     "/deudas-hogar": {
         parameters: {
             query?: never;
@@ -1910,7 +1930,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar una deuda de un miembro por un gasto del hogar
-         * @description `source.type`: NEW_EXPENSE (crea el gasto, pagado por el solicitante o por `paidBy` si es gestor, y la deuda en una sola transacción; la deuda no supera `spentInCents`) o EXPENSE (gasto existente del hogar cuyo pagador es el acreedor; la deuda cabe en el monto menos las participaciones ajenas al pagador y las deudas no anuladas). El gasto cuenta íntegro para su pagador en reportes. La deuda suma al saldo cruzado entre acreedor y deudor. Deudor repetido sobre el gasto, capacidad agotada y superar 200 deudas abiertas por hogar o 100 por acreedor responden 409; hogar, gasto o deudor inexistentes, deudor igual al acreedor o monto mayor al gasto, 422. Un lector no puede escribir. La repetición idempotente responde 200.
+         * @description `source.type`: NEW_EXPENSE (crea el gasto, pagado por el solicitante o por `paidBy` si es gestor, y la deuda en una sola transacción; la deuda no supera `spentInCents`) o EXPENSE (gasto existente del hogar cuyo pagador es el acreedor; la deuda cabe en el monto menos las participaciones ajenas al pagador y las deudas no anuladas). El gasto cuenta íntegro para su pagador en reportes. La deuda suma al saldo cruzado entre acreedor y deudor. Deudor repetido sobre el gasto, capacidad agotada y superar 200 deudas abiertas por hogar o 100 por acreedor responden 409; hogar, gasto o deudor inexistentes, deudor igual al acreedor o monto mayor al gasto, 422. Un lector no puede escribir. `dueDate` es opcional y no puede ser anterior a hoy en la zona de quien registra (400). La repetición idempotente responde 200.
          */
         post: operations["createHouseholdDebt"];
         delete?: never;
@@ -2063,6 +2083,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/deudas-hogar/{id}/vencimiento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Fijar, cambiar o quitar la fecha de vencimiento (acreedor o gestor)
+         * @description `dueDate` (`YYYY-MM-DD`, hoy o posterior en tu zona) o `null` para quitarla. No cambia saldos ni notifica al momento; alimenta los recordatorios. Una deuda saldada o anulada responde 409. El deudor y los lectores reciben 403. Solo la ven el acreedor, el deudor y los gestores del hogar (sus administradores del hogar). Un miembro que no la ve recibe 404, igual que si no existiera o su id estuviera mal formado; quien no pertenece al hogar recibe 403.
+         */
+        patch: operations["setHouseholdDebtDueDate"];
+        trace?: never;
+    };
     "/grupos/{id}/mi-parte": {
         parameters: {
             query?: never;
@@ -2164,7 +2204,7 @@ export interface paths {
         };
         /**
          * Listar los próximos cortes de las cuentas propias con fecha de corte
-         * @description Arreglo sin paginar y sin envelope, con una fila por cuenta propia que tenga cutOffDay (de cualquier tipo), ordenado por nextCutOffDate y luego por name y accountId; [] si ninguna lo tiene. La fecha de hoy es la civil en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto): un corte que cae hoy es el próximo (daysUntilCutOff = 0) y un día 29, 30 o 31 en un mes corto se ajusta a su último día. dias (0 a 366) limita a las cuentas con daysUntilCutOff <= dias. Solo devuelve cuentas del propio usuario, también al administrador del sistema y al lector (lista vacía si no tiene). Con paymentDueDays cada fila trae nextPaymentDueDate (próximo corte + paymentDueDays), currentPaymentDueDate y daysUntilPaymentDue (la ventana de pago del último corte anterior a hoy, abierta hasta su fecha límite inclusive; la misma zona del usuario); sin paymentDueDays (o en débito) los cuatro campos son null, y dias sigue filtrando solo por daysUntilCutOff. El aviso con plazo menciona los días y la fecha límite en su mensaje. Los avisos de pago con anticipación llegan a la bandeja como notificaciones CARD_CUTOFF_REMINDER (GET /notificaciones), una por tarjeta y fecha de corte. Cada fila trae además el último estado cerrado (statementCutOffDate, statementDueDate, daysUntilStatementDue) y lo que se debe por él: statementBalanceInCents (saldo al corte), statementPaidInCents (pagos posteriores al corte: solo las transferencias hacia la tarjeta; un ingreso o reembolso no es pago), payableInCents (lo que falta pagar de ese estado, sin cargos posteriores al corte) y unbilledInCents (lo cargado después del corte); los campos anteriores (balanceInCents, currentPaymentDueDate, nextPaymentDueDate...) no cambian. Se calcula con una sola lectura de movimientos para todas las tarjetas; si supera el tope, los siete campos son null. Cualquier otro parámetro de consulta, o dias inválido o repetido, responde 400.
+         * @description Arreglo sin paginar y sin envelope, con una fila por cuenta propia que tenga cutOffDay (de cualquier tipo), ordenado por nextCutOffDate y luego por name y accountId; [] si ninguna lo tiene. La fecha de hoy es la civil en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto): un corte que cae hoy es el próximo (daysUntilCutOff = 0) y un día 29, 30 o 31 en un mes corto se ajusta a su último día. dias (0 a 366) limita a las cuentas con daysUntilCutOff <= dias. Solo devuelve cuentas del propio usuario, también al administrador del sistema y al lector (lista vacía si no tiene). Con paymentDueDays cada fila trae nextPaymentDueDate (próximo corte + paymentDueDays), currentPaymentDueDate y daysUntilPaymentDue (la ventana de pago del último corte anterior a hoy, abierta hasta su fecha límite inclusive; la misma zona del usuario); sin paymentDueDays (o en débito) los cuatro campos son null, y dias sigue filtrando solo por daysUntilCutOff. El aviso con plazo menciona los días y la fecha límite en su mensaje. Los avisos de pago con anticipación llegan a la bandeja como notificaciones CARD_CUTOFF_REMINDER (GET /notificaciones), una por tarjeta y fecha de corte, con la anticipación y el interruptor de las preferencias del usuario. Cada fila trae además el último estado cerrado (statementCutOffDate, statementDueDate, daysUntilStatementDue) y lo que se debe por él: statementBalanceInCents (saldo al corte), statementPaidInCents (pagos posteriores al corte: solo las transferencias hacia la tarjeta; un ingreso o reembolso no es pago), payableInCents (lo que falta pagar de ese estado, sin cargos posteriores al corte) y unbilledInCents (lo cargado después del corte); los campos anteriores (balanceInCents, currentPaymentDueDate, nextPaymentDueDate...) no cambian. Se calcula con una sola lectura de movimientos para todas las tarjetas; si supera el tope, los siete campos son null. Cualquier otro parámetro de consulta, o dias inválido o repetido, responde 400.
          */
         get: operations["listCardCutoffs"];
         put?: never;
@@ -4002,6 +4042,18 @@ export interface components {
              * @enum {string}
              */
             palette: "BOSQUE" | "MARINO" | "ARCILLA" | "CIRUELA";
+            /** @description Días de antelación (0 a 30, 3 por defecto) con los que se generan los recordatorios de pago dentro de la app: se avisa cuando la fecha cae entre hoy y hoy más estos días. */
+            reminderLeadDays: number;
+            /** @description Recordatorios de corte de tarjeta (activo por defecto). */
+            cardCutOffReminders: boolean;
+            /** @description Recordatorios de fecha límite de pago de tarjeta (activo por defecto). */
+            cardPaymentReminders: boolean;
+            /** @description Recordatorios de mensualidades de tarjetas sin día de corte (activo por defecto). */
+            installmentChargeReminders: boolean;
+            /** @description Recordatorios de pagos recurrentes (activo por defecto). */
+            recurringPaymentReminders: boolean;
+            /** @description Recordatorios de vencimiento de deudas (activo por defecto). */
+            debtReminders: boolean;
             /** Format: date-time */
             updatedAt: string | null;
         };
@@ -4011,7 +4063,9 @@ export interface components {
          *       "theme": "DARK",
          *       "locale": "en-US",
          *       "timeZone": "America/Mazatlan",
-         *       "palette": "MARINO"
+         *       "palette": "MARINO",
+         *       "reminderLeadDays": 5,
+         *       "debtReminders": false
          *     }
          */
         UpdateUserPreferences: {
@@ -4025,6 +4079,12 @@ export interface components {
             timeZone?: "Africa/Abidjan" | "Africa/Accra" | "Africa/Addis_Ababa" | "Africa/Algiers" | "Africa/Asmera" | "Africa/Bamako" | "Africa/Bangui" | "Africa/Banjul" | "Africa/Bissau" | "Africa/Blantyre" | "Africa/Brazzaville" | "Africa/Bujumbura" | "Africa/Cairo" | "Africa/Casablanca" | "Africa/Ceuta" | "Africa/Conakry" | "Africa/Dakar" | "Africa/Dar_es_Salaam" | "Africa/Djibouti" | "Africa/Douala" | "Africa/El_Aaiun" | "Africa/Freetown" | "Africa/Gaborone" | "Africa/Harare" | "Africa/Johannesburg" | "Africa/Juba" | "Africa/Kampala" | "Africa/Khartoum" | "Africa/Kigali" | "Africa/Kinshasa" | "Africa/Lagos" | "Africa/Libreville" | "Africa/Lome" | "Africa/Luanda" | "Africa/Lubumbashi" | "Africa/Lusaka" | "Africa/Malabo" | "Africa/Maputo" | "Africa/Maseru" | "Africa/Mbabane" | "Africa/Mogadishu" | "Africa/Monrovia" | "Africa/Nairobi" | "Africa/Ndjamena" | "Africa/Niamey" | "Africa/Nouakchott" | "Africa/Ouagadougou" | "Africa/Porto-Novo" | "Africa/Sao_Tome" | "Africa/Tripoli" | "Africa/Tunis" | "Africa/Windhoek" | "America/Adak" | "America/Anchorage" | "America/Anguilla" | "America/Antigua" | "America/Araguaina" | "America/Argentina/La_Rioja" | "America/Argentina/Rio_Gallegos" | "America/Argentina/Salta" | "America/Argentina/San_Juan" | "America/Argentina/San_Luis" | "America/Argentina/Tucuman" | "America/Argentina/Ushuaia" | "America/Aruba" | "America/Asuncion" | "America/Bahia" | "America/Bahia_Banderas" | "America/Barbados" | "America/Belem" | "America/Belize" | "America/Blanc-Sablon" | "America/Boa_Vista" | "America/Bogota" | "America/Boise" | "America/Buenos_Aires" | "America/Cambridge_Bay" | "America/Campo_Grande" | "America/Cancun" | "America/Caracas" | "America/Catamarca" | "America/Cayenne" | "America/Cayman" | "America/Chicago" | "America/Chihuahua" | "America/Ciudad_Juarez" | "America/Coral_Harbour" | "America/Cordoba" | "America/Costa_Rica" | "America/Coyhaique" | "America/Creston" | "America/Cuiaba" | "America/Curacao" | "America/Danmarkshavn" | "America/Dawson" | "America/Dawson_Creek" | "America/Denver" | "America/Detroit" | "America/Dominica" | "America/Edmonton" | "America/Eirunepe" | "America/El_Salvador" | "America/Fort_Nelson" | "America/Fortaleza" | "America/Glace_Bay" | "America/Godthab" | "America/Goose_Bay" | "America/Grand_Turk" | "America/Grenada" | "America/Guadeloupe" | "America/Guatemala" | "America/Guayaquil" | "America/Guyana" | "America/Halifax" | "America/Havana" | "America/Hermosillo" | "America/Indiana/Knox" | "America/Indiana/Marengo" | "America/Indiana/Petersburg" | "America/Indiana/Tell_City" | "America/Indiana/Vevay" | "America/Indiana/Vincennes" | "America/Indiana/Winamac" | "America/Indianapolis" | "America/Inuvik" | "America/Iqaluit" | "America/Jamaica" | "America/Jujuy" | "America/Juneau" | "America/Kentucky/Monticello" | "America/Kralendijk" | "America/La_Paz" | "America/Lima" | "America/Los_Angeles" | "America/Louisville" | "America/Lower_Princes" | "America/Maceio" | "America/Managua" | "America/Manaus" | "America/Marigot" | "America/Martinique" | "America/Matamoros" | "America/Mazatlan" | "America/Mendoza" | "America/Menominee" | "America/Merida" | "America/Metlakatla" | "America/Mexico_City" | "America/Miquelon" | "America/Moncton" | "America/Monterrey" | "America/Montevideo" | "America/Montserrat" | "America/Nassau" | "America/New_York" | "America/Nome" | "America/Noronha" | "America/North_Dakota/Beulah" | "America/North_Dakota/Center" | "America/North_Dakota/New_Salem" | "America/Ojinaga" | "America/Panama" | "America/Paramaribo" | "America/Phoenix" | "America/Port-au-Prince" | "America/Port_of_Spain" | "America/Porto_Velho" | "America/Puerto_Rico" | "America/Punta_Arenas" | "America/Rankin_Inlet" | "America/Recife" | "America/Regina" | "America/Resolute" | "America/Rio_Branco" | "America/Santarem" | "America/Santiago" | "America/Santo_Domingo" | "America/Sao_Paulo" | "America/Scoresbysund" | "America/Sitka" | "America/St_Barthelemy" | "America/St_Johns" | "America/St_Kitts" | "America/St_Lucia" | "America/St_Thomas" | "America/St_Vincent" | "America/Swift_Current" | "America/Tegucigalpa" | "America/Thule" | "America/Tijuana" | "America/Toronto" | "America/Tortola" | "America/Vancouver" | "America/Whitehorse" | "America/Winnipeg" | "America/Yakutat" | "Antarctica/Casey" | "Antarctica/Davis" | "Antarctica/DumontDUrville" | "Antarctica/Macquarie" | "Antarctica/Mawson" | "Antarctica/McMurdo" | "Antarctica/Palmer" | "Antarctica/Rothera" | "Antarctica/Syowa" | "Antarctica/Troll" | "Antarctica/Vostok" | "Arctic/Longyearbyen" | "Asia/Aden" | "Asia/Almaty" | "Asia/Amman" | "Asia/Anadyr" | "Asia/Aqtau" | "Asia/Aqtobe" | "Asia/Ashgabat" | "Asia/Atyrau" | "Asia/Baghdad" | "Asia/Bahrain" | "Asia/Baku" | "Asia/Bangkok" | "Asia/Barnaul" | "Asia/Beirut" | "Asia/Bishkek" | "Asia/Brunei" | "Asia/Calcutta" | "Asia/Chita" | "Asia/Colombo" | "Asia/Damascus" | "Asia/Dhaka" | "Asia/Dili" | "Asia/Dubai" | "Asia/Dushanbe" | "Asia/Famagusta" | "Asia/Gaza" | "Asia/Hebron" | "Asia/Hong_Kong" | "Asia/Hovd" | "Asia/Irkutsk" | "Asia/Jakarta" | "Asia/Jayapura" | "Asia/Jerusalem" | "Asia/Kabul" | "Asia/Kamchatka" | "Asia/Karachi" | "Asia/Katmandu" | "Asia/Khandyga" | "Asia/Krasnoyarsk" | "Asia/Kuala_Lumpur" | "Asia/Kuching" | "Asia/Kuwait" | "Asia/Macau" | "Asia/Magadan" | "Asia/Makassar" | "Asia/Manila" | "Asia/Muscat" | "Asia/Nicosia" | "Asia/Novokuznetsk" | "Asia/Novosibirsk" | "Asia/Omsk" | "Asia/Oral" | "Asia/Phnom_Penh" | "Asia/Pontianak" | "Asia/Pyongyang" | "Asia/Qatar" | "Asia/Qostanay" | "Asia/Qyzylorda" | "Asia/Rangoon" | "Asia/Riyadh" | "Asia/Saigon" | "Asia/Sakhalin" | "Asia/Samarkand" | "Asia/Seoul" | "Asia/Shanghai" | "Asia/Singapore" | "Asia/Srednekolymsk" | "Asia/Taipei" | "Asia/Tashkent" | "Asia/Tbilisi" | "Asia/Tehran" | "Asia/Thimphu" | "Asia/Tokyo" | "Asia/Tomsk" | "Asia/Ulaanbaatar" | "Asia/Urumqi" | "Asia/Ust-Nera" | "Asia/Vientiane" | "Asia/Vladivostok" | "Asia/Yakutsk" | "Asia/Yekaterinburg" | "Asia/Yerevan" | "Atlantic/Azores" | "Atlantic/Bermuda" | "Atlantic/Canary" | "Atlantic/Cape_Verde" | "Atlantic/Faeroe" | "Atlantic/Madeira" | "Atlantic/Reykjavik" | "Atlantic/South_Georgia" | "Atlantic/St_Helena" | "Atlantic/Stanley" | "Australia/Adelaide" | "Australia/Brisbane" | "Australia/Broken_Hill" | "Australia/Darwin" | "Australia/Eucla" | "Australia/Hobart" | "Australia/Lindeman" | "Australia/Lord_Howe" | "Australia/Melbourne" | "Australia/Perth" | "Australia/Sydney" | "Europe/Amsterdam" | "Europe/Andorra" | "Europe/Astrakhan" | "Europe/Athens" | "Europe/Belgrade" | "Europe/Berlin" | "Europe/Bratislava" | "Europe/Brussels" | "Europe/Bucharest" | "Europe/Budapest" | "Europe/Busingen" | "Europe/Chisinau" | "Europe/Copenhagen" | "Europe/Dublin" | "Europe/Gibraltar" | "Europe/Guernsey" | "Europe/Helsinki" | "Europe/Isle_of_Man" | "Europe/Istanbul" | "Europe/Jersey" | "Europe/Kaliningrad" | "Europe/Kiev" | "Europe/Kirov" | "Europe/Lisbon" | "Europe/Ljubljana" | "Europe/London" | "Europe/Luxembourg" | "Europe/Madrid" | "Europe/Malta" | "Europe/Mariehamn" | "Europe/Minsk" | "Europe/Monaco" | "Europe/Moscow" | "Europe/Oslo" | "Europe/Paris" | "Europe/Podgorica" | "Europe/Prague" | "Europe/Riga" | "Europe/Rome" | "Europe/Samara" | "Europe/San_Marino" | "Europe/Sarajevo" | "Europe/Saratov" | "Europe/Simferopol" | "Europe/Skopje" | "Europe/Sofia" | "Europe/Stockholm" | "Europe/Tallinn" | "Europe/Tirane" | "Europe/Ulyanovsk" | "Europe/Vaduz" | "Europe/Vatican" | "Europe/Vienna" | "Europe/Vilnius" | "Europe/Volgograd" | "Europe/Warsaw" | "Europe/Zagreb" | "Europe/Zurich" | "Indian/Antananarivo" | "Indian/Chagos" | "Indian/Christmas" | "Indian/Cocos" | "Indian/Comoro" | "Indian/Kerguelen" | "Indian/Mahe" | "Indian/Maldives" | "Indian/Mauritius" | "Indian/Mayotte" | "Indian/Reunion" | "Pacific/Apia" | "Pacific/Auckland" | "Pacific/Bougainville" | "Pacific/Chatham" | "Pacific/Easter" | "Pacific/Efate" | "Pacific/Enderbury" | "Pacific/Fakaofo" | "Pacific/Fiji" | "Pacific/Funafuti" | "Pacific/Galapagos" | "Pacific/Gambier" | "Pacific/Guadalcanal" | "Pacific/Guam" | "Pacific/Honolulu" | "Pacific/Kiritimati" | "Pacific/Kosrae" | "Pacific/Kwajalein" | "Pacific/Majuro" | "Pacific/Marquesas" | "Pacific/Midway" | "Pacific/Nauru" | "Pacific/Niue" | "Pacific/Norfolk" | "Pacific/Noumea" | "Pacific/Pago_Pago" | "Pacific/Palau" | "Pacific/Pitcairn" | "Pacific/Ponape" | "Pacific/Port_Moresby" | "Pacific/Rarotonga" | "Pacific/Saipan" | "Pacific/Tahiti" | "Pacific/Tarawa" | "Pacific/Tongatapu" | "Pacific/Truk" | "Pacific/Wake" | "Pacific/Wallis" | "UTC" | null;
             /** @enum {string|null} */
             palette?: "BOSQUE" | "MARINO" | "ARCILLA" | "CIRUELA" | null;
+            reminderLeadDays?: number | null;
+            cardCutOffReminders?: boolean | null;
+            cardPaymentReminders?: boolean | null;
+            installmentChargeReminders?: boolean | null;
+            recurringPaymentReminders?: boolean | null;
+            debtReminders?: boolean | null;
         };
         Currency: {
             /** @enum {string} */
@@ -4064,6 +4124,8 @@ export interface components {
             dueNowInCents: number;
             /** Format: date-time */
             date: string;
+            /** Format: date */
+            dueDate: string | null;
             contact: {
                 /** Format: uuid */
                 id: string;
@@ -4189,6 +4251,12 @@ export interface components {
                 /** Format: date-time */
                 date?: string;
             };
+            /** Format: date */
+            dueDate?: string;
+        };
+        SetPersonalDebtDueDateRequest: {
+            /** Format: date */
+            dueDate: string | null;
         };
         RegisterDebtCollectionRequest: {
             amountInCents: number;
@@ -4219,6 +4287,8 @@ export interface components {
             debtorUserId: string;
             /** Format: uuid */
             expenseId: string;
+            /** Format: date */
+            dueDate: string | null;
             dispute: {
                 reason: string;
                 /** Format: date-time */
@@ -4306,6 +4376,12 @@ export interface components {
                 /** Format: uuid */
                 expenseId: string;
             };
+            /** Format: date */
+            dueDate?: string;
+        };
+        SetHouseholdDebtDueDateRequest: {
+            /** Format: date */
+            dueDate: string | null;
         };
         CollectHouseholdDebtRequest: {
             amountInCents: number;
@@ -4490,7 +4566,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        NotificationType: "SETTLEMENT_CREATED" | "SETTLEMENT_NOTIFIED" | "SETTLEMENT_PAYMENT_DECLARED" | "SETTLEMENT_PAYMENT_REJECTED" | "SETTLEMENT_VERIFIED" | "SETTLEMENT_CANCELLED" | "CARD_CUTOFF_REMINDER" | "HOUSEHOLD_DEBT_CREATED" | "HOUSEHOLD_DEBT_COLLECTED" | "HOUSEHOLD_DEBT_DISPUTED" | "HOUSEHOLD_DEBT_DISPUTE_WITHDRAWN" | "HOUSEHOLD_DEBT_DISPUTE_RESOLVED" | "HOUSEHOLD_DEBT_CANCELLED" | "HOUSEHOLD_DEBT_SETTLED";
+        NotificationType: "SETTLEMENT_CREATED" | "SETTLEMENT_NOTIFIED" | "SETTLEMENT_PAYMENT_DECLARED" | "SETTLEMENT_PAYMENT_REJECTED" | "SETTLEMENT_VERIFIED" | "SETTLEMENT_CANCELLED" | "CARD_CUTOFF_REMINDER" | "HOUSEHOLD_DEBT_CREATED" | "HOUSEHOLD_DEBT_COLLECTED" | "HOUSEHOLD_DEBT_DISPUTED" | "HOUSEHOLD_DEBT_DISPUTE_WITHDRAWN" | "HOUSEHOLD_DEBT_DISPUTE_RESOLVED" | "HOUSEHOLD_DEBT_CANCELLED" | "HOUSEHOLD_DEBT_SETTLED" | "CARD_PAYMENT_REMINDER" | "INSTALLMENT_CHARGE_REMINDER" | "RECURRING_PAYMENT_REMINDER" | "DEBT_PAYMENT_REMINDER" | "DEBT_COLLECTION_REMINDER";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -4504,17 +4580,17 @@ export interface components {
             settlementId: string | null;
             /**
              * Format: uuid
-             * @description null en los avisos de corte de tarjeta.
+             * @description null en los avisos de corte y en los recordatorios que no son de deudas del hogar.
              */
             groupId: string | null;
             /**
              * Format: uuid
-             * @description null en los avisos de corte de tarjeta.
+             * @description null en los avisos de corte y en los recordatorios.
              */
             actorUserId: string | null;
             /**
              * Format: uuid
-             * @description Tarjeta del aviso CARD_CUTOFF_REMINDER; null en liquidaciones.
+             * @description Tarjeta de los avisos de corte, fecha límite y mensualidades, o cuenta del pago recurrente; null en los demás.
              */
             accountId: string | null;
             /**
@@ -4524,9 +4600,24 @@ export interface components {
             cutOffDate: string | null;
             /**
              * Format: uuid
-             * @description Deuda del hogar que originó el aviso HOUSEHOLD_DEBT_*; null en los demás tipos.
+             * @description Deuda del hogar del aviso HOUSEHOLD_DEBT_* o del recordatorio de su vencimiento; null en los demás tipos.
              */
             householdDebtId: string | null;
+            /**
+             * Format: date
+             * @description Fecha civil YYYY-MM-DD que recuerda el aviso; null si no es un recordatorio de pago.
+             */
+            dueDate: string | null;
+            /**
+             * Format: uuid
+             * @description Pago recurrente del aviso RECURRING_PAYMENT_REMINDER; null en los demás tipos.
+             */
+            recurringPaymentId: string | null;
+            /**
+             * Format: uuid
+             * @description Deuda personal del aviso DEBT_COLLECTION_REMINDER; null en los demás tipos.
+             */
+            personalDebtId: string | null;
             /** @description Monto en centavos. */
             amountInCents: number;
             read: boolean;
@@ -5411,7 +5502,7 @@ export interface components {
             movement: components["schemas"]["Movement"];
         };
         /** @enum {string} */
-        DomainEventType: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled" | "user.support_password_link_requested" | "user.support_password_link_failed" | "user.support_email_change_requested" | "user.support_email_change_confirmed" | "user.support_email_change_cancelled" | "user.support_email_change_applied" | "user.support_email_change_failed";
+        DomainEventType: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "personal_debt.due_date_changed" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "household_debt.due_date_changed" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled" | "user.support_password_link_requested" | "user.support_password_link_failed" | "user.support_email_change_requested" | "user.support_email_change_confirmed" | "user.support_email_change_cancelled" | "user.support_email_change_applied" | "user.support_email_change_failed";
         /** @enum {string} */
         DomainAggregate: "expense" | "participation" | "settlement" | "account" | "movement" | "installment_purchase" | "user" | "loan" | "investment" | "shopping_list" | "contact" | "personal_debt" | "household_debt" | "recurring_payment" | "user_preferences";
         DomainEvent: {
@@ -11011,6 +11102,44 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    setPersonalDebtDueDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPersonalDebtDueDateRequest"];
+            };
+        };
+        responses: {
+            /** @description Deuda actualizada */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: las deudas son personales y cambian con cada operación. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalDebt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     listHouseholdDebts: {
         parameters: {
             query: {
@@ -11391,6 +11520,44 @@ export interface operations {
         };
         responses: {
             /** @description Deuda anulada */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: las deudas son privadas de sus partes y cambian con cada operación. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdDebt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setHouseholdDebtDueDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetHouseholdDebtDueDateRequest"];
+            };
+        };
+        responses: {
+            /** @description Deuda actualizada */
             200: {
                 headers: {
                     /** @description Siempre no-store: las deudas son privadas de sus partes y cambian con cada operación. */
@@ -12381,7 +12548,7 @@ export interface operations {
                 /** @description true: solo las leídas; false: solo las no leídas. */
                 leida?: "true" | "false";
                 /** @description Tipo (del catálogo del recurso). */
-                tipo?: "SETTLEMENT_CREATED" | "SETTLEMENT_NOTIFIED" | "SETTLEMENT_PAYMENT_DECLARED" | "SETTLEMENT_PAYMENT_REJECTED" | "SETTLEMENT_VERIFIED" | "SETTLEMENT_CANCELLED" | "CARD_CUTOFF_REMINDER" | "HOUSEHOLD_DEBT_CREATED" | "HOUSEHOLD_DEBT_COLLECTED" | "HOUSEHOLD_DEBT_DISPUTED" | "HOUSEHOLD_DEBT_DISPUTE_WITHDRAWN" | "HOUSEHOLD_DEBT_DISPUTE_RESOLVED" | "HOUSEHOLD_DEBT_CANCELLED" | "HOUSEHOLD_DEBT_SETTLED";
+                tipo?: "SETTLEMENT_CREATED" | "SETTLEMENT_NOTIFIED" | "SETTLEMENT_PAYMENT_DECLARED" | "SETTLEMENT_PAYMENT_REJECTED" | "SETTLEMENT_VERIFIED" | "SETTLEMENT_CANCELLED" | "CARD_CUTOFF_REMINDER" | "HOUSEHOLD_DEBT_CREATED" | "HOUSEHOLD_DEBT_COLLECTED" | "HOUSEHOLD_DEBT_DISPUTED" | "HOUSEHOLD_DEBT_DISPUTE_WITHDRAWN" | "HOUSEHOLD_DEBT_DISPUTE_RESOLVED" | "HOUSEHOLD_DEBT_CANCELLED" | "HOUSEHOLD_DEBT_SETTLED" | "CARD_PAYMENT_REMINDER" | "INSTALLMENT_CHARGE_REMINDER" | "RECURRING_PAYMENT_REMINDER" | "DEBT_PAYMENT_REMINDER" | "DEBT_COLLECTION_REMINDER";
             };
             header?: never;
             path?: never;
@@ -12541,7 +12708,7 @@ export interface operations {
                 page?: number;
                 limit?: number;
                 /** @description Tipo (del catálogo del recurso). */
-                tipo?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled" | "user.support_password_link_requested" | "user.support_password_link_failed" | "user.support_email_change_requested" | "user.support_email_change_confirmed" | "user.support_email_change_cancelled" | "user.support_email_change_applied" | "user.support_email_change_failed";
+                tipo?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "personal_debt.due_date_changed" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "household_debt.due_date_changed" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled" | "user.support_password_link_requested" | "user.support_password_link_failed" | "user.support_email_change_requested" | "user.support_email_change_confirmed" | "user.support_email_change_cancelled" | "user.support_email_change_applied" | "user.support_email_change_failed";
                 /** @description Agregado al que pertenece el evento. */
                 agregado?: "expense" | "participation" | "settlement" | "account" | "movement" | "installment_purchase" | "user" | "loan" | "investment" | "shopping_list" | "contact" | "personal_debt" | "household_debt" | "recurring_payment" | "user_preferences";
                 /** @description Identificador (UUID) del agregado del evento. */
@@ -12595,7 +12762,7 @@ export interface operations {
                 /** @description Identificador (UUID) de la entidad afectada. */
                 entidadId?: string;
                 /** @description Acción auditada (uno de los 31 tipos de dominio o de las 16 acciones de seguridad). */
-                accion?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled" | "user.support_password_link_requested" | "user.support_password_link_failed" | "user.support_email_change_requested" | "user.support_email_change_confirmed" | "user.support_email_change_cancelled" | "user.support_email_change_applied" | "user.support_email_change_failed" | "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed" | "auth.refresh_reuse_detected" | "auth.refresh_throttled" | "auth.password_reset_requested" | "auth.password_reset_completed" | "auth.password_changed" | "auth.email_verified" | "auth.account_token_rejected" | "auth.password_change_failed" | "auth.account_email_throttled" | "auth.change_code_requested" | "auth.change_code_rejected" | "auth.account_deleted" | "auth.account_deletion_blocked" | "auth.google_linked" | "auth.google_unlinked" | "auth.google_rejected";
+                accion?: "expense.created" | "expense.updated" | "expense.deleted" | "participation.created" | "participation.updated" | "participation.deleted" | "settlement.created" | "settlement.updated" | "settlement.deleted" | "settlement.status_changed" | "settlement.settled" | "account.created" | "account.updated" | "account.deleted" | "movement.created" | "movement.updated" | "movement.deleted" | "installment_purchase.created" | "installment_purchase.paid" | "installment_purchase.advanced" | "installment_purchase.cancelled" | "user.role_changed" | "loan.registered" | "loan.payment_registered" | "loan.liquidated" | "investment.created" | "investment.contribution_registered" | "investment.return_registered" | "shopping_list.created" | "shopping_list.item_added" | "shopping_list.item_purchased" | "installment_purchase.charged" | "contact.created" | "contact.updated" | "contact.archived" | "contact.restored" | "contact.deleted" | "personal_debt.created" | "personal_debt.collected" | "personal_debt.settled" | "personal_debt.cancelled" | "personal_debt.installments_synced" | "personal_debt.due_date_changed" | "household_debt.created" | "household_debt.collected" | "household_debt.settled" | "household_debt.cancelled" | "household_debt.disputed" | "household_debt.dispute_withdrawn" | "household_debt.dispute_resolved" | "household_debt.due_date_changed" | "recurring_payment.created" | "recurring_payment.updated" | "recurring_payment.deleted" | "user_preferences.updated" | "installment_purchase.rescheduled" | "user.support_password_link_requested" | "user.support_password_link_failed" | "user.support_email_change_requested" | "user.support_email_change_confirmed" | "user.support_email_change_cancelled" | "user.support_email_change_applied" | "user.support_email_change_failed" | "auth.login_succeeded" | "auth.login_failed" | "auth.login_throttled" | "auth.register_succeeded" | "auth.register_failed" | "access.denied" | "security.audit_suppressed" | "auth.refresh_reuse_detected" | "auth.refresh_throttled" | "auth.password_reset_requested" | "auth.password_reset_completed" | "auth.password_changed" | "auth.email_verified" | "auth.account_token_rejected" | "auth.password_change_failed" | "auth.account_email_throttled" | "auth.change_code_requested" | "auth.change_code_rejected" | "auth.account_deleted" | "auth.account_deletion_blocked" | "auth.google_linked" | "auth.google_unlinked" | "auth.google_rejected";
                 /** @description Resultado del asiento: success, failure, denied, throttled o suppressed (success en los de dominio). */
                 resultado?: "success" | "failure" | "denied" | "throttled" | "suppressed";
                 /** @description Inicio del rango de fechas (incluido), ISO 8601 con zona. */

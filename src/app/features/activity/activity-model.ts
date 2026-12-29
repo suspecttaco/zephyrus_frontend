@@ -71,6 +71,7 @@ export const EVENT_PHRASES: Record<GroupEventType, Phrase> = {
     "household_debt.disputed": ({ who }) => `${who} disputó una deuda del hogar.`,
     "household_debt.dispute_withdrawn": ({ who }) => `${who} retiró la disputa de una deuda del hogar.`,
     "household_debt.dispute_resolved": ({ who }) => `${who} resolvió la disputa de una deuda del hogar.`,
+    "household_debt.due_date_changed": ({ who }) => `${who} cambió el vencimiento de una deuda del hogar.`,
 };
 
 export const GROUP_EVENT_TYPES = Object.keys(EVENT_PHRASES) as GroupEventType[];
