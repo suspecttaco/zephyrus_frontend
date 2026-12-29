@@ -13,7 +13,7 @@ import { FieldBase } from "./field-base";
             type="date"
             [value]="value()"
             [disabled]="disabled()"
-            [attr.min]="min() ?? null"
+            [attr.min]="notBefore() ?? min() ?? null"
             [attr.max]="max() ?? null"
             [attr.aria-invalid]="showErrors() ? 'true' : null"
             [attr.aria-describedby]="describedBy()"
@@ -43,5 +43,7 @@ import { FieldBase } from "./field-base";
 })
 export class DateFieldComponent extends FieldBase {
     readonly min = input<string>();
+    // Los campos con formField no admiten enlazar `min`.
+    readonly notBefore = input<string>();
     readonly max = input<string>();
 }

@@ -73,6 +73,10 @@ export class HouseholdDebtsApi {
         return this.api.post("/deudas-hogar/{id}/resolver-disputa", { params: { path: { id } }, body: { action } });
     }
 
+    setDueDate(id: string, dueDate: string | null) {
+        return this.api.patch("/deudas-hogar/{id}/vencimiento", { params: { path: { id } }, body: { dueDate } });
+    }
+
     cancel(id: string) {
         return this.api.post("/deudas-hogar/{id}/anular", { params: { path: { id } }, body: {} });
     }

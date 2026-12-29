@@ -131,6 +131,14 @@ export class PeopleMutations {
         );
     }
 
+    setDueDate(id: string, dueDate: string | null): Promise<DebtOutcome> {
+        return this.once(
+            `vencimiento|${id}`,
+            () => this.api.setDueDate(id, dueDate),
+            (debt) => ({ kind: "done", debt }),
+        );
+    }
+
     cancel(id: string): Promise<DebtOutcome> {
         return this.once(
             `anular|${id}`,

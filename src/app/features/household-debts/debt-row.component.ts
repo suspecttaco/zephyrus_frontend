@@ -3,7 +3,16 @@ import { RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { MemberDirectory } from "@app/core/groups";
 import type { HouseholdDebt } from "@app/core/household-debts";
-import { DatePipe, formatDate, formatMoney, MoneyPipe, NOW, TIME_ZONE, ValueFlashDirective } from "@app/shared";
+import {
+    DatePipe,
+    DebtDueLineComponent,
+    formatDate,
+    formatMoney,
+    MoneyPipe,
+    NOW,
+    TIME_ZONE,
+    ValueFlashDirective,
+} from "@app/shared";
 import { DebtStatusComponent } from "./debt-status-badge.component";
 import { DEBT_TEXTS } from "./debts-texts";
 import { personOf } from "./people";
@@ -13,7 +22,7 @@ const REASON_LIMIT = 80;
 @Component({
     selector: "zx-debt-row",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DatePipe, DebtStatusComponent, MoneyPipe, RouterLink, ValueFlashDirective],
+    imports: [DatePipe, DebtDueLineComponent, DebtStatusComponent, MoneyPipe, RouterLink, ValueFlashDirective],
     host: { class: "block min-w-0" },
     template: `
         <a
@@ -42,6 +51,13 @@ const REASON_LIMIT = 80;
                             data-testid="debt-reason"
                             >{{ texts.reason(shortReason(dispute.reason)) }}</span
                         >
+                    }
+                    @if (open() && debt().dueDate !== null) {
+                        <zx-debt-due-line
+                            class="font-label text-label-sm text-on-surface-variant"
+                            [dueDate]="debt().dueDate"
+                            [open]="true"
+                        />
                     }
                     @if (!collected()) {
                         <span
@@ -111,6 +127,7 @@ export class DebtRowComponent {
     protected readonly creditor = computed(() =>
         personOf(this.debt().creditorUserId, this.auth.user()?.id ?? null, this.directory),
     );
+    protected readonly open = computed(() => this.debt().status === "ACTIVE" || this.debt().status === "DISPUTED");
     protected readonly collected = computed(() => this.debt().collectedInCents > 0);
     protected readonly percent = computed(() => {
         const { collectedInCents, amountInCents } = this.debt();

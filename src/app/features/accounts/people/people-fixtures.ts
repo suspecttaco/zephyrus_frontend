@@ -76,6 +76,7 @@ export function debt(patch: Partial<PersonalDebt> = {}): PersonalDebt {
         collectedInCents: 0,
         remainingInCents: 50_000,
         dueNowInCents: 50_000,
+        dueDate: null,
         date: "2026-12-12T18:00:00.000Z",
         contact: { id: SOFIA_ID, name: "Sofía Ramírez" },
         account: { id: DEBIT_ID, name: "Nómina BBVA" },

@@ -1,7 +1,14 @@
 import { NgTemplateOutlet } from "@angular/common";
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { AvatarComponent, DatePipe, formatMoney, MoneyPipe, ValueFlashDirective } from "@app/shared";
+import {
+    AvatarComponent,
+    DatePipe,
+    DebtDueLineComponent,
+    formatMoney,
+    MoneyPipe,
+    ValueFlashDirective,
+} from "@app/shared";
 import { DebtStatusComponent } from "./debt-status.component";
 import { originShort, progressOf, type PersonalDebt } from "./people-model";
 import { PEOPLE_TEXTS } from "./people-texts";
@@ -12,6 +19,7 @@ import { PEOPLE_TEXTS } from "./people-texts";
     imports: [
         AvatarComponent,
         DatePipe,
+        DebtDueLineComponent,
         DebtStatusComponent,
         MoneyPipe,
         NgTemplateOutlet,
@@ -61,6 +69,13 @@ import { PEOPLE_TEXTS } from "./people-texts";
                         <span data-testid="debt-origin">{{ origin() }}</span> ·
                         <span data-testid="debt-date">{{ debt().date | zxDate }}</span></span
                     >
+                    @if (debt().status === "ACTIVE" && debt().dueDate !== null) {
+                        <zx-debt-due-line
+                            class="font-label text-label-sm text-on-surface-variant"
+                            [dueDate]="debt().dueDate"
+                            [open]="true"
+                        />
+                    }
                     @if (debt().status === "CANCELLED" && debt().cancelReason === "PURCHASE_CANCELLED") {
                         <span
                             class="font-label text-label-sm text-on-surface-variant"
@@ -128,6 +143,13 @@ import { PEOPLE_TEXTS } from "./people-texts";
                             <span data-testid="debt-origin">{{ origin() }}</span> ·
                             <span data-testid="debt-date">{{ debt().date | zxDate }}</span></span
                         >
+                        @if (debt().status === "ACTIVE" && debt().dueDate !== null) {
+                            <zx-debt-due-line
+                                class="font-label text-label-sm text-on-surface-variant"
+                                [dueDate]="debt().dueDate"
+                                [open]="true"
+                            />
+                        }
                         @if (debt().status === "CANCELLED" && debt().cancelReason === "PURCHASE_CANCELLED") {
                             <span
                                 class="font-label text-label-sm text-on-surface-variant"

@@ -1,4 +1,5 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import { DUE_DATE_TEXTS } from "@app/shared/debt-due-date/due-date-texts";
 import { CONTACT_DISCARD_TEXTS } from "./contact-discard-texts";
 import { PERSONAL_DEBT_DISCARD_TEXTS } from "./personal-debt-discard-texts";
 
@@ -300,6 +301,7 @@ export const PEOPLE_TEXTS = {
         descriptionRequired: "Escribe la descripción del gasto.",
         descriptionTooLong: `La descripción admite hasta ${String(DESCRIPTION_LIMIT)} caracteres.`,
         dateInvalid: "Elige una fecha válida.",
+        dueHint: "Te avisaremos antes de esa fecha. Tu contacto no recibe nada.",
         submit: "Registrar deuda",
         submitting: "Registrando…",
         cancel: "Cancelar",
@@ -451,5 +453,8 @@ export const PEOPLE_MESSAGES: ValidationMessageSet = {
             max_value: "El monto es demasiado grande.",
         },
         note: { max_length: PEOPLE_TEXTS.collect.noteTooLong },
+    },
+    fieldFallbacks: {
+        dueDate: DUE_DATE_TEXTS.past,
     },
 };

@@ -49,6 +49,7 @@ import {
     civilNoonIso,
     DateFieldComponent,
     DatePipe,
+    DUE_DATE_TEXTS,
     EmptyStateComponent,
     ErrorStateComponent,
     isCivilDate,
@@ -99,6 +100,7 @@ interface FormModel {
     spent: string;
     date: string;
     payerId: string;
+    dueDate: string;
 }
 
 function focusFirstInvalid(root: FieldTree<unknown>): void {
@@ -362,6 +364,14 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                                 autocomplete="off"
                                 [formField]="debtForm.notes"
                             />
+                            <zx-date-field
+                                class="min-w-0 sm:col-span-2"
+                                data-testid="due-date-field"
+                                [label]="dueTexts.optionalLabel"
+                                [hint]="texts.dueHint"
+                                [notBefore]="today()"
+                                [formField]="debtForm.dueDate"
+                            />
                         </div>
                         <zx-limit-notice [usage]="limit" />
                     </form>
@@ -417,6 +427,7 @@ export class HouseholdDebtFormDialogComponent {
     protected readonly active = inject(ActiveGroup);
     protected readonly categories = inject(ExpenseCategories);
     protected readonly texts = DEBT_TEXTS;
+    protected readonly dueTexts = DUE_DATE_TEXTS;
     protected readonly closeLabel = SHARED_TEXTS.closeDialog;
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly dense = DENSE;
@@ -448,7 +459,9 @@ export class HouseholdDebtFormDialogComponent {
         spent: "",
         date: todayCivil(this.now(), this.timeZone),
         payerId: "",
+        dueDate: "",
     });
+    protected readonly today = computed(() => todayCivil(this.now(), this.timeZone));
     private readonly me = computed(() => this.auth.user()?.id ?? null);
     private readonly concept = computed(() => this.model().concept);
     private readonly myRole = computed(() => roleOf(this.members() ?? [], this.me()));
@@ -578,6 +591,16 @@ export class HouseholdDebtFormDialogComponent {
             }
             const debt = parseMoney(this.model().amount);
             return debt !== null && debt > spent ? { kind: "spent", message: DEBT_TEXTS.overSpent } : undefined;
+        });
+        validate(path.dueDate, ({ value }) => {
+            const due = value();
+            if (due === "") {
+                return undefined;
+            }
+            if (!isCivilDate(due)) {
+                return { kind: "dueDate", message: DEBT_TEXTS.dateInvalid };
+            }
+            return due < this.today() ? { kind: "dueDate", message: DUE_DATE_TEXTS.past } : undefined;
         });
         validate(path.date, ({ value }) =>
             this.origin() === "new" && !isCivilDate(value())
@@ -822,6 +845,7 @@ export class HouseholdDebtFormDialogComponent {
             debtorId: value.debtorId,
             concept: value.concept.trim(),
             ...(notes === "" ? {} : { notes }),
+            ...(value.dueDate === "" ? {} : { dueDate: value.dueDate }),
             amountInCents,
         };
         if (this.origin() === "existing") {
@@ -910,6 +934,7 @@ export class HouseholdDebtFormDialogComponent {
             amountInCents: f.amount,
             "source.description": f.description,
             "source.spentInCents": f.spent,
+            dueDate: f.dueDate,
         };
         const errors: ValidationError.WithFieldTree[] = [];
         let unbound = false;

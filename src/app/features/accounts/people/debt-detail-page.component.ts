@@ -18,6 +18,8 @@ import {
     Block,
     buttonClasses,
     ConfirmDialogService,
+    DebtDueDateComponent,
+    DUE_DATE_TEXTS,
     ErrorStateComponent,
     formatDate,
     formatMoney,
@@ -78,6 +80,7 @@ interface Notice {
         AvatarComponent,
         CollectPanelComponent,
         DebtCollectionsComponent,
+        DebtDueDateComponent,
         DebtStatusComponent,
         ErrorStateComponent,
         InstallmentsPlanComponent,
@@ -175,6 +178,14 @@ interface Notice {
                         <span data-testid="detail-date">{{ texts.date(dateText(data.date)) }}</span>
                         <span data-testid="detail-created">{{ texts.createdOn(dateText(data.createdAt)) }}</span>
                     </div>
+                    <zx-debt-due-date
+                        [dueDate]="data.dueDate"
+                        [open]="data.status === 'ACTIVE'"
+                        [editable]="canWrite()"
+                        [busy]="savingDate()"
+                        [error]="dateError()"
+                        (save)="onDueDate($event)"
+                    />
                     @if (note(); as cancelled) {
                         <zx-alert variant="warning" icon="block" data-testid="cancel-note">{{ cancelled }}</zx-alert>
                     }
@@ -308,6 +319,8 @@ export class DebtDetailPageComponent {
     protected readonly debt = signal<PersonalDebt | null>(null);
     protected readonly debtError = signal<unknown>(null);
     protected readonly busy = signal<"collect" | "cancel" | null>(null);
+    protected readonly savingDate = signal(false);
+    protected readonly dateError = signal<string | null>(null);
     protected readonly notice = signal<Notice | null>(null);
     protected readonly closeToken = signal(0);
     protected readonly invalidId = !isUuid(this.debtId);
@@ -460,6 +473,61 @@ export class DebtDetailPageComponent {
         } finally {
             this.busy.set(null);
             this.acting = false;
+        }
+    }
+
+    protected async onDueDate(dueDate: string | null): Promise<void> {
+        const before = this.debt();
+        if (before === null || this.acting) {
+            return;
+        }
+        this.acting = true;
+        this.savingDate.set(true);
+        this.dateError.set(null);
+        this.notice.set(null);
+        try {
+            this.afterDueDate(await this.mutations.setDueDate(before.id, dueDate), dueDate);
+        } finally {
+            this.savingDate.set(false);
+            this.acting = false;
+        }
+    }
+
+    private afterDueDate(outcome: DebtOutcome, dueDate: string | null): void {
+        switch (outcome.kind) {
+            case "done":
+                this.toasts.show({
+                    variant: "success",
+                    message: dueDate === null ? DUE_DATE_TEXTS.removed : DUE_DATE_TEXTS.saved,
+                });
+                this.debt.set(outcome.debt);
+                return;
+            case "invalid":
+                if (outcome.error.details.some((detail) => detail.field === "dueDate")) {
+                    this.dateError.set(DUE_DATE_TEXTS.past);
+                    return;
+                }
+                this.notice.set({ variant: "error", text: describeApiError(outcome.error) });
+                return;
+            case "forbidden":
+                this.notice.set({ variant: "error", text: PEOPLE_TEXTS.forbidden });
+                void this.fetchDebt();
+                return;
+            case "gone":
+                this.toasts.show({ variant: "error", message: this.texts.gone });
+                void this.router.navigate(["/contactos/deudas"]);
+                return;
+            case "conflict":
+                this.notice.set({ variant: "error", text: DUE_DATE_TEXTS.conflict });
+                void this.fetchDebt();
+                return;
+            case "limited":
+            case "throttled":
+                this.notice.set({ variant: "error", text: describeApiError(outcome.error) });
+                return;
+            default:
+                this.notice.set({ variant: "warning", text: DUE_DATE_TEXTS.unknown });
+                void this.fetchDebt();
         }
     }
 

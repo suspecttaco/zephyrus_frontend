@@ -39,6 +39,7 @@ export function debt(patch: Partial<HouseholdDebt> = {}): HouseholdDebt {
         status,
         concept: "Súper de la semana",
         notes: null,
+        dueDate: null,
         amountInCents: 4000,
         collectedInCents: 0,
         remainingInCents: 4000,

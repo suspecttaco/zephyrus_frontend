@@ -1,7 +1,7 @@
 import type { components } from "@app/core/api";
 import type { GlobalRole } from "@app/core/auth";
 import { DEBT_STATUS_META, type DebtStatusMeta } from "@app/core/household-debts";
-import { civilNoonIso, formatMoney, isCivilDate, parseMoney } from "@app/shared";
+import { civilNoonIso, DUE_DATE_TEXTS, formatMoney, isCivilDate, parseMoney } from "@app/shared";
 import type { Account } from "../account-model";
 import { PEOPLE_LIMITS, PEOPLE_TEXTS } from "./people-texts";
 
@@ -259,18 +259,28 @@ export interface DebtDraft {
     description: string;
     category: "" | ExpenseCategory;
     date: string;
+    dueDate: string;
     movementId: string;
     purchaseId: string;
 }
 
 export type DraftField =
-    "contactId" | "concept" | "amount" | "accountId" | "spent" | "description" | "date" | "movementId" | "purchaseId";
+    | "contactId"
+    | "concept"
+    | "amount"
+    | "accountId"
+    | "spent"
+    | "description"
+    | "date"
+    | "dueDate"
+    | "movementId"
+    | "purchaseId";
 
 export type DraftErrors = Partial<Record<DraftField, string>>;
 
 const T = PEOPLE_TEXTS.form;
 
-export function validateDebtForm(draft: DebtDraft): DraftErrors {
+export function validateDebtForm(draft: DebtDraft, today: string): DraftErrors {
     const errors: DraftErrors = {};
     if (draft.contactId === "") {
         errors.contactId = T.personRequired;
@@ -313,6 +323,13 @@ export function validateDebtForm(draft: DebtDraft): DraftErrors {
     if (draft.origin === "compra" && draft.purchaseId === "") {
         errors.purchaseId = T.purchaseRequired;
     }
+    if (draft.dueDate !== "") {
+        if (!isCivilDate(draft.dueDate)) {
+            errors.dueDate = T.dateInvalid;
+        } else if (draft.dueDate < today) {
+            errors.dueDate = DUE_DATE_TEXTS.past;
+        }
+    }
     return errors;
 }
 
@@ -321,7 +338,12 @@ export function buildCreateBody(draft: DebtDraft, today: string, timeZone: strin
     if (amountInCents === null) {
         return null;
     }
-    const base = { contactId: draft.contactId, concept: draft.concept.trim(), amountInCents };
+    const base = {
+        contactId: draft.contactId,
+        concept: draft.concept.trim(),
+        amountInCents,
+        ...(draft.dueDate === "" ? {} : { dueDate: draft.dueDate }),
+    };
     const dated = draft.date === "" || draft.date === today ? {} : { date: civilNoonIso(draft.date, timeZone) };
     switch (draft.origin) {
         case "gasto": {

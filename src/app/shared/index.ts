@@ -7,6 +7,10 @@ export { HeaderContext, type HeaderAction, type HeaderContextValue } from "./hea
 export { HeaderRefresh, type HeaderRefreshAction } from "./header-refresh/header-refresh.service";
 export { IconButtonComponent } from "./button/icon-button.component";
 export { CardDirective } from "./card/card.directive";
+export { DebtDueDateComponent } from "./debt-due-date/debt-due-date.component";
+export { DebtDueLineComponent } from "./debt-due-date/debt-due-line.component";
+export { DUE_DATE_TEXTS } from "./debt-due-date/due-date-texts";
+export { isOverdue } from "./debt-due-date/overdue";
 export { DisclosureComponent } from "./disclosure/disclosure.component";
 export { ConfirmDialogService } from "./dialog/confirm-dialog.service";
 export type { ConfirmDialogOptions } from "./dialog/confirm-dialog.component";

@@ -27,6 +27,7 @@ import {
     buttonClasses,
     DateFieldComponent,
     DatePipe,
+    DUE_DATE_TEXTS,
     ErrorStateComponent,
     formatMoney,
     leavePane,
@@ -83,6 +84,7 @@ interface FormModel {
     description: string;
     category: string;
     date: string;
+    dueDate: string;
 }
 
 type DialogState = "load-error" | "loading" | "form";
@@ -409,6 +411,13 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                                 </div>
                             }
                         }
+                        <zx-date-field
+                            data-testid="due-date-field"
+                            [label]="dueTexts.optionalLabel"
+                            [hint]="texts.dueHint"
+                            [notBefore]="today()"
+                            [formField]="debtForm.dueDate"
+                        />
                         <zx-limit-notice [usage]="limit" />
                     </form>
                 }
@@ -461,6 +470,7 @@ export class PersonalDebtFormDialogComponent {
     protected readonly session = inject<ModalData>(DIALOG_DATA).session;
     private readonly params = parseFormParams(this.session.params);
     protected readonly texts = PEOPLE_TEXTS.form;
+    protected readonly dueTexts = DUE_DATE_TEXTS;
     protected readonly dense = DENSE;
     protected readonly formId = "zx-personal-debt-form";
     protected readonly secondaryClasses = buttonClasses("secondary");
@@ -490,6 +500,7 @@ export class PersonalDebtFormDialogComponent {
         description: "",
         category: "",
         date: todayCivil(this.now(), this.timeZone),
+        dueDate: "",
     });
     private readonly draft = computed<DebtDraft>(() => ({
         ...this.model(),
@@ -498,7 +509,8 @@ export class PersonalDebtFormDialogComponent {
         movementId: this.movement()?.id ?? "",
         purchaseId: this.purchase()?.id ?? "",
     }));
-    private readonly errors = computed(() => validateDebtForm(this.draft()));
+    protected readonly today = computed(() => todayCivil(this.now(), this.timeZone));
+    private readonly errors = computed(() => validateDebtForm(this.draft(), this.today()));
 
     protected readonly ready = computed(() => this.contacts() !== null && this.accounts() !== null);
     protected readonly state = computed<DialogState>(() => {
@@ -537,6 +549,7 @@ export class PersonalDebtFormDialogComponent {
         validate(path.spent, () => this.issue("spent"));
         validate(path.description, () => this.issue("description"));
         validate(path.date, () => this.issue("date"));
+        validate(path.dueDate, () => this.issue("dueDate"));
     });
 
     protected readonly limit = limitUsage({
@@ -850,6 +863,7 @@ export class PersonalDebtFormDialogComponent {
             amountInCents: f.amount,
             "source.description": f.description,
             "source.spentInCents": f.spent,
+            dueDate: f.dueDate,
         };
         const errors: ValidationError.WithFieldTree[] = [];
         let unbound = false;

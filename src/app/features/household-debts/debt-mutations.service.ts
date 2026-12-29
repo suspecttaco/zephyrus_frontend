@@ -108,6 +108,10 @@ export class DebtMutations {
         return this.transition(`resolver|${id}`, () => this.api.resolve(id, action));
     }
 
+    setDueDate(id: string, dueDate: string | null): Promise<TransitionOutcome> {
+        return this.transition(`vencimiento|${id}`, () => this.api.setDueDate(id, dueDate));
+    }
+
     cancel(id: string): Promise<TransitionOutcome> {
         return this.transition(`anular|${id}`, () => this.api.cancel(id));
     }

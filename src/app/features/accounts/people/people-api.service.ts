@@ -124,6 +124,10 @@ export class PeopleApi {
         });
     }
 
+    setDueDate(id: string, dueDate: string | null) {
+        return this.api.patch("/deudas-personales/{id}/vencimiento", { params: { path: { id } }, body: { dueDate } });
+    }
+
     cancelDebt(id: string) {
         return this.api.post("/deudas-personales/{id}/anular", { params: { path: { id } }, body: {} });
     }

@@ -1,5 +1,6 @@
 import type { ValidationMessageSet } from "@app/core/api";
 import { type DebtAction, type WaitingHint } from "@app/core/household-debts";
+import { DUE_DATE_TEXTS } from "@app/shared/debt-due-date/due-date-texts";
 import type { Person } from "./people";
 import { DEBT_DISCARD_TEXTS } from "./debt-discard-texts";
 
@@ -208,6 +209,7 @@ export const DEBT_TEXTS = {
     descriptionRequired: "Escribe la descripción del gasto.",
     descriptionTooLong: "La descripción no puede superar 200 caracteres.",
     dateInvalid: "Elige una fecha válida.",
+    dueHint: "Les avisaremos a ambos antes de esa fecha, según sus recordatorios.",
     payerRequired: "Elige quién pagó.",
     payerPlaceholder: "Elige quién pagó",
     spentRequired: "Escribe el monto del gasto.",
@@ -265,5 +267,6 @@ export const DEBT_MESSAGES: ValidationMessageSet = {
         reason: "Revisa el motivo.",
         "source.description": "Revisa la descripción del gasto.",
         "source.spentInCents": "Revisa el monto del gasto.",
+        dueDate: DUE_DATE_TEXTS.past,
     },
 };
