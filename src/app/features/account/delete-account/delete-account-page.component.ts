@@ -129,7 +129,7 @@ function linesOf(household: Pending): string[] {
                                         <li>
                                             <a
                                                 [class]="linkButton + ' [overflow-wrap:anywhere]'"
-                                                [routerLink]="['/grupo', group.id]"
+                                                [routerLink]="['/grupo', group.id, 'ajustes']"
                                                 >{{ texts.manageMembers(group.name) }}</a
                                             >
                                         </li>

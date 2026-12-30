@@ -8,6 +8,7 @@ export const GROUP_TEXTS = {
     routeTitles: {
         list: "Grupo familiar · Zaldeo",
         create: "Nuevo grupo · Zaldeo",
+        dashboard: "Panel del grupo · Zaldeo",
         detail: "Detalle del grupo · Zaldeo",
         edit: "Editar grupo · Zaldeo",
     },

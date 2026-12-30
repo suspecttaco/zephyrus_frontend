@@ -20,7 +20,7 @@ const toActiveGroup: CanActivateFn = () => {
                 resolve(
                     id === null
                         ? router.createUrlTree(["/grupo"])
-                        : router.createUrlTree(["/grupo", id], { fragment: "categorias" }),
+                        : router.createUrlTree(["/grupo", id, "ajustes"], { fragment: "categorias" }),
                 );
             },
             { injector },
