@@ -18,7 +18,7 @@ env:
   # Commit publicado del backend contra el que se prueba. Seguir su rama dev pondría este CI
   # en rojo por cambios ajenos al frontend; se sube a mano en la misma feature que sincroniza
   # el contrato (npm run api:generate).
-  BACKEND_REF: da3fe06fec9bbddc1fa170704aee8fbcb0824dd7
+  BACKEND_REF: b2bf5e2ac35d9fcb911a025a5192c8fa56e8757b
 
 defaults:
   run:
