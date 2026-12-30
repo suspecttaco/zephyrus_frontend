@@ -39,3 +39,4 @@ export {
     type TransitionAction,
     type WaitingHint,
 } from "./settlements-model";
+export { settleLink, type SettleQuery } from "./settle-link";

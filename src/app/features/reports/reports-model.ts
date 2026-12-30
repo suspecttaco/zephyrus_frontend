@@ -1,6 +1,7 @@
 import type { components } from "@app/core/api";
 import { addCivilDays, civilStartIso, isCivilDate, parseMoney, todayCivil } from "@app/shared";
 import { REPORTS_TEXTS } from "./reports-texts";
+export { PROGRESS_META, progressState, WARNING_THRESHOLD, type ProgressState } from "@app/core/budgets";
 import {
     civilDaysBetween,
     lastDayOfMonth,
@@ -22,24 +23,6 @@ export type PersonalDistributionReport = components["schemas"]["PersonalDistribu
 export type AnalyticsReport = components["schemas"]["AnalyticsReport"]["data"];
 export type MonthlyReport = components["schemas"]["MonthlyReport"]["data"];
 export type TrendDirection = AnalyticsReport["trend"]["direction"];
-
-export type ProgressState = "normal" | "warning" | "exceeded";
-
-export const WARNING_THRESHOLD = 80;
-
-export const PROGRESS_META = {
-    normal: { icon: "check_circle", label: "Dentro del presupuesto", variant: "normal" },
-    warning: { icon: "warning", label: "Cerca del límite", variant: "warning" },
-    exceeded: { icon: "error", label: "Excedido", variant: "exceeded" },
-} as const satisfies Record<ProgressState, { icon: string; label: string; variant: ProgressState }>;
-
-// `exceeded` lo decide el servidor; el único umbral propio es el 80 % del brief, que solo cambia el color.
-export function progressState(row: Pick<BudgetReportRow, "usedPercent" | "exceeded">): ProgressState {
-    if (row.exceeded) {
-        return "exceeded";
-    }
-    return row.usedPercent >= WARNING_THRESHOLD ? "warning" : "normal";
-}
 
 export type BudgetPhase = "future" | "active" | "ended";
 

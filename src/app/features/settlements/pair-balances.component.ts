@@ -3,7 +3,7 @@ import { RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import type { DirectBalance } from "@app/core/balances";
 import { MemberDirectory } from "@app/core/groups";
-import { pairVerdict, type ActionContext } from "@app/core/settlements";
+import { pairVerdict, settleLink, type ActionContext } from "@app/core/settlements";
 import {
     AvatarComponent,
     EmptyStateComponent,
@@ -13,7 +13,6 @@ import {
     type BlockState,
 } from "@app/shared";
 import { personOf, plainName, type Person } from "./people";
-import { settleLink } from "./settlements-params";
 import { SettlementsSkeletonComponent } from "./settlements-skeleton.component";
 import { SETTLEMENT_TEXTS } from "./settlements-texts";
 

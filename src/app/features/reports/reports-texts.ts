@@ -1,3 +1,4 @@
+import { REPORT_ERROR_TEXTS } from "@app/core/budgets/report-errors";
 import type { ValidationMessageSet } from "@app/core/api";
 import { formatMoney } from "@app/shared";
 
@@ -266,16 +267,7 @@ export const REPORTS_TEXTS = {
         group: "Formatos de exportación",
     },
 
-    errors: {
-        tooLarge: "Hay demasiados datos para este periodo. Elige un periodo más corto.",
-        invalidPeriod: "Ese periodo no es válido.",
-        busy: "El servidor está ocupado. Inténtalo de nuevo en unos segundos.",
-        busyAfter: (seconds: number) =>
-            `El servidor está ocupado. Inténtalo de nuevo en ${String(seconds)} ${seconds === 1 ? "segundo" : "segundos"}.`,
-        timeout: "El informe tardó demasiado. Inténtalo con un periodo más corto.",
-        access: "No tienes acceso a este hogar.",
-        generic: "No pudimos cargar esta información.",
-    },
+    errors: REPORT_ERROR_TEXTS,
 } as const;
 
 export const REPORTS_MESSAGES: ValidationMessageSet = {

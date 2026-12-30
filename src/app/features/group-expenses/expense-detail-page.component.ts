@@ -24,7 +24,8 @@ import {
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { categoryIcon } from "@app/core/categories";
-import { canManageExpense, categoryLabel, myShareOf, type Expense } from "./expense-model";
+import { canManageExpense, categoryLabel, type Expense } from "./expense-model";
+import { myShareOf } from "@app/core/group-expenses";
 import { ExpenseMutations } from "./expense-mutations.service";
 import { ExpensesApi } from "./expenses-api.service";
 import { ExpensesSkeletonComponent } from "./expenses-skeleton.component";

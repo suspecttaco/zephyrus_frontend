@@ -4,7 +4,7 @@ import { RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { planRows, type DebtPayment, type DirectBalance, type DirectMark, type PlanRow } from "@app/core/balances";
 import { MemberDirectory } from "@app/core/groups";
-import { planAction, type ActionContext, type PlanAction } from "@app/core/settlements";
+import { planAction, settleLink, type ActionContext, type PlanAction } from "@app/core/settlements";
 import {
     AlertComponent,
     BadgeComponent,
@@ -15,7 +15,6 @@ import {
     type BlockState,
 } from "@app/shared";
 import { personOf, type Person } from "./people";
-import { settleLink } from "./settlements-params";
 import { SettlementsSkeletonComponent } from "./settlements-skeleton.component";
 import { SETTLEMENT_TEXTS } from "./settlements-texts";
 

@@ -1,4 +1,4 @@
-import { ApiError } from "@app/core/api";
+export { reportErrorText, type ErrorText } from "@app/core/budgets";
 import type { MemberDirectory } from "@app/core/groups";
 import { formatLocale, formatMoney, type ChartSeries } from "@app/shared";
 import { resolvedName } from "@app/core/categories/category-model";
@@ -14,36 +14,6 @@ export interface Person {
 export function personOf(id: string, me: string | null, directory: MemberDirectory): Person {
     const isMe = me !== null && id === me;
     return { id, name: isMe ? REPORTS_TEXTS.you : directory.nameOf(id), isMe };
-}
-
-export interface ErrorText {
-    title?: string;
-    message: string;
-    retryable?: boolean;
-}
-
-// Se decide por estado y código, nunca por el texto que escribe el servidor.
-export function reportErrorText(error: unknown): ErrorText | null {
-    if (!(error instanceof ApiError)) {
-        return null;
-    }
-    const texts = REPORTS_TEXTS.errors;
-    switch (error.status) {
-        case 422:
-            return { message: texts.tooLarge, retryable: false };
-        case 400:
-            return { message: texts.invalidPeriod, retryable: false };
-        case 403:
-            return { message: texts.access, retryable: false };
-        case 503:
-            return {
-                message: error.retryAfterSeconds === null ? texts.busy : texts.busyAfter(error.retryAfterSeconds),
-            };
-        case 504:
-            return { message: texts.timeout };
-        default:
-            return null;
-    }
 }
 
 const shortMonthFormats = new Map<string, Intl.DateTimeFormat>();

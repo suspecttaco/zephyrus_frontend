@@ -35,13 +35,6 @@ export function canChoosePayer(globalRole: GlobalRole | null, groupRole: GroupRo
     return canManage(globalRole, groupRole);
 }
 
-export function myShareOf(expense: Pick<Expense, "participations">, userId: string | null): number | null {
-    if (userId === null) {
-        return null;
-    }
-    return expense.participations.find((part) => part.userId === userId)?.amountInCents ?? null;
-}
-
 export function payerLine(expense: Pick<Expense, "paidBy">, myId: string | null, nameOf: (id: string) => string) {
     return expense.paidBy === myId ? "Pagaste tú" : `Pagó ${nameOf(expense.paidBy)}`;
 }
