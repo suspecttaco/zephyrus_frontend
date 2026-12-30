@@ -126,7 +126,11 @@ function isMissing(error: unknown): boolean {
                     <zx-pending-invitations [groupId]="data.id" />
                 }
 
-                <zx-group-categories [contentAboveSettled]="members() !== null || membersFailed()" />
+                <zx-group-categories
+                    [groupId]="data.id"
+                    [canWrite]="categoriesWritable()"
+                    [contentAboveSettled]="members() !== null || membersFailed()"
+                />
             } @else {
                 <zx-groups-skeleton kind="detail" />
             }
@@ -161,6 +165,9 @@ export class GroupDetailPageComponent {
     protected readonly myId = computed(() => this.auth.user()?.id ?? null);
     protected readonly myRole = computed(() => roleOf(this.members() ?? [], this.myId()));
     protected readonly manage = computed(() => canManage(this.auth.role(), this.myRole()));
+    protected readonly categoriesWritable = computed(() =>
+        this.members() === null ? null : this.myRole() === "GROUP_ADMIN" && this.auth.role() !== "READER",
+    );
     protected readonly leave = computed(() => canLeave(this.members() ?? [], this.myId()));
     protected readonly isActive = computed(() => this.active.activeId() === this.groupId);
 

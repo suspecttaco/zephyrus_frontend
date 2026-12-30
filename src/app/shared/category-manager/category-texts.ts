@@ -1,29 +1,27 @@
 import type { ValidationMessageSet } from "@app/core/api";
+import type { CategoryScope } from "@app/core/categories";
 
-export const CATEGORY_LIMITS = { name: 200, search: 100 } as const;
+export const CATEGORY_NAME_LIMIT = 40;
 
-const NAME_TOO_LONG = "El nombre puede tener hasta 200 caracteres.";
+const NAME_TOO_LONG = "El nombre puede tener hasta 40 caracteres.";
 
 function plural(count: number, one: string, many: string): string {
     return count === 1 ? `1 ${one}` : `${String(count)} ${many}`;
 }
 
 export const CATEGORY_TEXTS = {
-    region: "Categorías del hogar",
     searchLabel: "Buscar categoría",
     searchPlaceholder: "Buscar por nombre…",
-    searchTooLong: "La búsqueda puede tener hasta 100 caracteres.",
     listRegion: "Categorías",
-    created: (date: string) => `Alta: ${date}`,
     empty: "No hay categorías que coincidan.",
     emptyMessage: "Prueba con otra búsqueda.",
     clearSearch: "Quitar búsqueda",
-    sharedNote: "Las categorías son comunes a todos los hogares.",
-    adminOnly: "Solo la administración del sistema gestiona las categorías.",
     total: (count: number) => plural(count, "categoría", "categorías"),
-    paginationLabel: "Páginas de categorías",
+    archived: (count: number) => `Archivadas (${String(count)})`,
     rename: "Renombrar",
-    remove: "Eliminar",
+    remove: "Quitar",
+    restore: "Restaurar",
+    restoreNamed: (name: string) => `Restaurar «${name}»`,
     nameLabel: "Nombre",
     nameRequired: "Escribe un nombre.",
     nameTooLong: NAME_TOO_LONG,
@@ -32,18 +30,24 @@ export const CATEGORY_TEXTS = {
     save: "Guardar",
     createdOk: "Categoría creada.",
     renamed: "Categoría renombrada.",
-    removed: "Categoría eliminada.",
-    duplicate: "Ya existe una categoría con ese nombre.",
-    inUse: "No se puede eliminar: la categoría se usa en gastos o en presupuestos.",
+    removed: "Categoría quitada.",
+    restored: "Categoría restaurada.",
+    nameTaken: "Ya existe una categoría con ese nombre.",
+    nameArchived: "Hay una categoría archivada con ese nombre.",
+    protected: "Esta categoría no se puede quitar.",
+    inUse: (scope: CategoryScope["kind"], count: number) =>
+        scope === "household"
+            ? `No se puede quitar: la usa${count === 1 ? "" : "n"} ${plural(count, "presupuesto vigente o futuro", "presupuestos vigentes o futuros")}.`
+            : `No se puede quitar: la usa${count === 1 ? "" : "n"} ${plural(count, "pago recurrente activo", "pagos recurrentes activos")}.`,
     gone: "La categoría ya no existe.",
-    noPermission: "Solo la administración del sistema gestiona las categorías.",
-    removeTitle: (name: string) => `¿Eliminar «${name}»?`,
-    removeMessage: "Solo se pueden eliminar categorías sin gastos ni presupuestos.",
-    removeConfirm: "Eliminar",
+    noPermission: "No tienes permiso para cambiar estas categorías.",
+    removeTitle: (name: string) => `¿Quitar «${name}»?`,
+    removeMessage: "Si ya se usó quedará archivada y el historial conservará su nombre; si no, se borra.",
+    removeConfirm: "Quitar",
     newCategory: "Nueva categoría",
     cancel: "Cancelar",
     working: "Procesando…",
-    failed: "No pudimos cargar esta información.",
+    failed: "No pudimos guardar los cambios. Inténtalo de nuevo.",
 } as const;
 
 export const CATEGORY_MESSAGES: ValidationMessageSet = {

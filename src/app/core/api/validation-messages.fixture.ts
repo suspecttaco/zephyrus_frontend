@@ -39,6 +39,7 @@ export const BACKEND_EXPENSE_REJECTION_MESSAGES: Readonly<Record<string, string>
     unknown_shopping_list: "The shopping list does not exist in this household.",
     split_required: "Changing the amount requires a new split.",
     share_below_minimum: "Every share must be at least one cent.",
+    category_archived: "The category is archived.",
 };
 
 export const BACKEND_BOUND_TEMPLATES: readonly string[] = [

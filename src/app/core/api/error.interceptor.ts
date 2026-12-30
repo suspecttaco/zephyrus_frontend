@@ -2,6 +2,7 @@ import { HttpErrorResponse, type HttpInterceptorFn } from "@angular/common/http"
 import { catchError, from, switchMap, throwError, type Observable } from "rxjs";
 import { isAccountRejectionReason } from "./account-rejection";
 import { ApiError, isBackendErrorCode, type ApiErrorDetail, type LimitRejectionReason } from "./api-error";
+import { isCategoryConflictReason } from "./category-conflict";
 import { isExpenseRejectionReason } from "./expense-rejection";
 import { isLimitedResource } from "./limit-messages";
 
@@ -97,6 +98,7 @@ function parseDetails(details: unknown): ApiErrorDetail[] {
             resource?: unknown;
             limit?: unknown;
         };
+        const { categoryId, count } = item as { categoryId?: unknown; count?: unknown };
         if (typeof field !== "string" || typeof message !== "string") {
             return [];
         }
@@ -107,11 +109,14 @@ function parseDetails(details: unknown): ApiErrorDetail[] {
                 ...(isAmountInCents(availableInCents) ? { availableInCents } : {}),
                 ...(isExpenseRejectionReason(reason) ||
                 isAccountRejectionReason(reason) ||
-                isLimitRejectionReason(reason)
+                isLimitRejectionReason(reason) ||
+                isCategoryConflictReason(reason)
                     ? { reason }
                     : {}),
                 ...(isLimitedResource(resource) ? { resource } : {}),
                 ...(isAmountInCents(limit) && limit > 0 ? { limit } : {}),
+                ...(typeof categoryId === "string" ? { categoryId } : {}),
+                ...(isCount(count) ? { count } : {}),
             },
         ];
     });
@@ -122,5 +127,9 @@ function isLimitRejectionReason(value: unknown): value is LimitRejectionReason {
 }
 
 function isAmountInCents(value: unknown): value is number {
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isCount(value: unknown): value is number {
     return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }

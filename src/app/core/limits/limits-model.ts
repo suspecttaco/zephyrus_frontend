@@ -26,6 +26,8 @@ const HOUSEHOLD_RESOURCES: readonly LimitedResource[] = [
     "loans",
     "investments",
     "household_debts",
+    "household_categories",
+    "household_categories_total",
 ];
 
 export function isHouseholdResource(resource: LimitedResource): boolean {
@@ -33,6 +35,10 @@ export function isHouseholdResource(resource: LimitedResource): boolean {
 }
 
 const NAMES: Partial<Record<LimitedResource, string>> = {
+    personal_categories: "categorías",
+    personal_categories_total: "categorías propias, contando las archivadas",
+    household_categories: "categorías en este hogar",
+    household_categories_total: "categorías propias en este hogar, contando las archivadas",
     accounts: "cuentas",
     households: "hogares",
     installment_purchases: "compras a plazos activas",

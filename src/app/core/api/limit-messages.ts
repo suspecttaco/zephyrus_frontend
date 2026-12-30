@@ -7,6 +7,20 @@ interface LimitText {
 }
 
 const LIMIT_TEXTS: Record<LimitedResource, LimitText> = {
+    personal_categories: {
+        full: (n) => `Llegaste al máximo de ${String(n)} categorías.`,
+        hint: "Quita alguna para crear otra.",
+    },
+    personal_categories_total: {
+        full: (n) => `Llegaste al máximo de ${String(n)} categorías propias, contando las archivadas.`,
+    },
+    household_categories: {
+        full: (n) => `El hogar llegó al máximo de ${String(n)} categorías.`,
+        hint: "Quita alguna para crear otra.",
+    },
+    household_categories_total: {
+        full: (n) => `El hogar llegó al máximo de ${String(n)} categorías propias, contando las archivadas.`,
+    },
     accounts: {
         full: (n) => `Llegaste al máximo de ${String(n)} cuentas.`,
         hint: "Elimina una sin uso para crear otra.",

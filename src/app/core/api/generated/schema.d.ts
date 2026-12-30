@@ -765,13 +765,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Listar categoría de gasto con paginación
+         * Listar las categorías predeterminadas con paginación
          * @description `q` es una subcadena del nombre que no distingue mayúsculas ni acentos (la ñ sí es distinta de la n).
          */
         get: operations["listCategories"];
         put?: never;
-        /** Crear categoría de gasto */
-        post: operations["createCategory"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -785,16 +784,150 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Obtener categoría de gasto por id */
+        /** Obtener una categoría predeterminada por id */
         get: operations["getCategory"];
         put?: never;
         post?: never;
-        /** Eliminar categoría de gasto */
-        delete: operations["deleteCategory"];
+        delete?: never;
         options?: never;
         head?: never;
-        /** Editar categoría de gasto */
-        patch: operations["updateCategory"];
+        patch?: never;
+        trace?: never;
+    };
+    "/categorias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las categorías personales
+         * @description Siempre las del usuario del token. Sin paginar: primero las predeterminadas en su orden y después las propias por creación, activas y archivadas. `used` cuenta las activas y `limit` es su tope.
+         */
+        get: operations["listPersonalCategories"];
+        put?: never;
+        /**
+         * Crear una categoría personal
+         * @description Siempre las del usuario del token; el rol `READER` no puede escribir. El nombre tiene de 1 a 40 caracteres y es único en la lista sin distinguir mayúsculas ni acentos (la ñ sí). Un nombre activo responde 409 `name_taken` y uno de una categoría archivada 409 `name_archived`; ambos llevan `categoryId` en `details`. Con 15 activas (`personal_categories`) o 100 propias contando las archivadas (`personal_categories_total`) responde 409 `limit_reached`.
+         */
+        post: operations["createPersonalCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categorias/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Quitar una categoría personal
+         * @description Siempre las del usuario del token; el rol `READER` no puede escribir. Archiva la categoría si es predeterminada o algún movimiento o pago recurrente la usa, y la borra si es propia y sin uso; ningún registro cambia de categoría. `Otro` responde 409 `category_protected` y una con pagos recurrentes, 409 `category_in_use` con `count`. Repetir sobre una archivada responde 204.
+         */
+        delete: operations["archivePersonalCategory"];
+        options?: never;
+        head?: never;
+        /**
+         * Renombrar una categoría personal
+         * @description Siempre las del usuario del token; el rol `READER` no puede escribir. El `id` no cambia. Devolver a una predeterminada su nombre original deshace el cambio. El nombre tiene de 1 a 40 caracteres y es único en la lista sin distinguir mayúsculas ni acentos (la ñ sí). Un nombre activo responde 409 `name_taken` y uno de una categoría archivada 409 `name_archived`; ambos llevan `categoryId` en `details`.
+         */
+        patch: operations["renamePersonalCategory"];
+        trace?: never;
+    };
+    "/categorias/{categoryId}/restaurar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restaurar una categoría archivada personal
+         * @description Siempre las del usuario del token; el rol `READER` no puede escribir. Con 15 activas responde 409 `limit_reached`. Sobre una activa responde 200 sin cambios.
+         */
+        post: operations["restorePersonalCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grupos/{id}/categorias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar las categorías de un hogar
+         * @description Cualquier miembro del hogar, con los mismos permisos y errores que leerlo. Sin paginar: primero las predeterminadas en su orden y después las propias por creación, activas y archivadas. `used` cuenta las activas y `limit` es su tope.
+         */
+        get: operations["listHouseholdCategories"];
+        put?: never;
+        /**
+         * Crear una categoría del hogar
+         * @description Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora). El nombre tiene de 1 a 40 caracteres y es único en la lista sin distinguir mayúsculas ni acentos (la ñ sí). Un nombre activo responde 409 `name_taken` y uno de una categoría archivada 409 `name_archived`; ambos llevan `categoryId` en `details`. Con 15 activas (`household_categories`) o 100 propias contando las archivadas (`household_categories_total`) responde 409 `limit_reached`.
+         */
+        post: operations["createHouseholdCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/grupos/{id}/categorias/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Quitar una categoría del hogar
+         * @description Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora). Archiva la categoría si es predeterminada o algún gasto o presupuesto la usa, y la borra si es propia y sin uso; ningún registro cambia de categoría. `Otros` responde 409 `category_protected` y una con presupuestos vigentes o futuros, 409 `category_in_use` con `count`. Repetir sobre una archivada responde 204.
+         */
+        delete: operations["archiveHouseholdCategory"];
+        options?: never;
+        head?: never;
+        /**
+         * Renombrar una categoría del hogar
+         * @description Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora). El `id` no cambia. Devolver a una predeterminada su nombre original deshace el cambio. El nombre tiene de 1 a 40 caracteres y es único en la lista sin distinguir mayúsculas ni acentos (la ñ sí). Un nombre activo responde 409 `name_taken` y uno de una categoría archivada 409 `name_archived`; ambos llevan `categoryId` en `details`.
+         */
+        patch: operations["renameHouseholdCategory"];
+        trace?: never;
+    };
+    "/grupos/{id}/categorias/{categoryId}/restaurar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restaurar una categoría archivada del hogar
+         * @description Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora). Con 15 activas responde 409 `limit_reached`. Sobre una activa responde 200 sin cambios.
+         */
+        post: operations["restoreHouseholdCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/gastos": {
@@ -1428,7 +1561,7 @@ export interface paths {
         };
         /**
          * Consultar el uso y los topes propios
-         * @description Cualquier rol. `writes` es el cupo de escrituras de las últimas 24 horas (`null` si está desactivado); `resources` lleva los recursos de ámbito usuario. La consulta no consume cupo. Topes: `accounts` 30, `households` 10, `installment_purchases` 100, `household_members` 20, `household_invitations` 10, `budgets` 100, `shopping_lists` 100, `shopping_list_items` 200, `loans` 100, `investments` 50, `contacts_active` 200, `contacts_total` 1000, `recurring_payments` 100, `personal_debts` 500, `household_debts` 200, `household_debts_per_creditor` 100, `personal_debt_collections` 200, `household_debt_collections` 100. Al rebasar un tope, el alta responde 409 `limit_reached` con `resource` y `limit` en `details`; al agotar el cupo, cualquier POST, PUT, PATCH o DELETE (salvo `/auth/*`, el borrado de usuarios, las vistas previas de compras a plazos y el marcado de notificaciones leídas) responde 429 `write_quota_exceeded` con `Retry-After`.
+         * @description Cualquier rol. `writes` es el cupo de escrituras de las últimas 24 horas (`null` si está desactivado); `resources` lleva los recursos de ámbito usuario. La consulta no consume cupo. Topes: `accounts` 30, `households` 10, `installment_purchases` 100, `household_members` 20, `household_invitations` 10, `budgets` 100, `shopping_lists` 100, `shopping_list_items` 200, `loans` 100, `investments` 50, `contacts_active` 200, `contacts_total` 1000, `recurring_payments` 100, `personal_debts` 500, `household_debts` 200, `household_debts_per_creditor` 100, `personal_debt_collections` 200, `household_debt_collections` 100, `household_categories` 15, `household_categories_total` 100, `personal_categories` 15, `personal_categories_total` 100. Al rebasar un tope, el alta responde 409 `limit_reached` con `resource` y `limit` en `details`; al agotar el cupo, cualquier POST, PUT, PATCH o DELETE (salvo `/auth/*`, el borrado de usuarios, las vistas previas de compras a plazos y el marcado de notificaciones leídas) responde 429 `write_quota_exceeded` con `Retry-After`.
          */
         get: operations["getUserLimits"];
         put?: never;
@@ -1626,7 +1759,7 @@ export interface paths {
         put?: never;
         /**
          * Dar de alta un pago recurrente
-         * @description El pago recurrente es un recordatorio: no cobra solo ni avisa. El calendario se calcula y solo la confirmación crea un movimiento. `WEEKLY` usa `payDay` 1 (lunes) a 7 (domingo); `MONTHLY` el día 1 a 31 de cada mes, ajustado al último día en meses cortos; `YEARLY` exige `payMonth` y un día válido para ese mes (29 de febrero cae el 28 en años no bisiestos). `startDate` es hoy por omisión. `processingDays` (0 a 10) es la demora entre el pago y el asiento en el banco. Superar 100 pagos por usuario responde 409. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.
+         * @description El pago recurrente es un recordatorio: no cobra solo ni avisa. El calendario se calcula y solo la confirmación crea un movimiento. `WEEKLY` usa `payDay` 1 (lunes) a 7 (domingo); `MONTHLY` el día 1 a 31 de cada mes, ajustado al último día en meses cortos; `YEARLY` exige `payMonth` y un día válido para ese mes (29 de febrero cae el 28 en años no bisiestos). `startDate` es hoy por omisión. `processingDays` (0 a 10) es la demora entre el pago y el asiento en el banco. Superar 100 pagos por usuario responde 409. `category` admite cualquier categoría personal activa propia: una inexistente o ajena responde 422 `unknown_category` y una archivada 422 `category_archived`. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.
          */
         post: operations["createRecurringPayment"];
         delete?: never;
@@ -1669,7 +1802,7 @@ export interface paths {
         get: operations["getRecurringPayment"];
         /**
          * Reemplazar un pago recurrente propio
-         * @description Reemplazo completo: `category` y `processingDays` omitidos quedan en null y 0; `startDate` omitida conserva la actual. Los movimientos ya confirmados no cambian. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.
+         * @description Reemplazo completo: `category` y `processingDays` omitidos quedan en null y 0; `startDate` omitida conserva la actual. Los movimientos ya confirmados no cambian. `category` admite cualquier categoría personal activa propia: una inexistente o ajena responde 422 `unknown_category` y una archivada 422 `category_archived`. Repetir la categoría actual no la vuelve a validar. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.
          */
         put: operations["updateRecurringPayment"];
         post?: never;
@@ -1802,7 +1935,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar una deuda de un contacto: desde un gasto, una compra a plazos o un préstamo de efectivo
-         * @description `source.type`: MOVEMENT (gasto propio existente; varias deudas por movimiento, una por contacto, hasta el monto del gasto), NEW_EXPENSE (crea el gasto y la deuda en una sola transacción; el monto de la deuda no supera `spentInCents`), INSTALLMENT_PURCHASE (parte del contacto de una compra a plazos activa, repartida en cuotas) y CASH_LOAN (préstamo de efectivo: sale de una cuenta DEBIT o CASH propia como movimiento sin categoría que no cuenta como gasto). El acreedor necesita al menos una cuenta DEBIT o CASH (422 si no; un préstamo desde una tarjeta CREDIT también responde 422). El saldo insuficiente responde 409 `insufficient_funds` (con `details[0].availableInCents`); contacto archivado, exceso sobre el movimiento o la compra, y superar 500 deudas abiertas responden 409. `dueDate` es opcional y no puede ser anterior a hoy en la zona de quien registra (400); la repetición idempotente no se rechaza por fecha pasada. La repetición idempotente responde 200. Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.
+         * @description `source.type`: MOVEMENT (gasto propio existente; varias deudas por movimiento, una por contacto, hasta el monto del gasto), NEW_EXPENSE (crea el gasto y la deuda en una sola transacción; el monto de la deuda no supera `spentInCents`), INSTALLMENT_PURCHASE (parte del contacto de una compra a plazos activa, repartida en cuotas) y CASH_LOAN (préstamo de efectivo: sale de una cuenta DEBIT o CASH propia como movimiento sin categoría que no cuenta como gasto). El acreedor necesita al menos una cuenta DEBIT o CASH (422 si no; un préstamo desde una tarjeta CREDIT también responde 422). El saldo insuficiente responde 409 `insufficient_funds` (con `details[0].availableInCents`); contacto archivado, exceso sobre el movimiento o la compra, y superar 500 deudas abiertas responden 409. `dueDate` es opcional y no puede ser anterior a hoy en la zona de quien registra (400); la repetición idempotente no se rechaza por fecha pasada. La repetición idempotente responde 200. En NEW_EXPENSE: `category` admite cualquier categoría personal activa propia: una inexistente o ajena responde 422 `unknown_category` y una archivada 422 `category_archived`. Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.
          */
         post: operations["createPersonalDebt"];
         delete?: never;
@@ -2274,7 +2407,7 @@ export interface paths {
         put?: never;
         /**
          * Registrar un ingreso, gasto o transferencia en una cuenta propia
-         * @description La cuenta destino de una transferencia también debe ser propia; una ajena responde 404. Saldo insuficiente en una cuenta que no es de crédito: 409 `insufficient_funds`; cargo que supera el límite de una tarjeta: 409 `credit_limit_exceeded`; ambos con `details[0] = { field: "amountInCents", message, availableInCents }` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 `invalid_request` con `details` de un campo (`destinationAccountId` o `category`), antes del 404 y de todo 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador del sistema.
+         * @description La cuenta destino de una transferencia también debe ser propia; una ajena responde 404. Saldo insuficiente en una cuenta que no es de crédito: 409 `insufficient_funds`; cargo que supera el límite de una tarjeta: 409 `credit_limit_exceeded`; ambos con `details[0] = { field: "amountInCents", message, availableInCents }` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 `invalid_request` con `details` de un campo (`destinationAccountId` o `category`), antes del 404 y de todo 409. `category` admite cualquier categoría personal activa propia: una inexistente o ajena responde 422 `unknown_category` y una archivada 422 `category_archived`. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador del sistema.
          */
         post: operations["createMovement"];
         delete?: never;
@@ -2297,7 +2430,7 @@ export interface paths {
         get: operations["getMovement"];
         /**
          * Reemplazar un movimiento de una cuenta propia
-         * @description Reaplica los saldos de las cuentas afectadas (los abonos antes que los cargos; el disponible reportado es el del paso que falla). Saldo insuficiente en una cuenta que no es de crédito: 409 `insufficient_funds`; cargo que supera el límite de una tarjeta: 409 `credit_limit_exceeded`; ambos con `details[0] = { field: "amountInCents", message, availableInCents }` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 `invalid_request` con `details` de un campo (`destinationAccountId` o `category`), antes del 404 y de todo 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador del sistema.
+         * @description Reaplica los saldos de las cuentas afectadas (los abonos antes que los cargos; el disponible reportado es el del paso que falla). Saldo insuficiente en una cuenta que no es de crédito: 409 `insufficient_funds`; cargo que supera el límite de una tarjeta: 409 `credit_limit_exceeded`; ambos con `details[0] = { field: "amountInCents", message, availableInCents }` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 `invalid_request` con `details` de un campo (`destinationAccountId` o `category`), antes del 404 y de todo 409. `category` admite cualquier categoría personal activa propia: una inexistente o ajena responde 422 `unknown_category` y una archivada 422 `category_archived`. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador del sistema.
          */
         put: operations["updateMovement"];
         post?: never;
@@ -2769,7 +2902,7 @@ export interface paths {
         };
         /**
          * Reporte mensual personal: ingresos y gastos sin transferencias, desglose, abonos y deuda por tarjeta
-         * @description Filtros: `mes` (AAAA-MM o 1 a 12; sin él, el mes en curso) y `grupo` (UUID, opcional); cualquier otro parámetro responde 400. El mes es el calendario de la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto), intervalo semiabierto [`from`, `to`) devuelto en UTC junto con `timeZone`. Solo cuentas propias del solicitante, también para el administrador del sistema y el lector global; sin cuentas devuelve ceros y arreglos vacíos. `totalIncomeInCents` suma los INCOME (salvo los cobros de deudas personales) y `totalExpensesInCents` los EXPENSE (salvo las salidas de préstamos de efectivo; incluidas las mensualidades de compras a plazos); las transferencias no suman a ninguno y `netInCents` es ingresos menos gastos. Un INCOME sobre una tarjeta cuenta como ingreso. Los cobros de deudas personales no son ingresos: el cobro de un gasto suma a `reimbursementsInCents` y la devolución de un préstamo de efectivo a `loanRepaymentsInCents`; la salida de un préstamo no es gasto y suma a `cashLoansInCents`; `netAfterReimbursementsInCents = netInCents + reimbursementsInCents` y `netCashInCents = netAfterReimbursementsInCents - cashLoansInCents + loanRepaymentsInCents` (la caja real). `byCategory`: gastos por categoría de movimiento (sin categoría = OTHER), de mayor a menor. `byAccount`: ingresos y gastos de cada cuenta con actividad. `byPerson`: solo con `grupo`, pagado y debido por persona en los gastos del hogar del mes (misma definición que distribucion-gastos); sin `grupo` es `[]`, y las cifras personales no dependen de `grupo`. `cardPayments`: abonos del mes, es decir transferencias hacia una tarjeta propia (no son ingreso ni gasto), con total y desglose por tarjeta. `cards`: una fila por tarjeta propia, con cargos y abonos del mes y la deuda al momento de la consulta (`balanceInCents` saldo usado, `installmentDebtInCents` deuda restante de compras a plazos activas y `totalDebtInCents` su suma, igual que /cuentas/{id}/resumen), no al cierre del mes. Con más de 100,000 filas de hechos responde 422 (acotar el mes). Un grupo inexistente, ajeno o mal formado responde como los demás reportes; sin sesión 401 antes de validar. Importes en centavos. El cliente recibe siempre `Cache-Control: no-store`.
+         * @description Filtros: `mes` (AAAA-MM o 1 a 12; sin él, el mes en curso) y `grupo` (UUID, opcional); cualquier otro parámetro responde 400. El mes es el calendario de la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto), intervalo semiabierto [`from`, `to`) devuelto en UTC junto con `timeZone`. Solo cuentas propias del solicitante, también para el administrador del sistema y el lector global; sin cuentas devuelve ceros y arreglos vacíos. `totalIncomeInCents` suma los INCOME (salvo los cobros de deudas personales) y `totalExpensesInCents` los EXPENSE (salvo las salidas de préstamos de efectivo; incluidas las mensualidades de compras a plazos); las transferencias no suman a ninguno y `netInCents` es ingresos menos gastos. Un INCOME sobre una tarjeta cuenta como ingreso. Los cobros de deudas personales no son ingresos: el cobro de un gasto suma a `reimbursementsInCents` y la devolución de un préstamo de efectivo a `loanRepaymentsInCents`; la salida de un préstamo no es gasto y suma a `cashLoansInCents`; `netAfterReimbursementsInCents = netInCents + reimbursementsInCents` y `netCashInCents = netAfterReimbursementsInCents - cashLoansInCents + loanRepaymentsInCents` (la caja real). `byCategory`: gastos por categoría personal (sin categoría = OTHER; cada propia por separado, con su nombre vigente), de mayor a menor. `byAccount`: ingresos y gastos de cada cuenta con actividad. `byPerson`: solo con `grupo`, pagado y debido por persona en los gastos del hogar del mes (misma definición que distribucion-gastos); sin `grupo` es `[]`, y las cifras personales no dependen de `grupo`. `cardPayments`: abonos del mes, es decir transferencias hacia una tarjeta propia (no son ingreso ni gasto), con total y desglose por tarjeta. `cards`: una fila por tarjeta propia, con cargos y abonos del mes y la deuda al momento de la consulta (`balanceInCents` saldo usado, `installmentDebtInCents` deuda restante de compras a plazos activas y `totalDebtInCents` su suma, igual que /cuentas/{id}/resumen), no al cierre del mes. Con más de 100,000 filas de hechos responde 422 (acotar el mes). Un grupo inexistente, ajeno o mal formado responde como los demás reportes; sin sesión 401 antes de validar. Importes en centavos. El cliente recibe siempre `Cache-Control: no-store`.
          */
         get: operations["getMonthlyReport"];
         put?: never;
@@ -2849,7 +2982,7 @@ export interface paths {
         };
         /**
          * Abrir el canal WebSocket de eventos en tiempo real
-         * @description Canal WebSocket de solo servidor a cliente (OpenAPI 3 no modela WebSockets: esta operacion documenta el handshake y el catalogo de mensajes). Solo existe con WS_ENABLED distinto de false; sin el, un Upgrade recibe 404. Conexion: new WebSocket("wss://host/api/v1/ws", ["bearer", "<jwt>"]) en el navegador, o la cabecera Authorization: Bearer <jwt> desde Node, k6 o curl. El token nunca se acepta en la query string. El servidor negocia solo el subprotocolo bearer (nunca devuelve el token). Una peticion HTTP normal sin Upgrade responde 426; sin credencial valida, 401 sin motivo; con WS_ALLOWED_ORIGINS configurada y un Origin ausente o no listado, 403; al superar WS_MAX_CONNECTIONS_PER_USER (defecto 5), 429. Al abrir, el servidor envia {"type":"connection.ready","data":{"userId","heartbeatIntervalMs"}}. Cada evento llega como un mensaje de texto JSON {"id","type","occurredAt","groupId","data"}: expense.created {expenseId, categoryId, amountInCents, paidBy, participantCount} y balance.changed {cause} a los miembros actuales del hogar (la pertenencia se consulta al emitir; el administrador del sistema recibe solo lo de sus hogares); budget.exceeded {budgetId, categoryId, limitAmountInCents, spentAmountInCents} a los miembros cuando el gasto acumulado de una categoria pasa de no superar a superar el limite de un presupuesto del periodo; installment.created|paid|advanced|cancelled|charged|rescheduled {purchaseId, accountId, paidInstallments, totalInstallments} solo al dueno de la cuenta. Los mensajes no se persisten ni se reenvian: tras una desconexion el cliente se pone al dia con GET /eventos. Latidos: ping del servidor cada WS_HEARTBEAT_INTERVAL_MS (defecto 30000); la conexion que no responde pong se termina en el ciclo siguiente. Codigos de cierre: 1001 apagado del servidor, 1003 mensaje binario, 1009 mensaje del cliente mayor de 1 KiB, 1013 cliente lento, 4401 token expirado o revocado con POST /auth/logout. Los mensajes del cliente se ignoran. Con varias replicas o con npm run cluster solo recibe el cliente conectado al proceso que atendio la escritura.
+         * @description Canal WebSocket de solo servidor a cliente (OpenAPI 3 no modela WebSockets: esta operacion documenta el handshake y el catalogo de mensajes). Solo existe con WS_ENABLED distinto de false; sin el, un Upgrade recibe 404. Conexion: new WebSocket("wss://host/api/v1/ws", ["bearer", "<jwt>"]) en el navegador, o la cabecera Authorization: Bearer <jwt> desde Node, k6 o curl. El token nunca se acepta en la query string. El servidor negocia solo el subprotocolo bearer (nunca devuelve el token). Una peticion HTTP normal sin Upgrade responde 426; sin credencial valida, 401 sin motivo; con WS_ALLOWED_ORIGINS configurada y un Origin ausente o no listado, 403; al superar WS_MAX_CONNECTIONS_PER_USER (defecto 5), 429. Al abrir, el servidor envia {"type":"connection.ready","data":{"userId","heartbeatIntervalMs"}}. Cada evento llega como un mensaje de texto JSON {"id","type","occurredAt","groupId","data"}: expense.created {expenseId, categoryId, amountInCents, paidBy, participantCount} y balance.changed {cause} a los miembros actuales del hogar (la pertenencia se consulta al emitir; el administrador del sistema recibe solo lo de sus hogares); budget.exceeded {budgetId, categoryId, categoryName, limitAmountInCents, spentAmountInCents} a los miembros cuando el gasto acumulado de una categoria pasa de no superar a superar el limite de un presupuesto del periodo; installment.created|paid|advanced|cancelled|charged|rescheduled {purchaseId, accountId, paidInstallments, totalInstallments} solo al dueno de la cuenta. Los mensajes no se persisten ni se reenvian: tras una desconexion el cliente se pone al dia con GET /eventos. Latidos: ping del servidor cada WS_HEARTBEAT_INTERVAL_MS (defecto 30000); la conexion que no responde pong se termina en el ciclo siguiente. Codigos de cierre: 1001 apagado del servidor, 1003 mensaje binario, 1009 mensaje del cliente mayor de 1 KiB, 1013 cliente lento, 4401 token expirado o revocado con POST /auth/logout. Los mensajes del cliente se ignoran. Con varias replicas o con npm run cluster solo recibe el cliente conectado al proceso que atendio la escritura.
          */
         get: operations["connectRealtime"];
         put?: never;
@@ -3633,7 +3766,7 @@ export interface components {
             } | null;
             resources: {
                 /** @enum {string} */
-                resource: "accounts" | "households" | "installment_purchases" | "household_members" | "household_invitations" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections";
+                resource: "accounts" | "households" | "installment_purchases" | "household_members" | "household_invitations" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections" | "household_categories" | "household_categories_total" | "personal_categories" | "personal_categories_total";
                 used: number;
                 limit: number;
             }[];
@@ -3641,10 +3774,25 @@ export interface components {
         HouseholdLimits: {
             resources: {
                 /** @enum {string} */
-                resource: "accounts" | "households" | "installment_purchases" | "household_members" | "household_invitations" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections";
+                resource: "accounts" | "households" | "installment_purchases" | "household_members" | "household_invitations" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections" | "household_categories" | "household_categories_total" | "personal_categories" | "personal_categories_total";
                 used: number;
                 limit: number;
             }[];
+        };
+        ScopedCategory: {
+            /** @description Estable al renombrar o restaurar. */
+            id: string;
+            name: string;
+            /** @description Predeterminada del catálogo. */
+            base: boolean;
+            /** @description No se puede quitar. */
+            protected: boolean;
+            archived: boolean;
+        };
+        ScopedCategoryList: {
+            data: components["schemas"]["ScopedCategory"][];
+            limit: number;
+            used: number;
         };
         NewInvitation: {
             /** Format: uuid */
@@ -3826,8 +3974,8 @@ export interface components {
             startDate: string;
             /** Format: uuid */
             accountId: string;
-            /** @enum {string|null} */
-            category: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER" | null;
+            /** @description Categoría personal: GROCERIES, RENT, TRANSPORT, UTILITIES, ENTERTAINMENT, OTHER o el uuid de una categoría propia. El nombre se resuelve con GET /categorias, que incluye las archivadas. */
+            category: string | null;
             processingDays: number;
             /**
              * Format: date
@@ -3868,8 +4016,7 @@ export interface components {
             /** Format: date */
             startDate?: string;
             accountId: string;
-            /** @enum {string|null} */
-            category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER" | null;
+            category?: string | null;
             processingDays?: number;
         };
         RecurringPaymentOccurrence: {
@@ -3884,8 +4031,8 @@ export interface components {
             amountInCents: number;
             /** Format: uuid */
             accountId: string;
-            /** @enum {string|null} */
-            category: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER" | null;
+            /** @description Categoría personal: GROCERIES, RENT, TRANSPORT, UTILITIES, ENTERTAINMENT, OTHER o el uuid de una categoría propia. El nombre se resuelve con GET /categorias, que incluye las archivadas. */
+            category: string | null;
             /** @enum {string} */
             status: "CONFIRMED" | "OVERDUE" | "UPCOMING";
             /** Format: uuid */
@@ -4233,8 +4380,7 @@ export interface components {
                 /** Format: uuid */
                 accountId: string;
                 spentInCents: number;
-                /** @enum {string} */
-                category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER";
+                category?: string;
                 description: string;
                 /** Format: date-time */
                 date?: string;
@@ -4838,8 +4984,8 @@ export interface components {
             /** @enum {string} */
             type: "INCOME" | "EXPENSE" | "TRANSFER";
             amountInCents: number;
-            /** @enum {string|null} */
-            category: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER" | null;
+            /** @description Categoría personal: GROCERIES, RENT, TRANSPORT, UTILITIES, ENTERTAINMENT, OTHER o el uuid de una categoría propia. El nombre se resuelve con GET /categorias, que incluye las archivadas. */
+            category: string | null;
             description: string;
             /** Format: date-time */
             date: string;
@@ -4967,8 +5113,7 @@ export interface components {
             type: "INCOME" | "EXPENSE" | "TRANSFER";
             amountInCents: number;
             description: string;
-            /** @enum {string|null} */
-            category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER" | null;
+            category?: string | null;
             /** Format: uuid */
             destinationAccountId?: string | null;
             /** Format: date-time */
@@ -4985,8 +5130,7 @@ export interface components {
             description: string;
             /** Format: date-time */
             date: string;
-            /** @enum {string|null} */
-            category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER" | null;
+            category?: string | null;
             /** Format: uuid */
             destinationAccountId?: string | null;
             /** Format: date */
@@ -5601,6 +5745,8 @@ export interface components {
                     byCategory: {
                         /** Format: uuid */
                         categoryId: string;
+                        /** @description Nombre vigente en el hogar; `Unknown` si no se puede resolver. */
+                        categoryName: string;
                         count: number;
                         /** @description Importe en centavos enteros. */
                         totalInCents: number;
@@ -5658,8 +5804,10 @@ export interface components {
                 netAfterReimbursementsInCents: number;
                 netCashInCents: number;
                 byCategory: {
-                    /** @description Categoría de movimiento (enum MovementCategory; sin categoría es OTHER). */
+                    /** @description Categoría personal: GROCERIES, RENT, TRANSPORT, UTILITIES, ENTERTAINMENT, OTHER o el uuid de una categoría propia. El nombre se resuelve con GET /categorias, que incluye las archivadas. */
                     category: string;
+                    /** @description Nombre vigente de la categoría para el usuario, también si está archivada. */
+                    categoryName: string;
                     /** @description Importe en centavos enteros. */
                     totalInCents: number;
                 }[];
@@ -5948,8 +6096,10 @@ export interface components {
                         percent: number;
                     }[];
                     byCategory: {
-                        /** @description Categoría de movimiento personal (enum MovementCategory; sin categoría es OTHER). */
+                        /** @description Categoría personal: GROCERIES, RENT, TRANSPORT, UTILITIES, ENTERTAINMENT, OTHER o el uuid de una categoría propia. El nombre se resuelve con GET /categorias, que incluye las archivadas. */
                         category: string;
+                        /** @description Nombre vigente de la categoría para el usuario, también si está archivada. */
+                        categoryName: string;
                         /** @description Importe en centavos enteros. */
                         totalInCents: number;
                         /** @description Porcentaje con 2 decimales. */
@@ -6155,18 +6305,22 @@ export interface components {
                     availableInCents?: number;
                     /** Format: uuid */
                     groupId?: string;
+                    /** @description Categoría que provoca el 409 de categorías. */
+                    categoryId?: string;
+                    /** @description Registros que impiden quitar la categoría. */
+                    count?: number;
                     /**
                      * @description Recurso cuyo tope se rebasó (409 limit_reached).
                      * @enum {string}
                      */
-                    resource?: "accounts" | "households" | "installment_purchases" | "household_members" | "household_invitations" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections";
+                    resource?: "accounts" | "households" | "installment_purchases" | "household_members" | "household_invitations" | "budgets" | "shopping_lists" | "shopping_list_items" | "loans" | "investments" | "contacts_active" | "contacts_total" | "recurring_payments" | "personal_debts" | "household_debts" | "household_debts_per_creditor" | "personal_debt_collections" | "household_debt_collections" | "household_categories" | "household_categories_total" | "personal_categories" | "personal_categories_total";
                     /** @description Tope del 409 limit_reached o del 429 write_quota_exceeded. */
                     limit?: number;
                     /**
-                     * @description Causa del 422 en las escrituras de gastos y en los flujos de la cuenta; en el 409 del borrado de cuenta, qué lo impide.
+                     * @description Causa del 422 en las escrituras de gastos, en la asignación de categoría y en los flujos de la cuenta; en el 409 del borrado de cuenta y en los de categorías, qué lo impide.
                      * @enum {string}
                      */
-                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "password_required_to_unlink" | "mail_disabled" | "email_unchanged" | "last_system_admin" | "last_group_admin" | "limit_reached" | "write_quota_exceeded";
+                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "category_archived" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "password_required_to_unlink" | "mail_disabled" | "email_unchanged" | "last_system_admin" | "last_group_admin" | "name_taken" | "name_archived" | "category_protected" | "category_in_use" | "limit_reached" | "write_quota_exceeded";
                 }[];
             };
         };
@@ -8021,41 +8175,6 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
-    createCategory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    name: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Recurso creado */
-            201: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Category"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            405: components["responses"]["MethodNotAllowed"];
-            409: components["responses"]["Conflict"];
-            413: components["responses"]["PayloadTooLarge"];
-            415: components["responses"]["UnsupportedMediaType"];
-            default: components["responses"]["UnexpectedError"];
-        };
-    };
     getCategory: {
         parameters: {
             query?: never;
@@ -8084,18 +8203,82 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
-    deleteCategory: {
+    listPersonalCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Categorías */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: la lista es propia del usuario o del hogar. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedCategoryList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createPersonalCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Categoría creada */
+            201: {
+                headers: {
+                    /** @description Siempre no-store: la lista es propia del usuario o del hogar. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedCategory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    archivePersonalCategory: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                categoryId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Recurso eliminado */
+            /** @description Categoría quitada */
             204: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -8112,7 +8295,110 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
-    updateCategory: {
+    renamePersonalCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Categoría renombrada */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: la lista es propia del usuario o del hogar. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedCategory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    restorePersonalCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Categoría restaurada */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: la lista es propia del usuario o del hogar. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedCategory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listHouseholdCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Categorías */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: la lista es propia del usuario o del hogar. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedCategoryList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createHouseholdCategory: {
         parameters: {
             query?: never;
             header?: never;
@@ -8129,14 +8415,16 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Recurso actualizado */
-            200: {
+            /** @description Categoría creada */
+            201: {
                 headers: {
+                    /** @description Siempre no-store: la lista es propia del usuario o del hogar. */
+                    "Cache-Control"?: "no-store";
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Category"];
+                    "application/json": components["schemas"]["ScopedCategory"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -8147,6 +8435,109 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    archiveHouseholdCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Categoría quitada */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    renameHouseholdCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Categoría renombrada */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: la lista es propia del usuario o del hogar. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedCategory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    restoreHouseholdCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Categoría restaurada */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: la lista es propia del usuario o del hogar. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopedCategory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -10438,8 +10829,8 @@ export interface operations {
                 limit?: number;
                 accountId?: string;
                 frequency?: "WEEKLY" | "MONTHLY" | "YEARLY";
-                /** @description Categoría del movimiento. */
-                category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER";
+                /** @description Categoría personal: código predeterminado o uuid de una propia (GET /categorias). */
+                category?: string;
                 /** @description Campo de ordenamiento. */
                 sortBy?: "name" | "amountInCents" | "createdAt" | "id";
                 /** @description Dirección del ordenamiento: ASC o DESC. */
@@ -10503,6 +10894,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["UnprocessableEntity"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -10607,6 +10999,7 @@ export interface operations {
             405: components["responses"]["MethodNotAllowed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["UnprocessableEntity"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -11942,8 +12335,8 @@ export interface operations {
                 limit?: number;
                 /** @description Tipo de movimiento: INCOME, EXPENSE o TRANSFER. */
                 type?: "INCOME" | "EXPENSE" | "TRANSFER";
-                /** @description Categoría del movimiento. */
-                category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER";
+                /** @description Categoría personal: código predeterminado o uuid de una propia (GET /categorias). */
+                category?: string;
                 /** @description Inicio del rango de fechas (incluido), ISO 8601 con zona. */
                 from?: string;
                 /** @description Fin del rango de fechas (excluido), ISO 8601 con zona. */
@@ -12013,6 +12406,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["UnprocessableEntity"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -12079,6 +12473,7 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["UnprocessableEntity"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -12118,8 +12513,8 @@ export interface operations {
                 limit?: number;
                 /** @description Tipo de movimiento: INCOME, EXPENSE o TRANSFER. */
                 type?: "INCOME" | "EXPENSE" | "TRANSFER";
-                /** @description Categoría del movimiento. */
-                category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER";
+                /** @description Categoría personal: código predeterminado o uuid de una propia (GET /categorias). */
+                category?: string;
                 /** @description Inicio del rango de fechas (incluido), ISO 8601 con zona. */
                 from?: string;
                 /** @description Fin del rango de fechas (excluido), ISO 8601 con zona. */

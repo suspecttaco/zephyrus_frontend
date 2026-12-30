@@ -4,8 +4,10 @@ export { ApiClient, type ResponseBody } from "./api-client";
 export { ApiError, type ApiErrorCode, type ApiErrorDetail, type LimitedResource } from "./api-error";
 export {
     EXPENSE_REJECTION_REASONS,
+    categoryRejectionOf,
     expenseRejectionOf,
     isExpenseRejectionReason,
+    type CategoryRejectionReason,
     type ExpenseRejection,
     type ExpenseRejectionReason,
 } from "./expense-rejection";

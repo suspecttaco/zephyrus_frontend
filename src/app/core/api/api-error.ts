@@ -1,4 +1,5 @@
 import type { AccountRejectionReason } from "./account-rejection";
+import type { CategoryConflictReason } from "./category-conflict";
 import type { ExpenseRejectionReason } from "./expense-rejection";
 import type { components } from "./generated/schema";
 
@@ -15,7 +16,9 @@ export interface ApiErrorDetail {
     readonly field: string;
     readonly message: string;
     readonly availableInCents?: number;
-    readonly reason?: ExpenseRejectionReason | AccountRejectionReason | LimitRejectionReason;
+    readonly reason?: ExpenseRejectionReason | AccountRejectionReason | LimitRejectionReason | CategoryConflictReason;
+    readonly categoryId?: string;
+    readonly count?: number;
     readonly resource?: LimitedResource;
     readonly limit?: number;
 }
