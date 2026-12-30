@@ -1,6 +1,6 @@
 import { Injectable, inject } from "@angular/core";
 import { ApiClient } from "@app/core/api";
-import type { AdvanceInstallmentsBody, CreateInstallmentBody } from "./installment-model";
+import type { AdvanceInstallmentsBody, CreateInstallmentBody, EditPurchaseBody } from "./installment-model";
 import type { InstallmentListQuery } from "./installment-filters";
 
 @Injectable({ providedIn: "root" })
@@ -25,6 +25,14 @@ export class InstallmentsApi {
 
     preview(body: CreateInstallmentBody) {
         return this.api.post("/compras-plazos/simular", { body });
+    }
+
+    edit(id: string, body: EditPurchaseBody) {
+        return this.api.patch("/compras-plazos/{id}", { params: { path: { id } }, body });
+    }
+
+    previewEdit(id: string, body: EditPurchaseBody) {
+        return this.api.post("/compras-plazos/{id}/simular", { params: { path: { id } }, body });
     }
 
     previewPostingDate(id: string, postedDate: string) {

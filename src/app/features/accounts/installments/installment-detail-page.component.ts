@@ -4,6 +4,8 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
+import { archivedLabel, categoryIcon, injectPersonalCategories, isArchived } from "@app/core/categories";
+import { LIVE_ANY, liveRefresh } from "@app/core/realtime";
 import {
     AlertComponent,
     buttonClasses,
@@ -12,6 +14,7 @@ import {
     formatMoney,
     modalLink,
     MoneyPipe,
+    onModalOutcome,
     ValueFlashDirective,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
@@ -38,6 +41,7 @@ const MOVEMENTS = `inline-flex w-fit items-center gap-gutter-xs rounded font-lab
 const PANEL = "flex flex-col rounded-lg border border-outline-variant bg-surface p-gutter-lg sm:p-gutter-xl";
 const METRIC =
     "flex h-full flex-col gap-gutter-xs rounded-md border border-outline-variant bg-surface-container-low p-gutter-md";
+const EDIT = `inline-flex min-h-11 items-center justify-center gap-gutter-xs rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-lg text-on-surface transition-colors duration-state-change hover:bg-surface-container ${FOCUS}`;
 const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full border border-outline-variant bg-surface px-gutter-md font-label text-label-lg text-on-surface transition-colors duration-state-change hover:bg-surface-container ${FOCUS}`;
 
 @Component({
@@ -77,7 +81,7 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
         } @else if (purchase(); as data) {
             <section [class]="panelClasses + ' zx-item-in gap-gutter-lg'">
                 <div class="flex flex-col gap-gutter-xs">
-                    <div>
+                    <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
                         <span
                             class="inline-flex items-center gap-gutter-xs rounded-full px-gutter-sm py-gutter-xs font-label text-label-md"
                             [class]="statusClasses()"
@@ -88,6 +92,18 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
                             }}</span>
                             {{ status().label }}
                         </span>
+                        @if (canWrite()) {
+                            <a
+                                [class]="editClasses"
+                                [routerLink]="editLink(data.id)"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
+                                data-testid="edit-purchase"
+                            >
+                                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit</span>
+                                <span>{{ texts.editPurchase }}</span>
+                            </a>
+                        }
                     </div>
                     <h1 class="font-headline text-headline-lg text-balance text-on-surface [overflow-wrap:anywhere]">
                         {{ data.description }}
@@ -96,6 +112,17 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">credit_card</span>
                         <span>{{ cardName() }}</span>
                     </a>
+                    @if (category(); as current) {
+                        <p
+                            class="zx-content-in inline-flex w-fit items-center gap-gutter-xs font-body text-body-md text-on-surface-variant"
+                            data-testid="purchase-category"
+                        >
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{
+                                current.icon
+                            }}</span>
+                            <span class="[overflow-wrap:anywhere]">{{ current.label }}</span>
+                        </p>
+                    }
                     @if (card()?.cutOffDay) {
                         <zx-posting-date-panel
                             class="zx-content-in"
@@ -231,6 +258,7 @@ const DEBT_LINK = `inline-flex min-h-11 items-center justify-center rounded-full
 export class InstallmentDetailPageComponent {
     protected readonly debtLink = (purchaseId: string) =>
         modalLink("deuda-personal", "nueva", { origen: "compra", compra: purchaseId });
+    protected readonly editLink = (purchaseId: string) => modalLink("compras", purchaseId, "editar");
     private readonly installments = inject(InstallmentsApi);
     private readonly accounts = inject(AccountsApi);
     private readonly auth = inject(AuthService);
@@ -247,12 +275,14 @@ export class InstallmentDetailPageComponent {
     protected readonly panelClasses = PANEL;
     protected readonly metricClasses = METRIC;
     protected readonly debtLinkClasses = DEBT_LINK;
+    protected readonly editClasses = EDIT;
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly purchase = signal<InstallmentPurchase | null>(null);
     protected readonly card = signal<Account | null>(null);
     protected readonly error = signal<unknown>(null);
     protected readonly cardFailed = signal(false);
 
+    private readonly categories = injectPersonalCategories("open");
     protected readonly canWrite = computed(() => this.auth.role() !== "READER");
     protected readonly notFound = computed(() => {
         const error = this.error();
@@ -268,6 +298,23 @@ export class InstallmentDetailPageComponent {
     protected readonly percent = computed(() => {
         const data = this.purchase();
         return data === null ? 0 : coveredPercent(data);
+    });
+    // Sin nombre resuelto no se pinta nada: nunca se muestra el identificador.
+    protected readonly category = computed(() => {
+        const data = this.purchase();
+        if (data === null) {
+            return null;
+        }
+        const id = data.category;
+        if (id === null) {
+            return { icon: categoryIcon(null), label: INSTALLMENT_TEXTS.noCategory };
+        }
+        const name = this.categories.nameOf(id);
+        if (name === null) {
+            return null;
+        }
+        const archived = isArchived(this.categories.list().items, id);
+        return { icon: categoryIcon(id), label: archived ? archivedLabel(name) : name };
     });
     protected readonly partial = computed(() => formatMoney(this.purchase()?.partialPaidInCents ?? 0));
     protected readonly nextAmount = computed(() => formatMoney(this.purchase()?.nextChargeAmountInCents ?? 0));
@@ -285,6 +332,8 @@ export class InstallmentDetailPageComponent {
             const id = this.params().get("id") ?? "";
             untracked(() => void this.load(id));
         });
+        onModalOutcome(["purchase-updated"], () => void this.refresh());
+        liveRefresh({ kinds: ["installment"], scope: () => LIVE_ANY, reload: () => void this.refresh() });
     }
 
     protected async load(id = this.params().get("id") ?? ""): Promise<void> {
@@ -308,12 +357,35 @@ export class InstallmentDetailPageComponent {
     }
 
     protected onChanged(updated: InstallmentPurchase): void {
+        this.attempt++;
         this.purchase.set(updated);
         void this.loadCard(updated.accountId);
     }
 
     protected onGone(): void {
         void this.router.navigate(["/movimientos"], { queryParams: { vista: "plazos" }, replaceUrl: true });
+    }
+
+    // Relectura sin esqueleto. Con los mismos datos no se toca nada: reasignar descartaría un panel abierto.
+    private async refresh(): Promise<void> {
+        const shown = this.purchase();
+        if (shown === null) {
+            return;
+        }
+        const current = ++this.attempt;
+        try {
+            const data = await firstValueFrom(this.installments.get(shown.id));
+            if (current !== this.attempt || JSON.stringify(data) === JSON.stringify(this.purchase())) {
+                return;
+            }
+            this.purchase.set(data);
+            await this.loadCard(data.accountId);
+        } catch (error) {
+            if (current === this.attempt && error instanceof ApiError && error.status === 404) {
+                this.purchase.set(null);
+                this.error.set(error);
+            }
+        }
     }
 
     private async loadCard(accountId: string): Promise<void> {

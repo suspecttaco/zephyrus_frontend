@@ -32,6 +32,12 @@ const BLOCK = "zx-skeleton-block rounded bg-surface-container";
                 <div [class]="'h-11 w-full ' + block"></div>
             </div>
         </div>
+        <div class="grid grid-cols-1 gap-gutter-md sm:grid-cols-2" aria-hidden="true">
+            <div class="flex flex-col gap-gutter-xs">
+                <div [class]="'h-5 w-24 ' + bar"></div>
+                <div [class]="'h-11 w-full ' + block"></div>
+            </div>
+        </div>
         <div class="flex flex-col gap-gutter-sm" aria-hidden="true">
             <div [class]="'h-5 w-28 ' + bar"></div>
             <div class="flex flex-wrap items-center gap-gutter-sm">

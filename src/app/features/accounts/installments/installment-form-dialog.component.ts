@@ -15,7 +15,14 @@ import {
 } from "@angular/core";
 import { form, FormField, submit, validate, type FieldTree } from "@angular/forms/signals";
 import { RouterLink } from "@angular/router";
-import { ApiError, availableInCentsOf, describeApiError, isLimitRejection } from "@app/core/api";
+import { ApiError, availableInCentsOf, categoryRejectionOf, describeApiError, isLimitRejection } from "@app/core/api";
+import {
+    CATEGORIES_LOAD_ERROR,
+    CATEGORY_FIELD_TEXTS,
+    injectPersonalCategories,
+    keptOptions,
+    selectOptions,
+} from "@app/core/categories";
 import {
     AlertComponent,
     bindServerErrors,
@@ -33,22 +40,24 @@ import {
     NOW,
     parseMoney,
     SeenValues,
+    SelectFieldComponent,
     TIME_ZONE,
     todayCivil,
     ToastService,
     ValueFlashDirective,
     type ModalData,
+    type SelectOption,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
 import { isCredit, sortByName, type Account } from "../account-model";
 import { AccountsApi } from "../accounts-api.service";
 import { InstallmentCardChoiceComponent } from "./installment-card-choice.component";
 import { InstallmentFormSkeletonComponent } from "./installment-form-skeleton.component";
+import { InstallmentMonthsFieldComponent } from "./installment-months-field.component";
 import {
     buildCreateBody,
     DEFAULT_INSTALLMENTS,
     formatPostingDate,
-    INSTALLMENT_SHORTCUTS,
     MAX_INSTALLMENTS,
     monthlyFor,
     postingDateProblem,
@@ -69,13 +78,6 @@ const DESCRIPTION_MAX = 1000;
 const FIELD =
     "w-full min-h-11 rounded border bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface " +
     "placeholder:text-outline transition-colors duration-state-change focus:border-primary focus:outline-none";
-const BUTTON =
-    "flex h-11 w-11 items-center justify-center rounded border font-label text-title-md transition-colors duration-state-change " +
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-const PILL =
-    "min-h-11 whitespace-nowrap rounded-full px-gutter-md font-label text-label-md transition-colors duration-state-change " +
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-
 @Component({
     selector: "zx-installment-form-dialog",
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -88,10 +90,12 @@ const PILL =
         FormField,
         InstallmentCardChoiceComponent,
         InstallmentFormSkeletonComponent,
+        InstallmentMonthsFieldComponent,
         ModalFrameComponent,
         NgTemplateOutlet,
         PostingWarningComponent,
         RouterLink,
+        SelectFieldComponent,
         ValueFlashDirective,
         LimitNoticeComponent,
     ],
@@ -212,71 +216,30 @@ const PILL =
                             }
                         </div>
                     </div>
-                    <div class="flex flex-col gap-gutter-sm">
-                        <span class="font-label text-label-lg text-on-surface">{{ texts.installments }}</span>
-                        <div class="flex flex-wrap items-center gap-gutter-sm">
-                            <div class="inline-flex items-center gap-gutter-xs">
-                                <button
-                                    type="button"
-                                    [class]="
-                                        stepClasses +
-                                        ' border-outline-variant bg-surface text-on-surface hover:bg-surface-container'
-                                    "
-                                    [attr.aria-label]="texts.decreaseInstallments"
-                                    (click)="stepBy(-1)"
-                                >
-                                    −
-                                </button>
-                                <input
-                                    type="text"
-                                    inputmode="numeric"
-                                    autocomplete="off"
-                                    class="min-h-11 w-16 rounded border bg-surface-container-low text-center font-mono text-mono-md tabular-nums text-on-surface transition-colors duration-state-change focus:border-primary focus:outline-none"
-                                    [class]="installmentsInvalid() ? 'border-error' : 'border-outline-variant'"
-                                    [id]="monthsId"
-                                    [attr.aria-label]="texts.installmentsInput"
-                                    [attr.aria-invalid]="installmentsInvalid() ? 'true' : null"
-                                    [attr.aria-describedby]="installmentsInvalid() ? monthsId + '-errors' : null"
-                                    [value]="monthsText()"
-                                    (input)="onMonthsInput($event)"
-                                    (blur)="commitMonths()"
-                                    (keydown)="onMonthsKeydown($event)"
-                                />
-                                <button
-                                    type="button"
-                                    [class]="
-                                        stepClasses + ' border-primary bg-primary text-on-primary hover:opacity-95'
-                                    "
-                                    [attr.aria-label]="texts.increaseInstallments"
-                                    (click)="stepBy(1)"
-                                >
-                                    +
-                                </button>
-                            </div>
-                            <div
-                                class="flex flex-wrap items-center gap-gutter-xs"
-                                role="group"
-                                [attr.aria-label]="texts.shortcuts"
-                            >
-                                @for (count of shortcuts; track count) {
-                                    <button
-                                        type="button"
-                                        [class]="pillClasses(count)"
-                                        [attr.aria-pressed]="model().installments === count ? 'true' : 'false'"
-                                        (click)="pickShortcut(count)"
-                                    >
-                                        {{ texts.shortcut(count) }}
-                                    </button>
-                                }
-                            </div>
-                        </div>
-                        <ng-container
-                            [ngTemplateOutlet]="errorList"
-                            [ngTemplateOutletContext]="{
-                                messages: installmentMessages(),
-                                id: monthsId + '-errors',
-                            }"
-                        />
+                    <div class="grid grid-cols-1 gap-gutter-md sm:grid-cols-2" data-testid="category-row">
+                        @if (categories.list().status === "error") {
+                            <zx-error-state
+                                [compact]="true"
+                                [title]="categoriesError"
+                                [error]="categories.list().error"
+                                (retry)="categories.refresh()"
+                                data-testid="categories-error"
+                            />
+                        } @else {
+                            <zx-select-field
+                                [label]="texts.category"
+                                [options]="categoryOptions()"
+                                [formField]="purchaseForm.category"
+                            />
+                        }
+                    </div>
+                    <zx-installment-months-field
+                        [inputId]="monthsId"
+                        [value]="model().installments"
+                        [messages]="installmentMessages()"
+                        (valueChange)="setInstallments($event)"
+                        (touch)="purchaseForm.installments().markAsTouched()"
+                    >
                         <div
                             class="flex flex-col gap-gutter-xs rounded-md border border-outline-variant bg-surface-container p-gutter-md"
                             [attr.aria-label]="texts.summaryTitle"
@@ -321,7 +284,7 @@ const PILL =
                                 </p>
                             }
                         </div>
-                    </div>
+                    </zx-installment-months-field>
                     <div class="grid empty:hidden">
                         @if (pendingWarning(); as pending) {
                             <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
@@ -391,15 +354,15 @@ export class InstallmentFormDialogComponent {
     protected readonly session = inject<ModalData>(DIALOG_DATA).session;
     protected readonly requestedCard = this.session.params.get("id");
     protected readonly texts = INSTALLMENT_TEXTS;
-    protected readonly shortcuts = INSTALLMENT_SHORTCUTS;
     protected readonly primaryClasses = buttonClasses("primary");
     protected readonly secondaryClasses = `${buttonClasses("secondary")} rounded-full! px-gutter-lg!`;
-    protected readonly stepClasses = BUTTON;
     protected readonly symbol = currencySymbol(formatCurrency(), formatLocale());
     protected readonly formId = "zx-installment-form";
     protected readonly descriptionId = "zx-installment-description";
     protected readonly totalId = "zx-installment-total";
     protected readonly monthsId = "zx-installment-months";
+    protected readonly categories = injectPersonalCategories("open");
+    protected readonly categoriesError = CATEGORIES_LOAD_ERROR;
     protected readonly accounts = signal<readonly Account[] | null>(null);
     protected readonly loadError = signal<unknown>(null);
     protected readonly formError = signal<string | null>(null);
@@ -410,6 +373,7 @@ export class InstallmentFormDialogComponent {
         total: "",
         installments: DEFAULT_INSTALLMENTS,
         postedDate: "",
+        category: "",
     });
     // Cualquier cambio del formulario invalida el aviso: hay que volver a simular.
     protected readonly pendingWarning = linkedSignal<
@@ -453,6 +417,13 @@ export class InstallmentFormDialogComponent {
         });
     });
 
+    protected readonly categoryOptions = computed<SelectOption[]>(() => {
+        const list = this.categories.list();
+        return [
+            { value: "", label: INSTALLMENT_TEXTS.noCategory },
+            ...keptOptions(selectOptions(list.items), list.status, this.model().category),
+        ];
+    });
     protected readonly cards = computed(() => sortByName((this.accounts() ?? []).filter((a) => isCredit(a.type))));
     // Abierta desde una tarjeta, esta viene elegida y no se muestra la lista de opciones.
     protected readonly fixedCard = computed(() => this.cards().find((a) => a.id === this.requestedCard) ?? null);
@@ -481,11 +452,9 @@ export class InstallmentFormDialogComponent {
         const card = this.selectedCard();
         return card !== null && this.debt() > (card.availableCreditInCents ?? 0);
     });
-    protected readonly monthsText = linkedSignal(() => String(this.model().installments));
     protected readonly descriptionMessages = computed(() => this.messagesOf(this.purchaseForm.description));
     protected readonly totalMessages = computed(() => this.messagesOf(this.purchaseForm.total));
     protected readonly installmentMessages = computed(() => this.messagesOf(this.purchaseForm.installments));
-    protected readonly installmentsInvalid = computed(() => this.installmentMessages().length > 0);
     private readonly dirty = computed(
         () => this.initial !== null && JSON.stringify(this.model()) !== JSON.stringify(this.initial),
     );
@@ -539,46 +508,8 @@ export class InstallmentFormDialogComponent {
         return this.invalid(field) ? `${id}-hint ${id}-errors` : `${id}-hint`;
     }
 
-    protected pillClasses(count: number): string {
-        return `${PILL} ${
-            this.model().installments === count
-                ? "bg-primary text-on-primary"
-                : "border border-outline-variant bg-surface text-on-surface hover:bg-surface-container"
-        }`;
-    }
-
-    protected pickShortcut(count: number): void {
-        this.setInstallments(count);
-    }
-
-    protected stepBy(delta: number): void {
-        this.setInstallments(this.model().installments + delta);
-    }
-
-    protected onMonthsInput(event: Event): void {
-        const field = event.target as HTMLInputElement;
-        const digits = field.value.replace(/\D/g, "").slice(0, 3);
-        if (field.value !== digits) {
-            field.value = digits;
-        }
-        this.monthsText.set(digits);
-        const typed = Number(digits);
-        if (digits !== "" && typed >= 1 && typed <= MAX_INSTALLMENTS) {
-            this.model.update((current) => ({ ...current, installments: typed }));
-        }
-    }
-
-    protected commitMonths(): void {
-        this.monthsText.set(String(this.model().installments));
-        this.purchaseForm.installments().markAsTouched();
-    }
-
-    protected onMonthsKeydown(event: KeyboardEvent): void {
-        const delta = { ArrowUp: 1, ArrowDown: -1 }[event.key];
-        if (delta !== undefined) {
-            event.preventDefault();
-            this.stepBy(delta);
-        }
+    protected setInstallments(installments: number): void {
+        this.model.update((current) => ({ ...current, installments }));
     }
 
     protected async load(): Promise<void> {
@@ -599,6 +530,7 @@ export class InstallmentFormDialogComponent {
                 total: "",
                 installments: DEFAULT_INSTALLMENTS,
                 postedDate: "",
+                category: "",
             };
             this.model.set({ ...this.initial });
             this.accounts.set(accounts);
@@ -659,12 +591,6 @@ export class InstallmentFormDialogComponent {
     private postedRangeMessage(): string {
         const { min, max } = this.postedRange();
         return INSTALLMENT_TEXTS.postedRange(formatPostingDate(min), formatPostingDate(max));
-    }
-
-    private setInstallments(candidate: number): void {
-        const installments = Math.min(MAX_INSTALLMENTS, Math.max(1, candidate));
-        this.model.update((current) => ({ ...current, installments }));
-        this.monthsText.set(String(installments));
     }
 
     private async send() {
@@ -762,6 +688,12 @@ export class InstallmentFormDialogComponent {
             this.formError.set(describeApiError(error));
             return undefined;
         }
+        const reason = categoryRejectionOf(error);
+        if (reason !== null) {
+            void this.categories.refresh();
+            this.model.update((current) => ({ ...current, category: "" }));
+            return [{ kind: "server", fieldTree: this.purchaseForm.category, message: CATEGORY_FIELD_TEXTS[reason] }];
+        }
         if (error.status === 422) {
             this.formError.set(INSTALLMENT_TEXTS.invalidCard);
             void this.refreshAccounts();
@@ -776,6 +708,7 @@ export class InstallmentFormDialogComponent {
                 totalInstallments: fields.installments,
                 monthlyPaymentInCents: fields.installments,
                 postedDate: fields.postedDate,
+                category: fields.category,
             } as unknown as FieldTree<unknown>;
             const bound = bindServerErrors(error, byApiName, {
                 ...INSTALLMENT_MESSAGES,

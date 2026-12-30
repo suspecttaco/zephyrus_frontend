@@ -10,6 +10,7 @@ export function purchase(patch: Partial<InstallmentPurchase> = {}): InstallmentP
         id: PURCHASE_ID,
         accountId: CARD_ID,
         description: "Refrigerador",
+        category: null,
         totalAmountInCents: 300_000,
         totalInstallments: 6,
         paidInstallments: 0,

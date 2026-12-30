@@ -13,6 +13,8 @@ export type PurchasePreview = components["schemas"]["InstallmentPurchasePreview"
 export type PostingChange = components["schemas"]["InstallmentPostingDateChange"];
 export type StatementWarning = PostingChange["warnings"][number];
 export type PurchaseStatus = InstallmentPurchase["status"];
+export type EditPurchaseBody = components["schemas"]["InstallmentPurchaseEdit"];
+export type EditPurchaseResult = components["schemas"]["InstallmentPurchaseEditResult"];
 
 export const MAX_INSTALLMENTS = 120;
 export const DEFAULT_INSTALLMENTS = 6;
@@ -36,6 +38,7 @@ export interface InstallmentFormValue {
     total: string;
     installments: number;
     postedDate: string;
+    category: string;
 }
 
 export function monthlyFor(totalInCents: number, installments: number): number | null {
@@ -166,5 +169,6 @@ export function buildCreateBody(value: InstallmentFormValue, today: string, hasC
         totalInstallments: value.installments,
         monthlyPaymentInCents: monthlyFor(total, value.installments) ?? 0,
         ...(posted === "" ? {} : { postedDate: posted }),
+        ...(value.category === "" ? {} : { category: value.category }),
     };
 }

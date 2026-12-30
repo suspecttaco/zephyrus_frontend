@@ -6,3 +6,10 @@ export const INSTALLMENT_DISCARD_TEXTS: UnsavedChangesTexts = {
     discardConfirm: "Descartar",
     discardCancel: "Seguir editando",
 };
+
+export const INSTALLMENT_EDIT_DISCARD_TEXTS: UnsavedChangesTexts = {
+    discardTitle: "¿Descartar los cambios?",
+    discardMessage: "Los cambios de la compra no se han guardado.",
+    discardConfirm: "Descartar",
+    discardCancel: "Seguir editando",
+};

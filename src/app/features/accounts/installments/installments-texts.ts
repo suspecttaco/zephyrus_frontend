@@ -11,6 +11,7 @@ const amountInvalid = () => `Escribe un monto mayor que cero, por ejemplo ${amou
 const AMOUNT_TOO_LARGE = "El monto es demasiado grande.";
 const INSTALLMENTS_INVALID = "Escribe un número entero de mensualidades entre 1 y 120.";
 const POSTED_INVALID = "Escribe una fecha válida.";
+const CATEGORY_INVALID = "Elige una categoría válida.";
 const COUNT_INVALID = "Elige un número entero de mensualidades, de 1 en adelante.";
 const MONTHLY_MISMATCH = "La mensualidad no coincide con el monto entre las mensualidades. Vuelve a intentarlo.";
 
@@ -216,6 +217,66 @@ export const INSTALLMENT_TEXTS = {
     willReactivate: "La compra vuelve a estar activa.",
     reviewRegion: "Cambios al guardar la fecha",
     postingSaved: "Fecha de asiento actualizada.",
+    postingCategoryArchived:
+        "La compra volvería a estar activa y su categoría está archivada. Cambia o quita la categoría en «Editar compra» y vuelve a intentarlo.",
+
+    category: "Categoría",
+    noCategory: "Sin categoría",
+    editPurchase: "Editar compra",
+    editTitle: "Editar compra a plazos",
+    editSubtitle: "Si cambias el monto o las mensualidades, lo revisas antes de guardar.",
+    nameChangesMovements: "El nombre cambia también en sus movimientos.",
+    categoryChangesCharges: "La categoría cambia también en los cargos ya hechos.",
+    cancelledOnlyTexts: "La compra está cancelada: solo puedes cambiar la descripción y la categoría.",
+    reactivationArchived: "Esta compra volvería a estar activa y su categoría está archivada. Elige otra o quítala.",
+    saveChanges: "Guardar cambios",
+    saving: "Guardando…",
+    purchaseUpdated: "Compra actualizada.",
+    purchaseChanged: "La compra cambió. Revisa de nuevo.",
+    editForbidden: "No tienes permiso para editar esta compra.",
+    backToEdit: "Volver a editar",
+    saveAnyway: "Guardar de todos modos",
+    editReviewRegion: "Cambios al guardar la compra",
+    monthlyChange: (from: string, to: string) => `Mensualidades: de ${from} a ${to}.`,
+    totalChange: (from: string, to: string) => `Monto total: de ${from} a ${to}.`,
+    cardDebtUp: (amount: string) => `La deuda de la tarjeta sube ${amount}.`,
+    cardDebtDown: (amount: string) => `La deuda de la tarjeta baja ${amount}.`,
+    cardDebtSame: "La deuda de la tarjeta no cambia.",
+    resultingCredit: (amount: string) => `Crédito disponible resultante: ${amount}.`,
+    coveredLine: (done: number, total: number, detail: string) =>
+        `Cubiertas ${String(done)} de ${String(total)}: ${detail}.`,
+    noChargeChanges: "No cambia ningún cargo ya hecho.",
+    adjustedLine: (number: number, from: string, to: string, date: string) =>
+        `Mensualidad ${String(number)}: de ${from} a ${to} (cargo del ${date}).`,
+    deletedLine: (number: number, amount: string, date: string) =>
+        `Mensualidad ${String(number)} (${amount}): se elimina el cargo del ${date}.`,
+    negativeCredit: (amount: string, hasBalance: boolean) =>
+        `Tu crédito disponible quedará en ${amount}: la tarjeta no admitirá gastos nuevos hasta que los cargos consuman lo reservado.${hasBalance ? " El saldo a favor no amplía el límite." : ""}`,
+
+    debtsTitle: "Deudas de contactos",
+    contactFallback: "Contacto",
+    debtFigures: (amount: string, collected: string, status: string) =>
+        `Importe actual: ${amount} · Cobrado: ${collected} · ${status}`,
+    adjustDebts: "Ajustar deudas",
+    debtAmount: (name: string, concept: string) => `Nuevo importe de ${name} · ${concept}`,
+    debtWillSettle: "Quedará liquidada.",
+    debtBelowCollected: (collected: string) => `No puede ser menor que lo que ya te pagaron: ${collected}.`,
+    debtExcess: (excess: string) =>
+        `Las deudas de esta compra suman ${excess} más que el nuevo total. Ajústalas para guardar.`,
+    debtFloor: (minimum: string) =>
+        `El total no puede bajar de ${minimum}: ya cobraste o liquidaste deudas de esta compra.`,
+    blockingDebt: (name: string, concept: string, amount: string, settled: boolean) =>
+        `${name} · ${concept}: ${settled ? "liquidada por" : "ya cobraste"} ${amount}.`,
+    cancelFromContacts: "Las deudas activas sin cobros también pueden anularse desde Contactos.",
+    debtsChanged: "Las deudas de la compra cambiaron. Revisa de nuevo.",
+    advancesExceed: (minimum: string) => `Con lo que ya adelantaste, el total no puede bajar de ${minimum}.`,
+    editCreditLimit: (available: string | null) =>
+        available === null
+            ? "La tarjeta no tiene crédito para este aumento."
+            : `La tarjeta no tiene crédito para este aumento. Disponible: ${available}.`,
+    editCreditLimitField: "El aumento es mayor que el crédito disponible.",
+    unidentifiedCharges:
+        "No pudimos identificar las mensualidades cargadas; solo puedes cambiar la descripción y la categoría.",
 } as const;
 
 export const NO_CUT_OFF_REASON = "the card has no cut-off day";
@@ -260,6 +321,9 @@ export const INSTALLMENT_MESSAGES: ValidationMessageSet = {
             min_value: MONTHLY_MISMATCH,
             max_value: MONTHLY_MISMATCH,
             monthly_payment_mismatch: MONTHLY_MISMATCH,
+        },
+        category: {
+            invalid_type: CATEGORY_INVALID,
         },
         postedDate: {
             invalid_type: POSTED_INVALID,
