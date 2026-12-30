@@ -38,7 +38,7 @@ export const CATEGORY_TEXTS = {
     inUse: (scope: CategoryScope["kind"], count: number) =>
         scope === "household"
             ? `No se puede quitar: la usa${count === 1 ? "" : "n"} ${plural(count, "presupuesto vigente o futuro", "presupuestos vigentes o futuros")}.`
-            : `No se puede quitar: la usa${count === 1 ? "" : "n"} ${plural(count, "pago recurrente activo", "pagos recurrentes activos")}.`,
+            : `No se puede quitar: la usa${count === 1 ? "" : "n"} ${plural(count, "pago recurrente o compra a plazos activa", "pagos recurrentes o compras a plazos activos")}.`,
     gone: "La categoría ya no existe.",
     noPermission: "No tienes permiso para cambiar estas categorías.",
     removeTitle: (name: string) => `¿Quitar «${name}»?`,

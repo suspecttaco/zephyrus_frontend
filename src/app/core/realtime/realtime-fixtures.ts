@@ -53,6 +53,8 @@ export const REAL_MESSAGES = {
     installmentAdvanced: installment("installment.advanced", 5, 6, "a3"),
     installmentCancelled: installment("installment.cancelled", 2, 6, "a4"),
     installmentCharged: installment("installment.charged", 4, 6, "a5"),
+    installmentRescheduled: installment("installment.rescheduled", 2, 6, "a6"),
+    installmentUpdated: installment("installment.updated", 2, 12, "a7"),
 } satisfies Record<string, RealtimeMessage>;
 
 function installment(
@@ -61,7 +63,9 @@ function installment(
         | "installment.paid"
         | "installment.advanced"
         | "installment.cancelled"
-        | "installment.charged",
+        | "installment.charged"
+        | "installment.rescheduled"
+        | "installment.updated",
     paid: number,
     total: number,
     suffix: string,

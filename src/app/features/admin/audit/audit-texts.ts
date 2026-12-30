@@ -31,6 +31,7 @@ export const AUDIT_ACTION_LABELS = {
     "installment_purchase.cancelled": "Canceló una compra a plazos",
     "installment_purchase.charged": "Se cobró una mensualidad de una compra a plazos",
     "installment_purchase.rescheduled": "Cambió la fecha de asiento de una compra a plazos",
+    "installment_purchase.updated": "Editó una compra a plazos",
     "user.role_changed": "Cambió el rol de un usuario",
     "user.support_password_link_requested": "Pidió un enlace de contraseña para una cuenta",
     "user.support_password_link_failed": "No se pudo enviar un enlace de contraseña",

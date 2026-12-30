@@ -85,11 +85,13 @@ describe("liveRefresh", () => {
             "installmentAdvanced",
             "installmentCancelled",
             "installmentCharged",
+            "installmentRescheduled",
+            "installmentUpdated",
         ] as const) {
             installment.messages$.next(REAL_MESSAGES[type]);
             vi.advanceTimersByTime(500);
         }
-        expect(installment.reload).toHaveBeenCalledTimes(5);
+        expect(installment.reload).toHaveBeenCalledTimes(7);
     });
 
     it("con la pestaña oculta marca pendiente y recarga una vez al volver", () => {

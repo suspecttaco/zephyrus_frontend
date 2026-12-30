@@ -16,6 +16,10 @@ describe("parseRealtimeMessage", () => {
         expect(parseRealtimeMessage(frame(real))).toEqual({ kind: "event", message: real });
     });
 
+    it.each(["installmentRescheduled", "installmentUpdated"] as const)("%s se admite como evento de compra", (name) => {
+        expect(message(REAL_MESSAGES[name])).toEqual({ kind: "event", message: REAL_MESSAGES[name] });
+    });
+
     it("installment.charged se admite aunque el OpenAPI no lo documente", () => {
         expect(message(REAL_MESSAGES.installmentCharged)).toEqual({
             kind: "event",

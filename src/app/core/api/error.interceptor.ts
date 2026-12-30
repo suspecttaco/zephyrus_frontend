@@ -4,6 +4,7 @@ import { isAccountRejectionReason } from "./account-rejection";
 import { ApiError, isBackendErrorCode, type ApiErrorDetail, type LimitRejectionReason } from "./api-error";
 import { isCategoryConflictReason } from "./category-conflict";
 import { isExpenseRejectionReason } from "./expense-rejection";
+import { isInstallmentEditReason } from "./installment-edit-rejection";
 import { isLimitedResource } from "./limit-messages";
 
 export function toApiError(error: unknown): ApiError {
@@ -98,7 +99,12 @@ function parseDetails(details: unknown): ApiErrorDetail[] {
             resource?: unknown;
             limit?: unknown;
         };
-        const { categoryId, count } = item as { categoryId?: unknown; count?: unknown };
+        const { categoryId, count, minimumTotalInCents, debtId } = item as {
+            categoryId?: unknown;
+            count?: unknown;
+            minimumTotalInCents?: unknown;
+            debtId?: unknown;
+        };
         if (typeof field !== "string" || typeof message !== "string") {
             return [];
         }
@@ -110,13 +116,16 @@ function parseDetails(details: unknown): ApiErrorDetail[] {
                 ...(isExpenseRejectionReason(reason) ||
                 isAccountRejectionReason(reason) ||
                 isLimitRejectionReason(reason) ||
-                isCategoryConflictReason(reason)
+                isCategoryConflictReason(reason) ||
+                isInstallmentEditReason(reason)
                     ? { reason }
                     : {}),
                 ...(isLimitedResource(resource) ? { resource } : {}),
                 ...(isAmountInCents(limit) && limit > 0 ? { limit } : {}),
                 ...(typeof categoryId === "string" ? { categoryId } : {}),
                 ...(isCount(count) ? { count } : {}),
+                ...(isAmountInCents(minimumTotalInCents) ? { minimumTotalInCents } : {}),
+                ...(typeof debtId === "string" ? { debtId } : {}),
             },
         ];
     });

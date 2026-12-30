@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 
 export const RESCHEDULE_SOURCES = [
     "../../backend/src/application/installment-reschedule.ts",
+    "../../backend/src/application/installment-edit.ts",
     "../../backend/src/domain/entities/installment-purchase.ts",
 ].map((file) => resolve(import.meta.dirname, file));
 

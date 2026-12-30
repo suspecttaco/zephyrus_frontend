@@ -51,6 +51,8 @@ export const INSTALLMENT_TYPES = [
     "installment.advanced",
     "installment.cancelled",
     "installment.charged",
+    "installment.rescheduled",
+    "installment.updated",
 ] as const;
 
 export type InstallmentType = (typeof INSTALLMENT_TYPES)[number];

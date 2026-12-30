@@ -148,7 +148,7 @@ describe("LiveNotices", () => {
         ]);
     });
 
-    it("balance.changed y las otras cuatro mensualidades no avisan", () => {
+    it("balance.changed y los demás eventos de mensualidades no avisan", () => {
         const { messages$, shown } = setup();
         messages$.next(REAL_MESSAGES.balanceChanged);
         for (const type of [
@@ -156,6 +156,8 @@ describe("LiveNotices", () => {
             "installmentPaid",
             "installmentAdvanced",
             "installmentCancelled",
+            "installmentRescheduled",
+            "installmentUpdated",
         ] as const) {
             messages$.next(REAL_MESSAGES[type]);
         }

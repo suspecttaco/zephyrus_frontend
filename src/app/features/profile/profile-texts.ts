@@ -12,7 +12,7 @@ export const PROFILE_TEXTS = {
     createdOn: (date: string) => `Cuenta creada el ${date}`,
     preferences: "Preferencias",
     categoriesRegion: "Categorías personales",
-    categoriesNote: "Las categorías de tus movimientos y pagos recurrentes.",
+    categoriesNote: "Las categorías de tus movimientos, pagos recurrentes y compras a plazos.",
     session: "Sesión",
     signOut: "Cerrar sesión",
     signedOut: "Cerraste sesión.",
