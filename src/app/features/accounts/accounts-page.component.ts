@@ -291,7 +291,14 @@ export class AccountsPageComponent {
             void this.reload(event.id);
         });
         onModalOutcome(
-            ["movement-saved", "movement-removed", "purchase-created", "recurring-confirmed", "personal-debt-saved"],
+            [
+                "movement-saved",
+                "movement-removed",
+                "purchase-created",
+                "purchase-updated",
+                "recurring-confirmed",
+                "personal-debt-saved",
+            ],
             () => {
                 void this.refreshBalances();
             },

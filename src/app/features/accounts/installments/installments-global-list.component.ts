@@ -299,7 +299,7 @@ export class InstallmentsGlobalListComponent {
             untracked(() => void this.load(params, false));
         });
         void this.loadAccounts();
-        onModalOutcome(["card-paid", "purchase-created"], () => {
+        onModalOutcome(["card-paid", "purchase-created", "purchase-updated"], () => {
             void this.load(this.params(), true);
         });
         liveRefresh({

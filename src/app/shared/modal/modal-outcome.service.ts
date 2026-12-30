@@ -7,6 +7,7 @@ export type ModalEvent =
     | { type: "account-removed"; id: string }
     | { type: "card-paid"; id: string }
     | { type: "purchase-created"; id: string }
+    | { type: "purchase-updated"; id: string }
     | { type: "movement-saved"; id: string }
     | { type: "movement-removed"; id: string }
     | { type: "recurring-saved"; id: string }

@@ -5,7 +5,9 @@ import {
     groupFieldErrors,
     translateValidationMessage,
     isLimitRejection,
+    categoryRejectionOf,
 } from "@app/core/api";
+import { CATEGORY_FIELD_TEXTS } from "@app/core/categories";
 import { ConfirmDialogService, formatMoney, ToastService } from "@app/shared";
 import { firstValueFrom, type Observable } from "rxjs";
 import {
@@ -34,6 +36,7 @@ export type PostingOutcome =
     | { kind: "ok"; change: PostingChange }
     | { kind: "conflict"; purchase: InstallmentPurchase | null; message: string }
     | { kind: "invalid" }
+    | { kind: "archived-category" }
     | { kind: "gone" }
     | { kind: "error"; message: string }
     | { kind: "busy" };
@@ -136,6 +139,13 @@ export class InstallmentActions {
         if (error instanceof ApiError && error.status === 400 && groupFieldErrors(error).has("postedDate")) {
             return { kind: "invalid" };
         }
+        const category = error instanceof ApiError && error.status === 422 ? categoryRejectionOf(error) : null;
+        if (category === "category_archived") {
+            return { kind: "archived-category" };
+        }
+        if (category !== null) {
+            return { kind: "error", message: CATEGORY_FIELD_TEXTS[category] };
+        }
         if (error instanceof ApiError && error.status === 409 && !isLimitRejection(error)) {
             const reason = groupFieldErrors(error).get("installmentPurchase")?.[0] ?? "";
             const message = RESCHEDULE_CONFLICTS[reason] ?? describeApiError(error);
@@ -153,7 +163,8 @@ export class InstallmentActions {
         return { kind: "error", message: describeApiError(error) };
     }
 
-    private async exclusive<T>(id: string, run: () => Promise<T>, whenBusy: T): Promise<T> {
+    // Un solo cambio a la vez por compra, también entre la edición y las acciones del detalle.
+    async exclusive<T>(id: string, run: () => Promise<T>, whenBusy: T): Promise<T> {
         if (this.isBusy(id)) {
             return whenBusy;
         }

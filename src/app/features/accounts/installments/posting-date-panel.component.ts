@@ -12,12 +12,14 @@ import {
     signal,
     viewChild,
 } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import {
     AlertComponent,
     ButtonComponent,
     DateFieldComponent,
     formatMoney,
     leavePane,
+    modalLink,
     paneClass,
     TIME_ZONE,
 } from "@app/shared";
@@ -38,7 +40,7 @@ import { PostingWarningComponent } from "./posting-warning.component";
 @Component({
     selector: "zx-posting-date-panel",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AlertComponent, ButtonComponent, DateFieldComponent, PostingWarningComponent],
+    imports: [AlertComponent, ButtonComponent, DateFieldComponent, PostingWarningComponent, RouterLink],
     host: { class: "flex flex-col gap-gutter-sm" },
     template: `
         <div class="flex flex-wrap items-center gap-gutter-sm">
@@ -113,6 +115,23 @@ import { PostingWarningComponent } from "./posting-warning.component";
                                 }
                             </div>
                             <div class="grid empty:hidden">
+                                @if (categoryBlocked()) {
+                                    <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
+                                        <div class="min-h-0">
+                                            <zx-alert variant="error">
+                                                {{ texts.postingCategoryArchived }}
+                                                <a
+                                                    class="rounded font-label text-label-lg underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                                    data-testid="edit-from-posting"
+                                                    [routerLink]="editLink()"
+                                                    [relativeTo]="null"
+                                                    queryParamsHandling="preserve"
+                                                    >{{ texts.editPurchase }}</a
+                                                >
+                                            </zx-alert>
+                                        </div>
+                                    </div>
+                                }
                                 @if (failure(); as message) {
                                     <div class="zx-pane zx-pane-in-forward" (animate.leave)="leaveBackward($event)">
                                         <div class="min-h-0">
@@ -184,6 +203,12 @@ export class PostingDatePanelComponent {
         source: this.purchase,
         computation: () => null,
     });
+
+    protected readonly categoryBlocked = linkedSignal<InstallmentPurchase, boolean>({
+        source: this.purchase,
+        computation: () => false,
+    });
+    protected readonly editLink = computed(() => modalLink("compras", this.purchase().id, "editar"));
 
     private readonly current = computed(() => effectivePosting(this.purchase(), this.timeZone));
     private readonly day = computed(() => purchaseDay(this.purchase().startDate, this.timeZone));
@@ -312,6 +337,10 @@ export class PostingDatePanelComponent {
                     this.changed.emit(outcome.purchase);
                 }
                 break;
+            case "archived-category":
+                this.review.set(null);
+                this.categoryBlocked.set(true);
+                break;
             case "invalid":
                 this.review.set(null);
                 this.rejected.set(true);
@@ -331,5 +360,6 @@ export class PostingDatePanelComponent {
         this.review.set(null);
         this.failure.set(null);
         this.rejected.set(false);
+        this.categoryBlocked.set(false);
     }
 }

@@ -22,6 +22,7 @@ export const CARD_TEXTS = {
     details: "Detalles",
     detailsRegion: "Detalles de la tarjeta",
 
+    noCreditForExpenses: "Sin crédito para gastos nuevos hasta que los cargos consuman lo reservado.",
     includesInstallments: (amount: string) => `Incluye ${amount} de compras a meses por cargar.`,
     totalWithInstallments: (total: string, installments: string) => `Total: ${total} (${installments} a meses)`,
     owedToMeCard: "Te deben de esta tarjeta",

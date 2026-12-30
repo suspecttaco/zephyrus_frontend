@@ -130,6 +130,7 @@ export class CutoffsPageComponent {
             [
                 "card-paid",
                 "purchase-created",
+                "purchase-updated",
                 "movement-saved",
                 "movement-removed",
                 "recurring-confirmed",

@@ -289,6 +289,11 @@ const WARNING_PERCENT = 90;
                             >{{ data().availableCreditInCents | zxMoney }}</span
                         >
                     </div>
+                    @if (overdrawn()) {
+                        <p class="font-body text-body-md text-on-primary-container text-pretty" data-testid="no-credit">
+                            {{ cardTexts.noCreditForExpenses }}
+                        </p>
+                    }
                     <ng-container [ngTemplateOutlet]="usageBar" />
                 </div>
 
@@ -391,6 +396,11 @@ const WARNING_PERCENT = 90;
                             >{{ data().availableCreditInCents | zxMoney }}</span
                         >
                     </div>
+                    @if (overdrawn()) {
+                        <p class="font-body text-body-md text-on-primary-container text-pretty" data-testid="no-credit">
+                            {{ cardTexts.noCreditForExpenses }}
+                        </p>
+                    }
                     <ng-container [ngTemplateOutlet]="usageBar" />
                 </div>
                 <div class="grid grid-cols-2 gap-gutter-sm">
@@ -490,6 +500,7 @@ export class CardHeaderComponent {
     protected readonly usage = computed(() =>
         usagePercent(this.data().creditLimitInCents, this.data().availableCreditInCents),
     );
+    protected readonly overdrawn = computed(() => (this.data().availableCreditInCents ?? 0) < 0);
     protected readonly usageFill = computed(() => {
         const percent = this.usage();
         return percent >= 100 ? "bg-error" : percent >= WARNING_PERCENT ? "bg-warning" : "bg-primary";

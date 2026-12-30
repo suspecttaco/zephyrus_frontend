@@ -273,6 +273,7 @@ export class DashboardPageComponent {
                 "account-removed",
                 "card-paid",
                 "purchase-created",
+                "purchase-updated",
                 "movement-saved",
                 "movement-removed",
                 "recurring-saved",
