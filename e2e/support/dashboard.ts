@@ -32,7 +32,7 @@ export async function householdDebt(
     const group = await groups.create("Casa");
     await groups.addMember(group.id, debtor);
     const categories = await json<{ data: { id: string }[] }>(
-        await request.get("/api/v1/categoriagastos", { headers }),
+        await request.get(`/api/v1/grupos/${group.id}/categorias`, { headers }),
         200,
         "categorías",
     );

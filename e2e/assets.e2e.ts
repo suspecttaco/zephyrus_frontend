@@ -113,8 +113,17 @@ test.describe("marca Zaldeo", () => {
     test("la política de privacidad explica lo que ve el administrador del sistema", async ({ page }) => {
         await page.goto("/privacidad.html");
         await expect(page.locator("body")).toContainText(
-            "El administrador del sistema ve en la aplicación la lista de cuentas (nombre y correo) y la bitácora de seguridad y cambios, que puede incluir direcciones IP, y gestiona roles y categorías. No ve tus cuentas ni tus movimientos, ni entra en grupos de los que no es miembro. Quien administra el servicio tiene acceso técnico a la base de datos.",
+            "El administrador del sistema ve en la aplicación la lista de cuentas (nombre y correo) y la bitácora de seguridad y cambios, que puede incluir direcciones IP, y gestiona roles. No ve tus cuentas ni tus movimientos, ni entra en grupos de los que no es miembro. Quien administra el servicio tiene acceso técnico a la base de datos.",
         );
+    });
+
+    test("la política de privacidad dice quién ve las categorías propias y cuáles se borran", async ({ page }) => {
+        await page.goto("/privacidad.html");
+        const body = page.locator("body");
+        await expect(body).toContainText("presupuestos, categorías propias, listas y datos de tus grupos.");
+        await expect(body).toContainText("lo ven los miembros de ese grupo, incluidas las categorías del hogar.");
+        await expect(body).toContainText("pagos recurrentes, categorías personales, contactos");
+        await expect(body).toContainText("presupuestos, categorías y listas compartidos en tus hogares se conservan");
     });
 
     test("la política de privacidad explica los comentarios: qué se guarda, quién los lee y que se borran", async ({

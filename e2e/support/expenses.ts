@@ -52,9 +52,12 @@ export interface ExpensesApiSession {
 
 export async function categoryIds(request: APIRequestContext, user: TestUser): Promise<Record<string, string>> {
     const token = await loginViaApi(request, user);
-    const response = await request.get("/api/v1/categoriagastos?limit=100", {
-        headers: { Authorization: `Bearer ${token}` },
-    });
+    const headers = { Authorization: `Bearer ${token}` };
+    // Las predeterminadas comparten id entre hogares: basta leer las del primero.
+    const groups = (await (await request.get("/api/v1/grupohogares", { headers })).json()) as {
+        data: { id: string }[];
+    };
+    const response = await request.get(`/api/v1/grupos/${groups.data[0]?.id ?? ""}/categorias`, { headers });
     const page = (await response.json()) as { data: { id: string; name: string }[] };
     return Object.fromEntries(page.data.map((category) => [category.name, category.id]));
 }

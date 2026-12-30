@@ -19,7 +19,7 @@ export interface MovementSeed {
     type: "INCOME" | "EXPENSE" | "TRANSFER";
     amountInCents: number;
     description?: string;
-    category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER";
+    category?: string;
     destinationAccountId?: string;
     date?: string;
     postedDate?: string;
@@ -68,7 +68,7 @@ export interface RecurringSeed {
     processingDays?: number;
     frequency?: "WEEKLY" | "MONTHLY" | "YEARLY";
     payMonth?: number;
-    category?: "GROCERIES" | "RENT" | "TRANSPORT" | "UTILITIES" | "ENTERTAINMENT" | "OTHER";
+    category?: string;
     startDate?: string;
 }
 

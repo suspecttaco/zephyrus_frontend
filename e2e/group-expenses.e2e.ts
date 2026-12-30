@@ -1060,7 +1060,7 @@ test.describe("gastos del grupo: contrato en la interfaz", () => {
             amountInCents: 50_000,
             participants: [ana.id],
         });
-        await page.route("**/api/v1/categoriagastos**", (route) => route.abort());
+        await page.route("**/api/v1/grupos/*/categorias", (route) => route.abort());
         await open(page, ana, "/gastos-grupo");
         await expect(rowOf(page, "Despensa del mes")).toContainText("Renta");
         await page.goto(`/gastos-grupo/${expense.id}`);
@@ -1143,7 +1143,7 @@ test.describe("gastos del grupo: contrato en la interfaz", () => {
         await page.getByRole("button", { name: "Guardar gasto del grupo" }).click();
         const dialog = page.getByRole("dialog");
         const select = dialog.getByLabel("Categoría", { exact: true });
-        await expect(dialog.getByText("Esa categoría ya no existe. Elige otra.")).toBeVisible();
+        await expect(dialog.getByText("La categoría ya no existe. Elige otra.")).toBeVisible();
         await expect(select).toHaveAttribute("aria-invalid", "true");
         await expect(select).toBeFocused();
         await expect(dialog).not.toContainText("The category does not exist.");

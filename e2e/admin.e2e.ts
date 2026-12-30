@@ -192,7 +192,7 @@ test.describe("R5, R6: cambio de rol", () => {
         await expect(save).toBeDisabled();
         await dialog.getByLabel("Nuevo rol").selectOption("SYSTEM_ADMIN");
         await expect(dialog.getByTestId("role-warning")).toContainText(
-            "Podrá ver la bitácora, cambiar roles y gestionar categorías. No entrará en hogares de los que no sea miembro.",
+            "Podrá ver la bitácora y cambiar roles. No entrará en hogares de los que no sea miembro.",
         );
         await expect(save).toBeDisabled();
         await dialog.getByText(/Entiendo que Luis Prueba tendrá/).click();

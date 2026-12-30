@@ -2,15 +2,16 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { expectNavCurrent, signIn } from "./support/access";
 import { seedBalancesScenario } from "./support/balances";
-import { actAsSystemAdmin, seedBudgetScenario, currentMonthRange } from "./support/budgets";
+import { seedBudgetScenario, currentMonthRange } from "./support/budgets";
 import { contrast } from "./support/contrast";
-import { mexicoToday } from "./support/expenses";
+import { expensesApi, mexicoToday } from "./support/expenses";
 import { expectTouchTarget } from "./support/geometry";
 import type { TestUser } from "./support/users";
 
 const toast = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
 const cards = (page: Page) => page.getByTestId("budget-card");
 const form = (page: Page) => page.locator("zx-modal-frame");
+const HOUSEHOLD_CATEGORIES = "**/api/v1/grupos/*/categorias";
 const NEW_BUDGET = /\/presupuestos\(modal:presupuesto\/nuevo\)$/;
 const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -220,7 +221,7 @@ test.describe("registrar presupuesto", () => {
             }
             await route.fulfill({ response, json: body });
         });
-        await page.route("**/api/v1/categoriagastos**", async (route) => {
+        await page.route(HOUSEHOLD_CATEGORIES, async (route) => {
             const response = await route.fetch();
             const body = (await response.json()) as { data: { name: string }[] };
             for (const item of body.data) {
@@ -251,7 +252,10 @@ test.describe("registrar presupuesto", () => {
 });
 
 test.describe("categorías", () => {
-    test("R6: un miembro ve el catálogo, busca «ali» y no tiene botones de gestión", async ({ page, request }) => {
+    test("R6: un miembro ve las categorías del hogar, busca «ali» y no tiene botones de gestión", async ({
+        page,
+        request,
+    }) => {
         const s = await seedBudgetScenario(request, page);
         await open(page, s.luis, `/grupo/${s.group.id}`);
         await expect(page.getByTestId("category-row")).toHaveCount(7);
@@ -261,53 +265,55 @@ test.describe("categorías", () => {
         await expect(page).toHaveURL(`/grupo/${s.group.id}`);
         await expect(page.getByTestId("rename")).toHaveCount(0);
         await expect(page.getByTestId("new-category")).toHaveCount(0);
-        await expect(page.getByText("Solo la administración del sistema gestiona las categorías.")).toBeVisible();
+        await expect(page.getByTestId("archived")).toHaveCount(0);
+        await expect(page.getByText("Solo quien administra el hogar puede cambiar las categorías.")).toBeVisible();
     });
 
-    test("R7: con rol global de administración el alta, el cambio de nombre y la baja mandan las peticiones correctas", async ({
+    test("R7: quien administra el hogar crea, renombra, quita con archivo y restaura una categoría", async ({
         page,
         request,
     }) => {
         const s = await seedBalancesScenario(request, page);
-        await actAsSystemAdmin(page);
-        const writes: string[] = [];
-        await page.route("**/api/v1/categoriagastos**", async (route) => {
-            const method = route.request().method();
-            if (method === "GET") {
-                await route.continue();
-                return;
-            }
-            writes.push(`${method} ${new URL(route.request().url()).pathname}`);
-            await route.fulfill(
-                method === "DELETE"
-                    ? { status: 204 }
-                    : {
-                          status: method === "POST" ? 201 : 200,
-                          json: {
-                              id: "c0000000-0000-4000-8000-0000000000aa",
-                              name: "Mascotas",
-                              createdAt: new Date().toISOString(),
-                              updatedAt: new Date().toISOString(),
-                          },
-                      },
-            );
-        });
+        const api = await expensesApi(request, s.ana);
+        const row = (name: string) => page.getByTestId("category-row").filter({ hasText: name });
+        const nameField = page.getByRole("dialog").getByRole("textbox");
+        const confirmRemoval = () =>
+            page.getByRole("alertdialog").getByRole("button", { name: "Quitar", exact: true }).click();
         await open(page, s.ana, `/grupo/${s.group.id}`);
+        await expect(page.getByTestId("category-row")).toHaveCount(7);
+
         await page.getByTestId("new-category").click();
-        await page.getByRole("dialog").getByRole("textbox").fill("Mascotas");
+        await nameField.fill("Mascotas");
         await page.getByTestId("category-save").click();
         await expect(toast(page, "Categoría creada.")).toBeVisible();
-        await page.getByTestId("rename").first().click();
-        await page.getByRole("dialog").getByRole("textbox").fill("Comida");
+        await expect(page.getByTestId("category-row")).toHaveCount(8);
+
+        await page.getByRole("button", { name: "Renombrar Mascotas" }).click();
+        await nameField.fill("Veterinario");
         await page.getByTestId("category-save").click();
         await expect(toast(page, "Categoría renombrada.")).toBeVisible();
-        await page.getByTestId("remove").first().click();
-        await page
-            .getByRole("alertdialog")
-            .getByRole("button", { name: /Eliminar/ })
-            .click();
-        await expect(toast(page, "Categoría eliminada.")).toBeVisible();
-        expect(writes.map((line) => line.split(" ")[0])).toEqual(["POST", "PATCH", "DELETE"]);
+        await expect(row("Veterinario")).toBeVisible();
+
+        const listed = await request.get(`/api/v1/grupos/${s.group.id}/categorias`, {
+            headers: { Authorization: `Bearer ${api.token}` },
+        });
+        const { data } = (await listed.json()) as { data: { id: string; name: string }[] };
+        await api.create({
+            groupId: s.group.id,
+            categoryId: data.find((item) => item.name === "Veterinario")?.id ?? "",
+            description: "Vacuna",
+            amountInCents: 5000,
+            participants: [s.ana.id],
+        });
+        await page.getByRole("button", { name: "Quitar Veterinario" }).click();
+        await confirmRemoval();
+        await expect(toast(page, "Categoría quitada.")).toBeVisible();
+        await expect(page.getByTestId("category-row")).toHaveCount(7);
+        await page.getByText("Archivadas (1)").click();
+        await page.getByRole("button", { name: "Restaurar Veterinario" }).click();
+        await expect(toast(page, "Categoría restaurada.")).toBeVisible();
+        await expect(page.getByTestId("category-row")).toHaveCount(8);
+        await expect(page.getByTestId("archived")).toHaveCount(0);
     });
 
     test("R4: buscar no sube al inicio, no cambia la dirección ni vuelve a pedir el grupo", async ({
@@ -359,7 +365,7 @@ test.describe("categorías", () => {
             await expect(cards(page)).toHaveCount(3);
             for (const [pattern, delay] of [
                 ["**/api/v1/grupohogares/*/miembros", members],
-                ["**/api/v1/categoriagastos**", categories],
+                [HOUSEHOLD_CATEGORIES, categories],
             ] as const) {
                 await page.route(pattern, async (route) => {
                     await new Promise((resolve) => setTimeout(resolve, delay));
@@ -378,8 +384,7 @@ test.describe("categorías", () => {
         request,
     }) => {
         const s = await seedBalancesScenario(request, page);
-        await actAsSystemAdmin(page);
-        await page.route("**/api/v1/categoriagastos**", async (route) => {
+        await page.route(HOUSEHOLD_CATEGORIES, async (route) => {
             const response = await route.fetch();
             const body = (await response.json()) as { data: { name: string }[] };
             for (const item of body.data) {
@@ -392,13 +397,11 @@ test.describe("categorías", () => {
         for (const width of [360, 412, 1280]) {
             await page.setViewportSize({ width, height: 900 });
             expect(await overflow(page), String(width)).toBeLessThanOrEqual(0);
-            for (const control of [
-                page.getByTestId("new-category"),
-                page.getByLabel("Buscar categoría"),
-                page.getByTestId("rename").first(),
-                page.getByTestId("remove").first(),
-            ]) {
+            for (const control of [page.getByTestId("new-category"), page.getByLabel("Buscar categoría")]) {
                 await expectTouchTarget(control, { axis: "height" });
+            }
+            for (const control of [page.getByTestId("rename").first(), page.getByTestId("remove").first()]) {
+                await expectTouchTarget(control);
             }
         }
     });
