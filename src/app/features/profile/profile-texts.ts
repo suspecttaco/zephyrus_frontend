@@ -11,6 +11,8 @@ export const PROFILE_TEXTS = {
     identityLabel: "Identidad de cuenta",
     createdOn: (date: string) => `Cuenta creada el ${date}`,
     preferences: "Preferencias",
+    categoriesRegion: "Categorías personales",
+    categoriesNote: "Las categorías de tus movimientos y pagos recurrentes.",
     session: "Sesión",
     signOut: "Cerrar sesión",
     signedOut: "Cerraste sesión.",

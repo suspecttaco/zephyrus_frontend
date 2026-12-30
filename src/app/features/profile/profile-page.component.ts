@@ -16,6 +16,7 @@ import {
 } from "@app/shared";
 import { GoogleSectionComponent } from "./google-section.component";
 import { PreferencesSectionComponent } from "./preferences-section.component";
+import { ProfileCategoriesComponent } from "./profile-categories.component";
 import { ProfileFormComponent } from "./profile-form.component";
 import { ProfileSectionComponent } from "./profile-section.component";
 import { RemindersSectionComponent } from "./reminders-section.component";
@@ -33,6 +34,7 @@ import { PROFILE_TEXTS } from "./profile-texts";
         GoogleSectionComponent,
         LegalLinksComponent,
         PreferencesSectionComponent,
+        ProfileCategoriesComponent,
         ProfileFormComponent,
         ProfileSectionComponent,
         RemindersSectionComponent,
@@ -95,6 +97,8 @@ import { PROFILE_TEXTS } from "./profile-texts";
             <zx-profile-section [title]="reminders.title" [description]="reminders.note">
                 <zx-reminders-section />
             </zx-profile-section>
+
+            <zx-profile-categories />
 
             <zx-profile-section [title]="account.security" [tight]="true">
                 @if (methods()) {
