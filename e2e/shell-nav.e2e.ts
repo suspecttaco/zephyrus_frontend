@@ -40,7 +40,8 @@ const DESTINATIONS: [string, string][] = [
     ["Préstamos", "/prestamos"],
     ["Inversiones", "/inversiones"],
     ["Presupuestos", "/presupuestos"],
-    ["Reportes", "/reportes"],
+    ["Mis reportes", "/reportes"],
+    ["Reportes del hogar", "/reportes-hogar"],
     ["Actividad", "/actividad"],
     ["Contactos", "/contactos"],
     ["Perfil", "/perfil"],
@@ -57,7 +58,7 @@ test.describe("shell: navegación", () => {
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test("los 20 destinos se alcanzan por la navegación real y la 404 sigue dentro del shell", async ({
+    test("los 21 destinos se alcanzan por la navegación real y la 404 sigue dentro del shell", async ({
         page,
         request,
     }) => {
@@ -256,7 +257,7 @@ test.describe("shell: barra de escritorio sin menús", () => {
             "/prestamos",
             "/inversiones",
             "/presupuestos",
-            "/reportes",
+            "/reportes-hogar",
             "/actividad",
         ]) {
             await page.goto(url);

@@ -89,7 +89,7 @@ const HOUSEHOLD_PATHS: Partial<Record<string, string>> = {
     Préstamos: "/prestamos",
     Inversiones: "/inversiones",
     Presupuestos: "/presupuestos",
-    Reportes: "/reportes",
+    "Reportes del hogar": "/reportes-hogar",
     Actividad: "/actividad",
 };
 const MOBILE_TABS: Record<string, string> = {
@@ -116,6 +116,11 @@ export async function navLink(page: Page, label: string): Promise<Locator> {
     if (isDesktop(page)) {
         if (DESKTOP_LINKS.includes(label)) {
             return mainNav(page).getByRole("link", { name: label, exact: true });
+        }
+        // Los reportes propios no cuelgan de la barra: se entra desde la cabecera de Movimientos.
+        if (label === "Mis reportes") {
+            await page.goto("/movimientos");
+            return page.getByTestId("view-my-reports");
         }
         if (label === "Cortes y pagos") {
             return mainNav(page).getByRole("link", { name: "Pagos", exact: true });

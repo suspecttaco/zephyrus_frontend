@@ -172,7 +172,7 @@ test.describe("categorías personales (F69)", () => {
         await expect(page.locator("body")).not.toContainText(id);
 
         await page.goto("/reportes?vista=distribucion");
-        await expect(page.getByTestId("category-note")).toContainText("usa tus categorías personales");
+        await expect(page.getByTestId("category-note")).toContainText("Usa tus categorías personales");
         await expect(page.getByRole("main")).toContainText("Mascotas");
     });
 });

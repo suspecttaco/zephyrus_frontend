@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { expectNavCurrent, signIn } from "./support/access";
+import { accountsApi } from "./support/accounts";
+import { expectNavCurrent, isDesktop, mainNav, openMoreSheet, signIn } from "./support/access";
 import { seedBalancesScenario } from "./support/balances";
 import { seedBudgetScenario, currentMonthRange } from "./support/budgets";
 import { contrast } from "./support/contrast";
 import { expensesApi, mexicoToday } from "./support/expenses";
 import { expectTouchTarget } from "./support/geometry";
-import type { TestUser } from "./support/users";
+import { registerViaApi, type TestUser } from "./support/users";
 
 const toast = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
 const cards = (page: Page) => page.getByTestId("budget-card");
@@ -45,12 +46,12 @@ test.describe("navegación y presupuestos del mes", () => {
     test("R1: Presupuestos y Reportes quedan activos en su ruta y llevan al menú Hogar", async ({ page, request }) => {
         const s = await seedBudgetScenario(request, page);
         await open(page, s.ana, "/presupuestos");
-        for (const url of ["/presupuestos", "/reportes"]) {
+        for (const url of ["/presupuestos", "/reportes-hogar"]) {
             await page.goto(url);
             await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-            await expectNavCurrent(page, url === "/presupuestos" ? "Presupuestos" : "Reportes");
+            await expectNavCurrent(page, url === "/presupuestos" ? "Presupuestos" : "Reportes del hogar");
         }
-        await expect(page.getByRole("tab")).toContainText(["Presupuestos", "Reportes"]);
+        await expect(page.getByRole("tab")).toContainText(["Presupuestos", "Reportes del hogar"]);
         await expect(page.getByRole("tab", { name: "Categorías" })).toHaveCount(0);
     });
 
@@ -83,7 +84,7 @@ test.describe("navegación y presupuestos del mes", () => {
         const tab = (name: string) => page.getByRole("tab", { name, exact: true });
         await tab("Presupuestos").focus();
         for (const [name, url] of [
-            ["Reportes", "/reportes"],
+            ["Reportes del hogar", "/reportes-hogar"],
             ["Presupuestos", "/presupuestos"],
         ] as const) {
             await page.keyboard.press("ArrowRight");
@@ -408,29 +409,29 @@ test.describe("categorías", () => {
 });
 
 test.describe("reportes", () => {
-    test("R8–R12, R14: cuatro pestañas con cifras, gráficas con figura, nombre, descripción y tabla", async ({
+    test("R2, R14: los del hogar tienen tres vistas con cifras, gráficas con figura, nombre, descripción y tabla", async ({
         page,
         request,
     }) => {
         const s = await seedBudgetScenario(request, page);
-        await open(page, s.ana, "/reportes");
-        await expect(page.getByText("Todavía no tienes movimientos en este mes.")).toBeVisible();
-        await page.getByRole("tab", { name: "Balance" }).click();
-        await expect(page).toHaveURL(/vista=balance/);
+        await open(page, s.ana, "/reportes-hogar");
+        await expect(page.getByRole("heading", { name: "Reportes del hogar", level: 1 })).toBeVisible();
         await expect(page.getByTestId("balance-household")).toContainText(/Gastos del periodo\s*\$206\.00/);
         await expect(page.getByTestId("balance-household")).toContainText(
             /Total que se debe entre miembros\s*\$108\.00/,
         );
         await expect(page.getByTestId("balance-household")).toContainText("Le deben");
         await expect(page.getByTestId("balance-household")).toContainText("Debe");
-        await expect(page.getByTestId("balance-personal")).toBeVisible();
+        await expect(page.getByTestId("balance-personal")).toHaveCount(0);
         await page.getByRole("tab", { name: "Distribución" }).click();
+        await expect(page).toHaveURL(/vista=distribucion/);
         const donut = page.locator("zx-donut-chart").first();
         await expect(donut.locator("figure")).toBeVisible();
         await expect(donut.getByTestId("chart-svg")).toHaveAttribute("role", "img");
         await expect(donut.getByTestId("chart-description")).toContainText("Gráfica de dona");
         await expect(donut.getByRole("table")).toBeVisible();
         await expect(donut).toContainText("58.3 %");
+        await expect(page.getByTestId("dist-personal")).toHaveCount(0);
         await page.getByRole("tab", { name: "Analítica" }).click();
         await expect(page.getByTestId("trend-label")).toContainText(
             "Datos insuficientes: se requieren 3 meses completos",
@@ -438,7 +439,100 @@ test.describe("reportes", () => {
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test("R8: «Últimos 6 meses» manda from y to con zona, marca el mes parcial y avisa en «Mensual»", async ({
+    test("R1, R3–R6: lo propio y lo del hogar se consultan aparte y ninguna cifra se mezcla", async ({
+        page,
+        request,
+    }) => {
+        const s = await seedBudgetScenario(request, page);
+        const api = await accountsApi(request, s.ana);
+        const account = await api.create({ name: "Cuenta solo mía", type: "DEBIT" });
+        await api.move(account.id, "INCOME", 987_600);
+        await api.move(account.id, "EXPENSE", 12_300);
+        const queries: string[] = [];
+        page.on("request", (r) => {
+            if (r.url().includes("/api/v1/reportes/")) {
+                queries.push(r.url());
+            }
+        });
+        await open(page, s.ana, "/reportes");
+        await expect(page.getByTestId("monthly-stats")).toContainText("$9,876.00");
+        await page.getByRole("tab", { name: "Balance" }).click();
+        await expect(page.getByTestId("balance-personal")).toContainText("Cuenta solo mía");
+        await expect(page.getByRole("button", { name: "Últimos 3 meses" })).toHaveCount(0);
+        await expect(page.getByTestId("updated-at")).toContainText("Actualizado a las");
+        await page.getByRole("tab", { name: "Distribución" }).click();
+        await expect(page.getByTestId("dist-personal")).toContainText("Cuenta solo mía");
+        await expect(page.getByRole("main")).not.toContainText("Gasto del hogar");
+        await expect(page.getByRole("main")).not.toContainText("$206.00");
+        await expect(page.getByTestId("export-csv")).toHaveCount(0);
+        expect(queries.filter((url) => url.includes("grupo="))).toEqual([]);
+
+        await page.goto("/reportes-hogar");
+        await expect(page.getByTestId("balance-household")).toContainText("$206.00");
+        await expect(page.getByRole("main")).not.toContainText("Cuenta solo mía");
+        await expect(page.getByRole("main")).not.toContainText("$9,876.00");
+    });
+
+    test("R7, R8: sin hogar las tres vistas propias funcionan y las del hogar piden crear uno", async ({
+        page,
+        request,
+    }) => {
+        const user = await registerViaApi(request);
+        const api = await accountsApi(request, user);
+        const account = await api.create({ name: "Cartera sola", type: "CASH" });
+        await api.move(account.id, "INCOME", 50_000);
+        await api.move(account.id, "EXPENSE", 2_500);
+        await open(page, user, "/reportes");
+        await expect(page.getByTestId("monthly-stats")).toContainText("$500.00");
+        await page.getByRole("tab", { name: "Balance" }).click();
+        await expect(page.getByTestId("balance-personal")).toContainText("Cartera sola");
+        await page.getByRole("tab", { name: "Distribución" }).click();
+        await expect(page.getByTestId("dist-personal")).toContainText("$25.00");
+        await page.goto("/reportes-hogar");
+        await expect(page.getByText("Todavía no tienes un hogar")).toBeVisible();
+        await expect(page.getByRole("link", { name: "Ir a Grupo familiar" })).toBeVisible();
+        await expect(page.getByTestId("export-csv")).toHaveCount(0);
+        await expect(page.getByTestId("refresh")).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Últimos 3 meses" })).toHaveCount(0);
+    });
+
+    test("R13, R14: Mis reportes se encuentra desde Movimientos en escritorio y desde «Más» en móvil, también sin hogar", async ({
+        page,
+        request,
+    }) => {
+        const user = await registerViaApi(request);
+        await open(page, user, "/movimientos");
+        if (isDesktop(page)) {
+            await page.getByRole("link", { name: "Ver reportes" }).click();
+        } else {
+            await expect(page.getByTestId("view-my-reports")).toBeHidden();
+            const sheet = await openMoreSheet(page);
+            await sheet.getByRole("link", { name: "Mis reportes", exact: true }).click();
+        }
+        await expect(page).toHaveURL("/reportes");
+        await expect(page.getByRole("heading", { name: "Mis reportes", level: 1 })).toBeVisible();
+        if (isDesktop(page)) {
+            await expect(mainNav(page).getByRole("link", { name: "Hogar", exact: true })).not.toHaveAttribute(
+                "aria-current",
+                "page",
+            );
+        } else {
+            await expect(page.getByTestId("header-title")).toHaveText("Mis reportes");
+        }
+    });
+
+    test("R16: el enlace anterior de Analítica va al hogar sin quedar en el historial", async ({ page, request }) => {
+        const s = await seedBudgetScenario(request, page);
+        await open(page, s.ana, "/presupuestos");
+        await expect(cards(page)).toHaveCount(3);
+        await page.goto("/reportes?vista=analitica&periodo=6m");
+        await expect(page).toHaveURL("/reportes-hogar?vista=analitica&periodo=6m");
+        await expect(page.locator("zx-column-chart tbody tr")).toHaveCount(6);
+        await page.goBack();
+        await expect(page).toHaveURL("/presupuestos");
+    });
+
+    test("R2, R17: «Últimos 6 meses» manda from y to con zona y marca el mes parcial; en Mis reportes avisa «Mensual»", async ({
         page,
         request,
     }) => {
@@ -449,7 +543,7 @@ test.describe("reportes", () => {
                 queries.push(r.url());
             }
         });
-        await open(page, s.ana, "/reportes?vista=analitica");
+        await open(page, s.ana, "/reportes-hogar?vista=analitica");
         await page.getByRole("button", { name: "Últimos 6 meses" }).click();
         await expect(page).toHaveURL(/periodo=6m/);
         await expect(page.locator("zx-column-chart tbody tr")).toHaveCount(6);
@@ -457,16 +551,16 @@ test.describe("reportes", () => {
         const last = queries.at(-1) ?? "";
         expect(decodeURIComponent(last)).toMatch(/from=\d{4}-\d{2}-01T00:00:00-06:00/);
         expect(decodeURIComponent(last)).toMatch(/to=\d{4}-\d{2}-01T00:00:00-06:00/);
-        await page.getByRole("tab", { name: "Mensual" }).click();
+        await page.goto("/reportes?periodo=6m");
         await expect(page.getByTestId("monthly-window-note")).toBeVisible();
     });
 
-    test("R13: las tres exportaciones se descargan con su nombre y contenido; el lector también", async ({
+    test("R19: las tres exportaciones del hogar se descargan con su nombre y contenido; el lector también", async ({
         page,
         request,
     }) => {
         const s = await seedBudgetScenario(request, page);
-        await open(page, s.rea, "/reportes");
+        await open(page, s.rea, "/reportes-hogar");
         const signatures = { csv: "Reporte ejecutivo del hogar", excel: "PK", pdf: "%PDF-" } as const;
         for (const format of ["csv", "excel", "pdf"] as const) {
             const waiting = page.waitForEvent("download");
@@ -482,12 +576,12 @@ test.describe("reportes", () => {
         }
     });
 
-    test("R13, R16: un 403 del hogar muestra el texto de acceso y un periodo sin datos exporta un archivo válido", async ({
+    test("R11, R19: un 403 del hogar lo retira y un periodo sin datos exporta un archivo válido", async ({
         page,
         request,
     }) => {
         const s = await seedBudgetScenario(request, page);
-        await open(page, s.ana, `/reportes?vista=balance&mes=${previousMonth()}`);
+        await open(page, s.ana, `/reportes-hogar?mes=${previousMonth()}`);
         await expect(page.getByTestId("balance-household")).toBeVisible();
         const waiting = page.waitForEvent("download");
         await page.getByTestId("export-csv").click();
@@ -497,10 +591,42 @@ test.describe("reportes", () => {
             route.fulfill({ status: 403, json: { error: { code: "forbidden", message: "x" } } }),
         );
         await page.getByTestId("refresh").click();
-        await expect(
-            page.getByText(/ya no tienes acceso|Elige o crea un hogar|Todavía no tienes un hogar/i).first(),
-        ).toBeVisible();
+        await expect(page.getByText("Todavía no tienes un hogar")).toBeVisible();
     });
+
+    for (const scheme of ["light", "dark"] as const) {
+        test(`R20: ambas páginas caben a 360, 412, 768 y 1280 px en el tema ${scheme}`, async ({ page, request }) => {
+            test.setTimeout(120_000);
+            await page.addInitScript((value) => {
+                localStorage.setItem("zx.theme", value);
+            }, scheme);
+            const s = await seedBudgetScenario(request, page);
+            const api = await accountsApi(request, s.ana);
+            const account = await api.create({ name: "n".repeat(60), type: "DEBIT" });
+            await api.move(account.id, "INCOME", 100_000);
+            await api.move(account.id, "EXPENSE", 5_000);
+            await signIn(page, s.ana);
+            for (const width of [360, 412, 768, 1280]) {
+                await page.setViewportSize({ width, height: 900 });
+                for (const [url, ready] of [
+                    ["/reportes", "monthly-stats"],
+                    ["/reportes?vista=balance", "balance-personal"],
+                    ["/reportes?vista=distribucion", "dist-personal"],
+                    ["/reportes-hogar", "balance-household"],
+                    ["/reportes-hogar?vista=distribucion", "dist-household"],
+                ] as const) {
+                    await page.goto(url);
+                    await expect(page.getByTestId(ready)).toBeVisible();
+                    await expect.poll(() => overflow(page), `${url} @${String(width)}`).toBeLessThanOrEqual(0);
+                }
+                if (width < 768) {
+                    for (const tab of await page.getByRole("tab").all()) {
+                        await expectTouchTarget(tab, { axis: "height" });
+                    }
+                }
+            }
+        });
+    }
 });
 
 const LONG = "n".repeat(200);
@@ -547,11 +673,10 @@ test.describe("calca de Reportes (F46)", () => {
     test("R1: cabecera, periodo y exportación con las medidas del mockup", async ({ page, request }) => {
         const s = await seedBudgetScenario(request, page);
         await page.route("**/api/v1/reportes/mensual**", (route) => route.fulfill({ json: longMonthlyReport() }));
-        await open(page, s.ana, "/reportes");
+        await open(page, s.ana, "/reportes-hogar");
         await expect(page.getByRole("link", { name: "Volver al grupo" })).toBeVisible();
         await expect(page.getByTestId("kicker")).toContainText("Hogar ·");
         await expect(page.getByTestId("section-tab-reports")).toHaveAttribute("aria-selected", "true");
-        await expect(page.getByTestId("category-bar")).toHaveCount(2);
         const height = (locator: ReturnType<Page["locator"]>) => async () =>
             Math.round((await locator.boundingBox())?.height ?? 0);
         const chip = page.getByRole("button", { name: "Últimos 3 meses" });
@@ -564,6 +689,9 @@ test.describe("calca de Reportes (F46)", () => {
         for (const tab of await page.getByRole("tab").all()) {
             await expect.poll(height(tab)).toBeGreaterThanOrEqual(desktop ? 36 : 44);
         }
+        await page.goto("/reportes");
+        await expect(page.getByTestId("category-bar")).toHaveCount(2);
+        await expect(page.getByRole("link", { name: "Volver al grupo" })).toHaveCount(0);
     });
 
     test("R1: a 360 px las tablas anchas y los nombres de 200 caracteres no desbordan la página", async ({
@@ -594,7 +722,7 @@ test.describe("accesibilidad y movimiento", () => {
                 scheme === "dark" ? "dark" : "light",
             );
             const s = await seedBudgetScenario(request, page);
-            await open(page, s.ana, "/reportes?vista=distribucion");
+            await open(page, s.ana, "/reportes-hogar?vista=distribucion");
             const donut = page.locator("zx-donut-chart").first();
             await expect(donut.getByTestId("chart-slice").first()).toBeVisible();
             const colors = await page.evaluate(() =>
@@ -628,7 +756,7 @@ test.describe("accesibilidad y movimiento", () => {
         const s = await seedBudgetScenario(request, page);
         await page.emulateMedia({ reducedMotion: "reduce" });
         await open(page, s.ana, "/presupuestos");
-        for (const url of ["/presupuestos", "/reportes?vista=distribucion"]) {
+        for (const url of ["/presupuestos", "/reportes-hogar?vista=distribucion"]) {
             await page.goto(url);
             await expect(page.locator("main")).toContainText(/\$/);
             await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
@@ -649,7 +777,7 @@ test.describe("accesibilidad y movimiento", () => {
         await page.goto("/presupuestos");
         await expect(cards(page)).toHaveCount(3);
         await expect(page.locator(".zx-item-in").first()).toBeVisible();
-        await page.goto("/reportes?vista=distribucion");
+        await page.goto("/reportes-hogar?vista=distribucion");
         await expect(page.locator(".zx-chart-in").first()).toBeVisible();
     });
 });

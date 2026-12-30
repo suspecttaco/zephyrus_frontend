@@ -13,7 +13,7 @@ const PILLS: [string, string][] = [
     ["Ver presupuestos", "/presupuestos"],
     ["Ver listas compartidas", "/listas"],
     ["Ver actividad", "/actividad"],
-    ["Ver reportes", "/reportes"],
+    ["Ver reportes", "/reportes-hogar"],
 ];
 
 const overflow = (page: Page) =>
@@ -85,14 +85,15 @@ test.describe("accesos del hogar", () => {
         }
     });
 
-    test("móvil: Reportes sigue en la hoja «Más», «Categorías» ya no, y Hogar de la barra abre el grupo", async ({
+    test("móvil: los dos reportes están en la hoja «Más», «Categorías» ya no, y Hogar de la barra abre el grupo", async ({
         page,
         request,
     }) => {
         test.skip(isDesktop(page), "solo móvil");
         await detail(page, request);
         const sheet = await openMoreSheet(page);
-        await expect(sheet.getByRole("link", { name: "Reportes", exact: true })).toBeVisible();
+        await expect(sheet.getByRole("link", { name: "Mis reportes", exact: true })).toBeVisible();
+        await expect(sheet.getByRole("link", { name: "Reportes del hogar", exact: true })).toBeVisible();
         await expect(sheet.getByRole("link", { name: "Categorías", exact: true })).toHaveCount(0);
         await page.keyboard.press("Escape");
         await mobileNav(page).getByRole("link", { name: "Hogar", exact: true }).click();
