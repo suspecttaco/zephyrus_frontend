@@ -35,11 +35,14 @@ describe("activeIds", () => {
         expect(menus("/tarjetas/abc")).toEqual([]);
         expect(menus("/movimientos")).toEqual([]);
         expect(menus("/balances/mi-parte")).toEqual(["hogar"]);
-        for (const path of ["prestamos", "inversiones", "presupuestos", "reportes", "actividad"]) {
+        for (const path of ["prestamos", "inversiones", "presupuestos", "reportes-hogar", "actividad"]) {
             expect(menus(`/${path}`), path).toEqual(["hogar"]);
         }
         expect(menus("/cuentas")).toEqual([]);
         expect(menus("/contactos")).toEqual([]);
+        expect(menus("/reportes")).toEqual([]);
+        expect(activeIds(SHELL_NAV_ITEMS, "/reportes").tab).toBe("more");
+        expect([...activeIds(SHELL_NAV_ITEMS, "/reportes-hogar").ids]).toEqual(["household-reports"]);
     });
 
     it("el enlace «Hogar» de la barra cubre todas las rutas del hogar y «Pagos» las dos de pagos", () => {
@@ -55,7 +58,7 @@ describe("activeIds", () => {
             "/prestamos",
             "/inversiones",
             "/presupuestos",
-            "/reportes",
+            "/reportes-hogar",
             "/actividad",
         ]) {
             expect(menus(url), url).toEqual(["hogar"]);

@@ -13,10 +13,11 @@ import { BudgetsState } from "./budgets-state.service";
 import { ExportActions, saveFile } from "./export-actions.service";
 import { BudgetMutations } from "./mutations.service";
 import { ReportsApi } from "./reports-api.service";
-import { analyticsReport, budget, balanceReport } from "./reports-fixtures";
+import { analyticsReport, budget, balanceReport, monthlyReport, personalBalanceReport } from "./reports-fixtures";
 import { classify } from "@app/core/api/write-outcome";
-import { ReportsState } from "./reports-state.service";
-import { must, params } from "./reports-testing";
+import { HouseholdReportsState } from "./household-reports-state.service";
+import { MyReportsState } from "./my-reports-state.service";
+import { params } from "./reports-testing";
 
 function setup() {
     const activeId = signal<string | null>(GROUP_ID);
@@ -25,7 +26,8 @@ function setup() {
     const realtime = fakeRealtime();
     TestBed.configureTestingModule({
         providers: [
-            ReportsState,
+            HouseholdReportsState,
+            MyReportsState,
             BudgetsState,
             { provide: RealtimeClient, useValue: realtime.client },
             provideHttpClient(withInterceptors([errorInterceptor])),
@@ -68,14 +70,22 @@ describe("APIs de F22: parámetros exactos", () => {
         });
     });
 
-    it("el mensual manda mes y grupo solo si hay hogar", () => {
+    it("las rutas personales no mandan grupo (R3, R5, R6)", () => {
         const { http } = setup();
         const api = TestBed.inject(ReportsApi);
-        api.monthly("2026-12", GROUP_ID).subscribe();
-        api.monthly("2026-12", null).subscribe();
-        const [withGroup, without] = http.match((r) => r.url.endsWith("/reportes/mensual"));
-        expect(params(must(withGroup))).toEqual({ mes: "2026-12", grupo: GROUP_ID });
-        expect(params(must(without))).toEqual({ mes: "2026-12" });
+        api.personalBalance().subscribe();
+        api.personalDistribution({ mes: "2026-12" }).subscribe();
+        expect(params(http.expectOne((r) => r.url === "/api/v1/reportes/personal/balance"))).toEqual({});
+        expect(params(http.expectOne((r) => r.url === "/api/v1/reportes/personal/distribucion-gastos"))).toEqual({
+            mes: "2026-12",
+        });
+    });
+
+    it("el mensual manda solo el mes", () => {
+        const { http } = setup();
+        const api = TestBed.inject(ReportsApi);
+        api.monthly("2026-12").subscribe();
+        expect(params(http.expectOne((r) => r.url.endsWith("/reportes/mensual")))).toEqual({ mes: "2026-12" });
     });
 
     it("presupuestos", () => {
@@ -153,10 +163,10 @@ describe("mutaciones", () => {
     });
 });
 
-describe("ReportsState", () => {
+describe("HouseholdReportsState", () => {
     it("conserva un Block por vista: volver a una pestaña ya resuelta no repite la consulta", async () => {
         const { http } = setup();
-        const state = TestBed.inject(ReportsState);
+        const state = TestBed.inject(HouseholdReportsState);
         state.load("balance", { mes: "2026-12" });
         http.expectOne((r) => r.url.endsWith("/reportes/balance")).flush({ data: balanceReport() });
         await tick();
@@ -171,7 +181,7 @@ describe("ReportsState", () => {
 
     it("cambiar el periodo vuelve a consultar y descarta la respuesta tardía", async () => {
         const { http } = setup();
-        const state = TestBed.inject(ReportsState);
+        const state = TestBed.inject(HouseholdReportsState);
         state.load("balance", { mes: "2026-11" });
         const late = http.expectOne((r) => r.url.endsWith("/reportes/balance"));
         state.load("balance", { mes: "2026-12" });
@@ -185,7 +195,7 @@ describe("ReportsState", () => {
 
     it("«Actualizar» repite la vista visible y olvida las demás", async () => {
         const { http } = setup();
-        const state = TestBed.inject(ReportsState);
+        const state = TestBed.inject(HouseholdReportsState);
         state.load("balance", { mes: "2026-12" });
         http.expectOne((r) => r.url.endsWith("/reportes/balance")).flush({ data: balanceReport() });
         state.load("analitica", { mes: "2026-12" });
@@ -201,7 +211,7 @@ describe("ReportsState", () => {
 
     it("un 403 descarta el hogar y el cambio de hogar o de persona reinicia todo", async () => {
         const { http, drop, activeId, userId } = setup();
-        const state = TestBed.inject(ReportsState);
+        const state = TestBed.inject(HouseholdReportsState);
         state.load("balance", { mes: "2026-12" });
         http.expectOne((r) => r.url.endsWith("/reportes/balance")).flush(
             { error: { code: "forbidden", message: "x" } },
@@ -223,14 +233,50 @@ describe("ReportsState", () => {
         expect(state.balance.state().status).toBe("idle");
     });
 
-    it("el reporte mensual no pide el hogar y las demás vistas sin hogar no consultan", () => {
+    it("sin hogar no consulta", () => {
         const { http, activeId } = setup();
         activeId.set(null);
-        const state = TestBed.inject(ReportsState);
+        const state = TestBed.inject(HouseholdReportsState);
         state.load("balance", { mes: "2026-12" });
         http.expectNone((r) => r.url.endsWith("/reportes/balance"));
+    });
+});
+
+describe("MyReportsState (R3, R11)", () => {
+    it("cambiar de hogar activo no olvida ni repite lo propio", async () => {
+        const { http, activeId } = setup();
+        const state = TestBed.inject(MyReportsState);
+        state.load("balance", {});
+        http.expectOne((r) => r.url.endsWith("/reportes/personal/balance")).flush({ data: personalBalanceReport() });
+        activeId.set(null);
+        await tick();
+        activeId.set("otro");
+        await tick();
+        state.load("balance", {});
+        http.expectNone((r) => r.url.endsWith("/reportes/personal/balance"));
+        expect(state.balance.state().status).toBe("ready");
+    });
+
+    it("cambiar de usuario lo invalida", async () => {
+        const { http, userId } = setup();
+        const state = TestBed.inject(MyReportsState);
         state.load("mensual", { mes: "2026-12" });
-        expect(params(http.expectOne((r) => r.url.endsWith("/reportes/mensual")))).toEqual({ mes: "2026-12" });
+        http.expectOne((r) => r.url.endsWith("/reportes/mensual")).flush({ data: monthlyReport() });
+        userId.set("otra-persona");
+        await tick();
+        expect(state.monthly.state().status).toBe("idle");
+    });
+
+    it("un 403 no retira ningún hogar", () => {
+        const { http, drop } = setup();
+        const state = TestBed.inject(MyReportsState);
+        state.load("balance", {});
+        http.expectOne((r) => r.url.endsWith("/reportes/personal/balance")).flush(
+            { error: { code: "forbidden", message: "x" } },
+            { status: 403, statusText: "e" },
+        );
+        expect(drop).not.toHaveBeenCalled();
+        expect(state.balance.state().status).toBe("error");
     });
 });
 

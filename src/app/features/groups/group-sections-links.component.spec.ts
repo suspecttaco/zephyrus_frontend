@@ -46,7 +46,7 @@ describe("GroupSectionsLinksComponent", () => {
             ["pie_chart", "Ver presupuestos", "/presupuestos"],
             ["shopping_cart", "Ver listas compartidas", "/listas"],
             ["history", "Ver actividad", "/actividad"],
-            ["bar_chart", "Ver reportes", "/reportes"],
+            ["bar_chart", "Ver reportes", "/reportes-hogar"],
         ]);
     });
 

@@ -1,5 +1,7 @@
 import {
     clampPage,
+    HOUSEHOLD_REPORT_VIEWS,
+    MY_REPORT_VIEWS,
     needsNormalizing,
     parseBudgetListParams,
     parseCategoriaParam,
@@ -75,31 +77,39 @@ describe("parseReportParams", () => {
             { view: "mensual", period: "3m", month: "2026-12" },
         ],
         [
-            { vista: "otra", periodo: "9m", mes: "x" },
+            { vista: "analitica", periodo: "9m", mes: "x" },
             { view: "mensual", period: "mes", month: "2026-12" },
         ],
         [{ mes: "1900-01" }, { view: "mensual", period: "mes", month: "2021-12" }],
         [{ periodo: "mes" }, { view: "mensual", period: "mes", month: "2026-12" }],
-    ])("%j → %j", (values, expected) => {
-        expect(parseReportParams(source(values), NOW)).toEqual(expected);
+    ])("personales %j → %j", (values, expected) => {
+        expect(parseReportParams(source(values), NOW, MY_REPORT_VIEWS)).toEqual(expected);
     });
 
-    it("serializa omitiendo vista mensual, periodo mes y el mes en curso", () => {
-        expect(serializeReportParams({ view: "mensual", period: "mes", month: "2026-12" }, NOW)).toEqual({
+    it.each([
+        [{}, "balance"],
+        [{ vista: "distribucion" }, "distribucion"],
+        [{ vista: "analitica" }, "analitica"],
+        [{ vista: "mensual" }, "balance"],
+    ])("del hogar %j → %s", (values, view) => {
+        expect(parseReportParams(source(values), NOW, HOUSEHOLD_REPORT_VIEWS).view).toBe(view);
+    });
+
+    it("serializa omitiendo la vista por defecto, el periodo mes y el mes en curso", () => {
+        const current = { period: "mes", month: "2026-12" } as const;
+        expect(serializeReportParams({ view: "mensual", ...current }, NOW, MY_REPORT_VIEWS)).toEqual({
             vista: null,
             periodo: null,
             mes: null,
         });
-        expect(serializeReportParams({ view: "analitica", period: "12m", month: "2026-12" }, NOW)).toEqual({
-            vista: "analitica",
-            periodo: "12m",
-            mes: null,
-        });
-        expect(serializeReportParams({ view: "balance", period: "mes", month: "2026-03" }, NOW)).toEqual({
-            vista: "balance",
-            periodo: null,
-            mes: "2026-03",
-        });
+        expect(serializeReportParams({ view: "balance", ...current }, NOW, MY_REPORT_VIEWS)["vista"]).toBe("balance");
+        expect(serializeReportParams({ view: "balance", ...current }, NOW, HOUSEHOLD_REPORT_VIEWS)["vista"]).toBeNull();
+        expect(
+            serializeReportParams({ view: "analitica", period: "12m", month: "2026-12" }, NOW, HOUSEHOLD_REPORT_VIEWS),
+        ).toEqual({ vista: "analitica", periodo: "12m", mes: null });
+        expect(
+            serializeReportParams({ view: "distribucion", period: "mes", month: "2026-03" }, NOW, MY_REPORT_VIEWS),
+        ).toEqual({ vista: "distribucion", periodo: null, mes: "2026-03" });
     });
 });
 

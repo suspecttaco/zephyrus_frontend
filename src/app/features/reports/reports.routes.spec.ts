@@ -3,6 +3,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import type { GlobalRole } from "@app/core/auth";
 import { BUDGETS_ROUTES } from "./budgets.routes";
+import { HOUSEHOLD_REPORTS_ROUTES } from "./household-reports.routes";
 import { REPORTS_ROUTES } from "./reports.routes";
 import { contextFor, roleStateOf } from "./reports-context";
 import type { MemberDirectory } from "@app/core/groups";
@@ -37,10 +38,13 @@ describe("rutas de F22", () => {
         expect(router.url).toBe(to);
     });
 
-    it("reportes: una sola ruta con título y estado de alcance de ruta", () => {
-        expect(REPORTS_ROUTES.map((route) => route.path)).toEqual(["", "**"]);
-        expect(REPORTS_ROUTES[0]?.title).toBe("Reportes · Zaldeo");
-        expect(REPORTS_ROUTES[0]?.providers).toHaveLength(1);
+    it.each([
+        ["mis reportes", REPORTS_ROUTES, "Mis reportes · Zaldeo"],
+        ["reportes del hogar", HOUSEHOLD_REPORTS_ROUTES, "Reportes del hogar · Zaldeo"],
+    ])("%s: una sola ruta con título y estado de alcance de ruta", (_name, routes, title) => {
+        expect(routes.map((route) => route.path)).toEqual(["", "**"]);
+        expect(routes[0]?.title).toBe(title);
+        expect(routes[0]?.providers).toHaveLength(1);
     });
 });
 

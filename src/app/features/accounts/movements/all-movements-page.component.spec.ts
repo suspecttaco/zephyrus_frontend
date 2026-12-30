@@ -478,6 +478,8 @@ describe("AllMovementsPageComponent: estados", () => {
         );
         expect(v.button("Crear cuenta")?.getAttribute("href")).toMatch(/modal:cuenta(\/|%2F)nueva/);
         expect(v.button("Registrar movimiento")).toBeUndefined();
+        const reports = query(v.el, "[data-testid='view-my-reports']");
+        expect(reports.getAttribute("href")).toBe("/reportes");
     });
 
     it("un lector sin cuentas no ve «Crear cuenta»", async () => {

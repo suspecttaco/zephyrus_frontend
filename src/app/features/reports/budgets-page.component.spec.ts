@@ -290,7 +290,7 @@ describe("BudgetsPage: calca del mockup (F46 R1)", () => {
         expect(tablist.getAttribute("aria-label")).toBe("Vistas de presupuestos");
         expect([...tablist.querySelectorAll("[role='tab']")].map((tab) => text(tab))).toEqual([
             "Presupuestos",
-            "Reportes",
+            "Reportes del hogar",
         ]);
         expect(tablist.querySelector("[aria-selected='true']")?.textContent.trim()).toBe("Presupuestos");
         expect([...env.el.querySelectorAll("zx-chip-group button")].map((chip) => text(chip))).toEqual([

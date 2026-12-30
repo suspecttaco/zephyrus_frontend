@@ -82,8 +82,20 @@ describe("MovementsOpeningComponent", () => {
         expect(link.className).toContain("max-md:w-full");
     });
 
-    it("un lector no ve acciones", () => {
+    it.each([
+        ["movimientos", true],
+        ["plazos", true],
+        ["movimientos", false],
+    ] as const)("«Ver reportes» a /reportes solo en escritorio (%s, escritura %s) (R14)", (tab, canWrite) => {
+        const { el } = setup({ tab, canWrite });
+        const link = query(el, "[data-testid='view-my-reports']");
+        expect(link.getAttribute("href")).toBe("/reportes");
+        expect(link.textContent.replace(/\s+/g, " ").trim()).toBe("bar_chart Ver reportes");
+        expect(link.classList.contains("max-md:hidden")).toBe(true);
+    });
+
+    it("un lector no ve acciones de escritura", () => {
         const { el } = setup({ canWrite: false });
-        expect(el.querySelector("a")).toBeNull();
+        expect([...el.querySelectorAll("a")].map((a) => a.getAttribute("data-testid"))).toEqual(["view-my-reports"]);
     });
 });

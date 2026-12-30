@@ -48,7 +48,7 @@ async function setup(options: Options = {}) {
                 ...["gastos-grupo", "balances", "deudas", "prestamos", "inversiones", "presupuestos", "listas"].map(
                     (path) => ({ path, children: [] }),
                 ),
-                ...["actividad", "reportes"].map((path) => ({ path, children: [] })),
+                ...["actividad", "reportes-hogar"].map((path) => ({ path, children: [] })),
                 { path: "grupo/:id", component: GroupDetailPageComponent },
             ]),
             ...baseProviders(
@@ -713,7 +713,7 @@ describe("GroupDetailPageComponent: enlaces a las secciones del grupo", () => {
         ["view-budgets", "Ver presupuestos", "/presupuestos"],
         ["view-lists", "Ver listas compartidas", "/listas"],
         ["view-activity", "Ver actividad", "/actividad"],
-        ["view-reports", "Ver reportes", "/reportes"],
+        ["view-reports", "Ver reportes", "/reportes-hogar"],
     ];
     const pills = (env: Env) => [...env.el.querySelectorAll("a[data-testid^='view-']")];
 
