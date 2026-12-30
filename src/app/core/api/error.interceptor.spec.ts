@@ -270,6 +270,21 @@ describe("detalles de un conflicto de categorías (F69 R5, R7)", () => {
         },
     );
 
+    it.each([
+        ["advances_exceed_total", { minimumTotalInCents: 150_000 }],
+        ["debts_exceed_total", {}],
+        ["amount_below_collected", { debtId: "d1" }],
+    ])("conserva el rechazo de edición de compra %s con sus datos", (reason, extra) => {
+        const detail = { field: "totalAmountInCents", message: "m", reason, ...extra };
+        expect(detailsOf([detail])).toEqual([detail]);
+    });
+
+    it("descarta un minimumTotalInCents o un debtId mal formados sin perder el detalle", () => {
+        expect(detailsOf([{ field: "debtAmounts", message: "m", minimumTotalInCents: -1, debtId: 7 }])).toEqual([
+            { field: "debtAmounts", message: "m" },
+        ]);
+    });
+
     it("descarta un categoryId o un count mal formados sin perder el detalle", () => {
         expect(detailsOf([{ field: "name", message: "m", categoryId: 4, count: -1 }])).toEqual([
             { field: "name", message: "m" },

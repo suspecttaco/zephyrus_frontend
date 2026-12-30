@@ -121,6 +121,7 @@ describe("statusMeta y buildCreateBody", () => {
                 total: "3,000.00",
                 installments: 6,
                 postedDate: "",
+                category: "",
             },
             "2026-12-15",
             true,
@@ -133,6 +134,12 @@ describe("statusMeta y buildCreateBody", () => {
             monthlyPaymentInCents: 50_000,
         });
         expect(Object.keys(body)).toHaveLength(5);
+    });
+
+    it("la categoría elegida viaja y la vacía se omite", () => {
+        const value = { accountId: "a1", description: "X", total: "600", installments: 6, postedDate: "" };
+        expect(buildCreateBody({ ...value, category: "RENT" }, "2026-12-15", false).category).toBe("RENT");
+        expect("category" in buildCreateBody({ ...value, category: "" }, "2026-12-15", false)).toBe(false);
     });
 });
 
@@ -150,7 +157,7 @@ describe("origen desde la tarjeta y colores de estado", () => {
 });
 
 describe("fecha de asiento", () => {
-    const value = { accountId: "a1", description: "X", total: "600", installments: 6, postedDate: "" };
+    const value = { accountId: "a1", description: "X", total: "600", installments: 6, postedDate: "", category: "" };
 
     it.each([
         ["", true, undefined],

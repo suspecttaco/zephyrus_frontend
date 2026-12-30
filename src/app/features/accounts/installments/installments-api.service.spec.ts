@@ -77,6 +77,13 @@ describe("InstallmentsApi", () => {
         expect(http.expectOne(`${BASE}/${PURCHASE_ID}/adelantar`).request.body).toEqual({ amountInCents: 60_000 });
     });
 
+    it("edit envía PATCH con solo los campos cambiados", () => {
+        const { api, http } = setup();
+        api.edit(PURCHASE_ID, { category: null }).subscribe();
+        const req = http.expectOne(`${BASE}/${PURCHASE_ID}`);
+        expect([req.request.method, req.request.body]).toEqual(["PATCH", { category: null }]);
+    });
+
     it("la simulación del alta y las dos operaciones de asiento usan su ruta, verbo y cuerpo", () => {
         const { api, http } = setup();
         const body = {

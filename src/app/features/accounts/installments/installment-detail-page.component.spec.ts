@@ -5,7 +5,13 @@ import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
+import { realCategories } from "@app/testing/categories-stub";
 import { AuthService, type GlobalRole } from "@app/core/auth";
+import { category, categoryList, ownCategoryId, personalCategories } from "@app/core/categories/categories-testing";
+import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
+import { LIVE_COALESCE_MS, RealtimeClient, type RealtimeMessage } from "@app/core/realtime";
+import { ModalOutcome } from "@app/shared";
+import { Subject } from "rxjs";
 import { ConfirmDialogService, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { query, queryButton } from "@app/testing/dom";
 import { creditAccount } from "../account-fixtures";
@@ -23,6 +29,9 @@ import type { InstallmentPurchase } from "./installment-model";
 
 const API = "/api/v1";
 const CARD = creditAccount({ id: CARD_ID, name: "Oro", cutOffDay: 15 });
+const ARCHIVED_ID = ownCategoryId(1);
+const CATEGORIES_URL = `${API}/categorias`;
+const PERSONAL = categoryList([...personalCategories(), category(ARCHIVED_ID, "Vieja", { archived: true })]);
 
 async function settle(fixture: ComponentFixture<unknown>) {
     for (let i = 0; i < 12; i++) {
@@ -35,8 +44,11 @@ async function open(
     role: GlobalRole = "MEMBER",
     clock = { now: "2026-12-06T18:00:00Z", zone: "America/Mexico_City" },
     state?: object,
+    categories: "ready" | "pending" = "ready",
 ) {
     const confirm = vi.fn().mockResolvedValue(true);
+    const messages$ = new Subject<RealtimeMessage>();
+    const resynced$ = new Subject<void>();
     TestBed.configureTestingModule({
         providers: [
             provideRouter([
@@ -47,12 +59,17 @@ async function open(
             ]),
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
-            { provide: AuthService, useValue: { status: signal("authenticated"), role: signal(role) } },
+            {
+                provide: AuthService,
+                useValue: { status: signal("authenticated"), role: signal(role), user: signal({ id: "u1" }) },
+            },
+            { provide: RealtimeClient, useValue: { messages$, resynced$ } },
             { provide: ConfirmDialogService, useValue: { confirm } },
             { provide: NOW, useValue: () => new Date(clock.now) },
             { provide: TIME_ZONE, useValue: clock.zone },
         ],
     });
+    realCategories();
     const harness = await RouterTestingHarness.create();
     const http = TestBed.inject(HttpTestingController);
     document.body.append(harness.fixture.nativeElement as HTMLElement);
@@ -62,8 +79,14 @@ async function open(
         await TestBed.inject(Router).navigateByUrl(`/tarjetas/${PURCHASE_ID}`, { state });
     }
     await settle(harness.fixture);
+    if (categories === "ready") {
+        http.expectOne(CATEGORIES_URL).flush(PERSONAL);
+        await settle(harness.fixture);
+    }
     const el = harness.fixture.nativeElement as HTMLElement;
     const view = {
+        messages$,
+        resynced$,
         harness,
         fixture: harness.fixture,
         http,
@@ -539,5 +562,189 @@ describe("InstallmentDetailPageComponent: fecha de asiento", () => {
         expect(view.text()).toContain("Algo salió mal de nuestro lado.");
         await click(view, "review-posting");
         view.http.expectOne(PREVIEW);
+    });
+});
+
+describe("InstallmentDetailPageComponent: categoría y edición", () => {
+    const BASE = `${API}/compras-plazos/${PURCHASE_ID}`;
+    const categoryLine = (el: HTMLElement) =>
+        el.querySelector("[data-testid='purchase-category'] span:last-child")?.textContent.trim() ?? null;
+
+    it.each([
+        ["GROCERIES", "Supermercado"],
+        [ARCHIVED_ID, "Vieja (archivada)"],
+        [null, "Sin categoría"],
+        ["d0000000-0000-4000-8000-000000000999", null],
+    ])("categoría %s se muestra como %s", async (id, label) => {
+        const view = await open();
+        await view.load(purchase({ category: id }));
+        expect(categoryLine(view.el)).toBe(label);
+        expect(view.text()).not.toContain("d0000000");
+    });
+
+    it("con la categoría elegida pinta su icono", async () => {
+        const view = await open();
+        await view.load(purchase({ category: "RENT" }));
+        const line = query(view.el, "[data-testid='purchase-category']");
+        expect(line.querySelector("[aria-hidden='true']")?.textContent.trim()).toBe("home");
+    });
+
+    it("mientras no llega la lista no muestra nada de la categoría", async () => {
+        const view = await open("MEMBER", undefined, undefined, "pending");
+        await view.load(purchase({ category: "RENT" }));
+        expect(view.el.querySelector("[data-testid='purchase-category']")).toBeNull();
+        view.http.expectOne(CATEGORIES_URL).flush(PERSONAL);
+        await settle(view.fixture);
+        expect(categoryLine(view.el)).toBe("Renta");
+    });
+
+    it.each([
+        ["activa", purchase()],
+        ["liquidada", settledPurchase()],
+        ["cancelada", cancelledPurchase()],
+    ])("compra %s: quien puede escribir ve «Editar compra», que abre el modal", async (_name, current) => {
+        const view = await open();
+        await view.load(current);
+        const edit = query(view.el, "[data-testid='edit-purchase']");
+        expect(edit.textContent).toContain("Editar compra");
+        expect(edit.getAttribute("href")).toBe(`/tarjetas/${PURCHASE_ID}(modal:compras/${PURCHASE_ID}/editar)`);
+    });
+
+    it("un lector no ve «Editar compra»", async () => {
+        const view = await open("READER");
+        await view.load(purchase());
+        expect(view.el.querySelector("[data-testid='edit-purchase']")).toBeNull();
+    });
+
+    async function eventRound(view: Awaited<ReturnType<typeof open>>, emit: () => void) {
+        vi.useFakeTimers();
+        emit();
+        vi.advanceTimersByTime(LIVE_COALESCE_MS);
+        vi.useRealTimers();
+        await settle(view.fixture);
+    }
+
+    it.each(["installmentUpdated", "installmentRescheduled"] as const)(
+        "%s relee la compra sin esqueleto y actualiza las cifras",
+        async (name) => {
+            const view = await open();
+            await view.load(purchase());
+            await eventRound(view, () => {
+                view.messages$.next(REAL_MESSAGES[name]);
+            });
+            expect(view.el.querySelector("zx-installment-detail-skeleton")).toBeNull();
+            view.http.expectOne(BASE).flush(purchase({ description: "Lavadora" }));
+            await settle(view.fixture);
+            expect(query(view.el, "h1").textContent.trim()).toBe("Lavadora");
+            view.http.expectOne(`${API}/cuentas/${CARD_ID}`).flush(CARD);
+            expect(view.toasts()).toEqual([]);
+        },
+    );
+
+    it("sin cambios la relectura no descarta el panel abierto ni su revisión", async () => {
+        const view = await open();
+        await view.load(purchase());
+        query(view.el, "[data-testid='change-posting']").click();
+        await settle(view.fixture);
+        await eventRound(view, () => {
+            view.resynced$.next();
+        });
+        view.http.expectOne(BASE).flush(purchase());
+        await settle(view.fixture);
+        expect(view.el.querySelector("zx-posting-date-panel form")).not.toBeNull();
+        view.http.expectNone(`${API}/cuentas/${CARD_ID}`);
+    });
+
+    it("al guardar desde el modal relee la compra", async () => {
+        const view = await open();
+        await view.load(purchase());
+        TestBed.inject(ModalOutcome).emit({ type: "purchase-updated", id: PURCHASE_ID });
+        view.http.expectOne(BASE).flush(purchase({ category: "RENT" }));
+        await settle(view.fixture);
+        expect(categoryLine(view.el)).toBe("Renta");
+        view.http.expectOne(`${API}/cuentas/${CARD_ID}`).flush(CARD);
+    });
+
+    it("si la relectura responde 404 muestra que ya no existe", async () => {
+        const view = await open();
+        await view.load(purchase());
+        await eventRound(view, () => {
+            view.messages$.next(REAL_MESSAGES.installmentUpdated);
+        });
+        view.http
+            .expectOne(BASE)
+            .flush({ error: { code: "not_found", message: "x" } }, { status: 404, statusText: "e" });
+        await settle(view.fixture);
+        expect(view.el.querySelector("zx-error-state")).not.toBeNull();
+    });
+
+    it.each([
+        ["simular", "review-posting", `${BASE}/fecha-asiento/simular`],
+        ["guardar", "save-posting", `${BASE}/fecha-asiento`],
+    ])("un 422 category_archived al %s la fecha lo explica y enlaza a «Editar compra»", async (_name, step, url) => {
+        const view = await open();
+        await view.load(purchase({ paidInstallments: 1, nextChargeDate: "2027-01-15" }));
+        query(view.el, "[data-testid='change-posting']").click();
+        await settle(view.fixture);
+        const input = query(view.el, "zx-posting-date-panel input") as HTMLInputElement;
+        input.value = "2026-12-20";
+        input.dispatchEvent(new Event("input"));
+        await settle(view.fixture);
+        query(view.el, "[data-testid='review-posting']").click();
+        await settle(view.fixture);
+        if (step === "save-posting") {
+            view.http.expectOne(`${BASE}/fecha-asiento/simular`).flush({
+                purchase: purchase(),
+                changes: { moved: [], removed: [], created: [] },
+                warnings: [],
+                balanceInFavorInCents: 0,
+            });
+            await settle(view.fixture);
+            query(view.el, "[data-testid='save-posting']").click();
+            await settle(view.fixture);
+        }
+        view.http.expectOne(url).flush(
+            {
+                error: {
+                    code: "unprocessable_entity",
+                    message: "x",
+                    details: [{ field: "category", reason: "category_archived", message: "x" }],
+                },
+            },
+            { status: 422, statusText: "e" },
+        );
+        await settle(view.fixture);
+        expect(view.text()).toContain(
+            "La compra volvería a estar activa y su categoría está archivada. Cambia o quita la categoría en «Editar compra» y vuelve a intentarlo.",
+        );
+        expect(query(view.el, "[data-testid='edit-from-posting']").getAttribute("href")).toBe(
+            `/tarjetas/${PURCHASE_ID}(modal:compras/${PURCHASE_ID}/editar)`,
+        );
+        expect(view.el.querySelector("[data-testid='save-posting']")).toBeNull();
+    });
+
+    it("un 422 unknown_category de la fecha usa el texto de categoría", async () => {
+        const view = await open();
+        await view.load(purchase());
+        query(view.el, "[data-testid='change-posting']").click();
+        await settle(view.fixture);
+        const input = query(view.el, "zx-posting-date-panel input") as HTMLInputElement;
+        input.value = "2026-12-20";
+        input.dispatchEvent(new Event("input"));
+        await settle(view.fixture);
+        query(view.el, "[data-testid='review-posting']").click();
+        await settle(view.fixture);
+        view.http.expectOne(`${BASE}/fecha-asiento/simular`).flush(
+            {
+                error: {
+                    code: "unprocessable_entity",
+                    message: "x",
+                    details: [{ field: "category", reason: "unknown_category", message: "x" }],
+                },
+            },
+            { status: 422, statusText: "e" },
+        );
+        await settle(view.fixture);
+        expect(view.text()).toContain("La categoría ya no existe. Elige otra.");
     });
 });

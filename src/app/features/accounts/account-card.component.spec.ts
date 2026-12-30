@@ -309,3 +309,11 @@ describe("AccountCardComponent: crédito disponible negativo", () => {
         expect(query(el, "[role='progressbar']").getAttribute("aria-valuenow")).toBe("100");
     });
 });
+
+describe("AccountCardComponent: crédito negativo", () => {
+    it("muestra el disponible con signo y la barra no pasa de 100", () => {
+        const { el, text } = setup(creditAccount({ creditLimitInCents: 300_000, availableCreditInCents: -24_500 }));
+        expect(text()).toContain("-$245.00");
+        expect(query(el, "[role=\x27progressbar\x27]").getAttribute("aria-valuenow")).toBe("100");
+    });
+});

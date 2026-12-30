@@ -41,7 +41,7 @@ describe("zx-profile-categories (F69 R1, R3, R8, R12)", () => {
         const v = await open();
         expect(query(v.el, "section").getAttribute("aria-label")).toBe("Categorías personales");
         expect(query(v.el, "h2").textContent.trim()).toBe("Categorías");
-        expect(v.el.textContent).toContain("Las categorías de tus movimientos y pagos recurrentes.");
+        expect(v.el.textContent).toContain("Las categorías de tus movimientos, pagos recurrentes y compras a plazos.");
         expect(query(v.el, "[data-testid='total']").textContent.trim()).toBe("7 categorías");
         expect(v.names()).toEqual([
             "Supermercado",

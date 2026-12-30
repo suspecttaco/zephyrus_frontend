@@ -93,3 +93,12 @@ describe("InstallmentCardChoiceComponent: bloqueada", () => {
         expect(el.querySelector("button")).toBeNull();
     });
 });
+
+describe("InstallmentCardChoiceComponent: crédito negativo", () => {
+    it("muestra el disponible con su signo", () => {
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.cards = [creditAccount({ id: "a3", name: "Oro", availableCreditInCents: -24_500 })];
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).textContent).toContain("-$245.00");
+    });
+});

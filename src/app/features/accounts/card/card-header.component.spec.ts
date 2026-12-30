@@ -220,3 +220,21 @@ describe("CardHeaderComponent: crédito disponible negativo", () => {
         expect(query(el, "[data-testid='usage-track']").getAttribute("aria-valuenow")).toBe("100");
     });
 });
+
+describe("CardHeaderComponent: crédito negativo", () => {
+    it("muestra la cifra con signo, la nota en ambas tarjetas y la barra sigue dentro de 0 a 100", () => {
+        const { el } = render({ ...CARD, availableCreditInCents: -24_500 });
+        const note = "Sin crédito para gastos nuevos hasta que los cargos consuman lo reservado.";
+        expect(spacedText(el)).toContain("-$245.00");
+        expect([...el.querySelectorAll("[data-testid='no-credit']")].map((node) => node.textContent.trim())).toEqual([
+            note,
+            note,
+        ]);
+        expect(query(el, "[data-testid='usage-track']").getAttribute("aria-valuenow")).toBe("100");
+    });
+
+    it("con crédito en cero o más no hay nota", () => {
+        const { el } = render({ ...CARD, availableCreditInCents: 0 });
+        expect(el.querySelector("[data-testid='no-credit']")).toBeNull();
+    });
+});

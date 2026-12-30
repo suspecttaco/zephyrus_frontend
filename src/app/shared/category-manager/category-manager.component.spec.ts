@@ -430,8 +430,8 @@ describe("zx-category-manager: quitar y restaurar (F69 R6-R10, R30)", () => {
     it.each([
         ["household" as const, 2, "No se puede quitar: la usan 2 presupuestos vigentes o futuros."],
         ["household" as const, 1, "No se puede quitar: la usa 1 presupuesto vigente o futuro."],
-        ["personal" as const, 3, "No se puede quitar: la usan 3 pagos recurrentes activos."],
-        ["personal" as const, 1, "No se puede quitar: la usa 1 pago recurrente activo."],
+        ["personal" as const, 3, "No se puede quitar: la usan 3 pagos recurrentes o compras a plazos activos."],
+        ["personal" as const, 1, "No se puede quitar: la usa 1 pago recurrente o compra a plazos activa."],
     ])("category_in_use en el ámbito %s con %i", async (kind, count, message) => {
         const env = await open({ scope: kind === "household" ? HOME : PERSONAL });
         const request = await remove(env);

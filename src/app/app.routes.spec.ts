@@ -646,7 +646,11 @@ describe("app.routes", () => {
             const aux = (routes.find((route) => route.path === "")?.children ?? []).filter(
                 (route) => route.outlet === "modal" && route.path?.includes("compra") === true,
             );
-            expect(aux.map((route) => route.path)).toEqual(["tarjeta/:id/nueva-compra", "compras/nueva"]);
+            expect(aux.map((route) => route.path)).toEqual([
+                "tarjeta/:id/nueva-compra",
+                "compras/nueva",
+                "compras/:id/editar",
+            ]);
             for (const route of aux) {
                 expect(route.canActivate).toEqual([writeAccessGuard]);
                 expect(route.canDeactivate).toEqual([modalLeaveGuard]);

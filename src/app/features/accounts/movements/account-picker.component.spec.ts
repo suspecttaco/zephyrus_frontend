@@ -176,3 +176,12 @@ describe("AccountPickerComponent", () => {
         expect(document.activeElement).toBe(radios[1]);
     });
 });
+
+describe("AccountPickerComponent: crédito negativo", () => {
+    it("muestra el disponible de la tarjeta con su signo", () => {
+        const fixture = TestBed.createComponent(HostComponent);
+        fixture.componentInstance.accounts.set([DEBIT, { ...CREDIT, availableCreditInCents: -24_500 }]);
+        fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).textContent).toContain("-$245.00");
+    });
+});

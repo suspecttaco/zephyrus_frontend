@@ -275,3 +275,11 @@ describe("DashboardCreditCardRowComponent: crédito disponible negativo", () => 
         expect(spacedText(query(v.el, "[data-testid='card-available']"))).toBe("-$500.00 disp.");
     });
 });
+
+describe("DashboardCreditCardRowComponent: crédito negativo", () => {
+    it("muestra el disponible con signo y no pasa del 100 %", () => {
+        const v = setup(visa({ availableCreditInCents: -24_500 }), null);
+        expect(spacedText(query(v.el, "[data-testid='card-available']"))).toBe("-$245.00 disp.");
+        expect(v.text()).toContain("(100%)");
+    });
+});

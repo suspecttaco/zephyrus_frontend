@@ -5,7 +5,9 @@ import { signal, type WritableSignal } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { convertToParamMap, provideRouter } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
+import { realCategories } from "@app/testing/categories-stub";
 import { AuthService } from "@app/core/auth";
+import { category, categoryList, ownCategoryId, personalCategories } from "@app/core/categories/categories-testing";
 import { ModalSession, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { query, queryButton, queryInput } from "@app/testing/dom";
 import { account, creditAccount } from "../account-fixtures";
@@ -19,6 +21,9 @@ const NOMINA = account({ id: "a1", name: "Nómina" });
 
 const ACCOUNTS_URL = "/api/v1/cuentas";
 const POST_URL = "/api/v1/compras-plazos";
+const CATEGORIES_URL = "/api/v1/categorias";
+const ARCHIVED = category(ownCategoryId(1), "Vieja", { archived: true });
+const PERSONAL = categoryList([...personalCategories(), ARCHIVED]);
 
 async function settle(fixture: ComponentFixture<unknown>) {
     for (let i = 0; i < 12; i++) {
@@ -35,6 +40,7 @@ const failure = (status: number, code: string, details?: unknown[]) => ({
 async function open(
     params: Record<string, string> = {},
     accounts: Account[] | "pending" | "error" = [NOMINA, ORO, AZUL],
+    categories: "ready" | "error" = "ready",
 ) {
     const requestClose = vi.fn().mockResolvedValue(undefined);
     const complete = vi.fn().mockResolvedValue(undefined);
@@ -44,12 +50,16 @@ async function open(
             provideRouter([]),
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
-            { provide: AuthService, useValue: { status: signal("authenticated"), role: signal("MEMBER") } },
+            {
+                provide: AuthService,
+                useValue: { status: signal("authenticated"), role: signal("MEMBER"), user: signal({ id: "u1" }) },
+            },
             { provide: DIALOG_DATA, useValue: { session } },
             { provide: NOW, useValue: () => new Date("2026-12-15T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
         ],
     });
+    realCategories();
     const fixture = TestBed.createComponent(InstallmentFormDialogComponent);
     document.body.append(fixture.nativeElement as HTMLElement);
     fixture.detectChanges();
@@ -59,6 +69,13 @@ async function open(
         http.expectOne(ACCOUNTS_URL).flush(err.body, err.init);
     } else if (accounts !== "pending") {
         http.expectOne(ACCOUNTS_URL).flush(accounts);
+    }
+    const listed = http.expectOne(CATEGORIES_URL);
+    if (categories === "error") {
+        const err = failure(500, "internal_server_error");
+        listed.flush(err.body, err.init);
+    } else {
+        listed.flush(PERSONAL);
     }
     await settle(fixture);
     const el = fixture.nativeElement as HTMLElement;
@@ -795,5 +812,108 @@ describe("InstallmentFormDialogComponent: crédito disponible negativo", () => {
         expect(view.cards()[0]?.textContent).toContain("-$500.00");
         view.fill("10", "X");
         expect(view.summary()).toContain("Esta compra excede tu crédito disponible actual.");
+    });
+});
+
+describe("InstallmentFormDialogComponent: categoría", () => {
+    const PREVIEW_URL = `${POST_URL}/simular`;
+    const select = (view: Awaited<ReturnType<typeof open>>) =>
+        query(view.el, "[data-testid='category-row'] select") as HTMLSelectElement;
+    const pick = (view: Awaited<ReturnType<typeof open>>, value: string) => {
+        const control = select(view);
+        control.value = value;
+        control.dispatchEvent(new Event("change"));
+        view.fixture.detectChanges();
+    };
+
+    it("ofrece «Sin categoría» y las personales activas, sin la archivada", async () => {
+        const view = await open();
+        const options = [...select(view).options].map((option) => option.textContent.trim());
+        expect(options).toEqual([
+            "Sin categoría",
+            "Supermercado",
+            "Renta",
+            "Transporte",
+            "Servicios",
+            "Entretenimiento",
+            "Otro",
+        ]);
+        expect(select(view).value).toBe("");
+    });
+
+    it("envía `category` solo si se eligió una", async () => {
+        const view = await open({ id: "a3" });
+        view.fill();
+        pick(view, "GROCERIES");
+        const pending = view.send();
+        const request = view.http.expectOne(POST_URL);
+        expect(request.request.body).toMatchObject({ category: "GROCERIES" });
+        request.flush(purchase(), { status: 201, statusText: "Created" });
+        await pending;
+    });
+
+    it("la elección cuenta como cambio sin guardar", async () => {
+        const view = await open({ id: "a3" });
+        expect(view.fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+        pick(view, "RENT");
+        expect(view.fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+    });
+
+    it("si la lista no carga avisa, permite reintentar y registra sin categoría", async () => {
+        const view = await open({ id: "a3" }, [NOMINA, ORO], "error");
+        const notice = query(view.el, "[data-testid='categories-error']");
+        expect(notice.textContent).toContain("No pudimos cargar las categorías.");
+        view.fill();
+        const pending = view.send();
+        const request = view.http.expectOne(POST_URL);
+        expect("category" in (request.request.body as object)).toBe(false);
+        request.flush(purchase(), { status: 201, statusText: "Created" });
+        await pending;
+        queryButton(view.el, "[data-testid='categories-error'] button").click();
+        view.http.expectOne(CATEGORIES_URL).flush(PERSONAL);
+        await settle(view.fixture);
+        expect(select(view)).toBeTruthy();
+    });
+
+    it.each([
+        ["unknown_category", "La categoría ya no existe. Elige otra."],
+        ["category_archived", "Esa categoría está archivada. Elige otra."],
+    ])("422 %s en el alta vacía el campo, lo explica y conserva lo escrito", async (reason, text) => {
+        const view = await open({ id: "a3" });
+        view.fill();
+        pick(view, "RENT");
+        void view.send();
+        await settle(view.fixture);
+        const err = failure(422, "unprocessable_entity", [{ field: "category", reason, message: "x" }]);
+        view.http.expectOne(POST_URL).flush(err.body, err.init);
+        await settle(view.fixture);
+        view.http.expectOne(CATEGORIES_URL).flush(PERSONAL);
+        await settle(view.fixture);
+        expect(select(view).value).toBe("");
+        expect(view.text()).toContain(text);
+        expect(view.formError()).toBeNull();
+        expect(view.control("Descripción").value).toBe("Refrigerador");
+        view.http.expectNone(ACCOUNTS_URL);
+    });
+
+    it("la simulación envía la categoría y su 422 marca el campo sin registrar", async () => {
+        const view = await open({}, [creditAccount({ id: "a3", name: "Oro", cutOffDay: 15 })]);
+        view.fill();
+        pick(view, "RENT");
+        view.type("Fecha de asiento", "2026-12-01");
+        void view.send();
+        await settle(view.fixture);
+        const request = view.http.expectOne(PREVIEW_URL);
+        expect(request.request.body).toMatchObject({ category: "RENT" });
+        const err = failure(422, "unprocessable_entity", [
+            { field: "category", reason: "category_archived", message: "x" },
+        ]);
+        request.flush(err.body, err.init);
+        await settle(view.fixture);
+        view.http.expectOne(CATEGORIES_URL).flush(PERSONAL);
+        await settle(view.fixture);
+        expect(select(view).value).toBe("");
+        expect(view.text()).toContain("Esa categoría está archivada. Elige otra.");
+        view.http.expectNone(POST_URL);
     });
 });
