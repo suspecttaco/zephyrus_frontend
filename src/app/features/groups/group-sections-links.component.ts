@@ -52,7 +52,13 @@ export const SECTION_LINKS: readonly SectionLink[] = [
         path: "/actividad",
         carries: "active",
     },
-    { testId: "view-reports", icon: "bar_chart", label: GROUP_TEXTS.viewReports, path: "/reportes", carries: "active" },
+    {
+        testId: "view-reports",
+        icon: "bar_chart",
+        label: GROUP_TEXTS.viewReports,
+        path: "/reportes-hogar",
+        carries: "active",
+    },
 ];
 
 @Component({

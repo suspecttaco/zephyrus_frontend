@@ -10,6 +10,9 @@ const PRIMARY =
 const SECONDARY =
     "inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full border border-outline-variant bg-surface px-gutter-md py-gutter-sm font-label text-label-lg text-on-surface transition-colors duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
+const REPORTS_PILL =
+    "inline-flex min-h-9 items-center gap-gutter-xs whitespace-nowrap rounded-full border border-outline-variant bg-surface px-gutter-sm font-label text-label-md text-on-surface transition duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary max-md:hidden";
+
 @Component({
     selector: "zx-movements-opening",
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,44 +40,52 @@ const SECONDARY =
                         {{ texts.unifiedSubtitle }}
                     </p>
                 </div>
-                @if (canWrite()) {
-                    @if (tab() === "movimientos") {
-                        <div class="flex shrink-0 flex-wrap items-center gap-gutter-sm max-md:hidden">
-                            <a
-                                [class]="primary"
-                                [routerLink]="registerLink"
-                                [relativeTo]="null"
-                                queryParamsHandling="preserve"
-                                data-testid="register-movement"
-                            >
-                                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-                                {{ texts.register }}
-                            </a>
-                            <a
-                                [class]="secondary"
-                                [routerLink]="transferLink"
-                                [relativeTo]="null"
-                                queryParamsHandling="preserve"
-                                data-testid="transfer-movement"
-                            >
-                                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">swap_horiz</span>
-                                {{ texts.transfer }}
-                            </a>
-                        </div>
-                    } @else {
-                        <div class="flex shrink-0 flex-wrap items-center gap-gutter-sm">
-                            <zx-create-link
-                                [link]="purchaseLink"
-                                [linkClass]="primary + ' max-md:w-full max-md:justify-center'"
-                                [blockedBy]="purchasesLimit.blockedBy()"
-                                testId="new-purchase"
-                            >
-                                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-                                {{ texts.newInstallmentPurchase }}
-                            </zx-create-link>
-                        </div>
+                <div class="flex shrink-0 flex-wrap items-center gap-gutter-sm max-md:contents">
+                    <a [class]="reportsPill" routerLink="/reportes" data-testid="view-my-reports">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">bar_chart</span>
+                        {{ texts.viewReports }}
+                    </a>
+                    @if (canWrite()) {
+                        @if (tab() === "movimientos") {
+                            <div class="flex shrink-0 flex-wrap items-center gap-gutter-sm max-md:hidden">
+                                <a
+                                    [class]="primary"
+                                    [routerLink]="registerLink"
+                                    [relativeTo]="null"
+                                    queryParamsHandling="preserve"
+                                    data-testid="register-movement"
+                                >
+                                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                                    {{ texts.register }}
+                                </a>
+                                <a
+                                    [class]="secondary"
+                                    [routerLink]="transferLink"
+                                    [relativeTo]="null"
+                                    queryParamsHandling="preserve"
+                                    data-testid="transfer-movement"
+                                >
+                                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true"
+                                        >swap_horiz</span
+                                    >
+                                    {{ texts.transfer }}
+                                </a>
+                            </div>
+                        } @else {
+                            <div class="flex shrink-0 flex-wrap items-center gap-gutter-sm">
+                                <zx-create-link
+                                    [link]="purchaseLink"
+                                    [linkClass]="primary + ' max-md:w-full max-md:justify-center'"
+                                    [blockedBy]="purchasesLimit.blockedBy()"
+                                    testId="new-purchase"
+                                >
+                                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                                    {{ texts.newInstallmentPurchase }}
+                                </zx-create-link>
+                            </div>
+                        }
                     }
-                }
+                </div>
             </div>
             <ng-content />
         </section>
@@ -88,6 +99,7 @@ export class MovementsOpeningComponent {
     protected readonly texts = MOVEMENT_TEXTS;
     protected readonly primary = PRIMARY;
     protected readonly secondary = SECONDARY;
+    protected readonly reportsPill = REPORTS_PILL;
     protected readonly registerLink = modalLink("movimiento", "nuevo");
     protected readonly transferLink = modalLink("movimiento", "nuevo", { tipo: "TRANSFERENCIA" });
     protected readonly purchaseLink = modalLink("compras", "nueva");

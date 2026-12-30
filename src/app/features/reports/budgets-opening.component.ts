@@ -56,7 +56,7 @@ export class BudgetsOpeningComponent {
     protected readonly texts = REPORTS_TEXTS;
     protected readonly tabs: readonly SectionTab[] = [
         { key: "budgets", label: REPORTS_TEXTS.frame.tabBudgets, path: "/presupuestos" },
-        { key: "reports", label: REPORTS_TEXTS.frame.tabReports, path: "/reportes" },
+        { key: "reports", label: REPORTS_TEXTS.frame.tabReports, path: "/reportes-hogar" },
     ];
     protected readonly kicker = computed(() => {
         const name = this.active.active()?.name;

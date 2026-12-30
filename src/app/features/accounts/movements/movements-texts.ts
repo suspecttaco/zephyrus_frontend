@@ -84,6 +84,7 @@ export const MOVEMENT_TEXTS = {
     transferGlobalOf: (amount: string, from: string, to: string) => `Transferencia de ${amount} de ${from} a ${to}`,
     createAccountFirst: "Primero crea una cuenta",
 
+    viewReports: "Ver reportes",
     unifiedTitle: "Movimientos y compras a plazos",
     unifiedSubtitle:
         "Consulta tus ingresos, egresos y transferencias, o revisa todas tus compras a meses sin intereses en todas tus tarjetas.",

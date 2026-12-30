@@ -99,6 +99,14 @@ const QUERY_FIELDS = ["q"];
                     <p class="m-0 font-body text-body-md text-on-surface-variant text-pretty">
                         {{ texts.allSubtitle }}
                     </p>
+                    <a
+                        class="inline-flex min-h-9 items-center gap-gutter-xs self-start rounded-full border border-outline-variant bg-surface px-gutter-sm font-label text-label-md text-on-surface transition duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary max-md:hidden"
+                        routerLink="/reportes"
+                        data-testid="view-my-reports"
+                    >
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">bar_chart</span>
+                        {{ texts.viewReports }}
+                    </a>
                 </section>
                 <section
                     aria-labelledby="empty-movements-title"

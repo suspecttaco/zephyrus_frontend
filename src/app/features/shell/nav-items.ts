@@ -130,8 +130,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     {
         id: "reports",
         path: "reportes",
-        label: "Reportes",
+        label: "Mis reportes",
         icon: "bar_chart",
+        zone: "sheet",
+        sheet: true,
+    },
+    {
+        id: "household-reports",
+        path: "reportes-hogar",
+        label: "Reportes del hogar",
+        icon: "leaderboard",
         zone: "seguimiento",
         sheet: true,
     },
