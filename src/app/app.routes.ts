@@ -187,6 +187,10 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/reports/reports.routes"),
             },
             {
+                path: "reportes-hogar",
+                loadChildren: () => import("@app/features/reports/household-reports.routes"),
+            },
+            {
                 path: "categorias",
                 loadChildren: () => import("@app/features/groups/categories/legacy-categories.routes"),
             },

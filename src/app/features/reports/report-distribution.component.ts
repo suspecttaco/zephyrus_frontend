@@ -11,23 +11,15 @@ import {
 } from "@app/shared";
 import { ReportBlockComponent } from "./report-block.component";
 import { StatComponent } from "./report-stat.component";
-import { ReportTableComponent, type TableColumn } from "./report-table.component";
 import { formatPercent } from "./reports-format";
 import type { DistributionReport } from "./reports-model";
-import { moneyFormatter, movementSeries, personOf } from "./reports-presenters";
+import { moneyFormatter, personOf } from "./reports-presenters";
 import { REPORTS_TEXTS } from "./reports-texts";
 
 @Component({
     selector: "zx-report-distribution",
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
-        ColumnChartComponent,
-        DonutChartComponent,
-        EmptyStateComponent,
-        ReportBlockComponent,
-        ReportTableComponent,
-        StatComponent,
-    ],
+    imports: [ColumnChartComponent, DonutChartComponent, EmptyStateComponent, ReportBlockComponent, StatComponent],
     host: { class: "block" },
     template: `
         <zx-report-block [state]="state()" (retry)="retry.emit()">
@@ -66,33 +58,6 @@ import { REPORTS_TEXTS } from "./reports-texts";
                         />
                     }
                 </section>
-
-                @if (report.personal.totalInCents > 0) {
-                    <section
-                        class="flex flex-col gap-gutter-md rounded-lg border border-outline-variant bg-surface p-gutter-lg"
-                        aria-labelledby="dist-personal"
-                        data-testid="dist-personal"
-                    >
-                        <h2 id="dist-personal" class="m-0 font-headline text-title-lg text-on-surface">
-                            {{ reports.yours }}
-                        </h2>
-                        <p class="m-0 text-body-md text-on-surface-variant" data-testid="category-note">
-                            {{ texts.categoryNote }}
-                        </p>
-                        <zx-report-table
-                            [sub]="true"
-                            [caption]="texts.ownAccounts"
-                            [columns]="accountColumns"
-                            [rows]="accountRows(report)"
-                        />
-                        <zx-donut-chart
-                            [title]="texts.ownCategories"
-                            [series]="ownCategorySeries(report)"
-                            [valueFormatter]="format"
-                            [center]="money(report.personal.totalInCents)"
-                        />
-                    </section>
-                }
             }
         </zx-report-block>
     `,
@@ -105,15 +70,8 @@ export class ReportDistributionComponent {
     readonly retry = output();
 
     protected readonly texts = REPORTS_TEXTS.distribution;
-    protected readonly reports = REPORTS_TEXTS.reports;
     protected readonly format = moneyFormatter;
     protected readonly me = computed(() => this.auth.user()?.id ?? null);
-    protected readonly accountColumns: TableColumn[] = [
-        { label: REPORTS_TEXTS.distribution.account },
-        { label: "Monto", align: "right" },
-        { label: "Porcentaje", align: "right" },
-    ];
-
     protected money(cents: number): string {
         return formatMoney(cents);
     }
@@ -142,18 +100,6 @@ export class ReportDistributionComponent {
             displayValue: formatMoney(row.paidInCents),
             detail: formatMoney(row.owedInCents),
         }));
-    }
-
-    protected ownCategorySeries(report: DistributionReport): ChartSeries[] {
-        return movementSeries(report.personal.byCategory);
-    }
-
-    protected accountRows(report: DistributionReport): string[][] {
-        return report.personal.byAccount.map((row) => [
-            row.name,
-            formatMoney(row.totalInCents),
-            formatPercent(row.percent),
-        ]);
     }
 
     private nameOf(name: string): string {

@@ -7,6 +7,8 @@ import type {
     BudgetReport,
     BudgetReportRow,
     DistributionReport,
+    PersonalBalanceReport,
+    PersonalDistributionReport,
     MonthlyReport,
 } from "./reports-model";
 
@@ -177,6 +179,18 @@ export const emptyPersonal = (): BalanceReport["personal"] => ({
     receivableDueNowInCents: 0,
     cashLoanReceivableInCents: 0,
 });
+
+export function personalBalanceReport(patch: Partial<PersonalBalanceReport["personal"]> = {}): PersonalBalanceReport {
+    const base = balanceReport({ personal: patch });
+    return { asOf: base.asOf, personal: base.personal };
+}
+
+export function personalDistributionReport(
+    patch: Partial<PersonalDistributionReport["personal"]> = {},
+): PersonalDistributionReport {
+    const base = distributionReport({ personal: patch });
+    return { period: base.period, personal: base.personal };
+}
 
 export function distributionReport(
     patch: {

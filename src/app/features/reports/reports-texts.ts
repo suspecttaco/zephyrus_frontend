@@ -10,7 +10,8 @@ function plural(count: number, one: string, many: string): string {
 export const REPORTS_TEXTS = {
     routeTitles: {
         budgets: "Presupuestos · Zaldeo",
-        reports: "Reportes · Zaldeo",
+        reports: "Mis reportes · Zaldeo",
+        householdReports: "Reportes del hogar · Zaldeo",
     },
     working: "Procesando…",
     you: "Tú",
@@ -26,11 +27,13 @@ export const REPORTS_TEXTS = {
     frame: {
         budgetsTitle: "Presupuestos",
         budgetsHelp: "Lo que el hogar planea gastar por categoría y cuánto lleva consumido.",
-        reportsTitle: "Reportes",
-        reportsHelp: "Cifras del hogar y las tuyas, con gráficas y exportación del informe.",
+        myReportsTitle: "Mis reportes",
+        myReportsHelp: "Cifras de tus cuentas. Solo tú las ves.",
+        householdReportsTitle: "Reportes del hogar",
+        householdReportsHelp: "Cifras del hogar, con gráficas y exportación del informe.",
         tabsLabel: "Vistas de presupuestos y reportes",
         tabBudgets: "Presupuestos",
-        tabReports: "Reportes",
+        tabReports: "Reportes del hogar",
         registerBudget: "Nuevo presupuesto",
         readOnlyNote: "Tu rol en este hogar es de solo lectura.",
         noHouseTitle: "Todavía no tienes un hogar",
@@ -124,8 +127,6 @@ export const REPORTS_TEXTS = {
         effectivePeriod: (label: string) => `Periodo: ${label}`,
         invalidPeriod: "Ese periodo no es válido.",
         onlyYou: "Solo tú ves esto: son tus cuentas.",
-        yours: "Tuyo (solo tú lo ves)",
-        ofHousehold: "Del hogar",
         noHouseReports: "Elige o crea un hogar para ver los reportes del hogar.",
     },
 
@@ -148,10 +149,7 @@ export const REPORTS_TEXTS = {
         type: "Tipo",
         incomeShort: "Ingresos",
         expensesShort: "Gastos",
-        byPerson: "Por persona",
         person: "Persona",
-        paid: "Pagó",
-        owed: "Le correspondía",
         cardPaymentsBy: "Abonos por tarjeta",
         payments: (count: number) => plural(count, "abono", "abonos"),
         cards: "Tarjetas",
@@ -167,6 +165,7 @@ export const REPORTS_TEXTS = {
     },
 
     balance: {
+        household: "Balance del hogar",
         expenseCount: "Gastos del periodo",
         expensesOf: (count: number) => plural(count, "gasto", "gastos"),
         totalOwed: "Total que se debe entre miembros",
@@ -203,10 +202,12 @@ export const REPORTS_TEXTS = {
         owed: "Le correspondía",
         empty: "No hay gastos del hogar en este periodo.",
         emptyMessage: "Cuando se registren gastos del hogar en este periodo, verás aquí cómo se reparten.",
+        own: "Tus gastos",
+        ownEmpty: "No tienes gastos en este periodo.",
         ownAccounts: "Tus gastos por cuenta",
         ownCategories: "Tus gastos por categoría",
         account: "Cuenta",
-        categoryNote: "«Tuyo» usa tus categorías personales, que no son las del hogar.",
+        categoryNote: "Usa tus categorías personales, que no son las del hogar.",
     },
 
     analytics: {

@@ -1,6 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from "@angular/core";
-import { AuthService } from "@app/core/auth";
-import { MemberDirectory } from "@app/core/groups";
+import { ChangeDetectionStrategy, Component, input, output } from "@angular/core";
 import { EmptyStateComponent, formatMoney, type BlockState } from "@app/shared";
 import { CategoryBarsComponent } from "./category-bars.component";
 import { ReportBlockComponent } from "./report-block.component";
@@ -8,7 +6,7 @@ import { StatComponent, type StatTone } from "./report-stat.component";
 import { ReportTableComponent, type TableColumn } from "./report-table.component";
 import { ACCOUNT_TYPE_LABELS } from "./reports-format";
 import type { MonthlyReport } from "./reports-model";
-import { movementSeries, personOf } from "./reports-presenters";
+import { movementSeries } from "./reports-presenters";
 import { REPORTS_TEXTS } from "./reports-texts";
 
 @Component({
@@ -125,19 +123,6 @@ import { REPORTS_TEXTS } from "./reports-texts";
                         </section>
                     }
 
-                    @if (withHousehold() && report.byPerson.length > 0) {
-                        <section
-                            class="rounded-lg border border-outline-variant bg-surface p-gutter-lg"
-                            [attr.aria-label]="texts.byPerson"
-                        >
-                            <zx-report-table
-                                [caption]="texts.byPerson"
-                                [columns]="personColumns"
-                                [rows]="personRows(report)"
-                            />
-                        </section>
-                    }
-
                     @if (report.cardPayments.payments.length > 0) {
                         <section
                             class="rounded-lg border border-outline-variant bg-surface p-gutter-lg"
@@ -172,16 +157,11 @@ import { REPORTS_TEXTS } from "./reports-texts";
     `,
 })
 export class ReportMonthlyComponent {
-    private readonly auth = inject(AuthService);
-    private readonly directory = inject(MemberDirectory);
-
     readonly state = input.required<BlockState<MonthlyReport>>();
-    readonly withHousehold = input(false);
     readonly retry = output();
 
     protected readonly texts = REPORTS_TEXTS.monthly;
     protected readonly reports = REPORTS_TEXTS.reports;
-    protected readonly me = computed(() => this.auth.user()?.id ?? null);
     protected readonly accountColumns: TableColumn[] = [
         { label: REPORTS_TEXTS.monthly.account },
         { label: REPORTS_TEXTS.monthly.type, muted: true },
@@ -191,11 +171,6 @@ export class ReportMonthlyComponent {
     protected readonly categoryColumns: TableColumn[] = [
         { label: REPORTS_TEXTS.monthly.categoryHeader },
         { label: REPORTS_TEXTS.monthly.amountHeader, align: "right" },
-    ];
-    protected readonly personColumns: TableColumn[] = [
-        { label: REPORTS_TEXTS.monthly.person },
-        { label: REPORTS_TEXTS.monthly.paid, align: "right" },
-        { label: REPORTS_TEXTS.monthly.owed, align: "right" },
     ];
     protected readonly paymentColumns: TableColumn[] = [
         { label: REPORTS_TEXTS.monthly.account },
@@ -244,14 +219,6 @@ export class ReportMonthlyComponent {
             ACCOUNT_TYPE_LABELS[account.type],
             formatMoney(account.incomeInCents),
             formatMoney(account.expensesInCents),
-        ]);
-    }
-
-    protected personRows(report: MonthlyReport): string[][] {
-        return report.byPerson.map((row) => [
-            personOf(row.userId, this.me(), this.directory).name,
-            formatMoney(row.paidInCents),
-            formatMoney(row.owedInCents),
         ]);
     }
 

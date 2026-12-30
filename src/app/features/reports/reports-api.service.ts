@@ -41,12 +41,18 @@ export class ReportsApi {
             .pipe(map((body) => body.data));
     }
 
-    // El reporte mensual solo admite `mes`; el hogar es opcional y solo añade el bloque «Por persona».
-    monthly(month: string, groupId: string | null) {
+    // Solo cuentas propias: sin `grupo` la respuesta no trae cifras de ningún hogar. Solo admite `mes`.
+    monthly(month: string) {
+        return this.api.get("/reportes/mensual", { params: { query: { mes: month } } }).pipe(map((body) => body.data));
+    }
+
+    personalBalance() {
+        return this.api.get("/reportes/personal/balance").pipe(map((body) => body.data));
+    }
+
+    personalDistribution(period: PeriodQuery) {
         return this.api
-            .get("/reportes/mensual", {
-                params: { query: { mes: month, ...(groupId === null ? {} : { grupo: groupId }) } },
-            })
+            .get("/reportes/personal/distribucion-gastos", { params: { query: { ...period } } })
             .pipe(map((body) => body.data));
     }
 

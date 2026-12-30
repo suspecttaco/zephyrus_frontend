@@ -18,6 +18,7 @@ import { ModalSession } from "@app/shared/modal/modal-session";
 import { query, spacedText } from "@app/testing/dom";
 import { BudgetFormDialogComponent } from "./budget-form-dialog.component";
 import { BUDGETS_ROUTES } from "./budgets.routes";
+import { HOUSEHOLD_REPORTS_ROUTES } from "./household-reports.routes";
 import { REPORTS_ROUTES } from "./reports.routes";
 
 export const API = "/api/v1";
@@ -31,6 +32,11 @@ export const REPORT_URLS = {
     balance: `${API}/reportes/balance`,
     distribucion: `${API}/reportes/distribucion-gastos`,
     analitica: `${API}/reportes/analitica`,
+} as const;
+export const PERSONAL_URLS = {
+    mensual: `${API}/reportes/mensual`,
+    balance: `${API}/reportes/personal/balance`,
+    distribucion: `${API}/reportes/personal/distribucion-gastos`,
 } as const;
 export const EXPORT_URL = (format: string) => `${API}/reportes/exportar/${format}`;
 
@@ -92,6 +98,7 @@ export async function setup(options: SetupOptions = {}) {
             provideRouter([
                 { path: "presupuestos", children: BUDGETS_ROUTES },
                 { path: "reportes", children: REPORTS_ROUTES },
+                { path: "reportes-hogar", children: HOUSEHOLD_REPORTS_ROUTES },
                 { path: "grupo", children: [] },
             ]),
             provideHttpClient(withInterceptors([recorder, errorInterceptor])),

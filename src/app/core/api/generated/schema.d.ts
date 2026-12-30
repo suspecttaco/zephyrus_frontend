@@ -2877,6 +2877,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reportes/personal/balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Balance patrimonial personal: cuentas, deudas y crédito del solicitante
+         * @description Sin parámetros: cualquier parámetro responde 400. `personal` es igual al de /reportes/balance. Solo las cuentas del solicitante; `assetsInCents` suma saldos DEBIT y CASH, `creditUsedInCents` la suma de max(saldo, 0) de las tarjetas (deuda ya cargada), `creditBalanceInFavorInCents` la de max(-saldo, 0) (saldo a favor, p. ej. por un reembolso), `netWorthInCents = assetsInCents + creditBalanceInFavorInCents - creditUsedInCents` e `installmentDebtInCents` es la reserva: la deuda restante de compras a plazos activas aún no cargada, que ya reduce `availableCreditInCents` (límite - usado - reserva) y cuenta en `creditUtilizationPercent` ((usado + reserva) / límite). Los saldos son el estado vigente al instante `asOf`, no una fecha elegida. Importes en centavos. No pide ni consulta ningún hogar: sirve aunque el usuario no pertenezca a ninguno. Autorización: cualquier usuario autenticado (incluido el lector), solo con sus propios datos, también para el administrador del sistema; sin sesión 401 antes de validar. No se cachea en el servidor y el cliente recibe siempre `Cache-Control: no-store`. 503 si el pool de cómputo está saturado o cerrado (con Retry-After: 1 si está saturado) y 504 si la tarea excede su tiempo límite.
+         */
+        get: operations["getPersonalBalanceReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reportes/personal/distribucion-gastos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Distribución de los gastos propios por cuenta y categoría
+         * @description Filtros: como máximo uno de `mes` (AAAA-MM o 1 a 12) o la pareja `from` + `to` (semiabierto [from, to), ISO 8601 con zona, máximo 366 días). Sin `mes` ni rango el periodo es el mes en curso en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto). `personal` es igual al de /reportes/distribucion-gastos: movimientos EXPENSE de las cuentas del solicitante por cuenta y por categoría (sin categoría = OTHER), de mayor a menor y solo con gasto; las salidas de préstamos de efectivo no cuentan. Sin gastos o sin cuentas responde total 0 y arreglos vacíos. Con más de 100,000 filas de hechos responde 422 (acotar el periodo), sin respuesta parcial. Importes en centavos. No pide ni consulta ningún hogar: sirve aunque el usuario no pertenezca a ninguno. Autorización: cualquier usuario autenticado (incluido el lector), solo con sus propios datos, también para el administrador del sistema; sin sesión 401 antes de validar. No se cachea en el servidor y el cliente recibe siempre `Cache-Control: no-store`. 503 si el pool de cómputo está saturado o cerrado (con Retry-After: 1 si está saturado) y 504 si la tarea excede su tiempo límite.
+         */
+        get: operations["getPersonalDistributionReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reportes/gasto-vs-presupuesto": {
         parameters: {
             query?: never;
@@ -5855,6 +5895,88 @@ export interface components {
                     mode: "eventual";
                     /** @description true si el log tiene eventos posteriores al checkpoint de la proyección (conservador y global). */
                     stale: boolean;
+                };
+            };
+        };
+        PersonalBalanceReport: {
+            data: {
+                /** Format: date-time */
+                asOf: string;
+                personal: {
+                    accounts: {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** @enum {string} */
+                        type: "DEBIT" | "CREDIT" | "CASH";
+                        /** @description Importe en centavos enteros. */
+                        balanceInCents: number;
+                        /** @description Importe en centavos enteros. */
+                        creditLimitInCents: number | null;
+                        /** @description Importe en centavos enteros. */
+                        installmentReservedInCents: number;
+                        /** @description Importe en centavos enteros. */
+                        usedCreditInCents: number | null;
+                        /** @description Importe en centavos enteros. */
+                        balanceInFavorInCents: number | null;
+                        /** @description Importe en centavos enteros. */
+                        availableCreditInCents: number | null;
+                    }[];
+                    /** @description Importe en centavos enteros. */
+                    assetsInCents: number;
+                    /** @description Importe en centavos enteros. */
+                    creditUsedInCents: number;
+                    /** @description Importe en centavos enteros. */
+                    creditBalanceInFavorInCents: number;
+                    /** @description Importe en centavos enteros. */
+                    creditLimitInCents: number;
+                    /** @description Importe en centavos enteros. */
+                    availableCreditInCents: number;
+                    /** @description Porcentaje con 2 decimales. */
+                    creditUtilizationPercent: number | null;
+                    /** @description Importe en centavos enteros. */
+                    installmentDebtInCents: number;
+                    /** @description Importe en centavos enteros. */
+                    netWorthInCents: number;
+                    /** @description Importe en centavos enteros. */
+                    receivableInCents: number;
+                    /** @description Importe en centavos enteros. */
+                    receivableDueNowInCents: number;
+                    /** @description Importe en centavos enteros. */
+                    cashLoanReceivableInCents: number;
+                };
+            };
+        };
+        PersonalDistributionReport: {
+            data: {
+                period: {
+                    /** Format: date-time */
+                    from: string;
+                    /** Format: date-time */
+                    to: string;
+                };
+                personal: {
+                    /** @description Importe en centavos enteros. */
+                    totalInCents: number;
+                    byAccount: {
+                        /** Format: uuid */
+                        accountId: string;
+                        name: string;
+                        /** @description Importe en centavos enteros. */
+                        totalInCents: number;
+                        /** @description Porcentaje con 2 decimales. */
+                        percent: number;
+                    }[];
+                    byCategory: {
+                        /** @description Categoría personal: GROCERIES, RENT, TRANSPORT, UTILITIES, ENTERTAINMENT, OTHER o el uuid de una categoría propia. El nombre se resuelve con GET /categorias, que incluye las archivadas. */
+                        category: string;
+                        /** @description Nombre vigente de la categoría para el usuario, también si está archivada. */
+                        categoryName: string;
+                        /** @description Importe en centavos enteros. */
+                        totalInCents: number;
+                        /** @description Porcentaje con 2 decimales. */
+                        percent: number;
+                    }[];
                 };
             };
         };
@@ -13467,6 +13589,72 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            422: components["responses"]["UnprocessableEntity"];
+            503: components["responses"]["ServiceUnavailable"];
+            504: components["responses"]["GatewayTimeout"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getPersonalBalanceReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Balance personal */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: la caché es del servidor. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalBalanceReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            503: components["responses"]["ServiceUnavailable"];
+            504: components["responses"]["GatewayTimeout"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getPersonalDistributionReport: {
+        parameters: {
+            query?: {
+                /** @description Mes en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto): AAAA-MM, o 1 a 12 (año en curso). Incompatible con from y to. */
+                mes?: string;
+                /** @description Inicio del rango de fechas (incluido), ISO 8601 con zona. */
+                from?: string;
+                /** @description Fin del rango de fechas (excluido), ISO 8601 con zona. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Distribución personal */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: la caché es del servidor. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalDistributionReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             405: components["responses"]["MethodNotAllowed"];
             422: components["responses"]["UnprocessableEntity"];
             503: components["responses"]["ServiceUnavailable"];

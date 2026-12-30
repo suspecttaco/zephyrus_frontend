@@ -15,10 +15,16 @@ export interface BudgetListParams {
 
 export type ReportView = "mensual" | "balance" | "distribucion" | "analitica";
 
-export const REPORT_VIEWS: readonly ReportView[] = ["mensual", "balance", "distribucion", "analitica"];
+// La primera de cada lista es la vista por defecto y no se escribe en la dirección.
+export const MY_REPORT_VIEWS = ["mensual", "balance", "distribucion"] as const satisfies readonly ReportView[];
+export const HOUSEHOLD_REPORT_VIEWS = ["balance", "distribucion", "analitica"] as const satisfies readonly ReportView[];
 
-export interface ReportParams {
-    view: ReportView;
+export type MyReportView = (typeof MY_REPORT_VIEWS)[number];
+export type HouseholdReportView = (typeof HOUSEHOLD_REPORT_VIEWS)[number];
+export type ReportViews<V extends ReportView> = readonly [V, ...V[]];
+
+export interface ReportParams<V extends ReportView = ReportView> {
+    view: V;
     period: PeriodKey;
     month: string;
 }
@@ -49,20 +55,28 @@ export function serializeBudgetListParams(params: BudgetListParams, now: Date): 
     return { mes: params.month === currentMonth(now) ? null : params.month, pagina: null };
 }
 
-export function parseReportParams(source: ParamSource, now: Date): ReportParams {
+export function parseReportParams<V extends ReportView>(
+    source: ParamSource,
+    now: Date,
+    views: ReportViews<V>,
+): ReportParams<V> {
     const view = source.get("vista");
     const period = source.get("periodo");
     const resolved = PERIOD_KEYS.find((key) => key === period && key !== "mes") ?? "mes";
     return {
-        view: REPORT_VIEWS.find((value) => value === view) ?? "mensual",
+        view: views.find((value) => value === view) ?? views[0],
         period: resolved,
         month: resolved === "mes" ? monthOf(source, now) : currentMonth(now),
     };
 }
 
-export function serializeReportParams(params: ReportParams, now: Date): Record<string, string | null> {
+export function serializeReportParams<V extends ReportView>(
+    params: ReportParams<V>,
+    now: Date,
+    views: ReportViews<V>,
+): Record<string, string | null> {
     return {
-        vista: params.view === "mensual" ? null : params.view,
+        vista: params.view === views[0] ? null : params.view,
         periodo: params.period === "mes" ? null : params.period,
         mes: params.period === "mes" && params.month !== currentMonth(now) ? params.month : null,
     };
