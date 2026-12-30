@@ -78,6 +78,10 @@ test.describe("grupo familiar: lista y alta", () => {
         await card.getByRole("link", { name: /^Ver detalle/ }).click();
         await expect(page).toHaveURL(/\/grupo\/[0-9a-f-]{36}$/);
         await expect(page.getByRole("heading", { name: "Familia Gómez", level: 1 })).toBeVisible();
+        await expect(page.getByTestId("dashboard-header")).toContainText("Activo");
+        await expect(page.getByTestId("header-meta")).toHaveText("1 miembro · División equitativa por defecto");
+        await page.getByTestId("household-settings").click();
+        await expect(page).toHaveURL(/\/grupo\/[0-9a-f-]{36}\/ajustes$/);
         await expect(page.getByText("1 miembro", { exact: true })).toBeVisible();
         await expect(page.getByRole("article", { name: "Ana Gómez" })).toContainText("Tú");
         await expect(page.getByTestId("group-header")).toContainText("Activo");
@@ -121,9 +125,9 @@ test.describe("grupo familiar: edición y baja", () => {
     test("editar el nombre y la descripción y borrar un grupo vacío (204)", async ({ page, request }) => {
         const { ana, api } = await start(page, request);
         const group = await api.create("Casa", "Vieja");
-        await open(page, ana, `/grupo/${group.id}`);
+        await open(page, ana, `/grupo/${group.id}/ajustes`);
         await page.getByRole("link", { name: "Editar" }).click();
-        await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/editar)`);
+        await expect(page).toHaveURL(`/grupo/${group.id}/ajustes(modal:grupo/${group.id}/editar)`);
         await expect(modal(page, "Editar grupo")).toBeVisible();
         await page.getByRole("button", { name: "Guardar cambios" }).click();
         await expect(page.getByText("Cambia al menos un dato.")).toBeVisible();
@@ -157,7 +161,7 @@ test.describe("grupo familiar: miembros", () => {
         const luis = await register(request, "Luis Pérez");
         const group = await api.create("Familia Gómez");
         await api.addMember(group.id, luis);
-        await open(page, ana, `/grupo/${group.id}`);
+        await open(page, ana, `/grupo/${group.id}/ajustes`);
         await expect(page.getByText("2 miembros", { exact: true })).toBeVisible();
         const row = page.getByRole("article", { name: "Luis Pérez" });
         await expect(row).toContainText(luis.email);
@@ -182,7 +186,7 @@ test.describe("grupo familiar: miembros", () => {
         const luis = await register(request, "Luis Pérez");
         const group = await api.create("Familia Gómez");
         await api.addMember(group.id, luis);
-        await open(page, ana, `/grupo/${group.id}`);
+        await open(page, ana, `/grupo/${group.id}/ajustes`);
         await page.getByRole("button", { name: "Quitar a Luis Pérez" }).click();
         await dialog(page).getByRole("button", { name: "Quitar", exact: true }).click();
         await expect(page.getByRole("article", { name: "Luis Pérez" })).toHaveCount(0);
@@ -199,7 +203,7 @@ test.describe("grupo familiar: miembros", () => {
         const group = await api.create("Familia Gómez");
         await api.addMember(group.id, long);
         await api.addMember(group.id, reader, "READER");
-        await open(page, reader, `/grupo/${group.id}`);
+        await open(page, reader, `/grupo/${group.id}/ajustes`);
         await expect(page.getByRole("article", { name: "Ana Gómez" })).toContainText(ana.email);
         await expect(page.getByRole("article", { name: long.name })).toContainText(long.email);
         await expect(page.getByText(/Miembro ·/)).toHaveCount(0);
@@ -214,7 +218,7 @@ test.describe("grupo familiar: miembros", () => {
         const luis = await register(request, "Luis Pérez");
         const group = await api.create("Familia Gómez");
         await api.addMember(group.id, luis);
-        await open(page, ana, `/grupo/${group.id}`);
+        await open(page, ana, `/grupo/${group.id}/ajustes`);
         await expect(page.getByRole("button", { name: "Abandonar grupo" })).toHaveCount(0);
         await expect(
             page.getByText("Nombra a otro administrador del hogar antes de salir, o elimina el grupo."),
@@ -231,7 +235,7 @@ test.describe("grupo familiar: miembros", () => {
         const luis = await register(request, "Luis Pérez");
         const group = await api.create("Familia Gómez");
         await api.addMember(group.id, luis);
-        await open(page, luis, `/grupo/${group.id}`);
+        await open(page, luis, `/grupo/${group.id}/ajustes`);
         await expect(page.getByRole("button", { name: /^Quitar/ })).toHaveCount(0);
         await page.getByRole("button", { name: "Abandonar grupo" }).click();
         await expect(dialog(page).getByText("¿Abandonar Familia Gómez?")).toBeVisible();
@@ -252,7 +256,7 @@ test.describe("grupo familiar: lector y autorización", () => {
         const luis = await register(request, "Luis Pérez");
         const group = await api.create("Familia Gómez");
         await api.addMember(group.id, luis, "READER");
-        await open(page, luis, `/grupo/${group.id}`);
+        await open(page, luis, `/grupo/${group.id}/ajustes`);
         await expect(page.getByRole("heading", { name: "Familia Gómez", level: 1 })).toBeVisible();
         await expect(page.getByRole("article")).toHaveCount(2);
         for (const name of ["Editar", "Invitar", "Eliminar grupo"]) {
@@ -264,14 +268,14 @@ test.describe("grupo familiar: lector y autorización", () => {
         await expect(page.getByRole("button", { name: "Abandonar grupo" })).toBeVisible();
 
         await page.goto(`/grupo/${group.id}/editar`);
-        await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/editar)`);
+        await expect(page).toHaveURL(`/grupo/${group.id}/ajustes(modal:grupo/${group.id}/editar)`);
         const blocked = modal(page, "Editar grupo");
         await expect(blocked).toContainText("No puedes editar este grupo");
         await expect(blocked).toContainText("Solo el administrador del hogar puede editarlo.");
         await expect(blocked.getByLabel("Nombre")).toHaveCount(0);
         await blocked.getByRole("button", { name: "Cerrar" }).first().click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
-        await expect(page).toHaveURL(`/grupo/${group.id}`);
+        await expect(page).toHaveURL(`/grupo/${group.id}/ajustes`);
 
         const luisApi = await groupsApi(request, luis);
         const patch = await luisApi.tryUpdate(group.id, { name: "Otro" });
@@ -300,7 +304,7 @@ test.describe("administrador del sistema en los hogares", () => {
         const group = await api.create("Familia Gómez");
         await api.addMember(group.id, luis);
         await actAsSystemAdmin(page);
-        await open(page, luis, `/grupo/${group.id}`);
+        await open(page, luis, `/grupo/${group.id}/ajustes`);
         await expect(page.getByRole("article", { name: "Ana Gómez" })).toContainText(ana.email);
         await expect(page.getByRole("article", { name: "Ana Gómez" })).toContainText("Administrador del hogar");
         for (const name of ["Editar", "Invitar", "Eliminar grupo"]) {
@@ -365,7 +369,7 @@ test.describe("administrador del sistema en los hogares", () => {
             await oneLine(page.getByRole("article", { name: "Familia Gómez" }).locator("h2"));
             expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-            await page.goto(`/grupo/${group.id}`);
+            await page.goto(`/grupo/${group.id}/ajustes`);
             await expect(page.getByTestId("my-role")).toContainText("Administrador del hogar");
             for (const name of ["Ana Gómez", "Luis Pérez"]) {
                 await oneLine(page.getByRole("article", { name }).getByText(name, { exact: true }));
@@ -405,7 +409,7 @@ test.describe("grupo familiar: hogar activo", () => {
             .click();
         await expect(page).toHaveURL(`/grupo/${second.id}`);
         await expect(toast(page, "Hogar activo: Beta")).toBeVisible();
-        await expect(page.getByTestId("group-header")).toContainText("Activo");
+        await expect(page.getByTestId("dashboard-header")).toContainText("Activo");
         await page.goto("/grupo");
         await expect(groupCard(page, "Beta")).toContainText("Activo");
         await expect(groupCard(page, "Alfa")).not.toContainText("Activo");
@@ -428,7 +432,7 @@ test.describe("grupo familiar: hogar activo", () => {
         const { ana, api } = await start(page, request);
         await api.create("Alfa");
         const second = await api.create("Beta");
-        await open(page, ana, `/grupo/${second.id}`);
+        await open(page, ana, `/grupo/${second.id}/ajustes`);
         await expect(page.getByTestId("group-header")).not.toContainText("Activo");
         await page.getByRole("link", { name: "Ver gastos del grupo", exact: true }).click();
         await expect(page).toHaveURL("/gastos-grupo");
@@ -500,11 +504,11 @@ test.describe("grupo familiar: móvil y escritorio", () => {
         test.skip(isDesktop(page), "solo móvil");
         const { ana, api } = await start(page, request);
         const group = await api.create("Alfa");
-        await open(page, ana, `/grupo/${group.id}`);
+        await open(page, ana, `/grupo/${group.id}/ajustes`);
         await expect(page.getByTestId("header-context-title")).toHaveText("Alfa");
         await expect(page.getByTestId("header-action")).toHaveText(/Invitar/);
         await page.getByTestId("header-action").click();
-        await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/invitar)`);
+        await expect(page).toHaveURL(`/grupo/${group.id}/ajustes(modal:grupo/${group.id}/invitar)`);
         await expect(modal(page, "Invitar al hogar")).toBeVisible();
         await page.goBack();
         await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -549,7 +553,7 @@ test.describe("grupo familiar: aspecto", () => {
                 minimum: controlMin(test.info().project.name),
             });
 
-            await page.goto(`/grupo/${group.id}`);
+            await page.goto(`/grupo/${group.id}/ajustes`);
             await expect(page.getByRole("article", { name: "Ana Gómez" })).toBeVisible();
             expect(await overflow(page)).toBeLessThanOrEqual(0);
             for (const control of [

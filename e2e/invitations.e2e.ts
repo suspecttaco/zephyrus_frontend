@@ -85,7 +85,7 @@ async function signInFrom(page: Page, user: TestUser): Promise<void> {
 async function expectJoined(page: Page, groupId: string): Promise<void> {
     await expect(toast(page, "Ya formas parte de Familia Gómez.")).toBeVisible();
     await expect(page).toHaveURL(`/grupo/${groupId}`);
-    await expect(page.getByText("2 miembros", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("header-meta")).toHaveText("2 miembros · División equitativa por defecto");
     expect(await storedCode(page)).toBeNull();
 }
 
@@ -98,7 +98,7 @@ test.describe("invitar y revocar", () => {
         const { ana, api, group } = await home(request, page);
         await context.grantPermissions(["clipboard-read", "clipboard-write"]);
         await signIn(page, ana);
-        await page.goto(`/grupo/${group.id}`);
+        await page.goto(`/grupo/${group.id}/ajustes`);
         await expect(page.getByText("No hay invitaciones pendientes.")).toBeVisible();
         await page.getByTestId("invite-member").click();
         const modal = page.getByRole("dialog", { name: "Invitar al hogar" });
@@ -227,6 +227,9 @@ test.describe("llegar con un código", () => {
         await expect(page.getByText("Lector: solo consulta.")).toBeVisible();
         await accept(page).click();
         await expectJoined(page, group.id);
+        await expect(page.getByTestId("register-expense")).toHaveCount(0);
+        await page.getByTestId("household-settings").click();
+        await expect(page.getByRole("article", { name: "Rea Díaz" })).toBeVisible();
         await expect(page.getByRole("link", { name: "Invitar" })).toHaveCount(0);
         await expect(page.getByRole("heading", { name: "Invitaciones pendientes" })).toHaveCount(0);
         await page.getByRole("button", { name: "Abandonar grupo" }).click();

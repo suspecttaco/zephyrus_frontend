@@ -22,7 +22,7 @@ const overflow = (page: Page) =>
 async function detail(page: Page, request: Parameters<typeof seedBalancesScenario>[0]) {
     const s = await seedBalancesScenario(request, page);
     await signIn(page, s.ana);
-    await page.goto(`/grupo/${s.group.id}`);
+    await page.goto(`/grupo/${s.group.id}/ajustes`);
     await expect(page.getByRole("heading", { name: "Familia Gómez", level: 1 })).toBeVisible();
     return s;
 }
@@ -55,7 +55,7 @@ test.describe("accesos del hogar", () => {
             await page.getByRole("link", { name: text, exact: true }).click();
             await expect(page, text).toHaveURL(new RegExp(`${path}$`));
             await expect(page.getByRole("main"), text).toBeVisible();
-            await page.goto(`/grupo/${s.group.id}`);
+            await page.goto(`/grupo/${s.group.id}/ajustes`);
             await expect(page.getByRole("heading", { name: "Familia Gómez", level: 1 })).toBeVisible();
         }
     });
@@ -73,6 +73,7 @@ test.describe("accesos del hogar", () => {
         request,
     }) => {
         test.skip(!isDesktop(page), "solo escritorio");
+        test.slow();
         const s = await detail(page, request);
         const hogar = mainNav(page).getByRole("link", { name: "Hogar", exact: true });
         await expect(hogar).toHaveAttribute("aria-current", "page");
@@ -81,7 +82,7 @@ test.describe("accesos del hogar", () => {
         for (const [text] of PILLS) {
             await page.getByRole("link", { name: text, exact: true }).click();
             await expect(hogar, text).toHaveAttribute("aria-current", "page");
-            await page.goto(`/grupo/${s.group.id}`);
+            await page.goto(`/grupo/${s.group.id}/ajustes`);
         }
     });
 

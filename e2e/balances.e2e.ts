@@ -370,7 +370,7 @@ test.describe("privacidad y hogar activo", () => {
     }) => {
         const s = await seedBalancesScenario(request, page, { groupName: "Zeta familia" });
         await s.groups.create("Alfa casa");
-        await open(page, s.ana, `/grupo/${s.group.id}`);
+        await open(page, s.ana, `/grupo/${s.group.id}/ajustes`);
         await expect(page.getByTestId("group-header")).not.toContainText("Activo");
         await page.getByRole("link", { name: "Ver balances y plan" }).click();
         await expect(page).toHaveURL("/balances");

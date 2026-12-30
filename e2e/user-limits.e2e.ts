@@ -129,7 +129,7 @@ test.describe("aviso y bloqueo por tope", () => {
             route.fulfill({ json: { resources: [{ resource: "household_members", used: 20, limit: 20 }] } }),
         );
         await signIn(page, s.ana);
-        await page.goto(`/grupo/${s.group.id}`);
+        await page.goto(`/grupo/${s.group.id}/ajustes`);
         await expect(notice(page)).toContainText("El hogar llegó al máximo de 20 miembros.");
         await expect(page.locator('a[href*="/invitar"]')).toHaveCount(0);
         for (const width of WIDTHS) {
@@ -147,7 +147,7 @@ test.describe("aviso y bloqueo por tope", () => {
         const household = page.waitForResponse((response) =>
             response.url().endsWith(`/api/v1/grupos/${s.group.id}/limites`),
         );
-        await page.goto(`/grupo/${s.group.id}`);
+        await page.goto(`/grupo/${s.group.id}/ajustes`);
         expect((await household).status()).toBe(200);
         await expect(page.locator('a[href*="/invitar"]').first()).toBeAttached();
         await expect(notice(page)).toHaveCount(0);
@@ -303,7 +303,7 @@ const VIEWS: View[] = [
     { name: "Inicio sin cuentas", url: () => "/", link: "cuenta/nueva", empty: true },
     { name: "Movimientos sin cuentas", url: () => "/movimientos", link: "cuenta/nueva", empty: true },
     { name: "Grupo", url: () => "/grupo", link: "grupo/nuevo" },
-    { name: "detalle de grupo", url: ({ groupId }) => `/grupo/${groupId}`, link: "/invitar" },
+    { name: "detalle de grupo", url: ({ groupId }) => `/grupo/${groupId}/ajustes`, link: "/invitar" },
     { name: "Compras a plazos", url: () => "/movimientos?vista=plazos", link: "compras/nueva" },
     { name: "detalle de tarjeta", url: ({ cardId }) => `/cuentas/${cardId}?vista=plazos`, link: "nueva-compra" },
     { name: "Contactos", url: () => "/contactos", link: "contacto/nuevo" },

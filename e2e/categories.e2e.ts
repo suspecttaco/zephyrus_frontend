@@ -184,7 +184,7 @@ test.describe("categorías del hogar y disposición (F69)", () => {
     }) => {
         const s = await seedBalancesScenario(request, page);
         await signIn(page, s.ana);
-        await page.goto(`/grupo/${s.group.id}`);
+        await page.goto(`/grupo/${s.group.id}/ajustes`);
         await expect(rows(page)).toHaveCount(7);
         await createFromDialog(page, "Mascotas");
         await createFromDialog(page, "Jardín");

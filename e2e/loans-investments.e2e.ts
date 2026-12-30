@@ -616,7 +616,7 @@ test.describe("E4 Balances y enlaces", () => {
     }) => {
         const s = await scenario(page, request);
         await signIn(page, s.luis);
-        await page.goto(`/grupo/${s.group.id}`);
+        await page.goto(`/grupo/${s.group.id}/ajustes`);
         await page.getByTestId("view-loans").click();
         await expect(page).toHaveURL(/\/prestamos$/);
         await expect(page.getByTestId("loans-kicker")).toHaveText("Hogar · Familia Gómez");

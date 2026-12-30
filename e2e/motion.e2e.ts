@@ -55,7 +55,7 @@ test.describe("movimiento", () => {
             await expect(state).toBeVisible();
             expect(await animation(state)).toBe("zx-fade-in");
             await api.invite(group.id);
-            await page.goto(`/grupo/${group.id}`);
+            await page.goto(`/grupo/${group.id}/ajustes`);
             const row = page.getByRole("list", { name: "Invitaciones pendientes" }).getByRole("listitem");
             await expect(row).toBeVisible();
             expect(await animation(row)).toBe(rowAnimation);

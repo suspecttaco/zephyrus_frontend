@@ -172,6 +172,7 @@ test.describe("hogar: línea base de geometría", () => {
         const surfaces: Surface[] = [
             { name: "grupos", url: "/grupo", ready: mainContent },
             { name: "grupo", url: `/grupo/${s.group.id}`, ready: mainContent },
+            { name: "grupo-ajustes", url: `/grupo/${s.group.id}/ajustes`, ready: mainContent },
             { name: "gastos", url: "/gastos-grupo", ready: mainContent },
             { name: "gasto", url: `/gastos-grupo/${expense.id}`, ready: mainContent },
             { name: "balances", url: "/balances", ready: mainContent },
@@ -219,7 +220,7 @@ const DETAIL_CAPS: Record<"four" | "twenty", Caps> = {
 };
 
 test.describe("hogar: medidas de grupos y miembros", () => {
-    test("alto de /grupo con 1, 3 y 10 grupos y de /grupo/:id con 4 y 20 miembros, con topes", async ({
+    test("alto de /grupo con 1, 3 y 10 grupos y de /grupo/:id/ajustes con 4 y 20 miembros, con topes", async ({
         request,
         browser,
     }, info) => {
@@ -263,8 +264,8 @@ test.describe("hogar: medidas de grupos y miembros", () => {
             }
         }
         await measureAs(owner, [
-            { name: "grupo-4", url: `/grupo/${four.id}`, ready: mainContent, caps: DETAIL_CAPS.four },
-            { name: "grupo-20", url: `/grupo/${twenty.id}`, ready: mainContent, caps: DETAIL_CAPS.twenty },
+            { name: "grupo-4", url: `/grupo/${four.id}/ajustes`, ready: mainContent, caps: DETAIL_CAPS.four },
+            { name: "grupo-20", url: `/grupo/${twenty.id}/ajustes`, ready: mainContent, caps: DETAIL_CAPS.twenty },
         ]);
         info.annotations.push({ type: "medidas", description: report.join(" | ") });
     });

@@ -258,12 +258,12 @@ test.describe("categorías", () => {
         request,
     }) => {
         const s = await seedBudgetScenario(request, page);
-        await open(page, s.luis, `/grupo/${s.group.id}`);
+        await open(page, s.luis, `/grupo/${s.group.id}/ajustes`);
         await expect(page.getByTestId("category-row")).toHaveCount(7);
         await page.getByLabel("Buscar categoría").fill("ali");
         await expect(page.getByTestId("category-row")).toHaveCount(1);
         await expect(page.getByTestId("category-row")).toContainText("Alimentos");
-        await expect(page).toHaveURL(`/grupo/${s.group.id}`);
+        await expect(page).toHaveURL(`/grupo/${s.group.id}/ajustes`);
         await expect(page.getByTestId("rename")).toHaveCount(0);
         await expect(page.getByTestId("new-category")).toHaveCount(0);
         await expect(page.getByTestId("archived")).toHaveCount(0);
@@ -280,7 +280,7 @@ test.describe("categorías", () => {
         const nameField = page.getByRole("dialog").getByRole("textbox");
         const confirmRemoval = () =>
             page.getByRole("alertdialog").getByRole("button", { name: "Quitar", exact: true }).click();
-        await open(page, s.ana, `/grupo/${s.group.id}`);
+        await open(page, s.ana, `/grupo/${s.group.id}/ajustes`);
         await expect(page.getByTestId("category-row")).toHaveCount(7);
 
         await page.getByTestId("new-category").click();
@@ -322,7 +322,7 @@ test.describe("categorías", () => {
         request,
     }) => {
         const s = await seedBudgetScenario(request, page);
-        await open(page, s.ana, `/grupo/${s.group.id}`);
+        await open(page, s.ana, `/grupo/${s.group.id}/ajustes`);
         await expect(page.getByTestId("category-row")).toHaveCount(7);
         const search = page.getByLabel("Buscar categoría");
         await search.evaluate((input) => {
@@ -339,7 +339,7 @@ test.describe("categorías", () => {
         await expect(page.getByTestId("category-row")).not.toHaveCount(7);
         expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
         await expect(search).toBeInViewport();
-        await expect(page).toHaveURL(`/grupo/${s.group.id}`);
+        await expect(page).toHaveURL(`/grupo/${s.group.id}/ajustes`);
         expect(groupReads).toEqual([]);
     });
 
@@ -348,7 +348,7 @@ test.describe("categorías", () => {
         await open(page, s.ana, "/presupuestos");
         await expect(cards(page)).toHaveCount(3);
         await page.goto("/categorias?q=ali&pagina=2");
-        await expect(page).toHaveURL(`/grupo/${s.group.id}#categorias`);
+        await expect(page).toHaveURL(`/grupo/${s.group.id}/ajustes#categorias`);
         await expect(page.getByTestId("category-row")).toHaveCount(7);
         await expectSectionRevealed(page);
         await page.goBack();
@@ -393,7 +393,7 @@ test.describe("categorías", () => {
             }
             await route.fulfill({ response, json: body });
         });
-        await open(page, s.ana, `/grupo/${s.group.id}`);
+        await open(page, s.ana, `/grupo/${s.group.id}/ajustes`);
         await expect(page.getByTestId("category-row")).toHaveCount(7);
         for (const width of [360, 412, 1280]) {
             await page.setViewportSize({ width, height: 900 });

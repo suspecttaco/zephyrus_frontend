@@ -168,7 +168,7 @@ test.describe("eliminar la cuenta propia", () => {
         }
         await expectNoOverflow(page);
         await manage.click();
-        await expect(page).toHaveURL(`/grupo/${group.id}`);
+        await expect(page).toHaveURL(`/grupo/${group.id}/ajustes`);
         await page.getByRole("combobox", { name: "Rol de Beto Queda" }).selectOption("GROUP_ADMIN");
         await expect(page.getByText("Ahora Beto Queda es Administrador del hogar.")).toBeVisible();
 
@@ -180,7 +180,7 @@ test.describe("eliminar la cuenta propia", () => {
         const view = await other.newPage();
         await mockUnreadCount(view, 0);
         await signIn(view, staying);
-        await view.goto(`/grupo/${group.id}`);
+        await view.goto(`/grupo/${group.id}/ajustes`);
         const row = view.getByRole("article", { name: GONE });
         await expect(row).toBeVisible();
         await expect(row).not.toContainText("@");

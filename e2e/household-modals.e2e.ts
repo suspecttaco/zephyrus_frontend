@@ -118,12 +118,12 @@ test.describe("grupo y miembros como modales", () => {
         request,
     }) => {
         const { ana, group } = await home(request, page);
-        await open(page, ana, `/grupo/${group.id}`);
+        await open(page, ana, `/grupo/${group.id}/ajustes`);
         await page.getByRole("link", { name: "Editar" }).click();
         await expect(modal(page, "Editar grupo")).toBeVisible();
         await page.reload();
         await expect(modal(page, "Editar grupo")).toBeVisible();
-        await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/editar)`);
+        await expect(page).toHaveURL(`/grupo/${group.id}/ajustes(modal:grupo/${group.id}/editar)`);
         await expect(
             page.getByRole("heading", { name: "Familia Gómez", level: 1, includeHidden: true }),
         ).toBeAttached();
@@ -140,10 +140,10 @@ test.describe("grupo y miembros como modales", () => {
         await expect(page).toHaveURL("/grupo(modal:grupo/nuevo)");
         await expect(modal(page, "Nuevo grupo")).toBeVisible();
         await page.goto(`/grupo/${group.id}/editar`);
-        await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/editar)`);
+        await expect(page).toHaveURL(`/grupo/${group.id}/ajustes(modal:grupo/${group.id}/editar)`);
         await expect(modal(page, "Editar grupo")).toBeVisible();
         await page.goto(`/grupo/${group.id}/miembros/nuevo`);
-        await expect(page).toHaveURL(`/grupo/${group.id}(modal:grupo/${group.id}/invitar)`);
+        await expect(page).toHaveURL(`/grupo/${group.id}/ajustes(modal:grupo/${group.id}/invitar)`);
         await expect(modal(page, "Invitar al hogar")).toBeVisible();
     });
 
@@ -152,7 +152,7 @@ test.describe("grupo y miembros como modales", () => {
         request,
     }) => {
         const { ana, group } = await home(request, page);
-        await open(page, ana, `/grupo/${group.id}`);
+        await open(page, ana, `/grupo/${group.id}/ajustes`);
         await expect(page.getByText("No hay invitaciones pendientes.")).toBeVisible();
         await page.getByTestId("invite-member").click();
         await page.getByRole("button", { name: "Crear invitación" }).click();
@@ -161,12 +161,12 @@ test.describe("grupo y miembros como modales", () => {
         await invite.getByRole("button", { name: "Listo" }).click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page.getByRole("list", { name: "Invitaciones pendientes" }).getByRole("listitem")).toHaveCount(1);
-        await expect(page).toHaveURL(`/grupo/${group.id}`);
+        await expect(page).toHaveURL(`/grupo/${group.id}/ajustes`);
     });
 
     test("editar el nombre refresca el detalle por detrás", async ({ page, request }) => {
         const { ana, group } = await home(request, page);
-        await open(page, ana, `/grupo/${group.id}`);
+        await open(page, ana, `/grupo/${group.id}/ajustes`);
         await page.getByRole("link", { name: "Editar" }).click();
         await page.getByLabel("Nombre").fill("Hogar Gómez");
         await page.getByRole("button", { name: "Guardar cambios" }).click();
@@ -932,8 +932,8 @@ test.describe("modales del hogar: medidas", () => {
         await signIn(page, ana);
         const urls = [
             ["grupo-nuevo", "/grupo(modal:grupo/nuevo)"],
-            ["grupo-editar", `/grupo/${group.id}(modal:grupo/${group.id}/editar)`],
-            ["invitacion-nueva", `/grupo/${group.id}(modal:grupo/${group.id}/invitar)`],
+            ["grupo-editar", `/grupo/${group.id}/ajustes(modal:grupo/${group.id}/editar)`],
+            ["invitacion-nueva", `/grupo/${group.id}/ajustes(modal:grupo/${group.id}/invitar)`],
             ["gasto-iguales", "/gastos-grupo(modal:gasto-grupo/nuevo)"],
             ["gasto-personalizada", "/gastos-grupo(modal:gasto-grupo/nuevo)"],
             ["gasto-editar", `/gastos-grupo/${expense.id}(modal:gasto-grupo/${expense.id}/editar)`],
