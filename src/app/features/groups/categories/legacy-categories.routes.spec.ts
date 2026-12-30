@@ -13,7 +13,7 @@ async function go(url: string, answer: Group[] | "fail") {
             provideRouter([
                 { path: "categorias", children: routes },
                 { path: "grupo", children: [] },
-                { path: "grupo/:id", children: [] },
+                { path: "grupo/:id/ajustes", children: [] },
             ]),
             ...baseProviders(testAuth(), vi.fn()),
         ],
@@ -44,8 +44,8 @@ describe("/categorias (R6)", () => {
         "%s va a la sección de categorías del grupo activo",
         async (url) => {
             const { router, location } = await go(url, [group()]);
-            expect(router.url).toBe(`/grupo/${GROUP_ID}#categorias`);
-            expect(location.path(true)).toBe(`/grupo/${GROUP_ID}#categorias`);
+            expect(router.url).toBe(`/grupo/${GROUP_ID}/ajustes#categorias`);
+            expect(location.path(true)).toBe(`/grupo/${GROUP_ID}/ajustes#categorias`);
         },
     );
 

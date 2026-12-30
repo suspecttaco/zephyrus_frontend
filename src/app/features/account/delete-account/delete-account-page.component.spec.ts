@@ -255,8 +255,8 @@ describe("DeleteAccountPageComponent: bloqueos", () => {
                 a.getAttribute("href"),
             ]),
         ).toEqual([
-            ["Administrar miembros de Familia Gómez", `/grupo/${HOME}`],
-            ["Administrar miembros de Casa de playa", `/grupo/${BEACH}`],
+            ["Administrar miembros de Familia Gómez", `/grupo/${HOME}/ajustes`],
+            ["Administrar miembros de Casa de playa", `/grupo/${BEACH}/ajustes`],
         ]);
         expect(el.querySelector("form")).toBeNull();
         expect(el.querySelector("input[type=password]")).toBeNull();

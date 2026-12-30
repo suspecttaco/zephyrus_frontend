@@ -9,7 +9,6 @@ import {
     canManageExpense,
     canRegisterExpense,
     categoryLabel,
-    myShareOf,
     payerLine,
     toExpenseFormValue,
     toSplitState,
@@ -60,25 +59,6 @@ describe("canChoosePayer", () => {
         expect(canChoosePayer("READER", "GROUP_ADMIN")).toBe(false);
         expect(canChoosePayer("MEMBER", "MEMBER")).toBe(false);
         expect(canChoosePayer("MEMBER", "READER")).toBe(false);
-    });
-});
-
-describe("myShareOf", () => {
-    const sample = expense({
-        shares: [
-            [ANA_ID, 0],
-            [LUIS_ID, 100],
-        ],
-    });
-
-    it("una parte de 0 es una parte válida", () => {
-        expect(myShareOf(sample, ANA_ID)).toBe(0);
-        expect(myShareOf(sample, LUIS_ID)).toBe(100);
-    });
-
-    it("sin participación o sin sesión devuelve null", () => {
-        expect(myShareOf(sample, REA_ID)).toBeNull();
-        expect(myShareOf(sample, null)).toBeNull();
     });
 });
 

@@ -1,22 +1,25 @@
 import routes from "./groups.routes";
 
 describe("groups.routes", () => {
-    it("trae las seis rutas en orden, con `nuevo` antes de `:id`", () => {
+    it("trae las siete rutas en orden, con `nuevo` antes de `:id`", () => {
         expect(routes.map((route) => route.path)).toEqual([
             "",
             "nuevo",
             ":id",
+            ":id/ajustes",
             ":id/editar",
             ":id/invitar",
             ":id/miembros/nuevo",
         ]);
     });
 
-    it("solo la lista y el detalle tienen título y vista; las demás solo redirigen al modal", () => {
-        const [list, create, detail, edit, invite, legacy] = routes;
+    it("solo la lista, el panel y los ajustes tienen título y vista; las demás solo redirigen al modal", () => {
+        const [list, create, dashboard, detail, edit, invite, legacy] = routes;
         expect(list.title).toBe("Grupo familiar · Zaldeo");
+        expect(dashboard.title).toBe("Panel del grupo · Zaldeo");
         expect(detail.title).toBe("Detalle del grupo · Zaldeo");
-        for (const route of [list, detail]) {
+        expect(dashboard.component).not.toBe(detail.component);
+        for (const route of [list, dashboard, detail]) {
             expect(route.component).toBeDefined();
         }
         for (const route of [create, edit, invite, legacy]) {

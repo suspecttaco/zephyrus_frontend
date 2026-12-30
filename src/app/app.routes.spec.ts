@@ -816,7 +816,7 @@ describe("app.routes", () => {
     });
 
     describe("grupo", () => {
-        it("existe antes de ** con carga diferida y trae las seis rutas en orden con sus títulos y guardas", async () => {
+        it("existe antes de ** con carga diferida y trae las siete rutas en orden con sus títulos y guardas", async () => {
             const children = routes.find((route) => route.path === "")?.children ?? [];
             const index = children.findIndex((route) => route.path === "grupo" && route.outlet === undefined);
             expect(index).toBeGreaterThan(-1);
@@ -827,6 +827,7 @@ describe("app.routes", () => {
                 "",
                 "nuevo",
                 ":id",
+                ":id/ajustes",
                 ":id/editar",
                 ":id/invitar",
                 ":id/miembros/nuevo",
@@ -834,6 +835,7 @@ describe("app.routes", () => {
             expect(module.map((route) => route.title)).toEqual([
                 "Grupo familiar · Zaldeo",
                 undefined,
+                "Panel del grupo · Zaldeo",
                 "Detalle del grupo · Zaldeo",
                 undefined,
                 undefined,
@@ -889,14 +891,14 @@ describe("app.routes", () => {
             });
         });
 
-        it("los enlaces /grupo/:id/editar, /grupo/:id/invitar y el anterior /grupo/:id/miembros/nuevo abren el modal sobre el detalle", async () => {
+        it("los enlaces /grupo/:id/editar, /grupo/:id/invitar y el anterior /grupo/:id/miembros/nuevo abren el modal sobre los ajustes", async () => {
             const router = setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/grupo/abc/editar?x=1", ShellComponent);
-            expect(router.url).toBe("/grupo/abc(modal:grupo/abc/editar)?x=1");
+            expect(router.url).toBe("/grupo/abc/ajustes(modal:grupo/abc/editar)?x=1");
             expect(dom(harness).querySelector("zx-group-detail-page")).not.toBeNull();
             await harness.navigateByUrl("/grupo/abc/miembros/nuevo", ShellComponent);
-            expect(router.url).toBe("/grupo/abc(modal:grupo/abc/invitar)");
+            expect(router.url).toBe("/grupo/abc/ajustes(modal:grupo/abc/invitar)");
             expect(dom(harness).querySelector("zx-group-detail-page")).not.toBeNull();
             await vi.waitFor(async () => {
                 await settleModal();
