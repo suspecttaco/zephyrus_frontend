@@ -3,7 +3,7 @@ import type { AnimationCallbackEvent } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { percentOf, type HouseholdSummary } from "@app/core/balances";
-import { categoryIcon, ExpenseCategories } from "@app/core/expense-categories";
+import { categoryIcon, resolvedName } from "@app/core/categories";
 import { MemberDirectory } from "@app/core/groups";
 import {
     AlertComponent,
@@ -197,8 +197,6 @@ interface PayerRow {
 export class HouseholdSummaryComponent {
     private readonly directory = inject(MemberDirectory);
     private readonly auth = inject(AuthService);
-    private readonly categories = inject(ExpenseCategories);
-
     readonly state = input.required<BlockState<HouseholdSummary>>();
     readonly retry = output();
 
@@ -219,17 +217,14 @@ export class HouseholdSummaryComponent {
         }
         return [...expenses.byCategory]
             .sort((a, b) => b.totalInCents - a.totalInCents)
-            .map((entry) => {
-                const known = this.categories.byId(entry.categoryId)?.name;
-                return {
-                    id: entry.categoryId,
-                    name: known ?? this.texts.otherCategory,
-                    icon: categoryIcon(known),
-                    count: entry.count,
-                    amount: formatMoney(entry.totalInCents),
-                    percent: percentOf(entry.totalInCents, expenses.totalInCents),
-                };
-            });
+            .map((entry) => ({
+                id: entry.categoryId,
+                name: resolvedName(entry.categoryName) ?? this.texts.otherCategory,
+                icon: categoryIcon(entry.categoryId),
+                count: entry.count,
+                amount: formatMoney(entry.totalInCents),
+                percent: percentOf(entry.totalInCents, expenses.totalInCents),
+            }));
     });
     protected readonly payerRows = computed<PayerRow[]>(() => {
         const expenses = this.summary()?.expenses;

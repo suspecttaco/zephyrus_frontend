@@ -16,13 +16,21 @@ import { form, FormField, submit, validate, type FieldTree, type ValidationError
 import { RouterLink } from "@angular/router";
 import {
     ApiError,
+    categoryRejectionOf,
+    type CategoryRejectionReason,
     describeApiError,
     groupFieldErrors,
     splitFieldPath,
     translateValidationMessage,
 } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { ExpenseCategories } from "@app/core/expense-categories";
+import {
+    Categories,
+    CATEGORY_FIELD_TEXTS,
+    isSelectable,
+    selectOptions,
+    type CategoryScope,
+} from "@app/core/categories";
 import {
     ActiveGroup,
     canManage,
@@ -158,7 +166,7 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                     <zx-error-state [error]="loadError()" (retry)="reload()" />
                 }
                 @case ("categories-error") {
-                    <zx-error-state (retry)="categories.load()" />
+                    <zx-error-state (retry)="loadCategories()" />
                 }
                 @case ("blocked") {
                     <div class="flex flex-col gap-gutter-md">
@@ -425,7 +433,7 @@ export class HouseholdDebtFormDialogComponent {
     protected readonly session = inject<ModalData>(DIALOG_DATA).session;
     private readonly params = parseFormParams(this.session.params);
     protected readonly active = inject(ActiveGroup);
-    protected readonly categories = inject(ExpenseCategories);
+    private readonly categories = inject(Categories);
     protected readonly texts = DEBT_TEXTS;
     protected readonly dueTexts = DUE_DATE_TEXTS;
     protected readonly closeLabel = SHARED_TEXTS.closeDialog;
@@ -473,6 +481,14 @@ export class HouseholdDebtFormDialogComponent {
     protected readonly groupId = computed(() =>
         this.pickedFromUrl ? (this.urlGroup() ?? this.expense()?.groupId ?? null) : this.active.activeId(),
     );
+    private readonly categoryScope = computed<CategoryScope | null>(() => {
+        const groupId = this.groupId();
+        return groupId === null ? null : { kind: "household", groupId };
+    });
+    private readonly categoryList = computed(() => {
+        const scope = this.categoryScope();
+        return scope === null ? null : this.categories.state(scope);
+    });
     protected readonly ctx = computed<DebtsContext>(() => {
         const groupRole = this.myRole();
         return {
@@ -485,7 +501,7 @@ export class HouseholdDebtFormDialogComponent {
         () =>
             this.members() !== null &&
             this.groupId() !== null &&
-            (this.origin() === "existing" || this.categories.status() === "ready"),
+            (this.origin() === "existing" || this.categoryList()?.status === "ready"),
     );
     protected readonly state = computed<DialogState>(() => {
         if (!this.pickedFromUrl) {
@@ -505,7 +521,7 @@ export class HouseholdDebtFormDialogComponent {
         if (this.blocked()) {
             return "blocked";
         }
-        if (this.categories.status() === "error" && this.origin() === "new") {
+        if (this.categoryList()?.status === "error" && this.origin() === "new") {
             return "categories-error";
         }
         return this.ready() ? "form" : "loading";
@@ -541,7 +557,7 @@ export class HouseholdDebtFormDialogComponent {
     });
     protected readonly categoryOptions = computed<SelectOption[]>(() => [
         { value: "", label: DEBT_TEXTS.categoryPlaceholder },
-        ...(this.categories.categories() ?? []).map((category) => ({ value: category.id, label: category.name })),
+        ...selectOptions(this.categoryList()?.items ?? []),
     ]);
 
     protected readonly debtForm = form(this.model, (path) => {
@@ -619,7 +635,23 @@ export class HouseholdDebtFormDialogComponent {
         inject(DestroyRef).onDestroy(() => {
             this.mutations.forget(this.scope);
         });
-        this.categories.load();
+        effect(() => {
+            const scope = this.categoryScope();
+            untracked(() => {
+                if (scope !== null) {
+                    this.categories.load(scope);
+                }
+            });
+        });
+        effect(() => {
+            const list = this.categoryList();
+            untracked(() => {
+                const current = this.model().categoryId;
+                if (list?.status === "ready" && current !== "" && !isSelectable(list.items, current)) {
+                    this.model.update((value) => ({ ...value, categoryId: "" }));
+                }
+            });
+        });
         if (this.pickedFromUrl) {
             void this.fetchExpense(this.params.expenseId ?? "");
         }
@@ -912,10 +944,15 @@ export class HouseholdDebtFormDialogComponent {
                     body.source.type === "EXPENSE" ? DEBT_TEXTS.createConflictExisting : DEBT_TEXTS.createConflictNew,
                 );
                 return undefined;
-            case "unprocessable":
+            case "unprocessable": {
+                const reason = categoryRejectionOf(outcome.error);
+                if (reason !== null) {
+                    return this.rejectCategory(reason);
+                }
                 this.formError.set(DEBT_TEXTS.createUnprocessable);
                 void this.refreshMembers(body.groupId);
                 return undefined;
+            }
             case "limited":
             case "throttled":
                 this.formError.set(describeApiError(outcome.error));
@@ -923,6 +960,24 @@ export class HouseholdDebtFormDialogComponent {
             default:
                 this.unknownResult.set(true);
                 return undefined;
+        }
+    }
+
+    private rejectCategory(reason: CategoryRejectionReason): ValidationError.WithFieldTree[] {
+        this.model.update((value) => ({ ...value, categoryId: "" }));
+        this.loadCategories(true);
+        return [{ kind: "server", fieldTree: this.debtForm.categoryId, message: CATEGORY_FIELD_TEXTS[reason] }];
+    }
+
+    protected loadCategories(force = false): void {
+        const scope = this.categoryScope();
+        if (scope === null) {
+            return;
+        }
+        if (force) {
+            void this.categories.refresh(scope);
+        } else {
+            this.categories.load(scope);
         }
     }
 

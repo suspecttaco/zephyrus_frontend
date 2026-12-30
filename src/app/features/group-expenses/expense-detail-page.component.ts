@@ -23,7 +23,7 @@ import {
     ValueFlashDirective,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
-import { categoryIcon } from "@app/core/expense-categories";
+import { categoryIcon } from "@app/core/categories";
 import { canManageExpense, categoryLabel, myShareOf, type Expense } from "./expense-model";
 import { ExpenseMutations } from "./expense-mutations.service";
 import { ExpensesApi } from "./expenses-api.service";
@@ -339,7 +339,7 @@ export class ExpenseDetailPageComponent {
         const data = this.expense();
         return data === null ? "" : (categoryLabel(data) ?? "");
     });
-    protected readonly icon = computed(() => categoryIcon(this.categoryName() || undefined));
+    protected readonly icon = computed(() => categoryIcon(this.expense()?.categoryId));
     protected readonly share = computed(() => {
         const data = this.expense();
         return data === null ? null : myShareOf(data, this.myId());

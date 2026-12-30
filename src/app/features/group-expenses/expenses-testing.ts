@@ -8,7 +8,8 @@ import { convertToParamMap, provideRouter } from "@angular/router";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
 import { HOUSEHOLD_STORAGE, type Group } from "@app/core/groups";
-import { ANA_ID, groupPage } from "@app/core/groups/group-fixtures";
+import { ANA_ID, GROUP_ID, groupPage } from "@app/core/groups/group-fixtures";
+import { categoriesUrl } from "@app/core/categories/categories-testing";
 import { ConfirmDialogService, ModalSession, NOW, TIME_ZONE } from "@app/shared";
 import { queryInput } from "@app/testing/dom";
 import { categoryPage } from "./expense-fixtures";
@@ -17,7 +18,7 @@ export const API = "/api/v1";
 export const GROUPS_URL = `${API}/grupohogares`;
 export const EXPENSES_URL = `${API}/gastos`;
 export const SPLIT_URL = `${API}/gastos/repartir`;
-export const CATEGORIES_URL = `${API}/categoriagastos`;
+export const CATEGORIES_URL = categoriesUrl({ kind: "household", groupId: GROUP_ID });
 
 export function testAuth(role: GlobalRole = "MEMBER", id = ANA_ID, name = "Ana Gómez") {
     const user = signal<SessionUser>({
@@ -72,7 +73,10 @@ export async function flushActive(http: HttpTestingController, groups: Group[]):
 
 export async function flushCategories(http: HttpTestingController): Promise<void> {
     TestBed.tick();
-    http.expectOne((r) => r.url === CATEGORIES_URL).flush(categoryPage());
+    // Las del hogar activo, sea cual sea: sin hogar no se pide nada.
+    for (const request of http.match((r) => r.url.endsWith("/categorias"))) {
+        request.flush(categoryPage());
+    }
     await Promise.resolve();
 }
 

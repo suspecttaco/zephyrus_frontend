@@ -63,7 +63,9 @@ export function summaryFor(patch: Partial<HouseholdSummary> = {}): HouseholdSumm
         expenses: {
             count: 2,
             totalInCents: 15_000,
-            byCategory: [{ categoryId: ALIMENTOS_CATEGORY_ID, count: 2, totalInCents: 15_000 }],
+            byCategory: [
+                { categoryId: ALIMENTOS_CATEGORY_ID, categoryName: "Alimentos", count: 2, totalInCents: 15_000 },
+            ],
             byPayer: [
                 { userId: ANA_ID, count: 1, totalInCents: 12_000 },
                 { userId: LUIS_ID, count: 1, totalInCents: 3000 },

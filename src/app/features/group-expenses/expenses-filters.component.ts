@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
-import type { Category } from "./expense-model";
+import type { CategoryOption } from "@app/core/categories";
 import { ALL_PERIODS, monthLabel, shiftMonth } from "./expenses-params";
 import { EXPENSE_TEXTS } from "./expenses-texts";
 
@@ -77,9 +77,9 @@ import { SelectShellComponent } from "@app/shared";
                         (change)="onCategory($event)"
                     >
                         <option value="" [selected]="categoryId() === null">{{ texts.allCategories }}</option>
-                        @for (category of categories(); track category.id) {
-                            <option [value]="category.id" [selected]="category.id === categoryId()">
-                                {{ category.name }}
+                        @for (category of categories(); track category.value) {
+                            <option [value]="category.value" [selected]="category.value === categoryId()">
+                                {{ category.label }}
                             </option>
                         }
                     </select></zx-select-shell
@@ -92,7 +92,7 @@ export class ExpensesFiltersComponent {
     readonly month = input.required<string>();
     readonly currentMonth = input.required<string>();
     readonly categoryId = input<string | null>(null);
-    readonly categories = input<readonly Category[]>([]);
+    readonly categories = input<readonly CategoryOption[]>([]);
 
     readonly monthChange = output<string>();
     readonly categoryChange = output<string | null>();

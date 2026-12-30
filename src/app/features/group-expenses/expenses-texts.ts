@@ -1,4 +1,4 @@
-import type { ExpenseRejectionReason, ValidationMessageSet } from "@app/core/api";
+import type { CategoryRejectionReason, ExpenseRejectionReason, ValidationMessageSet } from "@app/core/api";
 import { formatMoney } from "@app/shared";
 import { EXPENSE_DISCARD_TEXTS } from "./expense-discard-texts";
 
@@ -162,7 +162,6 @@ export const EXPENSE_TEXTS = {
 
 export const REJECTION_TEXTS = {
     split_mismatch: (total: string) => `La división debe sumar ${total}.`,
-    unknown_category: "Esa categoría ya no existe. Elige otra.",
     not_a_member_payer: "Quien pagó ya no pertenece al hogar. Elige a otra persona.",
     not_a_member: (name: string) => `${name} ya no pertenece al hogar.`,
     group_deleted: "Este hogar ya no existe.",
@@ -171,7 +170,10 @@ export const REJECTION_TEXTS = {
     get share_below_minimum() {
         return EXPENSE_TEXTS.zeroShare;
     },
-} as const satisfies Record<ExpenseRejectionReason | "not_a_member_payer", string | ((argument: string) => string)>;
+} as const satisfies Record<
+    Exclude<ExpenseRejectionReason, CategoryRejectionReason> | "not_a_member_payer",
+    string | ((argument: string) => string)
+>;
 
 export const EXPENSE_MESSAGES: ValidationMessageSet = {
     fields: {

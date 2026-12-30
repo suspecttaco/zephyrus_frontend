@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from "@an
 import { RouterLink } from "@angular/router";
 import { MemberDirectory } from "@app/core/groups";
 import { DatePipe, formatMoney, MoneyPipe } from "@app/shared";
-import { categoryIcon } from "@app/core/expense-categories";
+import { categoryIcon } from "@app/core/categories";
 import { categoryLabel, myShareOf, payerLine, type Expense } from "./expense-model";
 import { EXPENSE_TEXTS } from "./expenses-texts";
 
@@ -77,7 +77,7 @@ export class ExpenseRowComponent {
 
     protected readonly texts = EXPENSE_TEXTS;
     protected readonly categoryName = computed(() => categoryLabel(this.expense()));
-    protected readonly icon = computed(() => categoryIcon(this.categoryName() ?? undefined));
+    protected readonly icon = computed(() => categoryIcon(this.expense().categoryId));
     protected readonly mine = computed(() => this.myId() !== null && this.expense().paidBy === this.myId());
     protected readonly payer = computed(() =>
         payerLine(this.expense(), this.myId(), (id) => this.directory.nameOf(id)),

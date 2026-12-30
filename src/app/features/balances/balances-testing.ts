@@ -24,7 +24,6 @@ import { BALANCES_ROUTES } from "./balances.routes";
 
 export const API = "/api/v1";
 export const GROUPS_URL = `${API}/grupohogares`;
-export const CATEGORIES_URL = `${API}/categoriagastos`;
 export const BASE = `${API}/grupos/${GROUP_ID}`;
 
 export const URLS = {
@@ -34,7 +33,6 @@ export const URLS = {
     summary: `${BASE}/resumen`,
     mine: `${BASE}/mi-parte`,
     detail: `${BASE}/mi-parte/detalle`,
-    categories: CATEGORIES_URL,
     members: `${GROUPS_URL}/${GROUP_ID}/miembros`,
 } as const;
 
@@ -42,17 +40,6 @@ export type Key = keyof typeof URLS;
 export type Reply = { body: unknown } | { fail: number; code?: string } | "hold";
 
 export const FOUR: Member[] = [...trio(), member(MARIANA_ID, "MEMBER", { joinedAt: "2026-12-13T12:00:00.000Z" })];
-
-export function categoryPage() {
-    const names = ["Alimentos", "Renta", "Servicios", "Transporte", "Entretenimiento", "Salud", "Otros"];
-    const data = names.map((name, index) => ({
-        id: `c0000000-0000-4000-8000-00000000000${String(index + 1)}`,
-        name,
-        createdAt: "2026-12-01T00:00:00.000Z",
-        updatedAt: "2026-12-01T00:00:00.000Z",
-    }));
-    return { data, page: 1, limit: 100, total: data.length, totalPages: 1 };
-}
 
 export function defaults(): Record<Key, unknown> {
     return {
@@ -62,7 +49,6 @@ export function defaults(): Record<Key, unknown> {
         summary: { data: summaryFor() },
         mine: { data: anaShare() },
         detail: linePage(marianaLines()),
-        categories: categoryPage(),
         members: { data: FOUR },
     };
 }
@@ -185,7 +171,6 @@ const held: Replies = {
     direct: "hold",
     summary: "hold",
     detail: "hold",
-    categories: "hold",
     members: "hold",
 };
 

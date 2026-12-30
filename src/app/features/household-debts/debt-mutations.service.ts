@@ -17,7 +17,7 @@ export type DebtFailure =
     | { kind: "forbidden" }
     | { kind: "gone" }
     | { kind: "conflict" }
-    | { kind: "unprocessable" }
+    | { kind: "unprocessable"; error: ApiError }
     | { kind: "throttled"; error: ApiError }
     | { kind: "unknown"; error: unknown };
 
@@ -53,7 +53,7 @@ function classify(error: unknown): DebtFailure {
         case 409:
             return { kind: "conflict" };
         case 422:
-            return { kind: "unprocessable" };
+            return { kind: "unprocessable", error };
         case 429:
             return { kind: "throttled", error };
         default:

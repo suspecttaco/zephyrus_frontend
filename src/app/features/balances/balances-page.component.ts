@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, isDevMode, untracked } from "@angular/core";
 import { AuthService } from "@app/core/auth";
 import { sumOf, type NetBalance } from "@app/core/balances";
-import { ExpenseCategories } from "@app/core/expense-categories";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
 import { EmptyStateComponent, ErrorStateComponent, formatMoney } from "@app/shared";
 import { BalancesSkeletonComponent } from "./balances-skeleton.component";
@@ -83,7 +82,6 @@ export class BalancesPageComponent {
     private readonly active = inject(ActiveGroup);
     private readonly auth = inject(AuthService);
     private readonly directory = inject(MemberDirectory);
-    private readonly categories = inject(ExpenseCategories);
 
     protected readonly state = inject(BalancesState);
     protected readonly texts = BALANCE_TEXTS;
@@ -110,7 +108,6 @@ export class BalancesPageComponent {
     });
 
     constructor() {
-        this.categories.load();
         effect(() => {
             const id = this.active.activeId();
             if (id !== null) {

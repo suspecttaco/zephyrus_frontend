@@ -8,7 +8,7 @@ import { convertToParamMap, provideRouter, Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService, type GlobalRole, type SessionUser } from "@app/core/auth";
-import type { Category } from "@app/core/expense-categories";
+import { categoryList, householdCategories } from "@app/core/categories/categories-testing";
 import { HOUSEHOLD_STORAGE, MemberIdentities, type Group, type Member } from "@app/core/groups";
 import {
     ANA_ID,
@@ -40,23 +40,14 @@ export const API = "/api/v1";
 export const GROUPS_URL = `${API}/grupohogares`;
 export const DEBTS_URL = `${API}/deudas-hogar`;
 export const EXPENSES_URL = `${API}/gastos`;
-export const CATEGORIES_URL = `${API}/categoriagastos`;
+export const CATEGORIES_URL = `${API}/grupos/${GROUP_ID}/categorias`;
 
 export const FOUR: Member[] = [...trio(), member(MARIANA_ID, "MEMBER", { joinedAt: "2026-12-13T12:00:00.000Z" })];
 export const ALIMENTOS = "c0000000-0000-4000-8000-000000000001";
 export const RENTA = "c0000000-0000-4000-8000-000000000002";
 
 export function categoryPage() {
-    const data: Category[] = [
-        {
-            id: ALIMENTOS,
-            name: "Alimentos",
-            createdAt: "2026-12-01T00:00:00.000Z",
-            updatedAt: "2026-12-01T00:00:00.000Z",
-        },
-        { id: RENTA, name: "Renta", createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z" },
-    ];
-    return { data, page: 1, limit: 100, total: data.length, totalPages: 1 };
+    return categoryList(householdCategories(["Alimentos", "Renta"]));
 }
 
 export type Reply = { body: unknown } | { fail: number; code?: string } | "hold";

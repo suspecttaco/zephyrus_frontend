@@ -1,6 +1,6 @@
 import { DOCUMENT, Injectable, inject } from "@angular/core";
 import { AuthService } from "@app/core/auth";
-import { ExpenseCategories } from "@app/core/expense-categories";
+import { resolvedName } from "@app/core/categories/category-model";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
 import { formatMoney, ToastService } from "@app/shared";
 import type { Subscription } from "rxjs";
@@ -18,7 +18,6 @@ export class LiveNotices {
     private readonly auth = inject(AuthService);
     private readonly directory = inject(MemberDirectory);
     private readonly active = inject(ActiveGroup);
-    private readonly categories = inject(ExpenseCategories);
     private readonly unread = inject(UnreadCountService);
     private readonly document = inject(DOCUMENT);
     private subscription: Subscription | null = null;
@@ -72,7 +71,7 @@ export class LiveNotices {
                     message: REALTIME_TEXTS.budgetExceeded(
                         formatMoney(message.data.spentAmountInCents),
                         formatMoney(message.data.limitAmountInCents),
-                        this.categories.byId(message.data.categoryId)?.name ?? null,
+                        resolvedName(message.data.categoryName),
                     ),
                 });
                 return;

@@ -33,7 +33,7 @@ import {
 } from "@app/shared";
 import { liveRefresh } from "@app/core/realtime";
 import { firstValueFrom } from "rxjs";
-import { ExpenseCategories } from "@app/core/expense-categories";
+import { Categories, filterOptions, nameOf, resolvedName, type CategoryScope } from "@app/core/categories";
 import { canRegisterExpense, type Expense } from "./expense-model";
 import { ExpenseRowComponent } from "./expense-row.component";
 import { ExpensesSkeletonComponent } from "./expenses-skeleton.component";
@@ -133,7 +133,7 @@ interface ExpensesData {
                         [month]="params().month"
                         [currentMonth]="currentMonth"
                         [categoryId]="params().categoryId"
-                        [categories]="categories.categories() ?? []"
+                        [categories]="categoryOptions()"
                         (monthChange)="changeFilters({ month: $event })"
                         (categoryChange)="changeFilters({ categoryId: $event })"
                     />
@@ -275,7 +275,7 @@ export class ExpensesListPageComponent {
 
     protected readonly active = inject(ActiveGroup);
     protected readonly directory = inject(MemberDirectory);
-    protected readonly categories = inject(ExpenseCategories);
+    private readonly categories = inject(Categories);
     protected readonly texts = EXPENSE_TEXTS;
     protected readonly primaryClasses = buttonClasses("primary");
     protected readonly addLink = modalLink("gasto-grupo", "nuevo");
@@ -284,12 +284,26 @@ export class ExpensesListPageComponent {
     protected readonly data = signal<ExpensesData | null>(null);
     protected readonly error = signal<unknown>(null);
 
-    protected readonly params = computed<ExpensesParams>(() =>
-        parseExpensesParams(
-            this.query(),
-            this.currentMonth,
-            this.categories.status() === "ready" ? (this.categories.categories() ?? []).map((c) => c.id) : null,
-        ),
+    private readonly categoryList = computed(() => {
+        const groupId = this.active.activeId();
+        const scope: CategoryScope | null = groupId === null ? null : { kind: "household", groupId };
+        return scope === null ? null : this.categories.state(scope);
+    });
+    private readonly categoryStatus = computed(() => this.categoryList()?.status ?? "idle");
+    // Solo un filtro en la dirección necesita la lista antes de consultar: hay que saber si existe.
+    private readonly awaitingCategories = computed(
+        () =>
+            this.query().has("categoria") && (this.categoryStatus() === "idle" || this.categoryStatus() === "loading"),
+    );
+    protected readonly categoryOptions = computed(() => filterOptions(this.categoryList()?.items ?? []));
+    protected readonly params = computed<ExpensesParams>(
+        () =>
+            parseExpensesParams(
+                this.query(),
+                this.currentMonth,
+                this.categoryStatus() === "ready" ? (this.categoryList()?.items ?? []).map((c) => c.id) : null,
+            ),
+        { equal: (a, b) => a.month === b.month && a.categoryId === b.categoryId && a.page === b.page },
     );
     protected readonly myId = computed(() => this.auth.user()?.id ?? null);
     private readonly roster = computed(() => {
@@ -322,7 +336,9 @@ export class ExpensesListPageComponent {
         if (categoryId === null) {
             return { mobile: this.texts.totalMonthMobile, desktop: this.texts.totalMonthDesktop };
         }
-        const label = this.texts.totalOfCategory(this.categories.byId(categoryId)?.name ?? "");
+        const shown = this.data()?.expenses.find((expense) => expense.categoryId === categoryId);
+        const name = resolvedName(shown?.categoryName) ?? nameOf(this.categoryList()?.items ?? [], categoryId) ?? "";
+        const label = this.texts.totalOfCategory(name);
         return { mobile: label, desktop: `${label}:` };
     });
     protected readonly totalText = computed(() => {
@@ -331,7 +347,14 @@ export class ExpensesListPageComponent {
     });
 
     constructor() {
-        this.categories.load();
+        effect(() => {
+            const groupId = this.active.activeId();
+            untracked(() => {
+                if (groupId !== null) {
+                    this.categories.load({ kind: "household", groupId });
+                }
+            });
+        });
         effect((onCleanup) => {
             const canWrite = this.canWrite();
             onCleanup(
@@ -356,8 +379,7 @@ export class ExpensesListPageComponent {
         effect(() => {
             const groupId = this.active.activeId();
             const params = this.params();
-            const catalog = this.categories.status();
-            if (groupId === null || catalog === "idle" || catalog === "loading") {
+            if (groupId === null || this.awaitingCategories()) {
                 return;
             }
             untracked(() => {

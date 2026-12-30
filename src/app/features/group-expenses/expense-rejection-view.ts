@@ -1,4 +1,5 @@
 import { splitFieldPath, type ExpenseRejection } from "@app/core/api";
+import { CATEGORY_FIELD_TEXTS } from "@app/core/categories";
 import { EXPENSE_TEXTS, REJECTION_TEXTS } from "./expenses-texts";
 
 export type RejectionTarget =
@@ -54,8 +55,9 @@ export function viewOfRejection(rejection: ExpenseRejection, ctx: RejectionConte
                 refresh: null,
             };
         case "unknown_category":
+        case "category_archived":
             return {
-                text: REJECTION_TEXTS.unknown_category,
+                text: CATEGORY_FIELD_TEXTS[rejection.reason],
                 target: rejection.field === "categoryId" ? { kind: "category" } : { kind: "general" },
                 refresh: "categories",
             };

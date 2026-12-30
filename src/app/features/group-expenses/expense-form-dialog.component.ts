@@ -60,7 +60,7 @@ import {
     type SelectOption,
 } from "@app/shared";
 import { firstValueFrom } from "rxjs";
-import { ExpenseCategories } from "@app/core/expense-categories";
+import { Categories, isSelectable, selectOptions, type CategoryScope } from "@app/core/categories";
 import {
     buildExpenseBody,
     buildUpdateExpenseBody,
@@ -174,7 +174,7 @@ const PAYER_BOX =
                     <zx-error-state [error]="loadError()" (retry)="reload()" />
                 }
                 @case ("categories-error") {
-                    <zx-error-state icon="category" [message]="texts.categoriesFailed" (retry)="categories.load()" />
+                    <zx-error-state icon="category" [message]="texts.categoriesFailed" (retry)="loadCategories()" />
                 }
                 @case ("loading") {
                     <zx-skeleton kind="card" [rows]="4" />
@@ -313,7 +313,7 @@ export class ExpenseFormDialogComponent {
     protected readonly editId = this.session.params.get("id");
     protected readonly editing = this.editId !== null;
     protected readonly active = inject(ActiveGroup);
-    protected readonly categories = inject(ExpenseCategories);
+    private readonly categories = inject(Categories);
     protected readonly texts = EXPENSE_TEXTS;
     protected readonly closeLabel = SHARED_TEXTS.closeDialog;
     protected readonly secondaryClasses = buttonClasses("secondary");
@@ -343,7 +343,15 @@ export class ExpenseFormDialogComponent {
     private readonly myId = computed(() => this.auth.user()?.id ?? null);
     private readonly myRole = computed(() => roleOf(this.members() ?? [], this.myId()));
 
-    protected readonly ready = computed(() => this.members() !== null && this.categories.status() === "ready");
+    private readonly categoryScope = computed<CategoryScope | null>(() => {
+        const groupId = this.editing ? this.loaded()?.groupId : this.active.activeId();
+        return groupId === undefined || groupId === null ? null : { kind: "household", groupId };
+    });
+    private readonly categoryList = computed(() => {
+        const scope = this.categoryScope();
+        return scope === null ? null : this.categories.state(scope);
+    });
+    protected readonly ready = computed(() => this.members() !== null && this.categoryList()?.status === "ready");
     protected readonly state = computed<DialogState>(() => {
         if (this.gone()) {
             return "gone";
@@ -362,7 +370,7 @@ export class ExpenseFormDialogComponent {
         if (this.loadError() !== null) {
             return "load-error";
         }
-        if (this.categories.status() === "error") {
+        if (this.categoryList()?.status === "error") {
             return "categories-error";
         }
         return this.ready() ? "form" : "loading";
@@ -387,7 +395,7 @@ export class ExpenseFormDialogComponent {
     });
     protected readonly categoryOptions = computed<SelectOption[]>(() => [
         { value: "", label: EXPENSE_TEXTS.categoryPlaceholder },
-        ...(this.categories.categories() ?? []).map((category) => ({ value: category.id, label: category.name })),
+        ...selectOptions(this.categoryList()?.items ?? [], this.loaded()?.categoryId),
     ]);
     // Una cuenta eliminada solo sigue ofreciéndose en el gasto donde ya figuraba.
     private readonly offered = computed(() => {
@@ -445,7 +453,28 @@ export class ExpenseFormDialogComponent {
         inject(DestroyRef).onDestroy(() => {
             this.mutations.forget(this.scope);
         });
-        this.categories.load();
+        effect(() => {
+            const scope = this.categoryScope();
+            untracked(() => {
+                if (scope !== null) {
+                    this.categories.load(scope);
+                }
+            });
+        });
+        // Al cambiar de hogar o quedar archivada, una elección que ya no se ofrece se vacía.
+        effect(() => {
+            const list = this.categoryList();
+            untracked(() => {
+                const current = this.model().categoryId;
+                if (
+                    list?.status === "ready" &&
+                    current !== "" &&
+                    !isSelectable(list.items, current, this.loaded()?.categoryId)
+                ) {
+                    this.model.update((value) => ({ ...value, categoryId: "" }));
+                }
+            });
+        });
         let focused = false;
         effect(() => {
             if (this.state() === "form" && !focused) {
@@ -801,10 +830,17 @@ export class ExpenseFormDialogComponent {
     }
 
     private async refreshCategories(): Promise<void> {
-        await this.categories.refresh();
-        const current = this.model().categoryId;
-        if (current !== "" && this.categories.byId(current) === undefined) {
-            this.model.update((value) => ({ ...value, categoryId: "" }));
+        this.model.update((value) => ({ ...value, categoryId: "" }));
+        const scope = this.categoryScope();
+        if (scope !== null) {
+            await this.categories.refresh(scope);
+        }
+    }
+
+    protected loadCategories(): void {
+        const scope = this.categoryScope();
+        if (scope !== null) {
+            this.categories.load(scope);
         }
     }
 

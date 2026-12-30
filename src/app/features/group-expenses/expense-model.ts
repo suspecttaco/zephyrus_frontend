@@ -1,3 +1,4 @@
+import { resolvedName, UNKNOWN_CATEGORY } from "@app/core/categories/category-model";
 import type { components, paths } from "@app/core/api";
 import type { GlobalRole } from "@app/core/auth";
 import { canManage, canWriteInGroup, type GroupRole } from "@app/core/groups";
@@ -18,14 +19,12 @@ export type SplitExpenseBody = components["schemas"]["SplitExpenseRequest"];
 export type UpdateExpenseBody = NonNullable<
     paths["/gastos/{id}"]["patch"]["requestBody"]
 >["content"]["application/json"];
-export type { Category } from "@app/core/expense-categories";
+export type { Category } from "@app/core/categories";
 
-// Literal que el servidor envía cuando no resuelve la categoría; nunca se muestra.
-export const UNKNOWN_CATEGORY = "Unknown";
+export { UNKNOWN_CATEGORY };
 
 export function categoryLabel(expense: Pick<Expense, "categoryName">): string | null {
-    const name = expense.categoryName.trim();
-    return name === "" || name === UNKNOWN_CATEGORY ? null : name;
+    return resolvedName(expense.categoryName);
 }
 
 export function canRegisterExpense(globalRole: GlobalRole | null, groupRole: GroupRole | null): boolean {

@@ -1,4 +1,6 @@
 import { ANA_ID, GROUP_ID, LUIS_ID, REA_ID } from "@app/core/groups/group-fixtures";
+import { categoryList, householdCategories } from "@app/core/categories/categories-testing";
+import type { CategoryList } from "@app/core/categories";
 import type { Category, Expense, Participation } from "./expense-model";
 
 export const CATEGORY_NAMES = [
@@ -18,17 +20,11 @@ export const RENTA_ID = categoryId(2);
 export const SERVICIOS_ID = categoryId(3);
 
 export function categories(): Category[] {
-    return CATEGORY_NAMES.map((name, index) => ({
-        id: categoryId(index + 1),
-        name,
-        createdAt: "2026-12-01T00:00:00.000Z",
-        updatedAt: "2026-12-01T00:00:00.000Z",
-    }));
+    return householdCategories(CATEGORY_NAMES);
 }
 
-export function categoryPage() {
-    const data = categories();
-    return { data, page: 1, limit: 100, total: data.length, totalPages: 1 };
+export function categoryPage(): CategoryList {
+    return categoryList(categories());
 }
 
 export function participation(expenseId: string, userId: string, amountInCents: number): Participation {

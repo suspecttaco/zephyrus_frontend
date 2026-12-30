@@ -36,7 +36,13 @@ export interface BalanceChanged extends Envelope {
 export interface BudgetExceeded extends Envelope {
     type: "budget.exceeded";
     groupId: string;
-    data: { budgetId: string; categoryId: string; limitAmountInCents: number; spentAmountInCents: number };
+    data: {
+        budgetId: string;
+        categoryId: string;
+        categoryName?: string;
+        limitAmountInCents: number;
+        spentAmountInCents: number;
+    };
 }
 
 export const INSTALLMENT_TYPES = [
@@ -98,6 +104,7 @@ function dataValid(type: string, data: Dict): boolean {
             return (
                 isText(data["budgetId"]) &&
                 isText(data["categoryId"]) &&
+                (data["categoryName"] === undefined || typeof data["categoryName"] === "string") &&
                 isInt(data["limitAmountInCents"]) &&
                 isInt(data["spentAmountInCents"])
             );
