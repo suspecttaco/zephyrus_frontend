@@ -95,3 +95,17 @@ describe("parseRealtimeMessage", () => {
         expect(parseRealtimeMessage(huge)).toBeNull();
     });
 });
+
+describe("budget.exceeded y categoryName (F69 R19)", () => {
+    const raw = (data: Record<string, unknown>) =>
+        JSON.stringify({
+            ...REAL_MESSAGES.budgetExceeded,
+            data: { ...REAL_MESSAGES.budgetExceeded.data, ...data },
+        });
+
+    it("se admite con nombre o sin él y se descarta si no es texto", () => {
+        expect(parseRealtimeMessage(raw({}))?.kind).toBe("event");
+        expect(parseRealtimeMessage(raw({ categoryName: undefined }))?.kind).toBe("event");
+        expect(parseRealtimeMessage(raw({ categoryName: 3 }))).toBeNull();
+    });
+});

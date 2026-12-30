@@ -1,3 +1,5 @@
+import { realCategories } from "@app/testing/categories-stub";
+import { category, categoryList, ownCategoryId, personalCategories } from "@app/core/categories/categories-testing";
 import { TestBed } from "@angular/core/testing";
 import { formatMoney, ToastService } from "@app/shared";
 import { purchase } from "../installments/installment-fixtures";
@@ -612,5 +614,51 @@ describe("diálogo de deuda personal: vencimiento (F68 R14-R16)", () => {
         byId(env, "submit")?.click();
         const third = await serve(env, creating());
         expect(posts(third)[0]?.key).not.toBe(posts(first)[0]?.key);
+    });
+});
+
+describe("diálogo de deuda personal: categorías personales (F69 R13, R16)", () => {
+    const PETS = ownCategoryId(1);
+    const own = () => categoryList([...personalCategories(), category(PETS, "Mascotas")]);
+    const withCategories: Router_ = (request) =>
+        request.request.url.endsWith("/api/v1/categorias") ? { body: own() } : sources(request);
+
+    it.each([
+        ["unknown_category", "La categoría ya no existe. Elige otra."],
+        ["category_archived", "Esa categoría está archivada. Elige otra."],
+    ])("manda el id propio y un 422 %s marca y vacía el campo", async (reason, message) => {
+        realCategories();
+        const env = await open("", {}, withCategories);
+        choose(env, "Contacto", LUIS_ID);
+        fill(env, "Concepto", "Parte");
+        fill(env, "Monto de la deuda", "100");
+        fillExpense(env);
+        choose(env, "Categoría", PETS);
+        byId(env, "submit")?.click();
+        const reject: Router_ = (request) =>
+            request.request.method === "POST"
+                ? {
+                      fail: 422,
+                      code: "unprocessable_entity",
+                      details: [{ field: "source.category", reason, message: "x" }],
+                  }
+                : withCategories(request);
+        const seen = await serve(env, reject);
+        const post = seen.find((entry) => entry.method === "POST");
+        expect((post?.body as { source: { category: string } }).source.category).toBe(PETS);
+        expect(seen.some((entry) => entry.path === "/categorias")).toBe(true);
+        expect(text(env.el)).toContain(message);
+        const select = env.el.querySelector<HTMLSelectElement>("select:has(option[value='GROCERIES'])");
+        expect(select?.value).toBe("");
+    });
+
+    it("con la lista en error muestra el aviso con reintento", async () => {
+        realCategories();
+        const env = await open("", {}, (request) =>
+            request.request.url.endsWith("/api/v1/categorias")
+                ? { fail: 500, code: "internal_server_error" }
+                : sources(request),
+        );
+        expect(text(env.el)).toContain("No pudimos cargar las categorías.");
     });
 });

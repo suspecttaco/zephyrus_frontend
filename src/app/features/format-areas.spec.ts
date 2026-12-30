@@ -131,7 +131,7 @@ describe("los modelos que arman textos escriben con la preferencia vigente al co
     });
 
     it("reportes: serie por categoría", () => {
-        const rows = [{ category: "GROCERIES", totalInCents: 123_456, percent: 12.5 }];
+        const rows = [{ category: "GROCERIES", categoryName: "Supermercado", totalInCents: 123_456, percent: 12.5 }];
         expect(movementSeries(rows)[0]).toMatchObject({ displayValue: "$1,234.56", share: "12.5 %" });
         setFormat({ locale: "pt-BR", currency: "BRL" });
         const [row] = movementSeries(rows);

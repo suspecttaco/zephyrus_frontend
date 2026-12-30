@@ -1,3 +1,6 @@
+import { realCategories } from "@app/testing/categories-stub";
+import { category, categoryList, ownCategoryId, personalCategories } from "@app/core/categories/categories-testing";
+import { silenceCategories } from "@app/testing/categories-stub";
 import { DIALOG_DATA } from "@angular/cdk/dialog";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
@@ -58,7 +61,10 @@ async function open({ params = {}, mobile = false, accounts = ALL, found }: Opti
             provideRouter([]),
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
-            { provide: AuthService, useValue: { status: signal("authenticated"), role: signal("MEMBER") } },
+            {
+                provide: AuthService,
+                useValue: { status: signal("authenticated"), user: () => null, role: signal("MEMBER") },
+            },
             { provide: DIALOG_DATA, useValue: { session } },
             { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
@@ -479,6 +485,7 @@ describe("MovementFormDialogComponent: cuenta de origen fija", () => {
             expect(v.origins()).toHaveLength(4);
             document.body.replaceChildren();
             TestBed.resetTestingModule();
+            silenceCategories();
         }
     });
 
@@ -973,6 +980,7 @@ describe("MovementFormDialogComponent: cambios sin guardar y foco", () => {
         );
         document.body.replaceChildren();
         TestBed.resetTestingModule();
+        silenceCategories();
         const loan = await open({
             params: { id: MOVEMENT_ID, cuenta: "a1" },
             found: base({ cashLoan: { debtId: OTHER_ID } }),
@@ -1038,6 +1046,7 @@ describe("MovementFormDialogComponent: fecha de asiento", () => {
         const shown = await onCard();
         expect(query(shown.el, "[data-testid='posted-panel'] > div").className).not.toContain("zx-pane-in");
         TestBed.resetTestingModule();
+        silenceCategories();
         document.body.replaceChildren();
         const none = await open({ accounts: [creditAccount({ id: "a5", name: "Sin corte", cutOffDay: null })] });
         expect(none.has(LABEL)).toBe(false);
@@ -1098,5 +1107,105 @@ describe("MovementFormDialogComponent: fecha de asiento", () => {
         expect(v.has(LABEL)).toBe(false);
         await v.submit();
         expect((v.put().request.body as { postedDate: string }).postedDate).toBe("2026-12-08");
+    });
+});
+
+describe("MovementFormDialogComponent: categorías personales (F69 R13, R15, R16)", () => {
+    const PETS = ownCategoryId(1);
+    const OLD = ownCategoryId(2);
+    const URL = `${API}/categorias`;
+    const ownList = () =>
+        categoryList([
+            ...personalCategories(),
+            category(PETS, "Mascotas"),
+            category(OLD, "Jardín viejo", { archived: true }),
+        ]);
+    const options = (v: View) => [...v.control("Categoría").options].map((o) => o.textContent.trim());
+
+    async function withList(params: Options = {}) {
+        realCategories();
+        const v = await open(params);
+        v.http.expectOne(URL).flush(ownList());
+        await settle(v.fixture);
+        return v;
+    }
+
+    const editing = (category: string) => ({
+        params: { id: MOVEMENT_ID, cuenta: "a1" },
+        found: base({ category }),
+    });
+
+    it("el alta ofrece las activas, sin archivadas, y manda el id de una propia", async () => {
+        const v = await withList({ params: { cuenta: "a1" } });
+        expect(options(v)).toEqual([
+            "Sin categoría",
+            "Supermercado",
+            "Renta",
+            "Transporte",
+            "Servicios",
+            "Entretenimiento",
+            "Otro",
+            "Mascotas",
+        ]);
+        v.type("Monto", "10");
+        v.choose("Categoría", PETS);
+        await v.submit();
+        expect((v.post().request.body as { category: string }).category).toBe(PETS);
+    });
+
+    it("al editar, la archivada del registro va marcada y se guarda sin tocarla", async () => {
+        const v = await withList(editing(OLD));
+        expect(options(v)).toContain("Jardín viejo (archivada)");
+        expect(v.control("Categoría").value).toBe(OLD);
+        await v.submit();
+        expect((v.put().request.body as { category: string }).category).toBe(OLD);
+    });
+
+    it.each([
+        ["unknown_category", "La categoría ya no existe. Elige otra."],
+        ["category_archived", "Esa categoría está archivada. Elige otra."],
+    ])("un 422 %s marca el campo, lo vacía, recarga y conserva lo demás", async (reason, message) => {
+        const v = await withList({ params: { cuenta: "a1" } });
+        v.type("Monto", "10");
+        v.type("Descripción", "Croquetas");
+        v.choose("Categoría", PETS);
+        await v.submit();
+        v.post().flush(
+            {
+                error: {
+                    code: "unprocessable_entity",
+                    message: "x",
+                    details: [{ field: "category", reason, message: "x" }],
+                },
+            },
+            { status: 422, statusText: "e" },
+        );
+        await settle(v.fixture);
+        v.http.expectOne(URL).flush(categoryList(personalCategories()));
+        await settle(v.fixture);
+        expect(v.errors("Categoría")).toEqual([message]);
+        expect(v.control("Categoría").value).toBe("");
+        expect(v.control("Monto").value).toBe("10");
+        expect(v.control("Descripción").value).toBe("Croquetas");
+    });
+
+    it("con la lista en error avisa, permite reintentar y guarda conservando la original", async () => {
+        realCategories();
+        const v = await open(editing(PETS));
+        v.http
+            .expectOne(URL)
+            .flush({ error: { code: "internal_server_error", message: "x" } }, { status: 500, statusText: "e" });
+        await settle(v.fixture);
+        expect(v.text()).toContain("No pudimos cargar las categorías.");
+        expect(v.text()).not.toContain(PETS);
+        await v.submit();
+        expect((v.put().request.body as { category: string }).category).toBe(PETS);
+    });
+
+    it("mientras carga no parece vacía ni muestra el id", async () => {
+        realCategories();
+        const v = await open(editing(PETS));
+        expect(v.control("Categoría").selectedOptions[0].textContent.trim()).toBe("Cargando…");
+        expect(v.text()).not.toContain(PETS);
     });
 });

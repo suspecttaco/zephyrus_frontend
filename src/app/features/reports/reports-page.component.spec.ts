@@ -456,7 +456,9 @@ describe("Distribución (R11)", () => {
         const personal = must(byTestId(env, "dist-personal"));
         expect(text(personal)).toContain("Tus gastos por cuenta");
         expect(text(personal)).toContain("Supermercado");
-        expect(text(byTestId(env, "category-note"))).toContain("no son las del catálogo del hogar");
+        expect(text(byTestId(env, "category-note"))).toContain(
+            "«Tuyo» usa tus categorías personales, que no son las del hogar.",
+        );
     });
 
     it("por persona usa nombres y muestra 0 pagado", async () => {

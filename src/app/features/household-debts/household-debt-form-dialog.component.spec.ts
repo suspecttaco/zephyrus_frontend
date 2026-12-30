@@ -14,6 +14,8 @@ import {
     ALIMENTOS,
     answer,
     choose,
+    CATEGORIES_URL,
+    categoryPage,
     DEBTS_URL,
     EXPENSES_URL,
     failure,
@@ -551,5 +553,36 @@ describe("diálogo: vencimiento (F68 R14-R16)", () => {
         origin(env, "Gasto existente").click();
         await settle(env.fixture);
         expect(dueInput(env).value).toBe("2027-01-10");
+    });
+});
+
+describe("diálogo: categorías del hogar (F69 R14, R16)", () => {
+    it.each([
+        ["unknown_category", "La categoría ya no existe. Elige otra."],
+        ["category_archived", "Esa categoría está archivada. Elige otra."],
+    ])("un 422 %s marca la categoría, la vacía, recarga y conserva lo escrito", async (reason, message) => {
+        const env = await openForm(luis);
+        await fillNew(env);
+        await submit(env);
+        const post = env.http.expectOne((r) => r.method === "POST" && r.url === DEBTS_URL);
+        post.flush(
+            {
+                error: {
+                    code: "unprocessable_entity",
+                    message: "English.",
+                    details: [{ field: "categoryId", reason, message: "English." }],
+                },
+            },
+            { status: 422, statusText: "e" },
+        );
+        await settle(env.fixture);
+        env.http.expectOne(CATEGORIES_URL).flush(categoryPage());
+        await settle(env.fixture);
+        expect(env.el.textContent).toContain(message);
+        const select = [...env.el.querySelectorAll("select")].find((node) =>
+            [...node.options].some((option) => option.textContent.trim() === "Alimentos"),
+        );
+        expect(select?.value).toBe("");
+        expect((query(env.el, "input[placeholder='0.00']") as HTMLInputElement).value).toBe("40.00");
     });
 });

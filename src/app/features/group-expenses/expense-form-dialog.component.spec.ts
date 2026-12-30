@@ -1,3 +1,5 @@
+import { category, ownCategoryId } from "@app/core/categories/categories-testing";
+import { categoryList } from "@app/core/categories/categories-testing";
 import { TestBed } from "@angular/core/testing";
 import type { GlobalRole } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
@@ -13,10 +15,11 @@ import {
 } from "@app/core/groups/group-fixtures";
 import { ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
-import { ALIMENTOS_ID, categories, expense } from "./expense-fixtures";
+import { ALIMENTOS_ID, categories, categoryPage, expense } from "./expense-fixtures";
 import { ExpenseMutations } from "./expense-mutations.service";
 import { ExpenseFormDialogComponent } from "./expense-form-dialog.component";
 import {
+    API,
     CATEGORIES_URL,
     EXPENSES_URL,
     failure,
@@ -93,7 +96,6 @@ describe("ExpenseFormDialogComponent: cuentas eliminadas", () => {
         const id = "99999999-9999-4999-8999-999999999999";
         const v = mountDialog(ExpenseFormDialogComponent, { id }, "MEMBER", ANA_ID);
         await flushActive(v.http, [FAMILIA]);
-        await flushCategories(v.http);
         v.http.expectOne(`${EXPENSES_URL}/${id}`).flush(expense({ id }));
         await settle(v.fixture);
         const participants = new Set(expense({ id }).participations.map((part) => part.userId));
@@ -104,6 +106,8 @@ describe("ExpenseFormDialogComponent: cuentas eliminadas", () => {
         ];
         expect(participants.has(LUIS_ID)).toBe(true);
         v.http.expectOne(MEMBERS_URL).flush({ data: members });
+        await settle(v.fixture);
+        await flushCategories(v.http);
         await settle(v.fixture);
         expect(names(v)).toEqual(["Tú", "Usuario eliminado"]);
     });
@@ -506,6 +510,8 @@ describe("ExpenseFormDialogComponent", () => {
         box(v, "Rea")?.click();
         active.select(GROUP_ID);
         await settle(v.fixture);
+        await flushCategories(v.http);
+        await settle(v.fixture);
         v.http.expectOne(MEMBERS_URL).flush({ data: [member(ANA_ID, "GROUP_ADMIN"), member(REA_ID, "MEMBER")] });
         await settle(v.fixture);
         expect(toasts()).toContain("Cambiaste de hogar: revisa quién paga y cómo se divide.");
@@ -597,13 +603,22 @@ async function setupEdit(
 ) {
     const { role = "MEMBER", me = ANA_ID, members = trio(), data = expense(), id = EDIT_ID } = options;
     const v = mountDialog(ExpenseFormDialogComponent, { id }, role, me);
-    await flushCategories(v.http);
     await settle(v.fixture);
     if (id === EDIT_ID) {
         v.http.expectOne(EXPENSE_URL).flush(data);
         await settle(v.fixture);
         v.http.expectOne(MEMBERS_URL).flush({ data: members });
         await settle(v.fixture);
+        if (
+            v.http
+                .match((r) => r.url === CATEGORIES_URL)
+                .map((request) => {
+                    request.flush(categoryPage());
+                    return request;
+                }).length > 0
+        ) {
+            await settle(v.fixture);
+        }
     }
     return v;
 }
@@ -754,7 +769,6 @@ describe("ExpenseFormDialogComponent: edición", () => {
 
     it("un gasto ajeno o inexistente (404 al cargar) muestra el estado de no encontrado", async () => {
         const v = mountDialog(ExpenseFormDialogComponent, { id: EDIT_ID });
-        await flushCategories(v.http);
         await settle(v.fixture);
         const { body, init } = failure(404, "not_found");
         v.http.expectOne(EXPENSE_URL).flush(body, init);
@@ -1005,10 +1019,10 @@ describe("ExpenseFormDialogComponent: rechazos 422 del alta por reason", () => {
         await settle(v.fixture);
         const reload = v.http.expectOne((r) => r.url === CATEGORIES_URL);
         const remaining = categories().filter((item) => item.id !== ALIMENTOS_ID);
-        reload.flush({ data: remaining, page: 1, limit: 100, total: remaining.length, totalPages: 1 });
+        reload.flush(categoryList(remaining));
         await settle(v.fixture);
         const select = v.field("Categoría");
-        expect(v.errors("Categoría")).toContain("Esa categoría ya no existe. Elige otra.");
+        expect(v.errors("Categoría")).toContain("La categoría ya no existe. Elige otra.");
         expect(select.getAttribute("aria-invalid")).toBe("true");
         expect(select.value).toBe("");
         expect(document.activeElement).toBe(select);
@@ -1160,11 +1174,9 @@ describe("ExpenseFormDialogComponent: rechazos 422 de la edición por reason", (
         ]);
         v.http.expectOne(EXPENSE_URL).flush(body, init);
         await settle(v.fixture);
-        v.http
-            .expectOne((r) => r.url === CATEGORIES_URL)
-            .flush({ data: categories(), page: 1, limit: 100, total: 7, totalPages: 1 });
+        v.http.expectOne((r) => r.url === CATEGORIES_URL).flush(categoryPage());
         await settle(v.fixture);
-        expect(v.errors("Categoría")).toContain("Esa categoría ya no existe. Elige otra.");
+        expect(v.errors("Categoría")).toContain("La categoría ya no existe. Elige otra.");
         expect(v.field("Categoría").getAttribute("aria-invalid")).toBe("true");
         expect(document.activeElement).toBe(v.field("Categoría"));
     });
@@ -1191,5 +1203,74 @@ describe("ExpenseFormDialogComponent: rechazos 422 de la edición por reason", (
         await settle(v.fixture);
         expect(v.el.textContent).toContain("No se pudo guardar: revisa que la categoría exista");
         v.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+    });
+});
+
+describe("ExpenseFormDialogComponent: categorías del hogar (F69 R14-R16)", () => {
+    const PETS = ownCategoryId(1);
+    const withArchived = () => categoryList([...categories(), category(PETS, "Mascotas", { archived: true })]);
+    const options = (v: View) =>
+        [...(v.field("Categoría") as unknown as HTMLSelectElement).options].map((o) => o.textContent.trim());
+    const rejected = (reason: string) =>
+        failure(422, "unprocessable_entity", [{ field: "categoryId", reason, message: "English." }]);
+
+    async function editWith(categoryId: string) {
+        const v = mountDialog(ExpenseFormDialogComponent, { id: EDIT_ID });
+        await settle(v.fixture);
+        v.http.expectOne(EXPENSE_URL).flush(expense({ categoryId }));
+        await settle(v.fixture);
+        v.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+        await settle(v.fixture);
+        v.http.expectOne(CATEGORIES_URL).flush(withArchived());
+        await settle(v.fixture);
+        return v;
+    }
+
+    it("editar un gasto con categoría archivada la muestra marcada y guardarlo la conserva", async () => {
+        const v = await editWith(PETS);
+        expect(options(v)).toContain("Mascotas (archivada)");
+        expect(v.field("Categoría").value).toBe(PETS);
+        v.type("Descripción", "Otra");
+        await v.submit();
+        expect(v.http.expectOne(EXPENSE_URL).request.body).toMatchObject({ categoryId: PETS });
+    });
+
+    it("ni el alta ni la edición de otro gasto ofrecen archivadas", async () => {
+        const v = await editWith(ALIMENTOS_ID);
+        expect(options(v).join()).not.toContain("Mascotas");
+    });
+
+    it("un 422 category_archived marca el campo, lo vacía, recarga la lista y conserva lo demás", async () => {
+        const v = await setup();
+        fillValid(v);
+        await v.submit();
+        const { body, init } = rejected("category_archived");
+        v.http.expectOne(SPLIT_URL).flush(body, init);
+        await settle(v.fixture);
+        v.http.expectOne(CATEGORIES_URL).flush(categoryList(categories().slice(1)));
+        await settle(v.fixture);
+        expect(v.errors("Categoría")).toContain("Esa categoría está archivada. Elige otra.");
+        expect(v.field("Categoría").value).toBe("");
+        expect(v.field("Descripción").value).toBe("Despensa");
+        expect(v.field("Monto total").value).toBe("1860.00");
+    });
+
+    it("al cambiar de hogar pide las del nuevo y vacía una categoría propia del anterior", async () => {
+        const own = category(ownCategoryId(2), "Jardín");
+        const v = mountDialog(ExpenseFormDialogComponent);
+        await flushActive(v.http, [FAMILIA, CASA]);
+        await settle(v.fixture);
+        v.http.expectOne(`${API}/grupos/${OTHER_GROUP_ID}/categorias`).flush(categoryList([...categories(), own]));
+        await settle(v.fixture);
+        v.http.expectOne(OTHER_MEMBERS_URL).flush({ data: trio() });
+        await settle(v.fixture);
+        v.choose("Categoría", own.id);
+        TestBed.inject(ActiveGroup).select(GROUP_ID);
+        await settle(v.fixture);
+        v.http.expectOne(MEMBERS_URL).flush({ data: trio() });
+        v.http.expectOne(CATEGORIES_URL).flush(categoryList(categories()));
+        await settle(v.fixture);
+        expect(options(v)).not.toContain("Jardín");
+        expect(v.field("Categoría").value).toBe("");
     });
 });

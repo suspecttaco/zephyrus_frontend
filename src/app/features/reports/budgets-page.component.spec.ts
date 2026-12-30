@@ -1,10 +1,12 @@
+import { category, ownCategoryId } from "@app/core/categories/categories-testing";
+import { categoryList } from "@app/core/categories/categories-testing";
 import { query } from "@app/testing/dom";
 import { TestBed } from "@angular/core/testing";
 import { ActiveGroup } from "@app/core/groups";
 import { ModalOutcome } from "@app/shared/modal/modal-outcome.service";
 import { group, GROUP_ID, LUIS_ID, OTHER_GROUP_ID, REA_ID } from "@app/core/groups/group-fixtures";
 import { REAL_MESSAGES } from "@app/core/realtime/realtime-fixtures";
-import { budget, budgetPage, budgetReport, budgetRow, categoryPage, RENTA_ID, threeBudgets } from "./reports-fixtures";
+import { budget, budgetPage, budgetReport, budgetRow, RENTA_ID, threeBudgets } from "./reports-fixtures";
 import {
     BUDGET_REPORT_URL,
     BUDGETS_URL,
@@ -27,7 +29,7 @@ import {
 
 const reportTable = (report = budgetReport(threeBudgets())): Table => ({
     report: { url: BUDGET_REPORT_URL, fallback: { data: report } },
-    categories: { url: CATEGORIES_URL, fallback: categoryPage() },
+    categories: { url: CATEGORIES_URL, fallback: categoryList() },
 });
 
 const openMonth = (report = budgetReport(threeBudgets()), options = {}, replies: Replies = {}, url = "/presupuestos") =>
@@ -422,7 +424,7 @@ describe("BudgetsPage: todos los periodos (R4)", () => {
         page = {},
     ): Table => ({
         all: { url: BUDGETS_URL, fallback: budgetPage(data, page) },
-        categories: { url: CATEGORIES_URL, fallback: categoryPage() },
+        categories: { url: CATEGORIES_URL, fallback: categoryList() },
     });
 
     it("pide la lista con los parámetros exactos y deriva el estado temporal del reloj", async () => {
@@ -483,5 +485,41 @@ describe("BudgetsPage: todos los periodos (R4)", () => {
         await settle(env.fixture);
         expect(env.router.url).toBe("/presupuestos?mes=todos");
         expect(env.http.match((r) => r.url === BUDGETS_URL)).toHaveLength(1);
+    });
+});
+
+describe("BudgetsPageComponent: categorías archivadas (F69 R19, R22)", () => {
+    const PETS = ownCategoryId(1);
+
+    it("el gasto sin presupuesto de una archivada no ofrece registrar y usa el nombre del servidor", async () => {
+        const report = budgetReport(threeBudgets(), {
+            unbudgeted: [
+                { categoryId: PETS, categoryName: "Mascotas", spentInCents: 100 },
+                { categoryId: RENTA_ID, categoryName: "Renta", spentInCents: 200 },
+            ],
+        });
+        const env = await openMonth(
+            report,
+            {},
+            {
+                categories: { body: categoryList([category(PETS, "Mascotas", { archived: true })]) },
+            },
+        );
+        const block = must(byTestId(env, "unbudgeted"));
+        expect(text(block)).toContain("Mascotas");
+        const links = [...block.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+        expect(links).toEqual([`/presupuestos(modal:presupuesto/nuevo;categoria=${RENTA_ID})`]);
+    });
+});
+
+describe("BudgetsPageComponent: lista de categorías en error (F69 R22)", () => {
+    it("no ofrece registrar mientras no se sabe qué categorías están archivadas", async () => {
+        const report = budgetReport(threeBudgets(), {
+            unbudgeted: [{ categoryId: RENTA_ID, categoryName: "Renta", spentInCents: 200 }],
+        });
+        const env = await openMonth(report, {}, { categories: { fail: 500 } });
+        const block = must(byTestId(env, "unbudgeted"));
+        expect(text(block)).toContain("Renta");
+        expect(block.querySelectorAll("a")).toHaveLength(0);
     });
 });

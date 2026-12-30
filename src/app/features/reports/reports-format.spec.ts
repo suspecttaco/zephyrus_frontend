@@ -1,11 +1,5 @@
-import {
-    civilRangeLabel,
-    formatMonth,
-    formatPercent,
-    formatPeriod,
-    labelOfMovementCategory,
-    MOVEMENT_CATEGORY_LABELS,
-} from "./reports-format";
+import { movementSeries } from "./reports-presenters";
+import { civilRangeLabel, formatMonth, formatPercent, formatPeriod } from "./reports-format";
 import { setFormat } from "@app/shared";
 
 describe("formatPercent", () => {
@@ -56,21 +50,6 @@ describe("formatPeriod y formatMonth", () => {
     });
 });
 
-describe("categorías de movimiento", () => {
-    it("traduce cada valor del enum", () => {
-        expect(Object.keys(MOVEMENT_CATEGORY_LABELS).sort()).toEqual(
-            ["ENTERTAINMENT", "GROCERIES", "OTHER", "RENT", "TRANSPORT", "UTILITIES"].sort(),
-        );
-        expect(labelOfMovementCategory("GROCERIES")).toBe("Supermercado");
-        expect(labelOfMovementCategory("UTILITIES")).toBe("Servicios");
-    });
-
-    it("un valor desconocido sale tal cual con mayúscula inicial", () => {
-        expect(labelOfMovementCategory("PETS")).toBe("Pets");
-        expect(labelOfMovementCategory("")).toBe("Sin nombre");
-    });
-});
-
 describe("civilRangeLabel", () => {
     it("repite el año cuando el periodo cruza de año", () => {
         expect(civilRangeLabel("2026-12-20", "2027-01-05")).toBe("20 dic de 2026 – 5 ene de 2027");
@@ -113,5 +92,17 @@ describe("formato de reportes por locale", () => {
         setFormat({ locale: "en-US", currency: "USD" });
         expect(formatPeriod("2026-07-01T06:00:00.000Z", "2027-01-01T06:00:00.000Z")).toBe("July – December 2026");
         expect(formatMonth("2026-12")).toBe("December 2026");
+    });
+});
+
+describe("series personales (F69 R20)", () => {
+    it("una serie por categoría con el nombre del servidor y sin códigos ni ids", () => {
+        const rows = [
+            { category: "OTHER", categoryName: "Otro", totalInCents: 100 },
+            { category: "d0000000-0000-4000-8000-000000000001", categoryName: "Mascotas", totalInCents: 200 },
+            { category: "d0000000-0000-4000-8000-000000000002", categoryName: "Unknown", totalInCents: 300 },
+        ];
+        expect(movementSeries(rows).map((row) => row.label)).toEqual(["Otro", "Mascotas", "Sin nombre"]);
+        expect(movementSeries(rows).map((row) => row.id)).toEqual(rows.map((row) => row.category));
     });
 });

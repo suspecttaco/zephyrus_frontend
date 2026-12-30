@@ -93,13 +93,13 @@ describe("ExpenseDetailPageComponent", () => {
         expect(text(query(summary, "[data-testid='expense-category']"))).toBe("Despensa y hogar");
     });
 
-    it.each(["Unknown", "", "   "])("la categoría %j no se pinta y el icono es el de por omisión", async (name) => {
+    it.each(["Unknown", "", "   "])("la categoría %j no se pinta y el icono sale del id", async (name) => {
         const env = await setup();
         await arrive(env, expense({ categoryName: name }));
         const summary = query(env.el, "section[aria-label='Resumen del gasto']");
         expect(text(query(summary, "[data-testid='expense-category']"))).toBe("");
         expect(env.el.textContent).not.toContain("Unknown");
-        expect(query(summary, ".material-symbols-outlined").textContent.trim()).toBe("sell");
+        expect(query(summary, ".material-symbols-outlined").textContent.trim()).toBe("shopping_bag");
     });
 
     it("la apertura y el resumen calcan las tarjetas del mockup", async () => {

@@ -1,3 +1,4 @@
+import { categoryList } from "@app/core/categories/categories-testing";
 import { BreakpointObserver } from "@angular/cdk/layout";
 import { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
@@ -908,11 +909,11 @@ describe("GroupDetailPageComponent: sección de categorías", () => {
         env.http.expectOne(MEMBERS_URL).flush(gone.body, gone.init);
         await settle(env.fixture);
         expect(section(env)).toBeNull();
-        env.http.expectNone((r) => r.url.endsWith("/categoriagastos"));
+        env.http.expectNone((r) => r.url.endsWith("/categorias"));
     });
 
-    const CATEGORIES = { data: [], page: 1, limit: 20, total: 0, totalPages: 0 };
-    const categoriesRequest = (env: Env) => env.http.expectOne((r) => r.url.endsWith("/categoriagastos"));
+    const CATEGORIES = categoryList([]);
+    const categoriesRequest = (env: Env) => env.http.expectOne((r) => r.url.endsWith("/categorias"));
 
     async function arrive(env: Env, first: "members" | "categories"): Promise<void> {
         env.http.expectOne(`${GROUPS_URL}/${GROUP_ID}`).flush(group());
@@ -981,5 +982,26 @@ describe("GroupDetailPageComponent: sección de categorías", () => {
         await arrive(env, "members");
         expect(scrolls.map(([, options]) => options)).toEqual([{ behavior: "auto" }]);
         vi.unstubAllGlobals();
+    });
+
+    it.each([
+        ["administra el hogar", "MEMBER" as const, ANA_ID, true],
+        ["es miembro sin administrar", "MEMBER" as const, LUIS_ID, false],
+        ["es Lectora del hogar", "MEMBER" as const, REA_ID, false],
+        ["tiene cuenta Lectora aunque administre", "READER" as const, ANA_ID, false],
+        ["es administración del sistema sin administrar el hogar", "SYSTEM_ADMIN" as const, LUIS_ID, false],
+    ])("quien %s: acciones de categorías según sus permisos (F69 R3)", async (_label, role, me, writes) => {
+        const env = await open({ role, me });
+        categoriesRequest(env).flush(categoryList());
+        await settle(env.fixture);
+        const found = section(env);
+        expect(found?.querySelector("[data-testid='new-category']") !== null).toBe(writes);
+        expect(found?.querySelectorAll("[data-testid='rename']")).toHaveLength(writes ? 7 : 0);
+        const note = env.el.querySelector("[data-testid='admin-note']");
+        expect(
+            note?.textContent.includes("Solo quien administra el hogar puede cambiar las categorías.") ?? false,
+        ).toBe(!writes);
+        expect(env.el.textContent).not.toContain("comunes a todos los hogares");
+        expect(env.el.textContent).not.toContain("administración del sistema");
     });
 });

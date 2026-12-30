@@ -13,6 +13,14 @@ const quota = (retry: number | null) => new ApiError(429, "write_quota_exceeded"
 
 describe("textos de tope", () => {
     it.each<[LimitedResource, number, string]>([
+        ["personal_categories", 15, "Llegaste al máximo de 15 categorías. Quita alguna para crear otra."],
+        ["personal_categories_total", 100, "Llegaste al máximo de 100 categorías propias, contando las archivadas."],
+        ["household_categories", 15, "El hogar llegó al máximo de 15 categorías. Quita alguna para crear otra."],
+        [
+            "household_categories_total",
+            100,
+            "El hogar llegó al máximo de 100 categorías propias, contando las archivadas.",
+        ],
         ["accounts", 30, "Llegaste al máximo de 30 cuentas. Elimina una sin uso para crear otra."],
         ["households", 10, "Ya perteneces a 10 hogares, el máximo. Sal de uno para crear o unirte a otro."],
         [

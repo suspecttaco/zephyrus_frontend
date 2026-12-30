@@ -1,3 +1,6 @@
+import { realCategories } from "@app/testing/categories-stub";
+import { category, categoryList, ownCategoryId, personalCategories } from "@app/core/categories/categories-testing";
+import { silenceCategories } from "@app/testing/categories-stub";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
 import { Component, inject, signal } from "@angular/core";
@@ -43,7 +46,7 @@ async function open(url = `/cuentas/${ID}`, as: "MEMBER" | "READER" = "MEMBER") 
             provideRouter([{ path: "cuentas/:id", component: HostComponent }]),
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
-            { provide: AuthService, useValue: { status: signal("authenticated"), role } },
+            { provide: AuthService, useValue: { status: signal("authenticated"), user: () => null, role } },
             { provide: ConfirmDialogService, useValue: { confirm } },
             { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
@@ -251,6 +254,7 @@ describe("MovementsSectionComponent: filtros en la URL", () => {
         expect(closed.text()).toContain("Categoría");
         document.body.replaceChildren();
         TestBed.resetTestingModule();
+        silenceCategories();
         const open2 = await open(`/cuentas/${ID}?categoria=RENT`);
         await open2.respond(open2.list(), movementPage(three()));
         expect(open2.button("Más filtros")?.getAttribute("aria-expanded")).toBe("true");
@@ -599,5 +603,21 @@ describe("MovementsSectionComponent: resultado del modal", () => {
         TestBed.inject(ModalOutcome).emit({ type: "card-paid", id: ID });
         await settle(v.fixture);
         expect(v.lists()).toHaveLength(0);
+    });
+});
+
+describe("MovementsSectionComponent: categoría de la dirección (F69 R17)", () => {
+    it.each([
+        [ownCategoryId(1), ownCategoryId(1)],
+        [ownCategoryId(9), null],
+    ])("con categoria=%s espera a la lista y descarta la desconocida", async (wanted, sent) => {
+        realCategories();
+        const v = await open(`/cuentas/${ID}?categoria=${wanted}`);
+        expect(v.lists()).toHaveLength(0);
+        v.http
+            .expectOne("/api/v1/categorias")
+            .flush(categoryList([...personalCategories(), category(ownCategoryId(1), "Mascotas")]));
+        await settle(v.fixture);
+        expect(v.list().request.params.get("category")).toBe(sent);
     });
 });

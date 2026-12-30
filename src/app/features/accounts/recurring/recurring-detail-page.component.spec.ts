@@ -1,3 +1,6 @@
+import { realCategories } from "@app/testing/categories-stub";
+import { ownCategoryId } from "@app/core/categories/categories-testing";
+import { silenceCategories } from "@app/testing/categories-stub";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { BreakpointObserver } from "@angular/cdk/layout";
@@ -36,7 +39,10 @@ async function open(url = `/pagos-recurrentes/${INTERNET_ID}`, role: GlobalRole 
             ]),
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
-            { provide: AuthService, useValue: { status: signal("authenticated"), role: signal(role) } },
+            {
+                provide: AuthService,
+                useValue: { status: signal("authenticated"), user: () => null, role: signal(role) },
+            },
             { provide: ConfirmDialogService, useValue: { confirm } },
             { provide: BreakpointObserver, useValue: { observe: () => of({ matches: phone, breakpoints: {} }) } },
             { provide: NOW, useValue: () => TODAY_NOW },
@@ -184,6 +190,7 @@ describe("RecurringDetailPageComponent", () => {
         expect(bad.link("Volver a Pagos recurrentes")?.getAttribute("href")).toBe("/pagos-recurrentes");
         document.body.replaceChildren();
         TestBed.resetTestingModule();
+        silenceCategories();
 
         const missing = await open();
         const err = failure(404, "not_found");
@@ -340,5 +347,19 @@ describe("RecurringDetailPageComponent", () => {
         const v = await open(undefined, "READER", true);
         await v.load();
         expect(TestBed.inject(HeaderContext).value()?.action).toBeUndefined();
+    });
+});
+
+describe("RecurringDetailPageComponent: categoría sin lista (F69 R18)", () => {
+    it.each([false, true])("con la lista en error se omite y no se ve el id (móvil %s)", async (phone) => {
+        realCategories();
+        const v = await open(`/pagos-recurrentes/${INTERNET_ID}`, "MEMBER", phone);
+        v.http
+            .expectOne(`${API}/categorias`)
+            .flush({ error: { code: "internal_server_error", message: "x" } }, { status: 500, statusText: "e" });
+        await v.load(payment({ category: ownCategoryId(1) }));
+        expect(v.text()).toContain("Pago recurrente");
+        expect(v.text()).not.toContain("Categoría");
+        expect(v.text()).not.toContain(ownCategoryId(1));
     });
 });

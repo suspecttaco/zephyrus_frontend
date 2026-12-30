@@ -1,9 +1,12 @@
+import { queryInput } from "@app/testing/dom";
+import { category, householdCategories, ownCategoryId } from "@app/core/categories/categories-testing";
+import { categoryList } from "@app/core/categories/categories-testing";
 import { TestBed } from "@angular/core/testing";
 import { ActiveGroup } from "@app/core/groups";
 import { group, GROUP_ID, LUIS_ID, OTHER_GROUP_ID, REA_ID, trio } from "@app/core/groups/group-fixtures";
 import { ToastService } from "@app/shared";
 import { query } from "@app/testing/dom";
-import { ALIMENTOS_ID, budget, categoryPage } from "./reports-fixtures";
+import { ALIMENTOS_ID, budget } from "./reports-fixtures";
 import {
     answer,
     BUDGETS_URL,
@@ -26,7 +29,7 @@ import {
     type Table,
 } from "./reports-testing";
 
-const table = (): Table => ({ ...rosterTable(), categories: { url: CATEGORIES_URL, fallback: categoryPage() } });
+const table = (): Table => ({ ...rosterTable(), categories: { url: CATEGORIES_URL, fallback: categoryList() } });
 
 type Env = ReturnType<typeof mountBudgetForm>;
 
@@ -382,5 +385,45 @@ describe("registro de presupuesto: tope (F66)", () => {
         expect(text(env.el)).toContain("Llegaste a un límite de la aplicación.");
         expect(text(env.el)).not.toContain("se cruza con ese periodo");
         expect(selectOf(env.el).value).toBe(ALIMENTOS_ID);
+    });
+});
+
+describe("BudgetFormDialogComponent: categorías del hogar (F69 R16, R22)", () => {
+    const PETS = ownCategoryId(1);
+    const withArchived = (): Table => ({
+        ...rosterTable(),
+        categories: {
+            url: CATEGORIES_URL,
+            fallback: categoryList([...householdCategories(), category(PETS, "Mascotas", { archived: true })]),
+        },
+    });
+
+    it("no ofrece archivadas y el enlace con una archivada abre sin preselección", async () => {
+        const env = mountBudgetForm({}, { categoria: PETS });
+        await flushGroups(env);
+        await answer(env, withArchived());
+        await answer(env, withArchived());
+        expect(selectOf(env.el).value).toBe("");
+        expect([...selectOf(env.el).options].map((option) => text(option))).not.toContain("Mascotas");
+    });
+
+    it.each([
+        ["unknown_category", "La categoría ya no existe. Elige otra."],
+        ["category_archived", "Esa categoría está archivada. Elige otra."],
+    ])("un 422 %s marca el campo, lo vacía, recarga y conserva el límite", async (reason, message) => {
+        const env = await openForm();
+        fillValid(env);
+        await submit(env);
+        const { body, init } = failure(422, "unprocessable_entity");
+        must(posts(env)[0]).flush(
+            { error: { ...body.error, details: [{ field: "categoryId", reason, message: "English." }] } },
+            init,
+        );
+        await settle(env.fixture);
+        expect(env.http.match((r) => r.url === CATEGORIES_URL)).toHaveLength(1);
+        expect(text(env.el)).toContain(message);
+        expect(text(env.el)).not.toContain("Elige una categoría.");
+        expect(selectOf(env.el).value).toBe("");
+        expect(queryInput(env.el, "input[placeholder='0.00']").value).toBe("4000.10");
     });
 });

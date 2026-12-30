@@ -4,7 +4,6 @@ import { movement, OTHER_ID } from "./movement-fixtures";
 import {
     buildCreateBody,
     buildUpdateBody,
-    categoryFromValue,
     describeMovement,
     fundsMessage,
     hiddenFields,
@@ -18,15 +17,18 @@ import {
 } from "./movement-model";
 
 const MEXICO = "America/Mexico_City";
+const OWN = "d0000000-0000-4000-8000-000000000001";
 const NOW = new Date("2026-12-06T18:00:00Z");
 const NAMES = new Map([
     [ID, "Nómina"],
     [OTHER_ID, "Ahorro"],
 ]);
 
+const nameOf = (id: string) => (id === "RENT" ? "Renta" : id === OWN ? "Mascotas" : null);
+
 describe("describeMovement", () => {
     it("ingreso: signo +, tono de éxito, icono south_west y título de la descripción", () => {
-        expect(describeMovement(movement({ type: "INCOME", description: "Quincena" }), ID, null)).toEqual({
+        expect(describeMovement(movement({ type: "INCOME", description: "Quincena" }), ID, null, nameOf)).toEqual({
             kind: "income",
             sign: "+",
             tone: "success",
@@ -37,7 +39,7 @@ describe("describeMovement", () => {
     });
 
     it("egreso: signo −, tono de error e icono north_east", () => {
-        const view = describeMovement(movement({ type: "EXPENSE" }), ID, null);
+        const view = describeMovement(movement({ type: "EXPENSE" }), ID, null, nameOf);
         expect([view.kind, view.sign, view.tone, view.icon]).toEqual(["expense", "−", "error", "north_east"]);
     });
 
@@ -46,6 +48,7 @@ describe("describeMovement", () => {
             movement({ type: "TRANSFER", description: "", accountId: ID, destinationAccountId: OTHER_ID }),
             ID,
             NAMES,
+            nameOf,
         );
         expect([view.kind, view.sign, view.tone, view.icon]).toEqual(["transfer-out", "−", "neutral", "swap_horiz"]);
         expect(view.title).toBe("Transferencia a Ahorro");
@@ -57,6 +60,7 @@ describe("describeMovement", () => {
             movement({ type: "TRANSFER", description: "", accountId: OTHER_ID, destinationAccountId: ID }),
             ID,
             NAMES,
+            nameOf,
         );
         expect([view.kind, view.sign, view.title]).toEqual(["transfer-in", "+", "Transferencia de Ahorro"]);
     });
@@ -66,6 +70,7 @@ describe("describeMovement", () => {
             movement({ type: "TRANSFER", description: "Fondeo", accountId: ID, destinationAccountId: OTHER_ID }),
             ID,
             NAMES,
+            nameOf,
         );
         expect([view.title, view.subtitle]).toEqual(["Fondeo", "Transferencia a Ahorro"]);
     });
@@ -78,6 +83,7 @@ describe("describeMovement", () => {
             movement({ type: "TRANSFER", description: "", accountId: ID, destinationAccountId: OTHER_ID }),
             ID,
             names,
+            nameOf,
         );
         expect(view.title).toBe("Transferencia a otra cuenta");
     });
@@ -86,8 +92,10 @@ describe("describeMovement", () => {
         [{ description: "", category: "RENT" as const }, "Renta"],
         [{ description: "  ", category: null }, "Egreso"],
         [{ description: "", category: null, type: "INCOME" as const }, "Ingreso"],
+        [{ description: "", category: OWN }, "Mascotas"],
+        [{ description: "", category: "d0000000-0000-4000-8000-000000000009" }, "Egreso"],
     ])("sin descripción el título cae a la categoría o al tipo (%j)", (patch, title) => {
-        expect(describeMovement(movement(patch), ID, null).title).toBe(title);
+        expect(describeMovement(movement(patch), ID, null, nameOf).title).toBe(title);
     });
 });
 
@@ -256,11 +264,29 @@ describe("conversión de valores de URL", () => {
         expect(typeFromUrl("toString")).toBeNull();
         expect(typeFromUrl(null)).toBeNull();
     });
+});
 
-    it("categoría solo acepta el catálogo", () => {
-        expect(categoryFromValue("RENT")).toBe("RENT");
-        expect(categoryFromValue("rent")).toBeNull();
-        expect(categoryFromValue(null)).toBeNull();
+describe("categoría por id (F69 R13)", () => {
+    const value: MovementFormValue = {
+        type: "EXPENSE",
+        amount: "10",
+        description: "",
+        originId: ID,
+        destinationId: "",
+        category: OWN,
+        date: "2026-12-06",
+        postedDate: "",
+    };
+
+    it("el alta y la edición mandan el id tal cual", () => {
+        expect(buildCreateBody(value, NOW, MEXICO).category).toBe(OWN);
+        expect(buildUpdateBody(value, movement({ category: "RENT" }), MEXICO).category).toBe(OWN);
+    });
+
+    it("sin categoría el alta la omite y la edición manda null", () => {
+        const empty = { ...value, category: "" };
+        expect(buildCreateBody(empty, NOW, MEXICO)).not.toHaveProperty("category");
+        expect(buildUpdateBody(empty, movement({ category: "RENT" }), MEXICO).category).toBeNull();
     });
 });
 

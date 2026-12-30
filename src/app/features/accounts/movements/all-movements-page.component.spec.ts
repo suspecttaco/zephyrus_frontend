@@ -1,3 +1,6 @@
+import { realCategories } from "@app/testing/categories-stub";
+import { category, categoryList, ownCategoryId, personalCategories } from "@app/core/categories/categories-testing";
+import { silenceCategories } from "@app/testing/categories-stub";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
@@ -45,7 +48,7 @@ async function open(
             provideRouter([{ path: "movimientos", component: AllMovementsPageComponent }]),
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
-            { provide: AuthService, useValue: { status: signal("authenticated"), role } },
+            { provide: AuthService, useValue: { status: signal("authenticated"), user: () => null, role } },
             { provide: ConfirmDialogService, useValue: { confirm } },
             { provide: NOW, useValue: () => new Date("2026-12-06T18:00:00Z") },
             { provide: TIME_ZONE, useValue: "America/Mexico_City" },
@@ -197,6 +200,7 @@ describe("AllMovementsPageComponent: carga", () => {
         expect(query(v.el, "#tab-movimientos").textContent.trim()).toBe("Movimientos (57)");
         expect(query(v.el, "#tab-plazos").textContent.trim()).toBe("Compras a plazos (2)");
         TestBed.resetTestingModule();
+        silenceCategories();
         document.body.replaceChildren();
         const filtered = await open("/movimientos?tipo=EGRESO");
         await fillList(filtered, three(), { total: 1 });
@@ -709,5 +713,51 @@ describe("AllMovementsPageComponent: resultado del modal", () => {
         TestBed.inject(ModalOutcome).emit({ type: "account-saved", id: "a" });
         await settle(v.fixture);
         expect(v.lists()).toHaveLength(0);
+    });
+});
+
+describe("AllMovementsPageComponent: categoría de la dirección (F69 R17, R18)", () => {
+    const PETS = ownCategoryId(1);
+    const OLD = ownCategoryId(2);
+    const URL = "/api/v1/categorias";
+    const ownList = () =>
+        categoryList([
+            ...personalCategories(),
+            category(PETS, "Mascotas"),
+            category(OLD, "Jardín viejo", { archived: true }),
+        ]);
+
+    it.each([
+        [PETS, PETS],
+        [OLD, OLD],
+        [ownCategoryId(9), null],
+    ])("con categoria=%s espera a la lista y consulta lo que exista", async (wanted, sent) => {
+        realCategories();
+        const v = await open(`/movimientos?categoria=${wanted}`);
+        expect(v.lists()).toHaveLength(0);
+        v.http.expectOne(URL).flush(ownList());
+        await settle(v.fixture);
+        expect(v.list().request.params.get("category")).toBe(sent);
+    });
+
+    it("ofrece activas y archivadas al final y las filas usan el nombre propio", async () => {
+        realCategories();
+        const v = await open(`/movimientos?categoria=${PETS}`);
+        v.http.expectOne(URL).flush(ownList());
+        await settle(v.fixture);
+        await fillList(v, [globalMovement({ description: "", category: PETS })]);
+        const select = v.el.querySelector<HTMLSelectElement>("zx-movement-filters select");
+        const labels = [...(select?.options ?? [])].map((o) => o.textContent.trim());
+        expect(labels.slice(-2)).toEqual(["Mascotas", "Jardín viejo (archivada)"]);
+        expect(v.rows()[0]?.textContent).toContain("Mascotas");
+        expect(v.text()).not.toContain(PETS);
+    });
+
+    it("sin categoria en la dirección no espera a la lista y no muestra códigos", async () => {
+        realCategories();
+        const v = await open();
+        await fillList(v, [globalMovement({ description: "", category: PETS })]);
+        expect(v.rows()).toHaveLength(1);
+        expect(v.text()).not.toContain(PETS);
     });
 });

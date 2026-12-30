@@ -51,3 +51,26 @@ describe("invitaciones pendientes", () => {
         );
     });
 });
+
+describe("categorías (F69 R9)", () => {
+    it("las del hogar se consultan por hogar y las personales no", () => {
+        expect(isHouseholdResource("household_categories")).toBe(true);
+        expect(isHouseholdResource("household_categories_total")).toBe(true);
+        expect(isHouseholdResource("personal_categories")).toBe(false);
+        expect(isHouseholdResource("personal_categories_total")).toBe(false);
+    });
+
+    it.each([
+        [11, null],
+        [12, { tone: "warning", text: "12 de 15 categorías. Quedan 3." }],
+        [15, { tone: "error", text: "Llegaste al máximo de 15 categorías. Quita alguna para crear otra." }],
+    ])("con %i activas de 15 el aviso es %j", (used, expected) => {
+        expect(resourceNotice({ resource: "personal_categories", used, limit: 15 })).toEqual(expected);
+    });
+
+    it("el total avisa con su propio nombre", () => {
+        expect(resourceNotice({ resource: "household_categories_total", used: 80, limit: 100 })?.text).toBe(
+            "80 de 100 categorías propias en este hogar, contando las archivadas. Quedan 20.",
+        );
+    });
+});

@@ -87,6 +87,12 @@ describe("ProfilePageComponent", () => {
         expect(pill?.classList.contains("rounded-full")).toBe(true);
     });
 
+    it("la sección «Categorías» va entre Recordatorios y Seguridad (F69 R1)", () => {
+        const { el } = setup();
+        const headings = [...el.querySelectorAll("section h2")].map((h) => h.textContent.trim());
+        expect(headings.indexOf("Categorías")).toBe(headings.indexOf(REMINDER_TEXTS.title) + 1);
+    });
+
     it("calca del mockup: interruptor nombrado y buscador de zona", () => {
         const { el } = setup();
         expect(el.querySelector("button[role='switch']")?.getAttribute("aria-label")).toBe("Activar modo oscuro");

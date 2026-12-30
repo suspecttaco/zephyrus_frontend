@@ -1,14 +1,13 @@
 import { TestBed } from "@angular/core/testing";
 import { signal } from "@angular/core";
 import { AuthService } from "@app/core/auth";
-import { ExpenseCategories } from "@app/core/expense-categories";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
 import { ToastService } from "@app/shared";
 import { Subject } from "rxjs";
 import { ANA_ID, group, GROUP_ID, LUIS_ID, OTHER_GROUP_ID } from "../groups/group-fixtures";
 import { UnreadCountService } from "../notifications/unread-count.service";
 import { LiveNotices, NOTICE_PUSH_DELAY_MS } from "./live-notices.service";
-import { CATEGORY_ID, REAL_MESSAGES, withId } from "./realtime-fixtures";
+import { REAL_MESSAGES, withId } from "./realtime-fixtures";
 import { RealtimeClient } from "./realtime-client.service";
 import type { RealtimeMessage } from "./realtime-model";
 
@@ -18,7 +17,6 @@ function setVisibility(state: "visible" | "hidden"): void {
 
 interface SetupOptions {
     households?: number;
-    categories?: boolean;
     known?: boolean;
     ensureName?: () => Promise<string>;
 }
@@ -41,13 +39,6 @@ function setup(options: SetupOptions = {}) {
             { provide: AuthService, useValue: { user: signal({ id: ANA_ID }) } },
             { provide: ActiveGroup, useValue: { groups: signal(groups) } },
             { provide: MemberDirectory, useValue: directory },
-            {
-                provide: ExpenseCategories,
-                useValue: {
-                    byId: (id: string) =>
-                        options.categories && id === CATEGORY_ID ? { id, name: "Alimentos" } : undefined,
-                },
-            },
         ],
     });
     const notices = TestBed.inject(LiveNotices);
@@ -120,16 +111,21 @@ describe("LiveNotices", () => {
         expect(shown()).toEqual([]);
     });
 
-    it("presupuesto superado avisa con advertencia, con y sin la categoría cargada", () => {
-        const withName = setup({ categories: true });
-        withName.messages$.next(REAL_MESSAGES.budgetExceeded);
-        expect(withName.shown()).toEqual([
+    it("presupuesto superado nombra la categoría que manda el servidor (F69 R19)", () => {
+        const { messages$, shown } = setup();
+        messages$.next(REAL_MESSAGES.budgetExceeded);
+        expect(shown()).toEqual([
             { variant: "warning", message: "Se superó un presupuesto: llevas $610.00 de $500.00 en Alimentos." },
         ]);
-        TestBed.resetTestingModule();
-        const withoutName = setup({ categories: false });
-        withoutName.messages$.next(REAL_MESSAGES.budgetExceeded);
-        expect(withoutName.shown()).toEqual([
+    });
+
+    it.each(["Unknown", "", undefined])("con categoryName %j el aviso no nombra la categoría", (categoryName) => {
+        const { messages$, shown } = setup();
+        messages$.next({
+            ...REAL_MESSAGES.budgetExceeded,
+            data: { ...REAL_MESSAGES.budgetExceeded.data, categoryName },
+        });
+        expect(shown()).toEqual([
             { variant: "warning", message: "Se superó un presupuesto: llevas $610.00 de $500.00." },
         ]);
     });

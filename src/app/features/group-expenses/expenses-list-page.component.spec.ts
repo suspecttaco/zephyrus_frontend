@@ -1,3 +1,4 @@
+import { category, categoryList, householdCategories, ownCategoryId } from "@app/core/categories/categories-testing";
 import { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
@@ -202,7 +203,7 @@ describe("ExpensesListPageComponent", () => {
     });
 
     it.each(["Unknown", ""])(
-        "categoryName %j omite el fragmento de categoría y deja el icono por omisión",
+        "categoryName %j omite el fragmento de categoría y deja conserva el icono del id",
         async (name) => {
             const env = await setup();
             await load(env, { expenses: [expense({ categoryName: name, paidBy: ANA_ID })] });
@@ -212,7 +213,7 @@ describe("ExpensesListPageComponent", () => {
             expect(desktop).toMatch(/ · Pagaste tú$/);
             expect(mobile).toMatch(/ · Pagaste tú$/);
             expect(row.textContent).not.toContain("Unknown");
-            expect(row.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("sell");
+            expect(row.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("shopping_bag");
         },
     );
 
@@ -717,6 +718,50 @@ describe("ExpensesListPageComponent: refresco por el modal", () => {
         const env = await setup();
         await load(env);
         TestBed.inject(ModalOutcome).emit({ type: "group-saved", id: GROUP_ID });
+        expect(listRequests(env.http)).toHaveLength(0);
+    });
+});
+
+describe("ExpensesListPageComponent: categorías del hogar (F69 R17, R19)", () => {
+    const PETS = ownCategoryId(1);
+
+    async function mount(url: string) {
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([{ path: "gastos-grupo", component: ExpensesListPageComponent }]),
+                ...baseProviders(testAuth(), vi.fn()),
+            ],
+        });
+        const harness = await RouterTestingHarness.create();
+        document.body.append(harness.fixture.nativeElement as HTMLElement);
+        const http = TestBed.inject(HttpTestingController);
+        await harness.navigateByUrl(url);
+        await flushActive(http, [FAMILIA]);
+        TestBed.tick();
+        const el = harness.fixture.nativeElement as HTMLElement;
+        return { harness, http, el, fixture: harness.fixture, router: TestBed.inject(Router) };
+    }
+
+    const list = () => categoryList([...householdCategories(), category(PETS, "Mascotas", { archived: true })]);
+
+    it("el filtro ofrece activas y archivadas al final y acepta una propia en la dirección", async () => {
+        const env = await mount(`/gastos-grupo?categoria=${PETS}`);
+        expect(listRequests(env.http)).toHaveLength(0);
+        env.http.expectOne(CATEGORIES_URL).flush(list());
+        await settle(env.fixture);
+        const [request] = listRequests(env.http);
+        expect(request.request.params.get("categoria")).toBe(PETS);
+        const select = query(env.el, "[data-testid='category-select']") as HTMLSelectElement;
+        expect([...select.options].map((o) => o.textContent.trim()).at(-1)).toBe("Mascotas (archivada)");
+        expect(select.value).toBe(PETS);
+    });
+
+    it("sin filtro en la dirección la lista no espera a las categorías ni se repite al llegar", async () => {
+        const env = await mount("/gastos-grupo");
+        const first = listRequests(env.http);
+        expect(first).toHaveLength(1);
+        env.http.expectOne(CATEGORIES_URL).flush(list());
+        await settle(env.fixture);
         expect(listRequests(env.http)).toHaveLength(0);
     });
 });

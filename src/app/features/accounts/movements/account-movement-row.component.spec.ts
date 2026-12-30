@@ -1,3 +1,8 @@
+import { realCategories } from "@app/testing/categories-stub";
+import { category, categoryList, ownCategoryId, personalCategories } from "@app/core/categories/categories-testing";
+import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
+import { provideHttpClient } from "@angular/common/http";
+import { AuthService } from "@app/core/auth";
 import { Component, input } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
@@ -267,5 +272,30 @@ describe("AccountMovementRowComponent: acciones en móvil", () => {
     it("por defecto las acciones se ven en móvil", () => {
         const view = render(movement());
         expect(query(view.row, "[role='group']").parentElement?.classList.contains("max-md:hidden")).toBe(false);
+    });
+});
+
+describe("AccountMovementRowComponent: nombre de la categoría (F69 R18)", () => {
+    const PETS = ownCategoryId(1);
+
+    it("omite la categoría mientras carga y muestra el nombre vigente, también de una archivada", async () => {
+        realCategories();
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(),
+                provideHttpClientTesting(),
+                { provide: AuthService, useValue: { user: () => null } },
+            ],
+        });
+        const view = render(movement({ description: "", category: PETS }));
+        expect(view.text()).not.toContain(PETS);
+        expect(query(view.row, "h3").textContent.trim()).toBe("Egreso");
+        TestBed.inject(HttpTestingController)
+            .expectOne("/api/v1/categorias")
+            .flush(categoryList([...personalCategories(), category(PETS, "Mascotas", { archived: true })]));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        TestBed.tick();
+        expect(query(view.row, "h3").textContent.trim()).toBe("Mascotas");
+        expect(view.text()).not.toContain(PETS);
     });
 });

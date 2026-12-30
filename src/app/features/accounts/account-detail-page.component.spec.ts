@@ -1,3 +1,4 @@
+import { silenceCategories } from "@app/testing/categories-stub";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
@@ -344,6 +345,7 @@ describe("AccountDetailPageComponent: movimientos", () => {
         expect(writer.text()).toContain("Registrar movimiento");
         document.body.replaceChildren();
         TestBed.resetTestingModule();
+        silenceCategories();
         const reader = await open(summary(), "READER");
         expect(reader.text()).not.toContain("Registrar movimiento");
         expect(reader.text()).toContain("Súper");

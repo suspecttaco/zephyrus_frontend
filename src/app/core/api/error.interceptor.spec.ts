@@ -258,3 +258,21 @@ describe("errorInterceptor con cuerpo Blob", () => {
         expect([error.status, error.code]).toEqual([409, "conflict"]);
     });
 });
+
+describe("detalles de un conflicto de categorías (F69 R5, R7)", () => {
+    const detailsOf = (details: unknown[]) => toApiError(httpError(409, backendBody("conflict", details))).details;
+
+    it.each(["name_taken", "name_archived", "category_protected", "category_in_use"])(
+        "conserva %s con categoryId y count",
+        (reason) => {
+            const detail = { field: "name", message: "m", reason, categoryId: "abc", count: 2 };
+            expect(detailsOf([detail])).toEqual([detail]);
+        },
+    );
+
+    it("descarta un categoryId o un count mal formados sin perder el detalle", () => {
+        expect(detailsOf([{ field: "name", message: "m", categoryId: 4, count: -1 }])).toEqual([
+            { field: "name", message: "m" },
+        ]);
+    });
+});

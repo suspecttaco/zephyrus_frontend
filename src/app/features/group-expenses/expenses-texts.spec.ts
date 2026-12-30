@@ -90,13 +90,17 @@ describe("EXPENSE_TEXTS", () => {
 describe("REJECTION_TEXTS", () => {
     it("tiene un texto por cada causa del backend y el del pagador", () => {
         expect(Object.keys(REJECTION_TEXTS).sort()).toEqual(
-            [...EXPENSE_REJECTION_REASONS, "not_a_member_payer"].sort(),
+            [
+                ...EXPENSE_REJECTION_REASONS.filter(
+                    (reason) => reason !== "unknown_category" && reason !== "category_archived",
+                ),
+                "not_a_member_payer",
+            ].sort(),
         );
     });
 
     it("textos exactos en español", () => {
         expect(REJECTION_TEXTS.split_mismatch("$12.00")).toBe("La división debe sumar $12.00.");
-        expect(REJECTION_TEXTS.unknown_category).toBe("Esa categoría ya no existe. Elige otra.");
         expect(REJECTION_TEXTS.not_a_member_payer).toBe("Quien pagó ya no pertenece al hogar. Elige a otra persona.");
         expect(REJECTION_TEXTS.not_a_member("Luis")).toBe("Luis ya no pertenece al hogar.");
         expect(REJECTION_TEXTS.group_deleted).toBe("Este hogar ya no existe.");

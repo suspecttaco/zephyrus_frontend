@@ -320,7 +320,9 @@ describe("resumen del hogar (R2)", () => {
             expenses: {
                 count: 1,
                 totalInCents: 3000,
-                byCategory: [{ categoryId: ALIMENTOS_CATEGORY_ID, count: 1, totalInCents: 3000 }],
+                byCategory: [
+                    { categoryId: ALIMENTOS_CATEGORY_ID, categoryName: "Alimentos", count: 1, totalInCents: 3000 },
+                ],
                 byPayer: [{ userId: LUIS_ID, count: 1, totalInCents: 3000 }],
             },
             settlements: { ...summaryFor().settlements, pendingCount: 0, pendingInCents: 0 },
@@ -345,9 +347,41 @@ describe("resumen del hogar (R2)", () => {
         expect(text(query(env.el, "[data-testid='summary-pending']"))).toBe("1 pago pendiente por $10.00");
     });
 
-    it("una categoría que el catálogo no conoce es «Otra categoría» con icono neutro", async () => {
+    it.each(["Unknown", ""])(
+        "un nombre de categoría %j es «Otra categoría» y el icono sale del id (F69 R19, R21)",
+        async (categoryName) => {
+            const base = summaryFor();
+            const env = await open(
+                {},
+                {
+                    summary: {
+                        body: {
+                            data: {
+                                ...base,
+                                expenses: {
+                                    ...base.expenses,
+                                    byCategory: [
+                                        {
+                                            categoryId: "d0000000-0000-4000-8000-000000000001",
+                                            categoryName,
+                                            count: 2,
+                                            totalInCents: 15000,
+                                        },
+                                    ],
+                                },
+                            },
+                        },
+                    },
+                },
+            );
+            const row = query(env.el, "[data-testid='category-row']");
+            expect(text(row)).toContain("Otra categoría");
+            expect(row.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("sell");
+        },
+    );
+
+    it("usa el nombre que manda el servidor, con el icono de la predeterminada, sin pedir la lista (F69 R19)", async () => {
         const base = summaryFor();
-        const unknown = "c0000000-0000-4000-8000-0000000000ff";
         const env = await open(
             {},
             {
@@ -357,7 +391,14 @@ describe("resumen del hogar (R2)", () => {
                             ...base,
                             expenses: {
                                 ...base.expenses,
-                                byCategory: [{ categoryId: unknown, count: 2, totalInCents: 15000 }],
+                                byCategory: [
+                                    {
+                                        categoryId: ALIMENTOS_CATEGORY_ID,
+                                        categoryName: "Despensa",
+                                        count: 2,
+                                        totalInCents: 15000,
+                                    },
+                                ],
                             },
                         },
                     },
@@ -365,14 +406,9 @@ describe("resumen del hogar (R2)", () => {
             },
         );
         const row = query(env.el, "[data-testid='category-row']");
-        expect(text(row)).toContain("Otra categoría");
-        expect(row.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("sell");
-    });
-
-    it("si el catálogo falla el bloque sigue funcionando", async () => {
-        const env = await open({}, { categories: { fail: 500 } });
-        expect(text(query(env.el, "[data-testid='category-row']"))).toContain("Otra categoría");
-        expect(text(query(env.el, "[data-testid='summary-total']"))).toBe("$150.00");
+        expect(text(row)).toContain("Despensa");
+        expect(row.querySelector(".material-symbols-outlined")?.textContent.trim()).toBe("shopping_bag");
+        env.http.expectNone((r) => r.url.includes("categor"));
     });
 
     it("ordena categorías y pagadores por monto descendente y los porcentajes no suman 100 ni dan NaN", async () => {
@@ -389,9 +425,9 @@ describe("resumen del hogar (R2)", () => {
                                 count: 3,
                                 totalInCents: 100,
                                 byCategory: [
-                                    { categoryId: a, count: 1, totalInCents: 33 },
-                                    { categoryId: b, count: 1, totalInCents: 33 },
-                                    { categoryId: c, count: 1, totalInCents: 34 },
+                                    { categoryId: a, categoryName: "Alimentos", count: 1, totalInCents: 33 },
+                                    { categoryId: b, categoryName: "Renta", count: 1, totalInCents: 33 },
+                                    { categoryId: c, categoryName: "Servicios", count: 1, totalInCents: 34 },
                                 ],
                                 byPayer: [
                                     { userId: LUIS_ID, count: 1, totalInCents: 10 },
@@ -511,7 +547,7 @@ describe("permisos y privacidad (R8)", () => {
         expect(names).toEqual(["Actualizar"]);
     });
 
-    it("solo pide las seis vistas del hogar, el catálogo y los miembros: nada de cuentas, movimientos ni tablero", async () => {
+    it("solo pide las seis vistas del hogar y los miembros: nada de cuentas, movimientos ni tablero", async () => {
         const env = await open();
         expect(() => {
             env.http.verify();
@@ -522,7 +558,7 @@ describe("permisos y privacidad (R8)", () => {
         for (const url of urls) {
             expect(url).not.toMatch(/\/(cuentas|movimientos|tablero|auth)\b/);
         }
-        expect(urls.every((url) => /\/(grupos|grupohogares|categoriagastos)/.test(url))).toBe(true);
+        expect(urls.every((url) => /\/(grupos|grupohogares)/.test(url))).toBe(true);
     });
 
     it("no guarda los datos en localStorage", async () => {

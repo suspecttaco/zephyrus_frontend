@@ -1,3 +1,6 @@
+import { realCategories } from "@app/testing/categories-stub";
+import { category, categoryList, ownCategoryId, personalCategories } from "@app/core/categories/categories-testing";
+import { silenceCategories } from "@app/testing/categories-stub";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { BreakpointObserver } from "@angular/cdk/layout";
@@ -57,7 +60,7 @@ async function open(url = "/pagos-recurrentes", options: Options = {}) {
             provideHttpClientTesting(),
             {
                 provide: AuthService,
-                useValue: { status: signal("authenticated"), role: signal(options.role ?? "MEMBER") },
+                useValue: { status: signal("authenticated"), user: () => null, role: signal(options.role ?? "MEMBER") },
             },
             { provide: ConfirmDialogService, useValue: { confirm } },
             {
@@ -204,6 +207,7 @@ describe("RecurringListPageComponent: lista de pagos (R2)", () => {
 
         document.body.replaceChildren();
         TestBed.resetTestingModule();
+        silenceCategories();
         const full = await open();
         await full.load([payment()], [VISA], { total: 100, totalPages: 5 });
         expect(query(full.el, "[data-testid='new-payment']").tagName).toBe("A");
@@ -239,6 +243,7 @@ describe("RecurringListPageComponent: estados (R3)", () => {
         expect(writer.link(query(writer.el, "zx-empty-state"), "Nuevo pago recurrente")).toBeDefined();
         document.body.replaceChildren();
         TestBed.resetTestingModule();
+        silenceCategories();
 
         const reader = await open("/pagos-recurrentes", { role: "READER" });
         await reader.load([], [VISA]);
@@ -675,5 +680,29 @@ describe("RecurringListPageComponent: movimiento y accesibilidad (R18, R19)", ()
         expect(count.textContent.trim()).toBe("2 pagos recurrentes");
         expect(count.getAttribute("aria-live")).toBe("polite");
         expect(query(view.el, "#recurring-list-title").textContent.trim()).toBe("Tus pagos");
+    });
+});
+
+describe("RecurringListPageComponent: categorías personales (F69 R17, R18)", () => {
+    const PETS = ownCategoryId(1);
+
+    it.each([
+        [PETS, PETS],
+        [ownCategoryId(9), null],
+    ])("con categoria=%s espera a la lista y rotula la tarjeta con el nombre", async (wanted, sent) => {
+        realCategories();
+        const v = await open(`/pagos-recurrentes?categoria=${wanted}`);
+        v.http.expectNone((r) => r.url === `${API}/pagos-recurrentes`);
+        v.http
+            .expectOne(`${API}/categorias`)
+            .flush(categoryList([...personalCategories(), category(PETS, "Mascotas")]));
+        await settle(v.harness.fixture);
+        const request = v.listReq();
+        expect(request.request.params.get("category")).toBe(sent);
+        request.flush(paymentPage([payment({ category: PETS })]));
+        v.accountsReq().flush([VISA]);
+        await settle(v.harness.fixture);
+        expect(v.cards()[0]?.textContent).toContain("Mascotas");
+        expect(v.text()).not.toContain(PETS);
     });
 });

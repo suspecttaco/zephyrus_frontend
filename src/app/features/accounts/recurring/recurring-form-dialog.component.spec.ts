@@ -1,3 +1,6 @@
+import { realCategories } from "@app/testing/categories-stub";
+import { category, categoryList, ownCategoryId, personalCategories } from "@app/core/categories/categories-testing";
+import { silenceCategories } from "@app/testing/categories-stub";
 import { DIALOG_DATA } from "@angular/cdk/dialog";
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
@@ -44,7 +47,10 @@ async function open({ id, mobile = false, accounts = [NOMINA, VISA], found: edit
             provideRouter([]),
             provideHttpClient(withInterceptors([errorInterceptor])),
             provideHttpClientTesting(),
-            { provide: AuthService, useValue: { status: signal("authenticated"), role: signal("MEMBER") } },
+            {
+                provide: AuthService,
+                useValue: { status: signal("authenticated"), user: () => null, role: signal("MEMBER") },
+            },
             { provide: DIALOG_DATA, useValue: { session } },
             { provide: NOW, useValue: () => TODAY_NOW },
             { provide: TIME_ZONE, useValue: MX },
@@ -369,6 +375,7 @@ describe("RecurringFormDialogComponent: nuevo pago recurrente", () => {
         expect(one.tiles()[0].getAttribute("aria-checked")).toBe("true");
         document.body.replaceChildren();
         TestBed.resetTestingModule();
+        silenceCategories();
         const none = await open({ accounts: [] });
         expect(none.text()).toContain("Necesitas una cuenta para crear un pago");
         expect(none.text()).toContain("Crear cuenta");
@@ -479,7 +486,72 @@ describe("RecurringFormDialogComponent: editar pago recurrente", () => {
         expect(gone.el.querySelector("footer button")).toBeNull();
         document.body.replaceChildren();
         TestBed.resetTestingModule();
+        silenceCategories();
         const bad = await open({ id: "abc", accounts: "skip" });
         expect(bad.text()).toContain("No encontramos este pago");
+    });
+});
+
+describe("RecurringFormDialogComponent: categorías personales (F69 R13, R15, R16)", () => {
+    const PETS = ownCategoryId(1);
+    const OLD = ownCategoryId(2);
+    const URL = `${API}/categorias`;
+    const ownList = () =>
+        categoryList([
+            ...personalCategories(),
+            category(PETS, "Mascotas"),
+            category(OLD, "Jardín viejo", { archived: true }),
+        ]);
+
+    async function withList(params: Parameters<typeof open>[0] = {}) {
+        realCategories();
+        const v = await open(params);
+        v.http.expectOne(URL).flush(ownList());
+        await settle(v.fixture);
+        return v;
+    }
+    const options = (select: HTMLSelectElement) => [...select.options].map((o) => o.textContent.trim());
+
+    it("el alta ofrece las propias activas y ninguna archivada", async () => {
+        const v = await withList();
+        expect(options(v.select("Categoría"))).toContain("Mascotas");
+        expect(options(v.select("Categoría")).join()).not.toContain("archivada");
+    });
+
+    it("al editar muestra la archivada del pago y la conserva", async () => {
+        const v = await withList({ id: INTERNET_ID, found: payment({ category: OLD }) });
+        expect(v.select("Categoría").value).toBe(OLD);
+        expect(options(v.select("Categoría"))).toContain("Jardín viejo (archivada)");
+        await v.send();
+        expect((v.http.expectOne({ method: "PUT" }).request.body as { category: string }).category).toBe(OLD);
+    });
+
+    it.each([
+        ["unknown_category", "La categoría ya no existe. Elige otra."],
+        ["category_archived", "Esa categoría está archivada. Elige otra."],
+    ])("un 422 %s marca el campo, lo vacía y recarga", async (reason, message) => {
+        const v = await withList();
+        await v.fill();
+        v.choose("Categoría", PETS);
+        await v.send();
+        await v.fail(422, "unprocessable_entity", [{ field: "category", reason, message: "x" }]);
+        v.http.expectOne(URL).flush(categoryList(personalCategories()));
+        await settle(v.fixture);
+        expect(v.text()).toContain(message);
+        expect(v.select("Categoría").value).toBe("");
+        expect(v.control("Nombre").value).toBe("Internet");
+    });
+
+    it("con la lista en error muestra el aviso y deja crear sin categoría", async () => {
+        realCategories();
+        const v = await open();
+        v.http
+            .expectOne(URL)
+            .flush({ error: { code: "internal_server_error", message: "x" } }, { status: 500, statusText: "e" });
+        await settle(v.fixture);
+        expect(v.text()).toContain("No pudimos cargar las categorías.");
+        await v.fill();
+        await v.send();
+        expect((v.http.expectOne({ method: "POST" }).request.body as { category: unknown }).category).toBeNull();
     });
 });

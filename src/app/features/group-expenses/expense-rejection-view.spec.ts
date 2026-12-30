@@ -19,7 +19,15 @@ describe("viewOfRejection: alta", () => {
 
     it("unknown_category en categoryId enlaza el select y recarga el catálogo", () => {
         expect(view("unknown_category", "categoryId")).toEqual({
-            text: "Esa categoría ya no existe. Elige otra.",
+            text: "La categoría ya no existe. Elige otra.",
+            target: { kind: "category" },
+            refresh: "categories",
+        });
+    });
+
+    it("category_archived en categoryId enlaza el select y recarga la lista (F69 R16)", () => {
+        expect(view("category_archived", "categoryId")).toEqual({
+            text: "Esa categoría está archivada. Elige otra.",
             target: { kind: "category" },
             refresh: "categories",
         });

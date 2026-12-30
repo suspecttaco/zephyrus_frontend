@@ -1,17 +1,23 @@
 import type { AccountDeletionBlockReason, AccountRejectionReason } from "./account-rejection";
 import { ApiError, type ApiErrorDetail, type LimitRejectionReason } from "./api-error";
 import {
+    categoryRejectionOf,
     EXPENSE_REJECTION_REASONS,
     expenseRejectionOf,
     isExpenseRejectionReason,
     type ExpenseRejectionReason,
 } from "./expense-rejection";
+import type { CategoryConflictReason } from "./category-conflict";
 import type { components } from "./generated/schema";
 
 type SchemaReason = NonNullable<NonNullable<components["schemas"]["Error"]["error"]["details"]>[number]["reason"]>;
 type Missing = Exclude<
     SchemaReason,
-    ExpenseRejectionReason | AccountRejectionReason | AccountDeletionBlockReason | LimitRejectionReason
+    | ExpenseRejectionReason
+    | AccountRejectionReason
+    | AccountDeletionBlockReason
+    | LimitRejectionReason
+    | CategoryConflictReason
 >;
 const everyGeneratedReasonIsListed: [Missing] extends [never] ? true : never = true;
 
@@ -20,9 +26,10 @@ function error(status: number, details: readonly ApiErrorDetail[]): ApiError {
 }
 
 describe("EXPENSE_REJECTION_REASONS", () => {
-    it("cubre exactamente las siete causas del esquema generado", () => {
+    it("cubre exactamente las ocho causas del esquema generado", () => {
         expect(everyGeneratedReasonIsListed).toBe(true);
         expect([...EXPENSE_REJECTION_REASONS].sort()).toEqual([
+            "category_archived",
             "group_deleted",
             "not_a_member",
             "share_below_minimum",
@@ -68,5 +75,27 @@ describe("expenseRejectionOf", () => {
 
     it("devuelve null si el estado no es 422, aunque traiga reason", () => {
         expect(expenseRejectionOf(error(400, [{ field: "split", message: "m", reason: "split_mismatch" }]))).toBeNull();
+    });
+});
+
+describe("categoryRejectionOf (F69 R16)", () => {
+    it.each([
+        ["category", "unknown_category"],
+        ["categoryId", "category_archived"],
+        ["source.categoryId", "unknown_category"],
+    ] as const)("un 422 en %s con %s devuelve el motivo", (field, reason) => {
+        expect(categoryRejectionOf(error(422, [{ field, message: "m", reason }]))).toBe(reason);
+    });
+
+    it("no se confunde con otro campo, otra causa ni otro estado", () => {
+        expect(
+            categoryRejectionOf(error(422, [{ field: "split", message: "m", reason: "unknown_category" }])),
+        ).toBeNull();
+        expect(
+            categoryRejectionOf(error(422, [{ field: "categoryId", message: "m", reason: "group_deleted" }])),
+        ).toBeNull();
+        expect(
+            categoryRejectionOf(error(400, [{ field: "categoryId", message: "m", reason: "unknown_category" }])),
+        ).toBeNull();
     });
 });

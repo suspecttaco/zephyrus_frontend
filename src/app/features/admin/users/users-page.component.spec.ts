@@ -306,7 +306,7 @@ describe("UsersPageComponent: cambio de rol (R5, R6)", () => {
         const dialog = await openRoleDialog(env);
         await choose(env, dialog, "SYSTEM_ADMIN");
         expect(text(byTestId(dialog, "role-warning"))).toContain(
-            "Podrá ver la bitácora, cambiar roles y gestionar categorías. No entrará en hogares de los que no sea miembro.",
+            "Podrá ver la bitácora y cambiar roles. No entrará en hogares de los que no sea miembro.",
         );
         expect(text(byTestId(dialog, "role-warning"))).toContain(
             "Entiendo que Luis Prueba tendrá acceso de administrador del sistema.",
