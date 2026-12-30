@@ -18,8 +18,7 @@ export const ROLE_ICONS = {
 } as const satisfies Record<GlobalRole, string>;
 
 export const ROLE_DESCRIPTIONS = {
-    SYSTEM_ADMIN:
-        "Gestiona roles, categorías y bitácora. En un hogar solo actúa si es miembro, con el rol que tenga en él.",
+    SYSTEM_ADMIN: "Gestiona roles y bitácora. En un hogar solo actúa si es miembro, con el rol que tenga en él.",
     MEMBER: "Usa sus cuentas y participa en los hogares a los que pertenece.",
     READER: "Solo consulta; no puede registrar ni cambiar información.",
 } as const satisfies Record<GlobalRole, string>;

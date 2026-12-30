@@ -187,8 +187,7 @@ export const ADMIN_TEXTS = {
         retry: "Reintentar",
         confirmPromote: (name: string) => `Entiendo que ${name} tendrá acceso de administrador del sistema.`,
         confirmDemote: (name: string) => `Entiendo que ${name} perderá el acceso de administrador del sistema.`,
-        promote:
-            "Podrá ver la bitácora, cambiar roles y gestionar categorías. No entrará en hogares de los que no sea miembro.",
+        promote: "Podrá ver la bitácora y cambiar roles. No entrará en hogares de los que no sea miembro.",
         demote: "Dejará de ver esta sección y perderá la gestión de roles.",
         conflict:
             "No se pudo cambiar el rol. No puedes cambiar el tuyo ni degradar al último administrador del sistema.",
