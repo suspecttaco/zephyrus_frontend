@@ -14,13 +14,21 @@ import { DIALOG_DATA } from "@angular/cdk/dialog";
 import { Router } from "@angular/router";
 import {
     ApiError,
+    categoryRejectionOf,
+    type CategoryRejectionReason,
     describeApiError,
     groupFieldErrors,
     splitFieldPath,
     translateValidationMessage,
 } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
-import { ExpenseCategories } from "@app/core/expense-categories";
+import {
+    Categories,
+    CATEGORY_FIELD_TEXTS,
+    isSelectable,
+    selectOptions,
+    type CategoryScope,
+} from "@app/core/categories";
 import { ActiveGroup, GroupsApi, MemberDirectory } from "@app/core/groups";
 import {
     AlertComponent,
@@ -141,11 +149,11 @@ type DialogState = "active-error" | "no-house" | "blocked" | "roster-error" | "l
                             }}</span>
                         </div>
 
-                        @if (categories.status() === "error") {
+                        @if (categoryList()?.status === "error") {
                             <zx-error-state
                                 [compact]="true"
                                 [title]="texts.categoriesError"
-                                (retry)="categories.load()"
+                                (retry)="loadCategories()"
                                 data-testid="categories-error"
                             />
                         } @else {
@@ -157,7 +165,7 @@ type DialogState = "active-error" | "no-house" | "blocked" | "roster-error" | "l
                                 [invalid]="issue('category') !== null"
                                 [touched]="attempted() || issue('category') !== null"
                                 [errors]="errorsOf('category')"
-                                (valueChange)="categoryId.set($event)"
+                                (valueChange)="pickCategory($event)"
                             />
                         }
 
@@ -283,7 +291,7 @@ export class BudgetFormDialogComponent {
     protected readonly session = inject<ModalData>(DIALOG_DATA).session;
 
     protected readonly active = inject(ActiveGroup);
-    protected readonly categories = inject(ExpenseCategories);
+    private readonly categories = inject(Categories);
     protected readonly reports = REPORTS_TEXTS;
     protected readonly texts = REPORTS_TEXTS.form;
     protected readonly budgetTexts = REPORTS_TEXTS.budgets;
@@ -345,9 +353,17 @@ export class BudgetFormDialogComponent {
         to: this.to(),
     }));
     private readonly errors = computed(() => (this.attempted() ? validateBudgetForm(this.draft()) : {}));
+    private readonly categoryScope = computed<CategoryScope | null>(() => {
+        const groupId = this.active.activeId();
+        return groupId === null ? null : { kind: "household", groupId };
+    });
+    protected readonly categoryList = computed(() => {
+        const scope = this.categoryScope();
+        return scope === null ? null : this.categories.state(scope);
+    });
     protected readonly categoryOptions = computed<SelectOption[]>(() => [
         { value: "", label: this.texts.categoryPlaceholder },
-        ...(this.categories.categories() ?? []).map((category) => ({ value: category.id, label: category.name })),
+        ...selectOptions(this.categoryList()?.items ?? []),
     ]);
 
     // Se declara tras el borrador para que la firma inicial sea la del formulario sin tocar.
@@ -360,7 +376,23 @@ export class BudgetFormDialogComponent {
     });
 
     constructor() {
-        this.categories.load();
+        effect(() => {
+            const scope = this.categoryScope();
+            untracked(() => {
+                if (scope !== null) {
+                    this.categories.load(scope);
+                }
+            });
+        });
+        effect(() => {
+            const list = this.categoryList();
+            untracked(() => {
+                const current = this.categoryId();
+                if (list?.status === "ready" && current !== "" && !isSelectable(list.items, current)) {
+                    this.categoryId.set("");
+                }
+            });
+        });
         effect(() => {
             const id = this.active.activeId();
             untracked(() => {
@@ -370,14 +402,14 @@ export class BudgetFormDialogComponent {
             });
         });
         effect(() => {
-            const status = this.categories.status();
+            const list = this.categoryList();
             const wanted = parseCategoriaParam(this.session.params);
-            if (status !== "ready" || wanted === null || this.preloaded) {
+            if (list?.status !== "ready" || wanted === null || this.preloaded) {
                 return;
             }
             untracked(() => {
                 this.preloaded = true;
-                if (this.categories.byId(wanted) !== undefined) {
+                if (isSelectable(list.items, wanted)) {
                     this.categoryId.set(wanted);
                     this.initial = this.signature();
                 }
@@ -401,14 +433,17 @@ export class BudgetFormDialogComponent {
         return !this.finished && this.signature() !== this.initial;
     }
 
+    // El rechazo de la categoría vacía el campo: su motivo manda sobre el «obligatorio» local.
     protected issue(field: FieldKey): string | null {
-        return this.errors()[field] ?? this.serverErrors()[field]?.[0] ?? null;
+        return this.errorsOf(field).at(0)?.message ?? null;
     }
 
     protected errorsOf(field: FieldKey) {
         const own = this.errors()[field];
         const server = this.serverErrors()[field] ?? [];
-        return [...(own === undefined ? [] : [own]), ...server].map((message) => ({ kind: field, message }));
+        const local = own === undefined ? [] : [own];
+        const messages = field === "category" && server.length > 0 ? server : [...local, ...server];
+        return messages.map((message) => ({ kind: field, message }));
     }
 
     protected leaveBackward(event: AnimationCallbackEvent): void {
@@ -496,9 +531,15 @@ export class BudgetFormDialogComponent {
             case "conflict":
                 this.formError.set(this.texts.conflict);
                 return;
-            case "unprocessable":
-                this.formError.set(this.texts.unprocessable);
+            case "unprocessable": {
+                const reason = categoryRejectionOf(outcome.error);
+                if (reason === null) {
+                    this.formError.set(this.texts.unprocessable);
+                } else {
+                    this.rejectCategory(reason);
+                }
                 return;
+            }
             case "limited":
             case "throttled":
                 this.formError.set(describeApiError(outcome.error));
@@ -518,6 +559,27 @@ export class BudgetFormDialogComponent {
             if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
                 this.active.drop(groupId);
             }
+        }
+    }
+
+    private rejectCategory(reason: CategoryRejectionReason): void {
+        this.categoryId.set("");
+        this.serverErrors.set({ category: [CATEGORY_FIELD_TEXTS[reason]] });
+        const scope = this.categoryScope();
+        if (scope !== null) {
+            void this.categories.refresh(scope);
+        }
+    }
+
+    protected pickCategory(value: string): void {
+        this.categoryId.set(value);
+        this.serverErrors.update((errors) => ({ ...errors, category: [] }));
+    }
+
+    protected loadCategories(): void {
+        const scope = this.categoryScope();
+        if (scope !== null) {
+            this.categories.load(scope);
         }
     }
 

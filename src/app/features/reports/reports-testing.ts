@@ -1,3 +1,4 @@
+import { categoriesUrl } from "@app/core/categories/categories-testing";
 import { provideHttpClient, withInterceptors, type HttpInterceptorFn } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
 import { signal } from "@angular/core";
@@ -23,7 +24,7 @@ export const API = "/api/v1";
 export const GROUPS_URL = `${API}/grupohogares`;
 export const BUDGET_REPORT_URL = `${API}/reportes/gasto-vs-presupuesto`;
 export const BUDGETS_URL = `${API}/presupuestos`;
-export const CATEGORIES_URL = `${API}/categoriagastos`;
+export const CATEGORIES_URL = categoriesUrl({ kind: "household", groupId: GROUP_ID });
 export const MEMBERS_URL = `${GROUPS_URL}/${GROUP_ID}/miembros`;
 export const REPORT_URLS = {
     mensual: `${API}/reportes/mensual`,

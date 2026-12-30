@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
-import { categoryIcon } from "@app/core/expense-categories";
+import { categoryIcon, resolvedName } from "@app/core/categories";
 import { formatMoney, ProgressBarComponent, ValueFlashDirective } from "@app/shared";
 import { civilRangeLabel, formatPercent } from "./reports-format";
 import { budgetPeriodRange, progressState, PROGRESS_META, type BudgetReportRow } from "./reports-model";
@@ -31,7 +31,7 @@ const TONES = {
                     >
                     <div class="flex min-w-0 flex-col gap-0.5">
                         <h2 class="font-label text-title-md text-on-surface [overflow-wrap:anywhere]">
-                            {{ row().categoryName || texts.deletedCategory }}
+                            {{ name() }}
                         </h2>
                         <span
                             class="font-label text-label-sm text-on-surface-variant tabular-nums"
@@ -90,7 +90,8 @@ export class BudgetCardComponent {
     protected readonly state = computed(() => progressState(this.row()));
     protected readonly meta = computed(() => PROGRESS_META[this.state()]);
     protected readonly tone = computed(() => TONES[this.state()]);
-    protected readonly icon = computed(() => categoryIcon(this.row().categoryName));
+    protected readonly icon = computed(() => categoryIcon(this.row().categoryId));
+    protected readonly name = computed(() => resolvedName(this.row().categoryName) ?? this.texts.deletedCategory);
     protected readonly percent = computed(() =>
         formatPercent(this.row().usedPercent, { exceeded: this.row().exceeded }),
     );
@@ -100,9 +101,7 @@ export class BudgetCardComponent {
     });
     protected readonly consumed = computed(() => formatMoney(this.row().consumedInCents));
     protected readonly limit = computed(() => this.texts.ofLimit(formatMoney(this.row().limitInCents)));
-    protected readonly barLabel = computed(
-        () => `${this.row().categoryName || this.texts.deletedCategory}: ${this.meta().label}`,
-    );
+    protected readonly barLabel = computed(() => `${this.name()}: ${this.meta().label}`);
     protected readonly message = computed(() => {
         const state = this.state();
         if (state === "exceeded") {

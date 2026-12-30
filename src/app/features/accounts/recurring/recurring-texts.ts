@@ -124,7 +124,8 @@ export const RECURRING_TEXTS = {
     notFoundTitle: "No encontramos este pago",
     notFoundMessage: "Puede que se haya dado de baja o que el enlace no sea correcto.",
     backToList: "Volver a Pagos recurrentes",
-    detailKicker: (category: string) => `Pago recurrente · ${category}`,
+    detailKicker: (category: string | null) =>
+        category === null ? "Pago recurrente" : `Pago recurrente · ${category}`,
     settingsTitle: "Configuración del pago",
     monthTotal: (amount: string) => `Total: ${amount}`,
     confirmNext: "Confirmar próximo pago",

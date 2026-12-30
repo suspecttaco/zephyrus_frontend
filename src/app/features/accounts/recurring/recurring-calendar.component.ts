@@ -27,6 +27,7 @@ import { firstValueFrom } from "rxjs";
 import type { Account } from "../account-model";
 import { monthLabel } from "../dashboard/dashboard-model";
 import { OccurrenceListComponent } from "./occurrence-list.component";
+import { injectPersonalCategories } from "@app/core/categories";
 import { RecurringApi } from "./recurring-api.service";
 import {
     applyStatusFilter,
@@ -268,6 +269,7 @@ export class RecurringCalendarComponent {
     protected readonly shownKey = computed(() => `${this.month()}|${this.status()}|${String(this.data()?.page ?? 0)}`);
 
     constructor() {
+        injectPersonalCategories("open");
         effect(() => {
             const month = this.month();
             const page = this.phone() ? 1 : this.page();

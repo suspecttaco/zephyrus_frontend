@@ -10,7 +10,7 @@ import {
 import { leavePane, paneClass, SelectFieldComponent, type SelectOption } from "@app/shared";
 import { injectIsPhone } from "../../../shared/layout/phone-query";
 import { sortByName, type Account } from "../account-model";
-import { CATEGORY_LABELS, MOVEMENT_CATEGORIES } from "../movements/movement-model";
+import { filterOptions, injectPersonalCategories, keptOptions } from "@app/core/categories";
 import { FREQUENCIES, type Frequency } from "./recurring-model";
 import { chipClasses } from "./recurring-view";
 import { SORT_KEYS, type RecurringParams, type SortKey } from "./recurring-params";
@@ -21,11 +21,6 @@ export type FilterChange = Partial<Pick<RecurringParams, "frequency" | "accountI
 const FREQUENCY_OPTIONS: readonly { value: Frequency | ""; label: string }[] = [
     { value: "", label: RECURRING_TEXTS.frequencyAll },
     ...FREQUENCIES.map((value) => ({ value, label: RECURRING_TEXTS.frequencyLabels[value] })),
-];
-
-const CATEGORY_OPTIONS: SelectOption[] = [
-    { value: "", label: RECURRING_TEXTS.allCategories },
-    ...MOVEMENT_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] })),
 ];
 
 const SORT_OPTIONS: SelectOption[] = SORT_KEYS.map((value) => ({ value, label: RECURRING_TEXTS.sortLabels[value] }));
@@ -85,9 +80,9 @@ const MORE =
                                 />
                                 <zx-select-field
                                     [label]="texts.categoryFilter"
-                                    [options]="categoryOptions"
+                                    [options]="categoryOptions()"
                                     [value]="category()"
-                                    (valueChange)="filtersChange.emit({ category: toCategory($event) })"
+                                    (valueChange)="filtersChange.emit({ category: $event })"
                                 />
                                 <zx-select-field
                                     [label]="texts.sortLabel"
@@ -114,7 +109,14 @@ export class RecurringFiltersComponent {
     protected readonly phone = injectIsPhone();
     protected readonly texts = RECURRING_TEXTS;
     protected readonly frequencyOptions = FREQUENCY_OPTIONS;
-    protected readonly categoryOptions = CATEGORY_OPTIONS;
+    private readonly categories = injectPersonalCategories("row");
+    protected readonly categoryOptions = computed<SelectOption[]>(() => {
+        const list = this.categories.list();
+        return [
+            { value: "", label: RECURRING_TEXTS.allCategories },
+            ...keptOptions(filterOptions(list.items), list.status, this.category()),
+        ];
+    });
     protected readonly sortOptions = SORT_OPTIONS;
     protected readonly moreClass = MORE;
     protected readonly panelClass = paneClass("forward");
@@ -131,10 +133,6 @@ export class RecurringFiltersComponent {
 
     protected chip(selected: boolean): string {
         return chipClasses(selected, this.phone());
-    }
-
-    protected toCategory(value: string) {
-        return MOVEMENT_CATEGORIES.find((item) => item === value) ?? "";
     }
 
     protected toSort(value: string): SortKey {

@@ -1,5 +1,5 @@
 import { isCivilDate } from "@app/shared";
-import { MOVEMENT_CATEGORIES } from "../movements/movement-model";
+import { isCategoryKey } from "@app/core/categories/category-model";
 import {
     FREQUENCIES,
     isAllowedMonth,
@@ -23,7 +23,7 @@ export interface RecurringParams {
     page: number;
     frequency: Frequency | "";
     accountId: string;
-    category: PaymentCategory | "";
+    category: PaymentCategory;
     sort: SortKey;
 }
 
@@ -33,6 +33,10 @@ export interface ParamSource {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE = /^[1-9]\d{0,3}$/;
+
+function categoryOrEmpty(value: string | null): string {
+    return value !== null && isCategoryKey(value) ? value : "";
+}
 
 export function isPaymentId(value: string | null): value is string {
     return value !== null && UUID.test(value);
@@ -49,7 +53,7 @@ export function parseRecurringParams(params: ParamSource, today: string): Recurr
         page: page !== null && PAGE.test(page) ? Number(page) : 1,
         frequency: FREQUENCIES.find((value) => value === params.get("frecuencia")) ?? "",
         accountId: account !== null && UUID.test(account) ? account : "",
-        category: MOVEMENT_CATEGORIES.find((value) => value === params.get("categoria")) ?? "",
+        category: categoryOrEmpty(params.get("categoria")),
         sort: SORT_KEYS.find((value) => value === params.get("orden")) ?? "nombre",
     };
 }

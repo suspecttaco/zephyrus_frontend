@@ -30,7 +30,7 @@ import { firstValueFrom } from "rxjs";
 import { injectIsPhone } from "../../../shared/layout/phone-query";
 import type { Account } from "../account-model";
 import { AccountsApi } from "../accounts-api.service";
-import { CATEGORY_LABELS } from "../movements/movement-model";
+import { injectPersonalCategories } from "@app/core/categories";
 import { OccurrenceListComponent } from "./occurrence-list.component";
 import { RecurringApi } from "./recurring-api.service";
 import {
@@ -168,10 +168,12 @@ const LABEL = "font-label text-label-md text-on-surface-variant";
                                 <dt [class]="label">{{ texts.chargeAccount }}</dt>
                                 <dd class="m-0 font-body text-body-md text-on-surface">{{ accountName() }}</dd>
                             </div>
-                            <div class="flex flex-col gap-gutter-xs">
-                                <dt [class]="label">{{ texts.category }}</dt>
-                                <dd class="m-0 font-body text-body-md text-on-surface">{{ category() }}</dd>
-                            </div>
+                            @if (category(); as name) {
+                                <div class="flex flex-col gap-gutter-xs">
+                                    <dt [class]="label">{{ texts.category }}</dt>
+                                    <dd class="m-0 font-body text-body-md text-on-surface">{{ name }}</dd>
+                                </div>
+                            }
                             <div class="flex flex-col gap-gutter-xs">
                                 <dt [class]="label">{{ texts.startDate }}</dt>
                                 <dd class="m-0 font-mono text-body-md tabular-nums text-on-surface">
@@ -265,10 +267,12 @@ const LABEL = "font-label text-label-md text-on-surface-variant";
                                 <dt class="text-label-md text-on-surface-variant">{{ texts.chargeAccount }}</dt>
                                 <dd class="m-0 mt-0.5 font-semibold text-on-surface">{{ accountName() }}</dd>
                             </div>
-                            <div class="rounded-md bg-surface-container-low p-3">
-                                <dt class="text-label-md text-on-surface-variant">{{ texts.category }}</dt>
-                                <dd class="m-0 mt-0.5 font-semibold text-on-surface">{{ category() }}</dd>
-                            </div>
+                            @if (category(); as name) {
+                                <div class="rounded-md bg-surface-container-low p-3">
+                                    <dt class="text-label-md text-on-surface-variant">{{ texts.category }}</dt>
+                                    <dd class="m-0 mt-0.5 font-semibold text-on-surface">{{ name }}</dd>
+                                </div>
+                            }
                             <div class="rounded-md bg-surface-container-low p-3">
                                 <dt class="text-label-md text-on-surface-variant">{{ texts.startDate }}</dt>
                                 <dd class="m-0 mt-0.5 font-semibold text-on-surface">
@@ -421,9 +425,10 @@ export class RecurringDetailPageComponent {
         const current = this.payment();
         return current === null ? "" : nameOfAccount(this.accountLookup(), current.accountId);
     });
+    private readonly categories = injectPersonalCategories("open");
     protected readonly category = computed(() => {
         const category = this.payment()?.category ?? null;
-        return category === null ? RECURRING_TEXTS.noCategory : CATEGORY_LABELS[category];
+        return category === null ? RECURRING_TEXTS.noCategory : this.categories.nameOf(category);
     });
     protected readonly processing = computed(() => {
         const days = this.payment()?.processingDays ?? 0;

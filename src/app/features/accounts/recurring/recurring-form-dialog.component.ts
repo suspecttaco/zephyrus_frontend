@@ -13,7 +13,7 @@ import {
 } from "@angular/core";
 import { form, FormField, submit, validate, type FieldTree } from "@angular/forms/signals";
 import { RouterLink } from "@angular/router";
-import { ApiError, describeApiError } from "@app/core/api";
+import { ApiError, categoryRejectionOf, describeApiError } from "@app/core/api";
 import {
     AlertComponent,
     bindServerErrors,
@@ -45,7 +45,13 @@ import { firstValueFrom } from "rxjs";
 import { sortByName, type Account } from "../account-model";
 import { AccountsApi } from "../accounts-api.service";
 import { AccountChoiceGroupComponent } from "../movements/account-choice-group.component";
-import { CATEGORY_LABELS, MOVEMENT_CATEGORIES } from "../movements/movement-model";
+import {
+    CATEGORIES_LOAD_ERROR,
+    CATEGORY_FIELD_TEXTS,
+    injectPersonalCategories,
+    keptOptions,
+    selectOptions,
+} from "@app/core/categories";
 import { RecurringApi } from "./recurring-api.service";
 import { RecurringFormSkeletonComponent } from "./recurring-form-skeleton.component";
 import {
@@ -80,11 +86,6 @@ const MONTH_OPTIONS: SelectOption[] = RECURRING_TEXTS.months.map((label, index) 
     value: String(index + 1),
     label,
 }));
-
-const CATEGORY_OPTIONS: SelectOption[] = [
-    { value: "", label: RECURRING_TEXTS.noCategory },
-    ...MOVEMENT_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] })),
-];
 
 const NOTE =
     "flex items-center gap-gutter-sm rounded-md border border-outline-variant bg-surface-container px-gutter-md py-gutter-xs";
@@ -233,11 +234,21 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                         [formField]="paymentForm.accountId"
                     />
                     <div class="grid grid-cols-1 gap-gutter-md sm:grid-cols-2">
-                        <zx-select-field
-                            [label]="texts.category"
-                            [options]="categoryOptions"
-                            [formField]="paymentForm.category"
-                        />
+                        @if (categories.list().status === "error") {
+                            <zx-error-state
+                                [compact]="true"
+                                [title]="categoriesError"
+                                [error]="categories.list().error"
+                                (retry)="categories.refresh()"
+                                data-testid="categories-error"
+                            />
+                        } @else {
+                            <zx-select-field
+                                [label]="texts.category"
+                                [options]="categoryOptions()"
+                                [formField]="paymentForm.category"
+                            />
+                        }
                         <zx-date-field [label]="texts.startDate" [formField]="paymentForm.startDate" />
                     </div>
                     <zx-numeric-stepper
@@ -297,7 +308,8 @@ export class RecurringFormDialogComponent {
     protected readonly frequencyOptions = FREQUENCY_OPTIONS;
     protected readonly weekdayOptions = WEEKDAY_OPTIONS;
     protected readonly monthOptions = MONTH_OPTIONS;
-    protected readonly categoryOptions = CATEGORY_OPTIONS;
+    protected readonly categories = injectPersonalCategories("open");
+    protected readonly categoriesError = CATEGORIES_LOAD_ERROR;
     protected readonly processingMax = PROCESSING_MAX_DAYS;
     protected readonly primaryClasses = buttonClasses("primary");
     protected readonly cancelClasses = `${buttonClasses("secondary")} rounded-full! px-gutter-lg! max-sm:flex-1`;
@@ -346,6 +358,14 @@ export class RecurringFormDialogComponent {
     });
 
     protected readonly accountList = computed(() => sortByName(this.accounts() ?? []));
+    protected readonly categoryOptions = computed<SelectOption[]>(() => {
+        const list = this.categories.list();
+        const options = selectOptions(list.items, this.payment()?.category ?? null);
+        return [
+            { value: "", label: RECURRING_TEXTS.noCategory },
+            ...keptOptions(options, list.status, this.model().category),
+        ];
+    });
     protected readonly frequency = computed(() => this.model().frequency);
     protected readonly isWeekly = computed(() => this.frequency() === "WEEKLY");
     protected readonly isYearly = computed(() => this.frequency() === "YEARLY");
@@ -507,6 +527,12 @@ export class RecurringFormDialogComponent {
         if (!(error instanceof ApiError)) {
             this.formError.set(describeApiError(error));
             return undefined;
+        }
+        const reason = categoryRejectionOf(error);
+        if (reason !== null) {
+            void this.categories.refresh();
+            this.model.update((current) => ({ ...current, category: "" }));
+            return [{ kind: "server", fieldTree: this.paymentForm.category, message: CATEGORY_FIELD_TEXTS[reason] }];
         }
         if (error.status === 404) {
             this.formError.set(RECURRING_TEXTS.gone);

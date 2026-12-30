@@ -206,7 +206,7 @@ export const REPORTS_TEXTS = {
         ownAccounts: "Tus gastos por cuenta",
         ownCategories: "Tus gastos por categoría",
         account: "Cuenta",
-        categoryNote: "«Tuyo» usa las categorías de tus movimientos, que no son las del catálogo del hogar.",
+        categoryNote: "«Tuyo» usa tus categorías personales, que no son las del hogar.",
     },
 
     analytics: {

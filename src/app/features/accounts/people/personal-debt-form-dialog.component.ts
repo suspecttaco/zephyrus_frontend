@@ -16,6 +16,7 @@ import { form, FormField, submit, validate, type FieldTree, type ValidationError
 import { RouterLink } from "@angular/router";
 import {
     ApiError,
+    categoryRejectionOf,
     describeApiError,
     groupFieldErrors,
     splitFieldPath,
@@ -52,7 +53,14 @@ import { AccountsApi } from "../accounts-api.service";
 import type { InstallmentPurchase } from "../installments/installment-model";
 import { InstallmentsApi } from "../installments/installments-api.service";
 import { AccountChoiceGroupComponent } from "../movements/account-choice-group.component";
-import { CATEGORY_LABELS, MOVEMENT_CATEGORIES, type Movement } from "../movements/movement-model";
+import type { Movement } from "../movements/movement-model";
+import {
+    CATEGORIES_LOAD_ERROR,
+    CATEGORY_FIELD_TEXTS,
+    injectPersonalCategories,
+    keptOptions,
+    selectOptions,
+} from "@app/core/categories";
 import { MovementsApi } from "../movements/movements-api.service";
 import { MovementSourcePickerComponent } from "./movement-source-picker.component";
 import { OriginPickerComponent } from "./origin-picker.component";
@@ -65,7 +73,6 @@ import {
     type CreateDebtBody,
     type DebtDraft,
     type DraftField,
-    type ExpenseCategory,
     type OriginParam,
 } from "./people-model";
 import { PeopleMutations, type DebtOutcome } from "./people-mutations.service";
@@ -104,10 +111,6 @@ const UNPROCESSABLE = {
     MOVEMENT: PEOPLE_TEXTS.form.unprocessableMovement,
     INSTALLMENT_PURCHASE: PEOPLE_TEXTS.form.unprocessablePurchase,
 } satisfies Record<CreateDebtBody["source"]["type"], string>;
-
-function categoryOf(value: string): "" | ExpenseCategory {
-    return (MOVEMENT_CATEGORIES as readonly string[]).includes(value) ? (value as ExpenseCategory) : "";
-}
 
 function focusFirstInvalid(root: FieldTree<unknown>): void {
     root().errorSummary().at(0)?.fieldTree().focusBoundControl();
@@ -260,12 +263,22 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                                             autocomplete="off"
                                             [formField]="debtForm.description"
                                         />
-                                        <zx-select-field
-                                            class="min-w-0"
-                                            [label]="texts.categoryLabel"
-                                            [options]="categoryOptions"
-                                            [formField]="debtForm.category"
-                                        />
+                                        @if (categories.list().status === "error") {
+                                            <zx-error-state
+                                                [compact]="true"
+                                                [title]="categoriesError"
+                                                [error]="categories.list().error"
+                                                (retry)="categories.refresh()"
+                                                data-testid="categories-error"
+                                            />
+                                        } @else {
+                                            <zx-select-field
+                                                class="min-w-0"
+                                                [label]="texts.categoryLabel"
+                                                [options]="categoryOptions()"
+                                                [formField]="debtForm.category"
+                                            />
+                                        }
                                     </div>
                                     @if (expenseNote(); as note) {
                                         <zx-alert variant="info" icon="receipt_long" data-testid="origin-note">{{
@@ -476,10 +489,6 @@ export class PersonalDebtFormDialogComponent {
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly addPersonLink = modalLink("contacto", "nuevo", { volver: "deuda" });
     protected readonly accountLink = modalLink("cuenta", "nueva");
-    protected readonly categoryOptions: SelectOption[] = [
-        { value: "", label: PEOPLE_TEXTS.form.categoryNone },
-        ...MOVEMENT_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] })),
-    ];
     protected readonly origin = signal<OriginParam>(this.params.origin);
     protected readonly contacts = signal<readonly Contact[] | null>(null);
     protected readonly accounts = signal<readonly Account[] | null>(null);
@@ -502,9 +511,18 @@ export class PersonalDebtFormDialogComponent {
         date: todayCivil(this.now(), this.timeZone),
         dueDate: "",
     });
+    protected readonly categories = injectPersonalCategories("open");
+    protected readonly categoriesError = CATEGORIES_LOAD_ERROR;
+    protected readonly categoryOptions = computed<SelectOption[]>(() => {
+        const list = this.categories.list();
+        return [
+            { value: "", label: PEOPLE_TEXTS.form.categoryNone },
+            ...keptOptions(selectOptions(list.items), list.status, this.model().category),
+        ];
+    });
     private readonly draft = computed<DebtDraft>(() => ({
         ...this.model(),
-        category: categoryOf(this.model().category),
+        category: this.model().category,
         origin: this.origin(),
         movementId: this.movement()?.id ?? "",
         purchaseId: this.purchase()?.id ?? "",
@@ -823,10 +841,19 @@ export class PersonalDebtFormDialogComponent {
             }
             case "funds":
                 return this.fundsFailure(outcome.error, outcome.availableInCents, body);
-            case "unprocessable":
+            case "unprocessable": {
+                const reason = categoryRejectionOf(outcome.error);
+                if (reason !== null) {
+                    void this.categories.refresh();
+                    this.model.update((current) => ({ ...current, category: "" }));
+                    return [
+                        { kind: "server", fieldTree: this.debtForm.category, message: CATEGORY_FIELD_TEXTS[reason] },
+                    ];
+                }
                 this.formError.set(UNPROCESSABLE[type]);
                 void this.refreshLists();
                 return undefined;
+            }
             case "limited":
             case "throttled":
                 this.formError.set(describeApiError(outcome.error));

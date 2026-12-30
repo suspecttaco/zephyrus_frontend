@@ -14,6 +14,7 @@ import {
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { RouterLink } from "@angular/router";
+import { filterOptions, injectPersonalCategories, keptOptions } from "@app/core/categories";
 import { debounceTime, Subject, tap } from "rxjs";
 import {
     buttonClasses,
@@ -28,7 +29,6 @@ import {
 import { AccountMultiFilterComponent, type AccountOption } from "./account-multi-filter.component";
 import { cleanSearch, SEARCH_MAX } from "./all-movements-filters";
 import { countHiddenFilters, hasActiveFilters, rangeError, type MovementFilters } from "./movement-filters";
-import { CATEGORY_LABELS, MOVEMENT_CATEGORIES } from "./movement-model";
 import { MOVEMENT_TEXTS } from "./movements-texts";
 import { injectIsPhone } from "../../../shared/layout/phone-query";
 
@@ -40,11 +40,6 @@ const TYPE_OPTIONS: ChipOption[] = [
 ];
 
 export const SEARCH_DELAY_MS = 300;
-
-const CATEGORY_OPTIONS: SelectOption[] = [
-    { value: "", label: MOVEMENT_TEXTS.allCategories },
-    ...MOVEMENT_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] })),
-];
 
 let nextPanelId = 0;
 
@@ -182,7 +177,7 @@ let nextPanelId = 0;
                     >
                         <zx-select-field
                             [label]="texts.category"
-                            [options]="categoryOptions"
+                            [options]="categoryOptions()"
                             [disabled]="filters().type === 'TRANSFER'"
                             [value]="filters().category"
                             (valueChange)="changed.emit({ category: $any($event) })"
@@ -230,7 +225,14 @@ export class MovementFiltersComponent implements OnInit {
 
     protected readonly texts = MOVEMENT_TEXTS;
     protected readonly typeOptions = TYPE_OPTIONS;
-    protected readonly categoryOptions = CATEGORY_OPTIONS;
+    private readonly categories = injectPersonalCategories("row");
+    protected readonly categoryOptions = computed<SelectOption[]>(() => {
+        const list = this.categories.list();
+        return [
+            { value: "", label: MOVEMENT_TEXTS.allCategories },
+            ...keptOptions(filterOptions(list.items), list.status, this.filters().category),
+        ];
+    });
     protected readonly panelId = `movement-filters-${String(nextPanelId++)}`;
     protected readonly toggleClasses = buttonClasses("secondary");
     protected readonly accountActive = "bg-primary text-on-primary";

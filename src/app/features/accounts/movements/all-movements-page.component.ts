@@ -38,6 +38,7 @@ import {
     toGlobalQuery,
     type GlobalFilters,
 } from "./all-movements-filters";
+import { awaitingCategory, injectPersonalCategories, knownCategory } from "@app/core/categories";
 import { rangeError, type MovementFilters } from "./movement-filters";
 import { MovementFiltersComponent } from "./movement-filters.component";
 import type { GlobalMovement, GlobalMovementPage, Movement } from "./movement-model";
@@ -384,8 +385,14 @@ export class AllMovementsPageComponent {
         const list = this.accounts();
         return list === null ? null : new Set(list.map((account) => account.id));
     });
+    private readonly categories = injectPersonalCategories("open");
+    private readonly requested = computed(() => parseGlobalFilters(this.params(), null).category);
+    private readonly category = computed(() => knownCategory(this.categories.list(), this.requested()));
+    private readonly awaiting = computed(() => awaitingCategory(this.categories.list().status, this.requested()));
     protected readonly filters = computed<GlobalFilters>(() =>
-        this.accounts() === null ? EMPTY_GLOBAL_FILTERS : parseGlobalFilters(this.params(), this.validIds()),
+        this.accounts() === null
+            ? EMPTY_GLOBAL_FILTERS
+            : { ...parseGlobalFilters(this.params(), this.validIds()), category: this.category() },
     );
     protected readonly active = computed(() => hasActiveGlobalFilters(this.filters()));
     protected readonly rangeInvalid = computed(() => rangeError(this.filters()) !== null);
@@ -422,6 +429,9 @@ export class AllMovementsPageComponent {
             const accounts = this.accounts();
             const filters = this.filters();
             this.reloads();
+            if (this.awaiting()) {
+                return;
+            }
             untracked(() => {
                 this.run(accounts, filters);
             });

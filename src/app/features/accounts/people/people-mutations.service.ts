@@ -20,7 +20,7 @@ export type PeopleFailure =
     | { kind: "gone" }
     | { kind: "conflict"; error: ApiError }
     | { kind: "funds"; error: ApiError; availableInCents: number | null }
-    | { kind: "unprocessable" }
+    | { kind: "unprocessable"; error: ApiError }
     | { kind: "throttled"; error: ApiError }
     | { kind: "unknown"; error: unknown };
 
@@ -49,7 +49,7 @@ export function classifyFailure(error: unknown): PeopleFailure {
                 ? { kind: "funds", error, availableInCents: availableInCentsOf(error) }
                 : { kind: "conflict", error };
         case 422:
-            return { kind: "unprocessable" };
+            return { kind: "unprocessable", error };
         case 429:
             return { kind: "throttled", error };
         default:

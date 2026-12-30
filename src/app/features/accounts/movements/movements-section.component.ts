@@ -26,6 +26,7 @@ import {
 import { firstValueFrom } from "rxjs";
 import { AccountsApi } from "../accounts-api.service";
 import { AccountMovementRowComponent } from "./account-movement-row.component";
+import { awaitingCategory, injectPersonalCategories, knownCategory } from "@app/core/categories";
 import { hasActiveFilters, parseFilters, rangeError, serializeFilters, toApiQuery } from "./movement-filters";
 import type { MovementFilters } from "./movement-filters";
 import { MovementFiltersComponent } from "./movement-filters.component";
@@ -223,7 +224,15 @@ export class MovementsSectionComponent {
 
     private readonly pageChoice = signal<{ key: string; page: number }>({ key: "", page: 1 });
 
-    protected readonly filters = computed<MovementFilters>(() => ({ ...parseFilters(this.params()), page: 1 }));
+    private readonly categories = injectPersonalCategories("open");
+    private readonly requested = computed(() => parseFilters(this.params()).category);
+    private readonly category = computed(() => knownCategory(this.categories.list(), this.requested()));
+    private readonly awaiting = computed(() => awaitingCategory(this.categories.list().status, this.requested()));
+    protected readonly filters = computed<MovementFilters>(() => ({
+        ...parseFilters(this.params()),
+        category: this.category(),
+        page: 1,
+    }));
     private readonly scopeKey = computed(() => JSON.stringify([this.accountId(), serializeFilters(this.filters())]));
     // La página vive en estado local y se reinicia sola cuando cambia la cuenta o un filtro.
     protected readonly currentPage = computed(() => {
@@ -246,6 +255,9 @@ export class MovementsSectionComponent {
             const id = this.accountId();
             const page = this.currentPage();
             this.reloads();
+            if (this.awaiting()) {
+                return;
+            }
             untracked(() => void this.load(id, filters, page));
         });
         onModalOutcome(["movement-saved", "recurring-confirmed", "personal-debt-saved"], () => {

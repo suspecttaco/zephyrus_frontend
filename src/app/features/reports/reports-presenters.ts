@@ -1,7 +1,8 @@
 import { ApiError } from "@app/core/api";
 import type { MemberDirectory } from "@app/core/groups";
 import { formatLocale, formatMoney, type ChartSeries } from "@app/shared";
-import { formatPercent, labelOfMovementCategory } from "./reports-format";
+import { resolvedName } from "@app/core/categories/category-model";
+import { formatPercent } from "./reports-format";
 import { REPORTS_TEXTS } from "./reports-texts";
 
 export interface Person {
@@ -63,12 +64,14 @@ export function shortMonth(month: string): string {
         .replace(".", "");
 }
 
+const UNNAMED_CATEGORY = "Sin nombre";
+
 export function movementSeries(
-    rows: readonly { category: string; totalInCents: number; percent?: number }[],
+    rows: readonly { category: string; categoryName: string; totalInCents: number; percent?: number }[],
 ): ChartSeries[] {
     return rows.map((row) => ({
         id: row.category,
-        label: labelOfMovementCategory(row.category),
+        label: resolvedName(row.categoryName) ?? UNNAMED_CATEGORY,
         valueInCents: row.totalInCents,
         displayValue: formatMoney(row.totalInCents),
         ...(row.percent === undefined ? {} : { share: formatPercent(row.percent) }),

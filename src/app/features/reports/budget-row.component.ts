@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { categoryIcon } from "@app/core/expense-categories";
+import { categoryIcon } from "@app/core/categories";
 import { BadgeComponent, formatMoney, type BadgeTone } from "@app/shared";
 import { civilRangeLabel } from "./reports-format";
 import { budgetPeriodRange, budgetPhase, monthOfBudget, type Budget, type BudgetPhase } from "./reports-model";
@@ -50,7 +50,7 @@ export class BudgetRowComponent {
     protected readonly texts = REPORTS_TEXTS.budgets;
     protected readonly linkClasses = LINK_ACTION;
     protected readonly name = computed(() => this.categoryName() ?? this.texts.deletedCategory);
-    protected readonly icon = computed(() => categoryIcon(this.categoryName() ?? undefined));
+    protected readonly icon = computed(() => categoryIcon(this.budget().categoryId));
     protected readonly phase = computed(() => budgetPhase(this.budget(), this.now()));
     protected readonly phaseLabel = computed(() => this.texts.phases[this.phase()]);
     protected readonly tone = computed(() => PHASE_TONES[this.phase()]);

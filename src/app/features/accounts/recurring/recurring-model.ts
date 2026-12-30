@@ -300,7 +300,7 @@ export function buildPaymentBody(value: PaymentFormValue): PaymentBody {
         frequency: value.frequency,
         payDay: value.frequency === "WEEKLY" ? Number(value.weekday) : value.monthDay,
         accountId: value.accountId,
-        category: value.category === "" ? null : (value.category as PaymentCategory),
+        category: value.category === "" ? null : value.category,
         processingDays: value.processingDays,
         startDate: value.startDate,
     };

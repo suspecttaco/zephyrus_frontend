@@ -4,7 +4,7 @@ import { DatePipe, MoneyPipe, NOW, TIME_ZONE, todayCivil } from "@app/shared";
 import { injectIsPhone } from "../../../shared/layout/phone-query";
 import type { Account } from "../account-model";
 import { monthLabel } from "../dashboard/dashboard-model";
-import { CATEGORY_LABELS } from "../movements/movement-model";
+import { injectPersonalCategories } from "@app/core/categories";
 import {
     groupByDay,
     groupByMonth,
@@ -192,6 +192,8 @@ export class OccurrenceListComponent {
         this.grouping() === "month" ? groupByMonth(this.items()) : groupByDay(this.items(), this.today()),
     );
 
+    private readonly categories = injectPersonalCategories("row");
+
     protected monthTitle(date: string): string {
         return monthLabel(date.slice(0, 7));
     }
@@ -206,7 +208,8 @@ export class OccurrenceListComponent {
 
     protected placement(item: Occurrence): string {
         const account = nameOfAccount(this.accounts(), item.accountId);
-        return item.category === null ? account : `${account} · ${CATEGORY_LABELS[item.category]}`;
+        const category = this.categories.nameOf(item.category);
+        return category === null ? account : `${account} · ${category}`;
     }
 
     protected badgesOf(item: Occurrence) {

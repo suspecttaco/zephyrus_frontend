@@ -55,6 +55,7 @@ import {
     type RecurringParams,
     type RecurringView,
 } from "./recurring-params";
+import { awaitingCategory, injectPersonalCategories, knownCategory } from "@app/core/categories";
 import { RecurringSkeletonComponent } from "./recurring-skeleton.component";
 import { RECURRING_TEXTS } from "./recurring-texts";
 import { limitUsage } from "@app/core/limits/limit-usage";
@@ -316,9 +317,11 @@ export class RecurringListPageComponent {
     protected readonly shownKey = signal("");
     private readonly reloads = signal(0);
 
-    protected readonly params = computed(() =>
-        parseRecurringParams(this.query(), todayCivil(this.now(), this.timeZone)),
-    );
+    private readonly categories = injectPersonalCategories("open");
+    private readonly parsed = computed(() => parseRecurringParams(this.query(), todayCivil(this.now(), this.timeZone)));
+    private readonly category = computed(() => knownCategory(this.categories.list(), this.parsed().category));
+    private readonly awaiting = computed(() => awaitingCategory(this.categories.list().status, this.parsed().category));
+    protected readonly params = computed(() => ({ ...this.parsed(), category: this.category() }));
     protected readonly canWrite = computed(() => this.auth.role() !== "READER");
     protected readonly accountLookup = computed(() => accountMap(this.accounts()));
     protected readonly views = computed(() =>
@@ -373,7 +376,7 @@ export class RecurringListPageComponent {
         effect(() => {
             const key = this.listKey();
             this.reloads();
-            if ((JSON.parse(key) as [boolean])[0]) {
+            if ((JSON.parse(key) as [boolean])[0] && !this.awaiting()) {
                 untracked(() => void this.loadList(this.params()));
             }
         });

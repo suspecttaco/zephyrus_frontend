@@ -1,34 +1,32 @@
 import { Injectable, inject } from "@angular/core";
 import { ApiError, describeApiError } from "@app/core/api";
+import { Categories, nameOf, PERSONAL_SCOPE, type CategoryNames } from "@app/core/categories";
 import { ConfirmDialogService, formatMoney, ModalOutcome, ToastService } from "@app/shared";
 import { firstValueFrom } from "rxjs";
-import {
-    CATEGORY_LABELS,
-    movementConflictMessage,
-    movementDeletePolicy,
-    TYPE_LABELS,
-    type Movement,
-} from "./movement-model";
+import { movementConflictMessage, movementDeletePolicy, TYPE_LABELS, type Movement } from "./movement-model";
 import { MovementsApi } from "./movements-api.service";
 import { MOVEMENT_TEXTS } from "./movements-texts";
 
 export type RemoveOutcome = "deleted" | "cancelled" | "blocked" | "failed";
 
-function labelOf(movement: Movement): string {
+function labelOf(movement: Movement, categoryOf: CategoryNames): string {
     const description = movement.description.trim();
     if (description !== "") {
         return description;
     }
-    return movement.category ? CATEGORY_LABELS[movement.category] : TYPE_LABELS[movement.type];
+    const category = movement.category === null ? null : categoryOf(movement.category);
+    return category ?? TYPE_LABELS[movement.type];
 }
 
 @Injectable({ providedIn: "root" })
 export class MovementActions {
     private readonly api = inject(MovementsApi);
+    private readonly categories = inject(Categories);
     private readonly dialog = inject(ConfirmDialogService);
     private readonly toasts = inject(ToastService);
     private readonly outcome = inject(ModalOutcome);
     private readonly running = new Set<string>();
+    private readonly categoryName = (id: string) => nameOf(this.categories.state(PERSONAL_SCOPE).items, id);
 
     async remove(movement: Movement): Promise<RemoveOutcome> {
         if (!movementDeletePolicy(movement).canDelete) {
@@ -41,7 +39,10 @@ export class MovementActions {
         try {
             const confirmed = await this.dialog.confirm({
                 title: MOVEMENT_TEXTS.deleteTitle,
-                message: MOVEMENT_TEXTS.deleteMessage(labelOf(movement), formatMoney(movement.amountInCents)),
+                message: MOVEMENT_TEXTS.deleteMessage(
+                    labelOf(movement, this.categoryName),
+                    formatMoney(movement.amountInCents),
+                ),
                 confirmLabel: MOVEMENT_TEXTS.deleteConfirm,
                 cancelLabel: MOVEMENT_TEXTS.deleteCancel,
                 destructive: true,

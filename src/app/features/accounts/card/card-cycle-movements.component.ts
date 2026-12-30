@@ -5,6 +5,7 @@ import { buttonClasses, EmptyStateComponent, modalLink, MovementsPagerComponent 
 import { CUTOFF_TEXTS } from "../cutoffs/cutoffs-texts";
 import { movementNames, type CycleMovement } from "../cutoffs/cutoff-model";
 import { AccountMovementRowComponent } from "../movements/account-movement-row.component";
+import { injectPersonalCategories } from "@app/core/categories";
 import { EMPTY_FILTERS, type MovementFilters } from "../movements/movement-filters";
 import { MovementFiltersComponent } from "../movements/movement-filters.component";
 import type { Movement } from "../movements/movement-model";
@@ -156,6 +157,8 @@ export class CardCycleMovementsComponent {
     readonly removeRequested = output<Movement>();
 
     private readonly heading = viewChild<ElementRef<HTMLElement>>("heading");
+    // Las filas y el diálogo de quitar rotulan con esta lista.
+    protected readonly categories = injectPersonalCategories("open");
 
     protected readonly texts = CUTOFF_TEXTS;
     protected readonly movementTexts = MOVEMENT_TEXTS;

@@ -1,20 +1,14 @@
 import type { paths } from "@app/core/api";
+import { isCategoryKey } from "@app/core/categories/category-model";
 import { addCivilDays, civilStartIso, isCivilDate } from "@app/shared";
-import {
-    categoryFromValue,
-    typeFromUrl,
-    typeToUrl,
-    type MovementCategory,
-    type MovementType,
-    type MovementPage,
-} from "./movement-model";
+import { typeFromUrl, typeToUrl, type MovementCategory, type MovementType, type MovementPage } from "./movement-model";
 import { MOVEMENT_TEXTS } from "./movements-texts";
 
 export const PAGE_SIZE = 20;
 
 export interface MovementFilters {
     type: MovementType | "";
-    category: MovementCategory | "";
+    category: MovementCategory;
     from: string;
     to: string;
     page: number;
@@ -32,6 +26,10 @@ function civilOrEmpty(value: string | null): string {
     return value !== null && isCivilDate(value) ? value : "";
 }
 
+function categoryOrEmpty(value: string | null): string {
+    return value !== null && isCategoryKey(value) ? value : "";
+}
+
 function pageOrOne(value: string | null): number {
     return value !== null && /^[1-9]\d{0,3}$/.test(value) ? Number(value) : 1;
 }
@@ -40,7 +38,7 @@ export function parseFilters(params: ParamSource): MovementFilters {
     const type = typeFromUrl(params.get("tipo")) ?? "";
     return {
         type,
-        category: type === "TRANSFER" ? "" : (categoryFromValue(params.get("categoria")) ?? ""),
+        category: type === "TRANSFER" ? "" : categoryOrEmpty(params.get("categoria")),
         from: civilOrEmpty(params.get("desde")),
         to: civilOrEmpty(params.get("hasta")),
         page: pageOrOne(params.get("pagina")),

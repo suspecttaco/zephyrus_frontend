@@ -19,8 +19,6 @@ export type BalanceReport = components["schemas"]["BalanceReport"]["data"];
 export type DistributionReport = components["schemas"]["DistributionReport"]["data"];
 export type AnalyticsReport = components["schemas"]["AnalyticsReport"]["data"];
 export type MonthlyReport = components["schemas"]["MonthlyReport"]["data"];
-export type Category = components["schemas"]["Category"];
-export type CategoryPage = components["schemas"]["CategoryPage"];
 export type TrendDirection = AnalyticsReport["trend"]["direction"];
 
 export type ProgressState = "normal" | "warning" | "exceeded";

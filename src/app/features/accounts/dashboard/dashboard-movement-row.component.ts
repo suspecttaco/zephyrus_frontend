@@ -1,11 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { DatePipe, formatMoney, MoneyPipe } from "@app/shared";
-import {
-    CATEGORY_LABELS,
-    describeGlobalMovement,
-    type GlobalMovement,
-    type MovementTone,
-} from "../movements/movement-model";
+import { describeGlobalMovement, type GlobalMovement, type MovementTone } from "../movements/movement-model";
+import { injectPersonalCategories } from "@app/core/categories";
 import { MOVEMENT_TEXTS } from "../movements/movements-texts";
 
 interface Chip {
@@ -67,7 +63,8 @@ const AMOUNT_TONES: Record<MovementTone, string> = {
 export class DashboardMovementRowComponent {
     readonly movement = input.required<GlobalMovement>();
 
-    protected readonly view = computed(() => describeGlobalMovement(this.movement()));
+    private readonly categories = injectPersonalCategories("row");
+    protected readonly view = computed(() => describeGlobalMovement(this.movement(), this.categories.nameOf));
     protected readonly amountClass = computed(() => AMOUNT_TONES[this.view().tone]);
     protected readonly sign = computed(() => {
         const view = this.view();
@@ -79,10 +76,7 @@ export class DashboardMovementRowComponent {
     protected readonly accessibleAmount = computed(() =>
         this.view().accessible(formatMoney(this.movement().amountInCents)),
     );
-    protected readonly category = computed(() => {
-        const category = this.movement().category;
-        return category ? CATEGORY_LABELS[category] : null;
-    });
+    protected readonly category = computed(() => this.categories.nameOf(this.movement().category));
     protected readonly chips = computed((): Chip[] => {
         const movement = this.movement();
         const chips: Chip[] = [];

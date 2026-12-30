@@ -13,7 +13,20 @@ import {
 } from "@angular/core";
 import { disabled, form, FormField, submit, validate, type FieldTree } from "@angular/forms/signals";
 import { Router, RouterLink } from "@angular/router";
-import { ApiError, describeApiError, translateValidationMessage, isLimitRejection } from "@app/core/api";
+import {
+    ApiError,
+    categoryRejectionOf,
+    describeApiError,
+    translateValidationMessage,
+    isLimitRejection,
+} from "@app/core/api";
+import {
+    CATEGORIES_LOAD_ERROR,
+    CATEGORY_FIELD_TEXTS,
+    injectPersonalCategories,
+    keptOptions,
+    selectOptions,
+} from "@app/core/categories";
 import {
     AlertComponent,
     bindServerErrors,
@@ -50,10 +63,8 @@ import { MovementFormSkeletonComponent } from "./movement-form-skeleton.componen
 import {
     buildCreateBody,
     buildUpdateBody,
-    CATEGORY_LABELS,
     fundsMessage,
     hiddenFields,
-    MOVEMENT_CATEGORIES,
     MOVEMENT_TYPES,
     movementConflictMessage,
     movementEditPolicy,
@@ -76,11 +87,6 @@ const FREE_EDIT = movementEditPolicy({
     recurringPaymentId: null,
     destinationAccountId: null,
 });
-
-const CATEGORY_OPTIONS: SelectOption[] = [
-    { value: "", label: MOVEMENT_TEXTS.noCategory },
-    ...MOVEMENT_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] })),
-];
 
 function focusFirstInvalid(root: FieldTree<unknown>): void {
     root().errorSummary().at(0)?.fieldTree().focusBoundControl();
@@ -220,11 +226,21 @@ function focusFirstInvalid(root: FieldTree<unknown>): void {
                             @if (!isTransfer()) {
                                 <div [class]="panelClass()" (animate.leave)="leaveBackward($event)">
                                     <div class="flex min-h-0 flex-col">
-                                        <zx-select-field
-                                            [label]="texts.formCategory"
-                                            [options]="categoryOptions"
-                                            [formField]="movementForm.category"
-                                        />
+                                        @if (categories.list().status === "error") {
+                                            <zx-error-state
+                                                [compact]="true"
+                                                [title]="categoriesError"
+                                                [error]="categories.list().error"
+                                                (retry)="categories.refresh()"
+                                                data-testid="categories-error"
+                                            />
+                                        } @else {
+                                            <zx-select-field
+                                                [label]="texts.formCategory"
+                                                [options]="categoryOptions()"
+                                                [formField]="movementForm.category"
+                                            />
+                                        }
                                     </div>
                                 </div>
                             }
@@ -284,7 +300,8 @@ export class MovementFormDialogComponent {
     protected readonly editId = this.session.params.get("id");
     protected readonly editing = this.editId !== null;
     protected readonly texts = MOVEMENT_TEXTS;
-    protected readonly categoryOptions = CATEGORY_OPTIONS;
+    protected readonly categories = injectPersonalCategories("open");
+    protected readonly categoriesError = CATEGORIES_LOAD_ERROR;
     protected readonly primaryClasses = buttonClasses("primary");
     protected readonly cancelClasses = `${buttonClasses("secondary")} rounded-full! px-gutter-lg! max-sm:flex-1`;
     protected readonly newAccountLink = modalLink("cuenta", "nueva");
@@ -354,6 +371,14 @@ export class MovementFormDialogComponent {
     });
 
     protected readonly accountList = computed(() => this.accounts() ?? []);
+    protected readonly categoryOptions = computed<SelectOption[]>(() => {
+        const list = this.categories.list();
+        const options = selectOptions(list.items, this.movement()?.category ?? null);
+        return [
+            { value: "", label: MOVEMENT_TEXTS.noCategory },
+            ...keptOptions(options, list.status, this.model().category),
+        ];
+    });
     protected readonly type = computed(() => this.model().type);
     protected readonly isTransfer = computed(() => this.type() === "TRANSFER");
     protected readonly postedVisible = computed(() => {
@@ -633,6 +658,12 @@ export class MovementFormDialogComponent {
                 (this.editing ? movementConflictMessage(error, "edit") : null) ?? describeApiError(error),
             );
             return undefined;
+        }
+        const reason = categoryRejectionOf(error);
+        if (reason !== null) {
+            void this.categories.refresh();
+            this.model.update((current) => ({ ...current, category: "" }));
+            return [{ kind: "server", fieldTree: this.movementForm.category, message: CATEGORY_FIELD_TEXTS[reason] }];
         }
         if (error.status === 404) {
             this.formError.set(this.editing ? MOVEMENT_TEXTS.deleteGone : MOVEMENT_TEXTS.accountGone);

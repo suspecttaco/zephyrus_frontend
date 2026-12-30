@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from "@an
 import { RouterLink } from "@angular/router";
 import { DatePipe, formatMoney, modalLink, MoneyPipe } from "@app/shared";
 import {
-    CATEGORY_LABELS,
     describeGlobalMovement,
     describeMovement,
     movementDeletePolicy,
@@ -12,6 +11,7 @@ import {
     type MovementKind,
     type MovementTone,
 } from "./movement-model";
+import { injectPersonalCategories } from "@app/core/categories";
 import { MOVEMENT_TEXTS } from "./movements-texts";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
@@ -247,10 +247,10 @@ export class AccountMovementRowComponent {
     private readonly described = computed(() => {
         const movement = this.movement();
         if (this.global() && "accountName" in movement) {
-            const view = describeGlobalMovement(movement);
+            const view = describeGlobalMovement(movement, this.categories.nameOf);
             return { view: { ...view, sign: view.kind === "transfer" ? "" : view.sign }, accessible: view.accessible };
         }
-        const view = describeMovement(movement, this.accountId(), this.names());
+        const view = describeMovement(movement, this.accountId(), this.names(), this.categories.nameOf);
         const accessible = ACCESSIBLE[view.kind];
         return { view, accessible };
     });
@@ -266,10 +266,8 @@ export class AccountMovementRowComponent {
         const reason = this.deletePolicy().reason;
         return reason === null ? null : MOVEMENT_TEXTS.deleteBlocked[reason];
     });
-    protected readonly category = computed(() => {
-        const value = this.movement().category;
-        return value === null ? null : CATEGORY_LABELS[value];
-    });
+    private readonly categories = injectPersonalCategories("row");
+    protected readonly category = computed(() => this.categories.nameOf(this.movement().category));
     protected readonly debtText = computed(() => {
         const receivable = this.receivable();
         if (receivable.length === 0) {

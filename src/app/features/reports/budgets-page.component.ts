@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked
 import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
-import { ExpenseCategories, categoryIcon } from "@app/core/expense-categories";
+import { Categories, categoryIcon, isArchived, nameOf, resolvedName, type CategoryScope } from "@app/core/categories";
 import { ActiveGroup, MemberDirectory } from "@app/core/groups";
 import {
     AlertComponent,
@@ -241,10 +241,10 @@ const MAX_STAGGER = 8;
                                                         <span
                                                             class="material-symbols-outlined shrink-0 text-[20px] text-primary"
                                                             aria-hidden="true"
-                                                            >{{ icon(item.categoryName) }}</span
+                                                            >{{ icon(item.categoryId) }}</span
                                                         >
                                                         <span class="min-w-0 [overflow-wrap:anywhere]">{{
-                                                            item.categoryName || texts.deletedCategory
+                                                            shownName(item.categoryName)
                                                         }}</span>
                                                     </span>
                                                     <span class="flex flex-wrap items-center gap-gutter-sm">
@@ -252,7 +252,7 @@ const MAX_STAGGER = 8;
                                                             class="font-mono text-body-md font-medium text-on-surface tabular-nums"
                                                             >{{ money(item.spentInCents) }}</span
                                                         >
-                                                        @if (ctx().canWrite) {
+                                                        @if (ctx().canWrite && canRegisterIn(item.categoryId)) {
                                                             <zx-create-link
                                                                 [link]="budgetLinkFor(item.categoryId)"
                                                                 [linkClass]="linkClasses"
@@ -349,7 +349,7 @@ export class BudgetsPageComponent {
     protected readonly active = inject(ActiveGroup);
     private readonly auth = inject(AuthService);
     private readonly directory = inject(MemberDirectory);
-    private readonly categories = inject(ExpenseCategories);
+    private readonly categories = inject(Categories);
     private readonly clock = inject(NOW);
     private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
@@ -386,6 +386,12 @@ export class BudgetsPageComponent {
         () => this.ready() && (this.auth.role() === "READER" || (this.roleState() === "ready" && !this.ctx().canWrite)),
     );
 
+    private readonly categoryList = computed(() => {
+        const groupId = this.active.activeId();
+        const scope: CategoryScope | null = groupId === null ? null : { kind: "household", groupId };
+        return scope === null ? null : this.categories.state(scope);
+    });
+
     protected readonly budgetsLimit = limitUsage({
         resources: ["budgets"],
         groupId: () => this.active.activeId(),
@@ -409,10 +415,10 @@ export class BudgetsPageComponent {
                 return;
             }
             untracked(() => {
+                this.categories.load({ kind: "household", groupId: id });
                 if (params.view === "month") {
                     this.state.loadMonth(params.month);
                 } else {
-                    this.categories.load();
                     this.state.loadAll(params.page);
                 }
             });
@@ -466,8 +472,18 @@ export class BudgetsPageComponent {
         return formatPercent(percent, { exceeded: deviation > 0 });
     }
 
-    protected icon(name: string): string {
-        return categoryIcon(name);
+    protected icon(categoryId: string): string {
+        return categoryIcon(categoryId);
+    }
+
+    protected shownName(name: string): string {
+        return resolvedName(name) ?? this.texts.deletedCategory;
+    }
+
+    // Una archivada no admite presupuestos nuevos: mientras no se sabe si lo está, tampoco se ofrece.
+    protected canRegisterIn(categoryId: string): boolean {
+        const list = this.categoryList();
+        return list?.status === "ready" && !isArchived(list.items, categoryId);
     }
 
     protected stagger(index: number): number {
@@ -479,7 +495,11 @@ export class BudgetsPageComponent {
     }
 
     protected categoryName(id: string): string | null {
-        return this.categories.status() === "ready" ? (this.categories.byId(id)?.name ?? null) : "…";
+        const list = this.categoryList();
+        if (list?.status !== "ready") {
+            return "…";
+        }
+        return nameOf(list.items, id);
     }
 
     protected changeView(value: string): void {

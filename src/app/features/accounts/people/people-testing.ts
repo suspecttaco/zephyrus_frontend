@@ -1,3 +1,4 @@
+import { silenceCategories } from "@app/testing/categories-stub";
 import { provideHttpClient, withInterceptors, type HttpInterceptorFn } from "@angular/common/http";
 import { silenceLimits } from "../../../testing/limits-stub";
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from "@angular/common/http/testing";
@@ -348,6 +349,7 @@ export function resetBody(): void {
     document.body.replaceChildren();
     TestBed.resetTestingModule();
     silenceLimits();
+    silenceCategories();
 }
 
 export function pick(env: Mounted, name: string): void {

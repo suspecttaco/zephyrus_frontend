@@ -257,7 +257,7 @@ export interface DebtDraft {
     accountId: string;
     spent: string;
     description: string;
-    category: "" | ExpenseCategory;
+    category: ExpenseCategory;
     date: string;
     dueDate: string;
     movementId: string;

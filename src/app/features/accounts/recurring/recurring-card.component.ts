@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { RouterLink } from "@angular/router";
 import { DatePipe, modalLink, MoneyPipe, NOW, TIME_ZONE, todayCivil } from "@app/shared";
 import { injectIsPhone } from "../../../shared/layout/phone-query";
-import { CATEGORY_LABELS } from "../movements/movement-model";
+import { injectPersonalCategories } from "@app/core/categories";
 import { describeSchedule, frequencyIcon, type RecurringPayment } from "./recurring-model";
 import { RecurringPayments } from "./recurring-payments.service";
 import { RECURRING_TEXTS } from "./recurring-texts";
@@ -212,9 +212,10 @@ export class RecurringCardComponent {
     protected readonly removing = signal(false);
     protected readonly icon = computed(() => frequencyIcon(this.payment().frequency));
     protected readonly schedule = computed(() => describeSchedule(this.payment()));
+    private readonly categories = injectPersonalCategories("row");
     protected readonly placement = computed(() => {
-        const category = this.payment().category;
-        return category === null ? this.accountName() : `${this.accountName()} · ${CATEGORY_LABELS[category]}`;
+        const category = this.categories.nameOf(this.payment().category);
+        return category === null ? this.accountName() : `${this.accountName()} · ${category}`;
     });
     protected readonly due = computed(() =>
         dueChip(this.payment().nextDueDate, todayCivil(this.now(), this.timeZone), this.phone()),

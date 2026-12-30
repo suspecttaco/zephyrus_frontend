@@ -6,8 +6,6 @@ import type {
     BudgetPage,
     BudgetReport,
     BudgetReportRow,
-    Category,
-    CategoryPage,
     DistributionReport,
     MonthlyReport,
 } from "./reports-model";
@@ -19,18 +17,6 @@ export const BUDGET_ID = "b0000000-0000-4000-8000-000000000001";
 
 export const DEC_FROM = "2026-12-01T06:00:00.000Z";
 export const DEC_TO = "2027-01-01T06:00:00.000Z";
-
-export function category(id: string, name: string): Category {
-    return { id, name, createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z" };
-}
-
-export function categoryPage(
-    names: readonly string[] = ["Alimentos", "Renta", "Servicios"],
-    patch: Partial<Omit<CategoryPage, "data">> = {},
-): CategoryPage {
-    const data = names.map((name, index) => category(`c0000000-0000-4000-8000-00000000000${String(index + 1)}`, name));
-    return { data, page: 1, limit: 20, total: data.length, totalPages: 1, ...patch };
-}
 
 export function budgetRow(patch: Partial<BudgetReportRow> = {}): BudgetReportRow {
     return {
@@ -236,7 +222,7 @@ export function distributionReport(
                     percent: 100,
                 },
             ],
-            byCategory: [{ category: "GROCERIES", totalInCents: 200_000, percent: 100 }],
+            byCategory: [{ category: "GROCERIES", categoryName: "Supermercado", totalInCents: 200_000, percent: 100 }],
             ...patch.personal,
         },
     };
@@ -337,8 +323,8 @@ export function monthlyReport(patch: Partial<MonthlyReport> = {}): MonthlyReport
         netAfterReimbursementsInCents: 2_253_000,
         netCashInCents: 2_253_000,
         byCategory: [
-            { category: "GROCERIES", totalInCents: 352_000 },
-            { category: "UTILITIES", totalInCents: 245_000 },
+            { category: "GROCERIES", categoryName: "Supermercado", totalInCents: 352_000 },
+            { category: "UTILITIES", categoryName: "Servicios", totalInCents: 245_000 },
         ],
         byAccount: [
             {

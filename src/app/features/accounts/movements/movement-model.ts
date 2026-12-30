@@ -6,6 +6,7 @@ import {
     type components,
     isLimitRejection,
 } from "@app/core/api";
+import type { CategoryNames } from "@app/core/categories";
 import { centsToInput, civilNoonIso, formatMoney, parseMoney, todayCivil } from "@app/shared";
 import { postedRangeError } from "../recurring/recurring-model";
 import { MOVEMENT_TEXTS } from "./movements-texts";
@@ -21,28 +22,10 @@ export type MovementType = Movement["type"];
 export type MovementCategory = NonNullable<Movement["category"]>;
 
 export const MOVEMENT_TYPES: readonly MovementType[] = ["INCOME", "EXPENSE", "TRANSFER"];
-export const MOVEMENT_CATEGORIES: readonly MovementCategory[] = [
-    "GROCERIES",
-    "RENT",
-    "TRANSPORT",
-    "UTILITIES",
-    "ENTERTAINMENT",
-    "OTHER",
-];
-
 export const TYPE_LABELS: Record<MovementType, string> = {
     INCOME: MOVEMENT_TEXTS.typeIncome,
     EXPENSE: MOVEMENT_TEXTS.typeExpense,
     TRANSFER: MOVEMENT_TEXTS.typeTransfer,
-};
-
-export const CATEGORY_LABELS: Record<MovementCategory, string> = {
-    GROCERIES: "Supermercado",
-    RENT: "Renta",
-    TRANSPORT: "Transporte",
-    UTILITIES: "Servicios",
-    ENTERTAINMENT: "Entretenimiento",
-    OTHER: "Otro",
 };
 
 const URL_TYPES: Record<string, MovementType> = {
@@ -57,10 +40,6 @@ export function typeFromUrl(value: string | null): MovementType | null {
 
 export function typeToUrl(type: MovementType): string {
     return Object.keys(URL_TYPES).find((key) => URL_TYPES[key] === type) ?? "";
-}
-
-export function categoryFromValue(value: string | null): MovementCategory | null {
-    return MOVEMENT_CATEGORIES.find((category) => category === value) ?? null;
 }
 
 export type MovementKind = "income" | "expense" | "transfer-out" | "transfer-in";
@@ -79,9 +58,10 @@ export function describeMovement(
     movement: Movement,
     accountId: string,
     names: ReadonlyMap<string, string> | null,
+    categoryOf: CategoryNames,
 ): MovementView {
     const description = movement.description.trim();
-    const categoryLabel = movement.category ? CATEGORY_LABELS[movement.category] : null;
+    const categoryLabel = movement.category === null ? null : categoryOf(movement.category);
     if (movement.type === "TRANSFER") {
         const outgoing = movement.accountId === accountId;
         const otherId = outgoing ? movement.destinationAccountId : movement.accountId;
@@ -113,9 +93,9 @@ export interface GlobalMovementView extends Omit<MovementView, "kind"> {
 }
 
 // En la lista global una transferencia es un solo registro: sin signo ni color de ingreso o egreso.
-export function describeGlobalMovement(movement: GlobalMovement): GlobalMovementView {
+export function describeGlobalMovement(movement: GlobalMovement, categoryOf: CategoryNames): GlobalMovementView {
     const description = movement.description.trim();
-    const categoryLabel = movement.category ? CATEGORY_LABELS[movement.category] : null;
+    const categoryLabel = movement.category === null ? null : categoryOf(movement.category);
     if (movement.type === "TRANSFER") {
         const from = movement.accountName;
         const to = movement.destinationAccountName ?? MOVEMENT_TEXTS.otherAccount;
@@ -166,9 +146,8 @@ export function buildCreateBody(
     if (value.type === "TRANSFER") {
         body.destinationAccountId = value.destinationId;
     } else {
-        const category = categoryFromValue(value.category);
-        if (category) {
-            body.category = category;
+        if (value.category !== "") {
+            body.category = value.category;
         }
     }
     if (value.date !== todayCivil(now, timeZone)) {
@@ -241,7 +220,7 @@ export function buildUpdateBody(
         accountId: value.originId,
         description: value.description.trim(),
         date: unchangedDay ? original.date : civilNoonIso(value.date, timeZone),
-        category: transfer ? null : (categoryFromValue(value.category) ?? null),
+        category: transfer ? null : value.category || null,
         destinationAccountId: transfer ? value.destinationId : null,
         postedDate: postedVisible ? value.postedDate || null : hiddenPostedDate(value, original),
     };

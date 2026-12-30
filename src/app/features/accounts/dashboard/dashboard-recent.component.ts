@@ -9,6 +9,7 @@ import {
     type ChipOption,
 } from "@app/shared";
 import type { GlobalMovement } from "../movements/movement-model";
+import { injectPersonalCategories } from "@app/core/categories";
 import { injectIsPhone } from "../../../shared/layout/phone-query";
 import { DashboardMovementRowComponent } from "./dashboard-movement-row.component";
 import { MOVEMENT_TEXTS } from "../movements/movements-texts";
@@ -146,6 +147,7 @@ export class DashboardRecentComponent {
     protected readonly filter = signal<RecentFilter>("all");
     private readonly timeZone = inject(TIME_ZONE);
     private readonly phone = injectIsPhone();
+    protected readonly categories = injectPersonalCategories("open");
     protected readonly dated = computed(() => {
         const today = this.today();
         return today === null

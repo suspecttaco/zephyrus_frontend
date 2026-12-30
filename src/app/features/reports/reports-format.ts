@@ -2,31 +2,13 @@ import { addCivilDays, formatLocale, monthLabel } from "@app/shared";
 import type { components } from "@app/core/api";
 import { civilOf } from "./reports-time";
 
-export type MovementCategory = NonNullable<components["schemas"]["Movement"]["category"]>;
 export type AccountType = components["schemas"]["Account"]["type"];
-
-export const MOVEMENT_CATEGORY_LABELS = {
-    GROCERIES: "Supermercado",
-    RENT: "Renta",
-    TRANSPORT: "Transporte",
-    UTILITIES: "Servicios",
-    ENTERTAINMENT: "Entretenimiento",
-    OTHER: "Otros",
-} satisfies Record<MovementCategory, string>;
 
 export const ACCOUNT_TYPE_LABELS = {
     DEBIT: "Débito",
     CREDIT: "Crédito",
     CASH: "Efectivo",
 } satisfies Record<AccountType, string>;
-
-export function labelOfMovementCategory(value: string): string {
-    if (Object.hasOwn(MOVEMENT_CATEGORY_LABELS, value)) {
-        return MOVEMENT_CATEGORY_LABELS[value as MovementCategory];
-    }
-    const lower = value.toLowerCase();
-    return lower === "" ? "Sin nombre" : lower.charAt(0).toUpperCase() + lower.slice(1);
-}
 
 const percentFormats = new Map<string, Intl.NumberFormat>();
 
