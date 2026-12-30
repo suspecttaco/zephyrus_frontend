@@ -129,7 +129,7 @@ async function surfaces(page: Page, request: Request): Promise<Surface[]> {
             name: "detalle de compra",
             url: `/tarjetas/${laptop.id}`,
             ready: (p) => p.getByText("Laptop").filter({ visible: true }).first(),
-            caps: { 360: 1930, 390: 1860, 768: 1620, 1280: 1410, 1440: 1410 },
+            caps: { 360: 1930, 390: 1860, 768: 1680, 1280: 1470, 1440: 1470 },
         },
         {
             name: "alta de cuenta",
@@ -147,8 +147,8 @@ async function surfaces(page: Page, request: Request): Promise<Surface[]> {
             name: "nueva compra a plazos",
             url: `/movimientos(modal:tarjeta/${visa.id}/nueva-compra)?vista=plazos`,
             ready: (p) => p.getByRole("heading", { name: "Nueva compra a plazos" }).first(),
-            // Mide 560 px porque la tarjeta fija se dibuja en lectura (antes no se pintaba); tope = medida + 5 %.
-            dialogCap: 590,
+            // Mide 658 px con la tarjeta fija en lectura y la fila de categoría; tope = medida + 5 %.
+            dialogCap: 690,
         },
         {
             name: "pagar tarjeta",

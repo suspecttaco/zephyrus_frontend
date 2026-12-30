@@ -293,7 +293,7 @@ test.describe("movimientos y pagos: modales", () => {
                     name: "nueva compra a plazos",
                     url: `/movimientos(modal:tarjeta/${cards[0].id}/nueva-compra)?vista=plazos`,
                     title: "Nueva compra a plazos",
-                    cap: 588,
+                    cap: 690,
                 },
                 {
                     name: "nuevo pago recurrente",

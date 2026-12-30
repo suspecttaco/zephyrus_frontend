@@ -135,7 +135,9 @@ test.describe("categorías personales (F69)", () => {
         await expect(page.getByTestId("limit-notice")).toHaveCount(0);
         await page.getByRole("button", { name: "Quitar Gimnasio" }).click();
         await confirmRemoval(page);
-        await expect(failure(page, "No se puede quitar: la usa 1 pago recurrente activo.")).toBeVisible();
+        await expect(
+            failure(page, "No se puede quitar: la usa 1 pago recurrente o compra a plazos activa."),
+        ).toBeVisible();
         await expect(rows(page)).toHaveCount(11);
 
         await createFromDialog(page, "Doce");
