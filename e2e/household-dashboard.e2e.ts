@@ -1,8 +1,10 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { isDesktop, signIn } from "./support/access";
 import { seedBudgetScenario, type BudgetScenario } from "./support/budgets";
+import { contrast } from "./support/contrast";
 import { expectTouchTarget } from "./support/geometry";
-import { createLoanViaApi } from "./support/loans";
+import { createInvestmentViaApi, createLoanViaApi } from "./support/loans";
+import { shoppingApi } from "./support/shopping-lists";
 
 const overflow = (page: Page) =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -20,6 +22,16 @@ async function seed(page: Page, request: APIRequestContext): Promise<BudgetScena
         description: "Préstamo del auto",
     });
     expect(loan.status).toBe(201);
+    const lists = await shoppingApi(request, s.ana);
+    const list = await lists.createList(s.group.id, "Despensa de la semana");
+    await lists.addItem(list.id, { name: "Leche" });
+    await lists.addItem(list.id, { name: "Huevo" });
+    const investment = await createInvestmentViaApi(request, s.ana, {
+        groupId: s.group.id,
+        name: "Fondo familiar",
+        expectedReturn: 8.4,
+    });
+    expect(investment.status).toBe(201);
     return s;
 }
 
@@ -31,6 +43,7 @@ async function openDashboard(page: Page, s: BudgetScenario, user = s.ana, before
     await expect(page.getByTestId("expense-meta")).toHaveCount(3);
     await expect(page.getByTestId("budget-row")).toHaveCount(3);
     await expect(page.getByTestId("plan-row")).toHaveCount(2);
+    await expect(page.getByTestId("tool-line")).toHaveCount(4);
 }
 
 const value = (page: Page, figure: string) => page.getByTestId(figure).getByTestId("figure-value");
@@ -122,6 +135,56 @@ test.describe("panel del hogar", () => {
         await expect(page).toHaveURL(`/reportes-hogar?vista=distribucion&mes=${previous ?? ""}`);
     });
 
+    test("los cuatro accesos muestran su dato vivo y llevan a cada herramienta", async ({ page, request }) => {
+        const s = await seed(page, request);
+        await openDashboard(page, s);
+        await expect(page.getByTestId("tool-lists")).toContainText("1 lista activa · 2 pendientes");
+        await expect(page.getByTestId("tool-loans")).toContainText("1 activo · $400.00");
+        await expect(page.getByTestId("tool-investments")).toContainText("Fondo familiar");
+        await expect(page.getByTestId("tool-investments")).toContainText("$0.00 · +8.4% anual esperado");
+        await expect(page.getByTestId("tool-activity")).toContainText(/\d+ movimientos hoy · (ahora|hace \d+ min)/);
+        await expect(page.getByTestId("tool-lists")).toHaveAttribute("href", "/listas");
+        await expect(page.getByTestId("tool-activity")).toHaveAttribute("href", "/actividad");
+        await expect(page.getByTestId("tool-investments")).toHaveAttribute("href", `/inversiones?hogar=${s.group.id}`);
+        await expect(page.getByTestId("tool-loans")).toHaveAttribute("href", `/prestamos?hogar=${s.group.id}`);
+        await page.getByTestId("tool-loans").click();
+        // La vista de préstamos consume `hogar` y deja la dirección limpia.
+        await expect(page).toHaveURL("/prestamos");
+        await expect(page.getByTestId("loan-link")).toHaveCount(1);
+    });
+
+    test("un bloque que falla avisa y se reintenta sin ocultar los demás", async ({ page, request }) => {
+        const s = await seed(page, request);
+        const lists = /\/api\/v1\/listas-compras/;
+        const direct = /\/api\/v1\/grupos\/[^/]+\/balance(\?|$)/;
+        const down = {
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({ error: { code: "service_unavailable", message: "x" } }),
+        };
+        await signIn(page, s.ana);
+        await page.route(lists, (route) => route.fulfill(down));
+        await page.route(direct, (route) => route.fulfill(down));
+        await page.goto(`/grupo/${s.group.id}`);
+
+        const card = page.getByTestId("tool-lists");
+        await expect(card.getByRole("alert")).toContainText("El servicio no está disponible");
+        await expect(card).not.toContainText("Sin listas");
+        await expect(card.getByRole("link")).toHaveAttribute("href", "/listas");
+        await expect(page.getByTestId("tool-loans")).toContainText("1 activo");
+        await expect(page.getByTestId("plan-direct-error")).toContainText("El servicio no está disponible");
+        await expect(page.getByTestId("plan-detail")).toHaveCount(2);
+        await expect(value(page, "figure-expense")).toHaveText("$206.00");
+
+        await page.unroute(lists);
+        await page.unroute(direct);
+        await card.getByRole("button", { name: "Reintentar" }).click();
+        await expect(card).toContainText("1 lista activa · 2 pendientes");
+        await page.getByTestId("plan-direct-error").getByRole("button", { name: "Reintentar" }).click();
+        await expect(page.getByTestId("plan-settle")).toHaveCount(2);
+        await expect(page.getByTestId("plan-direct-error")).toHaveCount(0);
+    });
+
     test("«Miembros y ajustes» y los enlaces anteriores llevan a la gestión", async ({ page, request }) => {
         const s = await seed(page, request);
         await openDashboard(page, s);
@@ -155,6 +218,25 @@ test.describe("panel del hogar", () => {
             );
             const s = await seed(page, request);
             await openDashboard(page, s);
+            const texts = [
+                page.getByTestId("tool-line"),
+                page.getByTestId("expense-meta"),
+                page.getByTestId("expense-share"),
+                page.getByTestId("header-meta"),
+            ];
+            for (const text of await Promise.all(texts.map((item) => item.all())).then((all) => all.flat())) {
+                const colors = await text.evaluate((el) => {
+                    let node: Element | null = el;
+                    while (node && getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)") {
+                        node = node.parentElement;
+                    }
+                    return {
+                        color: getComputedStyle(el).color,
+                        background: node ? getComputedStyle(node).backgroundColor : "rgb(255, 255, 255)",
+                    };
+                });
+                expect(contrast(colors.color, colors.background)).toBeGreaterThanOrEqual(4.5);
+            }
             const widths = isDesktop(page) ? [768, 1280] : [360, 412];
             for (const width of widths) {
                 await page.setViewportSize({ width, height: 900 });
@@ -171,6 +253,8 @@ test.describe("panel del hogar", () => {
                     page.getByRole("link", { name: "Ver balances", exact: true }),
                     page.getByRole("link", { name: "Ajustar" }),
                     page.getByTestId("commitments-link"),
+                    page.getByTestId("tool-lists"),
+                    page.getByTestId("tool-activity"),
                 ]) {
                     await expectTouchTarget(control, { axis: "height" });
                 }

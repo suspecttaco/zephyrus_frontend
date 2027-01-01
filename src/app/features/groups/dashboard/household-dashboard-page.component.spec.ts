@@ -10,7 +10,7 @@ import type { Member } from "@app/core/groups";
 import { HeaderContext, HeaderRefresh, ModalOutcome, NOW, TIME_ZONE, ToastService } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
 import { baseProviders, failure, flushActive, GROUPS_URL, resetBody, settle, testAuth, API } from "../groups-testing";
-import { apiExpense, budgetReport, budgetRow, expensesPage } from "./dashboard-testing";
+import { apiExpense, budgetReport, budgetRow, expensesPage, investmentsPage, listsPage } from "./dashboard-testing";
 import { HouseholdDashboardPageComponent } from "./household-dashboard-page.component";
 
 const GROUP_URL = `${GROUPS_URL}/${GROUP_ID}`;
@@ -36,6 +36,10 @@ async function setup(options: Options = {}) {
                     "liquidaciones",
                     "presupuestos",
                     "reportes-hogar",
+                    "listas",
+                    "prestamos",
+                    "inversiones",
+                    "actividad",
                 ].map((path) => ({ path, children: [] })),
                 { path: "grupo/:id/ajustes", children: [] },
                 { path: "grupo/:id", component: HouseholdDashboardPageComponent },
@@ -83,7 +87,40 @@ function answers(patch: { nets?: number; loans?: number; debts?: [number, number
         direct: { data: [{ debtorId: LUIS_ID, creditorId: ANA_ID, amountInCents: 89500 }] },
         debts: patch.debts ?? ([1, 0] as [number, number]),
         loans: { data: [], page: 1, limit: 100, total: patch.loans ?? 2, totalPages: 1 },
+        lists: listsPage([
+            [5, 1],
+            [4, 1],
+        ]),
+        investments: investmentsPage([{ expectedReturn: 8.4, investedInCents: 4000000, totalReturnInCents: 280000 }]),
+        events: { today: 4, lastAt: "2026-12-30T16:00:00.000Z" as string | null },
     };
+}
+
+function eventsPage(total: number, occurredAt: string | null) {
+    return { data: occurredAt === null ? [] : [{ occurredAt }], page: 1, limit: 1, total, totalPages: 1 };
+}
+
+function flushActivity(env: Env, events: ReturnType<typeof answers>["events"] = answers().events) {
+    const requests = env.http.match((r) => r.url === `${API}/eventos`);
+    expect(requests).toHaveLength(2);
+    const [today, last] = requests;
+    expect(today.request.params.get("from")).toBe("2026-12-30T00:00:00-06:00");
+    expect(last.request.params.get("sortBy")).toBe("occurredAt");
+    expect(last.request.params.get("order")).toBe("desc");
+    today.flush(eventsPage(events.today, null));
+    last.flush(eventsPage(events.lastAt === null ? 0 : 9, events.lastAt));
+}
+
+function flushTools(env: Env, data = answers(), withInvestments = true) {
+    const lists = take(env, `${API}/listas-compras`);
+    expect(lists.request.params.get("estado")).toBe("OPEN");
+    lists.flush(data.lists);
+    if (withInvestments) {
+        const investments = take(env, `${API}/inversiones`);
+        expect(investments.request.params.get("estado")).toBe("ACTIVE");
+        investments.flush(data.investments);
+    }
+    flushActivity(env, data.events);
 }
 
 async function flushBlocks(env: Env, month = "2026-12", data = answers(), withLoans = true) {
@@ -106,6 +143,7 @@ async function flushBlocks(env: Env, month = "2026-12", data = answers(), withLo
         expect(loans.request.params.get("estado")).toBe("ACTIVE");
         loans.flush(data.loans);
     }
+    flushTools(env, data, withLoans);
     await settle(env.fixture);
 }
 
@@ -214,6 +252,9 @@ describe("panel del hogar", () => {
                 budgets: budgetReport([], { limit: 0, consumed: 0, percent: null }),
                 plan: { data: [] },
                 direct: { data: [] },
+                lists: listsPage([]),
+                investments: investmentsPage([]),
+                events: { today: 0, lastAt: null },
             },
         );
         expect(text(env, "expenses-empty")).toBe("Sin gastos en diciembre");
@@ -222,6 +263,73 @@ describe("panel del hogar", () => {
         expect(text(env, "no-budget")).toBe("Sin presupuesto");
         expect(exists(env, "budget-percent")).toBe(false);
         expect(text(env, "figure-commitments")).toContain("0 activos");
+        expect(text(env, "tool-lists")).toContain("Sin listas activas");
+        expect(text(env, "tool-loans")).toContain("Sin préstamos activos");
+        expect(text(env, "tool-investments")).toContain("Inversiones Sin inversiones");
+        expect(text(env, "tool-activity")).toContain("Sin actividad todavía");
+    });
+
+    it("muestra los cuatro accesos con dato vivo y sus destinos", async () => {
+        const data = answers();
+        data.loans = { ...data.loans, data: [{ remainingInCents: 300000 }, { remainingInCents: 120000 }] as never };
+        const env = await open({}, data);
+        const href = (id: string) => query(env.el, `[data-testid='${id}']`).getAttribute("href");
+        expect(query(env.el, "[aria-label='Herramientas del grupo']").children).toHaveLength(4);
+        expect(text(env, "tool-lists")).toContain("Listas compartidas 2 listas activas · 7 pendientes");
+        expect(text(env, "tool-loans")).toContain("Préstamos 2 activos · $4,200.00");
+        expect(text(env, "tool-investments")).toContain("Fondo familiar $42,800.00 · +8.4% anual esperado");
+        expect(text(env, "tool-activity")).toContain("Actividad reciente 4 movimientos hoy · hace 2 h");
+        expect(href("tool-lists")).toBe("/listas");
+        expect(href("tool-loans")).toBe(`/prestamos?hogar=${GROUP_ID}`);
+        expect(href("tool-investments")).toBe(`/inversiones?hogar=${GROUP_ID}`);
+        expect(href("tool-activity")).toBe("/actividad");
+    });
+
+    it("si falla el saldo directo el plan avisa y «Reintentar» recupera «Liquidar»", async () => {
+        const env = await setup();
+        await flushActive(env.http, [group()]);
+        take(env, GROUP_URL).flush(group());
+        take(env, MEMBERS_URL).flush({ data: trio() });
+        const data = answers();
+        const down = failure(503, "service_unavailable");
+        take(env, `${BALANCE_BASE}/deudas`).flush(data.plan);
+        take(env, `${BALANCE_BASE}/balance`).flush(down.body, down.init);
+        await settle(env.fixture);
+        expect(text(env, "plan-direct-error")).toContain("El servicio no está disponible");
+        expect(exists(env, "plan-detail")).toBe(true);
+        expect(exists(env, "plan-settle")).toBe(false);
+
+        query(env.el, "[data-testid='plan-direct-error'] button").dispatchEvent(new Event("click"));
+        await settle(env.fixture);
+        take(env, `${BALANCE_BASE}/balance`).flush(data.direct);
+        await settle(env.fixture);
+        expect(exists(env, "plan-direct-error")).toBe(false);
+        expect(exists(env, "plan-settle")).toBe(true);
+    });
+
+    it("un acceso que falla se reintenta solo, sin perder su enlace ni los demás", async () => {
+        const env = await setup();
+        await flushActive(env.http, [group()]);
+        take(env, GROUP_URL).flush(group());
+        await settle(env.fixture);
+        expect(env.el.querySelectorAll("[data-testid^='tool-'] [role='status']")).toHaveLength(4);
+        const data = answers();
+        const busy = failure(429, "too_many_requests");
+        take(env, `${API}/listas-compras`).flush(busy.body, busy.init);
+        take(env, `${API}/inversiones`).flush(data.investments);
+        await settle(env.fixture);
+
+        const lists = query(env.el, "[data-testid='tool-lists']");
+        expect(lists.querySelector("[role='alert']")).not.toBeNull();
+        expect(lists.querySelector("a")?.getAttribute("href")).toBe("/listas");
+        expect(lists.textContent).not.toContain("Sin listas");
+        expect(text(env, "tool-investments")).toContain("$42,800.00");
+
+        lists.querySelector("button")?.click();
+        await settle(env.fixture);
+        take(env, `${API}/listas-compras`).flush(data.lists);
+        await settle(env.fixture);
+        expect(text(env, "tool-lists")).toContain("2 listas activas · 7 pendientes");
     });
 
     it("carga con esqueleto por bloque y cada uno falla y reintenta por separado", async () => {
@@ -338,6 +446,7 @@ describe("panel del hogar", () => {
         take(env, `${BALANCE_BASE}/balances`).flush({ data: [{ userId: ANA_ID, netInCents: 0 }] });
         take(env, `${BALANCE_BASE}/deudas`).flush({ data: [] });
         take(env, `${BALANCE_BASE}/balance`).flush({ data: [] });
+        flushActivity(env);
         env.http.verify();
         await settle(env.fixture);
         expect(text(env, "plan-empty")).toBe("Nada por liquidar");

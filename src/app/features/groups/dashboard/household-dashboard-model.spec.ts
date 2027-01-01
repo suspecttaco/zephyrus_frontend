@@ -1,5 +1,5 @@
 import { resetFormat, setFormat } from "@app/shared";
-import { apiExpense, budgetReport, budgetRow, PEOPLE_NAMES } from "./dashboard-testing";
+import { apiExpense, budgetReport, budgetRow, PEOPLE_NAMES, investmentsPage, listsPage } from "./dashboard-testing";
 import {
     budgetTotalView,
     budgetViews,
@@ -13,6 +13,13 @@ import {
     shareView,
     wholeMoney,
     wholePercent,
+    activityLine,
+    ago,
+    investmentsLine,
+    investmentsSummary,
+    listsLine,
+    listsSummary,
+    loansLine,
 } from "./household-dashboard-model";
 import { DASHBOARD_PANEL_TEXTS as TEXTS } from "./dashboard-texts";
 
@@ -186,5 +193,61 @@ describe("textos con singular y plural", () => {
         expect(TEXTS.commitmentsLink(1, 2)).toBe("1 deuda hogar · 2 préstamos");
         expect(TEXTS.commitmentsLink(0, 1)).toBe("0 deudas hogar · 1 préstamo");
         expect(TEXTS.headerMeta(1)).toBe("1 miembro · División equitativa por defecto");
+    });
+});
+
+describe("accesos del hogar", () => {
+    const now = new Date("2026-12-30T18:00:00.000Z");
+
+    it("suma los pendientes de las listas abiertas y distingue singular y vacío", () => {
+        const summary = listsSummary(
+            listsPage([
+                [5, 1],
+                [3, 3],
+            ]),
+        );
+        expect(summary).toEqual({ open: 2, pending: 4 });
+        expect(listsLine(summary)).toBe("2 listas activas · 4 pendientes");
+        expect(listsLine({ open: 1, pending: 1 })).toBe("1 lista activa · 1 pendiente");
+        expect(listsLine(listsSummary(listsPage([])))).toBe("Sin listas activas");
+    });
+
+    it("presenta el saldo pendiente de los préstamos", () => {
+        expect(loansLine({ count: 1, remainingInCents: 50000 })).toBe("1 activo · $500.00");
+        expect(loansLine({ count: 0, remainingInCents: 0 })).toBe("Sin préstamos activos");
+    });
+
+    it("suma lo aportado y los rendimientos y pondera el esperado por lo aportado", () => {
+        const summary = investmentsSummary(
+            investmentsPage([
+                { name: "A", expectedReturn: 10, investedInCents: 300000, totalReturnInCents: 5000 },
+                { name: "B", expectedReturn: 2, investedInCents: 100000, totalReturnInCents: -1000 },
+                { name: "C", expectedReturn: null, investedInCents: 100000 },
+            ]),
+        );
+        expect(summary).toEqual({ count: 3, name: null, valueInCents: 504000, expectedRate: 8 });
+        expect(investmentsLine(summary)).toBe("$5,040.00 · +8% anual esperado");
+    });
+
+    it("con una sola inversión usa su nombre y omite el porcentaje que no hay", () => {
+        const single = investmentsSummary(investmentsPage([{ name: "Cetes", investedInCents: 100000 }]));
+        expect(single.name).toBe("Cetes");
+        expect(investmentsLine(single)).toBe("$1,000.00");
+        expect(investmentsLine(investmentsSummary(investmentsPage([])))).toBe("Sin inversiones");
+        expect(investmentsLine({ ...single, expectedRate: -1.5 })).toContain("· -1.5% anual esperado");
+    });
+
+    it("sin aportes todavía conserva el rendimiento declarado", () => {
+        const empty = investmentsSummary(investmentsPage([{ expectedReturn: 8.4 }]));
+        expect(investmentsLine(empty)).toBe("$0.00 · +8.4% anual esperado");
+    });
+
+    it("escribe la antigüedad del último evento y los movimientos de hoy", () => {
+        expect(ago("2026-12-30T17:59:40.000Z", now)).toBe("ahora");
+        expect(ago("2026-12-30T17:55:00.000Z", now)).toBe("hace 5 min");
+        expect(ago("2026-12-30T16:00:00.000Z", now)).toBe("hace 2 h");
+        expect(ago("2026-12-27T18:00:00.000Z", now)).toBe("hace 3 días");
+        expect(activityLine({ today: 1, lastAt: "2026-12-30T16:00:00.000Z" }, now)).toBe("1 movimiento hoy · hace 2 h");
+        expect(activityLine({ today: 0, lastAt: null }, now)).toBe("Sin actividad todavía");
     });
 });
