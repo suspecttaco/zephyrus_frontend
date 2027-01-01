@@ -159,6 +159,7 @@ test.describe("estructura del shell", () => {
                 /Reportes del hogar/,
                 /Actividad/,
                 /Notificaciones/,
+                /Novedades/,
                 /Enviar comentario/,
                 /Perfil/,
             ]);

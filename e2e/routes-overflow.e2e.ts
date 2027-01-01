@@ -24,6 +24,7 @@ const ROUTES = [
     "/reportes?vista=distribucion",
     "/reportes-hogar",
     "/actividad",
+    "/novedades",
     "/perfil",
     "/perfil/eliminar-cuenta",
     "/administracion",

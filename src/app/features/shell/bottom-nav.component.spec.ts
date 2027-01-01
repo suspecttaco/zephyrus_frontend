@@ -151,6 +151,7 @@ describe("BottomNavComponent", () => {
             "Reportes del hogar",
             "Actividad",
             "Notificaciones",
+            "Novedades",
             "Enviar comentario",
             "Perfil",
         ]);
@@ -166,6 +167,7 @@ describe("BottomNavComponent", () => {
             "/inversiones",
         ]);
         expect(sheet()?.querySelector("a[href='/(modal:comentario)']")?.textContent).toContain("Enviar comentario");
+        expect(sheet()?.querySelector("a[href='/novedades']")?.textContent).toContain("Novedades");
         const notices = sheet()?.querySelector("a[href='/(modal:notificaciones)']");
         expect(notices?.textContent).toContain("4");
         expect(notices?.getAttribute("aria-label")).toBe("Notificaciones, 4 sin leer");

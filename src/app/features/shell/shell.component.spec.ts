@@ -41,7 +41,7 @@ async function setup(paths: string[] = ["", "perfil", "cuentas"], role = signal<
             {
                 provide: AuthService,
                 useValue: {
-                    user: signal({ name: "Ana", email: "a@b.c", role: "MEMBER" }),
+                    user: signal({ id: "u0", name: "Ana", email: "a@b.c", role: "MEMBER" }),
                     role,
                     accessToken: () => null,
                 },
@@ -202,6 +202,9 @@ describe("ShellComponent", () => {
         expect(container(root).getAttribute("data-route-key")).not.toBe(before);
         expect(container(root).classList.contains("zx-route-enter")).toBe(true);
         expect(document.activeElement).toBe(main(root));
+        http.expectOne("/api/v1/novedades/pendientes");
+        http.expectOne((r) => r.url === "/api/v1/grupohogares");
+        http.expectOne("/api/v1/auth/email-change");
         http.verify();
     });
 
@@ -358,6 +361,16 @@ describe("ShellComponent: canal en vivo, avisos y sondeo", () => {
         await setupLive("tok-sesion");
         expect(FakeSocket.all).toHaveLength(0);
         expect(TestBed.inject(RealtimeClient).status()).toBe("idle");
+    });
+});
+
+describe("ShellComponent: novedades", () => {
+    it("pide lo pendiente una sola vez al montarse, no al navegar (F74 R1)", async () => {
+        const { harness, http } = await setup();
+        http.expectOne("/api/v1/novedades/pendientes").flush({ data: [], through: null });
+        await harness.navigateByUrl("/perfil");
+        await harness.navigateByUrl("/cuentas");
+        http.expectNone("/api/v1/novedades/pendientes");
     });
 });
 

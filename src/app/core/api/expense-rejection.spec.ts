@@ -10,6 +10,7 @@ import {
 import type { CategoryConflictReason } from "./category-conflict";
 import type { components } from "./generated/schema";
 import type { InstallmentEditReason } from "./installment-edit-rejection";
+import type { ReleaseNoteConflictReason } from "./release-note-conflict";
 
 type SchemaReason = NonNullable<NonNullable<components["schemas"]["Error"]["error"]["details"]>[number]["reason"]>;
 type Missing = Exclude<
@@ -20,6 +21,7 @@ type Missing = Exclude<
     | LimitRejectionReason
     | CategoryConflictReason
     | InstallmentEditReason
+    | ReleaseNoteConflictReason
 >;
 const everyGeneratedReasonIsListed: [Missing] extends [never] ? true : never = true;
 

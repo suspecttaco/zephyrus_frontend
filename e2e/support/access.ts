@@ -133,7 +133,7 @@ export async function navLink(page: Page, label: string): Promise<Locator> {
         if (label === "Grupo familiar" || label in HOUSEHOLD_PATHS) {
             return mainNav(page).getByRole("link", { name: "Hogar", exact: true });
         }
-        if (label === "Perfil" || label === "Administración") {
+        if (label === "Perfil" || label === "Administración" || label === "Novedades") {
             await page.getByRole("button", { name: /^Menú de cuenta de / }).click();
             const name = label === "Perfil" ? "Mi perfil y preferencias" : label;
             return page.getByRole("dialog", { name: "Menú de cuenta" }).getByRole("link", { name });

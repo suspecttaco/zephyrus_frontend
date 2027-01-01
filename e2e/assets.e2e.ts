@@ -140,6 +140,11 @@ test.describe("marca Zaldeo", () => {
         await expect(body).toContainText("notificaciones, comentarios enviados, solicitudes de soporte y sesiones");
     });
 
+    test("la política de privacidad dice que se guarda hasta qué novedad se ha visto", async ({ page }) => {
+        await page.goto("/privacidad.html");
+        await expect(page.locator("li", { hasText: "Hasta qué novedad has visto." })).toHaveCount(1);
+    });
+
     test("la política de privacidad dice lo que guarda la instalación en el dispositivo", async ({ page }) => {
         await page.goto("/privacidad.html");
         await expect(page.locator("body")).toContainText(

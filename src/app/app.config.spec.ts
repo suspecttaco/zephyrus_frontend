@@ -10,6 +10,7 @@ import { AuthChannel, AuthService, SESSION_LIFECYCLE, authInterceptor } from "@a
 import { HINT_STORAGE } from "@app/core/auth/session-hint";
 import { SESSION_STORAGE_KEY, STORAGE } from "@app/core/auth/session-store";
 import { PREFERENCES_STORAGE, PreferencesLifecycle } from "@app/core/preferences";
+import { NEWS_NOTICE_LOADER } from "@app/core/release-notes/news-notice-loader";
 import { THEME_STORAGE } from "@app/core/theme";
 import { formatCurrency, formatLocale } from "@app/shared";
 import { AWAKE_SERVER } from "@app/testing/awake-server";
@@ -31,6 +32,13 @@ describe("appConfig", () => {
             multi: true,
             useExisting: PreferencesLifecycle,
         });
+    });
+
+    it("registra la carga diferida del aviso de novedades (F74 R6)", async () => {
+        const provider = (appConfig.providers as { provide?: unknown; useValue?: () => Promise<unknown[]> }[]).find(
+            (item) => item.provide === NEWS_NOTICE_LOADER,
+        );
+        expect(await provider?.useValue?.()).toHaveLength(3);
     });
 
     it("registra los interceptores en orden auth, conexión, escrituras y error", () => {

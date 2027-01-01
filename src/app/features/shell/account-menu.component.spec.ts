@@ -34,6 +34,7 @@ async function setup(
         providers: [
             provideRouter([
                 { path: "perfil", children: [] },
+                { path: "novedades", children: [] },
                 { path: "comentario", outlet: "modal", children: [] },
                 { path: "instalar", outlet: "modal", children: [] },
             ]),
@@ -97,6 +98,7 @@ describe("AccountMenuComponent", () => {
             "Paleta",
             "Bosque y Ámbar",
             "Mi perfil y preferencias",
+            "Novedades",
             "Enviar comentario",
             "Cerrar sesión",
         ];
@@ -150,6 +152,20 @@ describe("AccountMenuComponent", () => {
         expect(trigger.getAttribute("aria-expanded")).toBe("false");
     });
 
+    it.each(["SYSTEM_ADMIN", "MEMBER", "READER"] as const)(
+        "con el rol %s «Novedades» va a /novedades y cierra el panel (F74 R7)",
+        async (role) => {
+            const { trigger, flush } = await setup(role);
+            trigger.click();
+            await flush();
+            const link = panel()?.querySelector<HTMLAnchorElement>("a[href='/novedades']");
+            expect(link?.textContent).toContain("Novedades");
+            link?.click();
+            await flush();
+            expect(trigger.getAttribute("aria-expanded")).toBe("false");
+        },
+    );
+
     it("«Mi perfil y preferencias» va a /perfil y cierra el panel", async () => {
         const { trigger, flush } = await setup();
         trigger.click();
@@ -169,9 +185,9 @@ describe("AccountMenuComponent", () => {
             await flush();
             const links = [...(panel()?.querySelectorAll("a") ?? [])];
             const hrefs = links.map((link) => link.getAttribute("href"));
-            expect(hrefs.slice(0, 2)).toEqual(["/perfil", "/(modal:comentario)"]);
-            expect(links[1].textContent).toContain("Enviar comentario");
-            links[1].click();
+            expect(hrefs.slice(0, 3)).toEqual(["/perfil", "/novedades", "/(modal:comentario)"]);
+            expect(links[2].textContent).toContain("Enviar comentario");
+            links[2].click();
             await flush();
             expect(trigger.getAttribute("aria-expanded")).toBe("false");
         },

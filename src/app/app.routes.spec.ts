@@ -110,7 +110,7 @@ describe("app.routes", () => {
         expect(access?.title).toBe("Acceso · Zaldeo");
     });
 
-    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones, deudas, notificaciones, actividad, contactos, prestamos, inversiones, presupuestos, reportes, reportes-hogar, categorias, listas y ** al final", () => {
+    it("el padre autenticado lleva authGuard y el shell diferido; sus hijos son inicio, perfil, cuentas, movimientos, tarjetas, cortes, pagos-recurrentes, grupo, gastos-grupo, balances, liquidaciones, deudas, notificaciones, actividad, contactos, prestamos, inversiones, presupuestos, reportes, reportes-hogar, categorias, listas, novedades, administracion y ** al final", () => {
         const shell = routes.find((route) => route.path === "");
         expect(shell?.canActivate).toEqual([authGuard]);
         expect(shell?.loadComponent).toBeTypeOf("function");
@@ -138,6 +138,7 @@ describe("app.routes", () => {
             "reportes-hogar",
             "categorias",
             "listas",
+            "novedades",
             "administracion",
             "**",
         ]);
@@ -146,26 +147,27 @@ describe("app.routes", () => {
         expect(children[1]?.title).toBe("Perfil · Zaldeo");
         expect(children[2]?.title).toBe("Cuentas · Zaldeo");
         expect(children[2]?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-14)?.path).toBe("liquidaciones");
+        expect(children.at(-15)?.path).toBe("liquidaciones");
+        expect(children.at(-15)?.loadChildren).toBeTypeOf("function");
+        expect(children.at(-14)?.path).toBe("deudas");
         expect(children.at(-14)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-13)?.path).toBe("deudas");
+        expect(children.at(-13)?.path).toBe("notificaciones");
         expect(children.at(-13)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-12)?.path).toBe("notificaciones");
+        expect(children.at(-12)?.path).toBe("actividad");
         expect(children.at(-12)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-11)?.path).toBe("actividad");
+        expect(children.at(-11)?.path).toBe("contactos");
         expect(children.at(-11)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-10)?.path).toBe("contactos");
+        expect(children.at(-10)?.path).toBe("prestamos");
         expect(children.at(-10)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-9)?.path).toBe("prestamos");
+        expect(children.at(-9)?.path).toBe("inversiones");
         expect(children.at(-9)?.loadChildren).toBeTypeOf("function");
-        expect(children.at(-8)?.path).toBe("inversiones");
-        expect(children.at(-8)?.loadChildren).toBeTypeOf("function");
         for (const [offset, path] of [
-            [-7, "presupuestos"],
-            [-6, "reportes"],
-            [-5, "reportes-hogar"],
-            [-4, "categorias"],
-            [-3, "listas"],
+            [-8, "presupuestos"],
+            [-7, "reportes"],
+            [-6, "reportes-hogar"],
+            [-5, "categorias"],
+            [-4, "listas"],
+            [-3, "novedades"],
             [-2, "administracion"],
         ] as const) {
             expect(children.at(offset)?.path).toBe(path);
@@ -664,7 +666,7 @@ describe("app.routes", () => {
         it("el catálogo no cambia y «Tarjetas y plazos» apunta a la pestaña de plazos, sin colgar de la cabecera", async () => {
             const cards = NAV_ITEMS.find((item) => item.id === "cards");
             expect(cards).toMatchObject({ path: "movimientos", zone: "sheet", also: ["tarjetas"] });
-            expect(NAV_ITEMS).toHaveLength(22);
+            expect(NAV_ITEMS).toHaveLength(23);
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
@@ -757,7 +759,7 @@ describe("app.routes", () => {
 
         it("el catálogo tiene 21, «Pagos» lleva a /cortes y «Cuentas» queda activa en /cortes/abc/pagar", async () => {
             expect(NAV_ITEMS.filter((item) => item.path === "cortes")).toHaveLength(1);
-            expect(NAV_ITEMS).toHaveLength(22);
+            expect(NAV_ITEMS).toHaveLength(23);
             setup("authenticated");
             const harness = await RouterTestingHarness.create();
             await harness.navigateByUrl("/perfil", ShellComponent);
@@ -1263,7 +1265,7 @@ describe("app.routes", () => {
             ).map((item) => item.label);
             expect(withChild).toContain("Contactos");
             expect(availableNavItems(NAV_ITEMS, ["", "perfil"]).map((item) => item.label)).not.toContain("Contactos");
-            expect(NAV_ITEMS).toHaveLength(22);
+            expect(NAV_ITEMS).toHaveLength(23);
         });
     });
 
@@ -1281,9 +1283,37 @@ describe("app.routes", () => {
                 "categorias",
                 "listas",
             ]);
-            expect(children[loans + 7]?.path).toBe("administracion");
-            expect(children[loans + 8]?.path).toBe("**");
+            expect(children[loans + 7]?.path).toBe("novedades");
+            expect(children[loans + 8]?.path).toBe("administracion");
+            expect(children[loans + 9]?.path).toBe("**");
         });
+    });
+
+    describe("novedades", () => {
+        it("la salida «modal» lleva «aviso» diferido, con el anfitrión y el diálogo del aviso (R2)", async () => {
+            const prefix = (routes.find((route) => route.path === "")?.children ?? []).find(
+                (route) => route.outlet === "modal" && route.path === "aviso",
+            );
+            const children = (await (prefix?.loadChildren as () => Promise<{ default: Routes }>)()).default;
+            expect(children[0]?.canDeactivate).toEqual([modalLeaveGuard]);
+            expect(await (children[0]?.loadComponent as () => Promise<unknown>)()).toBe(ModalRouteHostComponent);
+            const modal = children[0]?.data?.["modal"] as { size: string; load: () => Promise<{ name: string }> };
+            expect(modal.size).toBe("lg");
+            expect((await modal.load()).name).toContain("NewsNoticeDialogComponent");
+        });
+
+        it.each<GlobalRole>(["SYSTEM_ADMIN", "MEMBER", "READER"])(
+            "con sesión (%s) /novedades carga el historial con su título (R7)",
+            async (role) => {
+                setup("authenticated", role);
+                const harness = await RouterTestingHarness.create();
+                await harness.navigateByUrl("/novedades", ShellComponent);
+                expect(dom(harness).querySelector("zx-shell main#contenido zx-news-page")).not.toBeNull();
+                expect(document.title).toBe("Novedades · Zaldeo");
+                const title = dom(harness).querySelector("[data-testid='header-title']");
+                expect(title?.textContent.trim()).toBe("Novedades");
+            },
+        );
     });
 
     describe("administración", () => {
