@@ -40,6 +40,7 @@ export { formatDate, type DateStyle } from "./format/date";
 export { DEFAULT_CURRENCY, formatMoney, type MoneyOptions } from "./format/money";
 export { MoneyPipe } from "./format/money.pipe";
 export { formatRate } from "./format/rate";
+export { formatRelative } from "./format/relative";
 export { centsToInput, parseMoney } from "./format/parse-money";
 export {
     DEFAULT_LOCALE,

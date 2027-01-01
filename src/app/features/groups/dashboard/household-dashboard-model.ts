@@ -9,6 +9,7 @@ import {
     formatCurrency,
     formatDate,
     formatLocale,
+    formatRelative,
     formatMoney,
     formatRate,
     isMonth,
@@ -284,15 +285,14 @@ const MINUTE_MS = 60_000;
 
 export function ago(instant: string, now: Date): string {
     const minutes = Math.floor((now.getTime() - new Date(instant).getTime()) / MINUTE_MS);
-    const format = new Intl.RelativeTimeFormat("es-MX", { style: "short" });
     if (minutes < 1) {
         return TEXTS.justNow;
     }
     if (minutes < 60) {
-        return format.format(-minutes, "minute");
+        return formatRelative(-minutes, "minute");
     }
     const hours = Math.floor(minutes / 60);
-    return hours < 24 ? format.format(-hours, "hour") : format.format(-Math.floor(hours / 24), "day");
+    return hours < 24 ? formatRelative(-hours, "hour") : formatRelative(-Math.floor(hours / 24), "day");
 }
 
 export function listsLine({ open, pending }: ListsSummary): string {
