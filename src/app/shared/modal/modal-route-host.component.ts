@@ -5,6 +5,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    ErrorHandler,
     Injector,
     inject,
     type OnDestroy,
@@ -13,6 +14,8 @@ import {
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, NavigationCancel, NavigationEnd, NavigationError, Router } from "@angular/router";
 import { filter, firstValueFrom } from "rxjs";
+import { BROWSER_WINDOW } from "@app/core/install/browser-window";
+import { clearModalChunkReloadMark, reloadOnMissingModalChunk } from "@app/core/install/chunk-reload";
 import { ConfirmDialogService } from "../dialog/confirm-dialog.service";
 import { nextFieldId } from "../form-field/field-ids";
 import type { HasUnsavedChanges, UnsavedChangesTexts } from "../guards/unsaved-changes.guard";
@@ -42,6 +45,8 @@ export class ModalRouteHostComponent implements ModalHost, OnDestroy {
     private readonly confirmDialog = inject(ConfirmDialogService);
     private readonly outcome = inject(ModalOutcome);
     private readonly breakpoints = inject(BreakpointObserver);
+    private readonly view = inject(BROWSER_WINDOW);
+    private readonly errorHandler = inject(ErrorHandler);
     private readonly config = inject(ActivatedRoute).snapshot.data["modal"] as ModalRouteData;
     private readonly params = inject(ActivatedRoute).snapshot.paramMap;
     private readonly fromOrigin = this.openedFromOrigin();
@@ -116,7 +121,16 @@ export class ModalRouteHostComponent implements ModalHost, OnDestroy {
     }
 
     private async open(): Promise<void> {
-        const component = await this.config.load();
+        let component: Type<unknown>;
+        try {
+            component = await this.config.load();
+        } catch (error) {
+            if (!this.destroyed && !reloadOnMissingModalChunk(this.view, error)) {
+                this.errorHandler.handleError(error);
+            }
+            return;
+        }
+        clearModalChunkReloadMark(this.view);
         if (this.destroyed) {
             return;
         }

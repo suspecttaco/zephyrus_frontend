@@ -7,11 +7,12 @@ import {
     provideZonelessChangeDetection,
     type ApplicationConfig,
 } from "@angular/core";
-import { provideRouter, withInMemoryScrolling, withRouterConfig } from "@angular/router";
+import { provideRouter, withInMemoryScrolling, withNavigationErrorHandler, withRouterConfig } from "@angular/router";
 import { routes } from "@app/app.routes";
 import { dataChangesInterceptor, errorInterceptor, GlobalErrorHandler } from "@app/core/api";
 import { AuthService, authInterceptor, SESSION_LIFECYCLE } from "@app/core/auth";
 import { IdlePing, connectionInterceptor } from "@app/core/connection";
+import { clearChunkReloadMark, reloadOnMissingChunk } from "@app/core/install/chunk-reload";
 import { ScrollRestoration } from "@app/core/scroll/scroll-restoration";
 import { PreferencesLifecycle } from "@app/core/preferences";
 import { ThemeService } from "@app/core/theme";
@@ -29,6 +30,7 @@ export const appConfig: ApplicationConfig = {
             withInMemoryScrolling({ scrollPositionRestoration: "disabled" }),
             // Con Atrás sobre un modal con cambios la guarda cancela: «computed» devuelve el historial a su sitio en lugar de dejar una entrada de menos.
             withRouterConfig({ canceledNavigationResolution: "computed" }),
+            withNavigationErrorHandler(reloadOnMissingChunk),
         ),
         provideHttpClient(withInterceptors(API_INTERCEPTORS)),
         { provide: SESSION_LIFECYCLE, multi: true, useExisting: PreferencesLifecycle },
@@ -41,6 +43,7 @@ export const appConfig: ApplicationConfig = {
         provideAppInitializer(() => {
             inject(IdlePing);
         }),
+        provideAppInitializer(clearChunkReloadMark),
         // Sin devolver la promesa: con el servidor dormido la restauración tarda y la pantalla de espera debe pintarse.
         provideAppInitializer(() => {
             void inject(AuthService).restore();
