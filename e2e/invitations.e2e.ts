@@ -161,7 +161,7 @@ test.describe("invitar y revocar", () => {
 
 test("privacidad explica las invitaciones y lleva la fecha del cambio", async ({ request }) => {
     const body = (await (await request.get("/privacidad.html")).text()).replace(/\s+/g, " ");
-    expect(body).toContain("Última actualización: 29 de diciembre de 2026.");
+    expect(body).toContain("Última actualización: 1 de enero de 2027.");
     expect(body).toContain(
         "Quien tenga un código vigente y haya iniciado sesión ve el nombre del hogar y el de quien invita",
     );
