@@ -3,6 +3,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { AuthService, type GlobalRole } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
+import { InstallService, type InstallMode } from "@app/core/install/install.service";
 import { PreferencesService } from "@app/core/preferences";
 import { ThemeService, type Palette } from "@app/core/theme";
 import { ToastService } from "@app/shared";
@@ -18,6 +19,8 @@ async function setup(
     role: GlobalRole = "MEMBER",
     who: { name?: string; household?: string } = { name: "Ana Gómez", household: "Familia Gómez" },
 ) {
+    const mode = signal<InstallMode>("none");
+    const install = vi.fn(() => Promise.resolve());
     const dark = signal(false);
     const logout = vi.fn(() => Promise.resolve());
     const setDark = vi.fn((value: boolean) => {
@@ -32,12 +35,14 @@ async function setup(
             provideRouter([
                 { path: "perfil", children: [] },
                 { path: "comentario", outlet: "modal", children: [] },
+                { path: "instalar", outlet: "modal", children: [] },
             ]),
             { provide: AuthService, useValue: { user: signal({ name: who.name }), role: signal(role), logout } },
             {
                 provide: ActiveGroup,
                 useValue: { active: signal(who.household === undefined ? null : { name: who.household }) },
             },
+            { provide: InstallService, useValue: { mode, install } },
             { provide: ThemeService, useValue: { isDark: dark, palette } },
             { provide: PreferencesService, useValue: { setDark, setPalette } },
         ],
@@ -53,7 +58,7 @@ async function setup(
     };
     await flush();
     const root = fixture.nativeElement as HTMLElement;
-    return { root, flush, logout, setDark, setPalette, dark, trigger: query(root, "button") };
+    return { root, flush, logout, setDark, setPalette, dark, mode, install, trigger: query(root, "button") };
 }
 
 const panel = () => document.querySelector<HTMLElement>("[data-popover-panel]");
@@ -101,6 +106,48 @@ describe("AccountMenuComponent", () => {
         expect(panel()?.querySelector("[role='switch']")).toBeNull();
         expect(panel()?.querySelector("[role='radiogroup']")?.getAttribute("aria-label")).toBe("Modo de tema");
         expect(document.activeElement?.textContent.trim()).toBe("Claro");
+    });
+
+    const installEntry = () =>
+        [...(panel()?.querySelectorAll<HTMLElement>(".zxam-actions > *") ?? [])].find((item) =>
+            item.textContent.includes("Instalar la app"),
+        );
+
+    it("sin instalación posible no hay entrada «Instalar la app» (R6)", async () => {
+        const { trigger, flush } = await setup();
+        trigger.click();
+        await flush();
+        expect(installEntry()).toBeUndefined();
+    });
+
+    it("en modo nativo la entrada abre el diálogo del navegador, cierra el panel y desaparece con el modo (R3, R4)", async () => {
+        const { trigger, flush, mode, install } = await setup();
+        mode.set("native");
+        trigger.click();
+        await flush();
+        const entry = installEntry();
+        expect(entry?.tagName).toBe("BUTTON");
+        expect(entry?.previousElementSibling?.textContent).toContain("Enviar comentario");
+        entry?.click();
+        await flush();
+        expect(install).toHaveBeenCalledTimes(1);
+        expect(trigger.getAttribute("aria-expanded")).toBe("false");
+        mode.set("none");
+        trigger.click();
+        await flush();
+        expect(installEntry()).toBeUndefined();
+    });
+
+    it("en iOS la entrada enlaza al modal de pasos (R5)", async () => {
+        const { trigger, flush, mode, install } = await setup();
+        mode.set("ios");
+        trigger.click();
+        await flush();
+        expect(installEntry()?.getAttribute("href")).toBe("/(modal:instalar)");
+        installEntry()?.click();
+        await flush();
+        expect(install).not.toHaveBeenCalled();
+        expect(trigger.getAttribute("aria-expanded")).toBe("false");
     });
 
     it("«Mi perfil y preferencias» va a /perfil y cierra el panel", async () => {

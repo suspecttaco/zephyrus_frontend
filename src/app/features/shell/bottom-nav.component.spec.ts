@@ -3,6 +3,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router } from "@angular/router";
 import { AuthService, type GlobalRole } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
+import { InstallService, type InstallMode } from "@app/core/install/install.service";
 import { UnreadCountService } from "@app/core/notifications";
 import { query, required, spacedText } from "@app/testing/dom";
 import { BottomNavComponent } from "./bottom-nav.component";
@@ -16,6 +17,8 @@ class HostComponent {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function setup(url = "/", role: GlobalRole = "MEMBER") {
+    const mode = signal<InstallMode>("none");
+    const install = vi.fn(() => Promise.resolve());
     TestBed.configureTestingModule({
         providers: [
             provideRouter([
@@ -26,6 +29,7 @@ async function setup(url = "/", role: GlobalRole = "MEMBER") {
                 provide: AuthService,
                 useValue: { user: signal({ name: "Ana Gómez" }), role: signal(role) },
             },
+            { provide: InstallService, useValue: { mode, install } },
             {
                 provide: ActiveGroup,
                 useValue: {
@@ -58,7 +62,7 @@ async function setup(url = "/", role: GlobalRole = "MEMBER") {
             [...root.querySelectorAll("button")].find((b) => b.textContent.includes("Más")),
             "el botón Más",
         );
-    return { fixture, host: fixture.componentInstance, root, flush, more };
+    return { fixture, host: fixture.componentInstance, root, flush, more, mode, install };
 }
 
 const sheet = () => document.querySelector<HTMLElement>("zx-more-sheet");
@@ -165,6 +169,41 @@ describe("BottomNavComponent", () => {
         const notices = sheet()?.querySelector("a[href='/(modal:notificaciones)']");
         expect(notices?.textContent).toContain("4");
         expect(notices?.getAttribute("aria-label")).toBe("Notificaciones, 4 sin leer");
+    });
+
+    const installEntry = () =>
+        [...(sheet()?.querySelectorAll<HTMLElement>("li > *") ?? [])].find((item) =>
+            item.textContent.includes("Instalar la app"),
+        );
+
+    it("la hoja «Más» no trae «Instalar la app» si no se puede instalar (R6)", async () => {
+        const { more, flush } = await setup();
+        more().click();
+        await flush();
+        expect(sheet()).not.toBeNull();
+        expect(installEntry()).toBeUndefined();
+    });
+
+    it("en modo nativo va tras «Enviar comentario», abre el diálogo del navegador y cierra la hoja (R3, R4)", async () => {
+        const { more, flush, mode, install } = await setup();
+        mode.set("native");
+        more().click();
+        await flush();
+        const entry = installEntry();
+        expect(entry?.tagName).toBe("BUTTON");
+        expect(entry?.closest("li")?.previousElementSibling?.textContent).toContain("Enviar comentario");
+        entry?.click();
+        await flush();
+        expect(install).toHaveBeenCalledTimes(1);
+        expect(sheet()).toBeNull();
+    });
+
+    it("en iOS enlaza al modal de pasos (R5)", async () => {
+        const { more, flush, mode } = await setup();
+        mode.set("ios");
+        more().click();
+        await flush();
+        expect(installEntry()?.getAttribute("href")).toBe("/(modal:instalar)");
     });
 
     it.each(["Enviar comentario", "Notificaciones"])(

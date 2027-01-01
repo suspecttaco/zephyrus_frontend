@@ -2,10 +2,12 @@ import { DIALOG_DATA } from "@angular/cdk/dialog";
 import { BreakpointObserver } from "@angular/cdk/layout";
 import { Location } from "@angular/common";
 import { provideLocationMocks } from "@angular/common/testing";
-import { ApplicationRef, Component, inject, signal } from "@angular/core";
+import { ApplicationRef, Component, ErrorHandler, inject, signal, type Type } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter, Router, RouterOutlet } from "@angular/router";
 import { AuthService } from "@app/core/auth";
+import { BROWSER_WINDOW } from "@app/core/install/browser-window";
+import { clearChunkReloadMark } from "@app/core/install/chunk-reload";
 import { of } from "rxjs";
 import { ConfirmDialogService } from "../dialog/confirm-dialog.service";
 import { ModalFrameComponent } from "./modal-frame.component";
@@ -65,11 +67,20 @@ class RootComponent {}
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function setup(options: { mobile?: boolean; confirm?: boolean; status?: string } = {}) {
+interface SetupOptions {
+    mobile?: boolean;
+    confirm?: boolean;
+    status?: string;
+    load?: ModalRouteData["load"];
+    view?: unknown;
+}
+
+function setup(options: SetupOptions = {}) {
     origins = 0;
+    const handleError = vi.fn();
     const confirm = vi.fn().mockResolvedValue(options.confirm ?? true);
     const modal: ModalRouteData = {
-        load: () => Promise.resolve(TestFormComponent),
+        load: options.load ?? (() => Promise.resolve(TestFormComponent)),
         size: "xl",
         discard: DISCARD,
     };
@@ -89,6 +100,8 @@ function setup(options: { mobile?: boolean; confirm?: boolean; status?: string }
             provideLocationMocks(),
             { provide: AuthService, useValue: { status: signal(options.status ?? "authenticated") } },
             { provide: ConfirmDialogService, useValue: { confirm } },
+            ...(options.view ? [{ provide: BROWSER_WINDOW, useValue: options.view }] : []),
+            { provide: ErrorHandler, useValue: { handleError } },
             {
                 provide: BreakpointObserver,
                 useValue: {
@@ -113,6 +126,7 @@ function setup(options: { mobile?: boolean; confirm?: boolean; status?: string }
         fixture,
         router,
         confirm,
+        handleError,
         settle,
         location: TestBed.inject(Location),
         outcome: TestBed.inject(ModalOutcome),
@@ -325,6 +339,72 @@ describe("ModalRouteHostComponent", () => {
         expect(frame?.style.height).toBe("");
         expect(frame?.style.maxHeight).toContain("100dvh");
         expect(document.querySelector<HTMLElement>(".cdk-global-overlay-wrapper")?.style.alignItems).toBe("center");
+    });
+});
+
+describe("contenido del modal ausente tras un despliegue", () => {
+    const missing = new TypeError("Failed to fetch dynamically imported module: https://x/chunk-A.js");
+
+    function deploy(results: (Error | null)[], online = true) {
+        const marks = new Map<string, string>();
+        const reload = vi.fn();
+        const view = {
+            navigator: { onLine: online },
+            location: { reload },
+            sessionStorage: {
+                getItem: (key: string) => marks.get(key) ?? null,
+                setItem: (key: string, value: string) => marks.set(key, value),
+                removeItem: (key: string) => marks.delete(key),
+            },
+        };
+        const load = (): Promise<Type<unknown>> => {
+            const error = results.shift();
+            return error ? Promise.reject(error) : Promise.resolve(TestFormComponent);
+        };
+        const env = setup({ load, view });
+        TestBed.runInInjectionContext(clearChunkReloadMark);
+        const open = async () => {
+            await env.router.navigate([{ outlets: { modal: ["formulario"] } }]);
+            await env.settle();
+        };
+        const close = async () => {
+            await env.router.navigate([{ outlets: { modal: null } }]);
+            await env.settle();
+        };
+        return { ...env, reload, open, close };
+    }
+
+    it("falla dos veces, recarga una: navegar no borra la marca (R13)", async () => {
+        const env = deploy([missing, missing]);
+        await env.open();
+        expect(env.reload).toHaveBeenCalledTimes(1);
+        expect(env.handleError).not.toHaveBeenCalled();
+        await env.close();
+        await env.open();
+        expect(env.reload).toHaveBeenCalledTimes(1);
+        expect(env.handleError).toHaveBeenCalledExactlyOnceWith(missing);
+        expect(container()).toBeNull();
+    });
+
+    it("un modal que carga borra la marca y un despliegue posterior vuelve a recargar (R13)", async () => {
+        const env = deploy([missing, null, missing]);
+        await env.open();
+        await env.close();
+        await env.open();
+        expect(container()).not.toBeNull();
+        await env.close();
+        await env.open();
+        expect(env.reload).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+        ["sin conexión", missing, false],
+        ["con otro error", new Error("Cannot read properties of undefined"), true],
+    ])("%s no recarga y el error llega al manejador (R14)", async (_case, error, online) => {
+        const env = deploy([error], online);
+        await env.open();
+        expect(env.reload).not.toHaveBeenCalled();
+        expect(env.handleError).toHaveBeenCalledExactlyOnceWith(error);
     });
 });
 

@@ -140,15 +140,22 @@ test.describe("marca Zaldeo", () => {
         await expect(body).toContainText("notificaciones, comentarios enviados, solicitudes de soporte y sesiones");
     });
 
+    test("la política de privacidad dice lo que guarda la instalación en el dispositivo", async ({ page }) => {
+        await page.goto("/privacidad.html");
+        await expect(page.locator("body")).toContainText(
+            "Instalar o usar Zaldeo puede guardar en tu dispositivo una página «sin conexión» y los iconos de la app, sin datos tuyos.",
+        );
+    });
+
     for (const [path, title, updated] of [
-        ["/privacidad.html", "Política de privacidad · Zaldeo", "29"],
-        ["/terminos.html", "Condiciones del servicio · Zaldeo", "26"],
+        ["/privacidad.html", "Política de privacidad · Zaldeo", "1 de enero de 2027"],
+        ["/terminos.html", "Condiciones del servicio · Zaldeo", "26 de diciembre de 2026"],
     ] as const) {
         test(`${path} lleva la marca y la fecha de la última actualización`, async ({ page }) => {
             await page.goto(path);
             await expect(page).toHaveTitle(title);
             const body = page.locator("body");
-            await expect(body).toContainText(`Última actualización: ${updated} de diciembre de 2026.`);
+            await expect(body).toContainText(`Última actualización: ${updated}.`);
             await expect(body).toContainText("Volver a Zaldeo");
             await expect(body).not.toContainText("Zephyrus");
         });
