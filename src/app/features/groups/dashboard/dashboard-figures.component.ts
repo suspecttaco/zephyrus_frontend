@@ -6,8 +6,14 @@ import { PROGRESS_META, reportErrorText } from "@app/core/budgets";
 import { formatMoney, ProgressBarComponent, ValueFlashDirective, type BlockState } from "@app/shared";
 import { DASHBOARD_PANEL_TEXTS } from "./dashboard-texts";
 import { FigureStatusComponent } from "./figure-status.component";
-import type { LoansSummary } from "./household-dashboard-api.service";
-import { budgetTotalView, monthName, netView, type BudgetReport, type ExpensePage } from "./household-dashboard-model";
+import {
+    budgetTotalView,
+    monthName,
+    netView,
+    type BudgetReport,
+    type ExpensePage,
+    type LoansSummary,
+} from "./household-dashboard-model";
 
 export type FigureSource = "expenses" | "nets" | "budgets" | "debts" | "loans";
 

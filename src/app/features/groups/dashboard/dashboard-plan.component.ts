@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import type { DebtPayment, DirectBalance } from "@app/core/balances";
+import { describeApiError } from "@app/core/api";
 import { MemberDirectory } from "@app/core/groups";
 import { settleLink, type ActionContext } from "@app/core/settlements";
 import { ErrorStateComponent, SkeletonComponent, type BlockState } from "@app/shared";
@@ -93,6 +94,22 @@ const BUTTON =
             } @else {
                 <zx-skeleton kind="list" [rows]="3" />
             }
+            @if (plan().status === "ready" && direct().status === "error") {
+                <div
+                    class="zx-content-in flex flex-wrap items-center justify-between gap-gutter-sm"
+                    role="alert"
+                    data-testid="plan-direct-error"
+                >
+                    <p class="font-body text-body-md text-on-surface-variant">{{ directError() }}</p>
+                    <button
+                        type="button"
+                        class="min-h-11 rounded-full font-label text-label-lg text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        (click)="retryDirect.emit()"
+                    >
+                        {{ texts.retry }}
+                    </button>
+                </div>
+            }
         </section>
     `,
 })
@@ -103,9 +120,11 @@ export class DashboardPlanComponent {
     readonly direct = input.required<BlockState<DirectBalance[]>>();
     readonly ctx = input.required<ActionContext>();
     readonly retry = output();
+    readonly retryDirect = output();
 
     protected readonly texts = DASHBOARD_PANEL_TEXTS;
     protected readonly settleLink = settleLink;
+    protected readonly directError = computed(() => describeApiError(this.direct().error));
     protected readonly primary = `${BUTTON} bg-primary text-on-primary hover:opacity-95`;
     protected readonly secondary = `${BUTTON} border border-outline-variant bg-surface text-on-surface hover:bg-surface-container`;
     // Sin saldo directo no se sabe quién puede saldar: se espera a que responda (o falle) antes de ofrecer botones.

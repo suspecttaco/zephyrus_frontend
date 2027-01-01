@@ -3,19 +3,49 @@ import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
 import { BalancesApi, type DebtPayment, type DirectBalance, type NetBalance } from "@app/core/balances";
 import { ActiveGroup, GroupsApi, type Group, type Member } from "@app/core/groups";
-import { Block } from "@app/shared";
+import { Block, civilStartIso, NOW, TIME_ZONE, todayCivil } from "@app/shared";
 import { defer, finalize, map, type Observable } from "rxjs";
-import { HouseholdDashboardApi, type LoansSummary } from "./household-dashboard-api.service";
-import type { BudgetReport, ExpensePage } from "./household-dashboard-model";
+import { HouseholdDashboardApi } from "./household-dashboard-api.service";
+import type {
+    ActivitySummary,
+    BudgetReport,
+    ExpensePage,
+    InvestmentsSummary,
+    ListsSummary,
+    LoansSummary,
+} from "./household-dashboard-model";
 
 export interface DashboardScope {
     groupId: string;
     month: string;
 }
 
-export type DashboardBlock = "members" | "expenses" | "budgets" | "nets" | "plan" | "direct" | "debts" | "loans";
+export type DashboardBlock =
+    | "members"
+    | "expenses"
+    | "budgets"
+    | "nets"
+    | "plan"
+    | "direct"
+    | "debts"
+    | "loans"
+    | "lists"
+    | "investments"
+    | "activity";
 
-const EVERY: readonly DashboardBlock[] = ["members", "expenses", "budgets", "nets", "plan", "direct", "debts", "loans"];
+const EVERY: readonly DashboardBlock[] = [
+    "members",
+    "expenses",
+    "budgets",
+    "nets",
+    "plan",
+    "direct",
+    "debts",
+    "loans",
+    "lists",
+    "investments",
+    "activity",
+];
 const MONTHLY: readonly DashboardBlock[] = ["expenses", "budgets"];
 
 function isMissing(error: unknown): boolean {
@@ -29,6 +59,8 @@ export class HouseholdDashboardState {
     private readonly balances = inject(BalancesApi);
     private readonly active = inject(ActiveGroup);
     private readonly auth = inject(AuthService);
+    private readonly now = inject(NOW);
+    private readonly timeZone = inject(TIME_ZONE);
     private readonly pending = signal(0);
     private readonly removed = signal(false);
     private scope: DashboardScope = { groupId: "", month: "" };
@@ -61,6 +93,15 @@ export class HouseholdDashboardState {
         this.checkAccess(error);
     });
     readonly loans = new Block<LoansSummary>((error) => {
+        this.checkAccess(error);
+    });
+    readonly lists = new Block<ListsSummary>((error) => {
+        this.checkAccess(error);
+    });
+    readonly investments = new Block<InvestmentsSummary>((error) => {
+        this.checkAccess(error);
+    });
+    readonly activity = new Block<ActivitySummary>((error) => {
         this.checkAccess(error);
     });
 
@@ -151,8 +192,19 @@ export class HouseholdDashboardState {
             case "debts":
                 apply(this.debts, this.track(this.api.openDebts(groupId)));
                 break;
-            default:
+            case "loans":
                 apply(this.loans, this.track(this.api.activeLoans(groupId)));
+                break;
+            case "lists":
+                apply(this.lists, this.track(this.api.openLists(groupId)));
+                break;
+            case "investments":
+                apply(this.investments, this.track(this.api.activeInvestments(groupId)));
+                break;
+            default: {
+                const todayStart = civilStartIso(todayCivil(this.now(), this.timeZone), this.timeZone);
+                apply(this.activity, this.track(this.api.activity(groupId, todayStart)));
+            }
         }
     }
 

@@ -25,6 +25,7 @@ import { DashboardExpensesComponent } from "./dashboard-expenses.component";
 import { DashboardFiguresComponent } from "./dashboard-figures.component";
 import { DashboardHeaderComponent } from "./dashboard-header.component";
 import { DashboardPlanComponent } from "./dashboard-plan.component";
+import { DashboardToolsComponent } from "./dashboard-tools.component";
 import { DASHBOARD_PANEL_TEXTS } from "./dashboard-texts";
 import { monthOptions, resolveMonth } from "./household-dashboard-model";
 import { HouseholdDashboardState } from "./household-dashboard-state.service";
@@ -41,6 +42,7 @@ const BACK_LINK =
         DashboardFiguresComponent,
         DashboardHeaderComponent,
         DashboardPlanComponent,
+        DashboardToolsComponent,
         ErrorStateComponent,
         RouterLink,
         SelectShellComponent,
@@ -140,6 +142,7 @@ const BACK_LINK =
                             [direct]="state.direct.state()"
                             [ctx]="actionContext()"
                             (retry)="state.reload('plan')"
+                            (retryDirect)="state.reload('direct')"
                         />
                         <zx-dashboard-budgets
                             [month]="month()"
@@ -148,6 +151,14 @@ const BACK_LINK =
                         />
                     </div>
                 </div>
+                <zx-dashboard-tools
+                    [groupId]="group.id"
+                    [lists]="state.lists.state()"
+                    [loans]="state.loans.state()"
+                    [investments]="state.investments.state()"
+                    [activity]="state.activity.state()"
+                    (retry)="state.reload($event)"
+                />
             } @else {
                 <zx-skeleton kind="card" [rows]="3" />
             }
@@ -256,16 +267,16 @@ export class HouseholdDashboardPageComponent {
         inject(DestroyRef).onDestroy(disconnect);
         this.active.load();
         onModalOutcome(["expense-saved"], () => {
-            this.state.refresh("expenses", "budgets", "nets", "plan", "direct", "debts");
+            this.state.refresh("expenses", "budgets", "nets", "plan", "direct", "debts", "lists", "activity");
         });
         onModalOutcome(["settlement-saved"], () => {
-            this.state.refresh("nets", "plan", "direct");
+            this.state.refresh("nets", "plan", "direct", "activity");
         });
         onModalOutcome(["household-debt-saved"], () => {
-            this.state.refresh("debts", "nets", "plan", "direct");
+            this.state.refresh("debts", "nets", "plan", "direct", "activity");
         });
         onModalOutcome(["loan-saved"], () => {
-            this.state.refresh("loans");
+            this.state.refresh("loans", "activity");
         });
         onModalOutcome(["budget-saved"], () => {
             this.state.refresh("budgets");

@@ -1,14 +1,16 @@
 import { inject, Injectable } from "@angular/core";
 import { ApiClient } from "@app/core/api";
 import { forkJoin, map } from "rxjs";
-import { RECENT_EXPENSES } from "./household-dashboard-model";
+import {
+    investmentsSummary,
+    listsSummary,
+    RECENT_EXPENSES,
+    type ActivitySummary,
+    type LoansSummary,
+} from "./household-dashboard-model";
 
-const LOANS_LIMIT = 100;
-
-export interface LoansSummary {
-    count: number;
-    remainingInCents: number;
-}
+// Tope de página del servidor: las sumas salen de una sola petición.
+const SUMMARY_LIMIT = 100;
 
 @Injectable({ providedIn: "root" })
 export class HouseholdDashboardApi {
@@ -46,7 +48,7 @@ export class HouseholdDashboardApi {
     activeLoans(groupId: string) {
         return this.api
             .get("/prestamos", {
-                params: { query: { grupo: groupId, estado: "ACTIVE", page: 1, limit: LOANS_LIMIT } },
+                params: { query: { grupo: groupId, estado: "ACTIVE", page: 1, limit: SUMMARY_LIMIT } },
             })
             .pipe(
                 map(({ data, total }): LoansSummary => ({
@@ -54,5 +56,36 @@ export class HouseholdDashboardApi {
                     remainingInCents: data.reduce((sum, loan) => sum + loan.remainingInCents, 0),
                 })),
             );
+    }
+
+    openLists(groupId: string) {
+        return this.api
+            .get("/listas-compras", {
+                params: { query: { grupo: groupId, estado: "OPEN", page: 1, limit: SUMMARY_LIMIT } },
+            })
+            .pipe(map(listsSummary));
+    }
+
+    activeInvestments(groupId: string) {
+        return this.api
+            .get("/inversiones", {
+                params: { query: { grupo: groupId, estado: "ACTIVE", page: 1, limit: SUMMARY_LIMIT } },
+            })
+            .pipe(map(investmentsSummary));
+    }
+
+    activity(groupId: string, todayStart: string) {
+        const today = this.api.get("/eventos", {
+            params: { query: { grupo: groupId, from: todayStart, page: 1, limit: 1 } },
+        });
+        const last = this.api.get("/eventos", {
+            params: { query: { grupo: groupId, sortBy: "occurredAt", order: "desc", page: 1, limit: 1 } },
+        });
+        return forkJoin([today, last]).pipe(
+            map(([since, latest]): ActivitySummary => ({
+                today: since.total,
+                lastAt: latest.data[0]?.occurredAt ?? null,
+            })),
+        );
     }
 }

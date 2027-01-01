@@ -55,4 +55,20 @@ export const DASHBOARD_PANEL_TEXTS = {
     budgetAmounts: (consumed: string, limit: string) => `${consumed} / ${limit}`,
     budgetState: (percent: string, state: string) => `${percent} usado. ${state}`,
     noBudgets: (month: string) => `Sin presupuestos en ${month}`,
+
+    toolsLabel: "Herramientas del grupo",
+    lists: "Listas compartidas",
+    listsLine: (open: number, pending: number) =>
+        `${plural(open, "lista activa", "listas activas")} · ${plural(pending, "pendiente", "pendientes")}`,
+    noLists: "Sin listas activas",
+    loans: "Préstamos",
+    loansLine: (count: number, remaining: string) => `${plural(count, "activo", "activos")} · ${remaining}`,
+    noLoans: "Sin préstamos activos",
+    investments: "Inversiones",
+    investmentsLine: (value: string, rate: string) => `${value} · ${rate} anual esperado`,
+    noInvestments: "Sin inversiones",
+    activity: "Actividad reciente",
+    activityLine: (today: number, ago: string) => `${plural(today, "movimiento", "movimientos")} hoy · ${ago}`,
+    justNow: "ahora",
+    noActivity: "Sin actividad todavía",
 } as const;

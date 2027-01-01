@@ -1,8 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, inject, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { MemberDirectory, type Group, type Member } from "@app/core/groups";
 import { initials, modalLink } from "@app/shared";
-import { inject } from "@angular/core";
 import { GroupChipComponent } from "../group-chip.component";
 import { GROUP_TEXTS } from "../groups-texts";
 import { DASHBOARD_PANEL_TEXTS } from "./dashboard-texts";

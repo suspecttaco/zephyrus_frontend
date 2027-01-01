@@ -5,13 +5,24 @@ import { progressState, type ProgressState } from "@app/core/budgets";
 import { categoryIcon, resolvedName } from "@app/core/categories";
 import { myShareOf, othersShareOf } from "@app/core/group-expenses";
 import { planAction, type ActionContext } from "@app/core/settlements";
-import { formatCurrency, formatDate, formatLocale, formatMoney, isMonth, monthLabel, shiftMonth } from "@app/shared";
+import {
+    formatCurrency,
+    formatDate,
+    formatLocale,
+    formatMoney,
+    formatRate,
+    isMonth,
+    monthLabel,
+    shiftMonth,
+} from "@app/shared";
 import { DASHBOARD_PANEL_TEXTS as TEXTS } from "./dashboard-texts";
 
 export type Expense = components["schemas"]["Expense"];
 export type ExpensePage = components["schemas"]["ExpensePage"];
 export type BudgetReport = components["schemas"]["BudgetReport"]["data"];
 export type BudgetRow = BudgetReport["rows"][number];
+export type ShoppingListPage = components["schemas"]["ShoppingListPage"];
+export type InvestmentPage = components["schemas"]["InvestmentPage"];
 
 export const MONTHS_OFFERED = 12;
 export const RECENT_EXPENSES = 5;
@@ -214,4 +225,95 @@ export function budgetViews(rows: readonly BudgetRow[]): BudgetView[] {
             value: row.usedPercent,
             state: progressState(row),
         }));
+}
+
+export interface LoansSummary {
+    count: number;
+    remainingInCents: number;
+}
+
+export interface ListsSummary {
+    open: number;
+    pending: number;
+}
+
+export function listsSummary(page: ShoppingListPage): ListsSummary {
+    return {
+        open: page.total,
+        pending: page.data.reduce((sum, list) => sum + list.itemCount - list.purchasedCount, 0),
+    };
+}
+
+export interface InvestmentsSummary {
+    count: number;
+    name: string | null;
+    valueInCents: number;
+    expectedRate: number | null;
+}
+
+// El rendimiento esperado se pondera por lo aportado y solo entre las inversiones que lo declaran.
+function expectedRate(items: InvestmentPage["data"]): number | null {
+    const rated = items.flatMap(({ expectedReturn, investedInCents }) =>
+        expectedReturn === null ? [] : [{ rate: expectedReturn, weight: investedInCents }],
+    );
+    if (rated.length === 0) {
+        return null;
+    }
+    const total = rated.reduce((sum, item) => sum + item.weight, 0);
+    // Sin aportes todavía no hay con qué ponderar: todas pesan igual.
+    return total > 0
+        ? rated.reduce((sum, item) => sum + item.rate * item.weight, 0) / total
+        : rated.reduce((sum, item) => sum + item.rate, 0) / rated.length;
+}
+
+export function investmentsSummary(page: InvestmentPage): InvestmentsSummary {
+    return {
+        count: page.total,
+        name: page.total === 1 ? (page.data[0]?.name ?? null) : null,
+        valueInCents: page.data.reduce((sum, item) => sum + item.investedInCents + item.totalReturnInCents, 0),
+        expectedRate: expectedRate(page.data),
+    };
+}
+
+export interface ActivitySummary {
+    today: number;
+    lastAt: string | null;
+}
+
+const MINUTE_MS = 60_000;
+
+export function ago(instant: string, now: Date): string {
+    const minutes = Math.floor((now.getTime() - new Date(instant).getTime()) / MINUTE_MS);
+    const format = new Intl.RelativeTimeFormat("es-MX", { style: "short" });
+    if (minutes < 1) {
+        return TEXTS.justNow;
+    }
+    if (minutes < 60) {
+        return format.format(-minutes, "minute");
+    }
+    const hours = Math.floor(minutes / 60);
+    return hours < 24 ? format.format(-hours, "hour") : format.format(-Math.floor(hours / 24), "day");
+}
+
+export function listsLine({ open, pending }: ListsSummary): string {
+    return open === 0 ? TEXTS.noLists : TEXTS.listsLine(open, pending);
+}
+
+export function loansLine({ count, remainingInCents }: LoansSummary): string {
+    return count === 0 ? TEXTS.noLoans : TEXTS.loansLine(count, formatMoney(remainingInCents));
+}
+
+export function investmentsLine({ count, valueInCents, expectedRate }: InvestmentsSummary): string {
+    if (count === 0) {
+        return TEXTS.noInvestments;
+    }
+    const value = formatMoney(valueInCents);
+    if (expectedRate === null) {
+        return value;
+    }
+    return TEXTS.investmentsLine(value, `${expectedRate > 0 ? "+" : ""}${formatRate(expectedRate)}%`);
+}
+
+export function activityLine({ today, lastAt }: ActivitySummary, now: Date): string {
+    return lastAt === null ? TEXTS.noActivity : TEXTS.activityLine(today, ago(lastAt, now));
 }

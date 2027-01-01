@@ -1,5 +1,12 @@
 import { ANA_ID, GROUP_ID, LUIS_ID, REA_ID } from "@app/core/groups/group-fixtures";
-import type { BudgetReport, BudgetRow, Expense, ExpensePage } from "./household-dashboard-model";
+import type {
+    BudgetReport,
+    BudgetRow,
+    Expense,
+    ExpensePage,
+    InvestmentPage,
+    ShoppingListPage,
+} from "./household-dashboard-model";
 
 export const PEOPLE_NAMES: Readonly<Record<string, string>> = {
     a: "Ana Gómez",
@@ -91,5 +98,57 @@ export function budgetReport(
             deviationInCents: totals.consumed - totals.limit,
             usedPercent: totals.percent,
         },
+    };
+}
+
+export function listsPage(lists: [itemCount: number, purchasedCount: number][]): ShoppingListPage {
+    const stamp = "2026-12-20T18:00:00.000Z";
+    return {
+        data: lists.map(([itemCount, purchasedCount], index) => ({
+            id: `l-${String(index)}`,
+            groupId: GROUP_ID,
+            name: `Lista ${String(index)}`,
+            status: "OPEN",
+            createdBy: ANA_ID,
+            itemCount,
+            purchasedCount,
+            spentInCents: 0,
+            createdAt: stamp,
+            updatedAt: stamp,
+        })),
+        page: 1,
+        limit: 100,
+        total: lists.length,
+        totalPages: 1,
+    };
+}
+
+export interface InvestmentPatch {
+    name?: string;
+    expectedReturn?: number | null;
+    investedInCents?: number;
+    totalReturnInCents?: number;
+}
+
+export function investmentsPage(items: InvestmentPatch[]): InvestmentPage {
+    const stamp = "2026-12-20T18:00:00.000Z";
+    return {
+        data: items.map((item, index) => ({
+            id: `i-${String(index)}`,
+            groupId: GROUP_ID,
+            name: item.name ?? "Fondo familiar",
+            expectedReturn: item.expectedReturn ?? null,
+            status: "ACTIVE",
+            investedInCents: item.investedInCents ?? 0,
+            totalReturnInCents: item.totalReturnInCents ?? 0,
+            date: stamp,
+            createdBy: ANA_ID,
+            createdAt: stamp,
+            updatedAt: stamp,
+        })),
+        page: 1,
+        limit: 100,
+        total: items.length,
+        totalPages: 1,
     };
 }
