@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signa
 import { RouterLink } from "@angular/router";
 import { AuthService, ROLE_LABELS } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
+import { InstallService } from "@app/core/install/install.service";
 import { PreferencesService } from "@app/core/preferences";
 import { ThemeService } from "@app/core/theme";
 import { AvatarComponent, PopoverComponent, ToastService, modalLink } from "@app/shared";
@@ -88,6 +89,27 @@ import { ThemeChoiceComponent } from "./theme-choice.component";
                         >
                         {{ texts.sendFeedback }}
                     </a>
+                    @if (installer.mode() === "ios") {
+                        <a
+                            [class]="linkClass"
+                            [routerLink]="installLink"
+                            [relativeTo]="null"
+                            queryParamsHandling="preserve"
+                            (click)="open.set(false)"
+                        >
+                            <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true"
+                                >install_mobile</span
+                            >
+                            {{ texts.installApp }}
+                        </a>
+                    } @else if (installer.mode() === "native") {
+                        <button type="button" [class]="installClass" (click)="install()">
+                            <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true"
+                                >install_mobile</span
+                            >
+                            {{ texts.installApp }}
+                        </button>
+                    }
                     @if (isAdmin()) {
                         <a
                             [class]="linkClass"
@@ -115,13 +137,16 @@ export class AccountMenuComponent {
     private readonly toasts = inject(ToastService);
     private readonly group = inject(ActiveGroup);
     protected readonly theme = inject(ThemeService);
+    protected readonly installer = inject(InstallService);
     protected readonly preferences = inject(PreferencesService);
 
     protected readonly texts = SHELL_TEXTS;
     protected readonly feedbackLink = modalLink("comentario");
+    protected readonly installLink = modalLink("instalar");
     private readonly itemClass =
         "zxam-item flex items-center gap-gutter-sm rounded-lg font-label text-label-md transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
     protected readonly linkClass = `${this.itemClass} text-on-surface hover:bg-surface-container`;
+    protected readonly installClass = `${this.linkClass} w-full text-left`;
     protected readonly exitClass = `${this.itemClass} zxam-exit w-full text-left text-error`;
     protected readonly origin = viewChild.required("trigger", { read: ElementRef<HTMLElement> });
     protected readonly open = signal(false);
@@ -142,6 +167,11 @@ export class AccountMenuComponent {
     protected readonly hint = computed(() =>
         this.isAdmin() ? this.roleLabel() : joinParts(this.name(), this.roleLabel()) || null,
     );
+
+    protected install(): void {
+        this.open.set(false);
+        void this.installer.install();
+    }
 
     protected signOut(): void {
         this.open.set(false);

@@ -92,6 +92,11 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/feedback/feedback-modal.routes"),
             },
             {
+                path: "instalar",
+                outlet: "modal",
+                loadChildren: () => import("@app/features/install/install-modal.routes"),
+            },
+            {
                 path: "prestamo",
                 outlet: "modal",
                 loadChildren: () => import("@app/features/accounts/loans-investments/loan-modal.routes"),

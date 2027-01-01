@@ -8,6 +8,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { RouterLink } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
+import { InstallService } from "@app/core/install/install.service";
 import { UnreadCountService } from "@app/core/notifications";
 import { DESKTOP_QUERY, IconButtonComponent, modalLink } from "@app/shared";
 import { filter } from "rxjs";
@@ -88,12 +89,45 @@ const EXIT_MS = 150;
                         }
                     </a>
                 </li>
+                @if (item.id === "feedback" && installer.mode() !== "none") {
+                    <li class="flex min-w-0">
+                        @if (installer.mode() === "ios") {
+                            <a
+                                [class]="installClasses"
+                                [routerLink]="installLink"
+                                [relativeTo]="null"
+                                queryParamsHandling="preserve"
+                                (click)="ref.close()"
+                            >
+                                <span
+                                    class="material-symbols-outlined shrink-0 text-[20px] text-on-surface-variant"
+                                    aria-hidden="true"
+                                    >install_mobile</span
+                                >
+                                <span class="min-w-0 font-label text-label-lg leading-tight">{{
+                                    texts.installApp
+                                }}</span>
+                            </a>
+                        } @else {
+                            <button type="button" [class]="installClasses + ' text-left'" (click)="install()">
+                                <span
+                                    class="material-symbols-outlined shrink-0 text-[20px] text-on-surface-variant"
+                                    aria-hidden="true"
+                                    >install_mobile</span
+                                >
+                                <span class="min-w-0 font-label text-label-lg leading-tight">{{
+                                    texts.installApp
+                                }}</span>
+                            </button>
+                        }
+                    </li>
+                }
             }
         </ul>
     `,
 })
 export class MoreSheetComponent {
-    private readonly ref = inject<DialogRef<undefined, MoreSheetComponent>>(DialogRef);
+    protected readonly ref = inject<DialogRef<undefined, MoreSheetComponent>>(DialogRef);
     private readonly data = inject<MoreSheetData>(DIALOG_DATA);
     private readonly auth = inject(AuthService);
     private readonly group = inject(ActiveGroup);
@@ -101,6 +135,10 @@ export class MoreSheetComponent {
     private readonly url = currentUrl();
 
     protected readonly texts = SHELL_TEXTS;
+    protected readonly installer = inject(InstallService);
+    protected readonly installLink = modalLink("instalar");
+    protected readonly installClasses =
+        "flex min-h-11 w-full min-w-0 items-center gap-gutter-sm rounded-md border border-outline-variant bg-surface-container-low p-gutter-md text-on-surface transition-colors duration-state-change hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
     protected readonly closing = signal(false);
     protected readonly entries = computed(() => sheetItems(this.data.items));
     protected readonly active = computed(() => activeIds(this.data.items, this.url()));
@@ -153,6 +191,12 @@ export class MoreSheetComponent {
         } else {
             this.close();
         }
+    }
+
+    protected install(): void {
+        this.ref.close();
+        // En el mismo gesto: el navegador solo abre su diálogo tras una pulsación.
+        void this.installer.install();
     }
 
     close(): void {

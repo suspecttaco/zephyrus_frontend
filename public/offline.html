@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es-MX">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Sin conexión · Zaldeo</title>
+        <style>
+            body {
+                display: flex;
+                min-height: 100vh;
+                min-height: 100dvh;
+                margin: 0;
+                align-items: center;
+                justify-content: center;
+                background: #f8f6f1;
+                color: #18181b;
+                font:
+                    1rem/1.6 system-ui,
+                    sans-serif;
+                text-align: center;
+            }
+            main {
+                max-width: 22rem;
+                padding: 1.5rem;
+            }
+            h1 {
+                font-family: Georgia, serif;
+                line-height: 1.25;
+            }
+            a {
+                display: inline-flex;
+                min-height: 44px;
+                align-items: center;
+                padding: 0 1.5rem;
+                border-radius: 999px;
+                background: #143d2b;
+                color: #ffffff;
+                font-weight: 600;
+                text-decoration: none;
+            }
+            .top {
+                fill: #143d2b;
+            }
+            .bottom {
+                fill: #b45309;
+            }
+            @media (prefers-color-scheme: dark) {
+                body {
+                    background: #121412;
+                    color: #e3e3dc;
+                }
+                a {
+                    background: #a7d1ba;
+                    color: #0f2e20;
+                }
+                .top {
+                    fill: #ffffff;
+                }
+                .bottom {
+                    fill: #fbbf24;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" focusable="false">
+                <path class="top" d="M10 12H48L16 44H10V12Z" />
+                <path class="bottom" d="M54 52H16L48 20H54V52Z" />
+            </svg>
+            <h1>Sin conexión</h1>
+            <p>Zaldeo necesita internet para mostrar tus cuentas. Revisa tu conexión e inténtalo de nuevo.</p>
+            <!-- prettier-ignore -->
+            <a href="" onclick="location.reload(); return false">Reintentar</a>
+        </main>
+    </body>
+</html>

@@ -13,6 +13,8 @@ import { dataChangesInterceptor, errorInterceptor, GlobalErrorHandler } from "@a
 import { AuthService, authInterceptor, SESSION_LIFECYCLE } from "@app/core/auth";
 import { IdlePing, connectionInterceptor } from "@app/core/connection";
 import { clearChunkReloadMark, reloadOnMissingChunk } from "@app/core/install/chunk-reload";
+import { InstallService } from "@app/core/install/install.service";
+import { registerServiceWorker } from "@app/core/install/register-service-worker";
 import { ScrollRestoration } from "@app/core/scroll/scroll-restoration";
 import { PreferencesLifecycle } from "@app/core/preferences";
 import { ThemeService } from "@app/core/theme";
@@ -43,6 +45,11 @@ export const appConfig: ApplicationConfig = {
         provideAppInitializer(() => {
             inject(IdlePing);
         }),
+        // Desde el arranque: el navegador emite beforeinstallprompt una sola vez, antes de que exista el menú.
+        provideAppInitializer(() => {
+            inject(InstallService);
+        }),
+        provideAppInitializer(registerServiceWorker),
         provideAppInitializer(clearChunkReloadMark),
         // Sin devolver la promesa: con el servidor dormido la restauración tarda y la pantalla de espera debe pintarse.
         provideAppInitializer(() => {
