@@ -79,6 +79,17 @@ import { ThemeChoiceComponent } from "./theme-choice.component";
                     </a>
                     <a
                         [class]="linkClass"
+                        routerLink="/novedades"
+                        [attr.aria-current]="current().ids.has('news') ? 'page' : null"
+                        (click)="open.set(false)"
+                    >
+                        <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true"
+                            >campaign</span
+                        >
+                        {{ texts.news }}
+                    </a>
+                    <a
+                        [class]="linkClass"
                         [routerLink]="feedbackLink"
                         [relativeTo]="null"
                         queryParamsHandling="preserve"

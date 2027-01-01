@@ -160,6 +160,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
         zone: "cuenta",
         sheet: true,
     },
+    { id: "news", path: "novedades", label: "Novedades", icon: "campaign", zone: "cuenta", sheet: true },
     {
         id: "feedback",
         path: "comentario",

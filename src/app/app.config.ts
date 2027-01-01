@@ -17,9 +17,17 @@ import { InstallService } from "@app/core/install/install.service";
 import { registerServiceWorker } from "@app/core/install/register-service-worker";
 import { ScrollRestoration } from "@app/core/scroll/scroll-restoration";
 import { PreferencesLifecycle } from "@app/core/preferences";
+import { NEWS_NOTICE_LOADER } from "@app/core/release-notes/news-notice-loader";
 import { ThemeService } from "@app/core/theme";
 
 export const API_INTERCEPTORS = [authInterceptor, connectionInterceptor, dataChangesInterceptor, errorInterceptor];
+
+const loadNewsNotice = () =>
+    Promise.all([
+        import("@app/features/news/news-modal.routes"),
+        import("@app/shared/modal/modal-route-host.component"),
+        import("@app/features/news/news-notice-dialog.component"),
+    ]);
 
 export const appConfig: ApplicationConfig = {
     providers: [
@@ -36,6 +44,7 @@ export const appConfig: ApplicationConfig = {
         ),
         provideHttpClient(withInterceptors(API_INTERCEPTORS)),
         { provide: SESSION_LIFECYCLE, multi: true, useExisting: PreferencesLifecycle },
+        { provide: NEWS_NOTICE_LOADER, useValue: loadNewsNotice },
         provideAppInitializer(() => {
             inject(ThemeService);
         }),

@@ -1552,6 +1552,114 @@ export interface paths {
         patch: operations["updateFeedbackStatus"];
         trace?: never;
     };
+    "/novedades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Historial de novedades publicadas
+         * @description Todas las publicadas, con o sin aviso y también las anteriores a la cuenta, por `date` (la más reciente primero; `order=asc` invierte). Los borradores no aparecen. Cada entrada se identifica por su fecha; no hay número de versión.
+         */
+        get: operations["listReleaseNotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/novedades/pendientes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Novedades que aún no se han visto
+         * @description Publicadas con aviso cuya primera publicación es posterior a la creación de la cuenta y a la última marca. `data` trae 10 como máximo, la fecha más reciente primero; `through` es la primera publicación más reciente de todas las pendientes (o `null`) y es lo que se envía a `PUT /novedades/vista`.
+         */
+        get: operations["listPendingReleaseNotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/novedades/vista": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Marcar las novedades como vistas
+         * @description Guarda en la cuenta el mayor entre la marca actual y `through` (instante ISO 8601 en UTC, no futuro): repetir o enviar uno anterior no retrocede. No consume el cupo diario de escrituras.
+         */
+        put: operations["markReleaseNotesSeen"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/novedades/gestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar borradores y publicadas (administrador del sistema)
+         * @description Por `date`, la más reciente primero (`order=asc` invierte). `estado` filtra.
+         */
+        get: operations["listManagedReleaseNotes"];
+        put?: never;
+        /**
+         * Dar de alta una novedad (administrador del sistema)
+         * @description Nace en `DRAFT`; `announce` es `true` si se omite. Hay como máximo una novedad por fecha (409 `date_taken`).
+         */
+        post: operations["createReleaseNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/novedades/gestion/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Borrar un borrador (administrador del sistema)
+         * @description Solo borradores: una publicada responde 409 y primero se retira.
+         */
+        delete: operations["deleteReleaseNote"];
+        options?: never;
+        head?: never;
+        /**
+         * Corregir, publicar o retirar una novedad (administrador del sistema)
+         * @description Al menos un campo. `status` admite `PUBLISHED` y `DRAFT` (retirar). La primera publicación fija `firstPublishedAt`, que no cambia; después, cambiar `announce` responde 409. Corregir o republicar no vuelve a avisar. Sin cambios efectivos no escribe.
+         */
+        patch: operations["updateReleaseNote"];
+        trace?: never;
+    };
     "/limites": {
         parameters: {
             query?: never;
@@ -3821,6 +3929,66 @@ export interface components {
         UpdateFeedbackStatusRequest: {
             /** @enum {string} */
             status: "NEW" | "READ" | "RESOLVED";
+        };
+        ReleaseNote: {
+            /** Format: date */
+            date: string;
+            text: string;
+        };
+        ReleaseNotePage: {
+            data: components["schemas"]["ReleaseNote"][];
+            page: number;
+            limit: number;
+            total: number;
+            totalPages: number;
+        };
+        PendingReleaseNotes: {
+            data: components["schemas"]["ReleaseNote"][];
+            /** Format: date-time */
+            through: string | null;
+        };
+        ManagedReleaseNote: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            date: string;
+            text: string;
+            /** @enum {string} */
+            status: "DRAFT" | "PUBLISHED";
+            announce: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            firstPublishedAt: string | null;
+        };
+        ManagedReleaseNotePage: {
+            data: components["schemas"]["ManagedReleaseNote"][];
+            page: number;
+            limit: number;
+            total: number;
+            totalPages: number;
+        };
+        MarkReleaseNotesSeenRequest: {
+            /** Format: date-time */
+            through: string;
+        };
+        CreateReleaseNoteRequest: {
+            /** Format: date */
+            date: string;
+            /** @description Texto plano: CRLF pasa a LF y se recorta; después mide de 1 a 4000 caracteres. Admite salto de línea y tabulador; cualquier otro carácter de control responde 400. El servidor no interpreta ni convierte HTML o Markdown. */
+            text: string;
+            announce?: boolean;
+        };
+        UpdateReleaseNoteRequest: {
+            /** Format: date */
+            date?: string;
+            /** @description Texto plano: CRLF pasa a LF y se recorta; después mide de 1 a 4000 caracteres. Admite salto de línea y tabulador; cualquier otro carácter de control responde 400. El servidor no interpreta ni convierte HTML o Markdown. */
+            text?: string;
+            announce?: boolean;
+            /** @enum {string} */
+            status?: "DRAFT" | "PUBLISHED";
         };
         UserLimits: {
             writes: {
@@ -6524,7 +6692,7 @@ export interface components {
                      * @description Causa del 422 en las escrituras de gastos, en la asignación de categoría y en los flujos de la cuenta; en el 409 del borrado de cuenta y en los de categorías, qué lo impide.
                      * @enum {string}
                      */
-                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "category_archived" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "password_required_to_unlink" | "mail_disabled" | "email_unchanged" | "last_system_admin" | "last_group_admin" | "name_taken" | "name_archived" | "category_protected" | "category_in_use" | "advances_exceed_total" | "debts_exceed_total" | "amount_below_collected" | "limit_reached" | "write_quota_exceeded";
+                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "category_archived" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "password_required_to_unlink" | "mail_disabled" | "email_unchanged" | "last_system_admin" | "last_group_admin" | "name_taken" | "name_archived" | "category_protected" | "category_in_use" | "advances_exceed_total" | "debts_exceed_total" | "amount_below_collected" | "date_taken" | "published" | "announce_locked" | "limit_reached" | "write_quota_exceeded";
                 }[];
             };
         };
@@ -10672,6 +10840,236 @@ export interface operations {
             405: components["responses"]["MethodNotAllowed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listReleaseNotes: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Dirección del ordenamiento: ASC o DESC. */
+                order?: "ASC" | "DESC" | "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de novedades */
+            200: {
+                headers: {
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseNotePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listPendingReleaseNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Novedades pendientes */
+            200: {
+                headers: {
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingReleaseNotes"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    markReleaseNotesSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkReleaseNotesSeenRequest"];
+            };
+        };
+        responses: {
+            /** @description Marca guardada */
+            204: {
+                headers: {
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listManagedReleaseNotes: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Dirección del ordenamiento: ASC o DESC. */
+                order?: "ASC" | "DESC" | "asc" | "desc";
+                estado?: "DRAFT" | "PUBLISHED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de gestión */
+            200: {
+                headers: {
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedReleaseNotePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createReleaseNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReleaseNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Borrador creado */
+            201: {
+                headers: {
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedReleaseNote"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteReleaseNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Borrador borrado */
+            204: {
+                headers: {
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateReleaseNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReleaseNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Novedad actualizada */
+            200: {
+                headers: {
+                    /** @description Siempre no-store. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedReleaseNote"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
     };

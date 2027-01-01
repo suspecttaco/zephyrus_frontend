@@ -13,6 +13,7 @@ import { ActivatedRoute, NavigationEnd, Router, RouterOutlet, type ActivatedRout
 import { AuthService } from "@app/core/auth";
 import { ActiveGroup } from "@app/core/groups";
 import { NoticeWatcher, UnreadCountService } from "@app/core/notifications";
+import { ReleaseNotesNotice } from "@app/core/release-notes/release-notes-notice.service";
 import { EmailChangeBannerComponent } from "@app/shared/account/email-change-banner.component";
 import { filter } from "rxjs";
 import { AppHeaderComponent } from "./app-header.component";
@@ -121,6 +122,11 @@ export class ShellComponent {
         });
 
         inject(ActiveGroup).load();
+        const news = inject(ReleaseNotesNotice);
+        void news.check();
+        destroyed.onDestroy(() => {
+            news.cancel();
+        });
         const watcher = inject(NoticeWatcher);
         watcher.start();
         void this.unread.refresh({ reason: "manual" });

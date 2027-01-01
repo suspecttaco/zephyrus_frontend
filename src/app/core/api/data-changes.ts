@@ -3,7 +3,7 @@ import { signal } from "@angular/core";
 import { tap } from "rxjs";
 
 // No cambian ningún dato con tope ni gastan cupo.
-const IGNORED = /\/auth\/|\/simular$|\/notificaciones\//;
+const IGNORED = /\/auth\/|\/simular$|\/notificaciones\/|\/novedades\/vista$/;
 
 const changes = signal(0);
 

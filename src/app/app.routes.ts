@@ -92,6 +92,11 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/feedback/feedback-modal.routes"),
             },
             {
+                path: "aviso",
+                outlet: "modal",
+                loadChildren: () => import("@app/features/news/news-modal.routes"),
+            },
+            {
                 path: "instalar",
                 outlet: "modal",
                 loadChildren: () => import("@app/features/install/install-modal.routes"),
@@ -202,6 +207,10 @@ export const routes: Routes = [
             {
                 path: "listas",
                 loadChildren: () => import("@app/features/shopping-lists/shopping.routes"),
+            },
+            {
+                path: "novedades",
+                loadChildren: () => import("@app/features/news/news.routes"),
             },
             {
                 path: "administracion",

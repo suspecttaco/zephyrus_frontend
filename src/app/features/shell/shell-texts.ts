@@ -23,6 +23,7 @@ export const SHELL_TEXTS = {
     notifications: "Notificaciones",
     profile: "Perfil",
     sendFeedback: "Enviar comentario",
+    news: "Novedades",
     installApp: "Instalar la app",
     profileAndPreferences: "Mi perfil y preferencias",
     userMenu: "Menú de cuenta",
