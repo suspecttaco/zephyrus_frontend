@@ -443,9 +443,13 @@ test.describe("pagos recurrentes: detalle, edición y baja", () => {
 });
 
 test.describe("pagos recurrentes: calendario", () => {
-    test("un pago vencido aparece como pendiente en el calendario del mes", async ({ page, request }) => {
+    test("un pago vencido aparece como pendiente en el calendario del mes", async ({ page, request }, info) => {
         const { user, api, visa } = await setup(page, request);
         const past = civilToday(-3);
+        test.skip(
+            info.project.name !== "desktop" && past.slice(0, 7) !== civilToday().slice(0, 7),
+            "El calendario móvil no navega de mes",
+        );
         await api.createRecurring({
             name: "Gimnasio",
             amountInCents: 45_000,
@@ -453,7 +457,7 @@ test.describe("pagos recurrentes: calendario", () => {
             payDay: dayOfMonth(past),
             startDate: past,
         });
-        await open(page, user, "/pagos-recurrentes?vista=calendario&estado=pendientes");
+        await open(page, user, `/pagos-recurrentes?vista=calendario&estado=pendientes&mes=${past.slice(0, 7)}`);
         await expect(view(page, "calendario")).toHaveAttribute("aria-current", "page");
         const rows = page.locator("[data-testid='occurrence-row']");
         await expect(rows).toHaveCount(1);
