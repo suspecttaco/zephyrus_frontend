@@ -1,6 +1,8 @@
 import { availableInCentsOf, type ApiError, type components } from "@app/core/api";
-import { decimalSeparator, formatLocale, formatMoney, parseMoney, type BadgeTone } from "@app/shared";
+import { decimalSeparator, formatLocale, formatMoney, parseMoney, type BadgeTone, formatRate } from "@app/shared";
 import { LI_LIMITS, LI_TEXTS } from "./loans-investments-texts";
+
+export { formatRate };
 
 export type Loan = components["schemas"]["Loan"];
 export type LoanPage = components["schemas"]["LoanPage"];
@@ -218,17 +220,6 @@ export function parseRate(text: string, locale: string = formatLocale()): RatePa
 
 export function rateToBody(centi: number): number {
     return centi / 100;
-}
-
-const rateFormats = new Map<string, Intl.NumberFormat>();
-
-export function formatRate(value: number, locale: string = formatLocale()): string {
-    let format = rateFormats.get(locale);
-    if (!format) {
-        format = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-        rateFormats.set(locale, format);
-    }
-    return format.format(value);
 }
 
 export interface InvestmentDraft {
