@@ -168,6 +168,7 @@ test.describe("renovación", () => {
                 pathname === "/api/v1/health" ||
                 pathname.startsWith("/api/v1/auth/") ||
                 pathname.startsWith("/api/v1/grupohogares") ||
+                pathname.startsWith("/api/v1/novedades") ||
                 served >= 3
             ) {
                 await route.fallback();
@@ -187,6 +188,7 @@ test.describe("renovación", () => {
                 pathname !== "/api/v1/health" &&
                 !pathname.startsWith("/api/v1/auth/") &&
                 !pathname.startsWith("/api/v1/grupohogares") &&
+                !pathname.startsWith("/api/v1/novedades") &&
                 pathname.startsWith("/api/v1/")
             ) {
                 completed.add(pathname);
