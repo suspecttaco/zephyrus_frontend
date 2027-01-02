@@ -90,7 +90,7 @@ describe("NotificationMutations.markRead", () => {
         expect(unread.refresh).toHaveBeenCalledTimes(1);
     });
 
-    it("un 403 revierte el aviso y el contador y muestra el mensaje del lector", async () => {
+    it("un 403 revierte el aviso y el contador y muestra el mensaje del catálogo", async () => {
         const { mutations, changes, http, toasts, unread } = setup();
         const pending = mutations.markRead(ID);
         const { body, init } = failure(403, "forbidden");
@@ -98,9 +98,7 @@ describe("NotificationMutations.markRead", () => {
         await expect(pending).resolves.toBe("denied");
         expect(changes.at(-1)).toEqual({ kind: "unread", id: ID });
         expect(unread.count()).toBe(3);
-        expect(toasts().map((t) => [t.variant, t.message])).toEqual([
-            ["error", "Con tu rol de lector puedes ver tus avisos, pero no marcarlos como leídos."],
-        ]);
+        expect(toasts().map((t) => [t.variant, t.message])).toEqual([["error", "No tienes permiso para hacer esto."]]);
     });
 
     it("un 500 revierte y muestra el mensaje traducido del catálogo", async () => {
@@ -186,13 +184,13 @@ describe("NotificationMutations.markAll", () => {
         expect(mutations.markingAll()).toBe(false);
     });
 
-    it("un 403 muestra la nota del lector", async () => {
+    it("un 403 al marcar todas muestra el mensaje del catálogo", async () => {
         const { mutations, http, toasts } = setup(3);
         const pending = mutations.markAll();
         const { body, init } = failure(403, "forbidden");
         http.expectOne(`${URL}/leidas`).flush(body, init);
         await expect(pending).resolves.toBe("denied");
-        expect(toasts()[0]?.message).toBe("Con tu rol de lector puedes ver tus avisos, pero no marcarlos como leídos.");
+        expect(toasts()[0]?.message).toBe("No tienes permiso para hacer esto.");
     });
 
     it("un 429 muestra el mensaje del catálogo y no reintenta", async () => {

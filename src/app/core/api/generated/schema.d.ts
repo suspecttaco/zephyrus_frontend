@@ -4944,7 +4944,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        NotificationType: "SETTLEMENT_CREATED" | "SETTLEMENT_NOTIFIED" | "SETTLEMENT_PAYMENT_DECLARED" | "SETTLEMENT_PAYMENT_REJECTED" | "SETTLEMENT_VERIFIED" | "SETTLEMENT_CANCELLED" | "CARD_CUTOFF_REMINDER" | "HOUSEHOLD_DEBT_CREATED" | "HOUSEHOLD_DEBT_COLLECTED" | "HOUSEHOLD_DEBT_DISPUTED" | "HOUSEHOLD_DEBT_DISPUTE_WITHDRAWN" | "HOUSEHOLD_DEBT_DISPUTE_RESOLVED" | "HOUSEHOLD_DEBT_CANCELLED" | "HOUSEHOLD_DEBT_SETTLED" | "CARD_PAYMENT_REMINDER" | "INSTALLMENT_CHARGE_REMINDER" | "RECURRING_PAYMENT_REMINDER" | "DEBT_PAYMENT_REMINDER" | "DEBT_COLLECTION_REMINDER";
+        NotificationType: "SETTLEMENT_CREATED" | "SETTLEMENT_NOTIFIED" | "SETTLEMENT_PAYMENT_DECLARED" | "SETTLEMENT_PAYMENT_REJECTED" | "SETTLEMENT_VERIFIED" | "SETTLEMENT_CANCELLED" | "CARD_CUTOFF_REMINDER" | "HOUSEHOLD_DEBT_CREATED" | "HOUSEHOLD_DEBT_COLLECTED" | "HOUSEHOLD_DEBT_DISPUTED" | "HOUSEHOLD_DEBT_DISPUTE_WITHDRAWN" | "HOUSEHOLD_DEBT_DISPUTE_RESOLVED" | "HOUSEHOLD_DEBT_CANCELLED" | "HOUSEHOLD_DEBT_SETTLED" | "CARD_PAYMENT_REMINDER" | "INSTALLMENT_CHARGE_REMINDER" | "RECURRING_PAYMENT_REMINDER" | "DEBT_PAYMENT_REMINDER" | "DEBT_COLLECTION_REMINDER" | "RELEASE_NOTE";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -4953,7 +4953,7 @@ export interface components {
             message: string;
             /**
              * Format: uuid
-             * @description null en los avisos de corte de tarjeta.
+             * @description null en los avisos de corte de tarjeta y en RELEASE_NOTE.
              */
             settlementId: string | null;
             /**
@@ -4996,8 +4996,8 @@ export interface components {
              * @description Deuda personal del aviso DEBT_COLLECTION_REMINDER; null en los demás tipos.
              */
             personalDebtId: string | null;
-            /** @description Monto en centavos. */
-            amountInCents: number;
+            /** @description Monto en centavos; solo es null en RELEASE_NOTE. */
+            amountInCents: number | null;
             read: boolean;
             /** Format: date-time */
             readAt: string | null;
@@ -13625,7 +13625,7 @@ export interface operations {
                 /** @description true: solo las leídas; false: solo las no leídas. */
                 leida?: "true" | "false";
                 /** @description Tipo (del catálogo del recurso). */
-                tipo?: "SETTLEMENT_CREATED" | "SETTLEMENT_NOTIFIED" | "SETTLEMENT_PAYMENT_DECLARED" | "SETTLEMENT_PAYMENT_REJECTED" | "SETTLEMENT_VERIFIED" | "SETTLEMENT_CANCELLED" | "CARD_CUTOFF_REMINDER" | "HOUSEHOLD_DEBT_CREATED" | "HOUSEHOLD_DEBT_COLLECTED" | "HOUSEHOLD_DEBT_DISPUTED" | "HOUSEHOLD_DEBT_DISPUTE_WITHDRAWN" | "HOUSEHOLD_DEBT_DISPUTE_RESOLVED" | "HOUSEHOLD_DEBT_CANCELLED" | "HOUSEHOLD_DEBT_SETTLED" | "CARD_PAYMENT_REMINDER" | "INSTALLMENT_CHARGE_REMINDER" | "RECURRING_PAYMENT_REMINDER" | "DEBT_PAYMENT_REMINDER" | "DEBT_COLLECTION_REMINDER";
+                tipo?: "SETTLEMENT_CREATED" | "SETTLEMENT_NOTIFIED" | "SETTLEMENT_PAYMENT_DECLARED" | "SETTLEMENT_PAYMENT_REJECTED" | "SETTLEMENT_VERIFIED" | "SETTLEMENT_CANCELLED" | "CARD_CUTOFF_REMINDER" | "HOUSEHOLD_DEBT_CREATED" | "HOUSEHOLD_DEBT_COLLECTED" | "HOUSEHOLD_DEBT_DISPUTED" | "HOUSEHOLD_DEBT_DISPUTE_WITHDRAWN" | "HOUSEHOLD_DEBT_DISPUTE_RESOLVED" | "HOUSEHOLD_DEBT_CANCELLED" | "HOUSEHOLD_DEBT_SETTLED" | "CARD_PAYMENT_REMINDER" | "INSTALLMENT_CHARGE_REMINDER" | "RECURRING_PAYMENT_REMINDER" | "DEBT_PAYMENT_REMINDER" | "DEBT_COLLECTION_REMINDER" | "RELEASE_NOTE";
             };
             header?: never;
             path?: never;
@@ -13737,7 +13737,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             405: components["responses"]["MethodNotAllowed"];
             413: components["responses"]["PayloadTooLarge"];
@@ -13772,7 +13771,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             405: components["responses"]["MethodNotAllowed"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];

@@ -1,6 +1,8 @@
 import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
+import { signal } from "@angular/core";
+import { ReleaseNotesNotice } from "@app/core/release-notes/release-notes-notice.service";
 import { ToastService } from "@app/shared";
 import { Subject } from "rxjs";
 import { NoticeWatcher } from "./notice-watcher.service";
@@ -11,11 +13,13 @@ const URL = "/api/v1/notificaciones";
 
 function setup() {
     const refreshed$ = new Subject<UnreadRefreshed>();
+    const noticeOpen = signal(false);
     TestBed.configureTestingModule({
         providers: [
             provideHttpClient(),
             provideHttpClientTesting(),
             { provide: UnreadCountService, useValue: { refreshed$ } },
+            { provide: ReleaseNotesNotice, useValue: { open: noticeOpen } },
         ],
     });
     const watcher = TestBed.inject(NoticeWatcher);
@@ -26,7 +30,7 @@ function setup() {
         refreshed$.next({ count, previous, reason: "poll" });
     };
     const shown = () => toast.toasts().map(({ variant, message }) => ({ variant, message }));
-    return { watcher, http, emit, shown };
+    return { watcher, http, emit, shown, noticeOpen };
 }
 
 const listRequests = (http: HttpTestingController) => http.match((r) => r.url === URL);
@@ -145,5 +149,48 @@ describe("NoticeWatcher", () => {
         watcher.stop();
         emit(2, 0);
         expect(listRequests(http)).toHaveLength(0);
+    });
+
+    describe("novedades frente al aviso en pantalla (R24)", () => {
+        const release = () => notification("RELEASE_NOTE");
+
+        it("la primera respuesta no avisa de la novedad", () => {
+            const { http, emit, shown } = setup();
+            emit(1, null);
+            listRequests(http)[0]?.flush(notificationPage([release()]));
+            expect(shown()).toEqual([]);
+        });
+
+        it("con el aviso abierto no hay toast de la novedad, pero sí cuenta entre los nuevos", () => {
+            const { http, emit, shown, watcher, noticeOpen } = setup();
+            emit(0, null);
+            noticeOpen.set(true);
+            emit(1, 0);
+            listRequests(http)[0]?.flush(notificationPage([release()]));
+            expect(shown()).toEqual([]);
+            expect(watcher.newSince()).toBe(1);
+        });
+
+        it("con el aviso cerrado se comporta como cualquier aviso", () => {
+            const { http, emit, shown } = setup();
+            emit(0, null);
+            emit(1, 0);
+            listRequests(http)[0]?.flush(notificationPage([release()]));
+            expect(shown()).toEqual([{ variant: "info", message: "Hay novedades en la app. Toca para verlas." }]);
+        });
+
+        it("los demás tipos no cambian y la novedad no cuenta para el resumen", () => {
+            const { http, emit, shown, watcher, noticeOpen } = setup();
+            emit(0, null);
+            noticeOpen.set(true);
+            emit(4, 0);
+            listRequests(http)[0]?.flush(notificationPage([release(), ...manyNotifications(3)]));
+            expect(shown().map((toast) => toast.message)).toEqual([
+                "Aviso de deuda número 3.",
+                "Aviso de deuda número 2.",
+                "Aviso de deuda número 1.",
+            ]);
+            expect(watcher.newSince()).toBe(4);
+        });
     });
 });

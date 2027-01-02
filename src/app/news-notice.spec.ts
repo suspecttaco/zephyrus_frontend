@@ -8,6 +8,7 @@ import { RouterTestingHarness } from "@angular/router/testing";
 import { routes } from "@app/app.routes";
 import { errorInterceptor } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
+import { ReleaseNotesNotice } from "@app/core/release-notes/release-notes-notice.service";
 import { ShellComponent } from "@app/features/shell/shell.component";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { USER } from "@app/shared/account/account-testing";
@@ -155,6 +156,19 @@ describe("aviso de novedades al entrar", () => {
             expect(router.url).toBe("/novedades");
         });
         expect(marked()).toHaveLength(1);
+    });
+
+    it("declara el aviso abierto mientras el diálogo está montado y cerrarlo no marca notificaciones (R24, R25)", async () => {
+        const { deliver, closed, marked, http } = await open();
+        const notices = TestBed.inject(ReleaseNotesNotice);
+        expect(notices.open()).toBe(false);
+        await deliver();
+        expect(notices.open()).toBe(true);
+        button("Entendido").click();
+        await closed();
+        expect(notices.open()).toBe(false);
+        expect(marked()).toHaveLength(1);
+        http.expectNone((request) => request.url.includes("/notificaciones/") && request.method === "PATCH");
     });
 
     it("si la sesión terminó no marca (R4)", async () => {

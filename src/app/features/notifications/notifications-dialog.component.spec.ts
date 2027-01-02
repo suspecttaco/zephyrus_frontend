@@ -375,15 +375,13 @@ describe("NotificationsDialogComponent", () => {
         expect(env.toasts()[0]?.[0]).toBe("error");
     });
 
-    it("con rol de lector la bandeja es de solo lectura, con la nota y sin botones de marcar", async () => {
-        const env = await setup({ role: "READER" });
+    it("con rol de lector también se marca, una o todas, y no hay nota (R23)", async () => {
+        const env = await setup({ role: "READER", count: 2 });
         await answer(env, notificationPage(THREE));
-        expect(rows(env)).toHaveLength(3);
-        expect(env.root.querySelector("[data-testid='mark-read']")).toBeNull();
-        expect(env.root.querySelector("[data-testid='mark-all']")).toBeNull();
-        expect(text(query(env.root, "[data-testid='read-only-note']"))).toBe(
-            "Con tu rol de lector puedes ver tus avisos, pero no marcarlos como leídos.",
-        );
+        expect(env.root.querySelectorAll("[data-testid='mark-read']").length).toBeGreaterThan(0);
+        expect(env.root.querySelector("[data-testid='mark-all']")).not.toBeNull();
+        expect(env.root.querySelector("[data-testid='read-only-note']")).toBeNull();
+        expect(env.root.textContent).not.toContain("Con tu rol de lector");
     });
 
     it("muestra el nombre del hogar solo con dos o más hogares y no en los avisos sin hogar", async () => {

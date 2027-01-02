@@ -55,7 +55,9 @@ export class NewsNoticeDialogComponent {
             queueMicrotask(() => void this.session.complete());
             return;
         }
+        notices.setOpen(true);
         inject(DestroyRef).onDestroy(() => {
+            notices.setOpen(false);
             notices.markSeen(notice);
         });
     }

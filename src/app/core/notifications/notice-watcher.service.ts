@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from "@angular/core";
+import { ReleaseNotesNotice } from "@app/core/release-notes/release-notes-notice.service";
 import { ToastService } from "@app/shared";
 import type { Subscription } from "rxjs";
 import { NOTIFICATION_TEXTS } from "./notification-texts";
@@ -13,6 +14,7 @@ export class NoticeWatcher {
     private readonly api = inject(NotificationsApi);
     private readonly unread = inject(UnreadCountService);
     private readonly toast = inject(ToastService);
+    private readonly releaseNotes = inject(ReleaseNotesNotice);
     private readonly seen = new Set<string>();
     private seeded = false;
     private subscription: Subscription | null = null;
@@ -66,11 +68,15 @@ export class NoticeWatcher {
                     return;
                 }
                 this.newSince.update((current) => current + fresh.length);
-                if (fresh.length >= NOTICE_SUMMARY_FROM) {
-                    this.toast.show({ variant: "info", message: NOTIFICATION_TEXTS.manyNew(fresh.length) });
+                // Con el aviso de novedades en pantalla, su notificación no añade nada encima.
+                const audible = this.releaseNotes.open()
+                    ? fresh.filter((notification) => notification.type !== "RELEASE_NOTE")
+                    : fresh;
+                if (audible.length >= NOTICE_SUMMARY_FROM) {
+                    this.toast.show({ variant: "info", message: NOTIFICATION_TEXTS.manyNew(audible.length) });
                     return;
                 }
-                for (const notification of fresh) {
+                for (const notification of audible) {
                     this.toast.show({
                         variant: metaOf(notification.type).toast,
                         message: truncateForToast(notification.message),

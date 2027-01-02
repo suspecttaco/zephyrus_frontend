@@ -20,7 +20,6 @@ export const NOTIFICATION_TEXTS = {
     empty: "No hay notificaciones en esta vista.",
     reloadFailed: "No se pudo actualizar la lista. Mostramos los avisos que ya tenías.",
     retry: "Reintentar",
-    readerNote: "Con tu rol de lector puedes ver tus avisos, pero no marcarlos como leídos.",
     markedAll: (updated: number) =>
         updated === 0
             ? "No había avisos sin leer."

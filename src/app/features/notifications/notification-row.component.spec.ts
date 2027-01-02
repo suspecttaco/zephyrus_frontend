@@ -30,6 +30,7 @@ async function setup(markRead: () => Promise<string> = () => Promise.resolve("ok
                 { path: "liquidaciones/:id", component: StubComponent },
                 { path: "deudas/:id", component: StubComponent },
                 { path: "cuentas/:id", component: StubComponent },
+                { path: "novedades", component: StubComponent },
             ]),
             { provide: NotificationMutations, useValue: mutations },
             { provide: NOW, useValue: () => new Date("2026-12-15T18:00:00Z") },
@@ -113,6 +114,27 @@ describe("NotificationRowComponent", () => {
         const button = query(env.root, "[data-testid=mark-read]");
         expect(button.classList.contains("relative")).toBe(true);
         expect(button.classList.contains("z-10")).toBe(true);
+    });
+
+    it("la novedad se titula «Novedades», enlaza al historial sin parámetros y al abrirla se marca (R20, R21)", async () => {
+        const { root, update, mutations, router, harness } = await setup();
+        update((host) => {
+            host.item.set(notification("RELEASE_NOTE"));
+        });
+        const link = query(root, "[data-testid='notification-link']");
+        expect(link.textContent.trim()).toBe("Novedades");
+        expect(link.getAttribute("href")).toBe("/novedades");
+        expect(query(root, "[data-testid=notification] .material-symbols-outlined").textContent.trim()).toBe(
+            "campaign",
+        );
+        expect(query(root, "[data-testid=message]").textContent.trim()).toBe(
+            "Hay novedades en la app. Toca para verlas.",
+        );
+        expect(root.textContent).not.toContain("$");
+        link.click();
+        await harness.fixture.whenStable();
+        expect(router.url).toBe("/novedades");
+        expect(mutations.markRead).toHaveBeenCalledWith(notification("RELEASE_NOTE").id, { silent: true });
     });
 
     it("sin el id esperado se muestra sin enlace", async () => {

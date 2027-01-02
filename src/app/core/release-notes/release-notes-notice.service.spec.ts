@@ -65,6 +65,15 @@ afterEach(() => {
 });
 
 describe("ReleaseNotesNotice", () => {
+    it("está abierto solo mientras el diálogo lo declara (R24)", async () => {
+        const { notices } = await setup();
+        expect(notices.open()).toBe(false);
+        notices.setOpen(true);
+        expect(notices.open()).toBe(true);
+        notices.setOpen(false);
+        expect(notices.open()).toBe(false);
+    });
+
     it("con pendientes abre el modal conservando la consulta y guarda la lista (R1, R2)", async () => {
         const { run, router, notices, load } = await setup();
         await run();

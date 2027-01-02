@@ -1,6 +1,6 @@
 import { Dialog } from "@angular/cdk/dialog";
 import { DOCUMENT } from "@angular/common";
-import { Injectable, inject } from "@angular/core";
+import { Injectable, inject, signal } from "@angular/core";
 import { NavigationCancel, NavigationEnd, NavigationError, Router } from "@angular/router";
 import { AuthService } from "@app/core/auth";
 import { filter, firstValueFrom } from "rxjs";
@@ -36,6 +36,14 @@ export class ReleaseNotesNotice {
     private readonly load = inject(NEWS_NOTICE_LOADER);
     private notice: PendingNotice | null = null;
     private entry = 0;
+    private readonly shown = signal(false);
+
+    // Lo fija el diálogo mientras está montado.
+    readonly open = this.shown.asReadonly();
+
+    setOpen(open: boolean): void {
+        this.shown.set(open);
+    }
 
     async check(): Promise<void> {
         const entry = ++this.entry;

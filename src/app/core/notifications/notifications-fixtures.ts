@@ -27,6 +27,7 @@ const MESSAGES: Record<NotificationType, string> = {
     RECURRING_PAYMENT_REMINDER: "Tu renta se cobra en 2 días.",
     DEBT_PAYMENT_REMINDER: "Tienes una deuda del hogar que vence mañana.",
     DEBT_COLLECTION_REMINDER: "Luis te debe $300.00 y vence mañana.",
+    RELEASE_NOTE: "Hay novedades en la app. Toca para verlas.",
 };
 
 export const NOTIFICATION_TYPE_LIST = Object.keys(MESSAGES) as NotificationType[];
@@ -36,7 +37,8 @@ export function notification(type: NotificationType, patch: Partial<AppNotificat
     const debt = type.startsWith("HOUSEHOLD_DEBT_");
     const card = ["CARD_CUTOFF_REMINDER", "CARD_PAYMENT_REMINDER", "INSTALLMENT_CHARGE_REMINDER"].includes(type);
     const recurring = type === "RECURRING_PAYMENT_REMINDER";
-    const ownReminder = card || recurring || type === "DEBT_COLLECTION_REMINDER";
+    const release = type === "RELEASE_NOTE";
+    const ownReminder = release || card || recurring || type === "DEBT_COLLECTION_REMINDER";
     const index = NOTIFICATION_TYPE_LIST.indexOf(type);
     return {
         id: `99999999-9999-4999-8999-9999999999${String(index).padStart(2, "0")}`,
@@ -51,7 +53,7 @@ export function notification(type: NotificationType, patch: Partial<AppNotificat
         householdDebtId: debt || type === "DEBT_PAYMENT_REMINDER" ? DEBT_ID : null,
         recurringPaymentId: recurring ? RECURRING_ID : null,
         personalDebtId: type === "DEBT_COLLECTION_REMINDER" ? PERSONAL_DEBT_ID : null,
-        amountInCents: 30_000,
+        amountInCents: release ? null : 30_000,
         read: false,
         readAt: null,
         createdAt: "2026-12-15T20:20:00.000Z",

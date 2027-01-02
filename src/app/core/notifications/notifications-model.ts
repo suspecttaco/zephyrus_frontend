@@ -59,6 +59,7 @@ export const NOTIFICATION_TYPE_META: Record<NotificationType, NotificationMeta> 
     },
     DEBT_PAYMENT_REMINDER: { title: "Deuda por pagar", icon: "event_busy", tone: "warning", toast: "warning" },
     DEBT_COLLECTION_REMINDER: { title: "Deuda por cobrar", icon: "request_quote", tone: "info", toast: "info" },
+    RELEASE_NOTE: { title: "Novedades", icon: "campaign", tone: "info", toast: "info" },
 };
 
 export const NOTIFICATION_TYPES = Object.keys(NOTIFICATION_TYPE_META) as NotificationType[];
@@ -88,6 +89,9 @@ export interface NotificationTarget {
 export function notificationTarget(notification: AppNotification): NotificationTarget | null {
     const { type, settlementId, householdDebtId, accountId, cutOffDate, recurringPaymentId, personalDebtId } =
         notification;
+    if (type === "RELEASE_NOTE") {
+        return { path: ["/novedades"] };
+    }
     if (type.startsWith("SETTLEMENT_")) {
         return settlementId === null ? null : { path: ["/liquidaciones", settlementId] };
     }
@@ -120,7 +124,7 @@ export function stampOf(createdAt: string, now: Date, timeZone: string | undefin
 }
 
 export function canMarkNotifications(role: GlobalRole | null): boolean {
-    return role !== null && role !== "READER";
+    return role !== null;
 }
 
 export function truncateForToast(message: string, limit = TOAST_MESSAGE_LIMIT): string {

@@ -108,13 +108,6 @@ const LINK = `min-h-11 rounded-full px-gutter-sm font-label text-label-lg text-p
                 }
             </div>
 
-            @if (!canMark()) {
-                <div class="px-gutter-lg pt-gutter-md">
-                    <zx-alert variant="info" icon="visibility" data-testid="read-only-note">{{
-                        texts.readerNote
-                    }}</zx-alert>
-                </div>
-            }
             <div class="grid empty:hidden" aria-live="polite">
                 @if (showNew()) {
                     <div class="zx-pane zx-pane-in-forward">

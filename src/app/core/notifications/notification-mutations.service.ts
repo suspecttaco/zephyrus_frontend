@@ -56,7 +56,7 @@ export class NotificationMutations {
             if (options.silent !== true) {
                 this.toast.show({
                     variant: "error",
-                    message: denied ? NOTIFICATION_TEXTS.readerNote : describeApiError(error),
+                    message: describeApiError(error),
                 });
             }
             return denied ? "denied" : "failed";
@@ -84,7 +84,7 @@ export class NotificationMutations {
             const denied = error instanceof ApiError && error.status === 403;
             this.toast.show({
                 variant: "error",
-                message: denied ? NOTIFICATION_TEXTS.readerNote : describeApiError(error),
+                message: describeApiError(error),
             });
             return denied ? "denied" : "failed";
         } finally {

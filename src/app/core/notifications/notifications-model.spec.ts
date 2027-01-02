@@ -42,12 +42,13 @@ const ENUM_TYPES: NotificationType[] = [
     "RECURRING_PAYMENT_REMINDER",
     "DEBT_PAYMENT_REMINDER",
     "DEBT_COLLECTION_REMINDER",
+    "RELEASE_NOTE",
 ];
 
 describe("NOTIFICATION_TYPE_META", () => {
-    it("cubre exactamente los 19 tipos del enum generado, cada uno con título, icono, tono y variante", () => {
+    it("cubre exactamente los 20 tipos del enum generado, cada uno con título, icono, tono y variante", () => {
         expect([...NOTIFICATION_TYPES].sort()).toEqual([...ENUM_TYPES].sort());
-        expect(NOTIFICATION_TYPE_LIST).toHaveLength(19);
+        expect(NOTIFICATION_TYPE_LIST).toHaveLength(20);
         for (const type of ENUM_TYPES) {
             const meta = NOTIFICATION_TYPE_META[type];
             expect(meta.title.length).toBeGreaterThan(0);
@@ -72,6 +73,10 @@ describe("NOTIFICATION_TYPE_META", () => {
         );
     });
 
+    it("la novedad se titula «Novedades», con el icono de campaña y tono informativo (R20)", () => {
+        expect(metaOf("RELEASE_NOTE")).toEqual({ title: "Novedades", icon: "campaign", tone: "info", toast: "info" });
+    });
+
     it("un tipo nuevo del servidor cae en un título genérico sin romper", () => {
         expect(metaOf("ALGO_NUEVO")).toMatchObject({ title: "Notificaciones", icon: "notifications", toast: "info" });
         expect(metaOf("SETTLEMENT_NOTIFIED").title).toBe("Liquidación pendiente de pago");
@@ -85,6 +90,12 @@ describe("notificationTarget", () => {
 
     it.each(ENUM_TYPES.filter((type) => type.startsWith("HOUSEHOLD_DEBT_")))("%s lleva a la deuda", (type) => {
         expect(notificationTarget(notification(type))).toEqual({ path: ["/deudas", DEBT_ID] });
+    });
+
+    it("la novedad lleva al historial, sin parámetros y sin depender de ningún id (R21, R22)", () => {
+        const release = notification("RELEASE_NOTE");
+        expect(release.amountInCents).toBeNull();
+        expect(notificationTarget(release)).toEqual({ path: ["/novedades"] });
     });
 
     it("el corte de tarjeta lleva a la tarjeta con el corte avisado", () => {
@@ -121,7 +132,7 @@ describe("stampOf", () => {
 
 describe("canMarkNotifications", () => {
     it.each([
-        ["READER", false],
+        ["READER", true],
         ["MEMBER", true],
         ["SYSTEM_ADMIN", true],
         [null, false],
