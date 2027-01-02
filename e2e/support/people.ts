@@ -30,7 +30,16 @@ export interface DebtSeed {
     source: DebtSource;
 }
 
+export interface SeededReceivable {
+    remainingInCents: number;
+    dueNowInCents: number;
+    count: number;
+    byAccount: { accountId: string; accountName: string; remainingInCents: number; count: number }[];
+    debts: { debtId: string; remainingInCents: number }[];
+}
+
 export interface PeopleApiSession {
+    receivable(contactId: string): Promise<SeededReceivable>;
     token: string;
     createPerson(name: string, email?: string): Promise<SeededPerson>;
     tryPerson(
@@ -132,6 +141,13 @@ export async function peopleApi(request: APIRequestContext, user: TestUser): Pro
         },
         async debtRaw(id, suffix = "") {
             return raw(await request.get(`/api/v1/deudas-personales/${id}${suffix}`, { headers }));
+        },
+        async receivable(contactId) {
+            return expect<SeededReceivable>(
+                await request.get(`/api/v1/contactos/${contactId}/por-cobrar`, { headers }),
+                200,
+                "lo cobrable",
+            );
         },
         async summaryTotal() {
             const body = await expect<{ totalRemainingInCents: number }>(
