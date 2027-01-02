@@ -83,7 +83,10 @@ export default tseslint.config(
         processor: angular.processInlineTemplates,
         languageOptions: {
             parserOptions: {
-                projectService: { allowDefaultProject: ["playwright.config.ts"], defaultProject: "e2e/tsconfig.json" },
+                projectService: {
+                    allowDefaultProject: ["playwright.config.ts", "playwright.postgres.config.ts"],
+                    defaultProject: "e2e/tsconfig.json",
+                },
                 tsconfigRootDir: import.meta.dirname,
             },
         },

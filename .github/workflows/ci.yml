@@ -18,7 +18,7 @@ env:
   # Commit publicado del backend contra el que se prueba. Seguir su rama dev pondría este CI
   # en rojo por cambios ajenos al frontend; se sube a mano en la misma feature que sincroniza
   # el contrato (npm run api:generate).
-  BACKEND_REF: e8675b7cf523c101451ce82d540823059f4b265b
+  BACKEND_REF: 031f5c3f2765cd21c8fcdb85129c3ff0eec46674
 
 defaults:
   run:
@@ -227,6 +227,80 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-${{ matrix.project }}-${{ matrix.shard }}
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  e2e-postgres:
+    name: e2e (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Solo un administrador del sistema real gestiona novedades, y el backend en memoria no permite nombrarlo.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: zephyrus_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      E2E_DATABASE_URL: postgres://postgres:ci-only-password@localhost:5432/zephyrus_e2e
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: frontend
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.BACKEND_REPOSITORY }}
+          ref: ${{ env.BACKEND_REF }}
+          path: backend
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+      - name: Instalar dependencias del frontend
+        run: npm ci --ignore-scripts
+      - name: Instalar dependencias del backend
+        working-directory: backend
+        run: npm ci --ignore-scripts
+      - name: Versión de Playwright
+        id: playwright-version
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Caché de navegadores
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+      - name: Instalar navegador y bibliotecas
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Instalar bibliotecas del sistema
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Ejecutar las pruebas e2e con PostgreSQL
+        run: npm run e2e:postgres
+      - name: Resumen de pruebas intermitentes
+        if: always()
+        run: node scripts/ci-flaky-summary.mjs ci-report/results.json
+      - name: Subir el informe
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-postgres
           path: |
             frontend/playwright-report/
             frontend/test-results/

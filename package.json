@@ -18,7 +18,8 @@
     "api:generate": "node scripts/generate-api-types.mjs",
     "api:check": "node scripts/check-api-types.mjs",
     "api:messages": "node scripts/check-validation-messages.mjs",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:postgres": "playwright test --config playwright.postgres.config.ts"
   },
   "packageManager": "npm@11.20.0",
   "dependencies": {

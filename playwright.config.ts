@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
+import { SPEC as POSTGRES_SPEC } from "./e2e/support/postgres";
 
 // Los puertos se pueden cambiar (E2E_BACKEND_PORT, E2E_FRONTEND_PORT) para aislar la suite de otros servidores en marcha.
 const backendPort = process.env["E2E_BACKEND_PORT"] ?? "3000";
@@ -18,6 +19,8 @@ const mailOutbox = fileURLToPath(new URL("./tmp/mail-outbox", import.meta.url));
 export default defineConfig({
     testDir: "e2e",
     testMatch: "**/*.e2e.ts",
+    // Necesita PostgreSQL: corre con playwright.postgres.config.ts.
+    testIgnore: POSTGRES_SPEC,
     fullyParallel: true,
     forbidOnly: ci,
     retries: ci ? 1 : 0,

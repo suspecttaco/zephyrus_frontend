@@ -59,10 +59,10 @@ describe("ci.yml", () => {
         }
     });
 
-    test("BACKEND_REF es un commit completo y los dos checkouts del backend lo usan", () => {
+    test("BACKEND_REF es un commit completo y todos los checkouts del backend lo usan", () => {
         assert.match(code, /^ {2}BACKEND_REF: [0-9a-f]{40}$/m);
-        assert.equal([...code.matchAll(/ref: \$\{\{ env\.BACKEND_REF \}\}/g)].length, 2);
-        assert.equal([...code.matchAll(/repository: \$\{\{ env\.BACKEND_REPOSITORY \}\}/g)].length, 2);
+        assert.equal([...code.matchAll(/ref: \$\{\{ env\.BACKEND_REF \}\}/g)].length, 3);
+        assert.equal([...code.matchAll(/repository: \$\{\{ env\.BACKEND_REPOSITORY \}\}/g)].length, 3);
     });
 
     test("e2e arranca el doble de Google del backend y apunta la API a él", () => {
@@ -75,13 +75,22 @@ describe("ci.yml", () => {
         assert.match(playwright, /INVITATION_RATE_LIMIT_USER_HOUR: "0",\n\s+INVITATION_RATE_LIMIT_IP_HOUR: "0",/);
     });
 
+    test("las pruebas con PostgreSQL usan su propia base y quedan fuera de la suite principal", () => {
+        const job = jobs()["e2e-postgres"];
+        assert.match(job, /image: postgres:16-alpine/);
+        assert.match(job, /POSTGRES_DB: zephyrus_e2e/);
+        assert.match(job, /E2E_DATABASE_URL: postgres:\/\/\S+@localhost:5432\/zephyrus_e2e$/m);
+        assert.match(job, /run: npm run e2e:postgres$/m);
+        assert.match(playwright, /testIgnore: POSTGRES_SPEC,/);
+    });
+
     test("no usa pgrep ni pkill", () => {
         assert.doesNotMatch(code, /pgrep|pkill/);
     });
 
-    test("los cinco jobs existen y todos llevan timeout-minutes", () => {
+    test("los seis jobs existen y todos llevan timeout-minutes", () => {
         const all = jobs();
-        assert.deepEqual(Object.keys(all), ["static", "build", "unit", "contract", "e2e"]);
+        assert.deepEqual(Object.keys(all), ["static", "build", "unit", "contract", "e2e", "e2e-postgres"]);
         for (const [name, text] of Object.entries(all)) {
             assert.match(text, /^ {4}timeout-minutes: \d+$/m, `${name} sin timeout-minutes`);
             assert.match(text, /^ {4}runs-on: ubuntu-latest$/m);
@@ -92,7 +101,7 @@ describe("ci.yml", () => {
         const uploads = [...code.matchAll(/^( {6}- name: .*\n(?: {8}.*\n)+)/gm)].filter((m) =>
             m[1].includes("upload-artifact"),
         );
-        assert.equal(uploads.length, 2);
+        assert.equal(uploads.length, 3);
         for (const upload of uploads) {
             assert.match(upload[1], /if: failure\(\)/);
             assert.doesNotMatch(upload[1], /always\(\)/);
@@ -107,7 +116,7 @@ describe("ci.yml", () => {
         for (const install of installs) {
             assert.match(install, /npm ci --ignore-scripts$/);
         }
-        assert.equal([...code.matchAll(/node-version: "26"/g)].length, 5);
+        assert.equal([...code.matchAll(/node-version: "26"/g)].length, 6);
     });
 
     test("e2e usa la matriz mobile y desktop sin cancelar la hermana", () => {
