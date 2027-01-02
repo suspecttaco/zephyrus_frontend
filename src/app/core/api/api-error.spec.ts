@@ -1,7 +1,30 @@
+import { COLLECTION_REJECTION_REASONS, isCollectionConflictReason } from "./collection-rejection";
 import { isAccountRejectionReason } from "./account-rejection";
 import { ApiError, BACKEND_ERROR_CODES, isBackendErrorCode, type ApiErrorDetail } from "./api-error";
 import type { components } from "./generated/schema";
 import { ERROR_MESSAGES } from "./error-messages";
+
+describe("causas del cobro agrupado", () => {
+    type SchemaDetail = NonNullable<components["schemas"]["Error"]["error"]["details"]>[number];
+
+    it.each(COLLECTION_REJECTION_REASONS)("%s es asignable desde el esquema y la reconoce la guarda", (reason) => {
+        const detail = { field: "snapshot", message: "m", reason } satisfies SchemaDetail;
+        const assignable: ApiErrorDetail = detail;
+        expect(assignable.reason).toBe(reason);
+        expect(isCollectionConflictReason(reason)).toBe(true);
+    });
+
+    it("son las cuatro del contrato y no reconoce otras", () => {
+        expect([...COLLECTION_REJECTION_REASONS]).toEqual([
+            "debts_changed",
+            "nothing_to_collect",
+            "amount_exceeds_balance",
+            "too_many_debts",
+        ]);
+        expect(isCollectionConflictReason("limit_reached")).toBe(false);
+        expect(isCollectionConflictReason(undefined)).toBe(false);
+    });
+});
 
 describe("ApiError", () => {
     it("extiende Error y conserva sus campos", () => {

@@ -3,6 +3,7 @@ import { catchError, from, switchMap, throwError, type Observable } from "rxjs";
 import { isAccountRejectionReason } from "./account-rejection";
 import { ApiError, isBackendErrorCode, type ApiErrorDetail, type LimitRejectionReason } from "./api-error";
 import { isCategoryConflictReason } from "./category-conflict";
+import { isCollectionConflictReason } from "./collection-rejection";
 import { isExpenseRejectionReason } from "./expense-rejection";
 import { isInstallmentEditReason } from "./installment-edit-rejection";
 import { isLimitedResource } from "./limit-messages";
@@ -119,7 +120,8 @@ function parseDetails(details: unknown): ApiErrorDetail[] {
                 isLimitRejectionReason(reason) ||
                 isCategoryConflictReason(reason) ||
                 isInstallmentEditReason(reason) ||
-                isReleaseNoteConflictReason(reason)
+                isReleaseNoteConflictReason(reason) ||
+                isCollectionConflictReason(reason)
                     ? { reason }
                     : {}),
                 ...(isLimitedResource(resource) ? { resource } : {}),

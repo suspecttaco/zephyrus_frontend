@@ -1202,7 +1202,7 @@ describe("app.routes", () => {
             ["liquidacion", ["nueva"], "xl"],
             ["deuda-hogar", ["nueva"], "xl"],
             ["deuda-personal", ["nueva"], "2xl"],
-            ["contacto", ["nuevo", ":id/editar"], "lg"],
+            ["contacto", ["nuevo", ":id/editar", ":id/cobrar"], "lg"],
         ] as const;
 
         it.each(prefixes)(
@@ -1219,7 +1219,7 @@ describe("app.routes", () => {
                     expect(route.canActivate).toHaveLength(1);
                     expect(route.canDeactivate).toEqual([modalLeaveGuard]);
                     expect(await (route.loadComponent as () => Promise<unknown>)()).toBe(ModalRouteHostComponent);
-                    expect(route.data?.["modal"]).toMatchObject({ size });
+                    expect(route.data?.["modal"]).toMatchObject({ size: route.path === ":id/cobrar" ? "2xl" : size });
                 }
             },
         );

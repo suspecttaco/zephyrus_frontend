@@ -10,6 +10,10 @@ export const peopleWriteGuard: CanActivateFn = (route) => {
     if (canWritePeople(inject(AuthService).role())) {
         return true;
     }
+    if (route.data["readOnly"] === "collect") {
+        inject(ToastService).show({ variant: "warning", message: PEOPLE_TEXTS.readOnlyCollectForm });
+        return inject(Router).createUrlTree(["/contactos", route.paramMap.get("id")]);
+    }
     const forDebt = route.data["readOnly"] === "debt";
     inject(ToastService).show({
         variant: "warning",

@@ -1,6 +1,12 @@
 import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { Router, UrlTree, type ActivatedRouteSnapshot, type RouterStateSnapshot } from "@angular/router";
+import {
+    convertToParamMap,
+    Router,
+    UrlTree,
+    type ActivatedRouteSnapshot,
+    type RouterStateSnapshot,
+} from "@angular/router";
 import { AuthService, type GlobalRole } from "@app/core/auth";
 import { ToastService } from "@app/shared";
 import { peopleWriteGuard } from "./people.guards";
@@ -32,6 +38,27 @@ describe("peopleWriteGuard", () => {
         expect(toasts.toasts().map((toast) => toast.message)).toEqual([
             "Tu rol es de solo lectura: no puedes registrar deudas.",
         ]);
+    });
+
+    it("un lector global vuelve al contacto desde el cobro agrupado con su aviso", () => {
+        TestBed.configureTestingModule({
+            providers: [{ provide: AuthService, useValue: { role: signal<GlobalRole>("READER") } }],
+        });
+        const route = {
+            data: { readOnly: "collect" },
+            paramMap: convertToParamMap({ id: "a1000000-0000-4000-8000-000000000001" }),
+        } as unknown as ActivatedRouteSnapshot;
+        const result = TestBed.runInInjectionContext(() =>
+            peopleWriteGuard(route, {} as unknown as RouterStateSnapshot),
+        );
+        expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe(
+            "/contactos/a1000000-0000-4000-8000-000000000001",
+        );
+        expect(
+            TestBed.inject(ToastService)
+                .toasts()
+                .map((toast) => toast.message),
+        ).toEqual(["Tu rol es de solo lectura: no puedes registrar cobros."]);
     });
 
     it.each<GlobalRole>(["MEMBER", "SYSTEM_ADMIN"])("%s pasa sin aviso", (role) => {

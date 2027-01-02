@@ -22,6 +22,8 @@ import {
     contactPage,
     contacts,
     debtPage,
+    emptyReceivable,
+    receivable,
     oneOfEachDebt,
     summary,
 } from "./people-fixtures";
@@ -29,10 +31,17 @@ import { PEOPLE_ROUTES } from "./people.routes";
 
 export const API = "/api/v1";
 
+export interface ErrorDetail {
+    field: string;
+    message: string;
+    availableInCents?: number;
+    reason?: string;
+    limit?: number;
+    resource?: string;
+}
+
 export type Reply =
-    | { body: unknown; status?: number }
-    | { fail: number; code?: string; details?: { field: string; message: string; availableInCents?: number }[] }
-    | "hold";
+    { body: unknown; status?: number } | { fail: number; code?: string; details?: ErrorDetail[] } | "hold";
 export type Router_ = (request: TestRequest) => Reply | undefined;
 
 export interface Logged {
@@ -44,11 +53,7 @@ export interface Logged {
     key: string | null;
 }
 
-export function failure(
-    status: number,
-    code = "internal_server_error",
-    details?: { field: string; message: string; availableInCents?: number }[],
-) {
+export function failure(status: number, code = "internal_server_error", details?: ErrorDetail[]) {
     return {
         body: { error: { code, message: "backend text in english", ...(details ? { details } : {}) } },
         init: { status, statusText: "e" },
@@ -175,6 +180,10 @@ export function fallback(request: TestRequest, world: Partial<World> = {}): Repl
         if (debt) {
             const found = (world.debts ?? oneOfEachDebt()).find((item) => item.id === debt[1]);
             return found ? { body: found } : { fail: 404, code: "not_found" };
+        }
+        const owed = /^\/contactos\/([^/]+)\/por-cobrar$/.exec(path);
+        if (owed) {
+            return { body: owed[1] === contacts()[0].id ? receivable() : emptyReceivable({ contactId: owed[1] }) };
         }
         const person = /^\/contactos\/([^/]+)$/.exec(path);
         if (person) {

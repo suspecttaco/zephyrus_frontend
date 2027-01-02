@@ -4,6 +4,7 @@ import { map, of, switchMap, type Observable } from "rxjs";
 import type {
     Contact,
     CollectBody,
+    CollectContactBody,
     CreateContactBody,
     CreateDebtBody,
     DebtStatus,
@@ -79,6 +80,18 @@ export class PeopleApi {
 
     removeContact(id: string) {
         return this.api.delete("/contactos/{id}", { params: { path: { id } } });
+    }
+
+    receivable(id: string) {
+        return this.api.get("/contactos/{id}/por-cobrar", { params: { path: { id } } });
+    }
+
+    collectContact(id: string, body: CollectContactBody, key: string) {
+        return this.api.post("/contactos/{id}/cobros", {
+            params: { path: { id } },
+            body,
+            headers: { "Idempotency-Key": key },
+        });
     }
 
     summary() {

@@ -8,6 +8,7 @@ import { PeopleListPageComponent } from "./people-list-page.component";
 import { peopleWriteGuard } from "./people.guards";
 import PEOPLE_DEFAULT, { PEOPLE_ROUTES } from "./people.routes";
 import { PersonDetailPageComponent } from "./person-detail-page.component";
+import { BulkCollectDialogComponent } from "./bulk-collect-dialog.component";
 import { ContactFormDialogComponent } from "./contact-form-dialog.component";
 import { PersonalDebtFormDialogComponent } from "./personal-debt-form-dialog.component";
 
@@ -72,8 +73,8 @@ describe("PEOPLE_ROUTES", () => {
 describe("rutas auxiliares de contactos y deuda personal", () => {
     it("`contacto` ofrece alta y edición de 32 rem con guarda de rol y de descarte", async () => {
         const { default: modal } = await import("./contact-modal.routes");
-        expect(modal.map((route) => route.path)).toEqual(["nuevo", ":id/editar"]);
-        for (const route of modal) {
+        expect(modal.map((route) => route.path)).toEqual(["nuevo", ":id/editar", ":id/cobrar"]);
+        for (const route of modal.slice(0, 2)) {
             expect(route.canActivate).toEqual([peopleWriteGuard]);
             expect(route.canDeactivate).toEqual([modalLeaveGuard]);
             const config = (route.data as { modal: ModalRouteData; readOnly: string }).modal;
@@ -82,6 +83,18 @@ describe("rutas auxiliares de contactos y deuda personal", () => {
             expect(await config.load()).toBe(ContactFormDialogComponent);
             expect((route.data as { readOnly: string }).readOnly).toBe("person");
         }
+    });
+
+    it("`contacto/:id/cobrar` es un diálogo de 42 rem con guarda de rol y de descarte", async () => {
+        const { default: modal } = await import("./contact-modal.routes");
+        const route = modal[2];
+        expect(route.canActivate).toEqual([peopleWriteGuard]);
+        expect(route.canDeactivate).toEqual([modalLeaveGuard]);
+        const config = (route.data as { modal: ModalRouteData }).modal;
+        expect(config.size).toBe("2xl");
+        expect(config.discard?.discardTitle).toBe("¿Salir sin cobrar?");
+        expect(await config.load()).toBe(BulkCollectDialogComponent);
+        expect((route.data as { readOnly: string }).readOnly).toBe("collect");
     });
 
     it("`deuda-personal/nueva` es un diálogo de 42 rem con guarda de rol y de descarte", async () => {

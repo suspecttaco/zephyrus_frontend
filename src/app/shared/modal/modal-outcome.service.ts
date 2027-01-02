@@ -22,7 +22,9 @@ export type ModalEvent =
     | { type: "loan-saved"; id: string }
     | { type: "investment-saved"; id: string }
     | { type: "budget-saved"; id: string }
-    | { type: "contact-saved"; id: string };
+    | { type: "contact-saved"; id: string }
+    | { type: "contact-debts-collected"; id: string }
+    | { type: "contact-collection-failed"; id: string };
 
 export type ModalEventType = ModalEvent["type"];
 

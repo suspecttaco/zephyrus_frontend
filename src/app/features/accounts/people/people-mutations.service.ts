@@ -5,8 +5,10 @@ import { firstValueFrom, type Observable } from "rxjs";
 import { PeopleApi } from "./people-api.service";
 import type {
     CollectBody,
+    CollectContactBody,
     CollectResult,
     Contact,
+    ContactCollectionResult,
     CreateContactBody,
     CreateDebtBody,
     PersonalDebt,
@@ -29,6 +31,8 @@ export type RemoveOutcome = { kind: "done" } | PeopleFailure;
 export type DebtOutcome = { kind: "done"; debt: PersonalDebt } | PeopleFailure;
 export type CollectOutcome =
     { kind: "done"; debt: PersonalDebt; collection: CollectResult["collection"] } | PeopleFailure;
+
+export type ContactCollectOutcome = { kind: "done"; result: ContactCollectionResult } | PeopleFailure;
 
 export function classifyFailure(error: unknown): PeopleFailure {
     if (!(error instanceof ApiError)) {
@@ -125,6 +129,19 @@ export class PeopleMutations {
             scope,
             () => this.api.collect(id, body, this.keys.keyFor(scope, body)),
             ({ debt, collection }: CollectResult) => ({ kind: "done", debt, collection }),
+            (outcome) => {
+                this.keys.settle(scope, body, outcome.kind === "unknown" ? "unknown" : "definitive");
+            },
+        );
+    }
+
+    collectContact(contactId: string, body: CollectContactBody): Promise<ContactCollectOutcome> {
+        // Con el cuerpo en el ámbito, otro cobro en vuelo no comparte la promesa ni pisa la clave de este.
+        const scope = `cobro-contacto|${contactId}|${JSON.stringify(body)}`;
+        return this.once(
+            scope,
+            () => this.api.collectContact(contactId, body, this.keys.keyFor(scope, body)),
+            (result) => ({ kind: "done", result }),
             (outcome) => {
                 this.keys.settle(scope, body, outcome.kind === "unknown" ? "unknown" : "definitive");
             },

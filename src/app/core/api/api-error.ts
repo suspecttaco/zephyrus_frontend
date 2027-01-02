@@ -1,5 +1,6 @@
 import type { AccountRejectionReason } from "./account-rejection";
 import type { CategoryConflictReason } from "./category-conflict";
+import type { CollectionConflictReason } from "./collection-rejection";
 import type { ExpenseRejectionReason } from "./expense-rejection";
 import type { components } from "./generated/schema";
 import type { InstallmentEditReason } from "./installment-edit-rejection";
@@ -24,7 +25,8 @@ export interface ApiErrorDetail {
         | LimitRejectionReason
         | CategoryConflictReason
         | InstallmentEditReason
-        | ReleaseNoteConflictReason;
+        | ReleaseNoteConflictReason
+        | CollectionConflictReason;
     readonly minimumTotalInCents?: number;
     readonly debtId?: string;
     readonly categoryId?: string;

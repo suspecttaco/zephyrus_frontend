@@ -3,6 +3,8 @@ import { account, creditAccount } from "../account-fixtures";
 import type {
     Contact,
     ContactPage,
+    ContactReceivable,
+    ContactCollectionResult,
     DebtCollection,
     DebtCollectionPage,
     DebtSummary,
@@ -218,6 +220,122 @@ export function summary(patch: Partial<DebtSummary> = {}): DebtSummary {
 
 export function emptySummary(): DebtSummary {
     return { totalRemainingInCents: 0, dueNowInCents: 0, count: 0, byContact: [] };
+}
+
+export const SNAPSHOT_ALL = "a".repeat(64);
+export const SNAPSHOT_DEBIT = "b".repeat(64);
+export const SNAPSHOT_CARD = "c".repeat(64);
+
+export function receivableDebt(patch: Partial<ContactReceivable["debts"][number]> = {}) {
+    return {
+        debtId: DEBT_ACTIVE,
+        accountId: DEBIT_ID,
+        concept: "Cena de cumpleaños",
+        date: "2026-12-12T18:00:00.000Z",
+        dueDate: null,
+        overdue: false,
+        remainingInCents: 50_000,
+        dueNowInCents: 50_000,
+        ...patch,
+    };
+}
+
+export function receivable(patch: Partial<ContactReceivable> = {}): ContactReceivable {
+    return {
+        contactId: SOFIA_ID,
+        contactName: "Sofía Ramírez",
+        remainingInCents: 89_000,
+        dueNowInCents: 89_000,
+        count: 2,
+        snapshot: SNAPSHOT_ALL,
+        maxDebtsPerCollection: 100,
+        byAccount: [
+            {
+                accountId: DEBIT_ID,
+                accountName: "Nómina BBVA",
+                remainingInCents: 89_000,
+                dueNowInCents: 89_000,
+                count: 2,
+                snapshot: SNAPSHOT_DEBIT,
+            },
+        ],
+        debts: [
+            receivableDebt(),
+            receivableDebt({
+                debtId: DEBT_PARTIAL,
+                concept: "Despensa compartida",
+                remainingInCents: 39_000,
+                dueNowInCents: 39_000,
+            }),
+        ],
+        ...patch,
+    };
+}
+
+// Dos cuentas: una vencida en débito, otra de débito y una compra a meses en tarjeta con parte futura.
+export function twoAccounts(patch: Partial<ContactReceivable> = {}): ContactReceivable {
+    return receivable({
+        remainingInCents: 149_000,
+        dueNowInCents: 109_000,
+        count: 3,
+        byAccount: [
+            {
+                accountId: DEBIT_ID,
+                accountName: "Nómina BBVA",
+                remainingInCents: 89_000,
+                dueNowInCents: 89_000,
+                count: 2,
+                snapshot: SNAPSHOT_DEBIT,
+            },
+            {
+                accountId: CARD_ID,
+                accountName: "Tarjeta Oro",
+                remainingInCents: 60_000,
+                dueNowInCents: 20_000,
+                count: 1,
+                snapshot: SNAPSHOT_CARD,
+            },
+        ],
+        debts: [
+            receivableDebt({ overdue: true, dueDate: "2026-12-10" }),
+            receivableDebt({
+                debtId: DEBT_PARTIAL,
+                concept: "Despensa compartida",
+                remainingInCents: 39_000,
+                dueNowInCents: 39_000,
+            }),
+            receivableDebt({
+                debtId: DEBT_PURCHASE,
+                accountId: CARD_ID,
+                concept: "Refrigerador a meses",
+                remainingInCents: 60_000,
+                dueNowInCents: 20_000,
+            }),
+        ],
+        ...patch,
+    });
+}
+
+export function emptyReceivable(patch: Partial<ContactReceivable> = {}): ContactReceivable {
+    return receivable({
+        remainingInCents: 0,
+        dueNowInCents: 0,
+        count: 0,
+        byAccount: [],
+        debts: [],
+        ...patch,
+    });
+}
+
+export function collectionResult(
+    collections: readonly { debtId: string; amountInCents: number }[],
+): ContactCollectionResult {
+    return {
+        accountId: DEBIT_ID,
+        amountInCents: collections.reduce((sum, item) => sum + item.amountInCents, 0),
+        collections: collections.map((item) => collection(item)),
+        debts: [],
+    };
 }
 
 export function collection(patch: Partial<DebtCollection> = {}): DebtCollection {

@@ -24,24 +24,22 @@ import {
     buttonClasses,
     EmptyStateComponent,
     ErrorStateComponent,
-    formatMoney,
     HeaderContext,
-    MoneyPipe,
     SkeletonComponent,
-    ValueFlashDirective,
     modalLink,
     onModalOutcome,
     MovementsPagerComponent,
 } from "@app/shared";
+import { receivableEntry } from "./bulk-collection-model";
+import { ContactReceivableCardComponent } from "./contact-receivable-card.component";
 import { DebtRowComponent } from "./debt-row.component";
 import { PeopleApi } from "./people-api.service";
 import {
     archiveAvailability,
     canWritePeople,
     deleteAvailability,
-    summaryEntry,
     type Contact,
-    type DebtSummary,
+    type ContactReceivable,
     type PersonalDebtPage,
 } from "./people-model";
 import {
@@ -60,14 +58,11 @@ import { CreateLinkComponent } from "@app/shared/limit-notice/create-link.compon
 
 const BACK_LINK =
     "inline-flex min-h-10 w-fit items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant transition duration-state-change hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-const TEXT_LINK =
-    "font-label text-body-md text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const PILL =
     "inline-flex min-h-11 items-center justify-center gap-gutter-xs whitespace-nowrap rounded-full font-label text-label-lg transition duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:active:scale-100";
 const PRIMARY = `${PILL} bg-primary px-gutter-lg text-on-primary hover:opacity-95`;
 const OUTLINE = `${PILL} border border-outline-variant bg-surface px-gutter-md text-on-surface hover:bg-surface-container`;
 const CARD = "rounded-lg border border-outline-variant bg-surface";
-const LABEL = "m-0 font-label text-label-md font-normal text-on-surface-variant";
 const MAX_STAGGER = 8;
 const SEARCH_DELAY_MS = 300;
 const CHIP =
@@ -83,15 +78,14 @@ const SEARCH =
     imports: [
         AvatarComponent,
         BadgeComponent,
+        ContactReceivableCardComponent,
         DebtRowComponent,
         EmptyStateComponent,
         ErrorStateComponent,
-        MoneyPipe,
         MovementsPagerComponent,
         PersonActionsComponent,
         RouterLink,
         SkeletonComponent,
-        ValueFlashDirective,
         LimitNoticeComponent,
         CreateLinkComponent,
     ],
@@ -209,73 +203,12 @@ const SEARCH =
                     }
                 </section>
 
-                <section
-                    [class]="card + ' zx-item-in flex flex-col gap-gutter-md p-gutter-lg'"
-                    style="--zx-index: 1"
-                    [attr.aria-label]="texts.summaryRegion"
-                    [attr.aria-busy]="summary.state().status === 'loading'"
-                >
-                    @if (summary.state().status === "error") {
-                        <zx-error-state
-                            [compact]="true"
-                            [error]="summary.state().error"
-                            [message]="texts.summaryFailed"
-                            (retry)="loadSummary()"
-                        />
-                    } @else if (summary.state().data) {
-                        @if (entry(); as owed) {
-                            <div class="zx-content-in flex flex-col gap-gutter-md">
-                                <div class="flex flex-col gap-1">
-                                    <h2 id="owes-heading" [class]="label">{{ texts.owesTitle }}</h2>
-                                    <span
-                                        class="w-fit max-w-full rounded-sm font-mono text-headline-md font-medium tabular-nums text-on-surface [overflow-wrap:anywhere]"
-                                        data-testid="owes-total"
-                                        [zxValueFlash]="owed.remainingInCents"
-                                        >{{ owed.remainingInCents | zxMoney }}</span
-                                    >
-                                    <span
-                                        class="font-label text-label-md tabular-nums text-on-surface-variant"
-                                        data-testid="owes-count"
-                                        >{{ summaryTexts.openDebts(owed.count) }}</span
-                                    >
-                                    @if (owed.dueNowInCents !== owed.remainingInCents) {
-                                        <span
-                                            class="font-label text-label-md text-on-surface-variant"
-                                            data-testid="owes-due-now"
-                                            >{{ summaryTexts.dueNow(money(owed.dueNowInCents)) }}</span
-                                        >
-                                    }
-                                </div>
-                                <div class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
-                                    <h3 [class]="label">{{ texts.byAccount }}</h3>
-                                    <ul class="m-0 flex list-none flex-col gap-gutter-xs p-0" data-testid="by-account">
-                                        @for (account of owed.byAccount; track account.accountId) {
-                                            <li class="flex items-center justify-between gap-gutter-md">
-                                                <a
-                                                    [class]="textLink + ' min-w-0 [overflow-wrap:anywhere]'"
-                                                    [routerLink]="['/cuentas', account.accountId]"
-                                                    >{{ account.accountName }}</a
-                                                >
-                                                <span class="font-mono text-body-md tabular-nums text-on-surface">{{
-                                                    account.remainingInCents | zxMoney
-                                                }}</span>
-                                            </li>
-                                        }
-                                    </ul>
-                                </div>
-                            </div>
-                        } @else {
-                            <div class="flex flex-col gap-1">
-                                <h2 id="owes-heading" [class]="label">{{ texts.owesTitle }}</h2>
-                                <p class="m-0 text-body-md text-on-surface-variant" data-testid="owes-nothing">
-                                    {{ texts.owesNothing }}
-                                </p>
-                            </div>
-                        }
-                    } @else {
-                        <zx-skeleton kind="card" [rows]="2" />
-                    }
-                </section>
+                <zx-contact-receivable-card
+                    [state]="receivable.state()"
+                    [contactId]="contact.id"
+                    [canWrite]="canWrite()"
+                    (retry)="loadReceivable()"
+                />
 
                 <section
                     [class]="card + ' zx-item-in flex flex-col gap-gutter-md p-gutter-lg'"
@@ -409,13 +342,10 @@ export class PersonDetailPageComponent {
     protected readonly actionTexts = PEOPLE_TEXTS.actions;
     protected readonly reasonId = ARCHIVE_REASON_ID;
     protected readonly card = CARD;
-    protected readonly label = LABEL;
     protected readonly outlineClasses = OUTLINE;
     protected readonly listTexts = PEOPLE_TEXTS.list;
-    protected readonly summaryTexts = PEOPLE_TEXTS.summary;
     protected readonly registerLabel = PEOPLE_TEXTS.registerDebt;
     protected readonly backClasses = BACK_LINK;
-    protected readonly textLink = TEXT_LINK;
     protected readonly primaryClasses = PRIMARY;
     protected readonly secondaryClasses = buttonClasses("secondary");
     protected readonly invalidId = !isUuid(this.personId);
@@ -436,7 +366,7 @@ export class PersonDetailPageComponent {
         return data.filter((debt) => matches(debt.concept, needle));
     });
     protected readonly person = new Block<Contact>();
-    protected readonly summary = new Block<DebtSummary>();
+    protected readonly receivable = new Block<ContactReceivable>();
     protected readonly debts = new Block<PersonalDebtPage>();
     private readonly allDebts = new Block<PersonalDebtPage>();
     protected readonly canWrite = computed(() => canWritePeople(this.auth.role()));
@@ -449,7 +379,7 @@ export class PersonDetailPageComponent {
         return availability.allowed ? 0 : availability.openDebts;
     });
     protected readonly history = computed(() => deleteAvailability(this.totalDebts()) === "history");
-    protected readonly entry = computed(() => summaryEntry(this.summary.state().data, this.personId));
+    protected readonly entry = computed(() => receivableEntry(this.receivable.state().data));
     // «Eliminar» se decide con el total sin filtrar: con un filtro de estado se pide aparte (limit 1).
     protected readonly totalDebts = computed(() => {
         const state = this.params().state === "todas" ? this.debts.state() : this.allDebts.state();
@@ -476,7 +406,7 @@ export class PersonDetailPageComponent {
         });
         if (!this.invalidId) {
             this.loadPerson();
-            this.loadSummary();
+            this.loadReceivable();
             effect(() => {
                 this.debtsKey();
                 untracked(() => {
@@ -514,15 +444,18 @@ export class PersonDetailPageComponent {
                     this.refreshSilently();
                 },
             });
-            onModalOutcome(["contact-saved", "personal-debt-saved"], () => {
-                this.refreshSilently();
-            });
+            onModalOutcome(
+                ["contact-saved", "personal-debt-saved", "contact-debts-collected", "contact-collection-failed"],
+                () => {
+                    this.refreshSilently();
+                },
+            );
         }
     }
 
     protected loadAll(): void {
         this.loadPerson();
-        this.loadSummary();
+        this.loadReceivable();
         this.loadDebts();
         if (this.params().state !== "todas") {
             this.loadTotal();
@@ -533,8 +466,8 @@ export class PersonDetailPageComponent {
         this.person.load(this.api.contact(this.personId));
     }
 
-    protected loadSummary(): void {
-        this.summary.load(this.api.summary());
+    protected loadReceivable(): void {
+        this.receivable.load(this.api.receivable(this.personId));
     }
 
     protected loadDebts(): void {
@@ -612,10 +545,6 @@ export class PersonDetailPageComponent {
         return Math.min(index, MAX_STAGGER);
     }
 
-    protected money(cents: number): string {
-        return formatMoney(cents);
-    }
-
     protected onActed(kind: PersonActed): void {
         if (kind === "deleted") {
             void this.router.navigate(["/contactos"]);
@@ -628,11 +557,14 @@ export class PersonDetailPageComponent {
         if (this.person.state().status === "ready") {
             this.person.refresh(this.api.contact(this.personId));
         }
-        if (this.summary.state().status === "ready") {
-            this.summary.refresh(this.api.summary());
+        if (this.receivable.state().status === "ready") {
+            this.receivable.refresh(this.api.receivable(this.personId));
         }
         if (this.debts.state().status === "ready") {
             this.debts.refresh(this.api.debts(this.debtsQuery()));
+        }
+        if (this.params().state !== "todas" && this.allDebts.state().status === "ready") {
+            this.allDebts.refresh(this.api.debts({ contactId: this.personId, page: 1, limit: 1 }));
         }
     }
 }

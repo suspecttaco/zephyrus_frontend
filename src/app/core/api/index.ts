@@ -12,6 +12,11 @@ export {
     type ExpenseRejectionReason,
 } from "./expense-rejection";
 export { describeApiError, ERROR_MESSAGES } from "./error-messages";
+export {
+    COLLECTION_REJECTION_REASONS,
+    isCollectionConflictReason,
+    type CollectionConflictReason,
+} from "./collection-rejection";
 export { availableInCentsOf, FUNDS_ERROR_CODES, isFundsErrorCode, type FundsErrorCode } from "./funds-error";
 export { errorInterceptor, toApiError } from "./error.interceptor";
 export { fieldErrors, groupFieldErrors } from "./field-errors";

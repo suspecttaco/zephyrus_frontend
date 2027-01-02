@@ -171,3 +171,17 @@ describe("PeopleApi: deudas", () => {
         expect(cancelled.request.headers.has("Idempotency-Key")).toBe(false);
     });
 });
+
+describe("PeopleApi: cobro agrupado", () => {
+    it("receivable pide GET /contactos/{id}/por-cobrar y collectContact publica con la clave", () => {
+        const { api, http } = setup();
+        api.receivable(SOFIA_ID).subscribe();
+        expect(http.expectOne(`${BASE}/contactos/${SOFIA_ID}/por-cobrar`).request.method).toBe("GET");
+        const body = { accountId: DEBIT_ID, amountInCents: 100, snapshot: "a".repeat(64) };
+        api.collectContact(SOFIA_ID, body, "clave-de-prueba").subscribe();
+        const post = http.expectOne(`${BASE}/contactos/${SOFIA_ID}/cobros`);
+        expect(post.request.method).toBe("POST");
+        expect(post.request.body).toEqual(body);
+        expect(post.request.headers.get("Idempotency-Key")).toBe("clave-de-prueba");
+    });
+});

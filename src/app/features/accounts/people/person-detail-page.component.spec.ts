@@ -2,6 +2,10 @@ import { TestBed } from "@angular/core/testing";
 import { formatMoney, HeaderContext, ModalOutcome } from "@app/shared";
 import {
     ANA_ID,
+    CARD_ID,
+    emptyReceivable,
+    receivable,
+    twoAccounts,
     ARCHIVED_ID,
     archivedContact,
     contact,
@@ -14,7 +18,19 @@ import {
     summaryContact,
     DEBIT_ID,
 } from "./people-fixtures";
-import { button, byId, fill, links, open, resetBody, serve, text, toastMessages, type Router_ } from "./people-testing";
+import {
+    allById,
+    button,
+    byId,
+    fill,
+    links,
+    open,
+    resetBody,
+    serve,
+    text,
+    toastMessages,
+    type Router_,
+} from "./people-testing";
 
 afterEach(resetBody);
 
@@ -26,10 +42,10 @@ function must<T>(value: T | null | undefined): T {
 }
 
 describe("detalle de contacto", () => {
-    it("pide la persona, el resumen y sus deudas filtradas por contactId, 20 por página", async () => {
+    it("pide la persona, lo cobrable y sus deudas filtradas por contactId, 20 por página", async () => {
         const env = await open(`/contactos/${SOFIA_ID}`);
         const paths = env.seen.map((item) => item.path).sort();
-        expect(paths).toEqual(["/contactos/" + SOFIA_ID, "/deudas-personales", "/deudas-personales/resumen"]);
+        expect(paths).toEqual(["/contactos/" + SOFIA_ID, `/contactos/${SOFIA_ID}/por-cobrar`, "/deudas-personales"]);
         const debts = env.seen.find((item) => item.path === "/deudas-personales");
         expect(debts?.params).toEqual({
             contactId: SOFIA_ID,
@@ -65,21 +81,118 @@ describe("detalle de contacto", () => {
         expect(text(byId(env, "person-email"))).toBe("nuevo@example.com");
     });
 
-    it("sin entrada en el resumen dice «No te debe nada»", async () => {
+    it("sin deudas abiertas dice «No te debe nada» sin botones", async () => {
         const none = await open(`/contactos/${ANA_ID}`);
         expect(text(byId(none, "owes-nothing"))).toBe("No te debe nada");
+        expect(byId(none, "collect-all-debts")).toBeNull();
+        expect(byId(none, "collect-account")).toBeNull();
+    });
+
+    it("totales por cuenta en el orden recibido, con enlace, número de deudas y exigible solo si difiere", async () => {
+        const env = await open(`/contactos/${SOFIA_ID}`, {}, (request) =>
+            request.request.url.endsWith("/por-cobrar") ? { body: twoAccounts() } : undefined,
+        );
+        expect(text(byId(env, "owes-total"))).toBe(formatMoney(149_000));
+        expect(text(byId(env, "owes-count"))).toBe("3 deudas abiertas");
+        expect(text(byId(env, "owes-due-now"))).toBe(`Exigible ahora ${formatMoney(109_000)}`);
+        const rows = [...must(byId(env, "by-account")).querySelectorAll("li")];
+        expect(rows.map((row) => row.querySelector("a")?.getAttribute("href"))).toEqual([
+            `/cuentas/${DEBIT_ID}`,
+            `/cuentas/${CARD_ID}`,
+        ]);
+        expect(allById(env, "account-debts").map((item) => text(item))).toEqual([
+            "2 deudas",
+            `1 deuda · exigible hoy ${formatMoney(20_000)}`,
+        ]);
+        expect(text(rows[1])).toContain(formatMoney(60_000));
+    });
+
+    it("con escritura hay «Cobrar» para todo y uno por cuenta con su nombre accesible y su alcance", async () => {
+        const env = await open(`/contactos/${SOFIA_ID}`, {}, (request) =>
+            request.request.url.endsWith("/por-cobrar") ? { body: twoAccounts() } : undefined,
+        );
+        expect(byId(env, "collect-all-debts")?.getAttribute("href")).toBe(
+            `/contactos/${SOFIA_ID}(modal:contacto/${SOFIA_ID}/cobrar)`,
+        );
+        const rows = allById(env, "collect-account");
+        expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
+            "Cobrar las deudas de Nómina BBVA",
+            "Cobrar las deudas de Tarjeta Oro",
+        ]);
+        expect(rows[1].getAttribute("href")).toBe(
+            `/contactos/${SOFIA_ID}(modal:contacto/${SOFIA_ID}/cobrar;cuenta=${CARD_ID})`,
+        );
+    });
+
+    it("con una sola cuenta no hay «Cobrar» por fila; el lector no ve ninguno", async () => {
+        const single = await open(`/contactos/${SOFIA_ID}`);
+        expect(byId(single, "collect-all-debts")).not.toBeNull();
+        expect(byId(single, "collect-account")).toBeNull();
+        resetBody();
+        const reader = await open(`/contactos/${SOFIA_ID}`, { role: "READER" }, (request) =>
+            request.request.url.endsWith("/por-cobrar") ? { body: twoAccounts() } : undefined,
+        );
+        expect(byId(reader, "collect-all-debts")).toBeNull();
+        expect(byId(reader, "collect-account")).toBeNull();
+        expect(allById(reader, "account-debts")).toHaveLength(2);
+    });
+
+    it("mientras carga muestra el esqueleto de la tarjeta sin tumbar la página", async () => {
+        const env = await open(`/contactos/${SOFIA_ID}`, {}, (request) =>
+            request.request.url.endsWith("/por-cobrar") ? "hold" : undefined,
+        );
+        const card = must(env.el.querySelector("section[aria-label='Resumen de deuda']"));
+        expect(card.getAttribute("aria-busy")).toBe("true");
+        expect(card.querySelector("zx-skeleton")).not.toBeNull();
+        expect(env.el.querySelectorAll("zx-personal-debt-row").length).toBeGreaterThan(0);
+    });
+
+    it("contact-debts-collected actualiza la tarjeta y las deudas sin esqueleto", async () => {
+        const env = await open(`/contactos/${SOFIA_ID}`);
+        TestBed.inject(ModalOutcome).emit({ type: "contact-debts-collected", id: SOFIA_ID });
+        TestBed.tick();
+        expect(env.el.querySelector("zx-skeleton")).toBeNull();
+        const seen = await serve(env, (request) =>
+            request.request.url.endsWith("/por-cobrar") ? { body: emptyReceivable() } : undefined,
+        );
+        expect(seen.map((item) => item.path)).toEqual(
+            expect.arrayContaining([`/contactos/${SOFIA_ID}/por-cobrar`, "/deudas-personales"]),
+        );
+        expect(text(byId(env, "owes-nothing"))).toBe("No te debe nada");
+        expect(env.el.querySelector("zx-skeleton")).toBeNull();
+    });
+
+    it("al cambiar los totales se resaltan con zxValueFlash", async () => {
+        const env = await open(`/contactos/${SOFIA_ID}`);
+        const total = () => must(byId(env, "owes-total"));
+        const account = () => must(byId(env, "by-account")?.querySelector("li .font-mono"));
+        expect(total().classList.contains("zx-value-flash")).toBe(false);
+        TestBed.inject(ModalOutcome).emit({ type: "contact-debts-collected", id: SOFIA_ID });
+        const smaller = receivable({ remainingInCents: 40_000, dueNowInCents: 40_000 });
+        smaller.byAccount[0].remainingInCents = 40_000;
+        await serve(env, (request) => (request.request.url.endsWith("/por-cobrar") ? { body: smaller } : undefined));
+        expect(total().classList.contains("zx-value-flash")).toBe(true);
+        expect(account().classList.contains("zx-value-flash")).toBe(true);
+    });
+
+    it("contact-collection-failed también refresca la tarjeta sin esqueleto", async () => {
+        const env = await open(`/contactos/${SOFIA_ID}`);
+        TestBed.inject(ModalOutcome).emit({ type: "contact-collection-failed", id: SOFIA_ID });
+        const seen = await serve(env);
+        expect(seen.map((item) => item.path)).toContain(`/contactos/${SOFIA_ID}/por-cobrar`);
+        expect(env.el.querySelector("zx-skeleton")).toBeNull();
     });
 
     it("sin deudas muestra el vacío; un error de un bloque no tumba a los demás y se reintenta solo", async () => {
         const env = await open(`/contactos/${SOFIA_ID}`, {}, (request) =>
-            request.request.url.endsWith("/deudas-personales/resumen") ? { fail: 500 } : undefined,
+            request.request.url.endsWith("/por-cobrar") ? { fail: 500 } : undefined,
         );
         expect(text(env.el)).toContain("No pudimos cargar lo que te debe.");
         expect(text(env.el.querySelector("h1"))).toBe("Sofía Ramírez");
         expect(env.el.querySelectorAll("zx-personal-debt-row").length).toBe(oneOfEachDebt().length);
         button(env, "Reintentar").click();
         const seen = await serve(env);
-        expect(seen.map((item) => item.path)).toEqual(["/deudas-personales/resumen"]);
+        expect(seen.map((item) => item.path)).toEqual([`/contactos/${SOFIA_ID}/por-cobrar`]);
         expect(byId(env, "owes-total")).not.toBeNull();
         resetBody();
         const empty = await open(`/contactos/${ANA_ID}`, {}, (request) =>

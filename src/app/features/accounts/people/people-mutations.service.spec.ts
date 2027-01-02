@@ -7,6 +7,7 @@ import { PeopleMutations } from "./people-mutations.service";
 
 const BASE = "/api/v1";
 const FORMAT = /^[A-Za-z0-9_-]{8,64}$/;
+const DEBIT = "b2000000-0000-4000-8000-000000000001";
 
 function setup() {
     TestBed.configureTestingModule({
@@ -206,5 +207,52 @@ describe("PeopleMutations: clave de idempotencia", () => {
         expect(req.request.headers.has("Idempotency-Key")).toBe(false);
         req.flush(contact());
         await promise;
+    });
+});
+
+describe("PeopleMutations: cobro agrupado", () => {
+    const body = { accountId: DEBIT, amountInCents: 500, snapshot: "a".repeat(64) };
+    const url = `${BASE}/contactos/${SOFIA_ID}/cobros`;
+
+    it("un cuerpo distinto con el primero en vuelo va aparte y no le quita la clave", async () => {
+        const { mutations, http } = setup();
+        const other = { ...body, amountInCents: 700 };
+        const first = mutations.collectContact(SOFIA_ID, body);
+        void mutations.collectContact(SOFIA_ID, other);
+        const [a, b] = http.match(url);
+        expect([a.request.body, b.request.body]).toEqual([body, other]);
+        const key = a.request.headers.get("Idempotency-Key");
+        expect(b.request.headers.get("Idempotency-Key")).not.toBe(key);
+        const lost = failure(500);
+        a.flush(lost.body, lost.init);
+        await first;
+        void mutations.collectContact(SOFIA_ID, body);
+        expect(http.expectOne(url).request.headers.get("Idempotency-Key")).toBe(key);
+    });
+
+    it("un solo vuelo, cabecera de idempotencia y misma clave solo tras un resultado desconocido", async () => {
+        const { mutations, http } = setup();
+        const first = mutations.collectContact(SOFIA_ID, body);
+        const second = mutations.collectContact(SOFIA_ID, body);
+        const request = http.expectOne(url);
+        const key = request.request.headers.get("Idempotency-Key");
+        expect(key).toMatch(FORMAT);
+        expect(request.request.body).toEqual(body);
+        const lost = failure(500);
+        request.flush(lost.body, lost.init);
+        expect((await first).kind).toBe("unknown");
+        expect(await second).toBe(await first);
+
+        const retry = mutations.collectContact(SOFIA_ID, body);
+        const again = http.expectOne(url);
+        expect(again.request.headers.get("Idempotency-Key")).toBe(key);
+        const result = { accountId: DEBIT, amountInCents: 500, collections: [], debts: [] };
+        again.flush(result);
+        expect(await retry).toEqual({ kind: "done", result });
+
+        void mutations.collectContact(SOFIA_ID, body);
+        const next = http.expectOne(url);
+        expect(next.request.headers.get("Idempotency-Key")).not.toBe(key);
+        next.flush(result);
     });
 });

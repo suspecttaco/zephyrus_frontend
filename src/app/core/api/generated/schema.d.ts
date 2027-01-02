@@ -2156,6 +2156,46 @@ export interface paths {
         patch: operations["setPersonalDebtDueDate"];
         trace?: never;
     };
+    "/contactos/{id}/por-cobrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar lo cobrable de un contacto, por cuenta de origen
+         * @description Solo deudas ACTIVE propias de ese contacto, sin paginar. `debts` viene en el orden en que se reparte un cobro agrupado: primero las vencidas (por `dueDate`), después las demás por fecha; `byAccount` va por saldo descendente. `dueNowInCents` es lo exigible hoy. Cada `snapshot` (global y por cuenta) identifica el estado de su alcance y se devuelve al cobrar. Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.
+         */
+        get: operations["getContactReceivable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contactos/{id}/cobros": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cobrar de una vez las deudas de un contacto, todas o las de una cuenta
+         * @description Operación atómica. Con `creditorAccountId` el alcance son las deudas originadas en esa cuenta; sin él, todas. `snapshot` es el del alcance leído en `por-cobrar`. El monto (hasta el saldo del alcance) cubre primero lo exigible de todas las deudas y después las cuotas futuras; cada deuda que recibe dinero genera un cobro y un INCOME en `accountId` (DEBIT o CASH propia; CREDIT responde 422). Cuenta como una sola escritura del cupo diario. Responde 409 con `details[0].reason`: `debts_changed`, `nothing_to_collect`, `amount_exceeds_balance` o `too_many_debts` (más de 100 deudas con dinero, en `limit`); `limit_reached` si una deuda ya tiene 200 cobros; y 409 si la `Idempotency-Key` se usó con otro cuerpo u otro contacto. En ningún rechazo queda efecto alguno. La repetición idempotente responde 200. Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.
+         */
+        post: operations["collectContactDebts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/deudas-hogar": {
         parameters: {
             query?: never;
@@ -4491,6 +4531,55 @@ export interface components {
         LocaleList: {
             data: components["schemas"]["Locale"][];
         };
+        ContactReceivable: {
+            /** Format: uuid */
+            contactId: string;
+            contactName: string;
+            remainingInCents: number;
+            dueNowInCents: number;
+            count: number;
+            snapshot: string;
+            maxDebtsPerCollection: number;
+            byAccount: {
+                /** Format: uuid */
+                accountId: string;
+                accountName: string;
+                remainingInCents: number;
+                dueNowInCents: number;
+                count: number;
+                snapshot: string;
+            }[];
+            debts: {
+                /** Format: uuid */
+                debtId: string;
+                /** Format: uuid */
+                accountId: string;
+                concept: string;
+                /** Format: date-time */
+                date: string;
+                /** Format: date */
+                dueDate: string | null;
+                overdue: boolean;
+                remainingInCents: number;
+                dueNowInCents: number;
+            }[];
+        };
+        ContactCollectionResult: {
+            /** Format: uuid */
+            accountId: string;
+            amountInCents: number;
+            collections: components["schemas"]["DebtCollection"][];
+            debts: components["schemas"]["PersonalDebt"][];
+        };
+        CollectContactDebtsRequest: {
+            /** Format: uuid */
+            accountId: string;
+            amountInCents: number;
+            snapshot: string;
+            /** Format: uuid */
+            creditorAccountId?: string;
+            note?: string;
+        };
         PersonalDebt: {
             /** Format: uuid */
             id: string;
@@ -6692,7 +6781,7 @@ export interface components {
                      * @description Causa del 422 en las escrituras de gastos, en la asignación de categoría y en los flujos de la cuenta; en el 409 del borrado de cuenta y en los de categorías, qué lo impide.
                      * @enum {string}
                      */
-                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "category_archived" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "password_required_to_unlink" | "mail_disabled" | "email_unchanged" | "last_system_admin" | "last_group_admin" | "name_taken" | "name_archived" | "category_protected" | "category_in_use" | "advances_exceed_total" | "debts_exceed_total" | "amount_below_collected" | "date_taken" | "published" | "announce_locked" | "limit_reached" | "write_quota_exceeded";
+                    reason?: "split_mismatch" | "unknown_category" | "not_a_member" | "group_deleted" | "unknown_shopping_list" | "split_required" | "share_below_minimum" | "category_archived" | "token_invalid_or_expired" | "current_password_required" | "current_password_incorrect" | "code_required" | "code_invalid_or_expired" | "email_not_verified" | "email_code_unavailable" | "password_required_to_unlink" | "mail_disabled" | "email_unchanged" | "last_system_admin" | "last_group_admin" | "name_taken" | "name_archived" | "category_protected" | "category_in_use" | "advances_exceed_total" | "debts_exceed_total" | "amount_below_collected" | "date_taken" | "published" | "announce_locked" | "debts_changed" | "nothing_to_collect" | "amount_exceeds_balance" | "too_many_debts" | "limit_reached" | "write_quota_exceeded";
                 }[];
             };
         };
@@ -12132,6 +12221,92 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getContactReceivable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lo cobrable */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: las deudas son personales y cambian con cada operación. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactReceivable"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    collectContactDebts: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; el mismo cuerpo con otra clave crea otro recurso; la misma clave con otro cuerpo responde 409; una clave inválida, 400. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectContactDebtsRequest"];
+            };
+        };
+        responses: {
+            /** @description Repetición idempotente: los cobros ya registrados */
+            200: {
+                headers: {
+                    /** @description Siempre no-store: las deudas son personales y cambian con cada operación. */
+                    "Cache-Control"?: "no-store";
+                    /** @description Solo en la repetición de una petición con la misma Idempotency-Key (200): `true`. */
+                    "Idempotent-Replayed"?: "true";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactCollectionResult"];
+                };
+            };
+            /** @description Cobros registrados */
+            201: {
+                headers: {
+                    /** @description Siempre no-store: las deudas son personales y cambian con cada operación. */
+                    "Cache-Control"?: "no-store";
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactCollectionResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["UnprocessableEntity"];
             default: components["responses"]["UnexpectedError"];
         };
     };

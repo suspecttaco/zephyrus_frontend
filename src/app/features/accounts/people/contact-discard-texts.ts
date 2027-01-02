@@ -6,3 +6,10 @@ export const CONTACT_DISCARD_TEXTS: UnsavedChangesTexts = {
     discardConfirm: "Salir",
     discardCancel: "Seguir aquí",
 };
+
+export const BULK_COLLECT_DISCARD_TEXTS: UnsavedChangesTexts = {
+    discardTitle: "¿Salir sin cobrar?",
+    discardMessage: "Lo que cambiaste se perderá.",
+    discardConfirm: "Salir",
+    discardCancel: "Seguir aquí",
+};

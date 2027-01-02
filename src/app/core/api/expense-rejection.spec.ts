@@ -8,6 +8,7 @@ import {
     type ExpenseRejectionReason,
 } from "./expense-rejection";
 import type { CategoryConflictReason } from "./category-conflict";
+import type { CollectionConflictReason } from "./collection-rejection";
 import type { components } from "./generated/schema";
 import type { InstallmentEditReason } from "./installment-edit-rejection";
 import type { ReleaseNoteConflictReason } from "./release-note-conflict";
@@ -22,6 +23,7 @@ type Missing = Exclude<
     | CategoryConflictReason
     | InstallmentEditReason
     | ReleaseNoteConflictReason
+    | CollectionConflictReason
 >;
 const everyGeneratedReasonIsListed: [Missing] extends [never] ? true : never = true;
 
