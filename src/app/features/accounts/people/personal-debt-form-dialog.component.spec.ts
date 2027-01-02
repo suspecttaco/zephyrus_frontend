@@ -1,7 +1,7 @@
 import { realCategories } from "@app/testing/categories-stub";
 import { category, categoryList, ownCategoryId, personalCategories } from "@app/core/categories/categories-testing";
 import { TestBed } from "@angular/core/testing";
-import { formatMoney, ToastService } from "@app/shared";
+import { formatMoney, ToastService, centsToInput } from "@app/shared";
 import { purchase } from "../installments/installment-fixtures";
 import { globalMovement, globalPage, movement } from "../movements/movement-fixtures";
 import {
@@ -320,6 +320,53 @@ describe("diálogo de deuda personal: movimiento existente", () => {
         env.fixture.detectChanges();
         expect(byId(env, "chosen-movement")).not.toBeNull();
         expect(byId(env, "change-movement")).not.toBeNull();
+    });
+
+    const typed = (env: Awaited<ReturnType<typeof open>>) => {
+        const label = [...env.el.querySelectorAll("label")].find((item) =>
+            item.textContent.trim().startsWith("Monto de la deuda"),
+        );
+        return env.el.querySelector<HTMLInputElement>(`#${label?.htmlFor ?? "-"}`)?.value;
+    };
+
+    it("el monto se rellena con el del movimiento y al cambiar de origen se retira", async () => {
+        const env = await open(`origen=movimiento&movimiento=${MOVEMENT}&cuenta=${DEBIT_ID}`, {}, sources);
+        expect(typed(env)).toBe(centsToInput(90_000));
+        byId(env, "origin-gasto")?.click();
+        env.fixture.detectChanges();
+        expect(typed(env)).toBe("");
+    });
+
+    it("descuenta lo ya ligado a otras deudas", async () => {
+        const env = await open(`origen=movimiento&movimiento=${MOVEMENT}&cuenta=${DEBIT_ID}`, {}, (request) =>
+            request.request.url.endsWith(`/cuentas/${DEBIT_ID}/movimientos/${MOVEMENT}`)
+                ? {
+                      body: movement({
+                          id: MOVEMENT,
+                          accountId: DEBIT_ID,
+                          amountInCents: 90_000,
+                          receivable: [
+                              {
+                                  debtId: DEBT_ACTIVE,
+                                  contactName: "Luis",
+                                  amountInCents: 30_000,
+                                  remainingInCents: 30_000,
+                                  status: "ACTIVE",
+                              },
+                          ],
+                      }),
+                  }
+                : sources(request),
+        );
+        expect(typed(env)).toBe(centsToInput(60_000));
+    });
+
+    it("no pisa un monto escrito a mano", async () => {
+        const env = await open(`origen=movimiento`, {}, sources);
+        fill(env, "Monto de la deuda", "300");
+        byId(env, "choose-movement")?.click();
+        env.fixture.detectChanges();
+        expect(typed(env)).toBe("300");
     });
 
     it("un movimiento de la URL que ya no existe avisa que se vuelva a elegir", async () => {

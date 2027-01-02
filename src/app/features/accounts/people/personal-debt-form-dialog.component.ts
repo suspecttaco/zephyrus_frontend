@@ -26,6 +26,7 @@ import {
     AlertComponent,
     ButtonComponent,
     buttonClasses,
+    centsToInput,
     DateFieldComponent,
     DatePipe,
     DUE_DATE_TEXTS,
@@ -479,6 +480,7 @@ export class PersonalDebtFormDialogComponent {
     private initial: string | null = null;
     private autoDescription = "";
     private autoSpent = "";
+    private autoAmount = "";
 
     protected readonly session = inject<ModalData>(DIALOG_DATA).session;
     private readonly params = parseFormParams(this.session.params);
@@ -660,11 +662,30 @@ export class PersonalDebtFormDialogComponent {
         this.unknownResult.set(false);
         this.movementIssue.set(false);
         this.purchaseIssue.set(false);
+        if (origin !== "movimiento") {
+            this.proposeAmount("");
+        }
     }
 
     protected chooseMovement(movement: Movement): void {
         this.movement.set(movement);
         this.movementIssue.set(false);
+        const free = movement.receivable.reduce((left, debt) => left - debt.amountInCents, movement.amountInCents);
+        this.proposeAmount(free > 0 ? centsToInput(free) : "");
+    }
+
+    // Lo escrito a mano manda: solo se sustituye un campo vacío o el monto que se propuso antes.
+    private proposeAmount(amount: string): void {
+        const current = this.model().amount;
+        if (current === "" || current === this.autoAmount) {
+            this.autoAmount = amount;
+            // «Gastado» sigue al monto en el mismo cambio: si llega después, el formulario parece editado.
+            const follows = this.model().spent === this.autoSpent;
+            if (follows) {
+                this.autoSpent = amount;
+            }
+            this.model.update((value) => ({ ...value, amount, spent: follows ? amount : value.spent }));
+        }
     }
 
     protected reload(): void {
@@ -751,7 +772,7 @@ export class PersonalDebtFormDialogComponent {
         const { movementId, accountId, purchaseId } = this.params;
         if (movementId !== null && accountId !== null && this.movement() === null) {
             try {
-                this.movement.set(await firstValueFrom(this.movementsApi.get(accountId, movementId)));
+                this.chooseMovement(await firstValueFrom(this.movementsApi.get(accountId, movementId)));
             } catch (error) {
                 this.dropSource(error);
             }
