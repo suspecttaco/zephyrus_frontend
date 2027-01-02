@@ -203,14 +203,14 @@ test.describe("Soporte en Administración (administrador simulado)", () => {
         expect(state.deletes).toHaveLength(1);
     });
 
-    test("cuatro pestañas, historial, ficha y diálogos con correos largos no desbordan en ningún ancho", async ({
+    test("cinco pestañas, historial, ficha y diálogos con correos largos no desbordan en ningún ancho", async ({
         page,
         request,
     }) => {
         const { state } = await adminSession(page, request, LONG_EMAIL);
         state.requests = [supportRequest("admin", LONG_EMAIL, { newEmail: LONG_EMAIL })];
         await page.goto("/administracion/soporte");
-        await expect(page.getByRole("tab")).toHaveCount(4);
+        await expect(page.getByRole("tab")).toHaveCount(5);
         await expect(page.getByTestId("support-request")).toHaveCount(1);
         if (!isDesktop(page)) {
             await expectTouchTarget(page.getByRole("tab", { name: "Soporte" }), { axis: "height" });

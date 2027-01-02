@@ -169,9 +169,9 @@ test.describe("bandeja", () => {
         expect(await overflow(page)).toBeLessThanOrEqual(0);
     });
 
-    test("un lector ve la nota y ninguna acción de marcado", async ({ page, request }) => {
+    test("un lector marca una y todas sus notificaciones, sin nota de solo lectura", async ({ page, request }) => {
         const s = await scenario(page, request);
-        await seedDebtNotices(request, s, 1);
+        await seedDebtNotices(request, s, 2);
         await signIn(page, s.mariana);
         await useRealUnreadCount(page);
         await page.route("**/api/v1/auth/me", async (route) => {
@@ -180,8 +180,12 @@ test.describe("bandeja", () => {
             await route.fulfill({ response, json: { ...body, role: "READER" } });
         });
         await page.goto("/notificaciones");
-        await expect(page.getByTestId("read-only-note")).toBeVisible();
-        await expect(page.getByTestId("mark-all")).toHaveCount(0);
+        await expect(items(page)).toHaveCount(2);
+        await expect(page.getByTestId("read-only-note")).toHaveCount(0);
+        await page.getByTestId("mark-read").first().click();
+        await expect.poll(() => unreadViaApi(request, s.mariana)).toBe(1);
+        await page.getByTestId("mark-all").click();
+        await expect.poll(() => unreadViaApi(request, s.mariana)).toBe(0);
         await expect(page.getByTestId("mark-read")).toHaveCount(0);
     });
 

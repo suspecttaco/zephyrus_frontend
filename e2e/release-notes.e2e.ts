@@ -203,3 +203,103 @@ test("con un menú o una hoja abiertos cuando llega la respuesta no se abre enci
     await expect(page).toHaveURL("/cuentas");
     expect(seen).toEqual([]);
 });
+
+const NOTICE_MESSAGE = "Hay novedades en la app. Toca para verlas.";
+
+// Las notificaciones de novedades las crea el backend al publicar, que aquí no es posible: se simulan.
+const releaseNotice = (id: string) => ({
+    id: `99999999-9999-4999-8999-${id}`,
+    type: "RELEASE_NOTE",
+    message: NOTICE_MESSAGE,
+    settlementId: null,
+    groupId: null,
+    actorUserId: null,
+    accountId: null,
+    cutOffDate: null,
+    dueDate: null,
+    householdDebtId: null,
+    recurringPaymentId: null,
+    personalDebtId: null,
+    amountInCents: null,
+    read: false,
+    readAt: null,
+    createdAt: "2026-12-25T18:00:00.000Z",
+});
+
+async function mockInbox(page: Page) {
+    const inbox = { unread: 0, data: [] as ReturnType<typeof releaseNotice>[], marked: [] as string[] };
+    await page.route("**/api/v1/notificaciones/no-leidas", async (route) => {
+        await route.fulfill({ json: { unreadCount: inbox.unread } });
+    });
+    await page.route(/\/api\/v1\/notificaciones\?/, async (route) => {
+        await route.fulfill({
+            json: { data: inbox.data, page: 1, limit: 20, total: inbox.data.length, totalPages: 1 },
+        });
+    });
+    await page.route("**/api/v1/notificaciones/*/leida", async (route) => {
+        const id = new URL(route.request().url()).pathname.split("/").at(-2) ?? "";
+        inbox.marked.push(id);
+        await route.fulfill({ json: { ...releaseNotice("000000000001"), id, read: true } });
+    });
+    return inbox;
+}
+
+test("la notificación de novedades lleva al historial, cierra la bandeja y se marca (R20, R21)", async ({
+    page,
+    request,
+}) => {
+    await loggedIn(page, request);
+    const inbox = await mockInbox(page);
+    await mockHistory(page);
+    inbox.unread = 1;
+    inbox.data = [releaseNotice("000000000001")];
+    await page.goto("/cuentas");
+    await page.getByRole("button", { name: /^Notificaciones/ }).click();
+    const tray = page.getByRole("dialog", { name: "Notificaciones" });
+    const row = tray.getByTestId("notification");
+    await expect(row).toContainText("Novedades");
+    await expect(row).toContainText(NOTICE_MESSAGE);
+    await expect(row).not.toContainText("$");
+    await expect(row.locator(".material-symbols-outlined").first()).toHaveText("campaign");
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+
+    await tray.getByRole("link", { name: "Abrir: Novedades" }).click();
+    await expect(page).toHaveURL("/novedades");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect.poll(() => inbox.marked).toEqual([inbox.data[0]?.id]);
+});
+
+test("con el aviso abierto la notificación de novedades cuenta pero no sale toast; cerrado, sí (R24, R25)", async ({
+    page,
+    request,
+}) => {
+    await page.clock.install();
+    await loggedIn(page, request);
+    const inbox = await mockInbox(page);
+    const { seen } = await mockPending(page);
+    const bell = page.locator("header button[aria-label^='Notificaciones']").filter({ visible: true });
+    const toast = page.getByRole("status").filter({ hasText: NOTICE_MESSAGE });
+
+    const first = page.waitForResponse("**/api/v1/notificaciones/no-leidas");
+    await page.goto("/cuentas");
+    await first;
+    await expect(notice(page)).toBeVisible();
+
+    inbox.unread = 1;
+    inbox.data = [releaseNotice("000000000001")];
+    const listed = page.waitForResponse(/\/api\/v1\/notificaciones\?/);
+    await page.clock.fastForward(61_000);
+    await listed;
+    await expect(bell).toHaveAttribute("aria-label", "Notificaciones, 1 sin leer");
+    await expect(toast).toHaveCount(0);
+
+    await notice(page).getByRole("button", { name: "Entendido" }).click();
+    await expect(notice(page)).toHaveCount(0);
+    await expect.poll(() => seen).toHaveLength(1);
+    expect(inbox.marked).toEqual([]);
+
+    inbox.unread = 2;
+    inbox.data = [releaseNotice("000000000002"), releaseNotice("000000000001")];
+    await page.clock.fastForward(61_000);
+    await expect(toast.first()).toBeVisible();
+});

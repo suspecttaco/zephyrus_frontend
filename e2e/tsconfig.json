@@ -10,5 +10,5 @@
     "types": ["node"],
     "paths": { "@app/*": ["../src/app/*"] }
   },
-  "include": ["./**/*.ts", "../playwright.config.ts"]
+  "include": ["./**/*.ts", "../playwright.config.ts", "../playwright.postgres.config.ts"]
 }
