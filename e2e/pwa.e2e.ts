@@ -59,8 +59,9 @@ test.describe("manifiesto e iconos", () => {
             scope: "/",
             display: "standalone",
             background_color: "#F8F6F1",
-            theme_color: "#F8F6F1",
         });
+        // Firefox para Android antepone este color al meta, que es el que sigue al tema.
+        expect(manifest).not.toHaveProperty("theme_color");
         expect(manifest.icons.map(({ sizes, purpose }) => `${sizes} ${purpose}`)).toEqual([
             "192x192 any",
             "512x512 any",
