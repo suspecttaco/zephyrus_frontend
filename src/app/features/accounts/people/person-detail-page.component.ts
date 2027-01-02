@@ -14,6 +14,7 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ApiError } from "@app/core/api";
 import { AuthService } from "@app/core/auth";
+import { matches } from "@app/core/categories";
 import { isUuid } from "@app/core/groups";
 import { LIVE_ANY, liveRefresh } from "@app/core/realtime";
 import {
@@ -75,8 +76,6 @@ const CHIP_ACTIVE = "bg-primary-container text-on-primary-container";
 const CHIP_IDLE = "border border-outline-variant bg-surface text-on-surface-variant hover:text-on-surface";
 const SEARCH =
     "min-h-11 w-full rounded border border-outline-variant bg-surface-container-low pl-10 pr-gutter-md font-body text-body-md text-on-surface placeholder:text-outline hover:border-outline focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-state-change";
-
-const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 @Component({
     selector: "zx-person-detail-page",
@@ -433,8 +432,8 @@ export class PersonDetailPageComponent {
     // La búsqueda no tiene parámetro en el servidor: filtra solo las deudas de la página cargada.
     protected readonly visible = computed(() => {
         const data = this.debts.state().data?.data ?? [];
-        const needle = plain(this.params().search);
-        return needle === "" ? data : data.filter((debt) => plain(debt.concept).includes(needle));
+        const needle = this.params().search;
+        return data.filter((debt) => matches(debt.concept, needle));
     });
     protected readonly person = new Block<Contact>();
     protected readonly summary = new Block<DebtSummary>();

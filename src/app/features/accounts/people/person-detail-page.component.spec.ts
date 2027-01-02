@@ -5,6 +5,7 @@ import {
     ARCHIVED_ID,
     archivedContact,
     contact,
+    debt,
     debtPage,
     emptySummary,
     oneOfEachDebt,
@@ -194,6 +195,16 @@ describe("detalle de contacto", () => {
         expect(rows.length).toBeGreaterThan(0);
         expect(rows.length).toBeLessThan(total);
         expect(rows.every((row) => /cena/i.test(row.textContent))).toBe(true);
+    });
+
+    it("la búsqueda distingue la ñ de la n (F56)", async () => {
+        const world = { debts: [debt({ concept: "Piñata de cumpleaños" })] };
+        const env = await open(`/contactos/${SOFIA_ID}?buscar=pinata`, {}, undefined, world);
+        expect(env.el.querySelectorAll("zx-personal-debt-row")).toHaveLength(0);
+        fill(env, "Buscar", "PIÑATA");
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        await serve(env);
+        expect(env.el.querySelectorAll("zx-personal-debt-row")).toHaveLength(1);
     });
 
     it("sin coincidencias dice que ninguna deuda coincide y «Quitar filtros» limpia estado y búsqueda", async () => {
