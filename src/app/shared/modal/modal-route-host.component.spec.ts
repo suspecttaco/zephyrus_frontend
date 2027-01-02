@@ -1,4 +1,4 @@
-import { DIALOG_DATA } from "@angular/cdk/dialog";
+import { DIALOG_DATA, Dialog } from "@angular/cdk/dialog";
 import { BreakpointObserver } from "@angular/cdk/layout";
 import { Location } from "@angular/common";
 import { provideLocationMocks } from "@angular/common/testing";
@@ -229,6 +229,17 @@ describe("ModalRouteHostComponent", () => {
         });
         expect(env.router.url).toBe("/origen(modal:formulario)");
         expect(container()).not.toBeNull();
+    });
+
+    it("la pregunta de descarte queda a la vista del formulario, también al salir con Atrás", async () => {
+        const env = setup({ confirm: true });
+        await openModal(env);
+        document.querySelector<HTMLInputElement>("#name")?.dispatchEvent(new Event("input"));
+        const data = TestBed.inject(Dialog).openDialogs[0].config.data as ModalData;
+        expect(data.session.leaveDecision).toBeNull();
+        env.location.back();
+        await env.settle();
+        await expect(data.session.leaveDecision).resolves.toBe(true);
     });
 
     it("con cambios y descarte confirmado cierra el modal", async () => {

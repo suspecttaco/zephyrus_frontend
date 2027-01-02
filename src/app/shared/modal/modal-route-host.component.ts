@@ -82,13 +82,15 @@ export class ModalRouteHostComponent implements ModalHost, OnDestroy {
         if (!texts || !this.hasUnsavedChanges()) {
             return true;
         }
-        return this.confirmDialog.confirm({
+        const decision = this.confirmDialog.confirm({
             title: texts.discardTitle,
             message: texts.discardMessage,
             confirmLabel: texts.discardConfirm,
             cancelLabel: texts.discardCancel,
             destructive: true,
         });
+        this.session.leaveDecision = decision;
+        return decision;
     }
 
     async requestClose(): Promise<void> {

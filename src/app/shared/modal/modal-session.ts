@@ -17,6 +17,8 @@ export interface ModalData {
 export class ModalSession {
     readonly closing = signal(false);
     readonly mobile = signal(false);
+    // La pregunta de descarte en curso o ya contestada: `true` si la persona decidió salir.
+    leaveDecision: Promise<boolean> | null = null;
 
     constructor(
         readonly params: ParamMap,
