@@ -3,6 +3,7 @@ import { ADMIN_ROUTES } from "./admin.routes";
 import { AdminFrameComponent } from "./admin-frame.component";
 import { AuditPageComponent } from "./audit/audit-page.component";
 import { FeedbackPageComponent } from "./feedback/feedback-page.component";
+import { NewsAdminPageComponent } from "./news/news-admin-page.component";
 import { SupportAccountPageComponent } from "./support/support-account-page.component";
 import { SupportPageComponent } from "./support/support-page.component";
 import { UsersPageComponent } from "./users/users-page.component";
@@ -16,7 +17,7 @@ describe("rutas de administración", () => {
         expect(root.canActivate).toEqual([adminGuard]);
     });
 
-    it("hijos: redirección, usuarios, bitácora, comentarios, soporte y comodín, con sus títulos", () => {
+    it("hijos: redirección, usuarios, bitácora, comentarios, soporte, novedades y comodín, con sus títulos", () => {
         const children = root.children ?? [];
         expect(children.map((route) => route.path)).toEqual([
             "",
@@ -25,6 +26,7 @@ describe("rutas de administración", () => {
             "comentarios",
             "soporte",
             "soporte/:userId",
+            "novedades",
             "**",
         ]);
         expect(children[0]?.redirectTo).toBe("usuarios");
@@ -42,6 +44,8 @@ describe("rutas de administración", () => {
         }
         expect(children[4]?.component).toBe(SupportPageComponent);
         expect(children[5]?.component).toBe(SupportAccountPageComponent);
-        expect(children[6]?.redirectTo).toBe("usuarios");
+        expect(children[6]?.title).toBe("Novedades · Administración · Zaldeo");
+        expect(children[6]?.component).toBe(NewsAdminPageComponent);
+        expect(children[7]?.redirectTo).toBe("usuarios");
     });
 });

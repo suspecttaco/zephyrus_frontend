@@ -1,9 +1,11 @@
 import {
     afterNextRender,
+    afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
     DOCUMENT,
     ApplicationRef,
+    ElementRef,
     inject,
     Injector,
     input,
@@ -71,8 +73,25 @@ export class SectionTabsComponent {
     private readonly injector = inject(ApplicationRef).injector.get(Injector);
     private readonly document = inject(DOCUMENT);
 
-    protected readonly list = TAB_LIST;
+    // Cuando las pestañas no caben se desplazan dentro de su barra, sin ensanchar la página.
+    protected readonly list = `${TAB_LIST} overflow-x-auto [scrollbar-width:none]`;
     protected readonly tabClass = tabClass;
+
+    constructor() {
+        const host = inject<ElementRef<HTMLElement>>(ElementRef);
+        afterRenderEffect(() => {
+            const key = this.active();
+            this.items();
+            const list = host.nativeElement.querySelector<HTMLElement>("[role=tablist]");
+            const tab = list?.querySelector<HTMLElement>(`[data-testid="section-tab-${key}"]`);
+            if (!list || !tab) {
+                return;
+            }
+            const bar = list.getBoundingClientRect();
+            const box = tab.getBoundingClientRect();
+            list.scrollLeft += Math.max(0, box.right - bar.right) + Math.min(0, box.left - bar.left);
+        });
+    }
 
     protected onKey(event: KeyboardEvent): void {
         const items = this.items();

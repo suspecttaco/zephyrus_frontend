@@ -3,6 +3,7 @@ import type { components } from "@app/core/api/generated/schema";
 export type ReleaseNote = components["schemas"]["ReleaseNote"];
 export type ReleaseNotePage = components["schemas"]["ReleaseNotePage"];
 export type ManagedReleaseNote = components["schemas"]["ManagedReleaseNote"];
+export type ManagedReleaseNotePage = components["schemas"]["ManagedReleaseNotePage"];
 export type ReleaseNoteStatus = ManagedReleaseNote["status"];
 export type CreateReleaseNoteBody = components["schemas"]["CreateReleaseNoteRequest"];
 export type UpdateReleaseNoteBody = components["schemas"]["UpdateReleaseNoteRequest"];

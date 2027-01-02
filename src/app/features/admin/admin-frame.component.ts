@@ -13,11 +13,11 @@ import { SectionTabsComponent, paneClass, type SectionTab } from "@app/shared";
 import { ADMIN_TEXTS } from "./admin-texts";
 import { FeedbackCount } from "./feedback/feedback-count.service";
 
-export type AdminTab = "usuarios" | "auditoria" | "comentarios" | "soporte";
+export type AdminTab = "usuarios" | "auditoria" | "comentarios" | "soporte" | "novedades";
 
 const TAB_PREFIX = "adm-tab";
 const PANEL_ID = "adm-panel";
-const ORDER: readonly AdminTab[] = ["usuarios", "auditoria", "comentarios", "soporte"];
+const ORDER: readonly AdminTab[] = ["usuarios", "auditoria", "comentarios", "soporte", "novedades"];
 
 @Component({
     selector: "zx-admin-frame",
@@ -90,6 +90,7 @@ export class AdminFrameComponent {
                 ...(badge === null ? {} : { badge, ariaLabel: ADMIN_TEXTS.frame.tabFeedbackWithNew(badge) }),
             },
             { key: "soporte", label: ADMIN_TEXTS.frame.tabSupport, path: "/administracion/soporte" },
+            { key: "novedades", label: ADMIN_TEXTS.frame.tabNews, path: "/administracion/novedades" },
         ];
     });
     protected readonly tab = signal<AdminTab>("usuarios");

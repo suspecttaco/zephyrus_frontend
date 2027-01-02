@@ -3,6 +3,7 @@ import type { CategoryConflictReason } from "./category-conflict";
 import type { ExpenseRejectionReason } from "./expense-rejection";
 import type { components } from "./generated/schema";
 import type { InstallmentEditReason } from "./installment-edit-rejection";
+import type { ReleaseNoteConflictReason } from "./release-note-conflict";
 
 export type BackendErrorCode = components["schemas"]["Error"]["error"]["code"];
 export type ApiErrorCode = BackendErrorCode | "network_error" | "unexpected_error";
@@ -22,7 +23,8 @@ export interface ApiErrorDetail {
         | AccountRejectionReason
         | LimitRejectionReason
         | CategoryConflictReason
-        | InstallmentEditReason;
+        | InstallmentEditReason
+        | ReleaseNoteConflictReason;
     readonly minimumTotalInCents?: number;
     readonly debtId?: string;
     readonly categoryId?: string;

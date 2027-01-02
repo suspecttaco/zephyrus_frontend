@@ -97,6 +97,11 @@ export const routes: Routes = [
                 loadChildren: () => import("@app/features/news/news-modal.routes"),
             },
             {
+                path: "novedad",
+                outlet: "modal",
+                loadChildren: () => import("@app/features/admin/news/news-editor-modal.routes"),
+            },
+            {
                 path: "instalar",
                 outlet: "modal",
                 loadChildren: () => import("@app/features/install/install-modal.routes"),

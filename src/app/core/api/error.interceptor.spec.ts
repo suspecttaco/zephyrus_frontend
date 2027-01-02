@@ -134,6 +134,11 @@ describe("toApiError", () => {
         expect(error.status).toBe(404);
     });
 
+    it.each(["date_taken", "published", "announce_locked"])("conserva el motivo de novedades %s", (reason) => {
+        const error = toApiError(httpError(409, backendBody("conflict", [{ field: "date", reason, message: "m" }])));
+        expect(error.details[0]?.reason).toBe(reason);
+    });
+
     it.each([["desconocida"], [7], [null], [{}], [""]])("omite la reason %j sin perder el detalle", (reason) => {
         const error = toApiError(
             httpError(

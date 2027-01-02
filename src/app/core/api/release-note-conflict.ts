@@ -9,3 +9,7 @@ export const RELEASE_NOTE_CONFLICT_REASONS = [
 ] as const satisfies readonly NonNullable<ConflictDetailSchema["reason"]>[];
 
 export type ReleaseNoteConflictReason = (typeof RELEASE_NOTE_CONFLICT_REASONS)[number];
+
+export function isReleaseNoteConflictReason(value: unknown): value is ReleaseNoteConflictReason {
+    return RELEASE_NOTE_CONFLICT_REASONS.some((reason) => reason === value);
+}

@@ -6,6 +6,7 @@ import { isCategoryConflictReason } from "./category-conflict";
 import { isExpenseRejectionReason } from "./expense-rejection";
 import { isInstallmentEditReason } from "./installment-edit-rejection";
 import { isLimitedResource } from "./limit-messages";
+import { isReleaseNoteConflictReason } from "./release-note-conflict";
 
 export function toApiError(error: unknown): ApiError {
     if (error instanceof ApiError) {
@@ -117,7 +118,8 @@ function parseDetails(details: unknown): ApiErrorDetail[] {
                 isAccountRejectionReason(reason) ||
                 isLimitRejectionReason(reason) ||
                 isCategoryConflictReason(reason) ||
-                isInstallmentEditReason(reason)
+                isInstallmentEditReason(reason) ||
+                isReleaseNoteConflictReason(reason)
                     ? { reason }
                     : {}),
                 ...(isLimitedResource(resource) ? { resource } : {}),

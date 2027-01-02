@@ -29,9 +29,7 @@ import {
 } from "@app/shared";
 import { ADMIN_TEXTS } from "../admin-texts";
 import { FOCUS_RING } from "../admin-ui";
-
-const EXCERPT_CHARS = 280;
-const EXCERPT_LINES = 4;
+import { excerpt } from "../excerpt";
 
 const TYPE_STYLES = {
     BUG: { tone: "warning", icon: "bug_report" },
@@ -44,16 +42,6 @@ const STATUS_STYLES = {
     READ: { tone: "neutral", icon: "done" },
     RESOLVED: { tone: "success", icon: "task_alt" },
 } as const satisfies Record<FeedbackStatus, { tone: BadgeTone; icon: string }>;
-
-export function excerpt(message: string): string {
-    const lines = message.split("\n");
-    const head = lines.slice(0, EXCERPT_LINES).join("\n");
-    const characters = Array.from(head);
-    if (lines.length <= EXCERPT_LINES && characters.length <= EXCERPT_CHARS) {
-        return message;
-    }
-    return `${characters.slice(0, EXCERPT_CHARS).join("").trimEnd()}…`;
-}
 
 @Component({
     selector: "zx-feedback-card",

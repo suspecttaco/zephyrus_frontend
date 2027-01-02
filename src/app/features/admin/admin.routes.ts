@@ -5,6 +5,7 @@ import { adminGuard } from "./admin.guards";
 import { AuditPageComponent } from "./audit/audit-page.component";
 import { AuditState } from "./audit/audit-state.service";
 import { FeedbackPageComponent } from "./feedback/feedback-page.component";
+import { NewsAdminPageComponent } from "./news/news-admin-page.component";
 import { SupportAccountPageComponent } from "./support/support-account-page.component";
 import { SupportMutations } from "./support/support-mutations.service";
 import { SupportPageComponent } from "./support/support-page.component";
@@ -48,6 +49,11 @@ export const ADMIN_ROUTES: Routes = [
                 title: ADMIN_TEXTS.routeTitles.support,
                 component: SupportAccountPageComponent,
                 providers: [SupportState, SupportMutations],
+            },
+            {
+                path: "novedades",
+                title: ADMIN_TEXTS.routeTitles.news,
+                component: NewsAdminPageComponent,
             },
             { path: "**", redirectTo: "usuarios" },
         ],

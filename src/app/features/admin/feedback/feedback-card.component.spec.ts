@@ -2,7 +2,8 @@ import { TestBed } from "@angular/core/testing";
 import type { Feedback, FeedbackStatus } from "@app/core/feedback";
 import { NOW, TIME_ZONE } from "@app/shared";
 import { query, spacedText } from "@app/testing/dom";
-import { excerpt, FeedbackCardComponent } from "./feedback-card.component";
+import { excerpt } from "../excerpt";
+import { FeedbackCardComponent } from "./feedback-card.component";
 import { feedback } from "./feedback-fixtures";
 
 function setup(patch: Partial<Feedback> = {}) {

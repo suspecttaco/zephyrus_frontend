@@ -21,18 +21,30 @@ afterEach(() => {
 });
 
 describe("AdminFrameComponent", () => {
-    it("muestra el título, el subtítulo, el aviso de privacidad y cuatro pestañas", async () => {
+    it("muestra el título, el subtítulo, el aviso de privacidad y cinco pestañas", async () => {
         const env = await setup();
         expect(query(env.root, "h1").textContent.trim()).toBe("Administración");
         expect(env.root.textContent).toContain(
-            "Gestión de usuarios, roles globales, soporte de cuentas, bitácora de auditoría y comentarios.",
+            "Gestión de usuarios, roles globales, soporte de cuentas, bitácora de auditoría, comentarios y novedades.",
         );
         expect(spacedText(must(byTestId(env.root, "privacy-note")))).toBe(
             "El administrador del sistema no ve las cuentas, los movimientos ni los contactos privados de otras personas, ni los hogares de los que no es miembro.",
         );
         const tabs = [...env.root.querySelectorAll("[role='tab']")];
-        expect(tabs.map((tab) => tab.textContent.trim())).toEqual(["Usuarios", "Bitácora", "Comentarios", "Soporte"]);
-        expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "false", "false"]);
+        expect(tabs.map((tab) => tab.textContent.trim())).toEqual([
+            "Usuarios",
+            "Bitácora",
+            "Comentarios",
+            "Soporte",
+            "Novedades",
+        ]);
+        expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual([
+            "true",
+            "false",
+            "false",
+            "false",
+            "false",
+        ]);
         await answer(env, USERS_URL, userPage([]));
     });
 
@@ -51,7 +63,13 @@ describe("AdminFrameComponent", () => {
         await settle(env.fixture);
         expect(env.router.url).toBe("/administracion/auditoria");
         const tabs = [...env.root.querySelectorAll("[role='tab']")];
-        expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true", "false", "false"]);
+        expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual([
+            "false",
+            "true",
+            "false",
+            "false",
+            "false",
+        ]);
         await answer(env, AUDIT_URL, auditPage([]));
         (env.root.querySelectorAll("[role='tab']")[0] as HTMLElement).click();
         await settle(env.fixture);
